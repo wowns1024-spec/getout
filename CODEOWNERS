@@ -1,0 +1,8 @@
+# docs/git_branch_guide.md 1장 기준 담당 폴더 매핑
+# 실제 GitLab 아이디로 @J1 등을 교체해서 사용하세요 (역할 배정 확정 후)
+/Assets/Scripts/Network/       @J1
+/Assets/Scripts/Player/        @J2
+/Assets/Scripts/Interaction/   @J3
+/Assets/Scenes/                @D
+/Assets/UI/  /Assets/Audio/    @E
+/Assets/ImportedAssets/ /docs/ @F
