@@ -104,3 +104,19 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# ---
+# Unity 프로젝트가 저장소 루트가 아니라 SSAFYE101/ 하위에 있어서
+# 위의 루트 기준(/로 시작하는) 규칙들이 이 경로까지는 안 닿습니다.
+# 같은 규칙을 SSAFYE101/ 기준으로 한 번 더 명시합니다.
+/SSAFYE101/[Ll]ibrary/
+/SSAFYE101/[Tt]emp/
+/SSAFYE101/[Oo]bj/
+/SSAFYE101/[Bb]uild/
+/SSAFYE101/[Bb]uilds/
+/SSAFYE101/[Ll]ogs/
+/SSAFYE101/[Uu]ser[Ss]ettings/
+/SSAFYE101/[Mm]emoryCaptures/
+/SSAFYE101/[Rr]ecordings/
+/SSAFYE101/ServerData/
+/SSAFYE101/[Aa]ssets/AddressableAssetsData/*/*.bin*

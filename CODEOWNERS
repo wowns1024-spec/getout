@@ -1,8 +1,9 @@
 # docs/git_branch_guide.md 1장 기준 담당 폴더 매핑
 # 실제 GitLab 아이디로 @J1 등을 교체해서 사용하세요 (역할 배정 확정 후)
-/Assets/Scripts/Network/       @J1
-/Assets/Scripts/Player/        @J2
-/Assets/Scripts/Interaction/   @J3
-/Assets/Scenes/                @D
-/Assets/UI/  /Assets/Audio/    @E
-/Assets/ImportedAssets/ /docs/ @F
+# Unity 프로젝트가 저장소 루트가 아니라 SSAFYE101/ 하위에 있어서 경로에 SSAFYE101/를 붙였습니다.
+/SSAFYE101/Assets/Scripts/Network/       @J1
+/SSAFYE101/Assets/Scripts/Player/        @J2
+/SSAFYE101/Assets/Scripts/Interaction/   @J3
+/SSAFYE101/Assets/Scenes/                @D
+/SSAFYE101/Assets/UI/  /SSAFYE101/Assets/Audio/    @E
+/SSAFYE101/Assets/ImportedAssets/ /docs/ @F
