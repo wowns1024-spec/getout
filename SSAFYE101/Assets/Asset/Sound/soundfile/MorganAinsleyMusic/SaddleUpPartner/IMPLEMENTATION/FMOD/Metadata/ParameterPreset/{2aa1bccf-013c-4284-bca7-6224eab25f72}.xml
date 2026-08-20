@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{2aa1bccf-013c-4284-bca7-6224eab25f72}">
+		<property name="name">
+			<value>gameActive</value>
+		</property>
+		<relationship name="folder">
+			<destination>{8aaf2e0a-fb43-4019-b1df-5a746fd697a5}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{ca4efe2f-f629-4933-9f8a-da3b513d273c}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{ca4efe2f-f629-4933-9f8a-da3b513d273c}">
+		<property name="parameterType">
+			<value>1</value>
+		</property>
+		<property name="maximum">
+			<value>2</value>
+		</property>
+		<property name="initialValue">
+			<value>1</value>
+		</property>
+	</object>
+</objects>
