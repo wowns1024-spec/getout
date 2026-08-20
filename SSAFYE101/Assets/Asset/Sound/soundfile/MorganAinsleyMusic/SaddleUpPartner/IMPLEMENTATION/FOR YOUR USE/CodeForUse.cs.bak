@@ -1,0 +1,58 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace MorganAinsleyMusic.SaddleUpPartner
+{
+    public class SaddleUpExamples : MonoBehaviour
+    {
+        void exampleCode()
+        {
+            //----------------------------------------------------------------------
+            // The following are all the snippets of code you will need for
+            // controlling the audio system from anywhere in your project.
+            //----------------------------------------------------------------------
+            
+            //----------------------------------------------------------------------
+            // Controlling gameplay mode
+            //----------------------------------------------------------------------
+            
+            // Set this value when gameplay is active
+            // (this is the default value)
+            AudioManager.Instance.SetMusicParameter("gameActive", 1);
+            
+            // Set this value inside a main menu if you have one
+            AudioManager.Instance.SetMusicParameter("gameActive", 0);
+            
+            // Game pause menu audio controls
+            AudioManager.Instance.GamePaused();
+            AudioManager.Instance.GameUnpaused();
+            
+            //----------------------------------------------------------------------
+            // Change the parameters of the music
+            //----------------------------------------------------------------------
+            
+            // Set to lowest intensity
+            AudioManager.Instance.SetMusicParameter("intensity", 0);
+            // Set to medium
+            AudioManager.Instance.SetMusicParameter("intensity", 1);
+            // Set to high
+            AudioManager.Instance.SetMusicParameter("intensity", 2);
+            
+            //--------------------------------------------------------------------
+            //  Stop the game music
+            //--------------------------------------------------------------------
+            AudioManager.Instance.StopMusic();
+            
+            //--------------------------------------------------------------------
+            //  Restart the game music (if not already playing)
+            //--------------------------------------------------------------------
+            AudioManager.Instance.RestartMusic();
+            
+            //--------------------------------------------------------------------
+            //  Play a sound effect at a location
+            //--------------------------------------------------------------------
+            AudioManager.Instance.PlayOneShot(FMODEvents.Instance.ExampleSound, transform.position);
+        }
+    }
+}
