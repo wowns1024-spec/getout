@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: 8fd9fb94fd3cc4c0fae8132a99721d56
+TextScriptImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 354002
+  packageName: Cowboy Western Mini-Game Music System
+  packageVersion: 1.3
+  assetPath: Assets/MorganAinsleyMusic/SaddleUpPartner/IMPLEMENTATION/FMOD/Metadata/Mixer.xml
+  uploadId: 919034
