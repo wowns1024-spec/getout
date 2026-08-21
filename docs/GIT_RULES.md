@@ -12,10 +12,10 @@
 | 담당자 | 일상 작업 브랜치 | 안정화 브랜치 |
 | --- | --- | --- |
 | J1 | `Network/dev` | `Network/main` |
-| J2 | `Player/dev` | `Player/main` |
+| J2 | `Player/Sound/dev` | `Player/Sound/main` |
 | J3 | `Interaction/dev` | `Interaction/main` |
 | D | `Leveldesign/dev` | `Leveldesign/main` |
-| E | `UX/UISound/dev` | `UX/UISound/main` |
+| E | `UX/UI/dev` | `UX/UI/main` |
 | F | 전담 모듈 dev 없음 | 전담 모듈 main 없음 |
 
 - `main`은 최종 통합 브랜치이며 직접 수정하거나 push하지 않는다.
@@ -26,7 +26,8 @@
 - `전체 main → 모듈 main` 동기화 MR 제목에는 `[Sync][모듈] 전체 main 동기화`를 사용한다. 본문에는 동기화 목적, 다음 작업 대상 Story와 전체 `main`에 새로 통합된 관련 Story·MR 번호를 기록해 Jira 추적성을 유지한다.
 - 모듈 `main` 동기화가 끝나면 최신 모듈 `main`을 같은 모듈 `dev`에 merge하고 검증한 뒤 push한다. 여러 사람이 공유하는 장기 브랜치의 이력을 다시 쓰는 rebase와 강제 push는 사용하지 않는다.
 - 진행 중인 Story에 전체 `main`을 임의로 동기화해 작업 범위를 바꾸지 않는다. 반드시 필요한 의존성이나 긴급 수정이 생기면 관련 Jira 범위와 위험을 먼저 확인하고 같은 `전체 main → 모듈 main → 모듈 dev` 순서로 반영한다.
-- 각 담당자는 티켓마다 별도 기능 브랜치를 만들지 않고 자신의 모듈 `dev`에 직접 push하며 작업을 계속 누적한다. 모든 커밋에는 작업한 Jira Task 번호를 포함한다. 모듈 `dev` 직접 push 권한은 해당 모듈 담당자와 팀장으로 제한한다.
+- 각 담당자는 Task마다 자신의 모듈 `dev`에서 기능 브랜치(`<type>/S15P21E101-<Task 번호>-<짧은-영문-설명>`)를 분기해 작업한다. 작업이 끝나면 그 기능 브랜치에서 같은 모듈 `dev`로 MR을 보낸다. **모듈 `dev`에 직접 push하지 않는다** (2026-08-20 확정 — 이전에는 직접 push를 허용했으나 폐기).
+- 기능 브랜치 → 모듈 `dev` MR은 작성자 본인이 승인·병합해도 된다 (실질 리뷰 게이트 아님). 모든 커밋에는 작업한 Jira Task 번호를 포함한다.
 - 모듈 `dev`는 Story 병합 후에도 삭제하지 않는 장기 작업 브랜치로 유지한다.
 - 모듈 `dev`에서는 동시에 하나의 Story 범위만 진행한다. 현재 Story의 `dev` → 모듈 `main` MR이 병합되기 전에는 다음 Story의 커밋을 같은 `dev`에 추가하지 않는다.
 - 모듈 작업이 통합 가능한 수준으로 안정화되면 모듈 `dev`에서 같은 모듈 `main`으로 MR을 생성한다.
@@ -47,6 +48,7 @@
 
 - 장기 작업 브랜치: `<Module>/dev`
 - 안정화 브랜치: `<Module>/main`
+- 기능 브랜치 (Task 작업용, `dev`에서 분기해 `dev`로 MR): `<type>/S15P21E101-<Task 번호>-<짧은-영문-설명>`
 - 충돌 해결용 임시 동기화 브랜치: `sync/S15P21E101-<Task 번호>-<모듈>-main`
 - F의 Story 단위 임시 브랜치: `<type>/S15P21E101-<Story 번호>-<짧은-영문-설명>`
 - 긴급 버그 임시 브랜치: `fix/S15P21E101-<Task 번호>-<짧은-영문-설명>`
