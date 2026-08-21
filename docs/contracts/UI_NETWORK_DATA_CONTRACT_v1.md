@@ -26,6 +26,17 @@ UI는 이 계약을 기준으로 바인딩 코드를 작성하고, Network는 �
 
 `Agreed`는 구현 완료를 뜻하지 않는다. 현재 검토한 `.cs` 파일은 계약 검토용 최종본이며, 정식 코드의 기준은 추후 Network 브랜치에 반영되는 커밋이다.
 
+### 합의 시 검토한 계약 파일
+
+- `NetworkEnums.cs`
+- `PlayerId.cs`
+- `LobbyDataTypes.cs`
+- `ISessionService.cs`
+- `ILobbyService.cs`
+- `ILobbyLoadoutService.cs`
+
+Network 전달본의 `README.md`는 변경 이력과 검토 상태를 설명하는 참고 자료이며 런타임 계약 파일에는 포함하지 않는다.
+
 ### 통합 기록
 
 | 항목 | 링크 또는 값 |
