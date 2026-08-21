@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{1e59c6e8-65e7-469e-aee3-33aaa6277581}">
+		<property name="assetPath">
+			<value>sfx/WhipCrack.wav</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>48</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>1.9910000000000001</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{fbc923d7-049c-4c4c-9997-ce9c2efaac60}</destination>
+		</relationship>
+	</object>
+</objects>

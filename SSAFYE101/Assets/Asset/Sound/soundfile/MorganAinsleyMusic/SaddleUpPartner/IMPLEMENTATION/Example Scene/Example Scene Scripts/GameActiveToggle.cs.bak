@@ -1,0 +1,25 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace MorganAinsleyMusic.SaddleUpPartner
+{
+    public class GameActiveToggle : MonoBehaviour
+    {
+        [SerializeField] private Toggle gameActiveToggle;
+
+        public void CheckToggle()
+        {
+            if (gameActiveToggle.isOn)
+            {
+                AudioManager.Instance.SetMusicParameter("gameActive", 0);
+            }
+            else
+            {
+                AudioManager.Instance.SetMusicParameter("gameActive", 1);
+            }
+        }
+    }
+}
+

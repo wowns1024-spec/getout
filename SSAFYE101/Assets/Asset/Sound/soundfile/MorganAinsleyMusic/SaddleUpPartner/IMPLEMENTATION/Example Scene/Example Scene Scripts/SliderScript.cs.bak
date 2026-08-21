@@ -1,0 +1,36 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using TMPro;
+
+namespace MorganAinsleyMusic.SaddleUpPartner
+{
+    public class SliderScript : MonoBehaviour
+    {
+        [SerializeField] private TextMeshProUGUI sliderText = null;
+
+        public void SliderChange(float value)
+        {
+            float localValue = value;
+        
+            if (localValue == 0)
+            {
+                AudioManager.Instance.SetMusicParameter("intensity", 0);
+                sliderText.text = "Low Intensity";
+            }
+
+            if (localValue == 1)
+            {
+                AudioManager.Instance.SetMusicParameter("intensity", 1);
+                sliderText.text = "Medium Intensity";
+            }
+        
+            if (localValue == 2)
+            {
+                AudioManager.Instance.SetMusicParameter("intensity", 2);
+                sliderText.text = "High Intensity";
+            }
+        }
+    }
+}
+
