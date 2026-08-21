@@ -12,7 +12,7 @@ namespace GetOut.Core
         public float moveX;
         public float moveZ;
     }
-    [CreateAssetMenu(fileName = "PlayerMovementCalculator", menuName = "Scriptable Objects/PlayerMovementCalculator")]
+
     public static class PlayerMovementCalculator
     {
         public static MoveState Calculate(
