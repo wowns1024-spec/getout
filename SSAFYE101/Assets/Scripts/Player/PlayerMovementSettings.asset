@@ -15,3 +15,10 @@ MonoBehaviour:
   walkSpeed: 4
   gravity: -9.81
   groundedSnap: -2
+  runSpeed: 12
+  jumpImpulse: 7
+  maxStamina: 100
+  staminaDrainPerSecond: 5
+  jumpStaminaCost: 0
+  staminaRecoverPerSecond: 3
+  staminaRecoverDelay: 3
