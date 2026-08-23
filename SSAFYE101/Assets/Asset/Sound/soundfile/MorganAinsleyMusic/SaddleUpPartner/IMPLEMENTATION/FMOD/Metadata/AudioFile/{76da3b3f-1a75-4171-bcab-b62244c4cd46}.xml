@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{76da3b3f-1a75-4171-bcab-b62244c4cd46}">
+		<property name="assetPath">
+			<value>music/NO LOOP_DRUMS3_Saddle Up Partner.wav</value>
+		</property>
+		<property name="isStreaming">
+			<value>true</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>48</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>64.736833333333337</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{fbc923d7-049c-4c4c-9997-ce9c2efaac60}</destination>
+		</relationship>
+	</object>
+</objects>

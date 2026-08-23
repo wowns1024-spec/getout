@@ -1,0 +1,21 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace MorganAinsleyMusic.SaddleUpPartner
+{
+    public class RestartMusicScript : MonoBehaviour
+    {
+        [SerializeField] private Button restartMusicButton;
+
+        public void RestartMusic()
+        {
+            if (restartMusicButton.interactable)
+            {
+                AudioManager.Instance.RestartMusic();
+            }
+        }
+    }
+}
+
