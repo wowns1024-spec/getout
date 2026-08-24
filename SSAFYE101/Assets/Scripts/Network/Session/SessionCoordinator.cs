@@ -118,9 +118,10 @@ namespace GetOut.Network
 
                     if (outcome == SessionStartOutcome.Success)
                     {
-                        // 참가 성공 경로와 같은 이유로 로비 진입을 먼저 확정한다.
-                        EnterLobby();
+                        // 참가 성공 경로와 같은 이유로 로비 진입을 먼저 확정하고, 알림은 마지막에 낸다.
+                        MarkInLobby();
                         SetCreateRoomState(AsyncOperationState.Success);
+                        RaiseLobbyEntered();
                         return;
                     }
 
@@ -159,9 +160,13 @@ namespace GetOut.Network
                 // 로비 진입을 상태 변경보다 먼저 확정한다. 순서가 뒤바뀌면 상태를 Success 로 바꾸는
                 // 순간 아직 로비 밖으로 계산되어 "참가 가능"이 잠깐 노출되고, 그 사이 들어온
                 // 요청이 이미 성공한 세션 위에서 두 번째 참가를 시도한다.
-                EnterLobby();
+                MarkInLobby();
                 SetJoinRoomState(AsyncOperationState.Success);
                 CompleteJoin(JoinRoomResult.Success());
+
+                // 알림은 마지막이다. 구독자가 JoinRoomCompleted 보다 먼저 LobbyEntered 를 받으면
+                // 결과도 모르는 채 로비 화면으로 넘어가게 된다.
+                RaiseLobbyEntered();
                 return;
             }
 
@@ -221,12 +226,19 @@ namespace GetOut.Network
 
         private void CompleteJoin(JoinRoomResult result) => JoinRoomCompleted?.Invoke(result);
 
-        private void EnterLobby()
+        /// <summary>
+        /// 로비 진입을 상태에만 반영한다. 알림은 <see cref="RaiseLobbyEntered"/> 가 따로 맡는다.
+        /// 둘을 나눈 이유는 순서 때문이다. 진입 사실은 다른 상태를 바꾸기 전에 확정해야
+        /// 가용성이 잘못 계산되지 않고, 알림은 모든 상태가 확정된 뒤에 나가야
+        /// 구독자가 어중간한 상태를 보지 않는다.
+        /// </summary>
+        private void MarkInLobby()
         {
             _isInLobby = true;
             RaiseAvailabilityIfChanged();
-            LobbyEntered?.Invoke();
         }
+
+        private void RaiseLobbyEntered() => LobbyEntered?.Invoke();
 
         private void RaiseAvailabilityIfChanged()
         {

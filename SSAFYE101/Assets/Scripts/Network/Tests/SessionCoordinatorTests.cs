@@ -362,6 +362,33 @@ namespace GetOut.Network.Tests
             Assert.IsTrue(_sut.CanCreateRoom, "참가 실패가 방 생성까지 막지는 않는다");
         }
 
+        // --- 이벤트 순서 ---
+
+        [Test]
+        public void 참가_성공은_결과를_먼저_알리고_로비_진입을_나중에_알린다()
+        {
+            var order = new List<string>();
+            _sut.JoinRoomCompleted += _ => order.Add("completed");
+            _sut.LobbyEntered += () => order.Add("lobby");
+
+            _sut.RequestJoinRoom(ValidCode);
+
+            CollectionAssert.AreEqual(new[] { "completed", "lobby" }, order,
+                "결과를 모른 채 로비 화면으로 넘어가면 안 된다");
+        }
+
+        [Test]
+        public void 로비_진입_알림_시점에는_상태가_이미_확정되어_있다()
+        {
+            AsyncOperationState stateSeenAtLobbyEntered = AsyncOperationState.Idle;
+            _sut.LobbyEntered += () => stateSeenAtLobbyEntered = _sut.CreateRoomState;
+
+            _sut.RequestCreateRoom();
+
+            Assert.AreEqual(AsyncOperationState.Success, stateSeenAtLobbyEntered,
+                "로비에 들어갔다고 알리면서 생성이 아직 진행 중인 것처럼 보이면 안 된다");
+        }
+
         // --- 로비 퇴장 ---
 
         [Test]
