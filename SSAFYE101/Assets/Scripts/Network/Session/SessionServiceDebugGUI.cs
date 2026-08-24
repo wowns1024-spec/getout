@@ -1,4 +1,5 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+using Fusion;
 using UnityEngine;
 
 namespace GetOut.Network
@@ -71,6 +72,23 @@ namespace GetOut.Network
 
         private void OnLobbyEntered() => Record("LobbyEntered");
 
+        /// <summary>
+        /// 현재 세션 이름(= 방 코드)을 러너에서 직접 읽는다.
+        /// 계약에는 방 코드를 노출하는 멤버가 없고(ILobbyService.Room 이 담당 예정),
+        /// Host 가 만든 코드를 Client 에 입력해야 검증이 되므로 디버그 화면에서만 보여준다.
+        /// </summary>
+        private static string CurrentSessionName()
+        {
+            var runner = FindAnyObjectByType<NetworkRunner>();
+
+            if (runner == null) { return "-"; }
+            if (runner.IsRunning == false) { return "-"; }
+
+            var sessionInfo = runner.SessionInfo;
+
+            return sessionInfo == null ? "-" : sessionInfo.Name;
+        }
+
         private void Record(string message)
         {
             _lastEvent = message;
@@ -90,6 +108,7 @@ namespace GetOut.Network
             GUILayout.Label($"생성 상태  {_session.CreateRoomState}");
             GUILayout.Label($"참가 상태  {_session.JoinRoomState}");
             GUILayout.Label($"생성 가능  {_session.CanCreateRoom}    참가 가능  {_session.CanRequestJoin}");
+            GUILayout.Label($"현재 방 코드  {CurrentSessionName()}");
             GUILayout.Label($"최근 이벤트  {_lastEvent}");
 
             GUILayout.Space(8f);
