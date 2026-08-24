@@ -5,10 +5,10 @@ namespace GetOut.Interaction.Tests
 {
     public class SafeCrackingProgressTests
     {
-        // 확정값: 4자리 1~9, 3미스마다 삑, 4연속, 게이지 10초
+        // 확정값: 4자리 1~9, 3미스마다 삑, 4연속, 게이지 3초
         private static SafeCrackingSettings Settings() => new SafeCrackingSettings(
             dialDigitCount: 4, dialPoolMin: 1, dialPoolMax: 9,
-            dialMissesPerBeep: 3, lockRequiredStreak: 4, openGaugeAmount: 10f);
+            dialMissesPerBeep: 3, lockRequiredStreak: 4, openGaugeAmount: 3f);
 
         private static SafeCrackingProgress NewProgress(string secret = "1234") =>
             new SafeCrackingProgress(Settings(), secret);
@@ -171,11 +171,11 @@ namespace GetOut.Interaction.Tests
         {
             var p = AtOpenStage();
 
-            var half = p.AddOpenProgress(5f);
+            var half = p.AddOpenProgress(1.5f);
             Assert.That(half.Opened, Is.False);
             Assert.That(half.Progress01, Is.EqualTo(0.5f).Within(0.0001f));
 
-            var done = p.AddOpenProgress(5f);
+            var done = p.AddOpenProgress(1.5f);
             Assert.That(done.Opened, Is.True);
             Assert.That(done.Progress01, Is.EqualTo(1f));
             Assert.That(p.IsOpened, Is.True);
@@ -192,7 +192,7 @@ namespace GetOut.Interaction.Tests
         public void AddOpenProgress_AfterOpened_Throws()
         {
             var p = AtOpenStage();
-            p.AddOpenProgress(10f);
+            p.AddOpenProgress(3f);
 
             Assert.Throws<InvalidOperationException>(() => p.AddOpenProgress(1f));
         }
@@ -232,7 +232,7 @@ namespace GetOut.Interaction.Tests
         public void ResetTransientState_ClearsOpenGauge()
         {
             var p = AtOpenStage();
-            p.AddOpenProgress(9f);
+            p.AddOpenProgress(2.5f);
 
             p.ResetTransientState();
 
@@ -284,7 +284,7 @@ namespace GetOut.Interaction.Tests
             {
                 p.ApplyLockAttempt(hit: true);
             }
-            p.AddOpenProgress(10f);
+            p.AddOpenProgress(3f);
 
             Assert.That(p.IsOpened, Is.True);
             Assert.That(p.DialMissCount, Is.EqualTo(2)); // 총 삑 0회 — 3미스 문턱을 안 넘음

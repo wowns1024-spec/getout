@@ -11,7 +11,7 @@ namespace GetOut.Interaction
         public readonly int DialPoolMax;
         public readonly int DialMissesPerBeep;  // 1단계 소음 티커: 누적 미스 N회마다 삑. 확정 3
         public readonly int LockRequiredStreak; // 2단계 연속 성공 요구. 확정 4 (미스 시 1연속부터)
-        public readonly float OpenGaugeAmount;  // 3단계 연타 게이지량(소요 초 환산). 임시 8~12
+        public readonly float OpenGaugeAmount;  // 3단계 연타 게이지량(소요 초 환산). 임시 ~3
 
         public SafeCrackingSettings(
             int dialDigitCount,
