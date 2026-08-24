@@ -1,0 +1,21 @@
+Poly Pizza 개별 모델 출처/라이선스 (CC0는 표기 불필요, CC-BY는 게임 크레딧에 표기 필수)
+
+safe_1.glb — "Safe" by CreativeTrio (CC0 1.0) — https://poly.pizza/m/N4egHD2Vms
+safe_2.glb — "Safe" by Poly by Google (CC-BY 3.0) — https://poly.pizza/m/4nGzqEUog7O
+money_bag_1.glb — "Cash Stack" by J-Toastie (CC-BY 3.0) — https://poly.pizza/m/aLp0P2nXJ2
+money_bag_2.glb — "Cash Money - Big Pile" by Evol-Love (CC-BY 3.0) — https://poly.pizza/m/dZPTS7VMmqP
+crowbar_1.glb — "Crowbar" by Poly by Google (CC-BY 3.0) — https://poly.pizza/m/9FUVwmzqucy
+crowbar_2.glb — "Crowbar" by J-Toastie (CC-BY 3.0) — https://poly.pizza/m/VH6vYKTYYR
+frying_pan_1.glb — "Pan" by Quaternius (CC0 1.0) — https://poly.pizza/m/f9my9iJZMv
+frying_pan_2.glb — "Frying Pan" by Pichuliru (CC0 1.0) — https://poly.pizza/m/u1SOUzLBQc
+baseball_bat_1.glb — "Baseball bat" by jeremy (CC-BY 3.0) — https://poly.pizza/m/9FPflHIzK73
+baseball_bat_2.glb — "Baseball Bat" by Pichuliru (CC0 1.0) — https://poly.pizza/m/POXTjdMP2c
+mousetrap_1.glb — "Bear Trap" by Quaternius (CC0 1.0) — https://poly.pizza/m/fqv7qtGQYH
+mousetrap_2.glb — "Bear Trap" by Quaternius (CC0 1.0) — https://poly.pizza/m/UTau9hyAnm
+banana_1.glb — "Banana" by Kenney (CC0 1.0) — https://poly.pizza/m/5Z07I9KMob
+banana_2.glb — "Banana Bundle" by BlenderVoyage (CC0 1.0) — https://poly.pizza/m/1ySgHdwK0q
+banana_3.glb — "Banana" by hat_my_guy (CC0 1.0) — https://poly.pizza/m/JP1ueigHKR
+taser_1.glb — "E-Gun 001" by Chris Ross (CC-BY 3.0) — https://poly.pizza/m/e2zZf4xZTcl
+taser_2.glb — "Capacitor Rifle" by Jordan Hang (CC-BY 3.0) — https://poly.pizza/m/4sl07qCR4MB
+tranq_gun_1.glb — "Sniper Rifle" by Quaternius (CC0 1.0) — https://poly.pizza/m/Nq5dnqeh0k
+tranq_gun_2.glb — "Sniper Rifle" by J-Toastie (CC-BY 3.0) — https://poly.pizza/m/vGAzj2Of5M
