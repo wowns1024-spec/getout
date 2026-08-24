@@ -1,0 +1,21 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace MorganAinsleyMusic.SaddleUpPartner
+{
+    public class StopMusicScript : MonoBehaviour
+    {
+        [SerializeField] private Button stopMusicButton;
+
+        public void StopMusic()
+        {
+            if (stopMusicButton.interactable)
+            {
+                AudioManager.Instance.StopMusic();
+            }
+        }
+    }
+
+}

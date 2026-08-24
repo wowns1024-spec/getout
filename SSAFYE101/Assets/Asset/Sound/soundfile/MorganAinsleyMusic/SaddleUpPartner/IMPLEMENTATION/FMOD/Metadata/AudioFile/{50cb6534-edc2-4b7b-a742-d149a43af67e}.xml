@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="AudioFile" id="{50cb6534-edc2-4b7b-a742-d149a43af67e}">
+		<property name="assetPath">
+			<value>music/LOOP_BASS_Saddle Up Partner.wav</value>
+		</property>
+		<property name="isStreaming">
+			<value>true</value>
+		</property>
+		<property name="frequencyInKHz">
+			<value>48</value>
+		</property>
+		<property name="channelCount">
+			<value>2</value>
+		</property>
+		<property name="length">
+			<value>60</value>
+		</property>
+		<relationship name="masterAssetFolder">
+			<destination>{fbc923d7-049c-4c4c-9997-ce9c2efaac60}</destination>
+		</relationship>
+	</object>
+</objects>
