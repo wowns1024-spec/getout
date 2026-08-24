@@ -1,0 +1,30 @@
+namespace GetOut.Interaction
+{
+    // 판정 시점에 필요한 "요청자의 사실" 묶음.
+    // 거리·시야·상태를 누가 어떻게 재는지는 바깥(추후 Player/Network 어댑터) 책임이고,
+    // 규칙은 이 값들을 받아 판단만 한다. 그래서 캐릭터·맵 없이도 규칙이 검증된다.
+    public readonly struct ActorSnapshot
+    {
+        public readonly int ActorId;
+        public readonly PlayerRole Role;
+        public readonly float DistanceToTarget;
+        // GAME_RULES: 플레이어 충돌체를 제외한 환경 장애물 기준 시야 (몸으로 막기 무효)
+        public readonly bool HasLineOfSight;
+        // 수면·테이저 행동 불가·체력 소진 기절 등 행동 불가 상태의 통합 플래그
+        public readonly bool IsIncapacitated;
+
+        public ActorSnapshot(
+            int actorId,
+            PlayerRole role,
+            float distanceToTarget,
+            bool hasLineOfSight,
+            bool isIncapacitated)
+        {
+            ActorId = actorId;
+            Role = role;
+            DistanceToTarget = distanceToTarget;
+            HasLineOfSight = hasLineOfSight;
+            IsIncapacitated = isIncapacitated;
+        }
+    }
+}

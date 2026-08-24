@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="ParameterPreset" id="{a2f9d0b7-f512-492f-ab25-94e1e02c549c}">
+		<property name="name">
+			<value>intensity</value>
+		</property>
+		<relationship name="folder">
+			<destination>{8aaf2e0a-fb43-4019-b1df-5a746fd697a5}</destination>
+		</relationship>
+		<relationship name="parameter">
+			<destination>{b69757b0-87b3-4fe2-b7fa-0028a6dd4973}</destination>
+		</relationship>
+	</object>
+	<object class="GameParameter" id="{b69757b0-87b3-4fe2-b7fa-0028a6dd4973}">
+		<property name="maximum">
+			<value>2</value>
+		</property>
+		<property name="initialValue">
+			<value>0</value>
+		</property>
+		<relationship name="modulators">
+			<destination>{ed110bdf-db7f-40e6-8697-c49b49849412}</destination>
+		</relationship>
+	</object>
+	<object class="SeekModulator" id="{ed110bdf-db7f-40e6-8697-c49b49849412}">
+		<property name="nameOfPropertyBeingModulated">
+			<value>cursorPosition</value>
+		</property>
+		<property name="speedAscending">
+			<value>0.50999999046325684</value>
+		</property>
+	</object>
+</objects>

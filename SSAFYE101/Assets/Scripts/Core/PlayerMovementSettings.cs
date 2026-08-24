@@ -1,0 +1,34 @@
+
+using UnityEngine;
+
+namespace GetOut.Core
+{
+    [CreateAssetMenu(fileName = "PlayerMovementSettings", menuName = "GetOut/Player Movement Settings")]
+    public class PlayerMovementSettings : ScriptableObject
+    {
+        [SerializeField] private float walkSpeed = 4f;  //테스트 전 임시값
+        [SerializeField] private float gravity = -9.81f;    // 아래 방향이라 음수
+        [SerializeField] private float groundedSnap = -2f;
+
+        [SerializeField] private float runSpeed = 12f;
+        [SerializeField] private float jumpImpulse = 3f;         // 점프 초기 속도
+        [SerializeField] private float maxStamina = 100f;
+        [SerializeField] private float staminaDrainPerSecond = 5f;   // 달릴 때 초당 소모
+        [SerializeField] private float jumpStaminaCost = 0;        // 점프 1회 소모
+        [SerializeField] private float staminaRecoverPerSecond = 5f; // 초당 회복
+        [SerializeField] private float staminaRecoverDelay = 3f;     // 회복 시작까지 대기(초)
+
+
+        public float WalkSpeed => walkSpeed;
+        public float Gravity => gravity;
+        public float GroundedSnap => groundedSnap;  //이게 C#접근자 국룰
+
+        public float RunSpeed => runSpeed;
+        public float JumpImpulse => jumpImpulse;
+        public float MaxStamina => maxStamina;
+        public float StaminaDrainPerSecond => staminaDrainPerSecond;
+        public float JumpStaminaCost => jumpStaminaCost;
+        public float StaminaRecoverPerSecond => staminaRecoverPerSecond;
+        public float StaminaRecoverDelay => staminaRecoverDelay;
+    }
+}

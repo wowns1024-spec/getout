@@ -1,0 +1,99 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using FMODUnity;
+using FMOD.Studio;
+
+namespace MorganAinsleyMusic.SaddleUpPartner
+{
+    public class AudioManager : MonoBehaviour
+    {
+        // Creates a place in the UI to select your FMod event files
+        public EventReference musicEvent;
+        public EventReference ambienceEvent;
+        
+        // Declaring variables
+        private EventInstance _musicEventInstance;
+        private EventInstance _ambienceEventInstance;
+        private EventInstance _gamePause;
+        
+        // Sets up this audio manager and makes sure there is only one of it (singleton)
+        public static AudioManager Instance { get; private set; }
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            Instance = this;
+            DontDestroyOnLoad(gameObject);
+        }
+        
+        // On game start, create an instance of the music and ambience events and play them
+        private void Start()
+        {
+            _musicEventInstance = RuntimeManager.CreateInstance(musicEvent);
+            _musicEventInstance.start();
+            
+            _ambienceEventInstance = RuntimeManager.CreateInstance(ambienceEvent);
+            _ambienceEventInstance.start();
+            
+            // Create instance of the game pause event ready for use
+            _gamePause = RuntimeManager.CreateInstance("snapshot:/gamePause");
+        }
+        
+        // Method to stop the music event
+        public void StopMusic()
+        {
+            _musicEventInstance.getPlaybackState(out PLAYBACK_STATE pS);
+            if (pS == FMOD.Studio.PLAYBACK_STATE.PLAYING)
+            {
+                _musicEventInstance.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+            }
+            else
+            {
+                Debug.Log("Instance is not playing!");
+            }
+        }
+        
+        // Method to restart the music event
+        public void RestartMusic()
+        {
+            _musicEventInstance.getPlaybackState(out PLAYBACK_STATE pS);
+            if (pS != FMOD.Studio.PLAYBACK_STATE.PLAYING)
+            {
+                _musicEventInstance.start();
+            }
+            else
+            {
+                Debug.Log("Instance is already playing!");
+            }
+        }
+        
+        // Method for setting a parameter
+        public void SetMusicParameter(string parameterName, float value)
+        {
+            _musicEventInstance.setParameterByName(parameterName, value);
+        }
+        
+        // Method for playing a one-shot sound
+        public void PlayOneShot(EventReference sound, Vector3 position)
+        {
+            RuntimeManager.PlayOneShot(sound, position);
+        }
+        
+        // Method to trigger the pause menu audio filter
+        public void GamePaused()
+        {
+            _gamePause.start();
+        }
+        
+        // Method to exit pause menu audio filter
+        public void GameUnpaused()
+        {
+            _gamePause.stop(FMOD.Studio.STOP_MODE.ALLOWFADEOUT);
+        }
+    }
+}

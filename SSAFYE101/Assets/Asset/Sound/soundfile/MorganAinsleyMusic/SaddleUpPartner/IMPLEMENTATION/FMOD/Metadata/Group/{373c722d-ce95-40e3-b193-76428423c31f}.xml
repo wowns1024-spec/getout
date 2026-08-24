@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<objects serializationModel="Studio.02.03.00">
+	<object class="MixerGroup" id="{373c722d-ce95-40e3-b193-76428423c31f}">
+		<property name="name">
+			<value>music</value>
+		</property>
+		<relationship name="effectChain">
+			<destination>{57d376c0-6f00-43ce-89db-083d63f803be}</destination>
+		</relationship>
+		<relationship name="panner">
+			<destination>{ad9669bd-a2d3-4a8d-93ff-9d8d5bcdbce3}</destination>
+		</relationship>
+		<relationship name="output">
+			<destination>{9e288118-1dde-4236-a1b9-7fa501643a1e}</destination>
+		</relationship>
+	</object>
+	<object class="MixerBusEffectChain" id="{57d376c0-6f00-43ce-89db-083d63f803be}">
+		<relationship name="effects">
+			<destination>{896860b0-6f54-42c8-92a9-cdce2350bd7d}</destination>
+			<destination>{3c301992-c6f8-4ebc-a2c9-2d586668adb7}</destination>
+			<destination>{1fa2fff6-adb7-4461-9bdb-2babcaebcde3}</destination>
+			<destination>{956be997-b473-4cba-a9ab-5376166b008f}</destination>
+			<destination>{79826637-1696-4a68-b4c0-d4df5a681774}</destination>
+		</relationship>
+	</object>
+	<object class="MixerBusPanner" id="{ad9669bd-a2d3-4a8d-93ff-9d8d5bcdbce3}" />
+	<object class="MixerBusFader" id="{896860b0-6f54-42c8-92a9-cdce2350bd7d}" />
+	<object class="LowpassSimpleEffect" id="{3c301992-c6f8-4ebc-a2c9-2d586668adb7}">
+		<property name="cutoff">
+			<value>22000</value>
+		</property>
+	</object>
+	<object class="DelayEffect" id="{1fa2fff6-adb7-4461-9bdb-2babcaebcde3}">
+		<property name="delay">
+			<value>86</value>
+		</property>
+		<property name="feedback">
+			<value>11</value>
+		</property>
+		<property name="level">
+			<value>-78</value>
+		</property>
+	</object>
+	<object class="SFXReverbEffect" id="{956be997-b473-4cba-a9ab-5376166b008f}">
+		<property name="wetLevel">
+			<value>-80</value>
+		</property>
+	</object>
+	<object class="TremoloEffect" id="{79826637-1696-4a68-b4c0-d4df5a681774}">
+		<property name="frequency">
+			<value>8.5</value>
+		</property>
+		<property name="depth">
+			<value>0</value>
+		</property>
+	</object>
+</objects>
