@@ -30,6 +30,7 @@ namespace GetOut.Interaction
 
         public SafeCrackingProgress(SafeCrackingSettings settings, string secret)
         {
+            ValidateSettings(settings);
             ValidateCode(settings, secret, nameof(secret));
             _settings = settings;
             _secret = secret;
@@ -38,6 +39,7 @@ namespace GetOut.Interaction
         // Host가 판 시작 시 정답을 뽑는다. 리롤 없음 — 한 문제가 판 끝까지 지속된다.
         public static string CreateSecret(SafeCrackingSettings settings, Random random)
         {
+            ValidateSettings(settings);
             if (random == null)
             {
                 throw new ArgumentNullException(nameof(random));
@@ -115,12 +117,18 @@ namespace GetOut.Interaction
         }
 
         // 3단계: 연타 누적. 실수 없는 게임이라 삑 없음, 게이지가 차면 개방 확정.
+        // 음수만 거부한다 — 게이지를 되돌리는 유일한 경로는 ResetTransientState여야 하기 때문.
+        // 0은 "아무 일도 없었음"(deltaTime 0 프레임 등)이라 no-op으로 통과시킨다.
         public SafeOpenResult AddOpenProgress(float amount)
         {
             RequireStage(SafeStage.Open);
-            if (amount <= 0f)
+            if (amount < 0f)
             {
-                throw new ArgumentOutOfRangeException(nameof(amount), "연타 누적량은 0보다 커야 한다.");
+                throw new ArgumentOutOfRangeException(nameof(amount), "연타 누적량은 음수일 수 없다.");
+            }
+            if (amount == 0f)
+            {
+                return new SafeOpenResult(OpenProgress01, opened: false);
             }
 
             OpenGauge += amount;
@@ -160,6 +168,17 @@ namespace GetOut.Interaction
         {
             LockStreak = 0;
             OpenGauge = 0f;
+        }
+
+        // struct는 default 생성을 막을 수 없어 생성자 검증이 우회된다 (예: default면
+        // 빈 문자열이 즉시 정답, 게이지 0으로 나눠 NaN). 정상 생성된 설정은 자릿수 > 0이
+        // 보장되므로 이 한 가지로 default를 잡아낸다.
+        private static void ValidateSettings(in SafeCrackingSettings settings)
+        {
+            if (settings.DialDigitCount <= 0)
+            {
+                throw new ArgumentException("초기화되지 않은 설정(default)이다. 생성자로 만든 설정을 넘겨야 한다.", nameof(settings));
+            }
         }
 
         private void RequireStage(SafeStage expected)

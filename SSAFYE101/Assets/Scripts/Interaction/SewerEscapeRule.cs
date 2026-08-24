@@ -1,3 +1,5 @@
+using System;
+
 namespace GetOut.Interaction
 {
     // GAME_RULES 하수구 탈출 절을 옮긴 첫 기믹 규칙.
@@ -15,6 +17,12 @@ namespace GetOut.Interaction
 
         public SewerEscapeRule(SewerEscapeSettings settings)
         {
+            // struct는 default 생성으로 Settings 생성자 검증을 우회할 수 있다.
+            // 정상 생성이면 홀드 시간 > 0이 보장되므로 이 한 가지로 default를 잡는다.
+            if (settings.HoldSeconds <= 0f)
+            {
+                throw new ArgumentException("초기화되지 않은 설정(default)이다. 생성자로 만든 설정을 넘겨야 한다.", nameof(settings));
+            }
             _settings = settings;
         }
 
