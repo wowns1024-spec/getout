@@ -2,7 +2,7 @@ using System;
 
 namespace GetOut.Interaction
 {
-    // 금고 미니게임 설정 값 (기획서 6-2·10절). 하드코딩 대신 설정 객체로 분리 (GIT_RULES).
+    // 금고 미니게임 설정 값. 하드코딩 대신 설정 객체로 분리 (GIT_RULES).
     // 2단계 존 폭·바 속도는 조작(뷰) 쪽 값이라 여기 없다 — 코어는 시도의 성공/미스 결과만 받는다.
     public readonly struct SafeCrackingSettings
     {

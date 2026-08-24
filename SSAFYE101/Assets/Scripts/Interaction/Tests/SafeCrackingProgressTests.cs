@@ -5,7 +5,7 @@ namespace GetOut.Interaction.Tests
 {
     public class SafeCrackingProgressTests
     {
-        // 기획서 6-2 확정값: 4자리 1~9, 3미스마다 삑, 4연속, 게이지 10초
+        // 확정값: 4자리 1~9, 3미스마다 삑, 4연속, 게이지 10초
         private static SafeCrackingSettings Settings() => new SafeCrackingSettings(
             dialDigitCount: 4, dialPoolMin: 1, dialPoolMax: 9,
             dialMissesPerBeep: 3, lockRequiredStreak: 4, openGaugeAmount: 10f);
@@ -197,7 +197,7 @@ namespace GetOut.Interaction.Tests
             Assert.Throws<InvalidOperationException>(() => p.AddOpenProgress(1f));
         }
 
-        // ---------- 진행도 이원화 (원본 개정 ②) ----------
+        // ---------- 진행도 이원화 ----------
 
         // 취소·교대 시: 다이얼 문제·기록·누적 미스는 유지 — 교대가 릴레이가 된다
         [Test]
@@ -240,7 +240,7 @@ namespace GetOut.Interaction.Tests
             Assert.That(p.Stage, Is.EqualTo(SafeStage.Open));
         }
 
-        // ---------- 빠루 생략 (원본 개정 ①) ----------
+        // ---------- 빠루 생략 ----------
 
         [Test]
         public void SkipCurrentStage_AdvancesThroughAllStages()

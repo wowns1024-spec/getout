@@ -3,11 +3,11 @@ using System.Collections.Generic;
 
 namespace GetOut.Interaction
 {
-    // 금고 3단계 진행도 상태 머신 (기획서 6-2, 오프라인 코어).
+    // 금고 3단계 진행도 상태 머신 (오프라인 코어).
     // 조작 예약·취소·교대는 홀드 엔진(IHoldAuthority)이, 판정 확정은 추후 Host가 맡고,
     // 여기는 "진행도가 어떻게 쌓이고 무엇이 유지되는가"만 담는다.
     //
-    // 진행도 이원화 (원본 개정 ②):
+    // 진행도 이원화:
     //  - 단계 지속 상태(도둑팀 공유 유지): 현재 단계, 다이얼 정답·추측 기록·누적 미스
     //  - 조작 일시 상태(취소·교대 시 초기화): 연속 성공 카운트, 개방 게이지 → ResetTransientState()
     public sealed class SafeCrackingProgress
@@ -35,7 +35,7 @@ namespace GetOut.Interaction
             _secret = secret;
         }
 
-        // Host가 판 시작 시 정답을 뽑는다. 리롤 없음 — 한 문제가 판 끝까지 지속(기획서 6-2).
+        // Host가 판 시작 시 정답을 뽑는다. 리롤 없음 — 한 문제가 판 끝까지 지속된다.
         public static string CreateSecret(SafeCrackingSettings settings, Random random)
         {
             if (random == null)
@@ -93,7 +93,7 @@ namespace GetOut.Interaction
             return new SafeDialResult(strikes, balls, solved, beep);
         }
 
-        // 2단계: 타이밍 시도 결과 반영. 미스는 매회 삑 + 1연속부터 다시 (기획서 6-2).
+        // 2단계: 타이밍 시도 결과 반영. 미스는 매회 삑 + 1연속부터 다시.
         // 존 판정(hit 여부)은 조작 쪽 몫이고 코어는 연속 카운트만 관리한다.
         public SafeLockResult ApplyLockAttempt(bool hit)
         {
@@ -132,7 +132,7 @@ namespace GetOut.Interaction
             return new SafeOpenResult(OpenProgress01, opened: false);
         }
 
-        // 빠루 (원본 개정 ①): 임의 단계 하나를 생략. 단계가 순차라 "임의" = 현재 단계이고,
+        // 빠루: 임의 단계 하나를 생략. 단계가 순차라 "임의" = 현재 단계이고,
         // 완료·생략된 단계는 자연히 다시 올 수 없다. 소모·사용음("쾅") 처리는 호출부 책임.
         public void SkipCurrentStage()
         {
@@ -154,8 +154,8 @@ namespace GetOut.Interaction
             }
         }
 
-        // 취소·중단·교대 시 호출 (무음 — 원본 개정 ③). 조작 일시 상태만 초기화하고
-        // 다이얼 문제·기록·누적 미스는 도둑팀 공유로 유지한다 (원본 개정 ②).
+        // 취소·중단·교대 시 호출 (무음 — 실패음은 미니게임 내 실수에만). 조작 일시 상태만
+        // 초기화하고 다이얼 문제·기록·누적 미스는 도둑팀 공유로 유지한다.
         public void ResetTransientState()
         {
             LockStreak = 0;
