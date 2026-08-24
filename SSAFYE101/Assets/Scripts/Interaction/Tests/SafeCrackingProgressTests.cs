@@ -50,6 +50,19 @@ namespace GetOut.Interaction.Tests
             Assert.Throws<ArgumentException>(() => NewProgress(secret));
         }
 
+        // struct는 default 생성으로 생성자 검증을 우회할 수 있다 — 코어 입구에서 잡는다 (J1 리뷰)
+        [Test]
+        public void Constructor_DefaultSettings_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => new SafeCrackingProgress(default, ""));
+        }
+
+        [Test]
+        public void CreateSecret_DefaultSettings_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => SafeCrackingProgress.CreateSecret(default, new Random(1)));
+        }
+
         [Test]
         public void CreateSecret_ProducesValidCode()
         {
@@ -182,9 +195,23 @@ namespace GetOut.Interaction.Tests
         }
 
         [Test]
-        public void AddOpenProgress_NonPositiveAmount_Throws()
+        public void AddOpenProgress_NegativeAmount_Throws()
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => AtOpenStage().AddOpenProgress(0f));
+            Assert.Throws<ArgumentOutOfRangeException>(() => AtOpenStage().AddOpenProgress(-0.1f));
+        }
+
+        // deltaTime 0 프레임(로드 직후·timeScale 0)은 정상 상황 — no-op으로 통과 (J1 리뷰)
+        [Test]
+        public void AddOpenProgress_ZeroAmount_IsNoOp()
+        {
+            var p = AtOpenStage();
+            p.AddOpenProgress(1.5f);
+
+            var result = p.AddOpenProgress(0f);
+
+            Assert.That(result.Opened, Is.False);
+            Assert.That(result.Progress01, Is.EqualTo(0.5f).Within(0.0001f));
+            Assert.That(p.OpenGauge, Is.EqualTo(1.5f));
         }
 
         // "한 번 열리면 재잠금 없음" — 열린 뒤에는 어떤 단계 조작도 불가
