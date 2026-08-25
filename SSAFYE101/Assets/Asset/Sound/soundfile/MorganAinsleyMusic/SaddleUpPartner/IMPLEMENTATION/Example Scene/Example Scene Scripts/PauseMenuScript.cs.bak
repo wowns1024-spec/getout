@@ -1,0 +1,24 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace MorganAinsleyMusic.SaddleUpPartner
+{
+    public class PauseMenuToggle : MonoBehaviour
+    {
+        [SerializeField] private Toggle pauseMenuToggle;
+
+        public void CheckToggle()
+        {
+            if (pauseMenuToggle.isOn)
+            {
+                AudioManager.Instance.GamePaused();
+            }
+            else
+            {
+                AudioManager.Instance.GameUnpaused();
+            }
+        }
+    }
+}
