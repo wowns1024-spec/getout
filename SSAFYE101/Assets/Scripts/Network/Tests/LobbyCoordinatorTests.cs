@@ -1,0 +1,707 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+
+namespace GetOut.Network.Tests
+{
+    /// <summary>
+    /// 로비 흐름 테스트.
+    /// 가짜 백엔드와 조작 가능한 시계를 끼워 Fusion 없이 전체 경로를 검증한다.
+    /// </summary>
+    public class LobbyCoordinatorTests
+    {
+        private sealed class Rejection
+        {
+            public PlayerId Target;
+            public LobbyRequestKind Kind;
+            public RequestRejectionReason Reason;
+        }
+
+        private sealed class FakeBackend : ILobbyBackend
+        {
+            public bool IsHost { get; set; } = true;
+
+            public PlayerId LocalPlayerId { get; set; } = new PlayerId(1);
+
+            public int PublishPlayersCalls;
+            public LobbyPhase LastPhase = LobbyPhase.Waiting;
+            public int LastRemainingSeconds;
+            public int LeaveCalls;
+
+            public readonly List<LobbyRequestKind> Requests = new List<LobbyRequestKind>();
+            public readonly List<Rejection> Rejections = new List<Rejection>();
+
+            public void PublishPlayers(IReadOnlyList<LobbyPlayerState> players) => PublishPlayersCalls++;
+
+            public void PublishPhase(LobbyPhase phase, int countdownRemainingSeconds)
+            {
+                LastPhase = phase;
+                LastRemainingSeconds = countdownRemainingSeconds;
+            }
+
+            public void SendRequest(LobbyRequestKind kind, RolePreference preference, bool ready)
+                => Requests.Add(kind);
+
+            public void SendRejection(PlayerId target, LobbyRequestKind kind, RequestRejectionReason reason)
+                => Rejections.Add(new Rejection { Target = target, Kind = kind, Reason = reason });
+
+            public void LeaveSession() => LeaveCalls++;
+        }
+
+        private sealed class FakeClock
+        {
+            public double Now;
+            public double Read() => Now;
+        }
+
+        private FakeBackend _backend;
+        private FakeClock _clock;
+        private LobbyCoordinator _sut;
+        private int _sessionExitedCalls;
+
+        private static readonly PlayerId Host = new PlayerId(1);
+
+        [SetUp]
+        public void SetUp()
+        {
+            _backend = new FakeBackend();
+            _clock = new FakeClock();
+            _sessionExitedCalls = 0;
+
+            // 후보 목록의 첫 자리를 고르는 고정 난수원.
+            _sut = new LobbyCoordinator(
+                _backend,
+                new PreferenceRandomRoleAssignment(_ => 0),
+                _clock.Read,
+                () => _sessionExitedCalls++);
+
+            _sut.NotifyLobbyOpened("K7XM29", "테스트 방", Host);
+        }
+
+        /// <summary>1번부터 count 명을 입장시킨다. 1번이 방장이다.</summary>
+        private void JoinPlayers(int count)
+        {
+            for (var i = 1; i <= count; i++)
+            {
+                _sut.NotifyPlayerJoined(new PlayerId(i), $"P{i}");
+            }
+        }
+
+        private void ReadyAll(int count)
+        {
+            for (var i = 1; i <= count; i++)
+            {
+                _sut.HandleRequest(new PlayerId(i), LobbyRequestKind.SetReady, RolePreference.Thief, true);
+            }
+        }
+
+        // ─── 요청 반영 ──────────────────────────────────────────
+
+        [Test]
+        public void 준비_요청은_상태에_반영되고_전파된다()
+        {
+            JoinPlayers(2);
+            var before = _backend.PublishPlayersCalls;
+
+            _sut.HandleRequest(Host, LobbyRequestKind.SetReady, RolePreference.Thief, true);
+
+            Assert.AreEqual(ReadyState.Ready, _sut.Players[0].Ready);
+            Assert.Greater(_backend.PublishPlayersCalls, before, "Host 는 확정 결과를 전파해야 한다");
+        }
+
+        [Test]
+        public void 역할_변경_요청이_반영된다()
+        {
+            JoinPlayers(2);
+
+            _sut.HandleRequest(Host, LobbyRequestKind.ChangePreferredRole, RolePreference.Homeowner, false);
+
+            Assert.AreEqual(RolePreference.Homeowner, _sut.Players[0].PreferredRole);
+        }
+
+        [Test]
+        public void UI_요청은_백엔드로_나간다()
+        {
+            // 이탈만 예외다. 요청을 보내지 않고 세션을 닫는다
+            // (이탈은_요청을_보내지_않고_세션만_닫는다 참고).
+            _sut.RequestSetReady(true);
+            _sut.RequestSetReady(false);
+            _sut.RequestStartGame();
+            _sut.RequestChangePreferredRole(RolePreference.Homeowner);
+
+            CollectionAssert.AreEqual(
+                new[]
+                {
+                    LobbyRequestKind.SetReady,
+                    LobbyRequestKind.UnsetReady,
+                    LobbyRequestKind.StartGame,
+                    LobbyRequestKind.ChangePreferredRole
+                },
+                _backend.Requests);
+        }
+
+        // ─── 거절 ──────────────────────────────────────────────
+
+        [Test]
+        public void 이미_준비한_사람의_준비_요청은_거절된다()
+        {
+            JoinPlayers(2);
+            _sut.HandleRequest(Host, LobbyRequestKind.SetReady, RolePreference.Thief, true);
+
+            LobbyRequestRejection rejection = default;
+            _sut.RequestRejected += r => rejection = r;
+
+            _sut.HandleRequest(Host, LobbyRequestKind.SetReady, RolePreference.Thief, true);
+
+            Assert.AreEqual(LobbyRequestKind.SetReady, rejection.Kind);
+            Assert.AreEqual(RequestRejectionReason.AlreadyReady, rejection.Reason);
+        }
+
+        [Test]
+        public void 준비하지_않은_사람의_해제_요청은_거절된다()
+        {
+            JoinPlayers(2);
+
+            LobbyRequestRejection rejection = default;
+            _sut.RequestRejected += r => rejection = r;
+
+            _sut.HandleRequest(Host, LobbyRequestKind.UnsetReady, RolePreference.Thief, false);
+
+            Assert.AreEqual(RequestRejectionReason.NotReady, rejection.Reason);
+        }
+
+        [Test]
+        public void 준비를_마치면_역할_변경이_거절된다()
+        {
+            JoinPlayers(2);
+            _sut.HandleRequest(Host, LobbyRequestKind.SetReady, RolePreference.Thief, true);
+
+            LobbyRequestRejection rejection = default;
+            _sut.RequestRejected += r => rejection = r;
+
+            _sut.HandleRequest(Host, LobbyRequestKind.ChangePreferredRole, RolePreference.Homeowner, false);
+
+            Assert.AreEqual(RequestRejectionReason.AlreadyReady, rejection.Reason);
+            Assert.AreEqual(RolePreference.Thief, _sut.Players[0].PreferredRole, "거절됐으므로 바뀌면 안 된다");
+        }
+
+        [Test]
+        public void 목록에_없는_사람의_요청은_NotInLobby_로_거절된다()
+        {
+            JoinPlayers(2);
+            var stranger = new PlayerId(99);
+
+            _sut.HandleRequest(stranger, LobbyRequestKind.SetReady, RolePreference.Thief, true);
+
+            Assert.AreEqual(1, _backend.Rejections.Count);
+            Assert.AreEqual(stranger, _backend.Rejections[0].Target);
+            Assert.AreEqual(RequestRejectionReason.NotInLobby, _backend.Rejections[0].Reason);
+        }
+
+        [Test]
+        public void 방장이_아닌_사람의_시작_요청은_본인에게만_거절이_간다()
+        {
+            JoinPlayers(5);
+            ReadyAll(5);
+            var other = new PlayerId(2);
+
+            _sut.HandleRequest(other, LobbyRequestKind.StartGame, RolePreference.Thief, false);
+
+            Assert.AreEqual(1, _backend.Rejections.Count);
+            Assert.AreEqual(other, _backend.Rejections[0].Target, "요청한 사람만 봐야 한다");
+            Assert.AreEqual(RequestRejectionReason.NotHost, _backend.Rejections[0].Reason);
+            Assert.IsFalse(_sut.IsCountdownActive);
+        }
+
+        [Test]
+        public void 조건을_못_채운_시작_요청은_ConditionNotMet_로_거절된다()
+        {
+            JoinPlayers(3);
+            ReadyAll(3);
+
+            LobbyRequestRejection rejection = default;
+            _sut.RequestRejected += r => rejection = r;
+
+            _sut.HandleRequest(Host, LobbyRequestKind.StartGame, RolePreference.Thief, false);
+
+            Assert.AreEqual(RequestRejectionReason.ConditionNotMet, rejection.Reason);
+        }
+
+        // ─── 이벤트 발생 조건 ────────────────────────────────────
+
+        [Test]
+        public void 같은_값으로_바꾸면_아무_일도_일어나지_않는다()
+        {
+            JoinPlayers(2);
+            var publishes = _backend.PublishPlayersCalls;
+            var listChanges = 0;
+            _sut.PlayerListChanged += () => listChanges++;
+
+            // 기본값이 이미 도둑이다.
+            _sut.HandleRequest(Host, LobbyRequestKind.ChangePreferredRole, RolePreference.Thief, false);
+
+            Assert.AreEqual(publishes, _backend.PublishPlayersCalls);
+            Assert.AreEqual(0, listChanges);
+        }
+
+        [Test]
+        public void 인원이_늘면_방_정보와_목록이_함께_갱신된다()
+        {
+            var listChanges = 0;
+            var roomChanges = 0;
+            _sut.PlayerListChanged += () => listChanges++;
+            _sut.RoomChanged += _ => roomChanges++;
+
+            JoinPlayers(1);
+
+            Assert.AreEqual(1, listChanges);
+            Assert.AreEqual(1, roomChanges);
+            Assert.AreEqual(1, _sut.Room.CurrentPlayerCount);
+        }
+
+        [Test]
+        public void 이미_있는_사람이_다시_들어오면_무시한다()
+        {
+            JoinPlayers(2);
+            var count = _sut.Players.Count;
+
+            _sut.NotifyPlayerJoined(Host, "P1");
+
+            Assert.AreEqual(count, _sut.Players.Count);
+        }
+
+        // ─── StableOrder ────────────────────────────────────────
+
+        [Test]
+        public void 퇴장_후_재입장해도_StableOrder가_겹치지_않는다()
+        {
+            // 인원 수로 번호를 매기면 여기서 겹친다. 겹치면 클라이언트마다 목록 순서가 갈린다.
+            JoinPlayers(3);
+            _sut.NotifyPlayerLeft(new PlayerId(2));
+
+            _sut.NotifyPlayerJoined(new PlayerId(4), "P4");
+
+            var orders = new HashSet<int>();
+
+            for (var i = 0; i < _sut.Players.Count; i++)
+            {
+                Assert.IsTrue(orders.Add(_sut.Players[i].StableOrder), "StableOrder 가 겹쳤다");
+            }
+
+            Assert.AreEqual(3, _sut.Players.Count);
+        }
+
+        // ─── 카운트다운 ─────────────────────────────────────────
+
+        [Test]
+        public void 시작하면_카운트다운이_5부터_1까지_내려간다()
+        {
+            JoinPlayers(5);
+            ReadyAll(5);
+            var ticks = new List<int>();
+            _sut.CountdownTicked += t => ticks.Add(t);
+
+            _sut.HandleRequest(Host, LobbyRequestKind.StartGame, RolePreference.Thief, false);
+
+            for (var i = 1; i <= LobbyCoordinator.CountdownSeconds; i++)
+            {
+                _clock.Now += 1d;
+                _sut.Tick();
+            }
+
+            CollectionAssert.AreEqual(new[] { 5, 4, 3, 2, 1 }, ticks);
+        }
+
+        [Test]
+        public void 카운트다운이_끝나면_Scene_전환을_요청한다()
+        {
+            JoinPlayers(5);
+            ReadyAll(5);
+            var transitions = 0;
+            _sut.GameSceneTransitionRequested += () => transitions++;
+
+            _sut.HandleRequest(Host, LobbyRequestKind.StartGame, RolePreference.Thief, false);
+            _clock.Now += LobbyCoordinator.CountdownSeconds;
+            _sut.Tick();
+
+            Assert.AreEqual(1, transitions);
+            Assert.AreEqual(LobbyPhase.TransitionToGame, _sut.Room.Phase);
+            Assert.IsFalse(_sut.IsCountdownActive);
+        }
+
+        [Test]
+        public void 최종_역할은_카운트다운_시작_직후_한_번만_알린다()
+        {
+            JoinPlayers(5);
+            ReadyAll(5);
+            var assigned = 0;
+            _sut.FinalRoleAssigned += (_, __) => assigned++;
+
+            _sut.HandleRequest(Host, LobbyRequestKind.StartGame, RolePreference.Thief, false);
+
+            for (var i = 1; i <= LobbyCoordinator.CountdownSeconds; i++)
+            {
+                _clock.Now += 1d;
+                _sut.Tick();
+            }
+
+            Assert.AreEqual(1, assigned);
+        }
+
+        [Test]
+        public void 역할_알림_시점에는_이미_역할이_확정되어_있다()
+        {
+            // 알림보다 상태가 먼저다. 순서가 뒤바뀌면 구독자가 Unassigned 를 읽는다.
+            JoinPlayers(5);
+            ReadyAll(5);
+            var roleAtNotify = FinalRole.Unassigned;
+            var phaseAtNotify = LobbyPhase.Waiting;
+            _sut.FinalRoleAssigned += (role, _) =>
+            {
+                roleAtNotify = role;
+                phaseAtNotify = _sut.Room.Phase;
+            };
+
+            _sut.HandleRequest(Host, LobbyRequestKind.StartGame, RolePreference.Thief, false);
+
+            Assert.AreNotEqual(FinalRole.Unassigned, roleAtNotify);
+            Assert.AreEqual(LobbyPhase.Countdown, phaseAtNotify);
+        }
+
+        [Test]
+        public void 역할_알림이_카운트다운_알림보다_먼저다()
+        {
+            JoinPlayers(5);
+            ReadyAll(5);
+            var order = new List<string>();
+            _sut.FinalRoleAssigned += (_, __) => order.Add("role");
+            _sut.CountdownTicked += _ => order.Add("tick");
+
+            _sut.HandleRequest(Host, LobbyRequestKind.StartGame, RolePreference.Thief, false);
+
+            CollectionAssert.AreEqual(new[] { "role", "tick" }, order);
+        }
+
+        [Test]
+        public void 카운트다운_중에는_준비_해제가_거절된다()
+        {
+            JoinPlayers(5);
+            ReadyAll(5);
+            _sut.HandleRequest(Host, LobbyRequestKind.StartGame, RolePreference.Thief, false);
+
+            LobbyRequestRejection rejection = default;
+            _sut.RequestRejected += r => rejection = r;
+
+            _sut.HandleRequest(Host, LobbyRequestKind.UnsetReady, RolePreference.Thief, false);
+
+            Assert.AreEqual(RequestRejectionReason.PhaseNotAllowed, rejection.Reason);
+        }
+
+        [Test]
+        public void 클라이언트는_카운트다운_시간을_스스로_재지_않는다()
+        {
+            // 피어마다 각자 재면 값이 어긋난다. Host 가 전파한 값을 그대로 쓴다.
+            _backend.IsHost = false;
+            var ticks = new List<int>();
+            _sut.CountdownTicked += t => ticks.Add(t);
+
+            _sut.ApplyPhase(LobbyPhase.Countdown, 5);
+            _clock.Now += 10d;
+            _sut.Tick();
+
+            CollectionAssert.AreEqual(new[] { 5 }, ticks);
+            Assert.AreEqual(5, _sut.CountdownRemainingSeconds);
+        }
+
+        [Test]
+        public void 카운트다운_중_인원이_깨지면_대기로_되돌린다()
+        {
+            // 그대로 두면 집주인으로 배정된 사람이 나간 뒤에도 0까지 내려가
+            // 집주인 없는 4인 경기가 시작된다.
+            JoinPlayers(5);
+            ReadyAll(5);
+            _sut.HandleRequest(Host, LobbyRequestKind.StartGame, RolePreference.Thief, false);
+            Assert.IsTrue(_sut.IsCountdownActive);
+
+            var transitions = 0;
+            _sut.GameSceneTransitionRequested += () => transitions++;
+
+            _sut.NotifyPlayerLeft(new PlayerId(3));
+
+            _clock.Now += LobbyCoordinator.CountdownSeconds + 1d;
+            _sut.Tick();
+
+            Assert.IsFalse(_sut.IsCountdownActive);
+            Assert.AreEqual(LobbyPhase.Waiting, _sut.Room.Phase);
+            Assert.AreEqual(0, transitions, "경기가 시작되면 안 된다");
+        }
+
+        [Test]
+        public void 카운트다운이_접히면_배정된_역할도_지워진다()
+        {
+            JoinPlayers(5);
+            ReadyAll(5);
+            _sut.HandleRequest(Host, LobbyRequestKind.StartGame, RolePreference.Thief, false);
+
+            _sut.NotifyPlayerLeft(new PlayerId(3));
+
+            for (var i = 0; i < _sut.Players.Count; i++)
+            {
+                Assert.AreEqual(FinalRole.Unassigned, _sut.Players[i].FinalRole);
+            }
+        }
+
+        [Test]
+        public void 역할이_아직_안_왔으면_알림을_미룬다()
+        {
+            // 클라이언트에서 단계가 역할보다 먼저 적용될 수 있다.
+            // 그때 알리면 Unassigned 가 나가고, 이벤트는 한 번뿐이라 복구되지 않는다.
+            _backend.IsHost = false;
+            var announced = new List<FinalRole>();
+            _sut.FinalRoleAssigned += (role, _) => announced.Add(role);
+
+            _sut.ApplyPhase(LobbyPhase.Countdown, 5);
+
+            Assert.AreEqual(0, announced.Count, "역할이 없는 동안에는 알리지 않는다");
+
+            _sut.ApplyPlayers(new List<LobbyPlayerState>
+            {
+                LobbyPlayerState.Joined(Host, "P1", 0).WithFinalRole(FinalRole.Homeowner, true)
+            });
+
+            CollectionAssert.AreEqual(new[] { FinalRole.Homeowner }, announced);
+        }
+
+        [Test]
+        public void 역할_알림은_늦게_와도_한_번만_나간다()
+        {
+            _backend.IsHost = false;
+            var announced = 0;
+            _sut.FinalRoleAssigned += (_, __) => announced++;
+
+            _sut.ApplyPhase(LobbyPhase.Countdown, 5);
+
+            var players = new List<LobbyPlayerState>
+            {
+                LobbyPlayerState.Joined(Host, "P1", 0).WithFinalRole(FinalRole.Thief, false)
+            };
+
+            _sut.ApplyPlayers(players);
+            _sut.ApplyPhase(LobbyPhase.Countdown, 4);
+            _sut.ApplyPlayers(players);
+
+            Assert.AreEqual(1, announced);
+        }
+
+        // ─── 퇴장 ──────────────────────────────────────────────
+
+        [Test]
+        public void Host가_나가면_HostLeft로_알린다()
+        {
+            JoinPlayers(3);
+            LobbyExitReason? reason = null;
+            _sut.LobbyExited += r => reason = r;
+
+            _sut.NotifyHostLeft();
+
+            Assert.AreEqual(LobbyExitReason.HostLeft, reason);
+        }
+
+        [Test]
+        public void 퇴장하면_세션에_먼저_알린_뒤_이벤트를_낸다()
+        {
+            // 순서가 뒤바뀌면 구독자가 로비를 떠나자마자 방을 만들려 할 때
+            // 세션이 아직 "로비 안"이라 요청이 조용히 무시된다.
+            JoinPlayers(3);
+            var sessionCallsAtEvent = -1;
+            _sut.LobbyExited += _ => sessionCallsAtEvent = _sessionExitedCalls;
+
+            _sut.NotifyHostLeft();
+
+            Assert.AreEqual(1, sessionCallsAtEvent);
+        }
+
+        [Test]
+        public void 퇴장은_한_번만_알린다()
+        {
+            JoinPlayers(3);
+            var exits = 0;
+            _sut.LobbyExited += _ => exits++;
+
+            _sut.NotifyHostLeft();
+            _sut.NotifyDisconnected();
+
+            Assert.AreEqual(1, exits);
+            Assert.AreEqual(1, _sessionExitedCalls);
+        }
+
+        [Test]
+        public void 이탈_통보를_받아도_세션을_다시_닫지_않는다()
+        {
+            // 세션을 닫는 것은 나가는 본인의 몫이다(RequestLeaveLobby).
+            // Host 가 통보를 받고 또 닫으면 자기 이탈에서 LeaveSession 이 두 번 불린다.
+            JoinPlayers(3);
+
+            _sut.HandleRequest(Host, LobbyRequestKind.LeaveLobby, RolePreference.Thief, false);
+            _sut.HandleRequest(new PlayerId(2), LobbyRequestKind.LeaveLobby, RolePreference.Thief, false);
+
+            Assert.AreEqual(0, _backend.LeaveCalls);
+        }
+
+        [Test]
+        public void 방장도_이탈하면_목록에서_빠진다()
+        {
+            // 방장이라고 목록 처리가 달라지지 않는다. 방장 교체를 하지 않으므로
+            // 남은 사람들은 백엔드에서 NotifyHostLeft 를 따로 받는다.
+            JoinPlayers(3);
+
+            _sut.HandleRequest(Host, LobbyRequestKind.LeaveLobby, RolePreference.Thief, false);
+
+            Assert.AreEqual(2, _sut.Players.Count);
+        }
+
+        [Test]
+        public void 남은_사람_입장에서는_이탈자가_목록에서만_빠진다()
+        {
+            // Host 관점. 남은 사람의 로비는 유지된다.
+            JoinPlayers(3);
+            var exits = 0;
+            _sut.LobbyExited += _ => exits++;
+
+            _sut.HandleRequest(new PlayerId(2), LobbyRequestKind.LeaveLobby, RolePreference.Thief, false);
+
+            Assert.AreEqual(2, _sut.Players.Count);
+            Assert.AreEqual(0, exits, "남은 사람의 로비는 유지된다");
+        }
+
+        [Test]
+        public void 이탈을_요청한_본인은_곧바로_로비에서_빠져나온다()
+        {
+            // 이탈자 관점. Host 응답을 기다리면, 응답이 오지 않을 때 로비에 갇힌다.
+            // 세션을 풀지 않으면 그 뒤로 방 생성·참가가 영구히 막힌다.
+            JoinPlayers(3);
+            LobbyExitReason? reason = null;
+            _sut.LobbyExited += r => reason = r;
+
+            _sut.RequestLeaveLobby();
+
+            Assert.AreEqual(LobbyExitReason.SelfLeft, reason);
+            Assert.AreEqual(1, _sessionExitedCalls, "세션이 풀려야 다시 방을 만들 수 있다");
+            Assert.AreEqual(1, _backend.LeaveCalls);
+        }
+
+        [Test]
+        public void 이탈은_요청을_보내지_않고_세션만_닫는다()
+        {
+            // 요청을 보내봐야 같은 호출 안에서 연결을 닫으므로 전송이 보장되지 않는다.
+            // Host 는 끊김 감지로 목록을 정리한다.
+            JoinPlayers(3);
+
+            _sut.RequestLeaveLobby();
+
+            CollectionAssert.IsEmpty(_backend.Requests);
+            Assert.AreEqual(1, _backend.LeaveCalls);
+        }
+
+        [Test]
+        public void 이탈을_연타해도_세션은_한_번만_닫는다()
+        {
+            // 첫 호출로 이미 종료된 러너를 두 번째 호출이 다시 건드린다.
+            JoinPlayers(3);
+            var exits = 0;
+            _sut.LobbyExited += _ => exits++;
+
+            _sut.RequestLeaveLobby();
+            _sut.RequestLeaveLobby();
+            _sut.RequestLeaveLobby();
+
+            Assert.AreEqual(1, _backend.LeaveCalls);
+            Assert.AreEqual(1, exits);
+        }
+
+        [Test]
+        public void 클라이언트에서는_로비_진입이_받은_목록을_지우지_않는다()
+        {
+            // NotifyLobbyOpened 와 복제 중 어느 것이 먼저 올지 이 계층은 보장할 수 없다.
+            // 복제가 먼저 왔는데 지워버리면, 아무도 상태를 바꾸지 않는 동안 빈 로비가 계속 보인다.
+            _backend.IsHost = false;
+            _sut.ApplyPlayers(new List<LobbyPlayerState>
+            {
+                LobbyPlayerState.Joined(Host, "P1", 0),
+                LobbyPlayerState.Joined(new PlayerId(2), "P2", 1)
+            });
+
+            _sut.NotifyLobbyOpened("A2B3C4", "새 방", Host);
+
+            Assert.AreEqual(2, _sut.Players.Count, "받은 목록이 지워지면 안 된다");
+            Assert.AreEqual("A2B3C4", _sut.Room.RoomCode);
+        }
+
+        // ─── 재입장 ─────────────────────────────────────────────
+
+        [Test]
+        public void 다시_로비에_들어오면_지난_로비의_흔적이_지워진다()
+        {
+            JoinPlayers(3);
+            _sut.NotifyHostLeft();
+
+            _sut.NotifyLobbyOpened("A2B3C4", "새 방", Host);
+
+            Assert.AreEqual(0, _sut.Players.Count, "이전 참가자가 남으면 안 된다");
+            Assert.AreEqual("A2B3C4", _sut.Room.RoomCode);
+            Assert.AreEqual(LobbyPhase.Waiting, _sut.Room.Phase);
+        }
+
+        [Test]
+        public void 두_번째_로비에서도_퇴장이_통보된다()
+        {
+            // _hasExited 를 되돌리지 않으면 두 번째 로비의 퇴장이 조용히 삼켜지고
+            // 세션이 "로비 안"으로 남아 방 생성·참가가 영구히 막힌다.
+            JoinPlayers(3);
+            _sut.NotifyHostLeft();
+
+            _sut.NotifyLobbyOpened("A2B3C4", "새 방", Host);
+            JoinPlayers(2);
+
+            var exits = 0;
+            _sut.LobbyExited += _ => exits++;
+
+            _sut.NotifyHostLeft();
+
+            Assert.AreEqual(1, exits);
+            Assert.AreEqual(2, _sessionExitedCalls, "두 번 모두 세션이 풀려야 한다");
+        }
+
+        [Test]
+        public void 재입장해도_StableOrder는_지난_로비와_겹치지_않는다()
+        {
+            JoinPlayers(3);
+            var before = new HashSet<int>();
+
+            for (var i = 0; i < _sut.Players.Count; i++) { before.Add(_sut.Players[i].StableOrder); }
+
+            _sut.NotifyHostLeft();
+            _sut.NotifyLobbyOpened("A2B3C4", "새 방", Host);
+            JoinPlayers(2);
+
+            for (var i = 0; i < _sut.Players.Count; i++)
+            {
+                Assert.IsFalse(before.Contains(_sut.Players[i].StableOrder), "지난 로비 값과 겹쳤다");
+            }
+        }
+
+        // ─── 생성자 방어 ────────────────────────────────────────
+
+        [Test]
+        public void 생성자_인자가_null이면_예외를_던진다()
+        {
+            var policy = new PreferenceRandomRoleAssignment(_ => 0);
+
+            Assert.Throws<System.ArgumentNullException>(
+                () => new LobbyCoordinator(null, policy, _clock.Read));
+            Assert.Throws<System.ArgumentNullException>(
+                () => new LobbyCoordinator(_backend, null, _clock.Read));
+            Assert.Throws<System.ArgumentNullException>(
+                () => new LobbyCoordinator(_backend, policy, null));
+        }
+    }
+}
