@@ -18,7 +18,7 @@ MonoBehaviour:
     AppIdQuantum: 
     AppIdChat: 
     AppIdVoice: 
-    AppVersion: 
+    AppVersion: 0.1
     UseNameServer: 1
     FixedRegion: 
     Server: 
