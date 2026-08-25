@@ -1,0 +1,27 @@
+Stair-named objects found: 6
+  - Stair @ (-56.98, -2.80, -49.60) (children renderers: 1)
+  - Stair @ (-56.58, -2.40, -49.60) (children renderers: 1)
+  - Stair @ (-58.98, -4.79, -47.60) (children renderers: 1)
+  - Stair @ (-58.98, -4.79, -49.60) (children renderers: 1)
+  - Stair @ (-56.58, -2.40, -47.60) (children renderers: 1)
+  - Stair @ (-56.98, -2.80, -47.60) (children renderers: 1)
+Stair renderers found: 6
+  - object1 bounds.center=(-56.98, -2.00, -49.60) size=(2.00, 2.40, 2.40)
+  - object1 bounds.center=(-56.58, -1.60, -49.60) size=(2.00, 2.40, 2.40)
+  - object1 bounds.center=(-58.98, -3.99, -47.60) size=(2.00, 2.40, 2.40)
+  - object1 bounds.center=(-58.98, -3.99, -49.60) size=(2.00, 2.40, 2.40)
+  - object1 bounds.center=(-56.58, -1.60, -47.60) size=(2.00, 2.40, 2.40)
+  - object1 bounds.center=(-56.98, -2.00, -47.60) size=(2.00, 2.40, 2.40)
+Combined world bounds: center=(-57.78, -2.79, -48.60) size=(4.40, 4.79, 4.40) min=(-59.98, -5.19, -50.80) max=(-55.58, -0.40, -46.40)
+Terrains in scene: 8
+Terrain 'Terrain_(1000.00, 0.00, -1000.00)' pos=(1000.00, 0.00, -1000.00) size=(1000.00, 600.00, 1000.00) holesRes=512 overlaps=False
+Terrain 'Terrain_(1000.00, 0.00, 0.00)' pos=(1000.00, 0.00, 0.00) size=(1000.00, 600.00, 1000.00) holesRes=512 overlaps=False
+Terrain 'Terrain' pos=(0.00, 0.00, 0.00) size=(1000.00, 600.00, 1000.00) holesRes=512 overlaps=False
+Terrain 'Terrain_(-1000.00, 0.00, -1000.00)' pos=(-1000.00, 0.00, -1000.00) size=(1000.00, 600.00, 1000.00) holesRes=512 overlaps=True
+  -> Carved hole on 'Terrain_(-1000.00, 0.00, -1000.00)' holesGrid x=[481,484) z=[485,489)
+  -> Readback: 12 hole texels, 0 solid texels (expected all hole).
+  -> Neighbor check at (478,482): solid=True (expected true, untouched).
+Terrain 'Terrain_(0.00, 0.00, -1000.00)' pos=(0.00, 0.00, -1000.00) size=(1000.00, 600.00, 1000.00) holesRes=512 overlaps=False
+Terrain 'Terrain_(-2000.00, 0.00, -1000.00)' pos=(-2000.00, 0.00, -1000.00) size=(1000.00, 600.00, 1000.00) holesRes=512 overlaps=False
+Terrain 'Terrain_(-2000.00, 0.00, 0.00)' pos=(-2000.00, 0.00, 0.00) size=(1000.00, 600.00, 1000.00) holesRes=512 overlaps=False
+Terrain 'Terrain_(-1000.00, 0.00, 0.00)' pos=(-1000.00, 0.00, 0.00) size=(1000.00, 600.00, 1000.00) holesRes=512 overlaps=False
