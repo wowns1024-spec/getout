@@ -35,3 +35,221 @@ MonoBehaviour:
     prefab: {fileID: 1690117835345764520, guid: 867d636f7aa2cb54c983833bc70722ea, type: 3}
   - name: Stair
     prefab: {fileID: 919132149155446097, guid: 822393a009d11904f99daf57b67e4c6a, type: 3}
+  - name: Acoustic Guitar Beige
+    prefab: {fileID: 1344463410360530450, guid: 88e418e8a793de547be84bc7d6ad56e1, type: 3}
+  - name: Acoustic Guitar Black
+    prefab: {fileID: 6194506292682951844, guid: 51a85d1a2ba1c904faf2286dee8e6bef, type: 3}
+  - name: Acoustic Guitar Blue
+    prefab: {fileID: 4897599019454065852, guid: fa60aa2985e4dd1469d4932fbb84b619, type: 3}
+  - name: Acoustic Guitar Red
+    prefab: {fileID: 7575880407537617372, guid: 42d2036744f2c5549a520fb2f28d5b47, type: 3}
+  - name: Amplifier
+    prefab: {fileID: 3954806777860621859, guid: 8df51c1113b258a48b5ffb9de9dfe5ce, type: 3}
+  - name: Bass Guitar Black
+    prefab: {fileID: 3171889682695117717, guid: 390dd4e454da57e4786bd17ce2992c1f, type: 3}
+  - name: Bass Guitar Firebird Beige
+    prefab: {fileID: 2759092416927296148, guid: 65a3447f2691cb84a81880a7d25dc497, type: 3}
+  - name: Bass Guitar Firebird Black
+    prefab: {fileID: 8650231281531248458, guid: 87ce8a7539a70cb4ebe9782c2c134927, type: 3}
+  - name: Bass Guitar Firebird Red
+    prefab: {fileID: 4337432969295808608, guid: 4427679a68de2c04c8bac8ab78a16c37, type: 3}
+  - name: Bass Guitar Firebird Yellow
+    prefab: {fileID: 8597855417618169776, guid: 2513b04c9ac400342a82051890c993a5, type: 3}
+  - name: Bass Guitar Orange
+    prefab: {fileID: 62313446385236635, guid: b3d3914a33fffe9429b13554b49cdb69, type: 3}
+  - name: Bass Guitar Red
+    prefab: {fileID: 5067240518515287916, guid: 2859bc8d664576c42ba894304a7bf3f5, type: 3}
+  - name: Bass Guitar White
+    prefab: {fileID: 8551190295284559159, guid: 33be68bd7f8646d489f565354425513c, type: 3}
+  - name: Cello A
+    prefab: {fileID: 6199524963656934226, guid: eeab70f4d841ecb4fbd434598bf6ea52, type: 3}
+  - name: Cello B
+    prefab: {fileID: 6321543715926942224, guid: f13c0bb09a38d614a87bb52f8eefd62f, type: 3}
+  - name: Cello Bow
+    prefab: {fileID: 2401830289329856892, guid: 224add6dda949e24caa70460e7345d20, type: 3}
+  - name: Cello C
+    prefab: {fileID: 5795906930143092714, guid: 4bc81e7bd27d6b04fade588624198f2f, type: 3}
+  - name: Cello Stand A
+    prefab: {fileID: 6009280804826226046, guid: eb4e1bdcca191d547ba93ca4062ceaf3, type: 3}
+  - name: Conga Drum B
+    prefab: {fileID: 7515059436040541539, guid: 0dd4121cb8a23354491c3817cb0655f6, type: 3}
+  - name: "Conga Drum \u0421"
+    prefab: {fileID: 328438965714796760, guid: 3eed44591bbcf5b4f891d39059033b31, type: 3}
+  - name: Conga Drum
+    prefab: {fileID: 8466178203601572850, guid: 77d67ebc711ef474884dc0e1a160c95c, type: 3}
+  - name: Dj Mixer
+    prefab: {fileID: 8470916218144012176, guid: 33e0b851e8e6b5d48a25fa1cddeace2c, type: 3}
+  - name: Drum Barrel
+    prefab: {fileID: 6379156548347137762, guid: c2ca1f1952f5d9d489f742a2b5b914aa, type: 3}
+  - name: Drum Stick
+    prefab: {fileID: 2860206245587581557, guid: 60d20d6d21e456e4ab2241295aa8ab4a, type: 3}
+  - name: Drums A
+    prefab: {fileID: 2424284929063792135, guid: 0e33b48dc4b99d44ba9de967ec8acf8e, type: 3}
+  - name: Drums B
+    prefab: {fileID: 154774542740420808, guid: 2845d01bc79a07e42a99f71efed2d51e, type: 3}
+  - name: Drums C
+    prefab: {fileID: 869717005293682761, guid: b5ceeee292826194a97815c4de09666c, type: 3}
+  - name: Electric Guitar Arrow Black
+    prefab: {fileID: 3958567345401334762, guid: f343f980553601a468e11d52ac44e16c, type: 3}
+  - name: Electric Guitar Arrow Brown
+    prefab: {fileID: 1746903103480790300, guid: 5654595bc61a8b54186ce628f0f482c2, type: 3}
+  - name: Electric Guitar Arrow Red
+    prefab: {fileID: 3926222601486524411, guid: d26c5598990f75644a3bdf9ea0372ea4, type: 3}
+  - name: Electric Guitar Arrow White
+    prefab: {fileID: 3520624815121332178, guid: 39ba3ef063d2b0a4caded2c6288342da, type: 3}
+  - name: Electric Guitar Telecaster Black
+    prefab: {fileID: 6031136399419187081, guid: 81d82634b0a605c4e9da50f0293b51ca, type: 3}
+  - name: Electric Guitar Telecaster Blue
+    prefab: {fileID: 4931963506979295729, guid: 54f7487297bdc194c8fa46285458f5fe, type: 3}
+  - name: Electric Guitar Telecaster Red
+    prefab: {fileID: 5803966401610408321, guid: deff9a39fa15bc7499294181cfcbcb45, type: 3}
+  - name: Electric Guitar Telecaster White
+    prefab: {fileID: 1264855660550438048, guid: f0400dcb6ba82f3468069a69a51459d5, type: 3}
+  - name: Instrument Chair
+    prefab: {fileID: 2471597711171956637, guid: a3d96b866c5b0454185e29aa8dffef79, type: 3}
+  - name: Microfon Stand A
+    prefab: {fileID: 6536839070969460314, guid: 965ce40f67b139845abf1bb7ba881f68, type: 3}
+  - name: Microfon Stand B
+    prefab: {fileID: 3475718450098894177, guid: c2db2e55b9fcae447a3821e8c27924d9, type: 3}
+  - name: Note Stand
+    prefab: {fileID: 1239467347652948182, guid: e161f130f09e8a546bdab688c42b98a1, type: 3}
+  - name: Piano Black
+    prefab: {fileID: 5419073835300680603, guid: 666b69e31f6cd254e9b978eca46603d5, type: 3}
+  - name: Piano White
+    prefab: {fileID: 1413816005183559747, guid: 8c5c83e337bccec4d8b17df8e389a150, type: 3}
+  - name: Saxophone
+    prefab: {fileID: 7461376051898926299, guid: 2a88fed84241741419d87a9789523575, type: 3}
+  - name: Sound Speaker
+    prefab: {fileID: 4397344194321084059, guid: 3f211ddaad1c35a42897d32fa5e3c830, type: 3}
+  - name: Stand Guitar
+    prefab: {fileID: 2749467802085201453, guid: dda9d662044eb0946b09f5c1f7f35f7b, type: 3}
+  - name: Stand
+    prefab: {fileID: 91922765136579647, guid: 615a7772090e5b14ca1b301c857fe52d, type: 3}
+  - name: Synth
+    prefab: {fileID: 426908788845159906, guid: 10cd27ea31ee3df4cae2fd43516c057d, type: 3}
+  - name: Trumpet
+    prefab: {fileID: 93972097495953767, guid: 5b90bb9cae119cf46a475f5afcce1f51, type: 3}
+  - name: Violin Bow
+    prefab: {fileID: 5799844243977337942, guid: 2c919252895e8a2419f73941b00e4d01, type: 3}
+  - name: Violin
+    prefab: {fileID: 7909360083321477596, guid: 19117b63542301f48bc1e6430cd542d1, type: 3}
+  - name: SM_Alcove_01
+    prefab: {fileID: 1846208716538333030, guid: 30de34a35a4305c4498f476c8678d541, type: 3}
+  - name: SM_Archway_01
+    prefab: {fileID: 3152954606340538895, guid: 92b9500dcd2ea724780127ee172ee9a7, type: 3}
+  - name: SM_Ball_01
+    prefab: {fileID: 3487769888083033031, guid: a6f5b2e09e2cfec45b1803180ac584d5, type: 3}
+  - name: SM_Bench_01
+    prefab: {fileID: 6703019572579880635, guid: 4383a2e5cb59a9a47b88d999c2299e4a, type: 3}
+  - name: SM_Bench_02
+    prefab: {fileID: 6133992563787848647, guid: f69fa572bedaac24b813b2dd34fce7b0, type: 3}
+  - name: SM_Bench_03
+    prefab: {fileID: 4731363833152447829, guid: 7771c02e50845c148830a38f099c87ce, type: 3}
+  - name: SM_Border_01
+    prefab: {fileID: 2286156552527579798, guid: e1b71672fd2c5ab41bb58d8c8bbb8469, type: 3}
+  - name: SM_Border_40
+    prefab: {fileID: 5275270548676325789, guid: f57df6306c27153428ccdaf4afc9067d, type: 3}
+  - name: SM_Border_100
+    prefab: {fileID: 5570012496207360367, guid: d3293ea4a24df1840bb80a59cf73ef0f, type: 3}
+  - name: SM_Border_200
+    prefab: {fileID: 8883091523930676877, guid: 2d75f008eccc7ba40b8c5236e0b10311, type: 3}
+  - name: SM_Box_Ground_01
+    prefab: {fileID: 3865387857548848110, guid: a6127c022565ea946804415a1af07b12, type: 3}
+  - name: SM_Chair_01
+    prefab: {fileID: 7573520422180465665, guid: 500925a97305aff4a8bc1171f7643ff4, type: 3}
+  - name: SM_Chair_02
+    prefab: {fileID: 9083170598403261171, guid: f9c7a0fb35d0caf4ca51e7ca6fc9a87a, type: 3}
+  - name: SM_Crossbar_Stairs_01
+    prefab: {fileID: 530147588502193990, guid: 0a01ce2f5c886ac469ab722a233b6650, type: 3}
+  - name: SM_Flowers_01
+    prefab: {fileID: 4337116803773559145, guid: ad08133495a7adb49b6ccc63132fd923, type: 3}
+  - name: SM_Flowers_02
+    prefab: {fileID: 3395260072555334217, guid: 49d0e1a0411092349ab46bb76dd7e5b5, type: 3}
+  - name: SM_Flowers_03
+    prefab: {fileID: 5654759934159595845, guid: b2f9830beaa7bc64a93b9cec2e7a3916, type: 3}
+  - name: SM_Game_Piramid_01
+    prefab: {fileID: 7226899359155137390, guid: a44cccc20f3187546becc81725456fb2, type: 3}
+  - name: SM_Game_Stairs_01
+    prefab: {fileID: 947576878283017124, guid: 3b50afe5616a95e4d8fcb29f08b823fa, type: 3}
+  - name: SM_Grass_01
+    prefab: {fileID: 6391572996815671003, guid: 5fe99a1fac0a3004cafced165f34aba2, type: 3}
+  - name: SM_Grass_02
+    prefab: {fileID: 6767546374251425599, guid: e2947d46bde79124c82b000f57bf9ca1, type: 3}
+  - name: SM_Grass_03
+    prefab: {fileID: 7291038580486291444, guid: a96ec426591c1a74b90aa643726f600d, type: 3}
+  - name: SM_Lamp_01
+    prefab: {fileID: 6592526923072191675, guid: 308803aad978b3c48a7a7174dc84ef86, type: 3}
+  - name: SM_Playground_01
+    prefab: {fileID: 4962223851112443088, guid: 372d31140fa703a4dbfe7f1f34bd4a98, type: 3}
+  - name: SM_Playground_02
+    prefab: {fileID: 2446329296860682998, guid: 320e1716c0bedb84a91c9707981bd279, type: 3}
+  - name: SM_Playground_03
+    prefab: {fileID: 6887492905121085115, guid: 2a1e00f6fd8038f4eb484539be2d71d2, type: 3}
+  - name: SM_Playground_04
+    prefab: {fileID: 3448096148395246193, guid: 0ed0922b8b8e6b0479c7f593d52df669, type: 3}
+  - name: SM_Playground_05
+    prefab: {fileID: 4207457694302367893, guid: 7a9b12c91eb11314eb8dbbeeb81b7593, type: 3}
+  - name: SM_Railings_01
+    prefab: {fileID: 5879730223814200956, guid: 19cf7c2c56fd68545a31c378b59a6b92, type: 3}
+  - name: SM_Railings_220
+    prefab: {fileID: 4251048322367009210, guid: 20defdf087831834e9fe91491e024973, type: 3}
+  - name: SM_Railings_Angle_01
+    prefab: {fileID: 2020436221224429820, guid: 6ed24e37d2b36dc45977bf6b83f69595, type: 3}
+  - name: SM_Rings_Crossbar_01
+    prefab: {fileID: 4455263080433830715, guid: ad642aad4a32e5f4288f38f16fecd99b, type: 3}
+  - name: SM_Sandbox_01
+    prefab: {fileID: 5130029478089651992, guid: 189a0b5ee84cb454e98d2835383607d1, type: 3}
+  - name: SM_Sandbox_02
+    prefab: {fileID: 7093660499286963764, guid: ee3d910545b206946a646dfdbb9b8c71, type: 3}
+  - name: SM_Sandbox_03
+    prefab: {fileID: 4259539283039676125, guid: f0badc85adb9b744ea1894728e94ef2f, type: 3}
+  - name: SM_Stand_01
+    prefab: {fileID: 1651336645242926817, guid: 2e045b07ba0f74947bd82b767b57b5fa, type: 3}
+  - name: SM_Stand_02
+    prefab: {fileID: 5564983022489243425, guid: 4de75b156eca74e4cb387cb66d846bca, type: 3}
+  - name: SM_Stone_01
+    prefab: {fileID: 5235933020984592719, guid: fe8749275d701b4418ca6a811ea83976, type: 3}
+  - name: SM_Stone_02
+    prefab: {fileID: 259534554852313541, guid: 9e065b028a5d26a43b4157d88572f54d, type: 3}
+  - name: SM_Swings_01
+    prefab: {fileID: 207510570429624245, guid: 9fc0d344e6ba1574183600c17ba78f3b, type: 3}
+  - name: SM_Swings_02
+    prefab: {fileID: 5617008723372108304, guid: 44239bcf89012c540843eb92d48b4351, type: 3}
+  - name: SM_Swings_03
+    prefab: {fileID: 7690065063643396277, guid: 16d4c257c40500540bf530cf3ca1ae27, type: 3}
+  - name: SM_Swings_04
+    prefab: {fileID: 5322093474552579706, guid: 76127311a732f7f4683e127ce2d794b5, type: 3}
+  - name: SM_Table_01
+    prefab: {fileID: 2803530938579133470, guid: c2c9d020f4e67ae4b83c54faa410ad9e, type: 3}
+  - name: SM_Table_02
+    prefab: {fileID: 7908459327875329471, guid: 12052b0eb059abf42a1c6ce6208507dc, type: 3}
+  - name: SM_Toy_01
+    prefab: {fileID: 4227770572395643567, guid: 7db570eaa30856d4990fda8502c9ce04, type: 3}
+  - name: SM_Toy_02
+    prefab: {fileID: 7718196877719149443, guid: d76604d888e1f2e4a9ea00687d223934, type: 3}
+  - name: SM_Toy_03
+    prefab: {fileID: 2920579843610485532, guid: 5557004b13d0f4644bff0b6278ea475b, type: 3}
+  - name: SM_Toy_04
+    prefab: {fileID: 4994351627686537942, guid: f397ff5fa4702af4eb0ee7721adacc54, type: 3}
+  - name: SM_Toy_05
+    prefab: {fileID: 1860204950555500670, guid: 0841527e7a56414448c3a4f010c3e1fe, type: 3}
+  - name: SM_Toy_06
+    prefab: {fileID: 3885205801483390603, guid: 8162285b6b8717e4bb13e44c94b9e83d, type: 3}
+  - name: SM_Toy_07
+    prefab: {fileID: 6251621407145054174, guid: e82daa09e0925164282b8c8639cd585c, type: 3}
+  - name: SM_Toy_08
+    prefab: {fileID: 1581076150795937726, guid: a9ec45772d935864bbb59e8f4d2feab7, type: 3}
+  - name: SM_Trash_01
+    prefab: {fileID: 8080791612385640318, guid: df5f74d542da77f46b448ff86a251662, type: 3}
+  - name: SM_Trash_02
+    prefab: {fileID: 6598686750349785018, guid: ee4a7f34f5261724c901112cd4fb5846, type: 3}
+  - name: SM_Trash_03
+    prefab: {fileID: 2273859514413515652, guid: 689939cca3be1eb42bb030f4013c62e3, type: 3}
+  - name: SM_Tree_01
+    prefab: {fileID: 3855868508848879697, guid: 6a3bea1dd0263bf43861bde07f3af72f, type: 3}
+  - name: SM_Tree_02
+    prefab: {fileID: 8572224221814955538, guid: fd6a3b627ddc2df4d89542b893289c52, type: 3}
+  - name: SM_Tree_03
+    prefab: {fileID: 6539010581056835241, guid: ead76e3a9a32299448dfa6d8122b482e, type: 3}
+  - name: SM_Tube_01
+    prefab: {fileID: 2463392687493586225, guid: 918a8146c8dd2c749bc63349d9ca7c46, type: 3}
