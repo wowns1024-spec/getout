@@ -1,0 +1,161 @@
+using Fusion;
+using UnityEngine;
+
+namespace GetOut.Interaction.Network
+{
+    // IHoldAuthority 요청-승인 구조의 네트워크 어댑터 (수직 관통 1호: 하수구 탈출).
+    //
+    // 판정과 상태 확정은 전부 Host(StateAuthority)에서 일어난다. 클라이언트는
+    // RPC로 시작/취소를 요청만 하고, 결과는 [Networked] 상태 복제로 받아본다.
+    // 규칙·시간 전이·선점 예약은 오프라인 코어(SewerEscapeRule / HoldInteractionTracker /
+    // LocalHoldAuthority)를 그대로 재사용한다 — 이 클래스는 운반과 시간 공급만 담당한다.
+    public sealed class NetworkHoldAuthority : NetworkBehaviour
+    {
+        // [테스트전용] 실값 미정. GAME_RULES: "정확히 2초" / 유효 거리.
+        // 규칙 코드가 아니라 설정 공급 지점이므로 인스펙터 기본값으로 둔다.
+        [SerializeField] private float _holdSeconds = 2f;
+        [SerializeField] private float _maxInteractDistance = 3f;
+
+        // 복제 상태 — 클라이언트 표시용. 확정은 Host만 한다.
+        [Networked] public PlayerRef Holder { get; private set; }
+        [Networked] public float ReplicatedElapsedSeconds { get; private set; }
+        [Networked] public NetworkBool IsUsed { get; private set; }
+
+        public float RequiredSeconds => _holdSeconds;
+        public bool HasHolder => Holder != PlayerRef.None;
+
+        // Host 전용 코어. 클라이언트에서는 만들지 않는다 — 판정 코드가 두 곳에서 도는 것을 막는다.
+        private LocalHoldAuthority _reservations;
+        private HoldInteractionTracker _tracker;
+        private SewerEscapeRule _rule;
+
+        private int TargetId => unchecked((int)Object.Id.Raw);
+
+        public override void Spawned()
+        {
+            if (!HasStateAuthority)
+            {
+                return;
+            }
+            _reservations = new LocalHoldAuthority();
+            _tracker = new HoldInteractionTracker(_reservations);
+            _rule = new SewerEscapeRule(new SewerEscapeSettings(_holdSeconds, _maxInteractDistance));
+        }
+
+        // Host 전용 진입점. 클라이언트의 홀드 의사는 RPC가 아니라 Fusion 입력(TestNetworkInput)으로
+        // 전달되고, Host 측 아바타가 입력 틱에서 이 메서드를 부른다.
+        // (이 프로젝트의 Fusion DLL은 RPC 진입 검사(CheckInvokeRpc)가 internal이라 위빙된 RPC가
+        //  호출 즉시 MethodAccessException으로 죽는다 — Network 파트와 정리 전까지 RPC 금지.)
+        // 거부는 무응답이다 — 거부 사유 전달(UI 문구)은 UI 계약과 함께 후속으로 정한다.
+        public void HostRequestBeginHold(PlayerRef requester)
+        {
+            // 선점 규칙: 먼저 유효하게 시작한 한 명만 예약을 가진다.
+            if (!HasStateAuthority || _tracker == null || _tracker.State == HoldState.Holding)
+            {
+                return;
+            }
+
+            ActorSnapshot snapshot = BuildSnapshot(requester);
+            if (!_rule.CanBegin(in snapshot).Allowed)
+            {
+                return;
+            }
+
+            if (!_tracker.TryStart(new HoldRequest(requester.PlayerId, TargetId), _rule.HoldSeconds))
+            {
+                return;
+            }
+
+            Holder = requester;
+            ReplicatedElapsedSeconds = 0f;
+        }
+
+        // 상호작용 키 해제에 의한 취소. 예약자가 아닌 요청은 무시한다 (멱등).
+        public void HostRequestCancelHold(PlayerRef requester)
+        {
+            if (!HasStateAuthority || _tracker == null || requester != Holder)
+            {
+                return;
+            }
+            CancelHold(HoldCancelReason.InputReleased);
+        }
+
+        public override void FixedUpdateNetwork()
+        {
+            if (!HasStateAuthority || _tracker == null || _tracker.State != HoldState.Holding)
+            {
+                return;
+            }
+
+            // GAME_RULES: 시작 후에도 거리 이탈·상태이상이면 취소 — 매 틱 재검증.
+            ActorSnapshot snapshot = BuildSnapshot(Holder);
+            HoldRuleVerdict verdict = _rule.CanContinue(in snapshot);
+            if (!verdict.Allowed)
+            {
+                CancelHold(MapDenyToCancel(verdict.Reason));
+                return;
+            }
+
+            HoldState state = _tracker.Tick(Runner.DeltaTime);
+            ReplicatedElapsedSeconds = _tracker.ElapsedSeconds;
+
+            if (state == HoldState.Completed)
+            {
+                // "예약자의 상호작용이 취소되면 하수구를 소모하지 않고" — 소모 확정은 완료 경로뿐.
+                _rule.MarkUsed();
+                IsUsed = true;
+                ClearHolder();
+            }
+            else if (state == HoldState.Canceled)
+            {
+                ClearHolder();
+            }
+        }
+
+        private void CancelHold(HoldCancelReason reason)
+        {
+            _tracker.Cancel(reason);
+            ClearHolder();
+        }
+
+        private void ClearHolder()
+        {
+            Holder = PlayerRef.None;
+            ReplicatedElapsedSeconds = 0f;
+        }
+
+        private ActorSnapshot BuildSnapshot(PlayerRef player)
+        {
+            // 거리만 실측한다. 아바타가 없으면(접속 종료 등) 거리 무한대 → 거리 이탈 취소로 수렴.
+            float distance = float.MaxValue;
+            if (Runner.TryGetPlayerObject(player, out NetworkObject avatar) && avatar != null)
+            {
+                distance = Vector3.Distance(avatar.transform.position, transform.position);
+            }
+
+            // [테스트전용] 역할·시야·상태이상은 담당 파트 어댑터가 아직 없어 통과값으로 둔다.
+            // 역할은 Network FinalRole 매핑, 시야·상태이상은 Player 어댑터가 붙으면 실측으로 교체.
+            return new ActorSnapshot(
+                player.PlayerId,
+                PlayerRole.Thief,
+                distance,
+                hasLineOfSight: true,
+                isIncapacitated: false);
+        }
+
+        private static HoldCancelReason MapDenyToCancel(HoldDenyReason reason)
+        {
+            switch (reason)
+            {
+                case HoldDenyReason.TooFar:
+                    return HoldCancelReason.OutOfRange;
+                case HoldDenyReason.ActorIncapacitated:
+                    return HoldCancelReason.Incapacitated;
+                case HoldDenyReason.TargetAlreadyUsed:
+                    return HoldCancelReason.TargetInvalid;
+                default:
+                    return HoldCancelReason.TargetInvalid;
+            }
+        }
+    }
+}
