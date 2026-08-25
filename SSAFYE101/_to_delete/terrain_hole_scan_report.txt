@@ -1,0 +1,9 @@
+Terrains: 8
+Terrain 'Terrain_(1000.00, 0.00, -1000.00)' pos=(1000.00, 0.00, -1000.00) no holes.
+Terrain 'Terrain_(1000.00, 0.00, 0.00)' pos=(1000.00, 0.00, 0.00) no holes.
+Terrain 'Terrain' pos=(0.00, 0.00, 0.00) no holes.
+Terrain 'Terrain_(-1000.00, 0.00, -1000.00)' pos=(-1000.00, 0.00, -1000.00) no holes.
+Terrain 'Terrain_(0.00, 0.00, -1000.00)' pos=(0.00, 0.00, -1000.00) HAS HOLES: count=3 texelRect x=[48,49] z=[396,397]
+Terrain 'Terrain_(-2000.00, 0.00, -1000.00)' pos=(-2000.00, 0.00, -1000.00) no holes.
+Terrain 'Terrain_(-2000.00, 0.00, 0.00)' pos=(-2000.00, 0.00, 0.00) no holes.
+Terrain 'Terrain_(-1000.00, 0.00, 0.00)' pos=(-1000.00, 0.00, 0.00) no holes.
