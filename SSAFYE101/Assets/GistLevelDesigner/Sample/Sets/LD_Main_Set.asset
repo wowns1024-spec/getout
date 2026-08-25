@@ -1,0 +1,83 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f7f70f1815dd53469923a60429c7d10, type: 3}
+  m_Name: LD_Main_Set
+  m_EditorClassIdentifier: 
+  wallLength: 1
+  wallVariants:
+  - variantName: Base
+    wall_I: {fileID: 559682800393620245, guid: 14fba8b2c98502f4bb1d4f0386206eb0, type: 3}
+    wall_L: {fileID: 2491468853336758386, guid: 54715bae0ae09a44fbbc81c88f9b8e81, type: 3}
+    wall_T: {fileID: 4782808799700369297, guid: afb3f34f8a576a34a8e0292ca4fafca2, type: 3}
+    wall_X: {fileID: 976559022151085196, guid: ac2328ebc21c5fc4b88a012c28ea0c4e, type: 3}
+    wall_cap1: {fileID: 849169209817591631, guid: 242e692bd07148c4fbdcf74e21448295, type: 3}
+    wall_cap2: {fileID: 3815538449300295383, guid: 3bf1dbdc574f63d4189cab88b0751f76, type: 3}
+  - variantName: Wall_Brick_A
+    wall_I: {fileID: 8525324488742822378, guid: a175ac1777039a740abb9e781a211788, type: 3}
+    wall_L: {fileID: 8655284003271486472, guid: 0513c7bfccb753b499465e5617c51cb5, type: 3}
+    wall_T: {fileID: 8841742962662825999, guid: a3328fbf1696fe3459d5384a10890423, type: 3}
+    wall_X: {fileID: 1895649102772805195, guid: 379d5e93391964a449adec2e96c4ec6b, type: 3}
+    wall_cap1: {fileID: 2296501641950587012, guid: 577c1acc28a7a2a469312c380fb616a0, type: 3}
+    wall_cap2: {fileID: 87537802705232277, guid: 3a12add7c1c14b644b56f95de4482b68, type: 3}
+  - variantName: Wall_Brick_B
+    wall_I: {fileID: 6695148477966371404, guid: b6d4f5c0e42bc5046aacc9b834eaf301, type: 3}
+    wall_L: {fileID: 4347107979289315640, guid: d3a1d286648d06a4fbbc53afc5869bc5, type: 3}
+    wall_T: {fileID: 8914349861299167737, guid: 812d390ce8ea7ae4e84c8e76e880a17a, type: 3}
+    wall_X: {fileID: 8898152693256715178, guid: 2e3a5203642b63842aec1c0a1e04be9d, type: 3}
+    wall_cap1: {fileID: 1193684600183386476, guid: d33828240c250dd44b7597d404f7afbb, type: 3}
+    wall_cap2: {fileID: 7767029408219477167, guid: 6d307d554369f3f45a98623238a19044, type: 3}
+  - variantName: Wall_Brick_C
+    wall_I: {fileID: 2765969830070330729, guid: 637c21c48eb50e544ba512d55fb8c961, type: 3}
+    wall_L: {fileID: 542051977344999047, guid: bdc1d06a30ee4dd4795102b631c83cf9, type: 3}
+    wall_T: {fileID: 2154681078981814219, guid: ec192409b88030e4db361f358e5d02b8, type: 3}
+    wall_X: {fileID: 3068942588374195615, guid: a6df5f7792b630f4194e64ce48705b9b, type: 3}
+    wall_cap1: {fileID: 1153277242548720076, guid: 5608100a3090b444b8fc1eddb64682c2, type: 3}
+    wall_cap2: {fileID: 981812583030372953, guid: b77ad3972f271cf4aa157a1c187b5641, type: 3}
+  - variantName: Wall_Brick_D
+    wall_I: {fileID: 7223136729900829652, guid: 86da91dea6ac9054cb529ebda962b8e2, type: 3}
+    wall_L: {fileID: 1076353097095155229, guid: a4a28914fa9900a40a368fe92c0ba5b5, type: 3}
+    wall_T: {fileID: 3502724229915518947, guid: 0c5a5c35448b9f547bbc4069b64cb9d9, type: 3}
+    wall_X: {fileID: 6629949815211760318, guid: 0c29f3323de401440b8c296e2f0362ea, type: 3}
+    wall_cap1: {fileID: 7324093744512414128, guid: 1020d02e62eb61a48b167792f4f8086a, type: 3}
+    wall_cap2: {fileID: 3782749102419461013, guid: ee579d6a32e2cdc428dedaf6cf740868, type: 3}
+  - variantName: Wall_Stone_A
+    wall_I: {fileID: 8155470954880886325, guid: 81f8e9842c066f74d927007b555bd98a, type: 3}
+    wall_L: {fileID: 6423268542712552887, guid: 3233a6c0b82f60542b74adf5dc5627c7, type: 3}
+    wall_T: {fileID: 5862476779339413775, guid: f66b331bc73d2414c9c09dc71d29bd66, type: 3}
+    wall_X: {fileID: 4172673809447305213, guid: ba1c10b7a6234ba4d8fb3f062411c529, type: 3}
+    wall_cap1: {fileID: 759506773672571792, guid: 65bc2287935c37b45a4052b32d52de40, type: 3}
+    wall_cap2: {fileID: 6131742781441223436, guid: d1da6ae0a335e55498a5813500939ae8, type: 3}
+  - variantName: Wall_Stone_B
+    wall_I: {fileID: 6868449621014327146, guid: 770e3e2e563dc234f9f2812d54e78b07, type: 3}
+    wall_L: {fileID: 4117073462856168648, guid: fd3f2c65b84d14d4194838a888f5841f, type: 3}
+    wall_T: {fileID: 7052243315529374795, guid: 1b0bb178d9b92fe4cbf9dc359794c9f1, type: 3}
+    wall_X: {fileID: 8346577638053504092, guid: 941d536134ab7224a95f1fb9455ab97f, type: 3}
+    wall_cap1: {fileID: 8767460110881515976, guid: 858dfa69e36fa524c9b177601ddec4f7, type: 3}
+    wall_cap2: {fileID: 6920337403613588061, guid: 2759e46d22e82c94da854392c2ae09f5, type: 3}
+  - variantName: Wall_Stone_C
+    wall_I: {fileID: 7869861839771922633, guid: 985bb19b72a04b64fadb641fb1209143, type: 3}
+    wall_L: {fileID: 2329930717925847904, guid: 64bf24b59659bf243b8a5feee5bc86b2, type: 3}
+    wall_T: {fileID: 8085724008095800510, guid: 4c6b911f2eaff1940a7dbc3b03c0db2b, type: 3}
+    wall_X: {fileID: 4727069375846706509, guid: 6b81d4e8c39f18048ba9e24a9ef6ca0f, type: 3}
+    wall_cap1: {fileID: 5305870213282095143, guid: 2ada96210410e874094c634e2706b6b2, type: 3}
+    wall_cap2: {fileID: 433366338922597112, guid: 3f110bcdd73679149a9b54a16eca4626, type: 3}
+  floors:
+  - floorPrefab: {fileID: 2554577193342071552, guid: c5a6408687f4a6642b89fd6ea8b7b302, type: 3}
+    size: 2
+  - floorPrefab: {fileID: 2560113517952898629, guid: 4cf599942c7e83e4bbc35b67a488e70a, type: 3}
+    size: 2
+  - floorPrefab: {fileID: 4950074534912331322, guid: 2a4ce19af6db7aa4db129244dda70e5c, type: 3}
+    size: 4
+  - floorPrefab: {fileID: 6246285290811310924, guid: ccaf3f9e01daaab45b7e58fc8c32a0bf, type: 3}
+    size: 4
+  - floorPrefab: {fileID: 9159797430874094334, guid: ab12193d5b4bcea4680a3fbf86fe41ec, type: 3}
+    size: 4

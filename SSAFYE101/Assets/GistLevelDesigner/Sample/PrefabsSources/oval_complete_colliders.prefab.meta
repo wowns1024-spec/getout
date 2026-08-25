@@ -1,0 +1,14 @@
+fileFormatVersion: 2
+guid: 03e33821fdd932040bb9b9c99f2c7b45
+PrefabImporter:
+  externalObjects: {}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 175061
+  packageName: Cartoon Race Track - Oval
+  packageVersion: 1.0.1
+  assetPath: Assets/CartoonTracksPack1/Track1/Prefabs/Track/oval_complete_colliders.prefab
+  uploadId: 412398
