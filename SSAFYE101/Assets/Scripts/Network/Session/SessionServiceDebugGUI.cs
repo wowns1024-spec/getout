@@ -60,7 +60,8 @@ namespace GetOut.Network
             _session = null;
         }
 
-        private void OnCreateRoomStateChanged(AsyncOperationState state) => Record($"CreateRoomState = {state}");
+        private void OnCreateRoomStateChanged(AsyncOperationState state)
+            => Record($"CreateRoomState = {state} 사유={_session.LastCreateRoomFailure}");
 
         private void OnJoinRoomStateChanged(AsyncOperationState state) => Record($"JoinRoomState = {state}");
 
@@ -105,7 +106,10 @@ namespace GetOut.Network
 
             GUILayout.BeginArea(new Rect(10f, 10f, 460f, 260f), GUI.skin.box);
 
+            // 계약 v1.1: 생성 실패 사유는 완료 이벤트가 아니라 속성으로 노출된다.
+            // 수용량 초과와 일반 오류가 실제로 갈리는지 눈으로 확인하려면 여기 보여야 한다.
             GUILayout.Label($"생성 상태  {_session.CreateRoomState}");
+            GUILayout.Label($"생성 실패 사유  {_session.LastCreateRoomFailure}");
             GUILayout.Label($"참가 상태  {_session.JoinRoomState}");
             GUILayout.Label($"생성 가능  {_session.CanCreateRoom}    참가 가능  {_session.CanRequestJoin}");
             GUILayout.Label($"현재 방 코드  {CurrentSessionName()}");
