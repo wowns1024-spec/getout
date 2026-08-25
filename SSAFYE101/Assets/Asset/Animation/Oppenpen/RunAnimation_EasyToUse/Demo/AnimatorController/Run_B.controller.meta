@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 4a80cec7c56555f4b807ed64f074d4cb
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 9100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 245195
+  packageName: Run Animations - Easy to Use
+  packageVersion: 1.0.0
+  assetPath: Assets/Oppenpen/RunAnimation_EasyToUse/Demo/AnimatorController/Run_B.controller
+  uploadId: 567960
