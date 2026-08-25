@@ -1,0 +1,141 @@
+65 Carry & Interaction Animations for Games. Bring lifelike object handling to your game with this comprehensive animation set, meticulously crafted in Autodesk Maya. Perfect for RPGs, survival games, and immersive sims. designed to cover a wide range of pick-up, carry, and place-down scenarios across human and object interactions.
+
+🔥 Key Features
+
+✔ Professional Animations - Covers all interaction types✔ 3 Weight Classes - Heavy/Medium/Small objects✔ Realistic Physics - Weight shifts, balance adjustments✔ Context-Sensitive - Table/shelf/floor variations✔ Seamless Transitions - Prone/crouch/stand flows
+
+🧩 Complete Animation List (65 Total):
+
+🧍‍♂️ Heavy Item Animations:
+
+    AS_P_Heavy_Item.fbx
+
+    AS_P_Heavy_Item_idle.fbx
+
+    AS_P_Heavy_Item_to_Head.fbx
+
+    AS_P_Heavy_Item_Head_idle.fbx
+
+    AS_P_Heavy_Item_Head_Walk.fbx
+
+    AS_P_Heavy_Item_Head_off.fbx
+
+    AS_P_Heavy_Item_Put.fbx
+
+    AS_P_Heavy_Item_Walk.fbx
+
+🧑‍🤝‍🧑 Human Carry Animations:
+
+    AS_P_Human_V1.fbx
+
+    AS_P_Human_to_Shoulder.fbx
+
+    AS_P_Human_to_Shoulder_Walk.fbx
+
+    AS_P_Human_Shoulder_Walk_React.fbx
+
+    AS_P_Human_to_Shoulder_React.fbx
+
+    AS_P_Human_Shoulder_out.fbx
+
+    AS_P_Human_Shoulder_out_React.fbx
+
+    AS_P_Human_Put_V1.fbx
+
+    AS_P_Human_V1_React.fbx
+
+    AS_P_Human_Walk_V1.fbx
+
+    AS_P_Human_Walk_V1_React.fbx
+
+    AS_P_Human_Put_V1_React.fbx
+
+Human reaction value - Translation - 24.0, 69, 00 Rotation - 00, 00, -90.0
+
+📦 Medium Item Animations:
+
+    AS_P_Medium_Item_Ground.fbx
+
+    AS_P_Medium_Item_idle.fbx
+
+    AS_P_Medium_Item_Walk.fbx
+
+    AS_P_Medium_Item_Walk_V2.fbx
+
+    AS_P_Medium_Item_to_Shoulder.fbx
+
+    AS_P_Medium_Item_Shoulder_Idle.fbx
+
+    AS_P_Medium_Item_Shoulder_Walk.fbx
+
+    AS_P_Medium_Item_Shoulder_2_Idle.fbx
+
+    AS_P_Medium_Item_Shoulder_2_Walk.fbx
+
+    AS_P_Medium_Item_Suitcase.fbx
+
+    AS_P_Medium_Item_Suitcase_idle.fbx
+
+    AS_P_Medium_Item_Suitcase_Put.fbx
+
+    AS_P_Medium_Item_Suitcase_Walk.fbx
+
+    AS_P_Medium_Item_Table.fbx
+
+    AS_P_Medium_Item_Table_Put.fbx
+
+    AS_P_Medium_Item_Table_Put_V2.fbx
+
+    AS_P_Medium_Item_Table_V2.fbx
+
+    AS_P_Medium_Item_Put.fbx
+
+🎒 Small Item Animations:
+
+    AS_P_Small_Item_idle.fbx
+
+    AS_P_Small_Item_Walk.fbx
+
+    AS_P_Small_Item_Above.fbx
+
+    AS_P_Small_Item_Hip_V1.fbx
+
+    AS_P_Small_Item_Hip_V2.fbx
+
+    AS_P_Small_Item_Floor_V1.fbx
+
+    AS_P_Small_Item_Floor_V2.fbx
+
+    AS_P_Small_Item_Table.fbx
+
+    AS_P_Small_Item_Shelf.fbx
+
+    AS_P_Small_Item_Shelf_V2.fbx
+
+    AS_P_Small_Item_Prone_V1.fbx
+
+    AS_P_Small_Item_Prone_V2.fbx
+
+    AS_P_Small_Item_crouch_V1.fbx
+
+    AS_P_Small_Item_crouch_V2.fbx
+
+🔁 Supporting Movement & Transitions:
+
+    AS_P_Idle.fbx
+
+    AS_P_Backpack.fbx
+
+    AS_P_to_crouch.fbx
+
+    AS_P_crouch_Idle.fbx
+
+    AS_P_crouch_to_Stand.fbx
+
+    AS_P_crouch_to_Prone.fbx
+
+    AS_P_Prone_Idle.fbx
+
+    AS_P_Prone_to_crouch.fbx
+
+    AS_Tried.fbx
