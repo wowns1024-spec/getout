@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f7f70f1815dd53469923a60429c7d10, type: 3}
+  m_Name: LD_Main_Set_Wall_Stone_C
+  m_EditorClassIdentifier: LevelDesigner.Editor::GistLevelDesigner.Main_Set_SO
+  wallLength: 1
+  wall_I: {fileID: 7869861839771922633, guid: 985bb19b72a04b64fadb641fb1209143, type: 3}
+  wall_L: {fileID: 2329930717925847904, guid: 64bf24b59659bf243b8a5feee5bc86b2, type: 3}
+  wall_T: {fileID: 8085724008095800510, guid: 4c6b911f2eaff1940a7dbc3b03c0db2b, type: 3}
+  wall_X: {fileID: 4727069375846706509, guid: 6b81d4e8c39f18048ba9e24a9ef6ca0f, type: 3}
+  wall_Caps:
+  - {fileID: 5305870213282095143, guid: 2ada96210410e874094c634e2706b6b2, type: 3}
+  - {fileID: 433366338922597112, guid: 3f110bcdd73679149a9b54a16eca4626, type: 3}
+  floors:
+  - floorPrefab: {fileID: 2554577193342071552, guid: c5a6408687f4a6642b89fd6ea8b7b302, type: 3}
+    size: 2
+  - floorPrefab: {fileID: 2560113517952898629, guid: 4cf599942c7e83e4bbc35b67a488e70a, type: 3}
+    size: 2
+  - floorPrefab: {fileID: 4950074534912331322, guid: 2a4ce19af6db7aa4db129244dda70e5c, type: 3}
+    size: 4
+  - floorPrefab: {fileID: 6246285290811310924, guid: ccaf3f9e01daaab45b7e58fc8c32a0bf, type: 3}
+    size: 4
+  - floorPrefab: {fileID: 9159797430874094334, guid: ab12193d5b4bcea4680a3fbf86fe41ec, type: 3}
+    size: 4
