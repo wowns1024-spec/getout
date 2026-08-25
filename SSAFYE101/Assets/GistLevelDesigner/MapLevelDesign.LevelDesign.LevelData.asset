@@ -1,0 +1,252 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 670ad16e6abf4aa4b9b9c6bb5ea81170, type: 3}
+  m_Name: MapLevelDesign.LevelDesign.LevelData
+  m_EditorClassIdentifier: LevelDesigner.Editor::GistLevelDesigner.LevelData_SO
+  levelData:
+    prefabGUID: 50dd782e6647b2045812427b3175c5f0
+    mainSet: {fileID: 11400000, guid: 5c68f49ae842d3c44841737380909fb8, type: 2}
+    objectsSet: {fileID: 11400000, guid: 338340c5f485df24cb45c8831b969b62, type: 2}
+    optionsSettings:
+      moveSnap: 1
+      rotationSnap: 22.5
+      wallsManipulatorsHeight: 1
+      hoverResponsiveHandles: 1
+    visibilitySettings:
+      movement: 1
+      rotation: 1
+      walls: 1
+      wallsMovement: 1
+      wallsRotation: 1
+      wings: 1
+      wingsGrowth: 1
+      wingsLines: 1
+      objects: 1
+      floors: 1
+      hidden: 0
+    wallsData:
+    - simpleObjectData:
+        fileID: 2159829349319421498
+      type: 2
+      wingsData:
+      - growDirection: {x: 1, y: 0, z: 0}
+        chainFileIDs: 
+        capFileID: 7193803774092675842
+      - growDirection: {x: 0, y: 0, z: -1}
+        chainFileIDs: 
+        capFileID: 6511217328555783123
+      - growDirection: {x: -1, y: 0, z: 0}
+        chainFileIDs: 
+        capFileID: 3115390927691239679
+    - simpleObjectData:
+        fileID: 7667148448428847185
+      type: 2
+      wingsData:
+      - growDirection: {x: 1, y: 0, z: 0}
+        chainFileIDs: 51349ad136903543
+        capFileID: 9176279672728988169
+      - growDirection: {x: 0, y: 0, z: -1}
+        chainFileIDs: 
+        capFileID: 6356171550832606979
+      - growDirection: {x: -1, y: 0, z: 0}
+        chainFileIDs: 
+        capFileID: 1677571308928155967
+    - simpleObjectData:
+        fileID: 8336943106505643050
+      type: 0
+      wingsData:
+      - growDirection: {x: 0, y: 0, z: 1}
+        chainFileIDs: e84cd3e5282da22285a67d4fb8ddd81a5b5e7dd305275e77785accfdbb42cf0463da2912e102777074f03e232db656672b5b0367d2b04d60aa65ec3112406d3ec8b6be914fa6f1370205a7c71737dc4ef20101494d2e85769495094960cd916d0950dd8794037a1d761bd73175599f6ff572ffc151f627771482880d64e1e55f1f22b42fa0460e4e8f494846662671542cad56248a1294715137fa2dfcd31272526d363d0c5e7077fed0d0f511fa8452dd21c4de5c5efe0b
+        capFileID: 6567309360425700128
+      - growDirection: {x: 0, y: 0, z: -1}
+        chainFileIDs: 
+        capFileID: -1
+    - simpleObjectData:
+        fileID: 389895062646902179
+      type: 1
+      wingsData:
+      - growDirection: {x: 1, y: 0, z: 0}
+        chainFileIDs: 
+        capFileID: 8561551239542355030
+      - growDirection: {x: 0, y: 0, z: -1}
+        chainFileIDs: 
+        capFileID: -1
+    - simpleObjectData:
+        fileID: 5931838391962041137
+      type: 0
+      wingsData:
+      - growDirection: {x: 0, y: 0, z: 1}
+        chainFileIDs: a9749771c0112b7ee21c0a3a1269ac4976424206588152173a4bb8167f71d727cc1195d1de7e381e034d534922f08e465c8c91bd532a1b1ffffbf40f065af407ef770aa8ca2f2042dff5bbf5a802d006f9965b1df7e4fd3d09f91461923cc31054278222aa5d4738f720853d10867720c648155ccaae763434f0eb84782c954b8ed5fc23b730b10e2c19ea4a4fe5b34adeb07f5864820246e004b9c729916806e0f41560fb81a11eb0ae947d38eeed2941ede6f08a787364127836be616fe73dfd7106565cdea54ad274548d11ae475b42f138dc30223c62990a06c4d8d53231cd36b20ca1b3f34caccb9c0fbc90d22012be89936f31f855
+        capFileID: 7131682463578503361
+      - growDirection: {x: 0, y: 0, z: -1}
+        chainFileIDs: 48f5aa03f208a01fc15d08ea4d86e13f
+        capFileID: 647045343293276407
+    - simpleObjectData:
+        fileID: 677431894156822066
+      type: 1
+      wingsData:
+      - growDirection: {x: 1, y: 0, z: 0}
+        chainFileIDs: 
+        capFileID: 991263505929301641
+      - growDirection: {x: 0, y: 0, z: -1}
+        chainFileIDs: 
+        capFileID: 2515693661652249694
+    - simpleObjectData:
+        fileID: 84259885130661982
+      type: 0
+      wingsData:
+      - growDirection: {x: 0, y: 0, z: 1}
+        chainFileIDs: 
+        capFileID: 5373255080473335453
+      - growDirection: {x: 0, y: 0, z: -1}
+        chainFileIDs: 4ec54db21f446c20273358a2e6b76d062ee95e6ce5f90d6b048bf634ee9fbc0c0fe60ffb84b06b3bb4b2b943457b7f18e080b871fdebeb2e28a4ef4ceb56a5199ed293d861347136c312fe8a43fbe960cf2ee1a3ebc3483e55695ca639c4a607a99bfd24c49f28552e31ab00293a101e075937896a76371ad87a219f50d5b21dd6b2fbdd5ae5df35d353b89246ca335d3f155908c1afdc53
+        capFileID: 2485591900750654958
+    - simpleObjectData:
+        fileID: 8461095543415641544
+      type: 1
+      wingsData:
+      - growDirection: {x: 1, y: 0, z: 0}
+        chainFileIDs: 
+        capFileID: 7857200921906842882
+      - growDirection: {x: 0, y: 0, z: -1}
+        chainFileIDs: 
+        capFileID: 6873233696333895353
+    - simpleObjectData:
+        fileID: 5038492662495046908
+      type: 0
+      wingsData:
+      - growDirection: {x: 0, y: 0, z: 1}
+        chainFileIDs: aa5111cb551ca558cd5197648865d81a91c1ce059480fb1fedcb17d2af3e3857e667a9b23120f01a8af5e59870d4292fdf8e53aa2591d408f940f52c9b6be34052022466d18fdf0b678f07eb942c9b369b73128afb1a8a17b1369a62eb3fd96e4b74a46cf18bdb2e28400a2879167e40f3130645f1eca75163edb9dfde26207e5bb6c8142b7ccc3a38aed02be05afa602c58bcf3678c7f7993161f3fcb1ff84af71b59fb8997dd31279e0ae63a6b8e7a82eeb0589a12ed30b93e14333fa7b55a99541d64a9adee60497ea65150a53d18
+        capFileID: 254901933978320744
+      - growDirection: {x: 0, y: 0, z: -1}
+        chainFileIDs: 953782a5e34df0501be9fdb08948ee34fe688986981beb6980aebc4f8cfcbe4b85f28a631e65617527a53da5ce16b754254293bf21435150
+        capFileID: 7089270553004976216
+    - simpleObjectData:
+        fileID: 7655029930743897285
+      type: 1
+      wingsData:
+      - growDirection: {x: 1, y: 0, z: 0}
+        chainFileIDs: 
+        capFileID: 7494410636355999070
+      - growDirection: {x: 0, y: 0, z: -1}
+        chainFileIDs: 
+        capFileID: 5519589073745022479
+    - simpleObjectData:
+        fileID: 2761059230187557235
+      type: 0
+      wingsData:
+      - growDirection: {x: 0, y: 0, z: 1}
+        chainFileIDs: cc805af8b4944617e0b4ba2f6c161c7e343b39f0bd48a1076e7e31a7065b260a3d852775abe02e0e283b3cb1de303a46
+        capFileID: 6184633450233933074
+      - growDirection: {x: 0, y: 0, z: -1}
+        chainFileIDs: aca85cc403d25365b366dfa010daee427941ecaa4b553c50efc7e495441ebd150dd45cbf3f609b2c812e35a1b69cb5497a92cedf2a16835df17501e233dba0311be6335cf7332d2c9e7989d2c7f9266069850d049974251c8f8a5d1ac4826958e8aa1615cb9ab026
+        capFileID: 5270822731226186466
+    - simpleObjectData:
+        fileID: 1775706985002371867
+      type: 0
+      wingsData:
+      - growDirection: {x: 0, y: 0, z: 1}
+        chainFileIDs: 3e5181612b388e316fa997ceec025b5dbac7c835dcb1430533149d13a7c1da3b0989fda8e7a493004fea336e629c1c4e495558e7d8e1417820302eec661456467a4f72ee766d4d10e8ff7055dcadaa13dd6deb02c7207625db2c87c63bca324fc0b68cdbfe72b859f1291b2db2f2ed09bdeb995904aff53ceef8949b74d4dc34
+        capFileID: 5656571141888462126
+      - growDirection: {x: 0, y: 0, z: -1}
+        chainFileIDs: 7bfcea1958307834ab8a0283981c3848ed43f96849be567dda375ea79c60766bae51451da45fe9649a5f6a43308e344e19281c0a06120b66678707214e4c686b6e65262449147914e03517c0b279de061e41b95bdd844b173cd82d87189e04254630188d42e7d0472abe5b3589a5b607dcc194691e8baa7e29144d63a095e750eac3f3560fbf4e42
+        capFileID: 8406233158519545405
+    - simpleObjectData:
+        fileID: 281403191954060848
+      type: 0
+      wingsData:
+      - growDirection: {x: 0, y: 0, z: 1}
+        chainFileIDs: 516a81e4350db80758fa9adf6ba5565b9947832711bb5713af58e391d5ed4b424f31f3529bd8993449c2eb9049d3546b
+        capFileID: 3930845786901491017
+      - growDirection: {x: 0, y: 0, z: -1}
+        chainFileIDs: e7a4d594ab7590442e36f375ccc5a9652cb0f15b3c06d239486340cc11b7067b47339f633051d16edc22c9323090b426f649591c4e832e5d8e91f9b57741b5150f4c971aa66ebf171e78298cf926cd2e
+        capFileID: 854227809177388210
+    - simpleObjectData:
+        fileID: 4291932672710101285
+      type: 2
+      wingsData:
+      - growDirection: {x: 1, y: 0, z: 0}
+        chainFileIDs: 50345b5797094c4ecf5ef4f7ee513d41c8479e873ddf01529d156329deeadc27cc9621d091f11c7e61cca6f12632b01b82a757e49715f46344665de906b6b77538b7c7a37fa01d21a3e656b9ea0cd3604140d7bb8499df7eb3da451da791c048d51d334e0c5d0f14aac2a2e137dee9092a9d1389852af004b83ebf6973dc17457c5f422922bb45677cb4241249c416596c6c43b39baf29536aea9b3bebecc3573f17ebdddfe18b2ead9c18a1f732dc1e85530885623a375b576417cf73ac6771a1b9713ad79dca26f499cb5282a0627d4c6b25c775bcc62bb26d1271b08bf02453cb8953db7cf264
+        capFileID: 3209093777858670610
+      - growDirection: {x: 0, y: 0, z: -1}
+        chainFileIDs: 76b59163e4dc742ab392095a12a99d3b4b237168c0d84d5d19a3cb7844eca93556164afa32d12840fa463e75bd20200bad18f80904864278f18b6a54cdda0c081def33a1f47b2f33564c019f6ebddc4474c2ff39b35a625c5f432c5dc2113213e751cd04a1130e18b78148e897c2a90c8cdf2cbe2e3ae80ba09c89008e218877a97941c2ffc1a1418caa60e8149aa87f2e69f7be6c0e5a2c3e22de38f412ef0e913d83110d4cd04fea1438fecddbd66c48a311eb2eb19e38c23851df7e2b183a2def5524eddbd019
+        capFileID: 7261372758215018660
+      - growDirection: {x: -1, y: 0, z: 0}
+        chainFileIDs: 
+        capFileID: 571207466720588142
+    - simpleObjectData:
+        fileID: 8712444678562903107
+      type: 1
+      wingsData:
+      - growDirection: {x: 1, y: 0, z: 0}
+        chainFileIDs: a61b2ac1b3495f7835c5b47bd69d923d882a71b80b27ff72117ed71c57427f1aee78bc76d5eb401ca5d20261becf6a1db51fda3f39addc7110a3d553e51edd7fda018f781c57af4ccd0132c1323ce964b90721a76a97487c27135a0be999df01f50391cccb08ca387cd5573a75f5a73aa5c14ac68720685975a988176ea61848b88098cf31f1a704d05e1c40d94a65490233aca0b12fd2703d5a87b166b8274833a98fc1316a925be0cff0efc6f3c53f30e0b24be7dd202c13da2ce2695f22500dd615447ec29243615e45d2db3ed50d
+        capFileID: 7592981323855966297
+      - growDirection: {x: 0, y: 0, z: -1}
+        chainFileIDs: 241cedbd4fd94a0cbecd17318ee0b1121337276e58c416603bb6492ce3315478175cd0fdc4adf071b8d3f8154d9f892f9ffa6ece64ecc96aece4fbaec249a52678cec462b1b92f0017c5bdcf915ef865425062a64a2179398a86ce70e3b0920ab3caaa6482a4160b55a8ed2f4755fb7043641ff3b4053a1a63023acb20683f52061861593f87bc0a1dd837bb482bed7bbe569fd4111b875ef4bf7b9324be614db903f58b334f197ee26e5cd557327e40fe1cf01287edd36a84c903c55756f6286da6ff725c95923bf2490663a12c7a639ae361139126ca4771ae67a059f4972a2a425dfa68c4d43dbc9bc7a22e7aa664
+        capFileID: 6888238216157394717
+    - simpleObjectData:
+        fileID: 2914020102491477942
+      type: 2
+      wingsData:
+      - growDirection: {x: 1, y: 0, z: 0}
+        chainFileIDs: 
+        capFileID: 9040477311245188880
+      - growDirection: {x: 0, y: 0, z: -1}
+        chainFileIDs: 
+        capFileID: 8817075673934953395
+      - growDirection: {x: -1, y: 0, z: 0}
+        chainFileIDs: 
+        capFileID: 8444277080477931137
+    - simpleObjectData:
+        fileID: 1649314040045317933
+      type: 1
+      wingsData:
+      - growDirection: {x: 1, y: 0, z: 0}
+        chainFileIDs: 1555447922d2f03212a3d3603309bf2580e7825fc222dd5fb6932c2ff8a5f209eec5940189418a127e0c9c866b538e16bd6575b107bd814dc1842ee3d9435f5e765576690c5adc28e5ffbf0a20bcc84618084ccbaee6a24bc3fa606dc7aa3d43b2d43f4a7dd8703a0e9c95de8a0aa16f24260786bb2ac169f4ec21c31eb7ce6a81566fccf3bc0e289d9e3f4f7f505d58233dd57487745019
+        capFileID: 8103299076946813577
+      - growDirection: {x: 0, y: 0, z: -1}
+        chainFileIDs: 42107225446be24dd2524e320d82473453aa5e89be89f367bffc2a91b5285a0a71fa2cc67707b4619745528bab53b3166510f1bb1f4a47413b4707fe910c883ca64719667cd3b00e9571c08e5a0dd2111fcbd87a2856b80df3cb13a6e98f3a70098e5a8525ee8e621be7fcc9a632602a8ad05e5dede9cd576129d908af02db7d1097214b3c05b83b28642aff8b0491658b712d133e211b0ffb4ae18213b4ae756efbcffc62b7fe5f391dcca4e2e81a77548507dd4fc57805bd242869c41521764c3b469b40e86221
+        capFileID: 5142843767981893056
+    - simpleObjectData:
+        fileID: 8648568498646603360
+      type: 2
+      wingsData:
+      - growDirection: {x: 1, y: 0, z: 0}
+        chainFileIDs: 
+        capFileID: 5119195243750948416
+      - growDirection: {x: 0, y: 0, z: -1}
+        chainFileIDs: 05279fd9285db65403c39b1d42aed44dfbc5168bafac7970c668abf04fe20368ff63bd208290514658b3ae2c17c2005c7d26ebfde5cd6a6d62f07fae877dfa2cb6e10ee1872b9a1e1b41f91f7f80bc15893f56965ab92b5b256e0f626ec4c36c34db56937dc4336fcf4910a8aeb39f6afd6fe82cb64eaa528c23bac127852630a5f2ae7ed934be4a6155a03ac061fe714fa702583a98d80a9c907032c413ab51a4dfe1618ae97c7798bcac0e45fb0663e4244c21541ad71517e5544e71019f7eacc0e473197d2768
+        capFileID: 5169937291470891687
+      - growDirection: {x: -1, y: 0, z: 0}
+        chainFileIDs: 
+        capFileID: 5837649664939484261
+    - simpleObjectData:
+        fileID: 7709603096310643392
+      type: 2
+      wingsData:
+      - growDirection: {x: 1, y: 0, z: 0}
+        chainFileIDs: 
+        capFileID: 8660558077972727563
+      - growDirection: {x: 0, y: 0, z: -1}
+        chainFileIDs: da728503d615ce54ebacc1d935f7a510683c8d058a5c5e76e9da6fbe9951f531fc8e608688558a31fbb7c90d1a5059168c01aabcf5abd76512aa2a70a961f46b031d0394cb01a123ad745ea929f1e95749898ede3eb901097744e4cc2265ad4d112075b2b6f2f343091e4d2a22e98c1fd31caa3d9e112c7d
+        capFileID: 3393849431659200191
+      - growDirection: {x: -1, y: 0, z: 0}
+        chainFileIDs: 02bf219dffbcec6e7f5632d1244aec20199ec81ac82d6951d98ec6cb2464ec5320790cdd2ed38258d0f00d42cbc5aa66de0d90e2366e03072e1931aff0267f596855f0010a8e843874ce74d62a95432a4049779944d047417ef96f8fab5bf0243457f8030df30e7b2a309405c957282eec6abd182413d502ff6b458007ce1c7f42110989ca2af821e1f17e6bb8b4271b1b5b419a1406eb000b513b70b590be3731dd8268940c6323d18cd05186fd2120faee4a44f903b76188a978ee12c8f360503214f45ff9d23cb2fb75f1b2e982016833a65fe8d29d51b1b43a477da024422695ef46060a5473
+        capFileID: 3447939704669156736
+    simpleObjectsData:
+    - fileID: 1126060509270487922
+    - fileID: 7706985102301366556
+    - fileID: 1952762177117658900
+    - fileID: 4153920138747738086
+    - fileID: 3439279705470265739
+    - fileID: 8985965974694856378
+    floorsData: []

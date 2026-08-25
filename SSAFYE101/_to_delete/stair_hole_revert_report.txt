@@ -1,0 +1,1 @@
+Reverted terrain 'Terrain_(-1000.00, 0.00, -1000.00)' holesGrid x=[481,484) z=[485,489) -> solidTexels=12/12 (expected all solid).
