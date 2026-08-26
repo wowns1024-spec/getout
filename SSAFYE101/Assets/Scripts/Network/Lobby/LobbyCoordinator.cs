@@ -79,6 +79,7 @@ namespace GetOut.Network
         public event Action PlayerListChanged;
         public event Action<LobbyPermissions> PermissionsChanged;
         public event Action<int> CountdownTicked;
+        public event Action<CountdownAbortReason> CountdownAborted;
         public event Action<FinalRole, bool> FinalRoleAssigned;
         public event Action GameSceneTransitionRequested;
         public event Action<LobbyExitReason> LobbyExited;
@@ -101,9 +102,13 @@ namespace GetOut.Network
         /// <summary>
         /// 로비를 떠난다. 세션을 닫고 이 피어는 곧바로 빠져나온다.
         ///
-        /// Host 에게 요청을 보내지 않는다. 보내봐야 같은 호출 안에서 연결을 닫으므로
-        /// 전송이 보장되지 않고, 이탈은 거절될 수 있는 요청도 아니다.
-        /// Host 는 연결이 끊긴 것을 감지해 <see cref="NotifyPlayerLeft"/> 로 목록을 정리한다.
+        /// Host 에게 이탈 요청을 먼저 보낸다. 도착하면 Host 가 즉시 목록에서 지운다.
+        /// 보낸 직후 연결을 닫으므로 도착이 보장되지는 않는다. 도착하지 않으면
+        /// Host 가 끊김을 감지해 <see cref="NotifyPlayerLeft"/> 로 정리한다.
+        ///
+        /// 둘 중 하나만 두지 않는 이유는 서로 메우는 구멍이 다르기 때문이다.
+        /// 요청만 두면 창을 강제로 닫은 경우를 놓치고, 끊김 감지만 두면 반영이
+        /// 몇 초 늦는다. 멀티플레이에서는 즉시 반영이 맞다 (팀장 지시, 2026-08-26).
         ///
         /// Host 의 확인을 기다리지 않는 이유는, 기다리면 응답이 오지 않는 경우
         /// (Host 가 이미 나갔거나 연결이 끊긴 경우) 영영 로비에 갇히기 때문이다.
@@ -113,6 +118,9 @@ namespace GetOut.Network
             // 연타 방어. Exit 은 한 번만 동작하지만 LeaveSession 은 부른 만큼 나가고,
             // 첫 호출로 이미 종료된 러너를 두 번째 호출이 다시 건드린다.
             if (_hasExited) { return; }
+
+            // 요청을 먼저 보낸다. 세션을 닫은 뒤에는 보낼 통로가 없다.
+            _backend.SendRequest(LobbyRequestKind.LeaveLobby, RolePreference.Thief, ready: false);
 
             _backend.LeaveSession();
 
@@ -186,7 +194,7 @@ namespace GetOut.Network
             // 집주인 없는 경기가 시작된다. 정식 경기는 정확히 5명이다 (GAME_RULES 52행).
             if (_phase == LobbyPhase.Countdown && _players.Count < LobbyRules.RequiredPlayerCount)
             {
-                AbortCountdown();
+                AbortCountdown(CountdownAbortReason.NotEnoughPlayers);
                 return;
             }
 
@@ -218,6 +226,15 @@ namespace GetOut.Network
         /// <summary>Host 가 보낸 거절을 UI 로 전달한다. 요청한 본인에게만 도착한다.</summary>
         public void ApplyRejection(LobbyRequestKind kind, RequestRejectionReason reason)
             => RequestRejected?.Invoke(new LobbyRequestRejection(kind, reason));
+
+        /// <summary>
+        /// Host 가 전파한 카운트다운 중단 사유를 UI 로 전달한다. 클라이언트에서 호출된다.
+        ///
+        /// Host 는 <c>AbortCountdown</c> 에서 직접 이벤트를 내므로 이 경로를 타지 않는다.
+        /// 백엔드가 Host 에게 되돌려 보내면 같은 안내가 두 번 뜬다.
+        /// </summary>
+        public void ApplyCountdownAborted(CountdownAbortReason reason)
+            => CountdownAborted?.Invoke(reason);
 
         /// <summary>
         /// 클라이언트 요청을 처리한다. Host 에서만 호출된다.
@@ -433,7 +450,7 @@ namespace GetOut.Network
         /// 배정된 역할도 지운다. 남겨두면 다음 시작에서 이전 배정이 화면에 스쳐 보이고,
         /// 규칙상 역할은 매 경기 새로 정해야 한다.
         /// </summary>
-        private void AbortCountdown()
+        private void AbortCountdown(CountdownAbortReason reason)
         {
             for (var i = 0; i < _players.Count; i++)
             {
@@ -445,6 +462,11 @@ namespace GetOut.Network
 
             _backend.PublishPlayers(_players);
             SetPhase(LobbyPhase.Waiting, 0, publish: true);
+
+            // 상태를 되돌린 뒤에 알린다. UI 가 안내를 띄우는 시점에는
+            // 이미 대기 화면 데이터가 준비돼 있어야 한다.
+            _backend.PublishCountdownAborted(reason);
+            CountdownAborted?.Invoke(reason);
         }
 
         /// <summary>남은 초. 0.4초가 남았어도 화면에는 1 로 보여야 하므로 올림한다.</summary>

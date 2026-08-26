@@ -28,6 +28,7 @@ namespace GetOut.Network.Tests
             public int LeaveCalls;
 
             public readonly List<LobbyRequestKind> Requests = new List<LobbyRequestKind>();
+            public readonly List<CountdownAbortReason> PublishedAbortReasons = new List<CountdownAbortReason>();
             public readonly List<Rejection> Rejections = new List<Rejection>();
 
             public void PublishPlayers(IReadOnlyList<LobbyPlayerState> players) => PublishPlayersCalls++;
@@ -37,6 +38,9 @@ namespace GetOut.Network.Tests
                 LastPhase = phase;
                 LastRemainingSeconds = countdownRemainingSeconds;
             }
+
+            public void PublishCountdownAborted(CountdownAbortReason reason)
+                => PublishedAbortReasons.Add(reason);
 
             public void SendRequest(LobbyRequestKind kind, RolePreference preference, bool ready)
                 => Requests.Add(kind);
@@ -121,8 +125,8 @@ namespace GetOut.Network.Tests
         [Test]
         public void UI_요청은_백엔드로_나간다()
         {
-            // 이탈만 예외다. 요청을 보내지 않고 세션을 닫는다
-            // (이탈은_요청을_보내지_않고_세션만_닫는다 참고).
+            // 이탈은 여기서 다루지 않는다. 요청과 세션 종료를 함께 하므로
+            // 별도 테스트에서 본다 (이탈은_요청을_보내고_세션도_닫는다 참고).
             _sut.RequestSetReady(true);
             _sut.RequestSetReady(false);
             _sut.RequestStartGame();
@@ -450,6 +454,97 @@ namespace GetOut.Network.Tests
             }
         }
 
+        // ─── 카운트다운 중단 사유 ────────────────────────────────
+
+        [Test]
+        public void 인원이_깨져_카운트다운이_멈추면_사유가_올라온다()
+        {
+            // 사유 없이 카운트다운이 사라지면 사용자에게는 버그로 보인다
+            // (팀장 지시, 2026-08-26).
+            JoinPlayers(5);
+            ReadyAll(5);
+            _sut.HandleRequest(Host, LobbyRequestKind.StartGame, RolePreference.Thief, false);
+
+            var reasons = new List<CountdownAbortReason>();
+            _sut.CountdownAborted += reasons.Add;
+
+            _sut.NotifyPlayerLeft(new PlayerId(3));
+
+            CollectionAssert.AreEqual(new[] { CountdownAbortReason.NotEnoughPlayers }, reasons);
+        }
+
+        [Test]
+        public void 중단_사유는_다른_피어에게도_전파된다()
+        {
+            // 클라이언트는 단계 변화만으로 "왜" 를 알 수 없다.
+            JoinPlayers(5);
+            ReadyAll(5);
+            _sut.HandleRequest(Host, LobbyRequestKind.StartGame, RolePreference.Thief, false);
+
+            _sut.NotifyPlayerLeft(new PlayerId(3));
+
+            CollectionAssert.AreEqual(
+                new[] { CountdownAbortReason.NotEnoughPlayers },
+                _backend.PublishedAbortReasons);
+        }
+
+        [Test]
+        public void 사유는_대기로_되돌린_뒤에_올라온다()
+        {
+            // UI 가 안내를 띄우는 시점에는 대기 화면 데이터가 준비돼 있어야 한다.
+            JoinPlayers(5);
+            ReadyAll(5);
+            _sut.HandleRequest(Host, LobbyRequestKind.StartGame, RolePreference.Thief, false);
+
+            var phaseWhenNotified = LobbyPhase.Countdown;
+            _sut.CountdownAborted += _ => phaseWhenNotified = _sut.Room.Phase;
+
+            _sut.NotifyPlayerLeft(new PlayerId(3));
+
+            Assert.AreEqual(LobbyPhase.Waiting, phaseWhenNotified);
+        }
+
+        [Test]
+        public void 카운트다운이_완주하면_중단_사유는_올라오지_않는다()
+        {
+            JoinPlayers(5);
+            ReadyAll(5);
+            _sut.HandleRequest(Host, LobbyRequestKind.StartGame, RolePreference.Thief, false);
+
+            var reasons = new List<CountdownAbortReason>();
+            _sut.CountdownAborted += reasons.Add;
+
+            _clock.Now += LobbyCoordinator.CountdownSeconds;
+            _sut.Tick();
+
+            CollectionAssert.IsEmpty(reasons);
+            CollectionAssert.IsEmpty(_backend.PublishedAbortReasons);
+        }
+
+        [Test]
+        public void 클라이언트는_전파받은_사유를_그대로_올린다()
+        {
+            _backend.IsHost = false;
+
+            var reasons = new List<CountdownAbortReason>();
+            _sut.CountdownAborted += reasons.Add;
+
+            _sut.ApplyCountdownAborted(CountdownAbortReason.NotEnoughPlayers);
+
+            CollectionAssert.AreEqual(new[] { CountdownAbortReason.NotEnoughPlayers }, reasons);
+        }
+
+        [Test]
+        public void 클라이언트는_사유를_다시_전파하지_않는다()
+        {
+            // 전파는 Host 만 한다. 클라이언트가 되보내면 방 전체에 안내가 겹친다.
+            _backend.IsHost = false;
+
+            _sut.ApplyCountdownAborted(CountdownAbortReason.NotEnoughPlayers);
+
+            CollectionAssert.IsEmpty(_backend.PublishedAbortReasons);
+        }
+
         [Test]
         public void 역할이_아직_안_왔으면_알림을_미룬다()
         {
@@ -590,15 +685,15 @@ namespace GetOut.Network.Tests
         }
 
         [Test]
-        public void 이탈은_요청을_보내지_않고_세션만_닫는다()
+        public void 이탈은_요청을_보내고_세션도_닫는다()
         {
-            // 요청을 보내봐야 같은 호출 안에서 연결을 닫으므로 전송이 보장되지 않는다.
-            // Host 는 끊김 감지로 목록을 정리한다.
+            // 요청은 도착하면 즉시 반영되고, 도착하지 않으면 끊김 감지가 대신 처리한다.
+            // 둘 중 하나만 두면 각각 다른 구멍이 남는다 (팀장 지시, 2026-08-26).
             JoinPlayers(3);
 
             _sut.RequestLeaveLobby();
 
-            CollectionAssert.IsEmpty(_backend.Requests);
+            CollectionAssert.AreEqual(new[] { LobbyRequestKind.LeaveLobby }, _backend.Requests);
             Assert.AreEqual(1, _backend.LeaveCalls);
         }
 
