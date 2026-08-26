@@ -16,6 +16,7 @@ GameObject:
   - component: {fileID: 4708383077183155201}
   - component: {fileID: 9000578250202027770}
   - component: {fileID: 4433578025599098476}
+  - component: {fileID: 526941750774876052}
   m_Layer: 0
   m_Name: Capsule
   m_TagString: Untagged
@@ -192,8 +193,26 @@ MonoBehaviour:
   m_EditorClassIdentifier: GetOut.Player::GetOut.Player.PlayerLookController
   lookAction: {fileID: -5630151704836100654, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   cameraTransform: {fileID: 2897778211747757626}
-  sensitivity: 0.1
-  pitchLimit: 85
+  settings: {fileID: 11400000, guid: 2149c53761b43cc4088fb8bca048b52b, type: 2}
+--- !u!114 &526941750774876052
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2777249658496398403}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 3176074807
+  SendPriority: 1
+  EnableInterpolation: 1
+  Flags: 262146
+  NestedObjects: []
+  NetworkedBehaviours: []
+  ForceRemoteRenderTimeframe: 0
 --- !u!1 &6649927193334400313
 GameObject:
   m_ObjectHideFlags: 0
@@ -221,13 +240,13 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6649927193334400313}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalRotation: {x: 0.17364816, y: 0, z: 0, w: 0.9848078}
   m_LocalPosition: {x: 0, y: 0.6, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 2960719690447516211}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 20, y: 0, z: 0}
 --- !u!20 &2559263110526078201
 Camera:
   m_ObjectHideFlags: 0
