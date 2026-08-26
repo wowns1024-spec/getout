@@ -9,6 +9,8 @@ namespace GetOut.Interaction
         TooFar,            // 유효 거리 밖
         NoLineOfSight,     // 환경 장애물에 시야가 막힘 (플레이어 몸은 제외)
         ActorIncapacitated,// 수면·행동불가·기절 등으로 행동 불가
-        TargetAlreadyUsed, // 이미 소모된 대상 (예: 사용된 하수구)
+        TargetAlreadyUsed, // 이미 소모된 대상 (예: 사용된 하수구, 이미 출발한 자동차)
+        NotAboard,         // 대상에 탑승하지 않은 상태의 요청 (예: 자동차 밖에서 출발 시도)
+        NoDepartureAuthority, // 출발 권한이 없는 좌석 (자동차는 조수석 탑승자만 출발시킨다)
     }
 }

@@ -11,11 +11,13 @@ namespace GetOut.Interaction.Tests
             new SewerEscapeRule(new SewerEscapeSettings(holdSeconds: Hold, maxInteractDistance: MaxDist));
 
         private static ActorSnapshot Thief(
-            float distance = 1f, bool lineOfSight = true, bool incapacitated = false) =>
-            new ActorSnapshot(actorId: 1, PlayerRole.Thief, distance, lineOfSight, incapacitated);
+            float distance = 1f,
+            bool lineOfSight = true,
+            IncapacitationKind incapacitation = IncapacitationKind.None) =>
+            new ActorSnapshot(actorId: 1, PlayerRole.Thief, distance, lineOfSight, incapacitation);
 
         private static ActorSnapshot Homeowner(float distance = 1f) =>
-            new ActorSnapshot(actorId: 9, PlayerRole.Homeowner, distance, hasLineOfSight: true, isIncapacitated: false);
+            new ActorSnapshot(actorId: 9, PlayerRole.Homeowner, distance, hasLineOfSight: true, IncapacitationKind.None);
 
         // struct는 default 생성으로 Settings 생성자 검증을 우회할 수 있다 — 규칙 입구에서 잡는다
         [Test]
@@ -70,7 +72,7 @@ namespace GetOut.Interaction.Tests
         [Test]
         public void CanBegin_IncapacitatedThief_IsDenied()
         {
-            var verdict = NewRule().CanBegin(Thief(incapacitated: true));
+            var verdict = NewRule().CanBegin(Thief(incapacitation: IncapacitationKind.KnockedOut));
 
             Assert.That(verdict.Reason, Is.EqualTo(HoldDenyReason.ActorIncapacitated));
         }
@@ -103,7 +105,7 @@ namespace GetOut.Interaction.Tests
         [Test]
         public void CanContinue_BecameIncapacitated_IsDenied()
         {
-            var verdict = NewRule().CanContinue(Thief(incapacitated: true));
+            var verdict = NewRule().CanContinue(Thief(incapacitation: IncapacitationKind.KnockedOut));
 
             Assert.That(verdict.Reason, Is.EqualTo(HoldDenyReason.ActorIncapacitated));
         }

@@ -1,0 +1,129 @@
+using System;
+using System.Collections.Generic;
+
+namespace GetOut.Interaction
+{
+    // 자동차 좌석 점유 상태.
+    //
+    // 탑승 순서를 그대로 보존하는 것이 이 클래스의 전부다. GAME_RULES의 두 문장이
+    // 같은 순서를 가리키기 때문이다 — "첫 번째 탑승 도둑은 조수석에 배치하고 이후
+    // 탑승자는 뒷좌석에 순서대로 배치한다", 그리고 조수석이 빠지면 "현재 탑승자 중
+    // 가장 먼저 탑승했던 도둑"에게 조수석과 출발 권한이 넘어간다.
+    // 목록 하나로 좌석 배치와 승계가 동시에 표현되므로 승계용 별도 상태를 두지 않는다.
+    public sealed class CarSeats
+    {
+        private readonly List<int> _boardingOrder = new List<int>();
+        private readonly CarEscapeSettings _settings;
+        private int[] _departedOccupants = Array.Empty<int>();
+
+        public CarSeats(CarEscapeSettings settings)
+        {
+            // struct는 default 생성으로 Settings 생성자 검증을 우회할 수 있다.
+            // 정상 생성이면 정원 > 0이 보장되므로 이 한 가지로 default를 잡는다.
+            if (settings.SeatCapacity <= 0)
+            {
+                throw new ArgumentException("초기화되지 않은 설정(default)이다. 생성자로 만든 설정을 넘겨야 한다.", nameof(settings));
+            }
+            _settings = settings;
+        }
+
+        // "자동차는 한 판에 한 번만 출발할 수 있고"
+        public bool HasDeparted { get; private set; }
+
+        public int OccupantCount => _boardingOrder.Count;
+
+        // 탑승 순서 그대로. 0번이 조수석이다.
+        public IReadOnlyList<int> Occupants => _boardingOrder;
+
+        // 출발 순간 확정된 탑승자. 출발 전에는 비어 있다.
+        public IReadOnlyList<int> DepartedOccupants => _departedOccupants;
+
+        public bool IsAboard(int actorId) => _boardingOrder.Contains(actorId);
+
+        // 조수석 탑승자 = 출발 권한자. 탑승자가 없으면 없음.
+        public bool TryGetFrontPassenger(out int actorId)
+        {
+            if (_boardingOrder.Count == 0)
+            {
+                actorId = 0;
+                return false;
+            }
+            actorId = _boardingOrder[0];
+            return true;
+        }
+
+        // "탑승은 별도 대기시간 없이 상호작용 키를 한 번 눌러 요청한다.
+        //  Host가 탑승 가능 상태를 승인하면 좌석을 즉시 점유한다."
+        // 거리와 행동 불가 검사는 모든 상호작용에 공통으로 걸리는 조건이다.
+        public CarBoardingResult TryBoard(in ActorSnapshot actor)
+        {
+            if (HasDeparted)
+            {
+                return CarBoardingResult.Deny(CarBoardingDenyReason.AlreadyDeparted);
+            }
+            // "정원은 도둑 전원인 최대 4명" — 집주인은 탑승 대상이 아니다.
+            if (actor.Role != PlayerRole.Thief)
+            {
+                return CarBoardingResult.Deny(CarBoardingDenyReason.WrongRole);
+            }
+            if (IsAboard(actor.ActorId))
+            {
+                return CarBoardingResult.Deny(CarBoardingDenyReason.AlreadyAboard);
+            }
+            if (actor.DistanceToTarget > _settings.MaxInteractDistance)
+            {
+                return CarBoardingResult.Deny(CarBoardingDenyReason.TooFar);
+            }
+            if (actor.IsIncapacitated)
+            {
+                return CarBoardingResult.Deny(CarBoardingDenyReason.ActorIncapacitated);
+            }
+            if (_boardingOrder.Count >= _settings.SeatCapacity)
+            {
+                return CarBoardingResult.Deny(CarBoardingDenyReason.SeatsFull);
+            }
+
+            _boardingOrder.Add(actor.ActorId);
+            return CarBoardingResult.Allow(_boardingOrder.Count - 1);
+        }
+
+        // 자발적 하차와 연결 해제는 같은 처리다 — 어느 쪽이든 좌석 점유를 즉시 해제한다.
+        // 조수석이 빠지면 목록이 당겨지면서 다음 최선참이 자동으로 조수석이 된다.
+        // 탑승하지 않은 도둑의 하차 요청은 무시한다 (멱등).
+        public bool Disembark(int actorId)
+        {
+            if (HasDeparted)
+            {
+                return false;
+            }
+            return _boardingOrder.Remove(actorId);
+        }
+
+        // 상태이상 발생 시의 좌석 처리.
+        // "조수석 도둑이 자발적으로 하차하거나 체력 소진 기절로 강제 하차하면" 승계가 일어나고,
+        // "마취총 수면이나 테이저건 행동 불가 상태인 동안에는 출발 권한을 이전하지 않는다".
+        // 즉 기절만 하차이고 나머지 둘은 좌석을 유지한 채 회복을 기다린다.
+        public bool ApplyIncapacitation(int actorId, IncapacitationKind kind)
+        {
+            if (kind != IncapacitationKind.KnockedOut)
+            {
+                return false;
+            }
+            return Disembark(actorId);
+        }
+
+        // "2초 상호작용 동안 다른 도둑도 추가로 탑승할 수 있으며
+        //  출발 순간 탑승 중인 도둑만 자동차 탈출 결과에 포함한다."
+        // 그래서 결과 확정은 출발이 확정되는 이 시점에만 일어난다.
+        public IReadOnlyList<int> MarkDeparted()
+        {
+            if (HasDeparted)
+            {
+                throw new InvalidOperationException("자동차는 한 판에 한 번만 출발할 수 있다.");
+            }
+            HasDeparted = true;
+            _departedOccupants = _boardingOrder.ToArray();
+            return _departedOccupants;
+        }
+    }
+}

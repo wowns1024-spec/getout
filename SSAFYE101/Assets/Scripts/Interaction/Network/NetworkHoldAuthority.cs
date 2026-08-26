@@ -140,7 +140,7 @@ namespace GetOut.Interaction.Network
                 PlayerRole.Thief,
                 distance,
                 hasLineOfSight: true,
-                isIncapacitated: false);
+                IncapacitationKind.None);
         }
 
         private static HoldCancelReason MapDenyToCancel(HoldDenyReason reason)

@@ -19,7 +19,7 @@ namespace GetOut.Interaction.Tests
         }
 
         private static ActorSnapshot Thief(int id, float distance = 1f) =>
-            new ActorSnapshot(id, PlayerRole.Thief, distance, hasLineOfSight: true, isIncapacitated: false);
+            new ActorSnapshot(id, PlayerRole.Thief, distance, hasLineOfSight: true, IncapacitationKind.None);
 
         // 어댑터가 하게 될 시작 절차: 규칙 판정 통과 후에만 트래커 시작
         private bool TryStartHold(HoldInteractionTracker tracker, in ActorSnapshot actor)
