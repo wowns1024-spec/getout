@@ -14,12 +14,14 @@ namespace GetOut.Interaction.Tests
         [SetUp]
         public void SetUp()
         {
-            _rule = new SewerEscapeRule(new SewerEscapeSettings(holdSeconds: 2f, maxInteractDistance: 3f));
+            _rule = new SewerEscapeRule(
+                new SewerEscapeSettings(holdSeconds: 2f, maxInteractDistance: 3f),
+                new EscapeTimeWindow(300f, 360f));
             _authority = new LocalHoldAuthority();
         }
 
-        private static ActorSnapshot Thief(int id, float distance = 1f) =>
-            new ActorSnapshot(id, PlayerRole.Thief, distance, hasLineOfSight: true, IncapacitationKind.None);
+        private static ActorSnapshot Thief(int id, float distance = 1f, float matchTime = 330f) =>
+            new ActorSnapshot(id, PlayerRole.Thief, distance, hasLineOfSight: true, IncapacitationKind.None, matchTime);
 
         // 어댑터가 하게 될 시작 절차: 규칙 판정 통과 후에만 트래커 시작
         private bool TryStartHold(HoldInteractionTracker tracker, in ActorSnapshot actor)
@@ -29,6 +31,24 @@ namespace GetOut.Interaction.Tests
                 return false;
             }
             return tracker.TryStart(new HoldRequest(actor.ActorId, SewerId), _rule.HoldSeconds);
+        }
+
+        // "6분 시점에 완료되지 않은 탈출 상호작용은 즉시 취소" — 진행 중 홀드가 마감을 넘기면
+        // 다음 판정에서 취소되고, 하수구는 소모되지 않는다.
+        [Test]
+        public void MidHold_WindowCloses_CancelsWithoutConsuming()
+        {
+            var tracker = new HoldInteractionTracker(_authority);
+            TryStartHold(tracker, Thief(id: 1, matchTime: 359f)); // 마감 1초 전 시작
+            tracker.Tick(1.5f);
+
+            // 1.5초 지난 시점 = 360.5초, 마감(360초)을 넘겼다
+            HoldRuleVerdict verdict = _rule.CanContinue(Thief(id: 1, matchTime: 360.5f));
+            Assert.That(verdict.Reason, Is.EqualTo(HoldDenyReason.EscapeClosed));
+            tracker.Cancel(HoldCancelReason.EscapeClosed);
+
+            Assert.That(tracker.Progress01, Is.EqualTo(0f));
+            Assert.That(_rule.IsUsed, Is.False); // 취소 경로 — 하수구 미소모
         }
 
         [Test]

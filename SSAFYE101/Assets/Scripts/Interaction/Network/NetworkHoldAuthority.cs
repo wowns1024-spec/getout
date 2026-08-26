@@ -16,6 +16,12 @@ namespace GetOut.Interaction.Network
         // 규칙 코드가 아니라 설정 공급 지점이므로 인스펙터 기본값으로 둔다.
         [SerializeField] private float _holdSeconds = 2f;
         [SerializeField] private float _maxInteractDistance = 3f;
+        // GAME_RULES: 본게임 5분(300초) 개방 · 6분(360초) 경찰 도착.
+        [SerializeField] private float _escapeOpensAtSeconds = 300f;
+        [SerializeField] private float _escapeClosesAtSeconds = 360f;
+        // [테스트전용] 경기 타이머의 주인이 아직 없다 — 창 안의 고정값으로 대체 공급.
+        // 타이머 소유자가 정해지면 실측 경과 시간으로 교체한다.
+        [SerializeField] private float _matchElapsedSecondsStub = 330f;
 
         // 복제 상태 — 클라이언트 표시용. 확정은 Host만 한다.
         [Networked] public PlayerRef Holder { get; private set; }
@@ -40,7 +46,9 @@ namespace GetOut.Interaction.Network
             }
             _reservations = new LocalHoldAuthority();
             _tracker = new HoldInteractionTracker(_reservations);
-            _rule = new SewerEscapeRule(new SewerEscapeSettings(_holdSeconds, _maxInteractDistance));
+            _rule = new SewerEscapeRule(
+                new SewerEscapeSettings(_holdSeconds, _maxInteractDistance),
+                new EscapeTimeWindow(_escapeOpensAtSeconds, _escapeClosesAtSeconds));
         }
 
         // Host 전용 진입점. 클라이언트의 홀드 의사는 RPC가 아니라 Fusion 입력으로 전달되고,
@@ -144,7 +152,8 @@ namespace GetOut.Interaction.Network
                 PlayerRole.Thief,
                 distance,
                 hasLineOfSight: true,
-                IncapacitationKind.None);
+                IncapacitationKind.None,
+                _matchElapsedSecondsStub);
         }
 
         // 거부 사유(왜 안 되나) → 취소 사유(왜 끊겼나) 변환. 홀드형 기믹 공통의 유일한 변환 지점.
@@ -168,6 +177,11 @@ namespace GetOut.Interaction.Network
                     }
                 case HoldDenyReason.TargetAlreadyUsed:
                     return HoldCancelReason.TargetInvalid;
+                case HoldDenyReason.EscapeNotOpen:
+                case HoldDenyReason.EscapeClosed:
+                    // 진행 중 취소는 사실상 마감뿐이다 (개방 전에는 시작 자체가 거부되고
+                    //  경과 시간은 되돌아가지 않는다) — "6분 시점 미완료 상호작용 즉시 취소".
+                    return HoldCancelReason.EscapeClosed;
                 case HoldDenyReason.NotAboard:
                 case HoldDenyReason.NoDepartureAuthority:
                     // 대상은 멀쩡한데 배우의 자격이 사라진 경우 — TargetInvalid로 뭉개면

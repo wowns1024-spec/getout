@@ -12,6 +12,9 @@ namespace GetOut.Interaction
         public readonly bool HasLineOfSight;
         // 수면·테이저 행동 불가·체력 소진 기절을 종류까지 구분해 담는다.
         public readonly IncapacitationKind Incapacitation;
+        // 판정 시점의 본게임 경과 시간(초, 준비 시간 제외). 탈출 시간 창 판정에 쓰이며
+        // 거리와 마찬가지로 누가 재는가는 바깥(경기 타이머 어댑터) 책임이다.
+        public readonly float MatchElapsedSeconds;
 
         // 종류를 가리지 않는 "행동 불가인가" 판정. 홀드 취소는 셋을 똑같이 취급한다.
         public bool IsIncapacitated => Incapacitation != IncapacitationKind.None;
@@ -21,13 +24,15 @@ namespace GetOut.Interaction
             PlayerRole role,
             float distanceToTarget,
             bool hasLineOfSight,
-            IncapacitationKind incapacitation)
+            IncapacitationKind incapacitation,
+            float matchElapsedSeconds)
         {
             ActorId = actorId;
             Role = role;
             DistanceToTarget = distanceToTarget;
             HasLineOfSight = hasLineOfSight;
             Incapacitation = incapacitation;
+            MatchElapsedSeconds = matchElapsedSeconds;
         }
     }
 }

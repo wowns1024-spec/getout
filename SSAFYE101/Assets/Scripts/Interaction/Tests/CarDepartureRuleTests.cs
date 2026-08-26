@@ -8,6 +8,8 @@ namespace GetOut.Interaction.Tests
         private const float Hold = 2f;
         private const float MaxDist = 3f;
         private const int Seats = 4;
+        private const float WindowOpens = 300f;
+        private const float WindowCloses = 360f;
 
         private CarSeats _seats;
         private CarDepartureRule _rule;
@@ -16,19 +18,21 @@ namespace GetOut.Interaction.Tests
         public void SetUp()
         {
             _seats = new CarSeats(new CarEscapeSettings(Hold, MaxDist, Seats));
-            _rule = new CarDepartureRule(_seats);
+            _rule = new CarDepartureRule(_seats, new EscapeTimeWindow(WindowOpens, WindowCloses));
         }
 
         private static ActorSnapshot Thief(
             int id,
             float distance = 1f,
-            IncapacitationKind incapacitation = IncapacitationKind.None) =>
-            new ActorSnapshot(id, PlayerRole.Thief, distance, hasLineOfSight: true, incapacitation);
+            IncapacitationKind incapacitation = IncapacitationKind.None,
+            float matchTime = 330f) =>
+            new ActorSnapshot(id, PlayerRole.Thief, distance, hasLineOfSight: true, incapacitation, matchTime);
 
         [Test]
         public void Constructor_NullSeats_Throws()
         {
-            Assert.Throws<System.ArgumentNullException>(() => new CarDepartureRule(null));
+            Assert.Throws<System.ArgumentNullException>(
+                () => new CarDepartureRule(null, new EscapeTimeWindow(WindowOpens, WindowCloses)));
         }
 
         // 설정은 CarSeats의 것을 그대로 읽는다 (이중 보관 금지)
@@ -68,7 +72,7 @@ namespace GetOut.Interaction.Tests
         [Test]
         public void CanBegin_Homeowner_DeniesWrongRole()
         {
-            var homeowner = new ActorSnapshot(9, PlayerRole.Homeowner, 1f, true, IncapacitationKind.None);
+            var homeowner = new ActorSnapshot(9, PlayerRole.Homeowner, 1f, true, IncapacitationKind.None, 330f);
 
             Assert.AreEqual(HoldDenyReason.WrongRole, _rule.CanBegin(homeowner).Reason);
         }
@@ -161,6 +165,29 @@ namespace GetOut.Interaction.Tests
 
             Assert.IsFalse(_rule.TryMarkDeparted(Thief(1, incapacitation: IncapacitationKind.Asleep), out _));
             Assert.IsFalse(_seats.HasDeparted);
+        }
+
+        // "완료 시각이 6분과 같거나 빠를 때만 성공" — 마감 정각 성공, 이후 확정 거부
+        [Test]
+        public void TryMarkDeparted_AtExactClose_Succeeds_AfterClose_Fails()
+        {
+            _seats.TryBoard(Thief(1));
+
+            Assert.IsFalse(_rule.TryMarkDeparted(Thief(1, matchTime: WindowCloses + 0.01f), out _));
+            Assert.IsFalse(_seats.HasDeparted);
+
+            Assert.IsTrue(_rule.TryMarkDeparted(Thief(1, matchTime: WindowCloses), out _));
+        }
+
+        // "5분 전에는 어떤 방법으로도 탈출할 수 없다" — 탑승은 되지만 출발은 거부
+        [Test]
+        public void CanBegin_BeforeWindowOpens_DeniesEscapeNotOpen()
+        {
+            _seats.TryBoard(Thief(1, matchTime: 100f)); // 탑승은 창과 무관 (탈출이 아니다)
+
+            Assert.AreEqual(
+                HoldDenyReason.EscapeNotOpen,
+                _rule.CanBegin(Thief(1, matchTime: 100f)).Reason);
         }
 
         // 기절 강제 하차로 좌석·권한을 잃은 출발자의 완료는 확정되지 않는다 — 유령 출발 방지

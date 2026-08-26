@@ -15,11 +15,12 @@ namespace GetOut.Interaction.Tests
         private static ActorSnapshot Thief(
             int id,
             float distance = 1f,
-            IncapacitationKind incapacitation = IncapacitationKind.None) =>
-            new ActorSnapshot(id, PlayerRole.Thief, distance, hasLineOfSight: true, incapacitation);
+            IncapacitationKind incapacitation = IncapacitationKind.None,
+            float matchTime = 330f) =>
+            new ActorSnapshot(id, PlayerRole.Thief, distance, hasLineOfSight: true, incapacitation, matchTime);
 
         private static ActorSnapshot Homeowner(int id = 9) =>
-            new ActorSnapshot(id, PlayerRole.Homeowner, 1f, hasLineOfSight: true, IncapacitationKind.None);
+            new ActorSnapshot(id, PlayerRole.Homeowner, 1f, hasLineOfSight: true, IncapacitationKind.None, 330f);
 
         // struct는 default 생성으로 Settings 생성자 검증을 우회할 수 있다 — 입구에서 잡는다
         [Test]

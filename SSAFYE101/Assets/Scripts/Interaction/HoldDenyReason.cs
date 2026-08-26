@@ -12,5 +12,7 @@ namespace GetOut.Interaction
         TargetAlreadyUsed, // 이미 소모된 대상 (예: 사용된 하수구, 이미 출발한 자동차)
         NotAboard,         // 대상에 탑승하지 않은 상태의 요청 (예: 자동차 밖에서 출발 시도)
         NoDepartureAuthority, // 출발 권한이 없는 좌석 (자동차는 조수석 탑승자만 출발시킨다)
+        EscapeNotOpen,     // 탈출 개방 전 (본게임 5분 이전에는 어떤 방법으로도 탈출 불가)
+        EscapeClosed,      // 탈출 마감 후 (6분 경찰 도착 — 동시각 완료까지만 성공)
     }
 }
