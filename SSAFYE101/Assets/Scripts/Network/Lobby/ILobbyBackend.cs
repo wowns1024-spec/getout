@@ -17,10 +17,12 @@ namespace GetOut.Network
     /// <list type="number">
     /// <item>
     /// <b>Host 에서 피어가 끊기면 <c>LobbyCoordinator.NotifyPlayerLeft</c> 를 부른다.</b>
-    /// 이탈은 RPC 로 오지 않는다. <c>LobbyRequestKind.LeaveLobby</c> 요청을 기다리지 말 것.
-    /// 나가는 피어는 <see cref="LeaveSession"/> 만 부르고 곧바로 연결을 닫으므로
-    /// 요청을 보내도 전송이 보장되지 않는다. 이 연결을 빠뜨리면 나간 사람이
-    /// 목록에 영원히 남고, 인원이 5명으로 보여 시작 판정까지 잘못된다.
+    /// 나가는 피어가 <c>LobbyRequestKind.LeaveLobby</c> 를 먼저 보내기는 하지만,
+    /// 곧바로 연결을 닫으므로 그 요청이 도착한다는 보장이 없다.
+    /// 창을 강제로 닫거나 네트워크가 끊긴 경우에는 아예 오지 않는다.
+    /// <b>끊김 감지는 요청과 별개로 반드시 있어야 한다.</b>
+    /// 빠뜨리면 나간 사람이 목록에 영원히 남고, 인원이 5명으로 보여 시작 판정까지 잘못된다.
+    /// 두 경로가 겹쳐 두 번 불려도 코어가 무시하므로 중복은 걱정하지 않아도 된다.
     /// </item>
     /// <item>
     /// Host 가 끊기면 남은 피어에서 <c>NotifyHostLeft</c> 를, 그 밖의 연결 오류에는
@@ -30,6 +32,10 @@ namespace GetOut.Network
     /// 로비에 들어온 직후 <c>NotifyLobbyOpened</c> 를 부른다. 복제된 상태를
     /// <c>ApplyPlayers</c>·<c>ApplyPhase</c> 로 넘기는 순서는 정해져 있지 않아도 된다.
     /// 코어가 어느 쪽이 먼저 와도 견디도록 되어 있다.
+    /// </item>
+    /// <item>
+    /// <c>Publish</c> 로 시작하는 메서드는 <b>다른 피어에게만</b> 보낸다.
+    /// Host 자신의 상태와 이벤트는 코어가 이미 처리했으므로 되돌려 보내면 두 번 처리된다.
     /// </item>
     /// </list>
     /// </summary>
@@ -48,12 +54,21 @@ namespace GetOut.Network
         void PublishPhase(LobbyPhase phase, int countdownRemainingSeconds);
 
         /// <summary>
+        /// 카운트다운이 중단된 사유를 전파한다. Host 에서만 호출된다.
+        ///
+        /// 받은 쪽은 <c>LobbyCoordinator.ApplyCountdownAborted</c> 를 부른다.
+        /// 단계 변화만으로는 "왜" 를 알 수 없어 별도 통로를 둔다. 클라이언트가
+        /// 단계 전이를 보고 추론하게 하면 사유가 둘 이상이 되는 순간 어긋난다.
+        /// </summary>
+        void PublishCountdownAborted(CountdownAbortReason reason);
+
+        /// <summary>
         /// 클라이언트의 요청을 Host 로 보낸다.
         /// Host 에서 호출되면 네트워크를 타지 않고 곧바로 처리된다.
         ///
-        /// <c>LobbyRequestKind.LeaveLobby</c> 는 이 통로로 오지 않는다. 이탈은
-        /// <see cref="LeaveSession"/> 으로만 처리하며 Host 는 끊김 감지로 반응한다.
-        /// Host 쪽 처리는 그 값이 들어와도 견디도록 남겨뒀을 뿐이다.
+        /// <c>LobbyRequestKind.LeaveLobby</c> 도 이 통로로 온다. 다만 보낸 직후
+        /// 연결이 닫히므로 도착이 보장되지 않는다. 도착하면 즉시 반영되고,
+        /// 도착하지 않으면 위 1번의 끊김 감지가 대신 처리한다.
         /// </summary>
         void SendRequest(LobbyRequestKind kind, RolePreference preference, bool ready);
 
@@ -66,9 +81,9 @@ namespace GetOut.Network
         /// <summary>
         /// 세션을 떠난다. 이 피어가 Host 면 방이 종료된다.
         ///
-        /// 이탈의 유일한 통로다. 코어는 이 호출 직후 곧바로 퇴장을 확정하고
-        /// Host 의 확인을 기다리지 않는다. 기다리면 Host 가 이미 나갔거나 연결이
-        /// 끊긴 경우 영영 로비에 갇힌다.
+        /// 코어는 이탈 요청을 먼저 보낸 뒤 이것을 부르고, 곧바로 퇴장을 확정한다.
+        /// Host 의 확인을 기다리지 않는 이유는, 기다리면 응답이 오지 않는 경우
+        /// (Host 가 이미 나갔거나 연결이 끊긴 경우) 영영 로비에 갇히기 때문이다.
         /// </summary>
         void LeaveSession();
     }

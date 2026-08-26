@@ -39,6 +39,18 @@ namespace GetOut.Network
         event Action<int> CountdownTicked;
 
         /// <summary>
+        /// 카운트다운이 완주하지 못하고 대기 상태로 되돌아갔을 때.
+        ///
+        /// UI는 이 이벤트를 받아 사유에 맞는 안내를 표시한다. 표시하지 않으면
+        /// 카운트다운이 이유 없이 사라진 것으로 보여 버그로 오해받는다.
+        /// 문구는 UI가 정한다. 여기서는 사유만 전달한다.
+        ///
+        /// 카운트다운이 정상적으로 0까지 내려가 경기가 시작되는 경우에는 발생하지 않는다.
+        /// 그때는 GameSceneTransitionRequested가 대신 발생한다.
+        /// </summary>
+        event Action<CountdownAbortReason> CountdownAborted;
+
+        /// <summary>
         /// 최종 역할이 확정됐을 때. 인자는 현재 클라이언트의 역할과 무작위 배정 여부다.
         /// 카운트다운 시작 직후 한 번 발생한다.
         /// </summary>
