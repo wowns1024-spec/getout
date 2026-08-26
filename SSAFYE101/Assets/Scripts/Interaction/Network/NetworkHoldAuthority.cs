@@ -6,7 +6,7 @@ namespace GetOut.Interaction.Network
     // IHoldAuthority 요청-승인 구조의 네트워크 어댑터 (수직 관통 1호: 하수구 탈출).
     //
     // 판정과 상태 확정은 전부 Host(StateAuthority)에서 일어난다. 클라이언트는
-    // RPC로 시작/취소를 요청만 하고, 결과는 [Networked] 상태 복제로 받아본다.
+    // 입력으로 시작/취소 의사를 전달만 하고, 결과는 [Networked] 상태 복제로 받아본다.
     // 규칙·시간 전이·선점 예약은 오프라인 코어(SewerEscapeRule / HoldInteractionTracker /
     // LocalHoldAuthority)를 그대로 재사용한다 — 이 클래스는 운반과 시간 공급만 담당한다.
     public sealed class NetworkHoldAuthority : NetworkBehaviour
@@ -140,7 +140,7 @@ namespace GetOut.Interaction.Network
                 PlayerRole.Thief,
                 distance,
                 hasLineOfSight: true,
-                isIncapacitated: false);
+                IncapacitationKind.None);
         }
 
         private static HoldCancelReason MapDenyToCancel(HoldDenyReason reason)

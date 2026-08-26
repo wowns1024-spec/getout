@@ -10,21 +10,24 @@ namespace GetOut.Interaction
         public readonly float DistanceToTarget;
         // GAME_RULES: 플레이어 충돌체를 제외한 환경 장애물 기준 시야 (몸으로 막기 무효)
         public readonly bool HasLineOfSight;
-        // 수면·테이저 행동 불가·체력 소진 기절 등 행동 불가 상태의 통합 플래그
-        public readonly bool IsIncapacitated;
+        // 수면·테이저 행동 불가·체력 소진 기절을 종류까지 구분해 담는다.
+        public readonly IncapacitationKind Incapacitation;
+
+        // 종류를 가리지 않는 "행동 불가인가" 판정. 홀드 취소는 셋을 똑같이 취급한다.
+        public bool IsIncapacitated => Incapacitation != IncapacitationKind.None;
 
         public ActorSnapshot(
             int actorId,
             PlayerRole role,
             float distanceToTarget,
             bool hasLineOfSight,
-            bool isIncapacitated)
+            IncapacitationKind incapacitation)
         {
             ActorId = actorId;
             Role = role;
             DistanceToTarget = distanceToTarget;
             HasLineOfSight = hasLineOfSight;
-            IsIncapacitated = isIncapacitated;
+            Incapacitation = incapacitation;
         }
     }
 }
