@@ -1,0 +1,17 @@
+{
+    "name": "GetOut.Interaction.Network",
+    "rootNamespace": "GetOut.Interaction.Network",
+    "references": [
+        "GetOut.Interaction",
+        "Fusion.Unity"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

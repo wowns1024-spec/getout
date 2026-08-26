@@ -17,6 +17,13 @@ namespace GetOut.Interaction.Tests
         private static ActorSnapshot Homeowner(float distance = 1f) =>
             new ActorSnapshot(actorId: 9, PlayerRole.Homeowner, distance, hasLineOfSight: true, isIncapacitated: false);
 
+        // struct는 default 생성으로 Settings 생성자 검증을 우회할 수 있다 — 규칙 입구에서 잡는다
+        [Test]
+        public void Constructor_DefaultSettings_Throws()
+        {
+            Assert.Throws<System.ArgumentException>(() => new SewerEscapeRule(default));
+        }
+
         [Test]
         public void CanBegin_ThiefInRangeWithSight_IsAllowed()
         {

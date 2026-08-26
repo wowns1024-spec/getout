@@ -96,7 +96,8 @@
     "AssembliesToWeave": [
         "Assembly-CSharp",
         "Assembly-CSharp-firstpass",
-        "GetOut.Network"
+        "GetOut.Network",
+        "GetOut.Interaction.Network"
     ],
     "UseSerializableDictionary": true,
     "NullChecksForNetworkedProperties": true,
