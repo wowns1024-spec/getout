@@ -41,6 +41,17 @@ namespace GetOut.Network
         AsyncOperationState JoinRoomState { get; }
 
         /// <summary>
+        /// 마지막 방 생성 실패 사유 (계약 v1.1).
+        ///
+        /// CreateRoomState 가 Error 일 때만 None 이 아니다. UI 는 CreateRoomStateChanged(Error)
+        /// 를 받은 자리에서 이 값을 읽는다. 구현은 사유를 먼저 확정한 뒤 상태 변경을
+        /// 알리므로, 이벤트 처리 중에 확정된 값을 볼 수 있다.
+        ///
+        /// 새 생성 요청을 시작하거나 로비에서 나오면 None 으로 돌아간다.
+        /// </summary>
+        CreateRoomFailure LastCreateRoomFailure { get; }
+
+        /// <summary>
         /// CanCreateRoom 또는 CanRequestJoin이 변경됐을 때 발생한다.
         /// 변경된 값을 인자로 전달하지 않으므로 UI가 두 속성을 다시 읽는다.
         ///

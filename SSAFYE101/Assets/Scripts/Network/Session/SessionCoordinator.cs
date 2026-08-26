@@ -22,6 +22,7 @@ namespace GetOut.Network
 
         private AsyncOperationState _createRoomState = AsyncOperationState.Idle;
         private AsyncOperationState _joinRoomState = AsyncOperationState.Idle;
+        private CreateRoomFailure _lastCreateRoomFailure = CreateRoomFailure.None;
         private bool _isInLobby;
         private double _joinCooldownUntil;
 
@@ -46,6 +47,8 @@ namespace GetOut.Network
         public AsyncOperationState CreateRoomState => _createRoomState;
 
         public AsyncOperationState JoinRoomState => _joinRoomState;
+
+        public CreateRoomFailure LastCreateRoomFailure => _lastCreateRoomFailure;
 
         public event Action SessionAvailabilityChanged;
         public event Action<AsyncOperationState> CreateRoomStateChanged;
@@ -76,6 +79,7 @@ namespace GetOut.Network
             _isInLobby = false;
 
             // 다음 화면에서 바로 다시 시도할 수 있도록 진행 상태도 초기값으로 되돌린다.
+            _lastCreateRoomFailure = CreateRoomFailure.None;
             SetCreateRoomState(AsyncOperationState.Idle);
             SetJoinRoomState(AsyncOperationState.Idle);
             RaiseAvailabilityIfChanged();
@@ -108,13 +112,18 @@ namespace GetOut.Network
 
         private async Task CreateRoomAsync()
         {
+            // 새 요청이므로 이전 실패 사유를 먼저 지운다. 상태보다 먼저 지워야
+            // Loading 을 받은 구독자가 지난 실패를 읽지 않는다 (계약 v1.1).
+            _lastCreateRoomFailure = CreateRoomFailure.None;
             SetCreateRoomState(AsyncOperationState.Loading);
 
             try
             {
+                var outcome = SessionStartOutcome.NetworkError;
+
                 for (var attempt = 0; attempt < MaxRoomCodeAttempts; attempt++)
                 {
-                    var outcome = await _backend.StartHostAsync(_generateRoomCode());
+                    outcome = await _backend.StartHostAsync(_generateRoomCode());
 
                     if (outcome == SessionStartOutcome.Success)
                     {
@@ -132,14 +141,35 @@ namespace GetOut.Network
                     }
                 }
 
-                SetCreateRoomState(AsyncOperationState.Error);
+                FailCreateRoom(ToCreateRoomFailure(outcome));
             }
             catch (Exception)
             {
-                // 예외가 UI 로 새어 나가지 않게 막는다. 결과는 상태로만 알린다.
-                SetCreateRoomState(AsyncOperationState.Error);
+                // 예외가 UI 로 새어 나가지 않게 막는다. 결과는 상태와 사유로만 알린다.
+                FailCreateRoom(CreateRoomFailure.NetworkError);
             }
         }
+
+        /// <summary>
+        /// 생성 실패를 확정한다. 사유를 상태보다 먼저 저장하는 것이 핵심이다.
+        /// 순서가 뒤바뀌면 구독자가 CreateRoomStateChanged(Error) 를 처리하는 시점에
+        /// 아직 None 을 읽는다 (계약 v1.1).
+        /// </summary>
+        private void FailCreateRoom(CreateRoomFailure failure)
+        {
+            _lastCreateRoomFailure = failure;
+            SetCreateRoomState(AsyncOperationState.Error);
+        }
+
+        /// <summary>
+        /// 생성 경로에서는 RoomNotFound·RoomFull·MatchInProgress 가 발생하지 않는다.
+        /// RoomCodeTaken 은 재시도 상한까지 갔다는 뜻인데 계약에 표현할 자리가 없어
+        /// NetworkError 로 둔다. 코드 공간이 넓어 실제로 도달할 일이 없다.
+        /// </summary>
+        private static CreateRoomFailure ToCreateRoomFailure(SessionStartOutcome outcome)
+            => outcome == SessionStartOutcome.ServiceCapacityReached
+                ? CreateRoomFailure.ServiceCapacityReached
+                : CreateRoomFailure.NetworkError;
 
         private async Task JoinRoomAsync(string normalizedRoomCode)
         {
@@ -197,6 +227,10 @@ namespace GetOut.Network
                 // 경기가 시작된 방이다. 기다려도 못 들어간다.
                 case SessionStartOutcome.MatchInProgress:
                     return new JoinRoomResult(JoinRoomFailure.MatchInProgress, preserveRoomCode: false, canRetry: false);
+
+                // 서비스 전체 수용량 초과. 방 코드가 원인이 아니므로 유지하고, 잠시 뒤 같은 코드로 재시도할 수 있다.
+                case SessionStartOutcome.ServiceCapacityReached:
+                    return new JoinRoomResult(JoinRoomFailure.ServiceCapacityReached, preserveRoomCode: true, canRetry: true);
 
                 // 생성 경로 전용 값이 참가 경로로 오면 계약상 표현할 자리가 없다. 연결 오류로 처리한다.
                 case SessionStartOutcome.RoomCodeTaken:

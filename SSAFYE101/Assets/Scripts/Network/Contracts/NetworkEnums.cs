@@ -58,6 +58,33 @@ namespace GetOut.Network
         NotFound,
         RoomFull,
         MatchInProgress,
+        NetworkError,
+
+        /// <summary>
+        /// 서비스 전체의 동시 접속 수용량 초과. 특정 방의 정원이 찬 RoomFull 과 다르다.
+        /// 기존 값의 숫자를 보존하기 위해 맨 뒤에 둔다 (계약 v1.1).
+        /// </summary>
+        ServiceCapacityReached
+    }
+
+    /// <summary>
+    /// 방 생성 실패 사유 (계약 v1.1).
+    ///
+    /// 참가와 달리 생성은 완료 이벤트가 없어 실패 사유를 담을 자리가 없었다.
+    /// 새 이벤트를 만드는 대신 <c>ISessionService.LastCreateRoomFailure</c> 로 노출한다.
+    /// 공통 실패 이벤트를 두면 참가 경로의 JoinRoomCompleted 와 겹쳐 알림이 두 번 간다.
+    ///
+    /// 참가 경로의 NotFound·RoomFull·MatchInProgress 는 생성에서 발생하지 않으므로 두지 않는다.
+    /// 방 코드 충돌이 재시도 상한까지 이어지는 경로는 NetworkError 로 처리한다.
+    /// </summary>
+    public enum CreateRoomFailure
+    {
+        None = 0,
+
+        /// <summary>서비스 전체의 동시 접속 수용량 초과.</summary>
+        ServiceCapacityReached,
+
+        /// <summary>연결·인증·타임아웃을 포함한 그 밖의 생성 실패.</summary>
         NetworkError
     }
 

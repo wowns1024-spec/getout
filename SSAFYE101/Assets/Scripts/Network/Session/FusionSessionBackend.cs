@@ -131,8 +131,16 @@ namespace GetOut.Network
                 case ShutdownReason.GameIdAlreadyExists:
                     return SessionStartOutcome.RoomCodeTaken;
 
+                // "Raised when all CCU available for the Photon Application are in use"
+                // 특정 방의 정원이 아니라 서비스 전체 수용량이다. RoomFull 과 합치지 않는다 (계약 v1.1).
+                case ShutdownReason.MaxCcuReached:
+                    return SessionStartOutcome.ServiceCapacityReached;
+
                 // 연결 거부·타임아웃·인증 실패·리전 오류 등은 사용자가 구분해도 할 수 있는 일이 없다.
                 default:
+                    // MaxCcuReached 매핑은 문서를 근거로 넣었을 뿐 실제로 관측한 적이 없다.
+                    // 다른 사유로 온다면 새 값이 영영 발생하지 않으므로, 무엇으로 왔는지 남긴다.
+                    Debug.LogWarning($"[Session] 매핑되지 않은 종료 사유: {reason}");
                     return SessionStartOutcome.NetworkError;
             }
         }

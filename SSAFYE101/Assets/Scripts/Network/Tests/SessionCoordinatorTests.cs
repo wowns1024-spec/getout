@@ -459,5 +459,146 @@ namespace GetOut.Network.Tests
 
             Assert.IsTrue(_sut.CanRequestJoin);
         }
+
+        // ─── 계약 v1.1 · 서비스 수용량 초과 ───────────────────────────────
+
+        [Test]
+        public void 생성_수용량_초과는_사유를_구분하고_로비에_들어가지_않는다()
+        {
+            _backend.EnqueueHost(SessionStartOutcome.ServiceCapacityReached);
+
+            _sut.RequestCreateRoom();
+
+            Assert.AreEqual(AsyncOperationState.Error, _sut.CreateRoomState);
+            Assert.AreEqual(CreateRoomFailure.ServiceCapacityReached, _sut.LastCreateRoomFailure);
+            Assert.IsTrue(_sut.CanCreateRoom, "로비에 들어가지 않았으므로 다시 만들 수 있어야 한다");
+        }
+
+        [Test]
+        public void 생성_실패_사유는_상태_이벤트보다_먼저_확정된다()
+        {
+            // UI 는 CreateRoomStateChanged(Error) 를 받은 자리에서 사유를 읽는다.
+            // 순서가 뒤바뀌면 그 시점에 아직 None 이 보인다.
+            var failureSeenInHandler = CreateRoomFailure.None;
+            _sut.CreateRoomStateChanged += state =>
+            {
+                if (state == AsyncOperationState.Error) { failureSeenInHandler = _sut.LastCreateRoomFailure; }
+            };
+            _backend.EnqueueHost(SessionStartOutcome.ServiceCapacityReached);
+
+            _sut.RequestCreateRoom();
+
+            Assert.AreEqual(CreateRoomFailure.ServiceCapacityReached, failureSeenInHandler);
+        }
+
+        [Test]
+        public void 생성_성공이면_사유는_None_이고_이벤트_순서가_유지된다()
+        {
+            var order = new List<string>();
+            _sut.CreateRoomStateChanged += state => order.Add($"state:{state}");
+            _sut.LobbyEntered += () => order.Add("lobby");
+
+            _sut.RequestCreateRoom();
+
+            Assert.AreEqual(CreateRoomFailure.None, _sut.LastCreateRoomFailure);
+            Assert.AreEqual("state:Success", order[order.Count - 2]);
+            Assert.AreEqual("lobby", order[order.Count - 1]);
+        }
+
+        [Test]
+        public void 생성_재요청은_이전_실패_사유를_먼저_지운다()
+        {
+            _backend.EnqueueHost(SessionStartOutcome.ServiceCapacityReached);
+            _sut.RequestCreateRoom();
+            Assert.AreEqual(CreateRoomFailure.ServiceCapacityReached, _sut.LastCreateRoomFailure);
+
+            // 두 번째 요청이 Loading 으로 바뀌는 시점에 이미 사유가 지워져 있어야 한다.
+            var failureAtLoading = CreateRoomFailure.ServiceCapacityReached;
+            _sut.CreateRoomStateChanged += state =>
+            {
+                if (state == AsyncOperationState.Loading) { failureAtLoading = _sut.LastCreateRoomFailure; }
+            };
+            _backend.PendingHost = new TaskCompletionSource<SessionStartOutcome>();
+
+            _sut.RequestCreateRoom();
+
+            Assert.AreEqual(CreateRoomFailure.None, failureAtLoading);
+        }
+
+        [Test]
+        public void 생성_일반_실패는_NetworkError_로_남는다()
+        {
+            _backend.EnqueueHost(SessionStartOutcome.NetworkError);
+
+            _sut.RequestCreateRoom();
+
+            Assert.AreEqual(CreateRoomFailure.NetworkError, _sut.LastCreateRoomFailure);
+        }
+
+        [Test]
+        public void 로비를_나오면_생성_실패_사유가_초기화된다()
+        {
+            // 생성에 실패한 뒤 대신 방에 참가해 로비에 들어간 경우.
+            // 생성 실패만으로는 로비에 들어가지 않으므로 퇴장 통보도 성립하지 않는다.
+            _backend.EnqueueHost(SessionStartOutcome.ServiceCapacityReached);
+            _sut.RequestCreateRoom();
+            Assert.AreEqual(CreateRoomFailure.ServiceCapacityReached, _sut.LastCreateRoomFailure);
+
+            _clock.Now += SessionCoordinator.JoinFailureCooldownSeconds;
+            _sut.RequestJoinRoom(ValidCode);
+
+            _sut.NotifyLobbyExited();
+
+            Assert.AreEqual(CreateRoomFailure.None, _sut.LastCreateRoomFailure);
+        }
+
+        [Test]
+        public void 참가_수용량_초과는_코드를_유지하고_재시도를_허용한다()
+        {
+            JoinRoomResult result = default;
+            _sut.JoinRoomCompleted += r => result = r;
+            _backend.EnqueueClient(SessionStartOutcome.ServiceCapacityReached);
+
+            _sut.RequestJoinRoom(ValidCode);
+
+            Assert.AreEqual(JoinRoomFailure.ServiceCapacityReached, result.Failure);
+            Assert.IsTrue(result.PreserveRoomCode);
+            Assert.IsTrue(result.CanRetry);
+        }
+
+        [Test]
+        public void 참가_수용량_초과도_기존_1초_쿨다운만_적용한다()
+        {
+            // Photon 전용 쿨다운을 따로 두지 않기로 합의했다 (계약 v1.1).
+            _backend.EnqueueClient(SessionStartOutcome.ServiceCapacityReached);
+            _sut.RequestJoinRoom(ValidCode);
+
+            Assert.IsFalse(_sut.CanRequestJoin);
+
+            _clock.Now += SessionCoordinator.JoinFailureCooldownSeconds;
+
+            Assert.IsTrue(_sut.CanRequestJoin);
+        }
+
+        [Test]
+        public void 방이_찬_것과_서비스가_찬_것은_다른_값으로_전달된다()
+        {
+            // RoomFull 은 특정 방의 5인 정원이고 ServiceCapacityReached 는 서비스 전체다.
+            // 구독을 두 번 걸면 앞 결과가 덮이므로 한 번만 걸고 순서대로 모은다.
+            var results = new List<JoinRoomResult>();
+            _sut.JoinRoomCompleted += r => results.Add(r);
+
+            _backend.EnqueueClient(SessionStartOutcome.RoomFull);
+            _sut.RequestJoinRoom(ValidCode);
+
+            _clock.Now += SessionCoordinator.JoinFailureCooldownSeconds;
+
+            _backend.EnqueueClient(SessionStartOutcome.ServiceCapacityReached);
+            _sut.RequestJoinRoom(ValidCode);
+
+            Assert.AreEqual(2, results.Count);
+            Assert.AreEqual(JoinRoomFailure.RoomFull, results[0].Failure);
+            Assert.AreEqual(JoinRoomFailure.ServiceCapacityReached, results[1].Failure);
+        }
     }
 }

@@ -26,6 +26,13 @@ namespace GetOut.Network
         RoomCodeTaken,
 
         /// <summary>그 밖의 연결·인증·타임아웃 실패.</summary>
-        NetworkError
+        NetworkError,
+
+        /// <summary>
+        /// 서비스 전체의 동시 접속 수용량 초과 (계약 v1.1).
+        /// Fusion 의 ShutdownReason.MaxCcuReached 가 여기로 온다.
+        /// 기존 값의 숫자를 보존하기 위해 맨 뒤에 둔다.
+        /// </summary>
+        ServiceCapacityReached
     }
 }
