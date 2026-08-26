@@ -97,6 +97,7 @@
         "Assembly-CSharp",
         "Assembly-CSharp-firstpass",
         "GetOut.Network",
+        "GetOut.Interaction.Network",
         "GetOut.Player"
     ],
     "UseSerializableDictionary": true,
