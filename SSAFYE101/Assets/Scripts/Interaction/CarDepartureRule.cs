@@ -13,16 +13,23 @@ namespace GetOut.Interaction
     public sealed class CarDepartureRule : IHoldInteractionRule
     {
         private readonly CarSeats _seats;
+        private readonly EscapeTimeWindow _window;
 
         public float HoldSeconds => _seats.Settings.HoldSeconds;
 
-        public CarDepartureRule(CarSeats seats)
+        public CarDepartureRule(CarSeats seats, EscapeTimeWindow window)
         {
             if (seats == null)
             {
                 throw new ArgumentNullException(nameof(seats));
             }
+            // struct는 default 생성으로 검증을 우회할 수 있다. 정상 생성이면 마감 > 개방 ≥ 0.
+            if (window.ClosesAtSeconds <= window.OpensAtSeconds)
+            {
+                throw new ArgumentException("초기화되지 않은 시간 창(default)이다. 생성자로 만든 창을 넘겨야 한다.", nameof(window));
+            }
             _seats = seats; // 설정 유효성은 CarSeats 생성자가 이미 보장한다
+            _window = window;
         }
 
         public HoldRuleVerdict CanBegin(in ActorSnapshot actor)
@@ -42,6 +49,14 @@ namespace GetOut.Interaction
             if (_seats.HasDeparted)
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.TargetAlreadyUsed);
+            }
+            // "5분이 되면 자동차 탈출이 활성화" / "완료 시각이 6분과 같거나 빠를 때만 성공" —
+            // 탑승은 창 밖에서도 가능하지만(탈출이 아니므로) 출발은 창 안에서만 된다.
+            // TryMarkDeparted가 CanContinue를 재실행하므로 완료 시각 검증도 여기 한 곳이다.
+            HoldDenyReason windowDeny = _window.JudgeAt(actor.MatchElapsedSeconds);
+            if (windowDeny != HoldDenyReason.None)
+            {
+                return HoldRuleVerdict.Deny(windowDeny);
             }
             // 홀드 도중 하차하거나 기절로 강제 하차하면 그 시점에 취소된다.
             if (!_seats.IsAboard(actor.ActorId))

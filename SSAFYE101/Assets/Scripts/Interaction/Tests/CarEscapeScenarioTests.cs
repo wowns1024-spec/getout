@@ -17,15 +17,16 @@ namespace GetOut.Interaction.Tests
         public void SetUp()
         {
             _seats = new CarSeats(new CarEscapeSettings(holdSeconds: 2f, maxInteractDistance: 3f, seatCapacity: 4));
-            _rule = new CarDepartureRule(_seats);
+            _rule = new CarDepartureRule(_seats, new EscapeTimeWindow(300f, 360f));
             _authority = new LocalHoldAuthority();
         }
 
         private static ActorSnapshot Thief(
             int id,
             float distance = 1f,
-            IncapacitationKind incapacitation = IncapacitationKind.None) =>
-            new ActorSnapshot(id, PlayerRole.Thief, distance, hasLineOfSight: true, incapacitation);
+            IncapacitationKind incapacitation = IncapacitationKind.None,
+            float matchTime = 330f) =>
+            new ActorSnapshot(id, PlayerRole.Thief, distance, hasLineOfSight: true, incapacitation, matchTime);
 
         // 어댑터가 하게 될 시작 절차: 규칙 판정 통과 후에만 트래커 시작
         private bool TryStartHold(HoldInteractionTracker tracker, in ActorSnapshot actor)

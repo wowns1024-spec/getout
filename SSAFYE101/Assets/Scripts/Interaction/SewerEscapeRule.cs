@@ -8,6 +8,7 @@ namespace GetOut.Interaction
     public sealed class SewerEscapeRule : IHoldInteractionRule
     {
         private readonly SewerEscapeSettings _settings;
+        private readonly EscapeTimeWindow _window;
 
         // "하수구는 한 판에 한 번, 도둑 한 명만 사용할 수 있다."
         // 사용 확정은 Host 판정 사항이므로(GAME_RULES 198행) 탈출 완료 시 MarkUsed()로 확정한다.
@@ -15,7 +16,7 @@ namespace GetOut.Interaction
 
         public float HoldSeconds => _settings.HoldSeconds;
 
-        public SewerEscapeRule(SewerEscapeSettings settings)
+        public SewerEscapeRule(SewerEscapeSettings settings, EscapeTimeWindow window)
         {
             // struct는 default 생성으로 Settings 생성자 검증을 우회할 수 있다.
             // 정상 생성이면 홀드 시간 > 0이 보장되므로 이 한 가지로 default를 잡는다.
@@ -23,7 +24,13 @@ namespace GetOut.Interaction
             {
                 throw new ArgumentException("초기화되지 않은 설정(default)이다. 생성자로 만든 설정을 넘겨야 한다.", nameof(settings));
             }
+            // 창도 같은 default 우회를 막는다. 정상 생성이면 마감 > 개방 ≥ 0이 보장된다.
+            if (window.ClosesAtSeconds <= window.OpensAtSeconds)
+            {
+                throw new ArgumentException("초기화되지 않은 시간 창(default)이다. 생성자로 만든 창을 넘겨야 한다.", nameof(window));
+            }
             _settings = settings;
+            _window = window;
         }
 
         public HoldRuleVerdict CanBegin(in ActorSnapshot actor)
@@ -50,6 +57,13 @@ namespace GetOut.Interaction
             if (IsUsed)
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.TargetAlreadyUsed);
+            }
+            // "본게임 5분부터 사용 가능" / "완료 시각이 6분과 같거나 빠를 때만 성공" —
+            // 시작·지속·완료 재검증이 전부 이 판정을 지나므로 마감을 넘긴 홀드는 다음 판정에서 취소된다.
+            HoldDenyReason windowDeny = _window.JudgeAt(actor.MatchElapsedSeconds);
+            if (windowDeny != HoldDenyReason.None)
+            {
+                return HoldRuleVerdict.Deny(windowDeny);
             }
             // "유효 거리를 벗어나거나" → 취소
             if (actor.DistanceToTarget > _settings.MaxInteractDistance)
