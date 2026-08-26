@@ -1,3 +1,4 @@
+using GetOut.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -7,10 +8,8 @@ namespace GetOut.Player
     {
         [SerializeField] private InputActionReference lookAction;
         [SerializeField] private UnityEngine.Transform cameraTransform;
-        [SerializeField] private float sensitivity = 0.1f;   // 임시값
-        [SerializeField] private float pitchLimit = 85f;     // 상하 각도 제한
+        [SerializeField] private PlayerLookSettings settings;
 
-        private float pitch;
 
         private void OnEnable() => lookAction.action.Enable();
         private void OnDisable() => lookAction.action.Disable();
@@ -20,16 +19,24 @@ namespace GetOut.Player
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
         }
-
+        private LookState lookState;
         private void Update()
         {
             Vector2 look = lookAction.action.ReadValue<Vector2>();
 
-            transform.Rotate(0f, look.x * sensitivity, 0f);// 1. 좌우: 몸통(this.transform)을 Y축으로 회전
+            // TODO 1: Vector2를 LookIntent로 변환
+            //         LookIntent는 float 두 개를 받는 생성자가 있다.
+            LookIntent intent = new LookIntent(look.x, look.y);
 
-            pitch -= look.y * sensitivity;
-            pitch = Mathf.Clamp(pitch, -pitchLimit, pitchLimit);
-            cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);// 2. 상하: pitch에 누적하고 범위 제한, 카메라에 적용
+            // TODO 2: Calculator 호출
+            //         현재 상태 + intent + Settings에서 꺼낸 값 세 개s
+            //         결과를 다시 lookState에 대입한다.
+            lookState=PlayerLookCalculator.Apply(lookState, intent, settings.Sensitivity, settings.MinPitch, settings.MaxPitch);
+
+            // TODO 3: 결과를 트랜스폼에 적용
+            //         lookState.Yaw, lookState.Pitch 를 사용
+            transform.localRotation = Quaternion.Euler(0f, lookState.Yaw, 0f);
+            cameraTransform.localRotation = Quaternion.Euler(lookState.Pitch, 0f, 0f);
         }
     }
 }
