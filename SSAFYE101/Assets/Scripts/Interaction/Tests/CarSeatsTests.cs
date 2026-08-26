@@ -28,6 +28,17 @@ namespace GetOut.Interaction.Tests
             Assert.Throws<System.ArgumentException>(() => new CarSeats(default));
         }
 
+        // 설정의 원천은 CarSeats 하나 — 규칙이 같은 값을 읽는 통로
+        [Test]
+        public void Settings_ExposesConstructorValues()
+        {
+            CarSeats seats = NewSeats();
+
+            Assert.AreEqual(Hold, seats.Settings.HoldSeconds);
+            Assert.AreEqual(MaxDist, seats.Settings.MaxInteractDistance);
+            Assert.AreEqual(Seats, seats.Settings.SeatCapacity);
+        }
+
         // "첫 번째 탑승 도둑은 조수석에 배치하고 이후 탑승자는 뒷좌석에 순서대로 배치한다"
         [Test]
         public void Board_AssignsSeatsInBoardingOrder()
@@ -165,28 +176,60 @@ namespace GetOut.Interaction.Tests
         }
 
         // "출발 순간 탑승 중인 도둑만 자동차 탈출 결과에 포함한다"
+        // + 떠난 차에는 좌석이 없다 — 조회 계열은 전부 "빈 차"로 답한다
         [Test]
-        public void MarkDeparted_FreezesOccupantsAtThatMoment()
+        public void TryMarkDeparted_ByFrontPassenger_FreezesResultAndClearsSeats()
         {
             CarSeats seats = NewSeats();
             seats.TryBoard(Thief(1));
             seats.TryBoard(Thief(2));
 
-            System.Collections.Generic.IReadOnlyList<int> departed = seats.MarkDeparted();
+            Assert.IsTrue(seats.TryMarkDeparted(1, out var departed));
 
             Assert.AreEqual(new[] { 1, 2 }, departed);
+            Assert.AreEqual(new[] { 1, 2 }, seats.DepartedOccupants);
             Assert.IsTrue(seats.HasDeparted);
+            Assert.IsFalse(seats.IsAboard(1));
+            Assert.AreEqual(0, seats.OccupantCount);
+            Assert.IsFalse(seats.TryGetFrontPassenger(out _));
+        }
+
+        // "조수석 탑승자만 출발시킬 수 있다"의 마지막 방어선 — 뒷좌석 출발자는 거부
+        [Test]
+        public void TryMarkDeparted_ByRearPassenger_FailsWithoutDeparting()
+        {
+            CarSeats seats = NewSeats();
+            seats.TryBoard(Thief(1));
+            seats.TryBoard(Thief(2));
+
+            Assert.IsFalse(seats.TryMarkDeparted(2, out var departed));
+
+            Assert.IsEmpty(departed);
+            Assert.IsFalse(seats.HasDeparted);
+            Assert.AreEqual(2, seats.OccupantCount);
+        }
+
+        // 탑승자가 아예 아닌 출발자(기절 하차 후 등)도 거부
+        [Test]
+        public void TryMarkDeparted_ByNonOccupant_Fails()
+        {
+            CarSeats seats = NewSeats();
+            seats.TryBoard(Thief(1));
+
+            Assert.IsFalse(seats.TryMarkDeparted(7, out _));
+            Assert.IsFalse(seats.HasDeparted);
         }
 
         // "자동차는 한 판에 한 번만 출발할 수 있고"
         [Test]
-        public void MarkDeparted_Twice_Throws()
+        public void TryMarkDeparted_Twice_FailsSecondTime()
         {
             CarSeats seats = NewSeats();
             seats.TryBoard(Thief(1));
-            seats.MarkDeparted();
+            Assert.IsTrue(seats.TryMarkDeparted(1, out _));
 
-            Assert.Throws<System.InvalidOperationException>(() => seats.MarkDeparted());
+            Assert.IsFalse(seats.TryMarkDeparted(1, out var departed));
+            Assert.IsEmpty(departed);
         }
 
         [Test]
@@ -194,7 +237,7 @@ namespace GetOut.Interaction.Tests
         {
             CarSeats seats = NewSeats();
             seats.TryBoard(Thief(1));
-            seats.MarkDeparted();
+            seats.TryMarkDeparted(1, out _);
 
             Assert.AreEqual(CarBoardingDenyReason.AlreadyDeparted, seats.TryBoard(Thief(2)).Reason);
         }

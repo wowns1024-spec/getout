@@ -7,6 +7,7 @@ namespace GetOut.Interaction.Network
     //
     // 판정과 상태 확정은 전부 Host(StateAuthority)에서 일어난다. 클라이언트는
     // 입력으로 시작/취소 의사를 전달만 하고, 결과는 [Networked] 상태 복제로 받아본다.
+    // (입력을 이 메서드 호출로 해석하는 어댑터는 후속 작업 — 아래 진입점 주석 참고.)
     // 규칙·시간 전이·선점 예약은 오프라인 코어(SewerEscapeRule / HoldInteractionTracker /
     // LocalHoldAuthority)를 그대로 재사용한다 — 이 클래스는 운반과 시간 공급만 담당한다.
     public sealed class NetworkHoldAuthority : NetworkBehaviour
@@ -42,10 +43,13 @@ namespace GetOut.Interaction.Network
             _rule = new SewerEscapeRule(new SewerEscapeSettings(_holdSeconds, _maxInteractDistance));
         }
 
-        // Host 전용 진입점. 클라이언트의 홀드 의사는 RPC가 아니라 Fusion 입력(TestNetworkInput)으로
-        // 전달되고, Host 측 아바타가 입력 틱에서 이 메서드를 부른다.
-        // (이 프로젝트의 Fusion DLL은 RPC 진입 검사(CheckInvokeRpc)가 internal이라 위빙된 RPC가
-        //  호출 즉시 MethodAccessException으로 죽는다 — Network 파트와 정리 전까지 RPC 금지.)
+        // Host 전용 진입점. 클라이언트의 홀드 의사는 RPC가 아니라 Fusion 입력으로 전달되고,
+        // Host 측에서 입력 틱마다 이 메서드를 부르는 구조다. 그 입력 해석 어댑터는 아직 없다 —
+        // 관통 검증 때 쓴 코드(TestNetworkInput·TestPlayerAvatar)는 일회용이라 삭제했고
+        // (MR !34의 f7a48165에 보존), 정식 어댑터는 Network 파트 입력 구조체 착륙 후 붙인다.
+        // (현재 이 프로젝트에서는 위빙된 RPC 호출이 즉시 MethodAccessException으로 죽는다 —
+        //  프로젝트 전체에서 재현되는 관측 사실이고, 원인은 Network 파트가 확인 중.
+        //  정리 전까지 RPC 금지.)
         // 거부는 무응답이다 — 거부 사유 전달(UI 문구)은 UI 계약과 함께 후속으로 정한다.
         public void HostRequestBeginHold(PlayerRef requester)
         {
@@ -92,7 +96,7 @@ namespace GetOut.Interaction.Network
             HoldRuleVerdict verdict = _rule.CanContinue(in snapshot);
             if (!verdict.Allowed)
             {
-                CancelHold(MapDenyToCancel(verdict.Reason));
+                CancelHold(MapDenyToCancel(verdict.Reason, snapshot.Incapacitation));
                 return;
             }
 
@@ -143,16 +147,32 @@ namespace GetOut.Interaction.Network
                 IncapacitationKind.None);
         }
 
-        private static HoldCancelReason MapDenyToCancel(HoldDenyReason reason)
+        // 거부 사유(왜 안 되나) → 취소 사유(왜 끊겼나) 변환. 홀드형 기믹 공통의 유일한 변환 지점.
+        // 상태이상은 HoldDenyReason이 종류를 싣지 않으므로 스냅샷의 종류로 복원한다 —
+        // 수면(좌석 유지)과 기절(강제 하차)을 구분해야 하는 소비자가 있기 때문 (자동차 승계).
+        private static HoldCancelReason MapDenyToCancel(HoldDenyReason reason, IncapacitationKind incapacitation)
         {
             switch (reason)
             {
                 case HoldDenyReason.TooFar:
                     return HoldCancelReason.OutOfRange;
                 case HoldDenyReason.ActorIncapacitated:
-                    return HoldCancelReason.Incapacitated;
+                    switch (incapacitation)
+                    {
+                        case IncapacitationKind.Asleep:
+                            return HoldCancelReason.Sleep;
+                        case IncapacitationKind.KnockedOut:
+                            return HoldCancelReason.Stunned;
+                        default:
+                            return HoldCancelReason.Incapacitated;
+                    }
                 case HoldDenyReason.TargetAlreadyUsed:
                     return HoldCancelReason.TargetInvalid;
+                case HoldDenyReason.NotAboard:
+                case HoldDenyReason.NoDepartureAuthority:
+                    // 대상은 멀쩡한데 배우의 자격이 사라진 경우 — TargetInvalid로 뭉개면
+                    // "탑승 유지·재시도 가능"(GAME_RULES)과 반대 안내가 나간다.
+                    return HoldCancelReason.EligibilityLost;
                 default:
                     return HoldCancelReason.TargetInvalid;
             }
