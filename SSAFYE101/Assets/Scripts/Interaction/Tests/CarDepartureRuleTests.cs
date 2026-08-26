@@ -16,7 +16,7 @@ namespace GetOut.Interaction.Tests
         public void SetUp()
         {
             _seats = new CarSeats(new CarEscapeSettings(Hold, MaxDist, Seats));
-            _rule = new CarDepartureRule(_seats, new CarEscapeSettings(Hold, MaxDist, Seats));
+            _rule = new CarDepartureRule(_seats);
         }
 
         private static ActorSnapshot Thief(
@@ -26,20 +26,14 @@ namespace GetOut.Interaction.Tests
             new ActorSnapshot(id, PlayerRole.Thief, distance, hasLineOfSight: true, incapacitation);
 
         [Test]
-        public void Constructor_DefaultSettings_Throws()
-        {
-            Assert.Throws<System.ArgumentException>(() => new CarDepartureRule(_seats, default));
-        }
-
-        [Test]
         public void Constructor_NullSeats_Throws()
         {
-            Assert.Throws<System.ArgumentNullException>(
-                () => new CarDepartureRule(null, new CarEscapeSettings(Hold, MaxDist, Seats)));
+            Assert.Throws<System.ArgumentNullException>(() => new CarDepartureRule(null));
         }
 
+        // 설정은 CarSeats의 것을 그대로 읽는다 (이중 보관 금지)
         [Test]
-        public void HoldSeconds_ComesFromSettings()
+        public void HoldSeconds_ComesFromSeatsSettings()
         {
             Assert.AreEqual(Hold, _rule.HoldSeconds);
         }
@@ -131,9 +125,56 @@ namespace GetOut.Interaction.Tests
         public void CanBegin_AfterDeparted_DeniesTargetAlreadyUsed()
         {
             _seats.TryBoard(Thief(1));
-            _rule.MarkDeparted();
+            Assert.IsTrue(_rule.TryMarkDeparted(Thief(1), out _));
 
             Assert.AreEqual(HoldDenyReason.TargetAlreadyUsed, _rule.CanBegin(Thief(1)).Reason);
+        }
+
+        // 출발 확정은 완료 순간의 스냅샷으로 규칙 전체를 재검증한다 — 정상 경로
+        [Test]
+        public void TryMarkDeparted_FrontPassengerStillValid_Succeeds()
+        {
+            _seats.TryBoard(Thief(1));
+            _seats.TryBoard(Thief(2));
+
+            Assert.IsTrue(_rule.TryMarkDeparted(Thief(1), out var departed));
+            Assert.AreEqual(new[] { 1, 2 }, departed);
+        }
+
+        // 완료 순간 유효 거리 밖이면 출발이 확정되지 않는다
+        [Test]
+        public void TryMarkDeparted_TooFarAtCompletion_FailsWithoutDeparting()
+        {
+            _seats.TryBoard(Thief(1));
+
+            Assert.IsFalse(_rule.TryMarkDeparted(Thief(1, distance: MaxDist + 0.1f), out var departed));
+
+            Assert.IsEmpty(departed);
+            Assert.IsFalse(_seats.HasDeparted);
+        }
+
+        // 완료 순간 상태이상이면 출발이 확정되지 않는다
+        [Test]
+        public void TryMarkDeparted_IncapacitatedAtCompletion_Fails()
+        {
+            _seats.TryBoard(Thief(1));
+
+            Assert.IsFalse(_rule.TryMarkDeparted(Thief(1, incapacitation: IncapacitationKind.Asleep), out _));
+            Assert.IsFalse(_seats.HasDeparted);
+        }
+
+        // 기절 강제 하차로 좌석·권한을 잃은 출발자의 완료는 확정되지 않는다 — 유령 출발 방지
+        [Test]
+        public void TryMarkDeparted_AfterKnockoutDisembark_Fails()
+        {
+            _seats.TryBoard(Thief(1));
+            _seats.TryBoard(Thief(2));
+            _seats.ApplyIncapacitation(1, IncapacitationKind.KnockedOut);
+
+            Assert.IsFalse(_rule.TryMarkDeparted(Thief(1), out _));
+
+            Assert.IsFalse(_seats.HasDeparted);
+            Assert.IsTrue(_seats.IsAboard(2)); // 승계자는 그대로 출발할 수 있다
         }
     }
 }

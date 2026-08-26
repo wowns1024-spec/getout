@@ -16,9 +16,8 @@ namespace GetOut.Interaction.Tests
         [SetUp]
         public void SetUp()
         {
-            var settings = new CarEscapeSettings(holdSeconds: 2f, maxInteractDistance: 3f, seatCapacity: 4);
-            _seats = new CarSeats(settings);
-            _rule = new CarDepartureRule(_seats, settings);
+            _seats = new CarSeats(new CarEscapeSettings(holdSeconds: 2f, maxInteractDistance: 3f, seatCapacity: 4));
+            _rule = new CarDepartureRule(_seats);
             _authority = new LocalHoldAuthority();
         }
 
@@ -49,7 +48,8 @@ namespace GetOut.Interaction.Tests
             tracker.Tick(1f);
             Assert.That(tracker.Tick(1f), Is.EqualTo(HoldState.Completed));
 
-            Assert.That(_rule.MarkDeparted(), Is.EqualTo(new[] { 1, 2 }));
+            Assert.That(_rule.TryMarkDeparted(Thief(1), out var departed), Is.True);
+            Assert.That(departed, Is.EqualTo(new[] { 1, 2 }));
         }
 
         // "2초 상호작용 동안 다른 도둑도 추가로 탑승할 수 있으며
@@ -65,7 +65,8 @@ namespace GetOut.Interaction.Tests
             _seats.TryBoard(Thief(2)); // 홀드 도중 합류
             Assert.That(tracker.Tick(1f), Is.EqualTo(HoldState.Completed));
 
-            Assert.That(_rule.MarkDeparted(), Is.EqualTo(new[] { 1, 2 }));
+            Assert.That(_rule.TryMarkDeparted(Thief(1), out var departed), Is.True);
+            Assert.That(departed, Is.EqualTo(new[] { 1, 2 }));
         }
 
         // "출발을 취소한다. 탑승 상태는 유지하며 다시 시도할 수 있다."
@@ -102,14 +103,42 @@ namespace GetOut.Interaction.Tests
             // 기절 → 강제 하차 → 진행 중이던 출발은 취소
             _seats.ApplyIncapacitation(1, IncapacitationKind.KnockedOut);
             Assert.That(_rule.CanContinue(Thief(1)).Reason, Is.EqualTo(HoldDenyReason.NotAboard));
-            tracker.Cancel(HoldCancelReason.Incapacitated);
+            tracker.Cancel(HoldCancelReason.Stunned);
 
             // 승계받은 2번이 출발
             var successor = new HoldInteractionTracker(_authority);
             Assert.That(TryStartHold(successor, Thief(2)), Is.True);
             successor.Tick(2f);
             Assert.That(successor.State, Is.EqualTo(HoldState.Completed));
-            Assert.That(_rule.MarkDeparted(), Is.EqualTo(new[] { 2 }));
+            Assert.That(_rule.TryMarkDeparted(Thief(2), out var departed), Is.True);
+            Assert.That(departed, Is.EqualTo(new[] { 2 }));
+        }
+
+        // 유령 출발 방지 — 호출 측이 매 틱 재검증(취소 처리)을 빠뜨려 홀드가 완주돼 버려도,
+        // 출발 확정 단계의 재검증이 좌석·권한을 잃은 출발자를 거부한다.
+        [Test]
+        public void AdapterMissedCancel_CompletedHold_StillCannotGhostDepart()
+        {
+            _seats.TryBoard(Thief(1));
+            _seats.TryBoard(Thief(2));
+            var tracker = new HoldInteractionTracker(_authority);
+            TryStartHold(tracker, Thief(1));
+            tracker.Tick(1f);
+
+            // 1초 시점 기절 강제 하차 — 그런데 호출 측이 취소를 깜빡했다
+            _seats.ApplyIncapacitation(1, IncapacitationKind.KnockedOut);
+            Assert.That(tracker.Tick(1f), Is.EqualTo(HoldState.Completed)); // 홀드는 완주됨
+
+            // 완료됐어도 출발은 확정되지 않는다
+            Assert.That(_rule.TryMarkDeparted(Thief(1), out _), Is.False);
+            Assert.That(_seats.HasDeparted, Is.False);
+
+            // 자동차는 소모되지 않았으므로 승계자가 정상 출발한다
+            var successor = new HoldInteractionTracker(_authority);
+            Assert.That(TryStartHold(successor, Thief(2)), Is.True);
+            successor.Tick(2f);
+            Assert.That(_rule.TryMarkDeparted(Thief(2), out var departed), Is.True);
+            Assert.That(departed, Is.EqualTo(new[] { 2 }));
         }
 
         // "조수석 도둑이 마취총 수면이나 테이저건 행동 불가 상태인 동안에는 출발 권한을

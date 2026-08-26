@@ -27,9 +27,15 @@ namespace GetOut.Interaction
             _settings = settings;
         }
 
+        // 탑승 거리·정원과 출발 홀드 시간이 한 벌이어야 하므로 설정의 원천은 여기 하나다.
+        // CarDepartureRule은 이 프로퍼티로 같은 값을 읽는다 (이중 보관 금지).
+        public CarEscapeSettings Settings => _settings;
+
         // "자동차는 한 판에 한 번만 출발할 수 있고"
         public bool HasDeparted { get; private set; }
 
+        // 출발 후에는 좌석 개념이 없다 — 아래 셋은 전부 "빈 차"로 답한다.
+        // 확정 결과는 DepartedOccupants가 따로 들고 있다.
         public int OccupantCount => _boardingOrder.Count;
 
         // 탑승 순서 그대로. 0번이 조수석이다.
@@ -89,7 +95,7 @@ namespace GetOut.Interaction
 
         // 자발적 하차와 연결 해제는 같은 처리다 — 어느 쪽이든 좌석 점유를 즉시 해제한다.
         // 조수석이 빠지면 목록이 당겨지면서 다음 최선참이 자동으로 조수석이 된다.
-        // 탑승하지 않은 도둑의 하차 요청은 무시한다 (멱등).
+        // 탑승하지 않은 도둑의 하차 요청과 출발 후의 요청은 무시한다 (멱등).
         public bool Disembark(int actorId)
         {
             if (HasDeparted)
@@ -115,15 +121,28 @@ namespace GetOut.Interaction
         // "2초 상호작용 동안 다른 도둑도 추가로 탑승할 수 있으며
         //  출발 순간 탑승 중인 도둑만 자동차 탈출 결과에 포함한다."
         // 그래서 결과 확정은 출발이 확정되는 이 시점에만 일어난다.
-        public IReadOnlyList<int> MarkDeparted()
+        //
+        // 출발자 검증을 여기서도 한다 — "조수석 탑승자만 출발시킬 수 있다"는 규칙의
+        // 마지막 방어선. 홀드 도중 기절 하차·승계로 권한이 바뀌었는데 취소 처리가
+        // 새는 경우(호출 측 관례 누락), 완주된 홀드가 여기서 거부돼 유령 출발이 막힌다.
+        public bool TryMarkDeparted(int departingActorId, out IReadOnlyList<int> departedOccupants)
         {
+            departedOccupants = Array.Empty<int>();
+            // "자동차는 한 판에 한 번만 출발할 수 있고"
             if (HasDeparted)
             {
-                throw new InvalidOperationException("자동차는 한 판에 한 번만 출발할 수 있다.");
+                return false;
             }
+            if (!TryGetFrontPassenger(out int frontPassenger) || frontPassenger != departingActorId)
+            {
+                return false;
+            }
+
             HasDeparted = true;
-            _departedOccupants = _boardingOrder.ToArray();
-            return _departedOccupants;
+            _departedOccupants = _boardingOrder.ToArray(); // 그 순간의 탑승자로 동결
+            _boardingOrder.Clear();                        // 떠난 차에는 좌석이 없다
+            departedOccupants = _departedOccupants;
+            return true;
         }
     }
 }
