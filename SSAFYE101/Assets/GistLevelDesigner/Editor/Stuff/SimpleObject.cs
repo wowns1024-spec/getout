@@ -100,7 +100,12 @@ namespace GistLevelDesigner {
         }
         public        SimpleObjectData GatherData(string rootPrefabPath) {
             var gameObjectInRoot = PrefabUtility.GetCorrespondingObjectFromSourceAtPath(gameObject, rootPrefabPath);
-            AssetDatabase.TryGetGUIDAndLocalFileIdentifier(gameObjectInRoot, out string _, out long fileID);
+            // gameObjectInRoot can be null when this object has no counterpart in the root prefab source
+            // (e.g. an object added straight into the scene instance). Previously an unguarded call here
+            // threw a NullReferenceException out of AssetDatabase.TryGetGUIDAndLocalFileIdentifier every
+            // time this ran (on save), which was hammering the editor and making it unresponsive.
+            long fileID = -1;
+            if (gameObjectInRoot != null) AssetDatabase.TryGetGUIDAndLocalFileIdentifier(gameObjectInRoot, out string _, out fileID);
             return new SimpleObjectData(fileID);
         }
 

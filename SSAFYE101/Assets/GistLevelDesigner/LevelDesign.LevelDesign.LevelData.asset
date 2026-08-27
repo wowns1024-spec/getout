@@ -33,6 +33,39 @@ MonoBehaviour:
       objects: 1
       floors: 1
       hidden: 0
-    wallsData: []
+    wallsData:
+    - simpleObjectData:
+        fileID: 6147137200957270897
+      type: 2
+      wingsData:
+      - growDirection: {x: 1, y: 0, z: 0}
+        chainFileIDs: 
+        capFileID: 2259238308131151675
+      - growDirection: {x: 0, y: 0, z: -1}
+        chainFileIDs: 
+        capFileID: 6416444732962485115
+      - growDirection: {x: -1, y: 0, z: 0}
+        chainFileIDs: 
+        capFileID: 2171170764174365821
+    - simpleObjectData:
+        fileID: 6353756384317994769
+      type: 1
+      wingsData:
+      - growDirection: {x: 1, y: 0, z: 0}
+        chainFileIDs: 
+        capFileID: 322338554285135920
+      - growDirection: {x: 0, y: 0, z: -1}
+        chainFileIDs: 
+        capFileID: 2511001377182580782
+    - simpleObjectData:
+        fileID: 5620602273970888533
+      type: 1
+      wingsData:
+      - growDirection: {x: 1, y: 0, z: 0}
+        chainFileIDs: 
+        capFileID: 5551399105743955302
+      - growDirection: {x: 0, y: 0, z: -1}
+        chainFileIDs: 
+        capFileID: 3951885165009584463
     simpleObjectsData: []
     floorsData: []
