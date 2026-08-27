@@ -104,7 +104,7 @@ namespace GetOut.Interaction.Network
             HoldRuleVerdict verdict = _rule.CanContinue(in snapshot);
             if (!verdict.Allowed)
             {
-                CancelHold(MapDenyToCancel(verdict.Reason, snapshot.Incapacitation));
+                CancelHold(HoldReasonMapping.ToCancelReason(verdict.Reason, snapshot.Incapacitation));
                 return;
             }
 
@@ -147,53 +147,18 @@ namespace GetOut.Interaction.Network
 
             // [테스트전용] 역할·시야·상태이상은 담당 파트 어댑터가 아직 없어 통과값으로 둔다.
             // 역할은 Network FinalRole 매핑, 시야·상태이상은 Player 어댑터가 붙으면 실측으로 교체.
+            // [테스트전용] 장비는 인벤토리 층 미구현이라 None — 하수구는 장비 조건이 없어
+            // 무해하지만, 장비 조건이 있는 기믹(가위·빠루) 어댑터는 반드시 실측을 채워야 한다.
+            // None은 통과값이 아니라 전부-거부값이다 (MissingEquipment).
             return new ActorSnapshot(
                 player.PlayerId,
                 PlayerRole.Thief,
                 distance,
                 hasLineOfSight: true,
                 IncapacitationKind.None,
-                _matchElapsedSecondsStub);
+                _matchElapsedSecondsStub,
+                EquipmentFlags.None);
         }
 
-        // 거부 사유(왜 안 되나) → 취소 사유(왜 끊겼나) 변환. 홀드형 기믹 공통의 유일한 변환 지점.
-        // 상태이상은 HoldDenyReason이 종류를 싣지 않으므로 스냅샷의 종류로 복원한다 —
-        // 수면(좌석 유지)과 기절(강제 하차)을 구분해야 하는 소비자가 있기 때문 (자동차 승계).
-        private static HoldCancelReason MapDenyToCancel(HoldDenyReason reason, IncapacitationKind incapacitation)
-        {
-            switch (reason)
-            {
-                case HoldDenyReason.TooFar:
-                    return HoldCancelReason.OutOfRange;
-                case HoldDenyReason.ActorIncapacitated:
-                    switch (incapacitation)
-                    {
-                        case IncapacitationKind.Asleep:
-                            return HoldCancelReason.Sleep;
-                        case IncapacitationKind.KnockedOut:
-                            return HoldCancelReason.Stunned;
-                        default:
-                            return HoldCancelReason.Incapacitated;
-                    }
-                case HoldDenyReason.TargetAlreadyUsed:
-                case HoldDenyReason.TargetNotRestrained:
-                    // 대상 쪽 사정으로 무의미해진 홀드 — "대상이 더 이상 유효하지 않음"
-                    return HoldCancelReason.TargetInvalid;
-                case HoldDenyReason.EscapeNotOpen:
-                case HoldDenyReason.EscapeClosed:
-                    // 진행 중 취소는 사실상 마감뿐이다 (개방 전에는 시작 자체가 거부되고
-                    //  경과 시간은 되돌아가지 않는다) — "6분 시점 미완료 상호작용 즉시 취소".
-                    return HoldCancelReason.EscapeClosed;
-                case HoldDenyReason.NotAboard:
-                case HoldDenyReason.NoDepartureAuthority:
-                case HoldDenyReason.MissingEquipment:
-                case HoldDenyReason.ActorRestrained:
-                    // 대상은 멀쩡한데 배우의 자격이 사라진 경우 — TargetInvalid로 뭉개면
-                    // "탑승 유지·재시도 가능"(GAME_RULES)과 반대 안내가 나간다.
-                    return HoldCancelReason.EligibilityLost;
-                default:
-                    return HoldCancelReason.TargetInvalid;
-            }
-        }
     }
 }

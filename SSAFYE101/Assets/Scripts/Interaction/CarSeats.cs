@@ -18,12 +18,8 @@ namespace GetOut.Interaction
 
         public CarSeats(CarEscapeSettings settings)
         {
-            // struct는 default 생성으로 Settings 생성자 검증을 우회할 수 있다.
-            // 정상 생성이면 정원 > 0이 보장되므로 이 한 가지로 default를 잡는다.
-            if (settings.SeatCapacity <= 0)
-            {
-                throw new ArgumentException("초기화되지 않은 설정(default)이다. 생성자로 만든 설정을 넘겨야 한다.", nameof(settings));
-            }
+            // default 우회 방어 — 무엇이 초기화됨인지는 설정 struct가 답한다 (SettingsGuard)
+            SettingsGuard.ThrowIfDefault(in settings, nameof(settings));
             _settings = settings;
         }
 
@@ -61,6 +57,8 @@ namespace GetOut.Interaction
         // "탑승은 별도 대기시간 없이 상호작용 키를 한 번 눌러 요청한다.
         //  Host가 탑승 가능 상태를 승인하면 좌석을 즉시 점유한다."
         // 거리와 행동 불가 검사는 모든 상호작용에 공통으로 걸리는 조건이다.
+        // (탑승은 즉시형이라 거부 enum이 달라 CommonHoldChecks를 직접 못 쓴다 —
+        //  경계 해석이 바뀌면 CommonHoldChecks를 기준으로 여기도 함께 맞출 것.)
         public CarBoardingResult TryBoard(in ActorSnapshot actor)
         {
             if (HasDeparted)

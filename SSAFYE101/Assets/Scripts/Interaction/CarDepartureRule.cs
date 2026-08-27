@@ -23,11 +23,8 @@ namespace GetOut.Interaction
             {
                 throw new ArgumentNullException(nameof(seats));
             }
-            // struct는 default 생성으로 검증을 우회할 수 있다. 정상 생성이면 마감 > 개방 ≥ 0.
-            if (window.ClosesAtSeconds <= window.OpensAtSeconds)
-            {
-                throw new ArgumentException("초기화되지 않은 시간 창(default)이다. 생성자로 만든 창을 넘겨야 한다.", nameof(window));
-            }
+            // default 우회 방어 (SettingsGuard) — 좌석 설정은 CarSeats 생성자가 이미 보장
+            SettingsGuard.ThrowIfDefault(in window, nameof(window));
             _seats = seats; // 설정 유효성은 CarSeats 생성자가 이미 보장한다
             _window = window;
         }

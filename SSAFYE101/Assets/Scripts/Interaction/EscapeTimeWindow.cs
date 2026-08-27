@@ -8,10 +8,12 @@ namespace GetOut.Interaction
     //
     // 시각은 본게임 경과 시간(초, 준비 시간 제외) 기준이다. 시계의 주인은 아직 없으므로
     // 이 타입은 값을 받아 판정만 한다 — 거리·시야를 직접 재지 않는 것과 같은 이유.
-    public readonly struct EscapeTimeWindow
+    public readonly struct EscapeTimeWindow : IRuleSettings
     {
         public readonly float OpensAtSeconds;   // GAME_RULES: 본게임 5분(300초)부터 사용 가능
         public readonly float ClosesAtSeconds;  // 본게임 6분(360초) 경찰 도착 — 동시각 완료까지 성공
+
+        public bool IsInitialized => ClosesAtSeconds > OpensAtSeconds; // 생성자를 거쳤으면 항상 참
 
         public EscapeTimeWindow(float opensAtSeconds, float closesAtSeconds)
         {

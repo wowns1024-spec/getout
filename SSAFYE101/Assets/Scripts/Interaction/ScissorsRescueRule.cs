@@ -2,13 +2,17 @@ using System;
 
 namespace GetOut.Interaction
 {
-    // GAME_RULES 케이블타이·가위 절의 구조(救助) 홀드 규칙. 기믹 규칙 4호.
+    // GAME_RULES 케이블타이·가위 절의 구조(救助) 홀드 규칙.
     //
     // 첫 "대상이 플레이어인" 기믹이다 — 홀드 대상이 오브젝트가 아니라 속박된 도둑이라,
     // 규칙 인스턴스가 구조 대상 한 명을 가리킨다 (어댑터가 대상마다 하나씩 만든다).
     // 속박 상태는 RestraintLedger가 들고 있고 이 규칙은 장부를 읽어 판정만 한다 —
     // 케이블타이 적용 규칙(후속)이 같은 장부에 쓴다.
     // 선점 예약(대상별 1명·취소 시 즉시 재예약)과 시간 전이는 IHoldAuthority/Tracker 몫.
+    //
+    // 시야는 시작 조건으로 검사한다. GAME_RULES 구조 절에는 시야 문장이 없지만
+    // 그대로 두면 벽 너머 3m에서 구조가 성립하므로, 하수구와 같은 기준(플레이어
+    // 충돌체 제외한 환경 장애물, 시작 시에만)을 적용한다 — 원문 보완 제안은 팀 확인 대기.
     public sealed class ScissorsRescueRule : IHoldInteractionRule
     {
         private readonly RestraintLedger _ledger;
@@ -17,6 +21,10 @@ namespace GetOut.Interaction
 
         public float HoldSeconds => _settings.HoldSeconds;
 
+        // 구조 대상 도둑의 ActorId. 어댑터는 예약용 HoldRequest.TargetId를 반드시 이 값으로
+        // 만들어야 한다 — 규칙과 예약이 서로 다른 대상을 가리키면 엉뚱한 도둑이 풀린다.
+        // 주의: 오브젝트 기믹의 TargetId(NetworkObject.Id.Raw)와 같은 int 공간을 쓰므로,
+        // 예약 authority 인스턴스는 기믹(대상 종류)별로 분리해야 충돌하지 않는다.
         public int TargetActorId => _targetActorId;
 
         public ScissorsRescueRule(RestraintLedger ledger, int targetActorId, ScissorsRescueSettings settings)
@@ -25,12 +33,7 @@ namespace GetOut.Interaction
             {
                 throw new ArgumentNullException(nameof(ledger));
             }
-            // struct는 default 생성으로 Settings 생성자 검증을 우회할 수 있다.
-            // 정상 생성이면 홀드 시간 > 0이 보장되므로 이 한 가지로 default를 잡는다.
-            if (settings.HoldSeconds <= 0f)
-            {
-                throw new ArgumentException("초기화되지 않은 설정(default)이다. 생성자로 만든 설정을 넘겨야 한다.", nameof(settings));
-            }
+            SettingsGuard.ThrowIfDefault(in settings, nameof(settings));
             _ledger = ledger;
             _targetActorId = targetActorId;
             _settings = settings;
@@ -38,16 +41,25 @@ namespace GetOut.Interaction
 
         public HoldRuleVerdict CanBegin(in ActorSnapshot actor)
         {
-            // "집주인은 가위를 줍거나 옮기거나 사용할 수 없다" — 구조는 도둑 전용
-            if (actor.Role != PlayerRole.Thief)
+            // 벽 너머 구조 방지 — 시야는 시작 조건에만 둔다 (하수구와 동일: 진행 중
+            // 취소 사유 목록에는 시야가 없다). 몸으로 막기는 계산 측이 제외한다.
+            if (!actor.HasLineOfSight)
             {
-                return HoldRuleVerdict.Deny(HoldDenyReason.WrongRole);
+                return HoldRuleVerdict.Deny(HoldDenyReason.NoLineOfSight);
             }
+            // 나머지 시작 조건 = 지속 조건 전부. 역할 검사까지 CanContinue에 있어
+            // 완료 재검증(TryCompleteRescue)도 같은 판정을 지난다.
             return CanContinue(actor);
         }
 
         public HoldRuleVerdict CanContinue(in ActorSnapshot actor)
         {
+            // "집주인은 가위를 줍거나 옮기거나 사용할 수 없다" — 구조는 도둑 전용.
+            // 역할은 홀드 중 바뀔 일이 없지만, 완료 재검증이 이 판정을 재사용하므로 여기 둔다.
+            if (actor.Role != PlayerRole.Thief)
+            {
+                return HoldRuleVerdict.Deny(HoldDenyReason.WrongRole);
+            }
             // 대상이 속박 상태가 아니면 구조할 것이 없다 (이미 풀렸거나 애초에 안 묶임).
             if (!_ledger.IsRestrained(_targetActorId))
             {
