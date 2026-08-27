@@ -191,7 +191,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a07c0042871a8e347a6e24f7ec25f1a1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: GetOut.Player::GetOut.Player.PlayerLookController
-  lookAction: {fileID: -5630151704836100654, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   cameraTransform: {fileID: 2897778211747757626}
   settings: {fileID: 11400000, guid: 2149c53761b43cc4088fb8bca048b52b, type: 2}
 --- !u!114 &526941750774876052
@@ -211,7 +210,8 @@ MonoBehaviour:
   EnableInterpolation: 1
   Flags: 262146
   NestedObjects: []
-  NetworkedBehaviours: []
+  NetworkedBehaviours:
+  - {fileID: 4433578025599098476}
   ForceRemoteRenderTimeframe: 0
 --- !u!1 &6649927193334400313
 GameObject:
