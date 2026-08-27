@@ -274,9 +274,12 @@ namespace GetOut.Network
             // 준비될 때까지 기다린다. 시간 제한은 위에서 이미 걸려 있다.
             if (backend.IsReady == false) { return; }
 
-            _awaitingLobbyBackend = false;
-
-            _lobby = new LobbyCoordinator(
+            // 여기서부터는 지역 변수로 세운다. _lobby 에는 전부 성공한 뒤에만 대입한다.
+            //
+            // 예전에는 만들자마자 _lobby 에 넣었는데, 그 뒤 NotifyLobbyOpened 에서 터지면
+            // 방 코드도 방장도 안 들어간 로비가 남았다. UI 는 열린 줄 알고, 재시도는 없었다.
+            // 2026-08-27 에 실제로 그 상태를 봤다.
+            var lobby = new LobbyCoordinator(
                 backend,
                 new PreferenceRandomRoleAssignment(count => Random.Range(0, count)),
                 () => Time.unscaledTimeAsDouble,
@@ -285,15 +288,15 @@ namespace GetOut.Network
                 // 이것이 없으면 한 번 로비에 들어간 뒤로 방 생성·참가가 영구히 막힌다.
                 _session.NotifyLobbyExited);
 
-            _lobby.LobbyExited += HandleLobbyExited;
-
-            backend.Bind(_lobby);
+            // 백엔드에는 먼저 물린다. 아래에서 터지면 백엔드가 버려질 코디네이터를 잠깐 들지만,
+            // 구독자가 없어 무해하고 디스폰 때 정리된다.
+            backend.Bind(lobby);
 
             // 방 이름은 아직 따로 없다. 방 코드를 그대로 쓴다.
             // 세션 이름이 곧 방 코드다 (FusionSessionBackend 가 그렇게 시작한다).
             var roomCode = runner.SessionInfo.Name;
 
-            _lobby.NotifyLobbyOpened(
+            lobby.NotifyLobbyOpened(
                 roomCode,
                 roomCode,
 
@@ -302,19 +305,32 @@ namespace GetOut.Network
                 backend.HostId);
 
             // 백엔드가 스폰되기 전에 들어온 사람들을 채운다.
-            // 러너 콜백은 그들에 대해 이미 지나갔거나, 아직 _lobby 가 null 이라 버려졌다.
-            if (backend.IsHost == false) { return; }
+            // 러너 콜백은 그들에 대해 이미 지나갔거나, 아직 로비가 없어 버려졌다.
+            if (backend.IsHost)
+            {
+                foreach (var player in runner.ActivePlayers) { NotifyPlayerJoined(lobby, player); }
+            }
 
-            foreach (var player in runner.ActivePlayers) { HandlePlayerJoined(player); }
+            // 전부 성공했다. 이제 밖에 내놓는다.
+            lobby.LobbyExited += HandleLobbyExited;
+
+            _lobby = lobby;
+            _awaitingLobbyBackend = false;
         }
 
-        private void HandlePlayerJoined(PlayerRef player)
+        private void HandlePlayerJoined(PlayerRef player) => NotifyPlayerJoined(_lobby, player);
+
+        /// <summary>
+        /// 입장을 코어에 알린다. 아직 <see cref="_lobby"/> 에 대입하기 전에도 쓸 수 있도록
+        /// 대상을 인자로 받는다.
+        /// </summary>
+        private static void NotifyPlayerJoined(LobbyCoordinator lobby, PlayerRef player)
         {
-            if (_lobby == null) { return; }
+            if (lobby == null) { return; }
 
             var id = FusionLobbyBackend.ToPlayerId(player);
 
-            _lobby.NotifyPlayerJoined(id, FusionLobbyBackend.BuildPlaceholderName(id));
+            lobby.NotifyPlayerJoined(id, FusionLobbyBackend.BuildPlaceholderName(id));
         }
 
         private void HandlePlayerLeft(PlayerRef player)
@@ -331,7 +347,13 @@ namespace GetOut.Network
         /// </summary>
         private void HandleLobbyExited(LobbyExitReason reason)
         {
-            _sessionBackend.ActiveRunner?.RemoveCallbacks(_relay);
+            // ?. 를 쓰면 안 된다.
+            // 이 시점의 러너는 LeaveSession 이 이미 Shutdown 한 뒤라 파괴돼 있을 수 있다.
+            // 유니티는 파괴된 오브젝트를 진짜 null 로 만들지 않고 == 오버로드로만 알려주는데,
+            // ?. 는 그 오버로드를 타지 않아 파괴된 러너에 그대로 호출한다.
+            var runner = _sessionBackend.ActiveRunner;
+
+            if (runner != null) { runner.RemoveCallbacks(_relay); }
 
             _lobby.LobbyExited -= HandleLobbyExited;
             _relayRegistered = false;
