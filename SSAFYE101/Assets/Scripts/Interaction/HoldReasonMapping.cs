@@ -33,6 +33,9 @@ namespace GetOut.Interaction
                 case HoldDenyReason.NoDepartureAuthority:
                 case HoldDenyReason.MissingEquipment:
                 case HoldDenyReason.ActorRestrained:
+                case HoldDenyReason.OutOfTraps:
+                case HoldDenyReason.TrapSlotFull:
+                case HoldDenyReason.NotTrapOwner:
                     // 대상은 멀쩡한데 배우의 자격이 사라진 경우 — TargetInvalid로 뭉개면
                     // "탑승 유지·재시도 가능"(GAME_RULES)과 반대 안내가 나간다.
                     return HoldCancelReason.EligibilityLost;
@@ -41,6 +44,13 @@ namespace GetOut.Interaction
                 case HoldDenyReason.TargetNotKnockedOut:
                 case HoldDenyReason.TargetAlreadyRestrained:
                 case HoldDenyReason.TargetKnockoutTooShort:
+                case HoldDenyReason.NoPlacementSite:
+                case HoldDenyReason.InvalidTrapSurface:
+                case HoldDenyReason.TrapZoneBlocked:
+                case HoldDenyReason.TrapTooClose:
+                case HoldDenyReason.PlayerTooClose:
+                case HoldDenyReason.TrapDetectionObstructed:
+                case HoldDenyReason.TrapLimitReached:
                 default:
                     // 대상 쪽 사정으로 무의미해진 홀드 — "대상이 더 이상 유효하지 않음"
                     return HoldCancelReason.TargetInvalid;
