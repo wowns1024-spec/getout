@@ -6,7 +6,8 @@ namespace GetOut.Interaction.Network
     // IHoldAuthority 요청-승인 구조의 네트워크 어댑터 (수직 관통 1호: 하수구 탈출).
     //
     // 판정과 상태 확정은 전부 Host(StateAuthority)에서 일어난다. 클라이언트는
-    // RPC로 시작/취소를 요청만 하고, 결과는 [Networked] 상태 복제로 받아본다.
+    // 입력으로 시작/취소 의사를 전달만 하고, 결과는 [Networked] 상태 복제로 받아본다.
+    // (입력을 이 메서드 호출로 해석하는 어댑터는 후속 작업 — 아래 진입점 주석 참고.)
     // 규칙·시간 전이·선점 예약은 오프라인 코어(SewerEscapeRule / HoldInteractionTracker /
     // LocalHoldAuthority)를 그대로 재사용한다 — 이 클래스는 운반과 시간 공급만 담당한다.
     public sealed class NetworkHoldAuthority : NetworkBehaviour
@@ -15,6 +16,12 @@ namespace GetOut.Interaction.Network
         // 규칙 코드가 아니라 설정 공급 지점이므로 인스펙터 기본값으로 둔다.
         [SerializeField] private float _holdSeconds = 2f;
         [SerializeField] private float _maxInteractDistance = 3f;
+        // GAME_RULES: 본게임 5분(300초) 개방 · 6분(360초) 경찰 도착.
+        [SerializeField] private float _escapeOpensAtSeconds = 300f;
+        [SerializeField] private float _escapeClosesAtSeconds = 360f;
+        // [테스트전용] 경기 타이머의 주인이 아직 없다 — 창 안의 고정값으로 대체 공급.
+        // 타이머 소유자가 정해지면 실측 경과 시간으로 교체한다.
+        [SerializeField] private float _matchElapsedSecondsStub = 330f;
 
         // 복제 상태 — 클라이언트 표시용. 확정은 Host만 한다.
         [Networked] public PlayerRef Holder { get; private set; }
@@ -39,13 +46,18 @@ namespace GetOut.Interaction.Network
             }
             _reservations = new LocalHoldAuthority();
             _tracker = new HoldInteractionTracker(_reservations);
-            _rule = new SewerEscapeRule(new SewerEscapeSettings(_holdSeconds, _maxInteractDistance));
+            _rule = new SewerEscapeRule(
+                new SewerEscapeSettings(_holdSeconds, _maxInteractDistance),
+                new EscapeTimeWindow(_escapeOpensAtSeconds, _escapeClosesAtSeconds));
         }
 
-        // Host 전용 진입점. 클라이언트의 홀드 의사는 RPC가 아니라 Fusion 입력(TestNetworkInput)으로
-        // 전달되고, Host 측 아바타가 입력 틱에서 이 메서드를 부른다.
-        // (이 프로젝트의 Fusion DLL은 RPC 진입 검사(CheckInvokeRpc)가 internal이라 위빙된 RPC가
-        //  호출 즉시 MethodAccessException으로 죽는다 — Network 파트와 정리 전까지 RPC 금지.)
+        // Host 전용 진입점. 클라이언트의 홀드 의사는 RPC가 아니라 Fusion 입력으로 전달되고,
+        // Host 측에서 입력 틱마다 이 메서드를 부르는 구조다. 그 입력 해석 어댑터는 아직 없다 —
+        // 관통 검증 때 쓴 코드(TestNetworkInput·TestPlayerAvatar)는 일회용이라 삭제했고
+        // (MR !34의 f7a48165에 보존), 정식 어댑터는 Network 파트 입력 구조체 착륙 후 붙인다.
+        // (현재 이 프로젝트에서는 위빙된 RPC 호출이 즉시 MethodAccessException으로 죽는다 —
+        //  프로젝트 전체에서 재현되는 관측 사실이고, 원인은 Network 파트가 확인 중.
+        //  정리 전까지 RPC 금지.)
         // 거부는 무응답이다 — 거부 사유 전달(UI 문구)은 UI 계약과 함께 후속으로 정한다.
         public void HostRequestBeginHold(PlayerRef requester)
         {
@@ -92,7 +104,7 @@ namespace GetOut.Interaction.Network
             HoldRuleVerdict verdict = _rule.CanContinue(in snapshot);
             if (!verdict.Allowed)
             {
-                CancelHold(MapDenyToCancel(verdict.Reason));
+                CancelHold(HoldReasonMapping.ToCancelReason(verdict.Reason, snapshot.Incapacitation));
                 return;
             }
 
@@ -135,27 +147,18 @@ namespace GetOut.Interaction.Network
 
             // [테스트전용] 역할·시야·상태이상은 담당 파트 어댑터가 아직 없어 통과값으로 둔다.
             // 역할은 Network FinalRole 매핑, 시야·상태이상은 Player 어댑터가 붙으면 실측으로 교체.
+            // [테스트전용] 장비는 인벤토리 층 미구현이라 None — 하수구는 장비 조건이 없어
+            // 무해하지만, 장비 조건이 있는 기믹(가위·빠루) 어댑터는 반드시 실측을 채워야 한다.
+            // None은 통과값이 아니라 전부-거부값이다 (MissingEquipment).
             return new ActorSnapshot(
                 player.PlayerId,
                 PlayerRole.Thief,
                 distance,
                 hasLineOfSight: true,
-                isIncapacitated: false);
+                IncapacitationKind.None,
+                _matchElapsedSecondsStub,
+                EquipmentFlags.None);
         }
 
-        private static HoldCancelReason MapDenyToCancel(HoldDenyReason reason)
-        {
-            switch (reason)
-            {
-                case HoldDenyReason.TooFar:
-                    return HoldCancelReason.OutOfRange;
-                case HoldDenyReason.ActorIncapacitated:
-                    return HoldCancelReason.Incapacitated;
-                case HoldDenyReason.TargetAlreadyUsed:
-                    return HoldCancelReason.TargetInvalid;
-                default:
-                    return HoldCancelReason.TargetInvalid;
-            }
-        }
     }
 }
