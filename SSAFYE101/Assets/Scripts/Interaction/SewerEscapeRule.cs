@@ -65,15 +65,11 @@ namespace GetOut.Interaction
             {
                 return HoldRuleVerdict.Deny(windowDeny);
             }
-            // "유효 거리를 벗어나거나" → 취소
-            if (actor.DistanceToTarget > _settings.MaxInteractDistance)
+            // 거리·상태이상은 홀드형 공통 검사 (CommonHoldChecks — 경계 해석도 그쪽 한 곳)
+            HoldDenyReason commonDeny = CommonHoldChecks.Check(in actor, _settings.MaxInteractDistance);
+            if (commonDeny != HoldDenyReason.None)
             {
-                return HoldRuleVerdict.Deny(HoldDenyReason.TooFar);
-            }
-            // "피해, 넉백, 마취총 수면, 테이저건 행동 불가, 체력 소진 기절" → 취소
-            if (actor.IsIncapacitated)
-            {
-                return HoldRuleVerdict.Deny(HoldDenyReason.ActorIncapacitated);
+                return HoldRuleVerdict.Deny(commonDeny);
             }
             return HoldRuleVerdict.Allow();
         }

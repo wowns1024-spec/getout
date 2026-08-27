@@ -69,17 +69,12 @@ namespace GetOut.Interaction
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.NoDepartureAuthority);
             }
-            // "유효 거리를 벗어나거나" → 취소
-            if (actor.DistanceToTarget > _seats.Settings.MaxInteractDistance)
+            // 거리·상태이상은 홀드형 공통 검사. "탑승 상태는 유지하며 다시 시도할 수 있다" —
+            // 여기서는 취소만 하고 좌석은 건드리지 않는다 (강제 하차 여부는 CarSeats가 결정).
+            HoldDenyReason commonDeny = CommonHoldChecks.Check(in actor, _seats.Settings.MaxInteractDistance);
+            if (commonDeny != HoldDenyReason.None)
             {
-                return HoldRuleVerdict.Deny(HoldDenyReason.TooFar);
-            }
-            // "피해, 넉백, 마취총 수면, 테이저건 행동 불가, 체력 소진 기절 중 하나가 발생하면
-            //  출발을 취소한다. 탑승 상태는 유지하며 다시 시도할 수 있다."
-            // 여기서는 취소만 하고 좌석은 건드리지 않는다 — 강제 하차 여부는 CarSeats가 결정한다.
-            if (actor.IsIncapacitated)
-            {
-                return HoldRuleVerdict.Deny(HoldDenyReason.ActorIncapacitated);
+                return HoldRuleVerdict.Deny(commonDeny);
             }
             return HoldRuleVerdict.Allow();
         }
