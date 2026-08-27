@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Fusion;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace GetOut.Network
 {
@@ -23,6 +24,9 @@ namespace GetOut.Network
         [Tooltip("로비 상태를 실어 나르는 네트워크 오브젝트. Host 가 로비에 들어갈 때 스폰한다.")]
         private NetworkObject lobbyBackendPrefab;
 
+        /// <summary>백엔드를 기다리는 한도. 넘으면 포기하고 이유를 남긴다.</summary>
+        private const double LobbyBackendTimeoutSeconds = 10d;
+
         private static NetworkServices _instance;
 
         private FusionSessionBackend _sessionBackend;
@@ -36,6 +40,20 @@ namespace GetOut.Network
 
         /// <summary>로비에 들어왔지만 아직 백엔드를 찾지 못한 상태.</summary>
         private bool _awaitingLobbyBackend;
+
+        /// <summary>이번 로비에서 스폰을 이미 요청했는가. 두 번 스폰하면 오브젝트가 둘이 된다.</summary>
+        private bool _lobbyBackendSpawnRequested;
+
+        /// <summary>이번 로비에서 러너 콜백을 이미 등록했는가.</summary>
+        private bool _relayRegistered;
+
+        /// <summary>
+        /// 백엔드를 기다리다 포기할 시각.
+        ///
+        /// 비동기 스폰이 실패하면 예외가 아니라 "영영 안 나타남" 으로 나타난다.
+        /// 그대로 두면 로비가 안 열린 채 아무 표시도 없다.
+        /// </summary>
+        private double _lobbyBackendDeadline;
 
         /// <summary>UI 가 참조하는 세션 서비스. 초기화 전에는 null 이다.</summary>
         public ISessionService Session => _session;
@@ -69,7 +87,10 @@ namespace GetOut.Network
             _instance = this;
             DontDestroyOnLoad(gameObject);
 
-            _sessionBackend = new FusionSessionBackend(CreateRunner);
+            // 씬을 지금 붙잡아 둔다.
+            // 세션을 한 번 끊으면 활성 씬이 Fusion 의 임시 씬으로 바뀌어,
+            // 그때 읽으면 두 번째 방부터 빌드 목록에 없는 씬을 가리키게 된다.
+            _sessionBackend = new FusionSessionBackend(CreateRunner, ResolveSessionScene());
 
             _session = new SessionCoordinator(
                 _sessionBackend,
@@ -85,6 +106,28 @@ namespace GetOut.Network
                 HostLost = HandleHostLost,
                 Disconnected = HandleDisconnected
             };
+        }
+
+        /// <summary>
+        /// 지금 열려 있는 씬을 세션이 쓸 네트워크 씬으로 삼는다.
+        ///
+        /// 빌드 목록에 없는 씬은 인덱스가 -1 이라 쓸 수 없다. 그 경우 무효값을 돌려주고,
+        /// 백엔드가 경고를 남긴다. Bootstrap 과 Lobby 씬이 정해지면 이 메서드가 바뀐다.
+        /// </summary>
+        private static SceneRef ResolveSessionScene()
+        {
+            var active = SceneManager.GetActiveScene();
+
+            if (active.buildIndex < 0 || active.buildIndex >= SceneManager.sceneCountInBuildSettings)
+            {
+                Debug.LogWarning(
+                    $"현재 씬 '{active.name}' 이 빌드 설정에 없습니다. " +
+                    "멀티피어 모드에서는 스폰이 되지 않습니다. Build Profiles 의 Scene List 에 추가하세요.");
+
+                return default;
+            }
+
+            return SceneRef.FromIndex(active.buildIndex);
         }
 
         /// <summary>
@@ -116,44 +159,50 @@ namespace GetOut.Network
         /// 방을 만들었거나 참가했다. 여기서 로비 계층을 세운다.
         ///
         /// Host 만 백엔드를 스폰한다. 클라이언트는 복제로 받으므로 스폰하면 두 개가 된다.
-        /// 스폰이 곧바로 끝나지 않으므로, 실제 배선은 <see cref="TryBindLobbyBackend"/> 가
+        /// 스폰이 곧바로 끝나지 않으므로, 실제 배선은 <see cref="PumpLobbyBackend"/> 가
         /// 오브젝트를 찾은 프레임에 한다.
+        ///
+        /// <para><b>여기서는 표시만 남기고 아무 일도 하지 않는다.</b></para>
+        /// 이 호출은 <c>SessionCoordinator.CreateRoomAsync</c> 의 <c>try</c> 블록 안에서 일어난다.
+        /// 여기서 예외가 나면 방 생성이 성공했는데도 코디네이터가 그것을 삼켜
+        /// <c>CreateRoomFailure.NetworkError</c> 로 뒤집는다. 예외 내용은 아무 데도 남지 않는다.
+        /// 실제로 그렇게 한 번 걸렸다 (2026-08-27).
         /// </summary>
         private void HandleLobbyEntered()
         {
-            var runner = _sessionBackend.ActiveRunner;
-
-            if (runner == null)
-            {
-                Debug.LogError("로비에 들어왔는데 러너가 없습니다. 로비를 세울 수 없습니다.", this);
-                return;
-            }
-
-            runner.AddCallbacks(_relay);
-
-            if (runner.IsServer)
-            {
-                if (lobbyBackendPrefab == null)
-                {
-                    Debug.LogError(
-                        $"{nameof(lobbyBackendPrefab)} 이 비어 있습니다. " +
-                        "NetworkServices Prefab 의 인스펙터에 LobbyBackend Prefab 을 지정하세요.",
-                        this);
-                    return;
-                }
-
-                runner.Spawn(lobbyBackendPrefab);
-            }
-
             _awaitingLobbyBackend = true;
+            _lobbyBackendSpawnRequested = false;
+            _relayRegistered = false;
+            _lobbyBackendDeadline = Time.unscaledTimeAsDouble + LobbyBackendTimeoutSeconds;
         }
 
         /// <summary>
-        /// 스폰된 백엔드를 찾아 로비 계층을 세운다. 찾을 때까지 매 프레임 시도한다.
+        /// 러너 콜백 등록 · 백엔드 스폰 · 조회를 안전한 지점에서 한 단계씩 진행한다.
+        /// <see cref="Update"/> 에서 부르므로 여기서 난 예외는 방 생성 결과를 뒤집지 않는다.
         ///
         /// Fusion 에는 "오브젝트가 스폰됐다" 는 러너 콜백이 없다. 백엔드가 스스로
         /// 이 클래스를 부르게 하면 로비가 세션을 알게 되어 두 계층이 서로를 참조한다.
         /// 그래서 찾는 쪽을 여기에 두었다.
+        /// </summary>
+        private void PumpLobbyBackend()
+        {
+            try
+            {
+                TryBindLobbyBackend();
+            }
+            catch (System.Exception exception)
+            {
+                // 매 프레임 같은 예외를 쏟지 않도록 여기서 멈춘다.
+                _awaitingLobbyBackend = false;
+
+                Debug.LogError("로비 백엔드를 세우지 못했습니다. 아래 예외를 보세요.", this);
+                Debug.LogException(exception, this);
+            }
+        }
+
+        /// <summary>
+        /// 스폰된 백엔드를 찾아 로비 계층을 세운다. 찾을 때까지 매 프레임 시도한다.
+        /// 예외 처리는 부르는 쪽(<see cref="PumpLobbyBackend"/>)이 한다.
         /// </summary>
         private void TryBindLobbyBackend()
         {
@@ -161,15 +210,69 @@ namespace GetOut.Network
 
             if (runner == null)
             {
+                Debug.LogError("로비에 들어왔는데 러너가 없습니다. 로비를 세울 수 없습니다.", this);
                 _awaitingLobbyBackend = false;
                 return;
             }
 
+            if (_relayRegistered == false)
+            {
+                runner.AddCallbacks(_relay);
+                _relayRegistered = true;
+            }
+
+            if (runner.IsServer && _lobbyBackendSpawnRequested == false)
+            {
+                if (lobbyBackendPrefab == null)
+                {
+                    Debug.LogError(
+                        $"{nameof(lobbyBackendPrefab)} 이 비어 있습니다. " +
+                        "NetworkServices 의 인스펙터에 LobbyBackend Prefab 을 지정하세요.",
+                        this);
+
+                    _awaitingLobbyBackend = false;
+                    return;
+                }
+
+                // Spawn 이 아니라 SpawnAsync 를 쓴다.
+                // 동기 Spawn 은 프리팹이 아직 메모리에 없으면 NetworkObjectSpawnException 을 던진다.
+                // 세션을 한 번 끊었다 다시 열면 실제로 그렇게 된다 (2026-08-27 관측).
+                // 어차피 스폰 결과를 쓰지 않고 아래에서 찾으므로 비동기가 구조에도 맞는다.
+                runner.SpawnAsync(lobbyBackendPrefab);
+                _lobbyBackendSpawnRequested = true;
+            }
+
+
+            // 반드시 먼저 비운다.
+            // GetAllBehaviours 는 리스트를 비우지 않고 덧붙인다 (2026-08-27 관측 — 10초 만에 5230개).
+            // 안 비우면 [0] 이 지난 세션의 디스폰된 백엔드라 IsReady 가 영원히 false 다.
+            _foundBackends.Clear();
+
             runner.GetAllBehaviours(_foundBackends);
+
+            // 시간 제한은 모든 대기 경로를 덮어야 한다.
+            // 안쪽 조건에만 두면 "찾았는데 준비가 안 되는" 경우를 놓쳐 영원히 기다린다.
+            if (Time.unscaledTimeAsDouble >= _lobbyBackendDeadline)
+            {
+                _awaitingLobbyBackend = false;
+
+                Debug.LogError(
+                    $"로비 백엔드를 {LobbyBackendTimeoutSeconds}초 안에 세우지 못했습니다. " +
+                    $"찾은 개수={_foundBackends.Count}. " +
+                    "0 이면 스폰이 안 된 것이고, 1 이상이면 Spawned() 가 불리지 않은 것입니다.",
+                    this);
+
+                return;
+            }
 
             if (_foundBackends.Count == 0) { return; }
 
             var backend = _foundBackends[0];
+
+            // 러너는 Spawned() 전에도 컴포넌트를 목록에 넣어준다.
+            // 그 사이에 [Networked] 속성이나 HasStateAuthority 를 읽으면 예외가 난다.
+            // 준비될 때까지 기다린다. 시간 제한은 위에서 이미 걸려 있다.
+            if (backend.IsReady == false) { return; }
 
             _awaitingLobbyBackend = false;
 
@@ -194,9 +297,9 @@ namespace GetOut.Network
                 roomCode,
                 roomCode,
 
-                // 이 오브젝트는 Host 가 스폰하므로 State Authority 가 곧 방장이다.
-                // 방장 ID 를 따로 복제할 필요가 없다.
-                FusionLobbyBackend.ToPlayerId(backend.Object.StateAuthority));
+                // 방장은 백엔드가 복제로 실어 온다.
+                // Object.StateAuthority 는 Host 모드에서 PlayerRef.None 을 돌려줘 쓸 수 없다.
+                backend.HostId);
 
             // 백엔드가 스폰되기 전에 들어온 사람들을 채운다.
             // 러너 콜백은 그들에 대해 이미 지나갔거나, 아직 _lobby 가 null 이라 버려졌다.
@@ -231,6 +334,8 @@ namespace GetOut.Network
             _sessionBackend.ActiveRunner?.RemoveCallbacks(_relay);
 
             _lobby.LobbyExited -= HandleLobbyExited;
+            _relayRegistered = false;
+            _lobbyBackendSpawnRequested = false;
             _lobby = null;
             _awaitingLobbyBackend = false;
         }
@@ -250,7 +355,7 @@ namespace GetOut.Network
             _session?.Tick();
             _lobby?.Tick();
 
-            if (_awaitingLobbyBackend) { TryBindLobbyBackend(); }
+            if (_awaitingLobbyBackend) { PumpLobbyBackend(); }
         }
 
         private void OnDestroy()

@@ -24,6 +24,10 @@ namespace GetOut.Network
     /// Host 가 방을 열 때 스폰하며, 스폰한 피어가 State Authority 를 갖는다.
     /// 즉 <see cref="IsHost"/> 는 곧 "이 오브젝트를 스폰한 쪽인가" 와 같다.
     ///
+    /// 다만 <b>권한을 가진 쪽이 누구인지</b>는 그렇게 알 수 없다.
+    /// <c>Object.StateAuthority</c> 는 Host 모드에서 <c>PlayerRef.None</c> 을 돌려준다.
+    /// 방장의 식별자는 <see cref="HostId"/> 로 따로 복제한다.
+    ///
     /// <para><b>함정 — Publish 는 "남에게만" 이 불가능하다</b></para>
     /// <see cref="ILobbyBackend"/> 는 <c>Publish</c> 계열이 다른 피어에게만 가야 한다고 요구한다.
     /// Host 자신에게 되돌아오면 코어가 이미 처리한 것을 두 번 처리하기 때문이다.
@@ -70,6 +74,31 @@ namespace GetOut.Network
         /// <summary>대기 단계에서는 0 이다.</summary>
         [Networked]
         private int ReplicatedCountdownRemainingSeconds { get; set; }
+
+        /// <summary>
+        /// 방장의 <see cref="PlayerId"/> 속값. Host 가 스폰 시점에 채우고 클라이언트는 복제로 받는다.
+        ///
+        /// <b><c>Object.StateAuthority</c> 를 쓰면 안 된다.</b>
+        /// Host 모드에서 권한을 가진 것은 "서버" 이고 서버는 플레이어 번호가 아니라서
+        /// <c>PlayerRef.None</c>(RawEncoded 0)이 나온다. 그러면 방장 판정이 아무에게도 맞지 않아
+        /// 방을 만든 사람조차 방장으로 안 잡힌다. 2026-08-27 에 실제로 그렇게 나왔다.
+        /// </summary>
+        [Networked]
+        private int ReplicatedHostId { get; set; }
+
+        /// <summary>방장의 식별자. 복제가 도착하기 전에는 <see cref="PlayerId.None"/> 이다.</summary>
+        public PlayerId HostId => new PlayerId(ReplicatedHostId);
+
+        /// <summary>
+        /// <c>Spawned()</c> 가 끝났는가.
+        ///
+        /// <b>이 값이 false 인 동안에는 이 객체의 어떤 멤버도 건드리면 안 된다.</b>
+        /// 러너는 <c>Spawned()</c> 전에도 이 컴포넌트를 목록에 넣어주기 때문에
+        /// <c>GetAllBehaviours</c> 로 먼저 찾을 수 있는데, 그때 <c>[Networked]</c> 속성이나
+        /// <c>HasStateAuthority</c> 를 읽으면 InvalidOperationException 이 난다.
+        /// 2026-08-27 에 실제로 걸렸다.
+        /// </summary>
+        public bool IsReady { get; private set; }
 
         // ────────────────────────────────────────────────────────────
         //  ILobbyBackend — 조회
@@ -183,10 +212,17 @@ namespace GetOut.Network
             // 아직 Host 가 아무것도 쓰지 않은 기본값(빈 목록, Waiting)이 코어로 넘어간다.
             // 늦게 들어온 사람이 실제 상태를 받기 직전에 빈 화면을 한 번 보게 된다.
             _changes = GetChangeDetector(ChangeDetector.Source.SnapshotFrom, copyInitial: true);
+
+            // 방장이 누구인지는 Host 만 안다. 스폰 시점에 실어 보낸다.
+            if (HasStateAuthority) { ReplicatedHostId = LocalPlayerId.Value; }
+
+            // 맨 마지막에 켠다. 이 위의 준비가 끝나기 전에 밖에서 쓰면 안 된다.
+            IsReady = true;
         }
 
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
+            IsReady = false;
             _changes = null;
             _coordinator = null;
         }
