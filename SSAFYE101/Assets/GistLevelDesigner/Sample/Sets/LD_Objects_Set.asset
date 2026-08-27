@@ -253,3 +253,211 @@ MonoBehaviour:
     prefab: {fileID: 6539010581056835241, guid: ead76e3a9a32299448dfa6d8122b482e, type: 3}
   - name: SM_Tube_01
     prefab: {fileID: 2463392687493586225, guid: 918a8146c8dd2c749bc63349d9ca7c46, type: 3}
+  - name: Prop_Bathroom_Shower
+    prefab: {fileID: 919132149155446097, guid: 575434845576f6e40ac291d274a5c125, type: 3}
+  - name: Prop_Bathroom_Shower_Curtain
+    prefab: {fileID: 919132149155446097, guid: b27a8803dcf061447ae2288a4ad667db, type: 3}
+  - name: Prop_Bathroom_Toilet
+    prefab: {fileID: 919132149155446097, guid: e5ec68f6cf589c04a9e159ade9bbc5d8, type: 3}
+  - name: Prop_Bathroom_Toilet_Paper_Dispenser
+    prefab: {fileID: 919132149155446097, guid: 32f62b9e91c772a43897da7631af9fea, type: 3}
+  - name: Prop_Bathroom_Towel_Rack
+    prefab: {fileID: 919132149155446097, guid: 00609eed238b69346bc81dc43d782926, type: 3}
+  - name: Prop_Bathroom_Towel_Rack_Stocked
+    prefab: {fileID: 919132149155446097, guid: 2a692941308992a4bbd817c9092f8b33, type: 3}
+  - name: Prop_Bedroom_Bed_Bunk
+    prefab: {fileID: 919132149155446097, guid: e25cb793703cd0d4cbd9cb8a894b47f3, type: 3}
+  - name: Prop_Bedroom_Bed_Queen
+    prefab: {fileID: 919132149155446097, guid: cd39c140d5f2d614d995a06f89ce4ce7, type: 3}
+  - name: Prop_Bedroom_Bed_Single
+    prefab: {fileID: 919132149155446097, guid: 3e47c009342242047b6cc137e4f59641, type: 3}
+  - name: Prop_Bedroom_Dresser_Double
+    prefab: {fileID: 919132149155446097, guid: e8b6a7f83ad30ee4fae87957755ce693, type: 3}
+  - name: Prop_Bedroom_Dresser_Mirror
+    prefab: {fileID: 919132149155446097, guid: 8a3fe610fc199e54fbd4d25eb029bc1a, type: 3}
+  - name: Prop_Bedroom_Dresser_Single
+    prefab: {fileID: 919132149155446097, guid: 74cadd6b516bc50419a50474c1aff45e, type: 3}
+  - name: Prop_Bedroom_Dresser_Single_Tall
+    prefab: {fileID: 919132149155446097, guid: 551ded46ab08ec34594cdd8ab14d6590, type: 3}
+  - name: Prop_Curtains_Double
+    prefab: {fileID: 919132149155446097, guid: 1aca1759a0fc75b4ca036068be7e565f, type: 3}
+  - name: Prop_Curtains_Single
+    prefab: {fileID: 919132149155446097, guid: 96a9f83a5382ac547b86f70a9c2c643a, type: 3}
+  - name: Prop_Dining_Room_Chair
+    prefab: {fileID: 919132149155446097, guid: 87f28732efd3e0b4db7e268da9fffb81, type: 3}
+  - name: Prop_Dining_Room_Table_Modular_Center
+    prefab: {fileID: 919132149155446097, guid: 779f92b342fc1eb4d89b36f557cacb1f, type: 3}
+  - name: Prop_Dining_Room_Table_Modular_Corner
+    prefab: {fileID: 919132149155446097, guid: 25ed8efb6e006ba429f2680b7d3faa31, type: 3}
+  - name: Prop_Dining_Room_Table_Modular_Side
+    prefab: {fileID: 919132149155446097, guid: 9fd5220e42e4dff498093ca6461d1355, type: 3}
+  - name: Prop_Dining_Room_Table_Rectangle
+    prefab: {fileID: 919132149155446097, guid: 46226af1f6c4a9040ae917cb34c0f6ce, type: 3}
+  - name: Prop_Dining_Room_Table_Square
+    prefab: {fileID: 919132149155446097, guid: 5096cc29353370a40ab2cf759629d256, type: 3}
+  - name: Prop_Exterior_Chimney
+    prefab: {fileID: 919132149155446097, guid: 79c9b9381f29e3b4fad25c268f02e4eb, type: 3}
+  - name: Prop_Exterior_Shutter_Louvered
+    prefab: {fileID: 919132149155446097, guid: 17fd7349c5ff7cb469a10c9ab3608a74, type: 3}
+  - name: Prop_Exterior_Shutter_Raised_Panel
+    prefab: {fileID: 919132149155446097, guid: dca0ba011aa363048addc714b948a4aa, type: 3}
+  - name: Prop_Fireplace
+    prefab: {fileID: 919132149155446097, guid: c81537aeebb2ff74c8da580221bb88e7, type: 3}
+  - name: Prop_Fireplace_Mid
+    prefab: {fileID: 919132149155446097, guid: b4d28071710918140abe4d145f0b049e, type: 3}
+  - name: Prop_Kitchen_Bar_Stool
+    prefab: {fileID: 919132149155446097, guid: c6474724d0120a445a40d88fc8b5671f, type: 3}
+  - name: Prop_Kitchen_Microwave
+    prefab: {fileID: 919132149155446097, guid: 0f02872f89b41ee4b8806b02304c8256, type: 3}
+  - name: Prop_Kitchen_Oven
+    prefab: {fileID: 919132149155446097, guid: 0f91571b9c1832b43856159bc3695a59, type: 3}
+  - name: Prop_Kitchen_Refrigerator
+    prefab: {fileID: 919132149155446097, guid: 1042a5424d2ae064296f6e0a5ca602e3, type: 3}
+  - name: Prop_Kitchen_Trashcan
+    prefab: {fileID: 919132149155446097, guid: 0ac5bc8b5f992fc4ea3914149ebc1c7b, type: 3}
+  - name: Prop_Living_Room_Coffee_Table
+    prefab: {fileID: 919132149155446097, guid: 1af4efb990fd9c546938abcb5a41d446, type: 3}
+  - name: Prop_Living_Room_Modular_Couch_Center
+    prefab: {fileID: 919132149155446097, guid: e6da8914f3175bf4d9bd31b3856d2381, type: 3}
+  - name: Prop_Living_Room_Modular_Couch_Corner
+    prefab: {fileID: 919132149155446097, guid: 3bbf4c8745b0ee04e8e68ea00fe03798, type: 3}
+  - name: Prop_Living_Room_Modular_Couch_End
+    prefab: {fileID: 919132149155446097, guid: c582201047000ae4ea34b01ff58be135, type: 3}
+  - name: Prop_Living_Room_Modular_Couch_Leg_Rest
+    prefab: {fileID: 919132149155446097, guid: d3f180747f701bb48badc73bdaef8933, type: 3}
+  - name: Prop_Living_Room_Side_Table
+    prefab: {fileID: 919132149155446097, guid: 47899a83d95a32943b01cbb7a43de49c, type: 3}
+  - name: Prop_Living_Room_TV
+    prefab: {fileID: 919132149155446097, guid: ebed84b00734b864091ed37bbda4ddcd, type: 3}
+  - name: Prop_Living_Room_TV_Stand
+    prefab: {fileID: 919132149155446097, guid: cce1d5549e6ff064d8872104bbbcb0f3, type: 3}
+  - name: Prop_Misc_Ceiling_Fan_5
+    prefab: {fileID: 919132149155446097, guid: b46619a2ba09904419eed178d330fc99, type: 3}
+  - name: Prop_Misc_Ceiling_Fan_6
+    prefab: {fileID: 919132149155446097, guid: dbcd8f84fecfcdd418493415317be64f, type: 3}
+  - name: Prop_Misc_Ceiling_Light_3
+    prefab: {fileID: 919132149155446097, guid: 8c4bcbb98bc32d34695c05a9d4ce8c59, type: 3}
+  - name: Prop_Misc_Ceiling_Light_Large
+    prefab: {fileID: 919132149155446097, guid: 5118827c7dce53742a0523bcd3262390, type: 3}
+  - name: Prop_Misc_Lamp
+    prefab: {fileID: 919132149155446097, guid: 554d836208492e142a22c851f0a52fee, type: 3}
+  - name: Prop_Misc_Picture_Landscape
+    prefab: {fileID: 919132149155446097, guid: 96cbe6031fc6cbb4fa801821e799e80a, type: 3}
+  - name: Prop_Misc_Picture_Portrait
+    prefab: {fileID: 919132149155446097, guid: 72d1c958e4bf1a848a7b2006109f1dd8, type: 3}
+  - name: Prop_Misc_Picture_Square_Large
+    prefab: {fileID: 919132149155446097, guid: 47efc553fb1a3ef42b77245903bb5de5, type: 3}
+  - name: Prop_Misc_Picture_Square_Small
+    prefab: {fileID: 919132149155446097, guid: b7ad9e3b919fcb042b889d978eef4691, type: 3}
+  - name: Prop_Misc_Rug_Circle
+    prefab: {fileID: 919132149155446097, guid: 17e3fdb6350556b4a8c68c23bb862562, type: 3}
+  - name: Prop_Misc_Rug_Rectangle
+    prefab: {fileID: 919132149155446097, guid: 2be8d7ea53a068e44b6c9f39a622b2fc, type: 3}
+  - name: Prop_Misc_Rug_Rounded_Ends
+    prefab: {fileID: 919132149155446097, guid: 30fefccd38a47f040afb2f14f341b4ec, type: 3}
+  - name: Prop_Misc_Rug_Square
+    prefab: {fileID: 919132149155446097, guid: 3ed5cd88ceb5ee7439b956acda70d015, type: 3}
+  - name: Prop_Misc_Trashcan
+    prefab: {fileID: 919132149155446097, guid: de534e2b1485c7c4a97b25224c672fed, type: 3}
+  - name: Structure_Balcony_1_Edge
+    prefab: {fileID: 919132149155446097, guid: f0f218958419caa488b777317704f2c5, type: 3}
+  - name: Structure_Balcony_2_Edges_Corner
+    prefab: {fileID: 919132149155446097, guid: d0e8975b6c650d4488af88c74ff75ae0, type: 3}
+  - name: Structure_Balcony_2_Edges_Opposite
+    prefab: {fileID: 919132149155446097, guid: ecd73942ff11f224fa909c0038c0aed0, type: 3}
+  - name: Structure_Balcony_3_Edges
+    prefab: {fileID: 919132149155446097, guid: b94afa8e67f161b40b1a4741c64e03d6, type: 3}
+  - name: Structure_Balcony_4_Edges
+    prefab: {fileID: 919132149155446097, guid: 08fb48a9f060f98479d51d4d6cc3bbb4, type: 3}
+  - name: Structure_Bathroom_Cabinet_End
+    prefab: {fileID: 919132149155446097, guid: 9b1ff7ba4ec62a847a292769d18d9a39, type: 3}
+  - name: Structure_Bathroom_Cabinet_Full
+    prefab: {fileID: 919132149155446097, guid: 2fec2c111bc7a9a48bb8b8eedc0db376, type: 3}
+  - name: Structure_Bathroom_Cabinet_Half
+    prefab: {fileID: 919132149155446097, guid: 2b1ef06a1b3764f4284231f4441d9f85, type: 3}
+  - name: Structure_Bathroom_Cabinet_Sink
+    prefab: {fileID: 919132149155446097, guid: 3cf63b6a4e8ad4e41afa9e6bc61172c5, type: 3}
+  - name: Structure_Bathroom_Tile_Wall
+    prefab: {fileID: 919132149155446097, guid: 5b561627379463040abb836a52372748, type: 3}
+  - name: Structure_Bathroom_Tile_Wall_Corner
+    prefab: {fileID: 919132149155446097, guid: f93991f451ec34d47a9a53739fbdcfa6, type: 3}
+  - name: Structure_Ceiling_Beam_Angled
+    prefab: {fileID: 919132149155446097, guid: 5431cb9358793c94d9f4bda0e9446fa8, type: 3}
+  - name: Structure_Ceiling_Beam_Angled_Offset
+    prefab: {fileID: 919132149155446097, guid: 972c43d735eba314589a5818b2c6f82f, type: 3}
+  - name: Structure_Ceiling_Beam_Straight
+    prefab: {fileID: 919132149155446097, guid: bf31dde353f6af348bdd8695eb562947, type: 3}
+  - name: Structure_Exterior_Door
+    prefab: {fileID: 919132149155446097, guid: 7e2256ec3ea5d4544bd86cf7ca59b9de, type: 3}
+  - name: Structure_Exterior_Doorway
+    prefab: {fileID: 919132149155446097, guid: 5b6908fa2cd349e4780c10308f1f1e97, type: 3}
+  - name: Structure_Exterior_Doorway_Sidelight
+    prefab: {fileID: 919132149155446097, guid: 2169561656775874594fe537bc1ee082, type: 3}
+  - name: Structure_Exterior_Wall_Corner
+    prefab: {fileID: 919132149155446097, guid: f0e445b9f0f1c3e43bde4284dc13e6c0, type: 3}
+  - name: Structure_Exterior_Wall_Straight
+    prefab: {fileID: 919132149155446097, guid: d80b582b80c604446b2a4502fddd8858, type: 3}
+  - name: Structure_Exterior_Window_Double
+    prefab: {fileID: 919132149155446097, guid: fd0320a4573117c4fb75b56f2aaa0175, type: 3}
+  - name: Structure_Exterior_Window_Single
+    prefab: {fileID: 919132149155446097, guid: 87214928b5a49d3468f1aff67e85cb16, type: 3}
+  - name: Structure_Kitchen_Bar_Center
+    prefab: {fileID: 919132149155446097, guid: 8462785b0db5ca84581ffc56951249ca, type: 3}
+  - name: Structure_Kitchen_Bar_Corner_Inner
+    prefab: {fileID: 919132149155446097, guid: ff587d79890dc4346a503e4ff3c68235, type: 3}
+  - name: Structure_Kitchen_Bar_Corner_Outer
+    prefab: {fileID: 919132149155446097, guid: 1604e300a5baad94faa985f110ff9421, type: 3}
+  - name: Structure_Kitchen_Bar_Edge
+    prefab: {fileID: 919132149155446097, guid: 429a249fcc681ae41a394ffc1e6e1db3, type: 3}
+  - name: Structure_Kitchen_Bar_Half
+    prefab: {fileID: 919132149155446097, guid: 30cd04c04fd408d43a8377078ab6d3d8, type: 3}
+  - name: Structure_Kitchen_Cabinet_Base_Corner
+    prefab: {fileID: 919132149155446097, guid: 0c928cc968f4ee3469cd06b53e97105c, type: 3}
+  - name: Structure_Kitchen_Cabinet_Base_Edge
+    prefab: {fileID: 919132149155446097, guid: bffd30985c28d944a918a4387a3f0f6b, type: 3}
+  - name: Structure_Kitchen_Cabinet_Base_Full
+    prefab: {fileID: 919132149155446097, guid: 21b5be68a5ee5ea408b4881df54a5c7e, type: 3}
+  - name: Structure_Kitchen_Cabinet_Base_Half
+    prefab: {fileID: 919132149155446097, guid: d3954a3bd7ed8f848b4bd6c3eea3c9e5, type: 3}
+  - name: Structure_Kitchen_Cabinet_Base_Sink
+    prefab: {fileID: 919132149155446097, guid: a955a144f61b15647b177c9d9a4ec6f1, type: 3}
+  - name: Structure_Kitchen_Cabinet_Side_Shelves
+    prefab: {fileID: 919132149155446097, guid: a5d4d9f9f4df7ee4fb5faa8672b561a1, type: 3}
+  - name: Structure_Kitchen_Cabinet_Wall_Corner
+    prefab: {fileID: 919132149155446097, guid: f43568dcc69dc2748bee4a3e3144f355, type: 3}
+  - name: Structure_Kitchen_Cabinet_Wall_Full
+    prefab: {fileID: 919132149155446097, guid: 21049bf1751fb95439442cf59a565f8a, type: 3}
+  - name: Structure_Kitchen_Cabinet_Wall_Half
+    prefab: {fileID: 919132149155446097, guid: 5c6cd2a2683a2b14395a734a1818e073, type: 3}
+  - name: Structure_Kitchen_Cabinet_Wall_Open
+    prefab: {fileID: 919132149155446097, guid: 9e3042a53aadd47448d000580e3a66c5, type: 3}
+  - name: Structure_Kitchen_Cabinet_Wall_Short
+    prefab: {fileID: 919132149155446097, guid: c6cbb086a5a4cde41b8c0326cdd6ca36, type: 3}
+  - name: Structure_Roof_Center_Eave
+    prefab: {fileID: 919132149155446097, guid: 980071d2d362db84eb70021d7c60f43a, type: 3}
+  - name: Structure_Roof_Center_Full
+    prefab: {fileID: 919132149155446097, guid: 1e71ec8b4e56b2f43a1db26d3b7d6fb9, type: 3}
+  - name: Structure_Roof_Center_Half
+    prefab: {fileID: 919132149155446097, guid: cd0753b1f92bd6a46bbf961ae57d3fdd, type: 3}
+  - name: Structure_Roof_Edge_Eave
+    prefab: {fileID: 919132149155446097, guid: a7e8698778968464a8b09f322493bc56, type: 3}
+  - name: Structure_Roof_Edge_Full
+    prefab: {fileID: 919132149155446097, guid: ae0f5d0de90304541a9f1cb57c31ba7a, type: 3}
+  - name: Structure_Roof_Edge_Half
+    prefab: {fileID: 919132149155446097, guid: 54c5cfcc949e0fe4c9d134f9e0dbdbbf, type: 3}
+  - name: Structure_Stairs_Curved
+    prefab: {fileID: 919132149155446097, guid: bce7841f6f7353a4fa6f4ab443b65b7b, type: 3}
+  - name: Structure_Stairs_Railing_Landing_Corner
+    prefab: {fileID: 919132149155446097, guid: 6409f3284480fe648836287bc057a27a, type: 3}
+  - name: Structure_Stairs_Railing_Landing_Side
+    prefab: {fileID: 919132149155446097, guid: 1e09da7ae32694647bb21fdb1bd16095, type: 3}
+  - name: Structure_Stairs_Railing_Peg
+    prefab: {fileID: 919132149155446097, guid: 9048aff27bb21af47a0c06096f1cc6da, type: 3}
+  - name: Structure_Stairs_Railing_Post
+    prefab: {fileID: 919132149155446097, guid: e29037bda99163a479f8e40fb31846cc, type: 3}
+  - name: Structure_Stairs_Railing_Rising_Curved_Inner
+    prefab: {fileID: 919132149155446097, guid: bd0ff7095b98a244c9204181849f66b4, type: 3}
+  - name: Structure_Stairs_Railing_Rising_Curved_Outer
+    prefab: {fileID: 919132149155446097, guid: 26fea2b3a6abbd94e8c77f2c2b5c0ec7, type: 3}
+  - name: Structure_Stairs_Railing_Rising_Straight
+    prefab: {fileID: 919132149155446097, guid: ee464692b1d0754468ac475bd0767ee8, type: 3}
