@@ -40,7 +40,7 @@ namespace GetOut.Network
     /// 보내는 쪽에서 막을 수 없으므로 이 파일의 <c>Publish</c> 들은 값만 쓴다.
     /// </summary>
     [DisallowMultipleComponent]
-    public sealed class FusionLobbyBackend : NetworkBehaviour, ILobbyBackend, IPlayerJoined, IPlayerLeft
+    public sealed class FusionLobbyBackend : NetworkBehaviour, ILobbyBackend
     {
         /// <summary>
         /// 복제 배열의 정원.
@@ -214,11 +214,16 @@ namespace GetOut.Network
 
         public override void Spawned()
         {
-            // copyInitial 을 true 로 둔다.
-            // false 면 스폰 직후 첫 검사에서 모든 속성이 "바뀐 것" 으로 잡히고,
-            // 아직 Host 가 아무것도 쓰지 않은 기본값(빈 목록, Waiting)이 코어로 넘어간다.
-            // 늦게 들어온 사람이 실제 상태를 받기 직전에 빈 화면을 한 번 보게 된다.
-            _changes = GetChangeDetector(ChangeDetector.Source.SnapshotFrom, copyInitial: true);
+            // copyInitial 을 false 로 둔다. 2피어 테스트에서 확인한 것이다 (2026-08-27).
+            //
+            // true 는 "지금 값을 기준선으로 삼는다" 는 뜻이다.
+            // Client 는 스폰될 때 Fusion 이 현재 상태를 이미 실어서 준다.
+            // 그것을 기준선에 넣으면 "바뀐 게 없다" 가 되어 코어에 영영 넘어가지 않는다.
+            // Host 보다 늦게 들어오는 것은 모든 Client 이므로 전원이 빈 목록을 본다.
+            //
+            // false 면 첫 검사에서 전 속성이 "바뀜" 으로 잡혀 도착한 실제 상태가 넘어간다.
+            // 기본값이 넘어갈 걱정은 Host 쪽 얘기였는데, Host 는 Render 앞에서 빠져나간다.
+            _changes = GetChangeDetector(ChangeDetector.Source.SnapshotFrom, copyInitial: false);
 
             // 방장이 누구인지는 Host 만 안다. 스폰 시점에 실어 보낸다.
             //
@@ -434,40 +439,6 @@ namespace GetOut.Network
             if (Runner == null) { return; }
 
             Runner.Shutdown();
-        }
-
-        // ────────────────────────────────────────────────────────────
-        //  입퇴장 감지 — Host 에서만 의미가 있다
-        // ────────────────────────────────────────────────────────────
-
-        /// <summary>
-        /// Fusion 이 부른다. 이 오브젝트를 가진 모든 피어에서 불리므로 Host 만 반응한다.
-        ///
-        /// 표시 이름은 아직 임시값이다. 이름을 실어 나르는 통로가 없다.
-        /// 접속 토큰이나 플레이어 데이터로 받아야 하며 후속 작업으로 남긴다.
-        /// </summary>
-        void IPlayerJoined.PlayerJoined(PlayerRef player)
-        {
-            if (IsHost == false) { return; }
-
-            var id = ToPlayerId(player);
-
-            _coordinator?.NotifyPlayerJoined(id, BuildPlaceholderName(id));
-        }
-
-        /// <summary>
-        /// Fusion 이 부른다. 인터페이스 문서가 요구하는 끊김 감지다.
-        ///
-        /// 나가는 사람이 <c>LeaveLobby</c> 요청을 먼저 보내기는 하지만 도착이 보장되지 않는다.
-        /// 창을 강제로 닫거나 네트워크가 끊기면 아예 오지 않는다.
-        /// <b>이 통로가 없으면 나간 사람이 목록에 남아 인원이 5명으로 보이고 시작 판정까지 틀린다.</b>
-        /// 요청과 이 콜백이 겹쳐 두 번 불려도 코어가 무시한다.
-        /// </summary>
-        void IPlayerLeft.PlayerLeft(PlayerRef player)
-        {
-            if (IsHost == false) { return; }
-
-            _coordinator?.NotifyPlayerLeft(ToPlayerId(player));
         }
 
         // ────────────────────────────────────────────────────────────

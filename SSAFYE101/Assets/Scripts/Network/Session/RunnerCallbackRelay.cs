@@ -19,13 +19,14 @@ namespace GetOut.Network
         /// <summary>
         /// 누가 들어왔다. Host 에서만 의미가 있다.
         ///
-        /// <see cref="FusionLobbyBackend"/> 도 <c>IPlayerJoined</c> 로 같은 것을 받는다.
-        /// 둘 다 살려두는 이유는 Fusion 이 그 인터페이스를 자동 호출하는지 아직 확인하지 못했기 때문이다.
-        /// 두 경로가 겹쳐 두 번 불려도 코어가 중복을 무시하므로 안전하다.
+        /// <b>입퇴장 통보는 이 릴레이 한 곳으로만 받는다.</b>
+        /// <c>NetworkBehaviour</c> 에 <c>IPlayerJoined</c> 를 붙여도 Fusion 이 자동으로 부르지만
+        /// (2026-08-27 2피어로 확인), 그쪽은 로비 백엔드 안에만 있어 로비 밖에서는 쓸 수 없다.
+        /// 호스트 이탈·연결 끊김과 같은 자리에 모아두는 편이 경계가 하나로 설명된다.
         /// </summary>
         public Action<PlayerRef> PlayerJoined;
 
-        /// <summary>누가 나갔다. 위와 같은 이유로 이중 경로다.</summary>
+        /// <summary>누가 나갔다. 위와 같은 이유로 여기 하나만 쓴다.</summary>
         public Action<PlayerRef> PlayerLeft;
 
         /// <summary>서버가 사라졌다. Host 이탈로 본다.</summary>
@@ -34,9 +35,15 @@ namespace GetOut.Network
         /// <summary>그 밖의 연결 실패. 정상 종료는 여기로 오지 않는다.</summary>
         public Action Disconnected;
 
-        public void OnPlayerJoined(NetworkRunner runner, PlayerRef player) => PlayerJoined?.Invoke(player);
+        public void OnPlayerJoined(NetworkRunner runner, PlayerRef player)
+        {
+            PlayerJoined?.Invoke(player);
+        }
 
-        public void OnPlayerLeft(NetworkRunner runner, PlayerRef player) => PlayerLeft?.Invoke(player);
+        public void OnPlayerLeft(NetworkRunner runner, PlayerRef player)
+        {
+            PlayerLeft?.Invoke(player);
+        }
 
         public void OnDisconnectedFromServer(NetworkRunner runner, NetDisconnectReason reason) => HostLost?.Invoke();
 
