@@ -5,6 +5,7 @@ namespace GistLevelDesigner {
     public class Main_Set_SO : ScriptableObject {
         public float         wallLength = 1f;
         public WallVariant[] wallVariants;
+        public ObjectsSetEntry[] wallShapeEntries; // house-kit style wall shapes (simple placeable prefab per shape, shown in WALLS panel)
         public FloorEntry[]  floors;
         
         public void OnValidate() {
