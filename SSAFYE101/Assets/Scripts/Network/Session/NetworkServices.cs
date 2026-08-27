@@ -192,12 +192,41 @@ namespace GetOut.Network
             }
             catch (System.Exception exception)
             {
-                // 매 프레임 같은 예외를 쏟지 않도록 여기서 멈춘다.
-                _awaitingLobbyBackend = false;
-
-                Debug.LogError("로비 백엔드를 세우지 못했습니다. 아래 예외를 보세요.", this);
                 Debug.LogException(exception, this);
+
+                AbandonLobbyBackend("위 예외를 보세요.");
             }
+        }
+
+        /// <summary>
+        /// 로비를 세우지 못했다. 기다림을 멈추고 <b>세션까지 풀어준다.</b>
+        ///
+        /// 세션을 안 풀면 사용자가 아무것도 못 하는 상태에 갇힌다.
+        /// <c>SessionCoordinator</c> 는 <c>LobbyEntered</c> 직전에 이미 "로비 안" 으로 표시했고,
+        /// 거기서 나오는 통로는 <c>ILobbyService.RequestLeaveLobby</c> 뿐인데
+        /// 로비를 못 세웠으니 그 객체가 없다. 방 생성도 참가도 이탈도 안 되고,
+        /// 앱을 다시 켜는 것 말고 복구가 없어진다.
+        ///
+        /// 러너도 같이 닫는다. 만들어진 방이 쓸 수 없는 채로 남으면 자리만 차지한다.
+        /// </summary>
+        private void AbandonLobbyBackend(string reason)
+        {
+            _awaitingLobbyBackend = false;
+            _relayRegistered = false;
+            _lobbyBackendSpawnRequested = false;
+
+            var runner = _sessionBackend.ActiveRunner;
+
+            if (runner != null)
+            {
+                runner.RemoveCallbacks(_relay);
+                runner.Shutdown();
+            }
+
+            // 세션을 "로비 밖" 으로 되돌린다. 이것이 빠지면 위 설명대로 갇힌다.
+            _session.NotifyLobbyExited();
+
+            Debug.LogError($"로비를 세우지 못해 세션을 닫았습니다. {reason}", this);
         }
 
         /// <summary>
@@ -210,8 +239,7 @@ namespace GetOut.Network
 
             if (runner == null)
             {
-                Debug.LogError("로비에 들어왔는데 러너가 없습니다. 로비를 세울 수 없습니다.", this);
-                _awaitingLobbyBackend = false;
+                AbandonLobbyBackend("로비에 들어왔는데 러너가 없습니다.");
                 return;
             }
 
@@ -225,12 +253,10 @@ namespace GetOut.Network
             {
                 if (lobbyBackendPrefab == null)
                 {
-                    Debug.LogError(
+                    AbandonLobbyBackend(
                         $"{nameof(lobbyBackendPrefab)} 이 비어 있습니다. " +
-                        "NetworkServices 의 인스펙터에 LobbyBackend Prefab 을 지정하세요.",
-                        this);
+                        "NetworkServices 의 인스펙터에 LobbyBackend Prefab 을 지정하세요.");
 
-                    _awaitingLobbyBackend = false;
                     return;
                 }
 
@@ -241,7 +267,6 @@ namespace GetOut.Network
                 runner.SpawnAsync(lobbyBackendPrefab);
                 _lobbyBackendSpawnRequested = true;
             }
-
 
             // 반드시 먼저 비운다.
             // GetAllBehaviours 는 리스트를 비우지 않고 덧붙인다 (2026-08-27 관측 — 10초 만에 5230개).
@@ -254,13 +279,9 @@ namespace GetOut.Network
             // 안쪽 조건에만 두면 "찾았는데 준비가 안 되는" 경우를 놓쳐 영원히 기다린다.
             if (Time.unscaledTimeAsDouble >= _lobbyBackendDeadline)
             {
-                _awaitingLobbyBackend = false;
-
-                Debug.LogError(
-                    $"로비 백엔드를 {LobbyBackendTimeoutSeconds}초 안에 세우지 못했습니다. " +
-                    $"찾은 개수={_foundBackends.Count}. " +
-                    "0 이면 스폰이 안 된 것이고, 1 이상이면 Spawned() 가 불리지 않은 것입니다.",
-                    this);
+                AbandonLobbyBackend(
+                    $"{LobbyBackendTimeoutSeconds}초를 넘겼습니다. 찾은 개수={_foundBackends.Count}. " +
+                    "0 이면 스폰이 안 된 것이고, 1 이상이면 Spawned() 가 불리지 않은 것입니다.");
 
                 return;
             }

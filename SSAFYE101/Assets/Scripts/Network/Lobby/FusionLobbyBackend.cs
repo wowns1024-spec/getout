@@ -110,15 +110,22 @@ namespace GetOut.Network
         /// 방장 여부를 따로 들고 있지 않고 State Authority 로 판단한다.
         /// 이 오브젝트는 Host 가 스폰하므로 둘은 항상 같고,
         /// 따로 두면 두 값이 어긋나는 순간이 생긴다.
+        ///
+        /// <b><see cref="IsReady"/> 를 먼저 본다.</b> 디스폰된 뒤에는 <c>HasStateAuthority</c>
+        /// 접근 자체가 터진다. 코어는 <c>Tick()</c> 에서 매 프레임 이 값을 읽는데
+        /// (<c>LobbyCoordinator.cs:296</c>), 코어가 아직 살아 있고 백엔드만 사라진
+        /// 프레임이 존재한다 — Host 이탈이나 연결 끊김이 그렇다.
+        /// 그 한 프레임에 터지면 <c>Update</c> 전체가 죽는다.
         /// </summary>
-        public bool IsHost => HasStateAuthority;
+        public bool IsHost => IsReady && HasStateAuthority;
 
         /// <summary>
         /// 이 피어의 플레이어 ID.
-        /// 러너가 아직 붙지 않았거나 로컬 플레이어가 정해지기 전에는 <see cref="PlayerId.None"/> 이다.
+        /// 러너가 아직 붙지 않았거나 스폰이 끝나기 전에는 <see cref="PlayerId.None"/> 이다.
+        /// 디스폰된 뒤에도 같다 — <see cref="IsHost"/> 와 같은 이유로 <see cref="IsReady"/> 를 본다.
         /// </summary>
         public PlayerId LocalPlayerId
-            => Runner == null ? PlayerId.None : ToPlayerId(Runner.LocalPlayer);
+            => IsReady == false || Runner == null ? PlayerId.None : ToPlayerId(Runner.LocalPlayer);
 
         // ────────────────────────────────────────────────────────────
         //  ILobbyBackend — Host 가 쓰는 쪽
@@ -137,7 +144,7 @@ namespace GetOut.Network
 
             // 인터페이스상 Host 에서만 불리지만, 잘못 불려서 조용히 상태가 갈라지는 것보다
             // 아무 일도 하지 않는 편이 낫다. 권한이 없으면 Fusion 이 쓰기를 무시하기도 한다.
-            if (HasStateAuthority == false) { return; }
+            if (IsHost == false) { return; }
 
             var count = players.Count < MaxPlayers ? players.Count : MaxPlayers;
 
@@ -170,7 +177,7 @@ namespace GetOut.Network
         /// </summary>
         public void PublishPhase(LobbyPhase phase, int countdownRemainingSeconds)
         {
-            if (HasStateAuthority == false) { return; }
+            if (IsHost == false) { return; }
 
             ReplicatedPhase = phase;
             ReplicatedCountdownRemainingSeconds = countdownRemainingSeconds;
@@ -214,7 +221,10 @@ namespace GetOut.Network
             _changes = GetChangeDetector(ChangeDetector.Source.SnapshotFrom, copyInitial: true);
 
             // 방장이 누구인지는 Host 만 안다. 스폰 시점에 실어 보낸다.
-            if (HasStateAuthority) { ReplicatedHostId = LocalPlayerId.Value; }
+            //
+            // 여기서는 LocalPlayerId 를 쓰지 않는다. 그 속성은 IsReady 를 보는데
+            // 아직 켜기 전이라 PlayerId.None 을 돌려준다. 안에서는 안전한 것을 이미 알고 있다.
+            if (HasStateAuthority) { ReplicatedHostId = ToPlayerId(Runner.LocalPlayer).Value; }
 
             // 맨 마지막에 켠다. 이 위의 준비가 끝나기 전에 밖에서 쓰면 안 된다.
             IsReady = true;
@@ -235,7 +245,7 @@ namespace GetOut.Network
         /// </summary>
         public override void Render()
         {
-            if (_coordinator == null || _changes == null) { return; }
+            if (IsReady == false || _coordinator == null || _changes == null) { return; }
 
             // 함정 — Host 는 자기가 쓴 값을 되받지 않는다.
             //
@@ -320,7 +330,7 @@ namespace GetOut.Network
         /// </summary>
         public void PublishCountdownAborted(CountdownAbortReason reason)
         {
-            if (HasStateAuthority == false) { return; }
+            if (IsHost == false) { return; }
 
             RpcCountdownAborted(reason);
         }
@@ -351,7 +361,7 @@ namespace GetOut.Network
         /// </summary>
         public void SendRequest(LobbyRequestKind kind, RolePreference preference, bool ready)
         {
-            if (HasStateAuthority)
+            if (IsHost)
             {
                 _coordinator?.HandleRequest(LocalPlayerId, kind, preference, ready);
                 return;
@@ -389,7 +399,7 @@ namespace GetOut.Network
         /// </summary>
         public void SendRejection(PlayerId target, LobbyRequestKind kind, RequestRejectionReason reason)
         {
-            if (HasStateAuthority == false) { return; }
+            if (IsHost == false) { return; }
 
             if (target == LocalPlayerId)
             {
@@ -438,7 +448,7 @@ namespace GetOut.Network
         /// </summary>
         void IPlayerJoined.PlayerJoined(PlayerRef player)
         {
-            if (HasStateAuthority == false) { return; }
+            if (IsHost == false) { return; }
 
             var id = ToPlayerId(player);
 
@@ -455,7 +465,7 @@ namespace GetOut.Network
         /// </summary>
         void IPlayerLeft.PlayerLeft(PlayerRef player)
         {
-            if (HasStateAuthority == false) { return; }
+            if (IsHost == false) { return; }
 
             _coordinator?.NotifyPlayerLeft(ToPlayerId(player));
         }
