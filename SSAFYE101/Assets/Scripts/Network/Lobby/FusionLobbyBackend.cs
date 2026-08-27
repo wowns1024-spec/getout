@@ -1,0 +1,449 @@
+using System;
+using System.Collections.Generic;
+using Fusion;
+using UnityEngine;
+
+namespace GetOut.Network
+{
+    /// <summary>
+    /// <see cref="ILobbyBackend"/> 의 Photon Fusion 구현.
+    /// 로비에서 Fusion 타입이 등장하는 유일한 파일이며, 판정은 하지 않는다.
+    /// Host 가 <see cref="LobbyCoordinator"/> 로 확정한 결과를 옮기고,
+    /// 클라이언트의 요청을 Host 로 보내는 것이 전부다.
+    ///
+    /// <para><b>무엇을 복제하고 무엇을 RPC 로 보내는가</b></para>
+    /// <list type="bullet">
+    /// <item>목록·단계·남은 초는 <c>[Networked]</c> 로 복제한다.
+    /// 늦게 들어온 사람도 현재 값을 그대로 받아야 하기 때문이다.
+    /// RPC 로 하면 이미 지나간 알림을 다시 받을 수 없다.</item>
+    /// <item>요청·거절·중단 사유는 RPC 로 한 번만 보낸다 (덩어리 4).
+    /// 지나가면 끝나는 일을 복제 상태로 두면 값이 계속 남아 재입장 때 되살아난다.</item>
+    /// </list>
+    ///
+    /// <para><b>이 컴포넌트는 <see cref="NetworkObject"/> 가 있는 오브젝트에 붙는다.</b></para>
+    /// Host 가 방을 열 때 스폰하며, 스폰한 피어가 State Authority 를 갖는다.
+    /// 즉 <see cref="IsHost"/> 는 곧 "이 오브젝트를 스폰한 쪽인가" 와 같다.
+    ///
+    /// <para><b>함정 — Publish 는 "남에게만" 이 불가능하다</b></para>
+    /// <see cref="ILobbyBackend"/> 는 <c>Publish</c> 계열이 다른 피어에게만 가야 한다고 요구한다.
+    /// Host 자신에게 되돌아오면 코어가 이미 처리한 것을 두 번 처리하기 때문이다.
+    ///
+    /// 그런데 <c>[Networked]</c> 는 값을 공유하는 방식이라 "남에게만 보내기" 자체가 없다.
+    /// Host 가 값을 쓰면 <b>Host 의 변경 감지에도 그 변경이 잡힌다.</b>
+    /// 그래서 요구를 <b>받는 쪽에서</b> 지킨다 — 변경 감지 결과를 코어로 넘기는 것은
+    /// State Authority 가 없는 피어에서만 한다 (덩어리 3).
+    ///
+    /// 보내는 쪽에서 막을 수 없으므로 이 파일의 <c>Publish</c> 들은 값만 쓴다.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class FusionLobbyBackend : NetworkBehaviour, ILobbyBackend, IPlayerJoined, IPlayerLeft
+    {
+        /// <summary>
+        /// 복제 배열의 정원.
+        ///
+        /// <c>Capacity</c> 특성은 컴파일 시점 상수만 받으므로 별도 상수로 둔다.
+        /// 값을 직접 쓰지 않고 <see cref="LobbyRules.RequiredPlayerCount"/> 에서 가져오므로
+        /// 정원이 바뀌어도 두 곳이 어긋나지 않는다.
+        /// </summary>
+        private const int MaxPlayers = LobbyRules.RequiredPlayerCount;
+
+        // ────────────────────────────────────────────────────────────
+        //  복제 상태
+        // ────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Host 가 확정한 참가자 목록. 앞에서부터 <see cref="ReplicatedPlayerCount"/> 개만 유효하다.
+        ///
+        /// <c>NetworkArray</c> 는 길이가 고정이라 인원수를 따로 둔다.
+        /// 길이만으로 "몇 명인지" 를 알 수 없기 때문이다.
+        /// </summary>
+        [Networked, Capacity(MaxPlayers)]
+        private NetworkArray<LobbyPlayerNetState> ReplicatedPlayers { get; }
+
+        /// <summary>유효한 앞자리 개수. 0 이면 아직 목록이 오지 않은 것이다.</summary>
+        [Networked]
+        private int ReplicatedPlayerCount { get; set; }
+
+        [Networked]
+        private LobbyPhase ReplicatedPhase { get; set; }
+
+        /// <summary>대기 단계에서는 0 이다.</summary>
+        [Networked]
+        private int ReplicatedCountdownRemainingSeconds { get; set; }
+
+        // ────────────────────────────────────────────────────────────
+        //  ILobbyBackend — 조회
+        // ────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// 이 피어가 Host 인가.
+        ///
+        /// 방장 여부를 따로 들고 있지 않고 State Authority 로 판단한다.
+        /// 이 오브젝트는 Host 가 스폰하므로 둘은 항상 같고,
+        /// 따로 두면 두 값이 어긋나는 순간이 생긴다.
+        /// </summary>
+        public bool IsHost => HasStateAuthority;
+
+        /// <summary>
+        /// 이 피어의 플레이어 ID.
+        /// 러너가 아직 붙지 않았거나 로컬 플레이어가 정해지기 전에는 <see cref="PlayerId.None"/> 이다.
+        /// </summary>
+        public PlayerId LocalPlayerId
+            => Runner == null ? PlayerId.None : ToPlayerId(Runner.LocalPlayer);
+
+        // ────────────────────────────────────────────────────────────
+        //  ILobbyBackend — Host 가 쓰는 쪽
+        // ────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Host 가 확정한 참가자 목록을 복제 배열에 옮긴다.
+        ///
+        /// 코어가 목록을 바꿀 때마다 통째로 다시 쓴다. 바뀐 항목만 골라 쓰지 않는 이유는
+        /// 순서 변경·삭제까지 섞이면 부분 갱신이 더 어긋나기 쉽기 때문이다.
+        /// 5명 정원이라 통째로 써도 비용이 문제되지 않는다.
+        /// </summary>
+        public void PublishPlayers(IReadOnlyList<LobbyPlayerState> players)
+        {
+            if (players == null) { throw new ArgumentNullException(nameof(players)); }
+
+            // 인터페이스상 Host 에서만 불리지만, 잘못 불려서 조용히 상태가 갈라지는 것보다
+            // 아무 일도 하지 않는 편이 낫다. 권한이 없으면 Fusion 이 쓰기를 무시하기도 한다.
+            if (HasStateAuthority == false) { return; }
+
+            var count = players.Count < MaxPlayers ? players.Count : MaxPlayers;
+
+            for (var i = 0; i < count; i++)
+            {
+                ReplicatedPlayers.Set(i, LobbyPlayerNetState.From(players[i]));
+            }
+
+            // 남은 자리를 비운다.
+            //
+            // 지금은 안 지워도 증상이 없다. 읽는 쪽이 앞에서부터 인원수만큼만 읽고,
+            // 인원이 다시 늘면 그 자리가 새 값으로 덮이기 때문이다.
+            //
+            // 그래도 지우는 이유는 읽히지 않는 낡은 값을 복제 상태에 남겨두지 않기 위한 것이다.
+            // 나중에 배열 전체를 훑는 코드가 생기면 그때 유령이 된다.
+            // 다만 지우는 것도 상태 변경이라 한 번은 대역폭을 쓴다. 공짜는 아니다.
+            for (var i = count; i < MaxPlayers; i++)
+            {
+                ReplicatedPlayers.Set(i, default);
+            }
+
+            ReplicatedPlayerCount = count;
+        }
+
+        /// <summary>
+        /// Host 가 확정한 단계와 남은 초를 복제한다.
+        ///
+        /// 둘을 한 번에 쓰는 이유는 카운트다운 시작이 "단계 변경 + 초 설정" 두 값의 변화라
+        /// 따로 쓰면 클라이언트가 중간 상태(카운트다운인데 0초)를 볼 수 있기 때문이다.
+        /// </summary>
+        public void PublishPhase(LobbyPhase phase, int countdownRemainingSeconds)
+        {
+            if (HasStateAuthority == false) { return; }
+
+            ReplicatedPhase = phase;
+            ReplicatedCountdownRemainingSeconds = countdownRemainingSeconds;
+        }
+
+        // ────────────────────────────────────────────────────────────
+        //  클라이언트가 읽는 쪽 — 변경 감지
+        // ────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// 복제 상태를 넘겨줄 코어. <see cref="Bind"/> 로 물리기 전에는 null 이다.
+        ///
+        /// 코디네이터를 여기서 만들지 않는 이유는 생성에 필요한 것 중 하나가
+        /// "로비를 벗어났음을 세션에 알리는 통로" 이고, 그것은 세션 쪽에만 있기 때문이다.
+        /// 백엔드가 세션을 알게 되면 두 계층이 서로를 참조하게 된다.
+        /// </summary>
+        private LobbyCoordinator _coordinator;
+
+        private ChangeDetector _changes;
+
+        /// <summary>
+        /// 코어에 넘길 목록을 담는 재사용 버퍼.
+        /// <see cref="LobbyCoordinator.ApplyPlayers"/> 가 원소를 하나씩 자기 목록으로 복사하므로
+        /// 넘긴 뒤 이 버퍼를 다시 써도 안전하다. 매 프레임 새 리스트를 만들지 않기 위한 것이다.
+        /// </summary>
+        private readonly List<LobbyPlayerState> _applyBuffer = new List<LobbyPlayerState>(MaxPlayers);
+
+        /// <summary>
+        /// 코어를 물린다. 스폰 이후에 불려도 된다.
+        ///
+        /// 아직 부르는 곳이 없다. 세션과 로비를 잇는 작업에서 <c>NetworkServices</c> 가 부른다.
+        /// </summary>
+        public void Bind(LobbyCoordinator coordinator) => _coordinator = coordinator;
+
+        public override void Spawned()
+        {
+            // copyInitial 을 true 로 둔다.
+            // false 면 스폰 직후 첫 검사에서 모든 속성이 "바뀐 것" 으로 잡히고,
+            // 아직 Host 가 아무것도 쓰지 않은 기본값(빈 목록, Waiting)이 코어로 넘어간다.
+            // 늦게 들어온 사람이 실제 상태를 받기 직전에 빈 화면을 한 번 보게 된다.
+            _changes = GetChangeDetector(ChangeDetector.Source.SnapshotFrom, copyInitial: true);
+        }
+
+        public override void Despawned(NetworkRunner runner, bool hasState)
+        {
+            _changes = null;
+            _coordinator = null;
+        }
+
+        /// <summary>
+        /// 복제 상태가 바뀌었으면 코어로 넘긴다.
+        ///
+        /// <see cref="Render"/> 에서 하는 이유는 이 값들이 화면에 보이는 상태이고,
+        /// 스냅샷이 도착하는 시점이 시뮬레이션 틱과 맞지 않기 때문이다.
+        /// </summary>
+        public override void Render()
+        {
+            if (_coordinator == null || _changes == null) { return; }
+
+            // 함정 — Host 는 자기가 쓴 값을 되받지 않는다.
+            //
+            // ILobbyBackend 는 Publish 계열이 "다른 피어에게만" 가야 한다고 요구하는데,
+            // [Networked] 에는 그런 구분이 없다. Host 가 값을 쓰면 Host 의 변경 감지에도 잡힌다.
+            //
+            // 안내가 두 번 뜨지는 않는다. 코디네이터가 값이 바뀔 때만 이벤트를 내기 때문이다
+            // (LobbyCoordinator.SetPhase 487행, RefreshDerived 575~577행).
+            //
+            // 진짜 이유는 방향이다. Host 에서 진짜 목록은 코디네이터의 _players 이고
+            // 복제 배열은 그것을 베낀 사본이다. 사본을 원본에 되먹이면,
+            // 스냅샷이 한 틱만 뒤처져도 코어의 진짜 목록이 낡은 값으로 덮인다.
+            // Render 는 스냅샷을 읽으므로 방금 쓴 값이 아직 안 보일 수 있다.
+            //
+            // 보내는 쪽에서 막을 수 없으므로 여기서 막는다.
+            if (HasStateAuthority) { return; }
+
+            var playersChanged = false;
+            var phaseChanged = false;
+
+            // 한 프레임에 여러 속성이 같이 바뀌므로 플래그로 모았다가 한 번씩만 넘긴다.
+            // 목록과 인원수는 항상 같이 바뀌는데, 그때마다 넘기면 코어가 두 번 돈다.
+            foreach (var changed in _changes.DetectChanges(this))
+            {
+                switch (changed)
+                {
+                    case nameof(ReplicatedPlayers):
+                    case nameof(ReplicatedPlayerCount):
+                        playersChanged = true;
+                        break;
+
+                    case nameof(ReplicatedPhase):
+                    case nameof(ReplicatedCountdownRemainingSeconds):
+                        phaseChanged = true;
+                        break;
+                }
+            }
+
+            // 목록을 먼저 넘긴다. 코어는 어느 쪽이 먼저 와도 견디도록 되어 있지만,
+            // 카운트다운 단계가 먼저 들어오면 아직 낡은 목록으로 권한을 다시 계산한다.
+            // 순서를 정해두면 그 한 프레임이 없어진다.
+            if (playersChanged) { ApplyReplicatedPlayers(); }
+
+            if (phaseChanged)
+            {
+                _coordinator.ApplyPhase(ReplicatedPhase, ReplicatedCountdownRemainingSeconds);
+            }
+        }
+
+        /// <summary>복제 배열의 앞자리를 코어가 아는 타입으로 옮긴다.</summary>
+        private void ApplyReplicatedPlayers()
+        {
+            _applyBuffer.Clear();
+
+            var count = ReplicatedPlayerCount;
+            if (count > MaxPlayers) { count = MaxPlayers; }
+
+            for (var i = 0; i < count; i++)
+            {
+                var replicated = ReplicatedPlayers.Get(i);
+
+                // 빈 자리는 건너뛴다. Id 0 은 PlayerId.None 이라 유효한 참가자가 아니다.
+                // 인원수와 배열이 한 틱 어긋나 도착하는 경우를 여기서 흡수한다.
+                if (replicated.Id == PlayerId.None.Value) { continue; }
+
+                _applyBuffer.Add(replicated.ToState());
+            }
+
+            _coordinator.ApplyPlayers(_applyBuffer);
+        }
+
+        // ────────────────────────────────────────────────────────────
+        //  한 번만 지나가는 것들 — RPC
+        // ────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// 카운트다운 중단 사유를 다른 피어에게 알린다.
+        ///
+        /// 이것만은 복제가 아니라 RPC 다. 사유는 "그 순간 한 번" 필요한 값이라
+        /// <c>[Networked]</c> 로 두면 값이 계속 남아, 다시 들어온 사람이
+        /// 지난 로비의 중단 안내를 보게 된다.
+        /// </summary>
+        public void PublishCountdownAborted(CountdownAbortReason reason)
+        {
+            if (HasStateAuthority == false) { return; }
+
+            RpcCountdownAborted(reason);
+        }
+
+        /// <summary>
+        /// <c>Proxies</c> 로 보내고 <c>InvokeLocal</c> 을 끈다.
+        ///
+        /// 인터페이스가 요구하는 "Publish 는 남에게만" 을 여기서는 지킬 수 있다.
+        /// 복제와 달리 RPC 에는 대상을 고르는 기능이 있기 때문이다.
+        ///
+        /// <b><c>InvokeLocal</c> 기본값이 true 라 끄지 않으면 보낸 쪽에서도 즉시 실행된다.</b>
+        /// Host 는 이미 코어가 처리했으므로 안내가 두 번 뜬다.
+        /// 대상이 Proxies 인 것과 별개로 동작하므로 둘 다 지정한다.
+        /// </summary>
+        [Rpc(RpcSources.StateAuthority, RpcTargets.Proxies, InvokeLocal = false)]
+        private void RpcCountdownAborted(CountdownAbortReason reason)
+            => _coordinator?.ApplyCountdownAborted(reason);
+
+        /// <summary>
+        /// 요청을 Host 로 보낸다.
+        ///
+        /// <b>Host 에서는 네트워크를 타지 않고 코어를 곧바로 부른다.</b>
+        /// 아래 RPC 는 Sources 를 Proxies 로 선언했으므로, Host 가 부르면 Fusion 이
+        /// 전송을 걸러낸다 (RpcSendCullResult.InsufficientSourceAuthority).
+        /// 걸러낼 뿐 예외를 던지지 않아 아무 표시도 나지 않는다.
+        ///
+        /// 이 갈래가 없으면 Host 만 역할 변경도 준비도 시작도 되지 않는다.
+        /// </summary>
+        public void SendRequest(LobbyRequestKind kind, RolePreference preference, bool ready)
+        {
+            if (HasStateAuthority)
+            {
+                _coordinator?.HandleRequest(LocalPlayerId, kind, preference, ready);
+                return;
+            }
+
+            RpcRequest(kind, preference, ready);
+        }
+
+        /// <summary>
+        /// 클라이언트 -> Host.
+        ///
+        /// 마지막 인자 <see cref="RpcInfo"/> 는 호출할 때 넘기지 않는다. Fusion 이 채운다.
+        /// <c>info.Source</c> 가 보낸 사람이며, 이것이 없으면 Host 는 누가 보냈는지 알 수 없다.
+        /// 보낸 사람이 자기 ID 를 인자로 실어 보내게 하면 남을 사칭할 수 있다.
+        /// </summary>
+        [Rpc(RpcSources.Proxies, RpcTargets.StateAuthority, InvokeLocal = false)]
+        private void RpcRequest(
+            LobbyRequestKind kind,
+            RolePreference preference,
+            bool ready,
+            RpcInfo info = default)
+            => _coordinator?.HandleRequest(ToPlayerId(info.Source), kind, preference, ready);
+
+        /// <summary>
+        /// 거절을 요청한 사람에게만 보낸다.
+        ///
+        /// <b>Host 자신의 요청이 거절된 경우는 RPC 를 타지 않는다.</b>
+        /// RPC 로 보내면 대상이 자기 자신이라 Fusion 이 전송을 걸러내고
+        /// (RpcSendCullResult.TargetPlayerIsLocalButRpcIsNotInvokableLocally),
+        /// Host 는 자기 거절을 영영 못 본다.
+        ///
+        /// 다만 이 갈래는 두 번째 그물이다. <c>LobbyCoordinator.Reject</c> 가
+        /// 같은 조건으로 먼저 걸러내므로 지금은 여기까지 도달하지 않는다.
+        /// 코어 쪽 갈래가 사라져도 증상이 안 나게 남겨둔다.
+        /// </summary>
+        public void SendRejection(PlayerId target, LobbyRequestKind kind, RequestRejectionReason reason)
+        {
+            if (HasStateAuthority == false) { return; }
+
+            if (target == LocalPlayerId)
+            {
+                _coordinator?.ApplyRejection(kind, reason);
+                return;
+            }
+
+            RpcRejection(ToPlayerRef(target), kind, reason);
+        }
+
+        /// <summary>
+        /// Host -> 지정한 한 명.
+        ///
+        /// <c>[RpcTarget]</c> 이 붙은 <see cref="PlayerRef"/> 인자를 Fusion 이 수신자로 쓴다.
+        /// 이 특성이 없으면 전원에게 가서 남의 거절 안내가 내 화면에 뜬다.
+        /// </summary>
+        [Rpc(RpcSources.StateAuthority, RpcTargets.All, InvokeLocal = false)]
+        private void RpcRejection(
+            [RpcTarget] PlayerRef target,
+            LobbyRequestKind kind,
+            RequestRejectionReason reason)
+            => _coordinator?.ApplyRejection(kind, reason);
+
+        /// <summary>
+        /// 세션을 떠난다. Host 면 방이 종료된다.
+        ///
+        /// 러너를 끄면 이 오브젝트도 디스폰되므로 이 뒤로는 아무것도 보낼 수 없다.
+        /// 코어가 이탈 요청을 먼저 보내고 이것을 부르는 순서인 이유가 그것이다.
+        /// </summary>
+        public void LeaveSession()
+        {
+            if (Runner == null) { return; }
+
+            Runner.Shutdown();
+        }
+
+        // ────────────────────────────────────────────────────────────
+        //  입퇴장 감지 — Host 에서만 의미가 있다
+        // ────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// Fusion 이 부른다. 이 오브젝트를 가진 모든 피어에서 불리므로 Host 만 반응한다.
+        ///
+        /// 표시 이름은 아직 임시값이다. 이름을 실어 나르는 통로가 없다.
+        /// 접속 토큰이나 플레이어 데이터로 받아야 하며 후속 작업으로 남긴다.
+        /// </summary>
+        void IPlayerJoined.PlayerJoined(PlayerRef player)
+        {
+            if (HasStateAuthority == false) { return; }
+
+            var id = ToPlayerId(player);
+
+            _coordinator?.NotifyPlayerJoined(id, $"Player {id.Value}");
+        }
+
+        /// <summary>
+        /// Fusion 이 부른다. 인터페이스 문서가 요구하는 끊김 감지다.
+        ///
+        /// 나가는 사람이 <c>LeaveLobby</c> 요청을 먼저 보내기는 하지만 도착이 보장되지 않는다.
+        /// 창을 강제로 닫거나 네트워크가 끊기면 아예 오지 않는다.
+        /// <b>이 통로가 없으면 나간 사람이 목록에 남아 인원이 5명으로 보이고 시작 판정까지 틀린다.</b>
+        /// 요청과 이 콜백이 겹쳐 두 번 불려도 코어가 무시한다.
+        /// </summary>
+        void IPlayerLeft.PlayerLeft(PlayerRef player)
+        {
+            if (HasStateAuthority == false) { return; }
+
+            _coordinator?.NotifyPlayerLeft(ToPlayerId(player));
+        }
+
+        // ────────────────────────────────────────────────────────────
+        //  식별자 변환
+        // ────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// <see cref="PlayerRef"/> 를 <see cref="PlayerId"/> 로 옮긴다.
+        ///
+        /// <c>RawEncoded</c> 를 쓰는 이유는 그 값만 0 을 "없음" 으로 쓰기 때문이다
+        /// (Fusion 문서: <c>0=None  -1=MasterClient  &gt;0=PlayerId</c>).
+        /// <see cref="PlayerId.None"/> 도 0 이라 그대로 맞아떨어진다.
+        ///
+        /// <c>AsIndex</c> 는 없음이 -1 이고 첫 플레이어가 0 이라 쓰면 안 된다.
+        /// 첫 플레이어가 <see cref="PlayerId.None"/> 과 같아져 목록에서 사라진다.
+        /// </summary>
+        internal static PlayerId ToPlayerId(PlayerRef player) => new PlayerId(player.RawEncoded);
+
+        /// <summary>
+        /// <see cref="PlayerId"/> 를 <see cref="PlayerRef"/> 로 되돌린다.
+        /// 거절을 보낼 대상을 지정할 때 쓴다 (덩어리 4).
+        /// </summary>
+        internal static PlayerRef ToPlayerRef(PlayerId id) => PlayerRef.FromEncoded(id.Value);
+    }
+}
