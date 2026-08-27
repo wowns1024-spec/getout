@@ -14,8 +14,6 @@ namespace GetOut.Interaction
     {
         private readonly HashSet<int> _restrainedActors = new HashSet<int>();
 
-        public int RestrainedCount => _restrainedActors.Count;
-
         public bool IsRestrained(int actorId) => _restrainedActors.Contains(actorId);
 
         // 케이블타이 적용 완료 시 호출 (케이블타이 규칙 몫 — 후속 티켓).

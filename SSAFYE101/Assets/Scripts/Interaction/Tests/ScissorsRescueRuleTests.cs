@@ -24,8 +24,9 @@ namespace GetOut.Interaction.Tests
             int id = 1,
             float distance = 1f,
             IncapacitationKind incapacitation = IncapacitationKind.None,
-            EquipmentFlags equipment = EquipmentFlags.Scissors) =>
-            new ActorSnapshot(id, PlayerRole.Thief, distance, hasLineOfSight: true, incapacitation, 330f, equipment);
+            EquipmentFlags equipment = EquipmentFlags.Scissors,
+            bool lineOfSight = true) =>
+            new ActorSnapshot(id, PlayerRole.Thief, distance, lineOfSight, incapacitation, 330f, equipment);
 
         [Test]
         public void Constructor_DefaultSettings_Throws()
@@ -63,6 +64,15 @@ namespace GetOut.Interaction.Tests
                 IncapacitationKind.None, 330f, EquipmentFlags.Scissors);
 
             Assert.AreEqual(HoldDenyReason.WrongRole, _rule.CanBegin(homeowner).Reason);
+        }
+
+        // 벽 너머 구조 방지 — 시야는 시작 조건 (하수구와 같은 기준, 원문 보완 제안은 팀 확인 대기)
+        [Test]
+        public void CanBegin_WithoutLineOfSight_DeniesNoLineOfSight()
+        {
+            Assert.AreEqual(
+                HoldDenyReason.NoLineOfSight,
+                _rule.CanBegin(Rescuer(lineOfSight: false)).Reason);
         }
 
         // "가위가 없는 도둑은 속박 해제 상호작용을 시작할 수 없다"
@@ -138,6 +148,19 @@ namespace GetOut.Interaction.Tests
                 _rule.CanContinue(Rescuer(equipment: EquipmentFlags.None)).Reason);
         }
 
+        // 역할 검사는 CanContinue에 있다 — 완료 재검증이 같은 판정을 지나므로
+        // 집주인 스냅샷으로는 완료 확정도 불가능하다 (규칙 전체 재검증의 근거)
+        [Test]
+        public void TryCompleteRescue_HomeownerSnapshot_FailsAndStaysRestrained()
+        {
+            var homeowner = new ActorSnapshot(
+                9, PlayerRole.Homeowner, 1f, hasLineOfSight: true,
+                IncapacitationKind.None, 330f, EquipmentFlags.Scissors);
+
+            Assert.IsFalse(_rule.TryCompleteRescue(homeowner));
+            Assert.IsTrue(_ledger.IsRestrained(BoundThief));
+        }
+
         // 완료 확정 — 속박이 풀린다. "가위는 사용해도 소모되지 않으며" 소모 통보도 없다
         [Test]
         public void TryCompleteRescue_Valid_ReleasesTarget()
@@ -173,7 +196,7 @@ namespace GetOut.Interaction.Tests
 
             Assert.IsTrue(ledger.Restrain(7));
             Assert.IsFalse(ledger.Restrain(7));
-            Assert.AreEqual(1, ledger.RestrainedCount);
+            Assert.IsTrue(ledger.IsRestrained(7));
             Assert.IsTrue(ledger.Release(7));
             Assert.IsFalse(ledger.Release(7));
         }

@@ -4,11 +4,13 @@ namespace GetOut.Interaction
 {
     // 자동차 탈출 규칙 값. 하드코딩 대신 설정 객체로 분리 (GIT_RULES).
     // 값 확정은 밸런싱 몫이고, 추후 ScriptableObject 래퍼가 이 struct를 채워 공급한다.
-    public readonly struct CarEscapeSettings
+    public readonly struct CarEscapeSettings : IRuleSettings
     {
         public readonly float HoldSeconds;          // GAME_RULES: 정확히 2초
         public readonly float MaxInteractDistance;  // 유효 거리
         public readonly int SeatCapacity;           // GAME_RULES: 정원은 도둑 전원인 최대 4명
+
+        public bool IsInitialized => SeatCapacity > 0; // 생성자를 거쳤으면 항상 참
 
         public CarEscapeSettings(float holdSeconds, float maxInteractDistance, int seatCapacity)
         {

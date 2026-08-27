@@ -18,17 +18,9 @@ namespace GetOut.Interaction
 
         public SewerEscapeRule(SewerEscapeSettings settings, EscapeTimeWindow window)
         {
-            // struct는 default 생성으로 Settings 생성자 검증을 우회할 수 있다.
-            // 정상 생성이면 홀드 시간 > 0이 보장되므로 이 한 가지로 default를 잡는다.
-            if (settings.HoldSeconds <= 0f)
-            {
-                throw new ArgumentException("초기화되지 않은 설정(default)이다. 생성자로 만든 설정을 넘겨야 한다.", nameof(settings));
-            }
-            // 창도 같은 default 우회를 막는다. 정상 생성이면 마감 > 개방 ≥ 0이 보장된다.
-            if (window.ClosesAtSeconds <= window.OpensAtSeconds)
-            {
-                throw new ArgumentException("초기화되지 않은 시간 창(default)이다. 생성자로 만든 창을 넘겨야 한다.", nameof(window));
-            }
+            // default 우회 방어 — 무엇이 초기화됨인지는 각 설정 struct가 답한다 (SettingsGuard)
+            SettingsGuard.ThrowIfDefault(in settings, nameof(settings));
+            SettingsGuard.ThrowIfDefault(in window, nameof(window));
             _settings = settings;
             _window = window;
         }
