@@ -55,7 +55,9 @@ namespace GetOut.Interaction.Tests
         // 대상 쪽 사정으로 무의미해진 홀드
         [Test]
         public void TargetSideReasons_MapToTargetInvalid(
-            [Values(HoldDenyReason.TargetAlreadyUsed, HoldDenyReason.TargetNotRestrained)]
+            [Values(HoldDenyReason.TargetAlreadyUsed, HoldDenyReason.TargetNotRestrained,
+                    HoldDenyReason.TargetNotKnockedOut, HoldDenyReason.TargetAlreadyRestrained,
+                    HoldDenyReason.TargetKnockoutTooShort)]
             HoldDenyReason reason)
         {
             Assert.AreEqual(HoldCancelReason.TargetInvalid, Map(reason));
