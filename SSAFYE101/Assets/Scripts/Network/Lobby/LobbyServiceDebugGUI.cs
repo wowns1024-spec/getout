@@ -21,6 +21,21 @@ namespace GetOut.Network
         private NetworkServices _services;
         private ILobbyService _lobby;
 
+
+        /// <summary>
+        /// 켜면 권한과 무관하게 모든 버튼이 눌린다.
+        ///
+        /// 평소에는 코어가 "지금 할 수 없는 것" 을 미리 회색으로 만들어 거절이 생기지 않는다.
+        /// 그래서 <c>RpcRejection</c> 경로가 한 번도 실행되지 않는다.
+        /// 거절은 <c>[RpcTarget]</c> 을 쓰는 유일한 RPC 라 다른 둘과 전달 방식이 달라,
+        /// 실제로 한 번은 밟아봐야 한다.
+        ///
+        /// 예: Client 가 이것을 켜고 "게임 시작" 을 누르면 NotHost 로 거절된다.
+        /// </summary>
+        private bool _ignoreGuards;
+
+        /// <summary>권한 대신 <see cref="_ignoreGuards"/> 를 반영해 버튼 활성을 정한다.</summary>
+        private void SetEnabled(bool allowed) => GUI.enabled = _ignoreGuards || allowed;
         private string _lastEvent = "-";
 
         private void Awake() => _services = GetComponent<NetworkServices>();
@@ -104,7 +119,7 @@ namespace GetOut.Network
         {
             if (_lobby == null) { return; }
 
-            GUILayout.BeginArea(new Rect(480f, 10f, 420f, 460f), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(480f, 10f, 420f, 520f), GUI.skin.box);
 
             var room = _lobby.Room;
             var permissions = _lobby.Permissions;
@@ -131,23 +146,26 @@ namespace GetOut.Network
                 GUILayout.Label($"{marks} {p.DisplayName}  희망={p.PreferredRole}  {p.Ready}  확정={p.FinalRole}");
             }
 
-            GUILayout.Space(8f);
+            // 거절 경로를 밟아보기 위한 잠금 해제. 평소에는 꺼둔다.
+            _ignoreGuards = GUILayout.Toggle(_ignoreGuards, " 잠금 해제 (거절 시험용)");
 
-            GUI.enabled = permissions.CanChangePreferredRole;
+            GUILayout.Space(4f);
+
+            SetEnabled(permissions.CanChangePreferredRole);
             if (GUILayout.Button("희망 역할: 집주인")) { _lobby.RequestChangePreferredRole(RolePreference.Homeowner); }
             if (GUILayout.Button("희망 역할: 도둑")) { _lobby.RequestChangePreferredRole(RolePreference.Thief); }
 
             GUILayout.Space(4f);
 
-            GUI.enabled = permissions.CanSetReady;
+            SetEnabled(permissions.CanSetReady);
             if (GUILayout.Button("준비")) { _lobby.RequestSetReady(true); }
 
-            GUI.enabled = permissions.CanUnsetReady;
+            SetEnabled(permissions.CanUnsetReady);
             if (GUILayout.Button("준비 해제")) { _lobby.RequestSetReady(false); }
 
             GUILayout.Space(4f);
 
-            GUI.enabled = permissions.CanStartGame;
+            SetEnabled(permissions.CanStartGame);
             if (GUILayout.Button("게임 시작")) { _lobby.RequestStartGame(); }
 
             GUILayout.Space(4f);
