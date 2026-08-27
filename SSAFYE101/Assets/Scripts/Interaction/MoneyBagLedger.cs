@@ -24,7 +24,12 @@ namespace GetOut.Interaction
 
         private MoneyBagLocation _location = MoneyBagLocation.InSafe;
         private int _carrierId;              // 0 = 아무도 들고 있지 않음
-        private int _voluntaryDropperId;     // 자발적으로 내려놓은 사람 (그 사람만 막힌다)
+        // 재획득 금지는 "내려놓은 그 사람"에게 걸린 시한이다. 사이에 다른 캐릭터가
+        // 줍거나 떨어뜨려도 풀리지 않는다 — 풀리면 A가 내려놓고 B가 한 번 집었다 놓는
+        // 것만으로 금지를 우회할 수 있고, 그건 이 0.5초가 막으려는 바로 그 되풀이다.
+        // (돈보따리를 든 캐릭터는 공격할 수 없으므로 "놓고 쏘고 다시 줍기"가 유인이다.)
+        // 다음 자발적 드롭이 두 값을 덮어쓰고, 그 전에는 시각 비교로 자연히 만료된다.
+        private int _voluntaryDropperId;
         private float _repickupBlockedUntil; // 본게임 경과 시간 기준
 
         public MoneyBagLocation Location => _location;
@@ -63,6 +68,8 @@ namespace GetOut.Interaction
         {
             switch (_location)
             {
+                case MoneyBagLocation.OnGround:
+                    break; // 아래 배우 쪽 검사로 넘어간다
                 case MoneyBagLocation.InSafe:
                     return MoneyBagPickupResult.Deny(MoneyBagPickupDenyReason.StillInSafe);
                 case MoneyBagLocation.Extracted:
@@ -71,6 +78,10 @@ namespace GetOut.Interaction
                     // "다른 캐릭터가 들고 있는 돈보따리를 직접 빼앗을 수 없다" —
                     // 이미 들고 있는 본인의 중복 요청도 같은 사유로 막는다.
                     return MoneyBagPickupResult.Deny(MoneyBagPickupDenyReason.AlreadyCarried);
+                default:
+                    // 상태를 늘렸는데 획득 판정을 갱신하지 않으면 조용히 "주울 수 있음"이
+                    // 되는 것이 가장 나쁜 결과다. 빠뜨리면 시끄럽게 실패시킨다.
+                    throw new InvalidOperationException("획득 판정이 모르는 돈보따리 상태다 — 상태를 늘렸으면 이 판정도 갱신해야 한다.");
             }
 
             // 수면·테이저 행동 불가·기절은 모두 "상호작용을 막는다"가 원문이다.
@@ -98,7 +109,6 @@ namespace GetOut.Interaction
 
             _location = MoneyBagLocation.Carried;
             _carrierId = actor.ActorId;
-            ClearRepickupBlock();
             return MoneyBagPickupResult.Allow();
         }
 
@@ -138,7 +148,6 @@ namespace GetOut.Interaction
                 return false;
             }
             PutOnGround();
-            ClearRepickupBlock();
             return true;
         }
 
@@ -156,7 +165,6 @@ namespace GetOut.Interaction
             }
             _location = MoneyBagLocation.Extracted;
             _carrierId = 0;
-            ClearRepickupBlock();
             return true;
         }
 
@@ -183,12 +191,6 @@ namespace GetOut.Interaction
         {
             _location = MoneyBagLocation.OnGround;
             _carrierId = 0;
-        }
-
-        private void ClearRepickupBlock()
-        {
-            _voluntaryDropperId = 0;
-            _repickupBlockedUntil = 0f;
         }
     }
 }

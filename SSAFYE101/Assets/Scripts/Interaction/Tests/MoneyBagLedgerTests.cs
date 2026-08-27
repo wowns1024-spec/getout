@@ -167,6 +167,45 @@ namespace GetOut.Interaction.Tests
             Assert.AreEqual(ThiefB, _bag.CarrierId);
         }
 
+        // 금지는 내려놓은 그 사람 것이다 — 동료가 한 번 집었다 놓아도 풀리지 않는다.
+        // 풀린다면 A가 내려놓고 B가 줍고 놓기만 해도 0.5초를 통째로 건너뛴다.
+        [Test]
+        public void RepickupBlock_SurvivesAnotherActorPickingUpAndDropping()
+        {
+            _bag.ReleaseFromSafe();
+            _bag.TryPickUp(Thief(ThiefA, atSeconds: 100f));
+            Assert.IsTrue(_bag.TryDropVoluntarily(Thief(ThiefA, atSeconds: 100f), true).Allowed);
+
+            // 동료가 주웠다가 테이저에 맞아 떨어뜨린다
+            Assert.IsTrue(_bag.TryPickUp(Thief(ThiefB, atSeconds: 100.05f)).Allowed);
+            Assert.IsTrue(_bag.ForceDrop(ThiefB, MoneyBagDropCause.Tasered));
+
+            // A의 금지는 그대로 살아 있다
+            Assert.AreEqual(
+                MoneyBagPickupDenyReason.RepickupBlocked,
+                _bag.TryPickUp(Thief(ThiefA, atSeconds: 100.15f)).Reason);
+            // 시한이 지나면 자연히 풀린다
+            Assert.IsTrue(_bag.TryPickUp(Thief(ThiefA, atSeconds: 100.5f)).Allowed);
+        }
+
+        // 동료가 자발적으로 내려놓아도 A의 금지가 살아 있다 (금지는 사람별로 갈린다)
+        [Test]
+        public void RepickupBlock_IsPerActor()
+        {
+            _bag.ReleaseFromSafe();
+            _bag.TryPickUp(Thief(ThiefA, atSeconds: 100f));
+            _bag.TryDropVoluntarily(Thief(ThiefA, atSeconds: 100f), true);
+
+            Assert.IsTrue(_bag.TryPickUp(Thief(ThiefB, atSeconds: 100.05f)).Allowed);
+            Assert.IsTrue(_bag.TryDropVoluntarily(Thief(ThiefB, atSeconds: 100.1f), true).Allowed);
+
+            // 이제 금지는 B에게 걸리고, A는 자기 시한이 남아 있으면 여전히 막힌다
+            Assert.AreEqual(
+                MoneyBagPickupDenyReason.RepickupBlocked,
+                _bag.TryPickUp(Thief(ThiefB, atSeconds: 100.3f)).Reason);
+            Assert.IsTrue(_bag.TryPickUp(Thief(ThiefA, atSeconds: 100.6f)).Allowed);
+        }
+
         // 강제 드롭에는 재획득 금지가 걸리지 않는다 — 원문이 그 금지를 자발에만 건다
         [Test]
         public void ForceDrop_NoRepickupBlock()
