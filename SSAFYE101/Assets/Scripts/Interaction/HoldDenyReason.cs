@@ -14,5 +14,8 @@ namespace GetOut.Interaction
         NoDepartureAuthority, // 출발 권한이 없는 좌석 (자동차는 조수석 탑승자만 출발시킨다)
         EscapeNotOpen,     // 탈출 개방 전 (본게임 5분 이전에는 어떤 방법으로도 탈출 불가)
         EscapeClosed,      // 탈출 마감 후 (6분 경찰 도착 — 동시각 완료까지만 성공)
+        MissingEquipment,  // 필요 장비 미보유 (예: 가위 없는 도둑의 구조 시도)
+        ActorRestrained,   // 요청자 본인이 속박됨 (속박된 도둑은 상호작용 불가)
+        TargetNotRestrained, // 대상이 속박 상태가 아님 (이미 구조됐거나 애초에 안 묶임)
     }
 }

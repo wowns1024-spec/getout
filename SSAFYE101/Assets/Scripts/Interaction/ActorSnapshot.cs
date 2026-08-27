@@ -15,6 +15,8 @@ namespace GetOut.Interaction
         // 판정 시점의 본게임 경과 시간(초, 준비 시간 제외). 탈출 시간 창 판정에 쓰이며
         // 거리와 마찬가지로 누가 재는가는 바깥(경기 타이머 어댑터) 책임이다.
         public readonly float MatchElapsedSeconds;
+        // 판정 시점의 장비 보유 비트. 개수·슬롯은 인벤토리 층의 일 — 규칙은 보유 여부만 본다.
+        public readonly EquipmentFlags Equipment;
 
         // 종류를 가리지 않는 "행동 불가인가" 판정. 홀드 취소는 셋을 똑같이 취급한다.
         public bool IsIncapacitated => Incapacitation != IncapacitationKind.None;
@@ -25,7 +27,8 @@ namespace GetOut.Interaction
             float distanceToTarget,
             bool hasLineOfSight,
             IncapacitationKind incapacitation,
-            float matchElapsedSeconds)
+            float matchElapsedSeconds,
+            EquipmentFlags equipment = EquipmentFlags.None)
         {
             ActorId = actorId;
             Role = role;
@@ -33,6 +36,7 @@ namespace GetOut.Interaction
             HasLineOfSight = hasLineOfSight;
             Incapacitation = incapacitation;
             MatchElapsedSeconds = matchElapsedSeconds;
+            Equipment = equipment;
         }
     }
 }
