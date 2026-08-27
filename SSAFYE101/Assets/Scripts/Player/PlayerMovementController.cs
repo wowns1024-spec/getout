@@ -1,35 +1,101 @@
-using UnityEngine;
+using Fusion;
 using GetOut.Core;
+using GetOut.Network;
+using UnityEditorInternal;
+using UnityEngine;
 
 namespace GetOut.Player
 {
     [RequireComponent(typeof(CharacterController))]
-    public class PlayerMovementController : MonoBehaviour
+    public class PlayerMovementController : NetworkBehaviour
     {
         [SerializeField] private PlayerMovementSettings settings;
-        [SerializeField] private PlayerInputAdapter inputAdapter;
-        [SerializeField] private MoveState state;
+        // inputAdapter 필드 삭제 — 입력은 GetInput 으로 받는다
+        // [SerializeField] MoveState state 삭제 — 아래 [Networked] 로 분해
+
+        // TODO 1: [Networked] 프로퍼티 두 개
+        //         Stamina, VerticalVelocity
+        //         isGrounded 는 매 틱 재조회하므로 제외
+        [Networked] private float Stamina { get; set; }
+        [Networked] private float VerticalVelocity { get; set; }
+        [Networked] private NetworkButtons PreviousButtons { get; set; }
         private CharacterController controller;
-        
 
         private void Awake()
         {
+            // controller 캐싱은 여기 남겨도 된다.
+            // 네트워크와 무관한 로컬 컴포넌트 참조이기 때문.
             controller = GetComponent<CharacterController>();
-            state.stamina = settings.MaxStamina;
         }
 
-        private void FixedUpdate()
+        public override void Spawned()
         {
-            MoveIntent intent = inputAdapter.ReadIntent();// 1. 어댑터에서 intent 읽기
-            state.isGrounded = controller.isGrounded;// 2. state.isGrounded를 controller.isGrounded로 갱신
-            state = PlayerMovementCalculator.Calculate(state,intent,settings,Time.fixedDeltaTime,out Vector3 displacement);// 3. 계산기 호출 → 새 state와 displacement
-            controller.Move(transform.TransformDirection(displacement)); ;// 4. controller.Move(displacement)
+            // TODO 2: 스태미나 초기화
+            //         호스트만 해야 할까, 모두 해야 할까?
+            //         힌트 — [Networked] 값은 호스트가 정하고 내려간다
+            if (HasStateAuthority)
+                Stamina = settings.MaxStamina;
         }
+
+        public override void FixedUpdateNetwork()
+        {
+            // TODO 3: 입력 수신
+            //         if (GetInput(out PlayerInputData data)) { ... }
+            //         실패하면 입력 없이 진행 — 아래 참고
+            MoveIntent intent = default; // 먼저 선언, 입력 없으면 전부 0/false
+
+            if(GetInput(out PlayerInputData data))
+            {
+                NetworkButtons pressed = data.Buttons.GetPressed(PreviousButtons);
+
+                // TODO 4: MoveIntent 조립 (입력이 있을 때만)
+                //         data.MoveDirection.x  → moveX
+                //         data.MoveDirection.y  → moveZ   (2D y = 3D z)
+                //         data.Buttons.IsSet((int)PlayerInputButton.Sprint) → sprintHeld
+                //         점프는 아래 TODO 5 참고
+                intent.moveX = data.MoveDirection.x;
+                intent.moveZ = data.MoveDirection.y;
+                // TODO 5: 점프 판정
+                //         data.Buttons.GetPressed(previousButtons) 로
+                //         "이번에 새로 눌린 것" 만 골라낸다
+                //         previousButtons 를 어디에 보관할지 생각해볼 것
+                intent.sprintHeld = data.Buttons.IsSet((int)PlayerInputButton.Sprint);
+                intent.jumpPressed = pressed.IsSet((int)PlayerInputButton.Jump);
+                // 다음 틱 비교용으로 저장
+                PreviousButtons = data.Buttons;
+
+            }
+
+            // TODO 6: MoveState 조립
+            //         new MoveState(...) — 필드 순서 확인 필요
+            //         isGrounded 는 controller.isGrounded 를 그대로
+            MoveState state = default;
+
+            state.stamina = Stamina;
+            state.verticalVelocity = VerticalVelocity;
+            state.isGrounded = controller.isGrounded;
+            // TODO 7: Calculator 호출
+            //         Time.fixedDeltaTime → Runner.DeltaTime
+            state = PlayerMovementCalculator.Calculate(state, intent, settings, Runner.DeltaTime, out Vector3 displacement);
+            // TODO 8: 결과를 [Networked] 에 되돌려 담기
+            //         Stamina, VerticalVelocity
+            Stamina = state.stamina;
+            VerticalVelocity = state.verticalVelocity;
+            // TODO 9:
+            controller.Move(transform.TransformDirection(displacement));
+        }
+
         private void OnGUI()
         {
-            GUI.Label(new Rect(10, 10, 300, 20), $"스태미나: {state.stamina:F1}");
-            GUI.Label(new Rect(10, 30, 300, 20), $"접지: {state.isGrounded}");
-            GUI.Label(new Rect(10, 50, 300, 20), $"수직속도: {state.verticalVelocity:F2}");
+            // TODO 10: 내 아바타일 때만 표시
+            //          Object.HasInputAuthority 체크
+            //          Object 가 null 일 수 있으니 주의 (스폰 전)
+            if (Object == null || !Object.HasInputAuthority)
+                return;
+
+            GUI.Label(new Rect(10, 10, 300, 20), $"스태미나: {Stamina:F1}");
+            GUI.Label(new Rect(10, 30, 300, 20), $"접지: {controller.isGrounded}");
+            GUI.Label(new Rect(10, 50, 300, 20), $"수직속도: {VerticalVelocity:F2}");
         }
     }
 }
