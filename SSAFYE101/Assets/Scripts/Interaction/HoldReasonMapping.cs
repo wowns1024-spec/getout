@@ -40,6 +40,7 @@ namespace GetOut.Interaction
                 case HoldDenyReason.TargetNotRestrained:
                 case HoldDenyReason.TargetNotKnockedOut:
                 case HoldDenyReason.TargetAlreadyRestrained:
+                case HoldDenyReason.TargetKnockoutTooShort:
                 default:
                     // 대상 쪽 사정으로 무의미해진 홀드 — "대상이 더 이상 유효하지 않음"
                     return HoldCancelReason.TargetInvalid;

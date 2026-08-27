@@ -5,7 +5,7 @@ namespace GetOut.Interaction
     // GAME_RULES 케이블타이 절의 속박 적용 홀드 규칙 — RestraintLedger의 쓰기 쪽.
     //
     // 가위 구조와 짝을 이루는 두 번째 "대상이 플레이어인" 기믹이다. 규칙 인스턴스가
-    // 적용 대상(기절한 도둑) 한 명을 가리키고, 기절 여부는 IKnockoutSource로 주입받는다.
+    // 적용 대상(기절한 도둑) 한 명을 가리키고, 기절 상태는 IKnockoutSource로 주입받는다.
     // 완료가 확정되면 장부에 속박을 기록하고, 반환값 true가 곧 "보유 수량 1개 소모"
     // 통보다 — "케이블타이 적용을 완료하면 보유 수량 1개를 소모한다. ... 취소되거나
     // 거리·상태·소유권 등 Host 검증에 실패하면 아이템을 소모하지 않는다."
@@ -25,10 +25,15 @@ namespace GetOut.Interaction
         // 만들어야 한다 (가위 구조와 동일 제약 — 예약 authority는 기믹별 분리).
         public int TargetActorId => _targetActorId;
 
+        // targetRole: "케이블타이는 ... 기절 중인 도둑에게만 적용할 수 있다" — 대상 역할은
+        // 경기 중 불변이라 매 틱이 아니라 생성 시점에 검증한다. 집주인 대상 인스턴스를
+        // 만들려는 시도는 어댑터 배선 실수이므로 즉시 던진다 (이 규칙이 장부의 유일한
+        // 쓰기 입구라, 잘못 들어가면 속박 체계 전체로 번진다).
         public CableTieRestrainRule(
             RestraintLedger ledger,
             IKnockoutSource knockouts,
             int targetActorId,
+            PlayerRole targetRole,
             CableTieSettings settings)
         {
             if (ledger == null)
@@ -38,6 +43,10 @@ namespace GetOut.Interaction
             if (knockouts == null)
             {
                 throw new ArgumentNullException(nameof(knockouts));
+            }
+            if (targetRole != PlayerRole.Thief)
+            {
+                throw new ArgumentException("케이블타이는 도둑에게만 적용할 수 있다 — 대상 역할 배선 오류.", nameof(targetRole));
             }
             SettingsGuard.ThrowIfDefault(in settings, nameof(settings));
             _ledger = ledger;
@@ -53,13 +62,21 @@ namespace GetOut.Interaction
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.NoLineOfSight);
             }
+            // "대상의 체력 소진 기절 시간이 3초 미만 남았다면 케이블타이 적용을 시작할 수 없다"
+            // — 시작해도 완주가 불가능한 홀드를 아예 열지 않는다. 정확히 3초 남음은 허용
+            // (미만만 금지). 기절 자체가 아니면 아래 CanContinue가 거부한다.
+            if (_knockouts.TryGetKnockoutRemaining(_targetActorId, out float remainingSeconds)
+                && remainingSeconds < _settings.HoldSeconds)
+            {
+                return HoldRuleVerdict.Deny(HoldDenyReason.TargetKnockoutTooShort);
+            }
             // 나머지 시작 조건 = 지속 조건 전부 — 완료 재검증도 같은 판정을 지난다.
             return CanContinue(actor);
         }
 
         public HoldRuleVerdict CanContinue(in ActorSnapshot actor)
         {
-            // 케이블타이는 집주인 전용 장비다 — 적용도 집주인만.
+            // "케이블타이는 집주인만 사용할 수 있으며" — 적용도 집주인만.
             if (actor.Role != PlayerRole.Homeowner)
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.WrongRole);
@@ -71,12 +88,14 @@ namespace GetOut.Interaction
                 return HoldRuleVerdict.Deny(HoldDenyReason.TargetAlreadyRestrained);
             }
             // "대상의 체력 소진 기절이 끝나 적용 대상이 아니게 되면 상호작용을 취소한다" —
-            // 매 틱 이 재검증을 지나므로 "기절 종료 시각 이내 완료"가 별도 시계 없이 성립한다.
-            if (!_knockouts.IsKnockedOut(_targetActorId))
+            // 매 틱 이 재검증을 지난다. 완료 경계("완료 시각이 기절 종료 시각과 같거나
+            // 빠르면 성공")의 시각 기록은 Host(공급자) 몫이고 규칙은 결과만 본다.
+            if (!_knockouts.TryGetKnockoutRemaining(_targetActorId, out _))
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.TargetNotKnockedOut);
             }
-            // 케이블타이 미보유면 적용할 것이 없다 (보유 수량은 인벤토리 층 몫).
+            // 케이블타이 미보유면 적용할 것이 없다. 보유 "수량"은 인벤토리 층 몫 — 같은 틱에
+            // 두 대상을 동시 완주하는 이중 소모는 어댑터가 막는다 (한 배우당 홀드 하나).
             if ((actor.Equipment & EquipmentFlags.CableTie) == 0)
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.MissingEquipment);

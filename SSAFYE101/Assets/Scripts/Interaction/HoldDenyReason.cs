@@ -19,5 +19,6 @@ namespace GetOut.Interaction
         TargetNotRestrained, // 대상이 속박 상태가 아님 (이미 구조됐거나 애초에 안 묶임)
         TargetNotKnockedOut, // 대상이 기절 상태가 아님 (케이블타이는 기절 중에만 적용, 기절 종료 시 취소)
         TargetAlreadyRestrained, // 대상이 이미 속박됨 (재적용 무의미 — 소모 방지)
+        TargetKnockoutTooShort,  // 대상 기절 잔여가 적용 시간 미만 (시작 불가 — 완주 불가능한 홀드)
     }
 }

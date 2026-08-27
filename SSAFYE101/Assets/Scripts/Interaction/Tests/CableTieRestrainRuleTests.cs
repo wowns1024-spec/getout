@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using NUnit.Framework;
 
 namespace GetOut.Interaction.Tests
@@ -10,26 +9,22 @@ namespace GetOut.Interaction.Tests
         private const float MaxDist = 3f;
         private const int DownedThief = 4; // 기절한 적용 대상
 
-        // 기절 상태 스텁 — 실측은 Player 어댑터 몫
-        private sealed class KnockoutStub : IKnockoutSource
-        {
-            public readonly HashSet<int> KnockedOut = new HashSet<int>();
-            public bool IsKnockedOut(int actorId) => KnockedOut.Contains(actorId);
-        }
-
         private RestraintLedger _ledger;
-        private KnockoutStub _knockouts;
+        private KnockoutSourceStub _knockouts;
         private CableTieRestrainRule _rule;
 
         [SetUp]
         public void SetUp()
         {
             _ledger = new RestraintLedger();
-            _knockouts = new KnockoutStub();
-            _knockouts.KnockedOut.Add(DownedThief);
-            _rule = new CableTieRestrainRule(
-                _ledger, _knockouts, DownedThief, new CableTieSettings(Hold, MaxDist));
+            _knockouts = new KnockoutSourceStub();
+            _knockouts.SetKnockedOut(DownedThief, remainingSeconds: 15f);
+            _rule = NewRule();
         }
+
+        private CableTieRestrainRule NewRule(PlayerRole targetRole = PlayerRole.Thief) =>
+            new CableTieRestrainRule(
+                _ledger, _knockouts, DownedThief, targetRole, new CableTieSettings(Hold, MaxDist));
 
         private static ActorSnapshot Homeowner(
             float distance = 1f,
@@ -42,7 +37,8 @@ namespace GetOut.Interaction.Tests
         public void Constructor_DefaultSettings_Throws()
         {
             Assert.Throws<System.ArgumentException>(
-                () => new CableTieRestrainRule(_ledger, _knockouts, DownedThief, default));
+                () => new CableTieRestrainRule(
+                    _ledger, _knockouts, DownedThief, PlayerRole.Thief, default));
         }
 
         [Test]
@@ -50,9 +46,16 @@ namespace GetOut.Interaction.Tests
         {
             var settings = new CableTieSettings(Hold, MaxDist);
             Assert.Throws<System.ArgumentNullException>(
-                () => new CableTieRestrainRule(null, _knockouts, DownedThief, settings));
+                () => new CableTieRestrainRule(null, _knockouts, DownedThief, PlayerRole.Thief, settings));
             Assert.Throws<System.ArgumentNullException>(
-                () => new CableTieRestrainRule(_ledger, null, DownedThief, settings));
+                () => new CableTieRestrainRule(_ledger, null, DownedThief, PlayerRole.Thief, settings));
+        }
+
+        // "케이블타이는 ... 도둑에게만 적용할 수 있다" — 집주인 대상 인스턴스는 배선 오류라 즉시 던진다
+        [Test]
+        public void Constructor_HomeownerTarget_Throws()
+        {
+            Assert.Throws<System.ArgumentException>(() => NewRule(targetRole: PlayerRole.Homeowner));
         }
 
         [Test]
@@ -88,6 +91,28 @@ namespace GetOut.Interaction.Tests
                 _rule.CanBegin(Homeowner(lineOfSight: false)).Reason);
         }
 
+        // "대상의 체력 소진 기절 시간이 3초 미만 남았다면 케이블타이 적용을 시작할 수 없다"
+        // — 경계: 정확히 3초 남음은 허용(미만만 금지)
+        [Test]
+        public void CanBegin_KnockoutRemainingBelowHold_DeniesTooShort()
+        {
+            _knockouts.SetKnockedOut(DownedThief, remainingSeconds: Hold - 0.1f);
+            Assert.AreEqual(HoldDenyReason.TargetKnockoutTooShort, _rule.CanBegin(Homeowner()).Reason);
+
+            _knockouts.SetKnockedOut(DownedThief, remainingSeconds: Hold);
+            Assert.IsTrue(_rule.CanBegin(Homeowner()).Allowed);
+        }
+
+        // 잔여 시간은 시작 조건일 뿐 — 진행 중에는 기절 여부만 본다
+        // ("기절이 끝나 적용 대상이 아니게 되면 취소" — 잔여가 줄어드는 것 자체는 취소 사유가 아님)
+        [Test]
+        public void CanContinue_RemainingBelowHold_StillAllows()
+        {
+            _knockouts.SetKnockedOut(DownedThief, remainingSeconds: 1f);
+
+            Assert.IsTrue(_rule.CanContinue(Homeowner()).Allowed);
+        }
+
         // "케이블타이에 묶인 도둑은 게임 종료까지 속박이 유지된다" — 재적용 거부(소모 방지)
         [Test]
         public void CanBegin_TargetAlreadyRestrained_Denies()
@@ -101,7 +126,7 @@ namespace GetOut.Interaction.Tests
         [Test]
         public void CanBegin_TargetNotKnockedOut_Denies()
         {
-            _knockouts.KnockedOut.Remove(DownedThief);
+            _knockouts.EndKnockout(DownedThief);
 
             Assert.AreEqual(HoldDenyReason.TargetNotKnockedOut, _rule.CanBegin(Homeowner()).Reason);
         }
@@ -129,7 +154,7 @@ namespace GetOut.Interaction.Tests
         {
             Assert.IsTrue(_rule.CanContinue(Homeowner()).Allowed);
 
-            _knockouts.KnockedOut.Remove(DownedThief); // 홀드 도중 기절 종료
+            _knockouts.EndKnockout(DownedThief); // 홀드 도중 기절 종료
 
             Assert.AreEqual(HoldDenyReason.TargetNotKnockedOut, _rule.CanContinue(Homeowner()).Reason);
         }
@@ -147,7 +172,7 @@ namespace GetOut.Interaction.Tests
         [Test]
         public void TryCompleteRestrain_KnockoutEndedAtCompletion_FailsWithoutRestraining()
         {
-            _knockouts.KnockedOut.Remove(DownedThief);
+            _knockouts.EndKnockout(DownedThief);
 
             Assert.IsFalse(_rule.TryCompleteRestrain(Homeowner()));
             Assert.IsFalse(_ledger.IsRestrained(DownedThief));

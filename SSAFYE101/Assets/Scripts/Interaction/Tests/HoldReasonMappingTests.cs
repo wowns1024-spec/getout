@@ -56,7 +56,8 @@ namespace GetOut.Interaction.Tests
         [Test]
         public void TargetSideReasons_MapToTargetInvalid(
             [Values(HoldDenyReason.TargetAlreadyUsed, HoldDenyReason.TargetNotRestrained,
-                    HoldDenyReason.TargetNotKnockedOut, HoldDenyReason.TargetAlreadyRestrained)]
+                    HoldDenyReason.TargetNotKnockedOut, HoldDenyReason.TargetAlreadyRestrained,
+                    HoldDenyReason.TargetKnockoutTooShort)]
             HoldDenyReason reason)
         {
             Assert.AreEqual(HoldCancelReason.TargetInvalid, Map(reason));
