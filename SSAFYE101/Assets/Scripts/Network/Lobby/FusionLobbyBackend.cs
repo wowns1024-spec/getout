@@ -406,7 +406,7 @@ namespace GetOut.Network
 
             var id = ToPlayerId(player);
 
-            _coordinator?.NotifyPlayerJoined(id, $"Player {id.Value}");
+            _coordinator?.NotifyPlayerJoined(id, BuildPlaceholderName(id));
         }
 
         /// <summary>
@@ -445,5 +445,13 @@ namespace GetOut.Network
         /// 거절을 보낼 대상을 지정할 때 쓴다 (덩어리 4).
         /// </summary>
         internal static PlayerRef ToPlayerRef(PlayerId id) => PlayerRef.FromEncoded(id.Value);
+
+        /// <summary>
+        /// 임시 표시 이름.
+        ///
+        /// 이름을 실어 나르는 통로가 아직 없다. 접속 토큰이나 플레이어 데이터로 받아야 하며
+        /// 후속 작업으로 남긴다. <see cref="NetworkServices"/> 도 같은 자리에서 이것을 쓴다.
+        /// </summary>
+        internal static string BuildPlaceholderName(PlayerId id) => $"Player {id.Value}";
     }
 }

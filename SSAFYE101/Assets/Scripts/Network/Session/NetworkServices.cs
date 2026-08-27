@@ -1,11 +1,13 @@
+using System.Collections.Generic;
 using Fusion;
 using UnityEngine;
 
 namespace GetOut.Network
 {
     /// <summary>
-    /// 세션 서비스를 조립하고 씬을 넘어 살려두는 얇은 래퍼.
-    /// 실제 로직은 <see cref="SessionCoordinator"/> 에 있고 여기서는 Unity 수명주기만 담당한다.
+    /// 세션과 로비 서비스를 조립하고 씬을 넘어 살려두는 얇은 래퍼.
+    /// 실제 로직은 <see cref="SessionCoordinator"/> 와 <see cref="LobbyCoordinator"/> 에 있고
+    /// 여기서는 Unity 수명주기와 배선만 담당한다.
     ///
     /// <see cref="NetworkRunner"/> 를 이 오브젝트에 두지 않는다.
     /// Fusion 은 러너를 종료할 때 기본적으로 그 GameObject 를 파괴하므로,
@@ -17,12 +19,34 @@ namespace GetOut.Network
     [DisallowMultipleComponent]
     public sealed class NetworkServices : MonoBehaviour
     {
+        [SerializeField]
+        [Tooltip("로비 상태를 실어 나르는 네트워크 오브젝트. Host 가 로비에 들어갈 때 스폰한다.")]
+        private NetworkObject lobbyBackendPrefab;
+
         private static NetworkServices _instance;
 
-        private SessionCoordinator _coordinator;
+        private FusionSessionBackend _sessionBackend;
+        private SessionCoordinator _session;
+        private LobbyCoordinator _lobby;
+
+        private RunnerCallbackRelay _relay;
+
+        /// <summary>스폰된 백엔드를 찾을 때 재사용하는 버퍼. 매 프레임 새 리스트를 만들지 않기 위한 것이다.</summary>
+        private readonly List<FusionLobbyBackend> _foundBackends = new List<FusionLobbyBackend>(1);
+
+        /// <summary>로비에 들어왔지만 아직 백엔드를 찾지 못한 상태.</summary>
+        private bool _awaitingLobbyBackend;
 
         /// <summary>UI 가 참조하는 세션 서비스. 초기화 전에는 null 이다.</summary>
-        public ISessionService Session => _coordinator;
+        public ISessionService Session => _session;
+
+        /// <summary>
+        /// UI 가 참조하는 로비 서비스. <b>로비에 들어가기 전에는 null 이다.</b>
+        ///
+        /// 세션과 달리 로비는 방이 열려야 존재한다. UI 는 <c>ISessionService.LobbyEntered</c>
+        /// 를 받은 뒤에 이 값을 읽어야 한다.
+        /// </summary>
+        public ILobbyService Lobby => _lobby;
 
         private void Awake()
         {
@@ -45,10 +69,22 @@ namespace GetOut.Network
             _instance = this;
             DontDestroyOnLoad(gameObject);
 
-            _coordinator = new SessionCoordinator(
-                new FusionSessionBackend(CreateRunner),
+            _sessionBackend = new FusionSessionBackend(CreateRunner);
+
+            _session = new SessionCoordinator(
+                _sessionBackend,
                 RoomCodeGenerator.Generate,
                 () => Time.unscaledTimeAsDouble);
+
+            _session.LobbyEntered += HandleLobbyEntered;
+
+            _relay = new RunnerCallbackRelay
+            {
+                PlayerJoined = HandlePlayerJoined,
+                PlayerLeft = HandlePlayerLeft,
+                HostLost = HandleHostLost,
+                Disconnected = HandleDisconnected
+            };
         }
 
         /// <summary>
@@ -72,12 +108,150 @@ namespace GetOut.Network
             return runner;
         }
 
+        // ────────────────────────────────────────────────────────────
+        //  로비 배선
+        // ────────────────────────────────────────────────────────────
+
         /// <summary>
-        /// 쿨다운이 끝나는 순간을 코디네이터에 알린다.
-        /// 이 호출이 빠지면 참가 실패 후 UI 버튼이 다시 켜지지 않는다.
+        /// 방을 만들었거나 참가했다. 여기서 로비 계층을 세운다.
+        ///
+        /// Host 만 백엔드를 스폰한다. 클라이언트는 복제로 받으므로 스폰하면 두 개가 된다.
+        /// 스폰이 곧바로 끝나지 않으므로, 실제 배선은 <see cref="TryBindLobbyBackend"/> 가
+        /// 오브젝트를 찾은 프레임에 한다.
+        /// </summary>
+        private void HandleLobbyEntered()
+        {
+            var runner = _sessionBackend.ActiveRunner;
+
+            if (runner == null)
+            {
+                Debug.LogError("로비에 들어왔는데 러너가 없습니다. 로비를 세울 수 없습니다.", this);
+                return;
+            }
+
+            runner.AddCallbacks(_relay);
+
+            if (runner.IsServer)
+            {
+                if (lobbyBackendPrefab == null)
+                {
+                    Debug.LogError(
+                        $"{nameof(lobbyBackendPrefab)} 이 비어 있습니다. " +
+                        "NetworkServices Prefab 의 인스펙터에 LobbyBackend Prefab 을 지정하세요.",
+                        this);
+                    return;
+                }
+
+                runner.Spawn(lobbyBackendPrefab);
+            }
+
+            _awaitingLobbyBackend = true;
+        }
+
+        /// <summary>
+        /// 스폰된 백엔드를 찾아 로비 계층을 세운다. 찾을 때까지 매 프레임 시도한다.
+        ///
+        /// Fusion 에는 "오브젝트가 스폰됐다" 는 러너 콜백이 없다. 백엔드가 스스로
+        /// 이 클래스를 부르게 하면 로비가 세션을 알게 되어 두 계층이 서로를 참조한다.
+        /// 그래서 찾는 쪽을 여기에 두었다.
+        /// </summary>
+        private void TryBindLobbyBackend()
+        {
+            var runner = _sessionBackend.ActiveRunner;
+
+            if (runner == null)
+            {
+                _awaitingLobbyBackend = false;
+                return;
+            }
+
+            runner.GetAllBehaviours(_foundBackends);
+
+            if (_foundBackends.Count == 0) { return; }
+
+            var backend = _foundBackends[0];
+
+            _awaitingLobbyBackend = false;
+
+            _lobby = new LobbyCoordinator(
+                backend,
+                new PreferenceRandomRoleAssignment(count => Random.Range(0, count)),
+                () => Time.unscaledTimeAsDouble,
+
+                // 로비를 벗어났음을 세션에 알리는 통로.
+                // 이것이 없으면 한 번 로비에 들어간 뒤로 방 생성·참가가 영구히 막힌다.
+                _session.NotifyLobbyExited);
+
+            _lobby.LobbyExited += HandleLobbyExited;
+
+            backend.Bind(_lobby);
+
+            // 방 이름은 아직 따로 없다. 방 코드를 그대로 쓴다.
+            // 세션 이름이 곧 방 코드다 (FusionSessionBackend 가 그렇게 시작한다).
+            var roomCode = runner.SessionInfo.Name;
+
+            _lobby.NotifyLobbyOpened(
+                roomCode,
+                roomCode,
+
+                // 이 오브젝트는 Host 가 스폰하므로 State Authority 가 곧 방장이다.
+                // 방장 ID 를 따로 복제할 필요가 없다.
+                FusionLobbyBackend.ToPlayerId(backend.Object.StateAuthority));
+
+            // 백엔드가 스폰되기 전에 들어온 사람들을 채운다.
+            // 러너 콜백은 그들에 대해 이미 지나갔거나, 아직 _lobby 가 null 이라 버려졌다.
+            if (backend.IsHost == false) { return; }
+
+            foreach (var player in runner.ActivePlayers) { HandlePlayerJoined(player); }
+        }
+
+        private void HandlePlayerJoined(PlayerRef player)
+        {
+            if (_lobby == null) { return; }
+
+            var id = FusionLobbyBackend.ToPlayerId(player);
+
+            _lobby.NotifyPlayerJoined(id, FusionLobbyBackend.BuildPlaceholderName(id));
+        }
+
+        private void HandlePlayerLeft(PlayerRef player)
+            => _lobby?.NotifyPlayerLeft(FusionLobbyBackend.ToPlayerId(player));
+
+        private void HandleHostLost() => _lobby?.NotifyHostLeft();
+
+        private void HandleDisconnected() => _lobby?.NotifyDisconnected();
+
+        /// <summary>
+        /// 로비가 끝났다. 참조를 버려 다음 방에서 새로 세울 수 있게 한다.
+        ///
+        /// 들고 있으면 다음 방에서 지난 로비의 코디네이터가 계속 Tick 을 받는다.
+        /// </summary>
+        private void HandleLobbyExited(LobbyExitReason reason)
+        {
+            _sessionBackend.ActiveRunner?.RemoveCallbacks(_relay);
+
+            _lobby.LobbyExited -= HandleLobbyExited;
+            _lobby = null;
+            _awaitingLobbyBackend = false;
+        }
+
+        // ────────────────────────────────────────────────────────────
+        //  Unity 수명주기
+        // ────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// 쿨다운이 끝나는 순간과 카운트다운을 코디네이터에 알린다.
+        /// 이 호출이 빠지면 참가 실패 후 UI 버튼이 다시 켜지지 않고,
+        /// 카운트다운이 5에서 내려가지 않는다.
         /// 값 자체는 시각으로 계산되지만, 변경 알림은 누군가 확인해줘야 나간다.
         /// </summary>
-        private void Update() => _coordinator?.Tick();
+        private void Update()
+        {
+            _session?.Tick();
+            _lobby?.Tick();
+
+            if (_awaitingLobbyBackend) { TryBindLobbyBackend(); }
+        }
 
         private void OnDestroy()
         {

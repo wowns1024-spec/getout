@@ -44,3 +44,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: edab0f533ccface4196e47c6ee2275d9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: GetOut.Network::GetOut.Network.NetworkServices
+  lobbyBackendPrefab: {fileID: 5137060404618648283, guid: 5e63f1b87af844e42b31d3176434af97, type: 3}
