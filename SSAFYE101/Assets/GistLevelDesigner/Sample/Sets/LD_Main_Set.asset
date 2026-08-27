@@ -70,6 +70,19 @@ MonoBehaviour:
     wall_X: {fileID: 4727069375846706509, guid: 6b81d4e8c39f18048ba9e24a9ef6ca0f, type: 3}
     wall_cap1: {fileID: 5305870213282095143, guid: 2ada96210410e874094c634e2706b6b2, type: 3}
     wall_cap2: {fileID: 433366338922597112, guid: 3f110bcdd73679149a9b54a16eca4626, type: 3}
+  wallShapeEntries:
+  - name: House Wall - Straight
+    prefab: {fileID: 5551608826414375917, guid: a81d36822f770894aad2a37cf3518078, type: 3}
+  - name: House Wall - Curved Small
+    prefab: {fileID: 5581166170982677800, guid: 057a354200c81654ea81e024c1f100ec, type: 3}
+  - name: House Wall - Curved Large
+    prefab: {fileID: 8830119811397866895, guid: 51af894919c2d0948a0b42a673e25960, type: 3}
+  - name: House Wall - Inner Joint
+    prefab: {fileID: 4112287028607901463, guid: 29f1671f093395d4ca5d4de176c6d2e7, type: 3}
+  - name: House Wall - Door
+    prefab: {fileID: 919132149155446097, guid: 5d6e5e067bdaab246a2e9d5baa85347d, type: 3}
+  - name: House Wall - Doorway
+    prefab: {fileID: 919132149155446097, guid: 3d98f835aa659d14d9bb6e19220d9b48, type: 3}
   floors:
   - floorPrefab: {fileID: 2554577193342071552, guid: c5a6408687f4a6642b89fd6ea8b7b302, type: 3}
     size: 2
@@ -81,3 +94,5 @@ MonoBehaviour:
     size: 4
   - floorPrefab: {fileID: 9159797430874094334, guid: ab12193d5b4bcea4680a3fbf86fe41ec, type: 3}
     size: 4
+  - floorPrefab: {fileID: 919132149155446097, guid: 11d357f1954daf54db61045f759faee4, type: 3}
+    size: 1
