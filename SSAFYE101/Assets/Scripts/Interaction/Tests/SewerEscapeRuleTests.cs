@@ -7,15 +7,61 @@ namespace GetOut.Interaction.Tests
         private const float Hold = 2f;
         private const float MaxDist = 3f;
 
+        private const float WindowOpens = 300f;
+        private const float WindowCloses = 360f;
+        private const float InWindow = 330f; // 창 안의 기본 판정 시각
+
         private static SewerEscapeRule NewRule() =>
-            new SewerEscapeRule(new SewerEscapeSettings(holdSeconds: Hold, maxInteractDistance: MaxDist));
+            new SewerEscapeRule(
+                new SewerEscapeSettings(holdSeconds: Hold, maxInteractDistance: MaxDist),
+                new EscapeTimeWindow(WindowOpens, WindowCloses));
 
         private static ActorSnapshot Thief(
-            float distance = 1f, bool lineOfSight = true, bool incapacitated = false) =>
-            new ActorSnapshot(actorId: 1, PlayerRole.Thief, distance, lineOfSight, incapacitated);
+            float distance = 1f,
+            bool lineOfSight = true,
+            IncapacitationKind incapacitation = IncapacitationKind.None,
+            float matchTime = InWindow) =>
+            new ActorSnapshot(actorId: 1, PlayerRole.Thief, distance, lineOfSight, incapacitation, matchTime);
 
         private static ActorSnapshot Homeowner(float distance = 1f) =>
-            new ActorSnapshot(actorId: 9, PlayerRole.Homeowner, distance, hasLineOfSight: true, isIncapacitated: false);
+            new ActorSnapshot(actorId: 9, PlayerRole.Homeowner, distance, hasLineOfSight: true, IncapacitationKind.None, InWindow);
+
+        // struct는 default 생성으로 Settings 생성자 검증을 우회할 수 있다 — 규칙 입구에서 잡는다
+        [Test]
+        public void Constructor_DefaultSettings_Throws()
+        {
+            Assert.Throws<System.ArgumentException>(
+                () => new SewerEscapeRule(default, new EscapeTimeWindow(WindowOpens, WindowCloses)));
+        }
+
+        // 창도 default 생성으로 검증을 우회할 수 있다 — 규칙 입구에서 잡는다
+        [Test]
+        public void Constructor_DefaultWindow_Throws()
+        {
+            Assert.Throws<System.ArgumentException>(
+                () => new SewerEscapeRule(
+                    new SewerEscapeSettings(holdSeconds: Hold, maxInteractDistance: MaxDist), default));
+        }
+
+        // "5분 전에는 어떤 방법으로도 탈출할 수 없다" — 개방 직전 거부, 정각 허용
+        [Test]
+        public void CanBegin_BeforeWindowOpens_IsDeniedWithEscapeNotOpen()
+        {
+            Assert.AreEqual(
+                HoldDenyReason.EscapeNotOpen,
+                NewRule().CanBegin(Thief(matchTime: WindowOpens - 1f)).Reason);
+            Assert.IsTrue(NewRule().CanBegin(Thief(matchTime: WindowOpens)).Allowed);
+        }
+
+        // "완료 시각이 6분과 같거나 빠를 때만 성공" — 마감 정각 허용, 이후 거부
+        [Test]
+        public void CanContinue_AfterWindowCloses_IsDeniedWithEscapeClosed()
+        {
+            Assert.IsTrue(NewRule().CanContinue(Thief(matchTime: WindowCloses)).Allowed);
+            Assert.AreEqual(
+                HoldDenyReason.EscapeClosed,
+                NewRule().CanContinue(Thief(matchTime: WindowCloses + 0.01f)).Reason);
+        }
 
         [Test]
         public void CanBegin_ThiefInRangeWithSight_IsAllowed()
@@ -63,7 +109,7 @@ namespace GetOut.Interaction.Tests
         [Test]
         public void CanBegin_IncapacitatedThief_IsDenied()
         {
-            var verdict = NewRule().CanBegin(Thief(incapacitated: true));
+            var verdict = NewRule().CanBegin(Thief(incapacitation: IncapacitationKind.KnockedOut));
 
             Assert.That(verdict.Reason, Is.EqualTo(HoldDenyReason.ActorIncapacitated));
         }
@@ -96,7 +142,7 @@ namespace GetOut.Interaction.Tests
         [Test]
         public void CanContinue_BecameIncapacitated_IsDenied()
         {
-            var verdict = NewRule().CanContinue(Thief(incapacitated: true));
+            var verdict = NewRule().CanContinue(Thief(incapacitation: IncapacitationKind.KnockedOut));
 
             Assert.That(verdict.Reason, Is.EqualTo(HoldDenyReason.ActorIncapacitated));
         }

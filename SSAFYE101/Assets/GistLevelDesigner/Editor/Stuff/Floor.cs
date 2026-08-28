@@ -51,7 +51,7 @@ namespace GistLevelDesigner {
                 for (int i = 0; i < gameObject.transform.childCount; i++) {
                     var floorChild = gameObject.transform.GetChild(i).gameObject;
                     var floorChildInRoot = PrefabUtility.GetCorrespondingObjectFromSourceAtPath(floorChild, rootPrefabPath);
-                    if (AssetDatabase.TryGetGUIDAndLocalFileIdentifier(floorChildInRoot, out string _, out long fileID)) {
+                    if (floorChildInRoot != null && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(floorChildInRoot, out string _, out long fileID)) {
                         floorChildsDict.Add(fileID, floorChild);
                     }
                 }
@@ -86,8 +86,14 @@ namespace GistLevelDesigner {
             for (int r = 0; r < rowsNum; r++) {
                 int rowOffset = r * colsNum;
                 for (int c = 0; c < colsNum; c++) {
-                    var tileInRoot = PrefabUtility.GetCorrespondingObjectFromSourceAtPath(tiles[r,c], rootPrefabPath);
-                    AssetDatabase.TryGetGUIDAndLocalFileIdentifier(tileInRoot, out string _, out long tileFileID);
+                    // tiles[r,c] can be a null slot (missing tile), and even when set it may have no
+                    // counterpart in the root prefab source. Both used to reach TryGetGUIDAndLocalFileIdentifier
+                    // unguarded and throw a NullReferenceException on every save.
+                    long tileFileID = -1;
+                    if (tiles[r,c] != null) {
+                        var tileInRoot = PrefabUtility.GetCorrespondingObjectFromSourceAtPath(tiles[r,c], rootPrefabPath);
+                        if (tileInRoot != null) AssetDatabase.TryGetGUIDAndLocalFileIdentifier(tileInRoot, out string _, out tileFileID);
+                    }
                     tilesFileIDs[rowOffset + c] = tileFileID;
                 }
             }

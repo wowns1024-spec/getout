@@ -1,0 +1,164 @@
+namespace GetOut.Network
+{
+    /// <summary>
+    /// 비동기 작업 상태. UI 데이터 연동 요구사항 20행이 요구하는 4단계 구분이다.
+    /// </summary>
+    public enum AsyncOperationState
+    {
+        Idle = 0,
+        Loading,
+        Success,
+        Error
+    }
+
+    /// <summary>플레이어가 선택한 희망 역할. 최종 확정 역할이 아니다.</summary>
+    public enum RolePreference
+    {
+        Homeowner = 0,
+        Thief
+    }
+
+    /// <summary>
+    /// Host가 확정한 최종 역할. 카운트다운 시작 전에는 Unassigned이며,
+    /// UI는 Unassigned를 확정 역할처럼 표시하지 않는다.
+    /// </summary>
+    public enum FinalRole
+    {
+        Unassigned = 0,
+        Homeowner,
+        Thief
+    }
+
+    public enum ReadyState
+    {
+        Waiting = 0,
+        Ready
+    }
+
+    public enum LobbyPhase
+    {
+        Waiting = 0,
+        Countdown,
+        TransitionToGame
+    }
+
+    /// <summary>
+    /// 방 참가 결과.
+    ///
+    /// None이 성공을 뜻한다. bool 성공 플래그와 실패 사유를 함께 두면
+    /// "성공인데 사유가 NetworkError" 같은 불가능한 조합이 표현될 수 있으므로
+    /// 단일 열거형으로 표현한다.
+    ///
+    /// UI는 이 값을 Localization 키로 변환해 표시한다. Network는 문구를 보내지 않는다.
+    /// </summary>
+    public enum JoinRoomFailure
+    {
+        None = 0,
+        InvalidCode,
+        NotFound,
+        RoomFull,
+        MatchInProgress,
+        NetworkError,
+
+        /// <summary>
+        /// 서비스 전체의 동시 접속 수용량 초과. 특정 방의 정원이 찬 RoomFull 과 다르다.
+        /// 기존 값의 숫자를 보존하기 위해 맨 뒤에 둔다 (계약 v1.1).
+        /// </summary>
+        ServiceCapacityReached
+    }
+
+    /// <summary>
+    /// 방 생성 실패 사유 (계약 v1.1).
+    ///
+    /// 참가와 달리 생성은 완료 이벤트가 없어 실패 사유를 담을 자리가 없었다.
+    /// 새 이벤트를 만드는 대신 <c>ISessionService.LastCreateRoomFailure</c> 로 노출한다.
+    /// 공통 실패 이벤트를 두면 참가 경로의 JoinRoomCompleted 와 겹쳐 알림이 두 번 간다.
+    ///
+    /// 참가 경로의 NotFound·RoomFull·MatchInProgress 는 생성에서 발생하지 않으므로 두지 않는다.
+    /// 방 코드 충돌이 재시도 상한까지 이어지는 경로는 NetworkError 로 처리한다.
+    /// </summary>
+    public enum CreateRoomFailure
+    {
+        None = 0,
+
+        /// <summary>서비스 전체의 동시 접속 수용량 초과.</summary>
+        ServiceCapacityReached,
+
+        /// <summary>연결·인증·타임아웃을 포함한 그 밖의 생성 실패.</summary>
+        NetworkError
+    }
+
+    /// <summary>
+    /// 로비를 벗어난 이유.
+    ///
+    /// Photon Fusion의 Host 방식에서 Host는 서버이므로, Host가 이탈하면 방장이
+    /// 교체되지 않고 세션이 종료된다. 이때 남은 인원은 HostLeft를 받는다.
+    /// Host Migration은 GIT_RULES 4장에서 후속 티켓 대상이다.
+    /// </summary>
+    public enum LobbyExitReason
+    {
+        SelfLeft = 0,
+        HostLeft,
+        NetworkError
+    }
+
+    /// <summary>
+    /// 게임 시작 버튼이 비활성인 이유.
+    /// 요구사항 문서 3.3의 startDisabledReason을 문자열 대신 이 열거형으로 대체한다.
+    /// UI가 Localization 키로 변환한다.
+    /// </summary>
+    public enum StartBlockedReason
+    {
+        None = 0,
+        NotEnoughPlayers,
+        PlayersNotReady,
+        NotHost,
+        PhaseNotAllowed
+    }
+
+    /// <summary>
+    /// 카운트다운이 끝까지 가지 못하고 대기 화면으로 되돌아간 사유.
+    ///
+    /// UI는 이 값으로 안내 문구를 고른다. 사유 없이 카운트다운이 사라지면
+    /// 사용자에게는 버그로 보인다 (팀장 지시, 2026-08-26).
+    /// 네트워크는 사유만 보내고 문구는 UI가 정한다.
+    ///
+    /// 값이 하나뿐인데 열거형으로 둔 이유는 "방장이 시작을 취소함"이 뒤따를
+    /// 가능성이 높기 때문이다. 그때 이벤트 모양을 바꾸면 UI가 다시 고쳐야 한다.
+    /// 추가할 때는 반드시 맨 뒤에 붙여 기존 숫자를 보존한다.
+    /// </summary>
+    public enum CountdownAbortReason
+    {
+        /// <summary>인원이 줄어 시작 조건이 깨졌다.</summary>
+        NotEnoughPlayers = 0
+    }
+
+
+    /// <summary>
+    /// Host가 거절한 요청의 종류.
+    /// 사유만 전달하면 여러 요청을 연달아 보낸 경우 어느 것이 거절됐는지 알 수 없어
+    /// 요청 종류를 함께 전달한다.
+    /// </summary>
+    public enum LobbyRequestKind
+    {
+        ChangePreferredRole = 0,
+        SetReady,
+        UnsetReady,
+        StartGame,
+        LeaveLobby
+    }
+
+    /// <summary>
+    /// Host가 요청을 거절한 사유.
+    /// GIT_RULES 7장이 요구하는 "거절 경로"를 UI가 표현할 수 있게 하기 위한 것이다.
+    /// </summary>
+    public enum RequestRejectionReason
+    {
+        NotInLobby = 0,
+        PhaseNotAllowed,
+        AlreadyReady,
+        NotReady,
+        NotHost,
+        ConditionNotMet
+    }
+}
