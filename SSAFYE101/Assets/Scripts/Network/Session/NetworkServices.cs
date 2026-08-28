@@ -69,10 +69,46 @@ namespace GetOut.Network
         /// <summary>
         /// UI 가 참조하는 로비 서비스. <b>로비에 들어가기 전에는 null 이다.</b>
         ///
-        /// 세션과 달리 로비는 방이 열려야 존재한다. UI 는 <c>ISessionService.LobbyEntered</c>
-        /// 를 받은 뒤에 이 값을 읽어야 한다.
+        /// <para>
+        /// <b><c>ISessionService.LobbyEntered</c> 를 받은 시점에도 아직 null 이다.</b>
+        /// 그 알림은 "방에 들어갔다" 는 뜻이고, 로비 계층은 스폰된 백엔드를 찾은 뒤에야 선다.
+        /// 몇 프레임이 걸린다. 예전 주석이 이 둘을 같은 시점처럼 적어두어 바로잡는다
+        /// (2026-08-28).
+        /// </para>
+        ///
+        /// 읽어도 되는 시점은 <see cref="LobbyAvailable"/> 이다.
         /// </summary>
         public ILobbyService Lobby => _lobby;
+
+        /// <summary>
+        /// <see cref="Lobby"/> 를 이제 읽어도 된다.
+        ///
+        /// <b>UI 는 이 알림을 기다려야 한다.</b> 방마다 한 번씩 나간다.
+        /// 로비가 끝나는 것은 <c>ILobbyService.LobbyExited</c> 로 알 수 있다.
+        ///
+        /// 이 패널이 늦게 켜져 알림을 놓쳤을 수 있으므로,
+        /// 구독한 직후에 <see cref="Lobby"/> 가 이미 있는지도 한 번 확인하는 편이 안전하다.
+        /// </summary>
+        public event System.Action LobbyAvailable;
+
+        /// <summary>
+        /// 네트워크 씬을 다 읽었다. <b>로딩 화면을 지울 시점이다.</b>
+        ///
+        /// <para>
+        /// <c>ILobbyService.GameSceneTransitionRequested</c> 가 "이제 간다" 이고
+        /// 이것이 "다 왔다" 이다. 그 짝이 없어 로딩 화면을 언제 지울지 알 수 없었다
+        /// (UI 담당과 확인, 2026-08-28).
+        /// </para>
+        ///
+        /// <b>세션이 시작될 때도 한 번 나간다.</b> 게임 씬 전환에만 나가는 것이 아니다.
+        /// 전환인지 구분하려면 이 알림을 받기 전에 전환 요청을 봤는지 기억해야 한다.
+        ///
+        /// <para>
+        /// 주의 — 씬이 바뀌면 그 씬에 있던 UI 는 함께 사라진다.
+        /// 로딩 화면이 전환 내내 보이려면 씬을 넘어 살아남는 곳에 있어야 한다.
+        /// </para>
+        /// </summary>
+        public event System.Action NetworkSceneLoaded;
 
         /// <summary>
         /// 살아 있는 하나뿐인 인스턴스. 아직 <c>Awake</c> 전이면 null 이다.
@@ -402,6 +438,17 @@ namespace GetOut.Network
 
             _lobby = lobby;
             _awaitingLobbyBackend = false;
+
+            // 대입한 다음에 알린다. 먼저 알리면 구독자가 읽는 순간 아직 null 이다.
+            // 구독자에서 난 예외가 여기까지 올라와 로비를 무너뜨리면 안 된다.
+            try
+            {
+                LobbyAvailable?.Invoke();
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogException(exception, this);
+            }
         }
 
         /// <summary>
@@ -456,10 +503,22 @@ namespace GetOut.Network
         /// </summary>
         private void HandleSceneLoadDone()
         {
-            if (_spawner == null) { return; }
+            if (_spawner != null)
+            {
+                _spawner.NotifySceneChanged();
+                _spawner.SpawnAll(_sessionBackend.ActiveRunner);
+            }
 
-            _spawner.NotifySceneChanged();
-            _spawner.SpawnAll(_sessionBackend.ActiveRunner);
+            // 알림이 먼저 나가면 UI 가 로딩을 지우는데 아직 아무도 안 서 있다.
+            // 구독자에서 난 예외가 스폰까지 되돌리면 안 되므로 여기서 막는다.
+            try
+            {
+                NetworkSceneLoaded?.Invoke();
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogException(exception, this);
+            }
         }
 
         private void HandleHostLost() => _lobby?.NotifyHostLeft();
