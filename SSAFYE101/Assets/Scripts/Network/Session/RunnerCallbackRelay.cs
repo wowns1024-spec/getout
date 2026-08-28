@@ -36,7 +36,7 @@ namespace GetOut.Network
         public Action Disconnected;
 
         /// <summary>
-        /// 이번 틱에 보낼 입력을 만들어 줄 사람. <b>채우는 것은 Player 담당이다.</b>
+        /// 이번 틱에 보낼 입력을 채워 줄 사람. <b>채우는 것은 Player 담당이다.</b>
         ///
         /// <para>
         /// 비워두면 입력을 보내지 않는다. 그 상태에서는 Fusion 이
@@ -48,9 +48,17 @@ namespace GetOut.Network
         /// 틱과 틱 사이의 움직임이 버려진다. 프레임마다 쌓아두고
         /// 여기서 쌓인 값을 넘긴 뒤 비우는 방식이어야 한다.
         ///
+        /// <para>
+        /// <b><see cref="PlayerInputData"/> 가 아니라 <see cref="NetworkInput"/> 을 넘긴다.</b>
+        /// 받는 쪽이 <c>input.Set(data)</c> 까지 한다. Player 담당의
+        /// <c>PlayerInputAdapter.CollectInput(NetworkInput)</c> 이 이미 그 모양이고,
+        /// <c>GetOut.Network</c> 는 <c>GetOut.Player</c> 를 참조할 수 없어
+        /// 이쪽에서 그 타입을 알 방법이 없다 (2026-08-28 J2 와 맞춤).
+        /// </para>
+        ///
         /// <see cref="NetworkServices.SetInputProvider"/> 로 등록한다.
         /// </summary>
-        public Func<PlayerInputData> CollectInput;
+        public Action<NetworkInput> ProvideInput;
 
         /// <summary>
         /// 네트워크 씬을 다 읽었다. <b>모든 피어에서 불린다.</b>
@@ -102,11 +110,7 @@ namespace GetOut.Network
         /// </summary>
         public void OnInput(NetworkRunner runner, NetworkInput input)
         {
-            var collect = CollectInput;
-
-            if (collect == null) { return; }
-
-            input.Set(collect());
+            ProvideInput?.Invoke(input);
         }
 
         public void OnSceneLoadDone(NetworkRunner runner) => SceneLoadDone?.Invoke();

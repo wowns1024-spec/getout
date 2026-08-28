@@ -121,7 +121,15 @@ namespace GetOut.Network
         public static NetworkServices Instance => _instance;
 
         /// <summary>
-        /// 이번 틱 입력을 만들어 줄 사람을 등록한다. <b>Player 담당이 부른다.</b>
+        /// 이번 틱 입력을 채워 줄 사람을 등록한다. <b>Player 담당이 부른다.</b>
+        ///
+        /// <code>
+        /// // 스폰된 플레이어에서
+        /// if (HasInputAuthority)
+        /// {
+        ///     NetworkServices.Instance.SetInputProvider(inputAdapter.CollectInput);
+        /// }
+        /// </code>
         ///
         /// <para>
         /// 자기 캐릭터를 조종하는 피어에서만 부른다.
@@ -132,7 +140,7 @@ namespace GetOut.Network
         /// 디스폰될 때는 <c>null</c> 로 다시 불러 해제한다.
         /// 안 하면 파괴된 오브젝트의 메서드를 계속 부른다.
         /// </summary>
-        public void SetInputProvider(System.Func<PlayerInputData> provider)
+        public void SetInputProvider(System.Action<NetworkInput> provider)
         {
             if (_relay == null)
             {
@@ -140,7 +148,7 @@ namespace GetOut.Network
                 return;
             }
 
-            _relay.CollectInput = provider;
+            _relay.ProvideInput = provider;
         }
 
         private void Awake()
@@ -560,7 +568,7 @@ namespace GetOut.Network
         {
             _spawner?.Reset();
 
-            if (_relay != null) { _relay.CollectInput = null; }
+            if (_relay != null) { _relay.ProvideInput = null; }
         }
 
         // ────────────────────────────────────────────────────────────
