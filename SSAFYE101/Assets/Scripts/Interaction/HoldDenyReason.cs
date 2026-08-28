@@ -30,5 +30,7 @@ namespace GetOut.Interaction
         TrapLimitReached,        // 맵 동시 설치 한도 도달
         TrapSlotFull,            // 함정 슬롯이 가득 차 회수분을 받을 수 없음
         NotTrapOwner,            // 설치자가 아닌 배우의 회수 시도
+        NotSafeOperator,         // 현재 금고 조작 권한자가 아님 (권한자만 빠루를 쓸 수 있다)
+        SafeAlreadyOpened,       // 금고가 이미 열려 생략할 단계가 없음
     }
 }
