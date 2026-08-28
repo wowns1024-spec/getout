@@ -24,6 +24,11 @@ namespace GetOut.Network
         [Tooltip("로비 상태를 실어 나르는 네트워크 오브젝트. Host 가 로비에 들어갈 때 스폰한다.")]
         private NetworkObject lobbyBackendPrefab;
 
+        [SerializeField]
+        [Tooltip("스폰할 플레이어 프리팹. 어떤 프리팹을 쓸지는 Player 담당이 정한다. " +
+                 "비워두면 스폰을 건너뛰고 경고만 남긴다.")]
+        private NetworkObject playerPrefab;
+
         /// <summary>백엔드를 기다리는 한도. 넘으면 포기하고 이유를 남긴다.</summary>
         private const double LobbyBackendTimeoutSeconds = 10d;
 
@@ -34,6 +39,9 @@ namespace GetOut.Network
         private LobbyCoordinator _lobby;
 
         private RunnerCallbackRelay _relay;
+
+        /// <summary>플레이어 스폰 담당. 프리팹이 비어 있으면 null 이다.</summary>
+        private PlayerSpawner _spawner;
 
         /// <summary>스폰된 백엔드를 찾을 때 재사용하는 버퍼. 매 프레임 새 리스트를 만들지 않기 위한 것이다.</summary>
         private readonly List<FusionLobbyBackend> _foundBackends = new List<FusionLobbyBackend>(1);
@@ -61,10 +69,87 @@ namespace GetOut.Network
         /// <summary>
         /// UI 가 참조하는 로비 서비스. <b>로비에 들어가기 전에는 null 이다.</b>
         ///
-        /// 세션과 달리 로비는 방이 열려야 존재한다. UI 는 <c>ISessionService.LobbyEntered</c>
-        /// 를 받은 뒤에 이 값을 읽어야 한다.
+        /// <para>
+        /// <b><c>ISessionService.LobbyEntered</c> 를 받은 시점에도 아직 null 이다.</b>
+        /// 그 알림은 "방에 들어갔다" 는 뜻이고, 로비 계층은 스폰된 백엔드를 찾은 뒤에야 선다.
+        /// 몇 프레임이 걸린다. 예전 주석이 이 둘을 같은 시점처럼 적어두어 바로잡는다
+        /// (2026-08-28).
+        /// </para>
+        ///
+        /// 읽어도 되는 시점은 <see cref="LobbyAvailable"/> 이다.
         /// </summary>
         public ILobbyService Lobby => _lobby;
+
+        /// <summary>
+        /// <see cref="Lobby"/> 를 이제 읽어도 된다.
+        ///
+        /// <b>UI 는 이 알림을 기다려야 한다.</b> 방마다 한 번씩 나간다.
+        /// 로비가 끝나는 것은 <c>ILobbyService.LobbyExited</c> 로 알 수 있다.
+        ///
+        /// 이 패널이 늦게 켜져 알림을 놓쳤을 수 있으므로,
+        /// 구독한 직후에 <see cref="Lobby"/> 가 이미 있는지도 한 번 확인하는 편이 안전하다.
+        /// </summary>
+        public event System.Action LobbyAvailable;
+
+        /// <summary>
+        /// 네트워크 씬을 다 읽었다. <b>로딩 화면을 지울 시점이다.</b>
+        ///
+        /// <para>
+        /// <c>ILobbyService.GameSceneTransitionRequested</c> 가 "이제 간다" 이고
+        /// 이것이 "다 왔다" 이다. 그 짝이 없어 로딩 화면을 언제 지울지 알 수 없었다
+        /// (UI 담당과 확인, 2026-08-28).
+        /// </para>
+        ///
+        /// <b>세션이 시작될 때도 한 번 나간다.</b> 게임 씬 전환에만 나가는 것이 아니다.
+        /// 전환인지 구분하려면 이 알림을 받기 전에 전환 요청을 봤는지 기억해야 한다.
+        ///
+        /// <para>
+        /// 주의 — 씬이 바뀌면 그 씬에 있던 UI 는 함께 사라진다.
+        /// 로딩 화면이 전환 내내 보이려면 씬을 넘어 살아남는 곳에 있어야 한다.
+        /// </para>
+        /// </summary>
+        public event System.Action NetworkSceneLoaded;
+
+        /// <summary>
+        /// 살아 있는 하나뿐인 인스턴스. 아직 <c>Awake</c> 전이면 null 이다.
+        ///
+        /// <b>다른 모듈이 러너 수준의 훅을 걸 통로가 필요해서 연다.</b>
+        /// 입력은 오브젝트가 아니라 러너 콜백으로 들어오므로
+        /// 스폰된 플레이어가 자기 자신을 등록할 자리가 있어야 한다.
+        /// 원래도 <c>DontDestroyOnLoad</c> 단일 인스턴스라 새 개념은 아니다.
+        /// </summary>
+        public static NetworkServices Instance => _instance;
+
+        /// <summary>
+        /// 이번 틱 입력을 채워 줄 사람을 등록한다. <b>Player 담당이 부른다.</b>
+        ///
+        /// <code>
+        /// // 스폰된 플레이어에서
+        /// if (HasInputAuthority)
+        /// {
+        ///     NetworkServices.Instance.SetInputProvider(inputAdapter.CollectInput);
+        /// }
+        /// </code>
+        ///
+        /// <para>
+        /// 자기 캐릭터를 조종하는 피어에서만 부른다.
+        /// 남의 캐릭터까지 등록하면 마지막에 등록한 쪽이 이겨 조작이 뒤섞인다.
+        /// <c>HasInputAuthority</c> 로 걸러야 한다.
+        /// </para>
+        ///
+        /// 디스폰될 때는 <c>null</c> 로 다시 불러 해제한다.
+        /// 안 하면 파괴된 오브젝트의 메서드를 계속 부른다.
+        /// </summary>
+        public void SetInputProvider(System.Action<NetworkInput> provider)
+        {
+            if (_relay == null)
+            {
+                Debug.LogError($"{nameof(SetInputProvider)} 가 {nameof(Awake)} 보다 먼저 불렸습니다.", this);
+                return;
+            }
+
+            _relay.ProvideInput = provider;
+        }
 
         private void Awake()
         {
@@ -104,8 +189,23 @@ namespace GetOut.Network
                 PlayerJoined = HandlePlayerJoined,
                 PlayerLeft = HandlePlayerLeft,
                 HostLost = HandleHostLost,
-                Disconnected = HandleDisconnected
+                Disconnected = HandleDisconnected,
+                SceneLoadDone = HandleSceneLoadDone
             };
+
+            // 프리팹이 없으면 스포너를 만들지 않는다.
+            // 여기서 막지 않으면 사람이 들어올 때마다 같은 오류가 반복해서 나온다.
+            if (playerPrefab != null)
+            {
+                _spawner = new PlayerSpawner(playerPrefab);
+            }
+            else
+            {
+                Debug.LogWarning(
+                    $"{nameof(playerPrefab)} 이 비어 있어 플레이어를 스폰하지 않습니다. " +
+                    "NetworkServices 의 인스펙터에 플레이어 프리팹을 지정하세요.",
+                    this);
+            }
         }
 
         /// <summary>
@@ -223,6 +323,8 @@ namespace GetOut.Network
                 runner.Shutdown();
             }
 
+            ReleaseSpawnState();
+
             // 세션을 "로비 밖" 으로 되돌린다. 이것이 빠지면 위 설명대로 갇힌다.
             _session.NotifyLobbyExited();
 
@@ -332,14 +434,43 @@ namespace GetOut.Network
                 foreach (var player in runner.ActivePlayers) { NotifyPlayerJoined(lobby, player); }
             }
 
+            // 스폰도 같은 이유로 여기서 한 번 훑는다.
+            // 방을 연 사람 자신은 러너 콜백이 이 시점보다 먼저 지나가 있다.
+            //
+            // 게임 씬이 생기면 이 호출이 "씬을 다 읽었다" 시점으로 옮겨간다.
+            // 옮겨도 PlayerSpawner 안쪽은 바뀌지 않는다.
+            _spawner?.SpawnAll(runner);
+
             // 전부 성공했다. 이제 밖에 내놓는다.
             lobby.LobbyExited += HandleLobbyExited;
 
             _lobby = lobby;
             _awaitingLobbyBackend = false;
+
+            // 대입한 다음에 알린다. 먼저 알리면 구독자가 읽는 순간 아직 null 이다.
+            // 구독자에서 난 예외가 여기까지 올라와 로비를 무너뜨리면 안 된다.
+            try
+            {
+                LobbyAvailable?.Invoke();
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogException(exception, this);
+            }
         }
 
-        private void HandlePlayerJoined(PlayerRef player) => NotifyPlayerJoined(_lobby, player);
+        /// <summary>
+        /// 누가 들어왔다. 로비 목록에 넣고 몸을 하나 세워준다.
+        ///
+        /// 로비가 아직 없어도 스폰은 해야 한다. 백엔드를 찾는 데 몇 프레임이 걸리는데
+        /// 그 사이에 들어온 사람을 건너뛰면 그 사람만 몸이 없는 채로 남는다.
+        /// </summary>
+        private void HandlePlayerJoined(PlayerRef player)
+        {
+            NotifyPlayerJoined(_lobby, player);
+
+            _spawner?.Spawn(_sessionBackend.ActiveRunner, player);
+        }
 
         /// <summary>
         /// 입장을 코어에 알린다. 아직 <see cref="_lobby"/> 에 대입하기 전에도 쓸 수 있도록
@@ -354,8 +485,49 @@ namespace GetOut.Network
             lobby.NotifyPlayerJoined(id, FusionLobbyBackend.BuildPlaceholderName(id));
         }
 
+        /// <summary>
+        /// 누가 나갔다. 목록에서 빼고 <b>몸도 치운다.</b>
+        /// 치우지 않으면 나간 사람이 그 자리에 그대로 서 있다.
+        /// </summary>
         private void HandlePlayerLeft(PlayerRef player)
-            => _lobby?.NotifyPlayerLeft(FusionLobbyBackend.ToPlayerId(player));
+        {
+            _lobby?.NotifyPlayerLeft(FusionLobbyBackend.ToPlayerId(player));
+
+            _spawner?.Despawn(_sessionBackend.ActiveRunner, player);
+        }
+
+        /// <summary>
+        /// 네트워크 씬을 다 읽었다. <b>플레이어를 세우는 정식 시점이 여기다.</b>
+        ///
+        /// <para>
+        /// 세션이 시작될 때 한 번, 그 뒤 <c>Runner.LoadScene</c> 마다 다시 불린다.
+        /// 로비에서 게임 씬으로 넘어가면 그전에 세운 몸이 사라지므로
+        /// 여기서 전원을 다시 세워야 한다.
+        /// </para>
+        ///
+        /// 입장 시점 스폰(<see cref="HandlePlayerJoined"/>)은 그대로 둔다.
+        /// 씬이 이미 올라온 뒤에 들어온 사람은 이 콜백을 받지 못한다.
+        /// 두 경로가 겹쳐도 스포너가 걸러낸다.
+        /// </summary>
+        private void HandleSceneLoadDone()
+        {
+            if (_spawner != null)
+            {
+                _spawner.NotifySceneChanged();
+                _spawner.SpawnAll(_sessionBackend.ActiveRunner);
+            }
+
+            // 알림이 먼저 나가면 UI 가 로딩을 지우는데 아직 아무도 안 서 있다.
+            // 구독자에서 난 예외가 스폰까지 되돌리면 안 되므로 여기서 막는다.
+            try
+            {
+                NetworkSceneLoaded?.Invoke();
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogException(exception, this);
+            }
+        }
 
         private void HandleHostLost() => _lobby?.NotifyHostLeft();
 
@@ -381,6 +553,22 @@ namespace GetOut.Network
             _lobbyBackendSpawnRequested = false;
             _lobby = null;
             _awaitingLobbyBackend = false;
+
+            ReleaseSpawnState();
+        }
+
+        /// <summary>
+        /// 방이 끝났을 때 스폰 쪽 흔적을 지운다.
+        ///
+        /// <b>입력 제공자를 반드시 끊어야 한다.</b> 플레이어 오브젝트는 러너와 함께 사라지는데
+        /// 델리게이트는 이 릴레이가 계속 들고 있다. 그대로 두면 다음 방에서
+        /// 이미 파괴된 오브젝트의 메서드를 부른다.
+        /// </summary>
+        private void ReleaseSpawnState()
+        {
+            _spawner?.Reset();
+
+            if (_relay != null) { _relay.ProvideInput = null; }
         }
 
         // ────────────────────────────────────────────────────────────
