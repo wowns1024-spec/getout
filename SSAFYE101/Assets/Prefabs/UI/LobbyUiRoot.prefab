@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &8329503518678569479
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4555650778388114372}
+  - component: {fileID: 5700934372013803925}
+  - component: {fileID: 4256962406880381036}
+  m_Layer: 0
+  m_Name: LobbyUiRoot
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4555650778388114372
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8329503518678569479}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5700934372013803925
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8329503518678569479}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e791bdc1b307cd444877740c221af0fe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.UI::GetOut.UI.LobbyUiController
+  localPreviewEnabled: 1
+--- !u!114 &4256962406880381036
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8329503518678569479}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85f8c5ecf84a2d448984e9a86b1949f8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.UI::GetOut.UI.LobbyUiIntegrationSlot
+  controller: {fileID: 5700934372013803925}
+  integrationNote: "Network \uB2F4\uB2F9 \uBC14\uC778\uB354\uB97C \uC774 GameObject\uC5D0
+    \uCD94\uAC00\uD569\uB2C8\uB2E4. \uBC14\uC778\uB354\uB294 GetOut.UI \uC5B4\uC148\uBE14\uB9AC\uC5D0
+    \uB450\uACE0 Controller \uC774\uBCA4\uD2B8\uB97C \uAD6C\uB3C5\uD569\uB2C8\uB2E4.
+    \uC2E4\uC81C \uC5F0\uB3D9 \uC2DC Local Preview Enabled\uB97C \uD574\uC81C\uD569\uB2C8\uB2E4."

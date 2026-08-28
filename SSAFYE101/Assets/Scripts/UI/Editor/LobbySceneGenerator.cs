@@ -10,6 +10,8 @@ namespace GetOut.UI.Editor
     {
         private const string SceneDirectory = "Assets/Scenes/UI";
         private const string ScenePath = SceneDirectory + "/Lobby.unity";
+        private const string PrefabDirectory = "Assets/Prefabs/UI";
+        private const string PrefabPath = PrefabDirectory + "/LobbyUiRoot.prefab";
 
         [MenuItem("GetOut/UI/Rebuild Lobby Scene")]
         public static void RebuildLobbyScene()
@@ -19,16 +21,28 @@ namespace GetOut.UI.Editor
                 Directory.CreateDirectory(SceneDirectory);
             }
 
+            if (!Directory.Exists(PrefabDirectory))
+            {
+                Directory.CreateDirectory(PrefabDirectory);
+            }
+
+            GameObject prefabSource = new GameObject("LobbyUiRoot");
+            LobbyUiController controller = prefabSource.AddComponent<LobbyUiController>();
+            LobbyUiIntegrationSlot integrationSlot = prefabSource.AddComponent<LobbyUiIntegrationSlot>();
+            integrationSlot.Configure(controller);
+            PrefabUtility.SaveAsPrefabAsset(prefabSource, PrefabPath);
+            Object.DestroyImmediate(prefabSource);
+
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            GameObject root = new GameObject("LobbyUiRoot");
-            root.AddComponent<LobbyUiController>();
+            GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            PrefabUtility.InstantiatePrefab(prefab, scene);
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            Debug.Log($"[GetOut.UI] Lobby scene generated: {ScenePath}");
+            Debug.Log($"[GetOut.UI] Lobby scene and prefab generated: {ScenePath}, {PrefabPath}");
         }
     }
 }
