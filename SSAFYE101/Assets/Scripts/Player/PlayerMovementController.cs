@@ -30,11 +30,30 @@ namespace GetOut.Player
 
         public override void Spawned()
         {
-            // TODO 2: 스태미나 초기화
-            //         호스트만 해야 할까, 모두 해야 할까?
-            //         힌트 — [Networked] 값은 호스트가 정하고 내려간다
             if (HasStateAuthority)
                 Stamina = settings.MaxStamina;
+
+            // TODO 1: 내 아바타일 때만 입력 제공자로 등록
+            //         Object.HasInputAuthority 검사 필수
+            //         GetComponent<PlayerInputAdapter>() 로 어댑터를 찾고
+            //         NetworkServices.Instance.SetInputProvider(adapter.CollectInput)
+            if (Object.HasInputAuthority)
+            {
+                var adapter = GetComponent<PlayerInputAdapter>();
+                NetworkServices.Instance.SetInputProvider(adapter.CollectInput);
+            }
+        }
+
+        // TODO 2: Despawned 추가
+        //         public override void Despawned(NetworkRunner runner, bool hasState)
+        //         내 아바타였다면 SetInputProvider(null) 로 해제
+        public override void Despawned(NetworkRunner runner, bool hasState)
+        {
+            if (runner.IsPlayer)
+            {
+                if (Object.HasInputAuthority)
+                    NetworkServices.Instance.SetInputProvider(null);
+            }
         }
 
         public override void FixedUpdateNetwork()

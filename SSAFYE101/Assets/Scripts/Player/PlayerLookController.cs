@@ -3,6 +3,7 @@ using GetOut.Core;
 using GetOut.Network;
 using System;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace GetOut.Player
 {
@@ -41,8 +42,23 @@ namespace GetOut.Player
             }
         }
 
-        // Update() 는 통째로 삭제
-        // 다음 조각에서 FixedUpdateNetwork() 로 다시 만든다
+        private void Update()
+        {
+            if (Object == null || !Object.HasInputAuthority) return;
+
+            if (Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+
+            if (Mouse.current.leftButton.wasPressedThisFrame)
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+            }
+
+        }
         public override void FixedUpdateNetwork()
         {
             // TODO 1: 입력이 있을 때만 계산
