@@ -7,9 +7,18 @@ using UnityEngine.UI;
 
 namespace GetOut.UI
 {
+    internal sealed class LobbyPlayerStatusView
+    {
+        public GameObject Root { get; set; }
+        public TMP_Text NameLabel { get; set; }
+        public TMP_Text StatusLabel { get; set; }
+        public Image RoleAccent { get; set; }
+    }
+
     internal sealed class LobbyUiView
     {
         private readonly List<LocalizedLabel> localizedLabels = new();
+        private readonly List<LobbyPlayerStatusView> playerStatuses = new();
 
         public GameObject MainMenuScreen { get; set; }
         public GameObject JoinRoomScreen { get; set; }
@@ -42,14 +51,17 @@ namespace GetOut.UI
         public Button RoleButton { get; set; }
         public Button ReadyButton { get; set; }
         public Button StartButton { get; set; }
+        public TMP_Text LobbyRoomName { get; set; }
+        public TMP_Text LobbyHostName { get; set; }
+        public TMP_Text LobbyPlayerCount { get; set; }
         public TMP_Text LobbyRoomCode { get; set; }
+        public TMP_Text LobbyNoticeLabel { get; set; }
         public TMP_Text RoleButtonLabel { get; set; }
         public TMP_Text ReadyButtonLabel { get; set; }
         public TMP_Text CurrentRoleLabel { get; set; }
         public TMP_Text StartHelper { get; set; }
-        public TMP_Text SelfStatusLabel { get; set; }
-        public Image SelfStatusAccent { get; set; }
         public TMP_Text SelectedTrapLabel { get; set; }
+        public IReadOnlyList<LobbyPlayerStatusView> PlayerStatuses => playerStatuses;
 
         public TMP_Text CountdownNumber { get; set; }
         public TMP_Text CountdownRole { get; set; }
@@ -59,6 +71,11 @@ namespace GetOut.UI
         public void AddLocalized(TMP_Text label, string korean, string english)
         {
             localizedLabels.Add(new LocalizedLabel(label, korean, english));
+        }
+
+        public void AddPlayerStatus(LobbyPlayerStatusView status)
+        {
+            playerStatuses.Add(status);
         }
 
         public void SetLanguage(bool korean)
@@ -232,11 +249,12 @@ namespace GetOut.UI
 
             RectTransform roomInfo = Panel(screen, "Panel_RoomInfo", new Rect(32, 32, 340, 120), LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.84f));
             Text(view, roomInfo, "GameName", "GETOUT", "GETOUT", new Rect(16, 10, 308, 34), 28, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left, FontStyles.Bold);
-            Text(view, roomInfo, "RoomName", "앞마당 연습방", "Front Yard Practice", new Rect(16, 50, 308, 24), 14, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
-            Text(view, roomInfo, "HostName", "방장  ·  Player1", "Room Host  ·  Player1", new Rect(16, 80, 308, 24), 14, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
+            view.LobbyRoomName = Text(null, roomInfo, "RoomName", string.Empty, string.Empty, new Rect(16, 50, 218, 24), 14, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
+            view.LobbyPlayerCount = Text(null, roomInfo, "PlayerCount", string.Empty, string.Empty, new Rect(236, 50, 88, 24), 14, LobbyUiTokens.PlayfulYellow, TextAlignmentOptions.Right, FontStyles.Bold);
+            view.LobbyHostName = Text(null, roomInfo, "HostName", string.Empty, string.Empty, new Rect(16, 80, 308, 24), 14, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
 
             RectTransform objective = Panel(screen, "Bar_Objective", new Rect(555, 32, 810, 56), LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.84f));
-            Text(view, objective, "Objective", "준비를 마치고 친구들과 자유롭게 연습하세요.", "Ready up and practice freely with your friends.", new Rect(24, 12, 762, 32), 16, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
+            view.LobbyNoticeLabel = Text(null, objective, "Objective", string.Empty, string.Empty, new Rect(24, 12, 762, 32), 16, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
 
             RectTransform controls = Panel(screen, "Panel_RoomControls", new Rect(1368, 32, 520, 64), LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.84f));
             Text(view, controls, "RoomCodePrefix", "방 코드", "Code", new Rect(12, 16, 68, 32), 14, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
@@ -267,33 +285,28 @@ namespace GetOut.UI
 
         private static void BuildWorldStatusMarkers(RectTransform parent, LobbyUiView view)
         {
-            CreateStatusMarker(parent, "Marker_Player1", new Rect(560, 530, 250, 60), "Player1", "방장  ·  집주인  ·  ✓ 준비", "Host  ·  Homeowner  ·  ✓ Ready", LobbyUiTokens.HomeownerAmber, view, false);
-            CreateStatusMarker(parent, "Marker_Player2", new Rect(820, 680, 280, 60), "Player2", string.Empty, string.Empty, LobbyUiTokens.HomeownerAmber, view, true);
-            CreateStatusMarker(parent, "Marker_Player3", new Rect(1140, 500, 250, 60), "Player3", "도둑  ·  ✓ 준비", "Thief  ·  ✓ Ready", LobbyUiTokens.ThiefTeal, view, false);
-            CreateStatusMarker(parent, "Marker_Player4", new Rect(1350, 650, 250, 60), "Player4", "도둑  ·  ✓ 준비", "Thief  ·  ✓ Ready", LobbyUiTokens.ThiefTeal, view, false);
-            CreateStatusMarker(parent, "Marker_Player5", new Rect(940, 400, 250, 60), "Player5", "도둑  ·  ✓ 준비", "Thief  ·  ✓ Ready", LobbyUiTokens.ThiefTeal, view, false);
+            CreateStatusMarker(parent, "Marker_Player1", new Rect(560, 530, 250, 60), view);
+            CreateStatusMarker(parent, "Marker_Player2", new Rect(820, 680, 280, 60), view);
+            CreateStatusMarker(parent, "Marker_Player3", new Rect(1140, 500, 250, 60), view);
+            CreateStatusMarker(parent, "Marker_Player4", new Rect(1350, 650, 250, 60), view);
+            CreateStatusMarker(parent, "Marker_Player5", new Rect(940, 400, 250, 60), view);
         }
 
         private static void CreateStatusMarker(
             RectTransform parent,
             string name,
             Rect rect,
-            string playerName,
-            string statusKo,
-            string statusEn,
-            Color roleColor,
-            LobbyUiView view,
-            bool isSelf)
+            LobbyUiView view)
         {
             RectTransform marker = Panel(parent, name, rect, LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.86f));
-            Image accent = Panel(marker, "RoleAccent", new Rect(0, 0, 8, rect.height), roleColor).GetComponent<Image>();
-            Text(null, marker, "Name", playerName, playerName, new Rect(18, 6, rect.width - 34, 22), 14, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left, FontStyles.Bold);
-            TMP_Text status = Text(isSelf ? null : view, marker, "Status", statusKo, statusEn, new Rect(18, 30, rect.width - 34, 22), 13, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
-            if (isSelf)
+            LobbyPlayerStatusView status = new LobbyPlayerStatusView
             {
-                view.SelfStatusLabel = status;
-                view.SelfStatusAccent = accent;
-            }
+                Root = marker.gameObject,
+                RoleAccent = Panel(marker, "RoleAccent", new Rect(0, 0, 8, rect.height), LobbyUiTokens.DisabledLabel).GetComponent<Image>(),
+                NameLabel = Text(null, marker, "Name", string.Empty, string.Empty, new Rect(18, 6, rect.width - 34, 22), 14, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left, FontStyles.Bold),
+                StatusLabel = Text(null, marker, "Status", string.Empty, string.Empty, new Rect(18, 30, rect.width - 34, 22), 13, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left)
+            };
+            view.AddPlayerStatus(status);
         }
 
         private static RectTransform BuildRadialWheel(RectTransform parent, LobbyUiView view)
