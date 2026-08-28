@@ -62,8 +62,9 @@ namespace GetOut.Interaction.Tests
             _restraints.Restrain(ThiefA);
 
             Assert.That(
-                _operation.TickOperator(WithCrowbar(ThiefA)),
-                Is.EqualTo(SafeOperationDenyReason.ActorRestrained));
+                _operation.TickOperator(WithCrowbar(ThiefA), out SafeOperationDenyReason reason),
+                Is.EqualTo(SafeOperationTickResult.Cancelled));
+            Assert.That(reason, Is.EqualTo(SafeOperationDenyReason.ActorRestrained));
             Assert.That(_crowbar.TryCompleteUse(WithCrowbar(ThiefA)), Is.False);
             Assert.That(_progress.Stage, Is.EqualTo(SafeStage.Dial));
         }
@@ -97,8 +98,8 @@ namespace GetOut.Interaction.Tests
             Assert.That(_progress.IsOpened, Is.True);
 
             Assert.That(
-                _operation.TickOperator(WithCrowbar(ThiefA)),
-                Is.EqualTo(SafeOperationDenyReason.AlreadyOpened));
+                _operation.TickOperator(WithCrowbar(ThiefA), out _),
+                Is.EqualTo(SafeOperationTickResult.Completed));
             Assert.That(_operation.HasOperator, Is.False);
             // 열린 금고는 다시 조작할 수 없다.
             Assert.That(

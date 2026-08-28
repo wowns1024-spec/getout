@@ -64,6 +64,15 @@ namespace GetOut.Interaction
         // 요청은 그때 이미 예약된 상태를 만나 거부된다 (돈보따리 획득과 같은 구조).
         public SafeOperationResult TryBeginOperation(in ActorSnapshot actor)
         {
+            // 유령 예약을 먼저 걷어낸다. 예약자가 조건을 잃었는지는 보통 TickOperator가
+            // 잡지만, 그것은 어댑터가 예약자의 스냅샷을 계속 넣어줄 때만 돈다 — 예약자가
+            // 연결이 끊기거나 쓰러져 어댑터가 틱을 멈추면 예약이 영원히 남아 금고가 한 판
+            // 내내 잠긴다. 스스로 아는 사실(개방 여부·속박 장부)만으로 그 경우를 자가 회수한다.
+            // 거리·상태이상은 스냅샷이 있어야 알 수 있으므로 여기서 판단하지 않는다.
+            if (_hasOperator && (_progress.IsOpened || _restraints.IsRestrained(_operatorId)))
+            {
+                ReleaseInternal();
+            }
             if (_hasOperator)
             {
                 // 본인의 중복 요청과 남의 요청을 구분해 돌려준다 — UI 문구가 갈린다.
@@ -89,28 +98,40 @@ namespace GetOut.Interaction
         }
 
         // 조작 중인 배우의 상태를 매 틱 재검사한다. 조건이 깨졌으면 권한을 해제하고
-        // 그 사유를 돌려준다 — "조작자가 ... 유효 거리를 벗어나거나 마취총 수면,
-        // 테이저건 행동 불가, 체력 소진 기절 중 하나가 발생하면 현재 단계 조작을
-        // 취소하고 진행도를 초기화한다". None이면 조작이 유지된다.
+        // Cancelled와 그 사유를 돌려준다 — "조작자가 ... 유효 거리를 벗어나거나 마취총
+        // 수면, 테이저건 행동 불가, 체력 소진 기절 중 하나가 발생하면 현재 단계 조작을
+        // 취소하고 진행도를 초기화한다".
+        //
+        // 금고가 열린 경우만 Completed로 갈라 답한다. 그건 조작이 끊긴 것이 아니라
+        // 성공적으로 끝난 것이고, 사유로 뭉개면 방금 금고를 연 도둑에게 취소 문구가 나간다.
+        //
+        // 조작자가 아닌 배우의 스냅샷이 들어오면 NotOperator이며 아무 일도 하지 않는다 —
+        // 어댑터가 엉뚱한 배우로 매 틱을 돌려도 남의 조작을 끊지 않는다. 바깥 사건으로
+        // 이미 해제된 뒤의 틱도 같은 값이라 "유지 중"과 구분된다.
         //
         // 피해·넉백은 여기서 잡지 못한다. 순간 사건이라 상태 스냅샷에 담기지 않으므로
         // 어댑터가 그 사건을 받아 ReleaseOperation을 부른다 (홀드 쪽과 같은 빈틈).
-        //
-        // 조작자가 아닌 배우의 스냅샷이 들어오면 아무 일도 하지 않는다 — 어댑터가
-        // 엉뚱한 배우로 매 틱을 돌려도 남의 조작을 끊지 않는다.
-        public SafeOperationDenyReason TickOperator(in ActorSnapshot actor)
+        public SafeOperationTickResult TickOperator(in ActorSnapshot actor, out SafeOperationDenyReason reason)
         {
+            reason = SafeOperationDenyReason.None;
             if (!_hasOperator || _operatorId != actor.ActorId)
             {
-                return SafeOperationDenyReason.None;
+                return SafeOperationTickResult.NotOperator;
+            }
+            if (_progress.IsOpened)
+            {
+                ReleaseInternal();
+                return SafeOperationTickResult.Completed;
             }
 
             SafeOperationDenyReason deny = CheckEligibility(in actor);
             if (deny != SafeOperationDenyReason.None)
             {
+                reason = deny;
                 ReleaseInternal();
+                return SafeOperationTickResult.Cancelled;
             }
-            return deny;
+            return SafeOperationTickResult.Operating;
         }
 
         // 조작 종료. 자발적 이탈(상호작용 키 해제·조작 모드 종료)과 바깥 사건(피해·넉백·

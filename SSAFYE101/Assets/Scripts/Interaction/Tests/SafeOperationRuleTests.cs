@@ -165,8 +165,10 @@ namespace GetOut.Interaction.Tests
             _progress.ApplyLockAttempt(hit: true);
             Assert.AreEqual(1, _progress.LockStreak);
 
-            SafeOperationDenyReason deny = _rule.TickOperator(Thief(distance: MaxDist + 0.1f));
+            SafeOperationTickResult tick = _rule.TickOperator(
+                Thief(distance: MaxDist + 0.1f), out SafeOperationDenyReason deny);
 
+            Assert.AreEqual(SafeOperationTickResult.Cancelled, tick);
             Assert.AreEqual(SafeOperationDenyReason.TooFar, deny);
             Assert.IsFalse(_rule.HasOperator);
             // 완료한 단계는 유지되고 진행 중이던 단계의 진행도만 초기화된다.
@@ -179,13 +181,17 @@ namespace GetOut.Interaction.Tests
         {
             _rule.TryBeginOperation(Thief());
             Assert.AreEqual(
-                SafeOperationDenyReason.ActorIncapacitated,
-                _rule.TickOperator(Thief(incapacitation: IncapacitationKind.Asleep)));
+                SafeOperationTickResult.Cancelled,
+                _rule.TickOperator(Thief(incapacitation: IncapacitationKind.Asleep), out SafeOperationDenyReason asleep));
+            Assert.AreEqual(SafeOperationDenyReason.ActorIncapacitated, asleep);
             Assert.IsFalse(_rule.HasOperator);
 
             _rule.TryBeginOperation(Thief());
             _restraints.Restrain(ThiefA);
-            Assert.AreEqual(SafeOperationDenyReason.ActorRestrained, _rule.TickOperator(Thief()));
+            Assert.AreEqual(
+                SafeOperationTickResult.Cancelled,
+                _rule.TickOperator(Thief(), out SafeOperationDenyReason restrained));
+            Assert.AreEqual(SafeOperationDenyReason.ActorRestrained, restrained);
             Assert.IsFalse(_rule.HasOperator);
         }
 
@@ -194,7 +200,7 @@ namespace GetOut.Interaction.Tests
         {
             _rule.TryBeginOperation(Thief());
 
-            Assert.AreEqual(SafeOperationDenyReason.None, _rule.TickOperator(Thief()));
+            Assert.AreEqual(SafeOperationTickResult.Operating, _rule.TickOperator(Thief(), out _));
             Assert.IsTrue(_rule.HasOperator);
         }
 
@@ -204,7 +210,9 @@ namespace GetOut.Interaction.Tests
         {
             _rule.TryBeginOperation(Thief());
 
-            Assert.AreEqual(SafeOperationDenyReason.None, _rule.TickOperator(Thief(hasLineOfSight: false)));
+            Assert.AreEqual(
+                SafeOperationTickResult.Operating,
+                _rule.TickOperator(Thief(hasLineOfSight: false), out _));
             Assert.IsTrue(_rule.HasOperator);
         }
 
@@ -215,24 +223,64 @@ namespace GetOut.Interaction.Tests
             _rule.TryBeginOperation(Thief(ThiefA));
 
             Assert.AreEqual(
-                SafeOperationDenyReason.None,
-                _rule.TickOperator(Thief(ThiefB, distance: MaxDist + 5f)));
+                SafeOperationTickResult.NotOperator,
+                _rule.TickOperator(Thief(ThiefB, distance: MaxDist + 5f), out _));
             Assert.IsTrue(_rule.HasOperator);
         }
 
-        // 금고가 열리면 조작할 것이 없으므로 권한이 풀린다. 다만 이때는 초기화할
-        // 진행 중 단계가 없다 — 초기화하면 열린 금고의 진행도가 0%로 보인다.
+        // 바깥 사건(피해/넉백)으로 이미 해제된 뒤의 틱은 조작 유지와 구분돼야 한다.
         [Test]
-        public void Tick_AfterSafeOpened_ReleasesWithoutResettingGauge()
+        public void Tick_AfterOutOfBandRelease_IsNotOperating()
+        {
+            _rule.TryBeginOperation(Thief());
+            _rule.ReleaseOperation(ThiefA);
+
+            Assert.AreEqual(SafeOperationTickResult.NotOperator, _rule.TickOperator(Thief(), out _));
+        }
+
+        // 금고가 열리면 권한이 풀린다. 이건 취소가 아니라 성공이라 Completed로 답한다 —
+        // 방금 금고를 연 도둑에게 취소 문구가 나가면 안 된다. 초기화할 진행 중 단계도
+        // 없다 (초기화하면 이미 열린 금고의 진행도가 0%로 보인다).
+        [Test]
+        public void Tick_AfterSafeOpened_CompletesWithoutResettingGauge()
         {
             _rule.TryBeginOperation(Thief());
             OpenTheSafe();
 
-            Assert.AreEqual(SafeOperationDenyReason.AlreadyOpened, _rule.TickOperator(Thief()));
+            SafeOperationTickResult tick = _rule.TickOperator(Thief(), out SafeOperationDenyReason reason);
 
+            Assert.AreEqual(SafeOperationTickResult.Completed, tick);
+            Assert.AreEqual(SafeOperationDenyReason.None, reason);
             Assert.IsFalse(_rule.HasOperator);
             Assert.IsTrue(_progress.IsOpened);
             Assert.AreEqual(1f, _progress.OpenProgress01);
+        }
+
+        // 예약자가 쓰러지거나 연결이 끊겨 어댑터가 틱을 멈추면 예약이 그대로 남는다.
+        // 그 상태로 두면 금고가 한 판 내내 잠기므로, 새 요청이 들어올 때 스스로 아는
+        // 사실(속박 장부)로 유령 예약을 걷어낸다.
+        [Test]
+        public void StaleRestrainedOperator_IsReclaimedByTheNextRequest()
+        {
+            _rule.TryBeginOperation(Thief(ThiefA));
+            _restraints.Restrain(ThiefA); // 틱 없이 묶인 채 방치
+
+            Assert.IsTrue(_rule.TryBeginOperation(Thief(ThiefB)).Allowed);
+            Assert.IsTrue(_rule.TryGetOperator(out int operatorId));
+            Assert.AreEqual(ThiefB, operatorId);
+        }
+
+        // 열린 뒤에도 예약이 남아 있으면 다음 요청자가 다른 사람이 조작 중이라는 엉뚱한
+        // 사유를 받는다 — 실제 이유는 금고가 이미 열렸다는 것이다.
+        [Test]
+        public void StaleOperatorAfterOpen_YieldsAlreadyOpenedNotReserved()
+        {
+            _rule.TryBeginOperation(Thief(ThiefA));
+            OpenTheSafe();
+
+            Assert.AreEqual(
+                SafeOperationDenyReason.AlreadyOpened,
+                _rule.TryBeginOperation(Thief(ThiefB)).Reason);
         }
 
         private void OpenTheSafe()
