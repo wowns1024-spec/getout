@@ -25,6 +25,10 @@ namespace GetOut.Player
         // 짧은 입력이 틱 사이에 끼어 사라지는 것을 막는다.
         private bool jumpQueued;
         private bool interactQueued;
+        //누적 필드 추가
+        //         private Vector2 lookAccumulated;
+        //         jumpQueued 옆에 두면 성격이 같아 읽기 좋다
+        private Vector2 lookAccumulated;
 
         private void OnEnable()
         {
@@ -60,6 +64,9 @@ namespace GetOut.Player
             {
                 interactQueued = true;
             }
+            //마우스 델타를 매 프레임 누적
+            //         lookAccumulated += lookAction.action.ReadValue<Vector2>();
+            lookAccumulated += lookAction.action.ReadValue<Vector2>();
         }
 
         // J1 의 OnInput 콜백이 이 메서드를 호출한다.
@@ -73,10 +80,10 @@ namespace GetOut.Player
             // 이동 방향 채우기
             //         moveAction 에서 Vector2 읽어서 data.MoveDirection 에
             data.MoveDirection = moveAction.action.ReadValue<Vector2>().normalized;
-            // 시선 회전 채우기
-            //         lookAction 에서 Vector2 읽고 감도를 곱해서 data.LookDelta 에
-            //         계약상 "감도가 이미 곱해진 값" 을 보내야 한다
-            data.LookDelta = lookAction.action.ReadValue<Vector2>() * settings.Sensitivity;
+
+            // 시선 회전 — Update()에서 누적한 값을 사용한다.
+            // 계약상 감도가 이미 곱해진 값을 보내야 하므로 여기서 곱한다.
+            data.LookDelta = lookAccumulated * settings.Sensitivity;
             // 버튼 채우기
             //         Sprint 는 큐가 아니라 현재 눌림 상태 그대로
             //         Interact 는 Jump 와 동일하게 큐 사용
@@ -88,6 +95,10 @@ namespace GetOut.Player
             //     비우지 않으면 한 번 누른 점프가 계속 반복된다
             jumpQueued = false;
             interactQueued = false;
+            // 누적값도 비운다
+            //         Vector2.zero 로 초기화
+            //         비우지 않으면 계속 더해져서 시점이 폭주한다
+            lookAccumulated = Vector2.zero;
 
             input.Set(data);
         }
