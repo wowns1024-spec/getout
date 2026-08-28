@@ -2,7 +2,8 @@
 
 > 관련 Story: S15P21E101-81
 > 관련 Task: S15P21E101-82
-> 대상 MR: GitLab !57
+> 최초 구현 MR: GitLab !57
+> Presenter 보완 브랜치: `fix/S15P21E101-82-lobby-presenters`
 > UI 소유 Scene: `Assets/Scenes/UI/Lobby.unity`
 
 ## 1. 전달 범위
@@ -42,19 +43,24 @@ Network 담당자가 제공하는 얇은 바인더는 같은 루트에 추가한
 
 | Network 이벤트 또는 값 | UI 처리 |
 | --- | --- |
-| `SessionAvailabilityChanged` | `CanCreateRoom`, `CanRequestJoin`을 다시 읽어 버튼 상태 갱신 |
-| `CreateRoomStateChanged` | 생성 로딩·오류 표시. 오류에서는 `LastCreateRoomFailure`를 읽음 |
-| `JoinRoomStateChanged` | 참가 로딩 상태 표시 |
-| `JoinRoomCompleted` | 실패 문구, 방 코드 보존, 재시도 가능 여부 반영 |
+| `SessionAvailabilityChanged` | 값을 다시 읽어 `PresentSessionAvailability(canCreateRoom, canRequestJoin)` |
+| `CreateRoomStateChanged` | `PresentCreateRoomState(state, LastCreateRoomFailure)` |
+| `JoinRoomStateChanged` | `PresentJoinRoomState(state)` |
+| `JoinRoomCompleted` | `PresentJoinRoomCompleted(result)` |
 | `LobbyEntered` | `PresentLobbyEntered()` |
-| `RoomChanged`, `PlayerListChanged`, `PermissionsChanged` | 방 정보·머리 위 플레이어 상태·버튼 권한 갱신 |
+| `RoomChanged` | `PresentRoom(room)` |
+| `PlayerListChanged` | `PresentPlayers(players)` — Network가 전달한 순서를 그대로 사용 |
+| `PermissionsChanged` | `PresentPermissions(permissions)` |
 | `CountdownTicked` | `PresentCountdownTick(seconds)` |
-| `CountdownAborted` | 사유를 Localization 문구로 바꿔 `PresentCountdownAborted(ko, en)` |
-| `FinalRoleAssigned` | 카운트다운 역할 문구 갱신 |
+| `CountdownAborted` | `PresentCountdownAborted(reason)` — enum을 UI가 한영 문구로 변환 |
+| `FinalRoleAssigned` | `PresentFinalRole(role, wasRandomlyAssigned)` |
 | `GameSceneTransitionRequested` | `PresentGameSceneTransitionRequested()` 후 Network 전환 코드가 Game 씬 로드 |
-| `LobbyExited`, `RequestRejected` | 사유를 Localization 문구로 바꿔 안내 표시 |
+| `LobbyExited` | `PresentLobbyExited(reason)` |
+| `RequestRejected` | `PresentRequestRejected(rejection)` |
 
-현재 Task는 정적 UI와 연결 지점 전달 범위다. 플레이어 목록·권한·세션 오류를 실제 데이터로 그리는 얇은 바인더는 Network 담당 제공 뼈대에 맞춰 Step 8에서 연결한다.
+`LobbyUiController`는 Network 계약 타입을 그대로 받지만 서비스를 직접 소유하지 않는다. 실제 이벤트 구독과 서비스 메서드 호출은 Network 담당자가 제공하는 얇은 바인더가 수행한다.
+
+`JoinRoomResult.PreserveRoomCode`가 `false`일 때만 입력한 코드를 지운다. `RoomFull`처럼 코드가 유효한 실패에서는 코드를 유지해 재입력 부담을 만들지 않는다. `CanRetry`가 `false`이면 같은 입력으로 즉시 재요청하지 못하게 하고, 사용자가 코드를 수정하면 새 요청을 허용한다.
 
 ## 5. Scene 및 Build 순서
 
