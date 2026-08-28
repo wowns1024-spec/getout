@@ -1,4 +1,6 @@
+using System;
 using System.Collections;
+using GetOut.Network;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -12,6 +14,10 @@ namespace GetOut.UI
     /// </summary>
     public sealed class LobbyUiController : MonoBehaviour
     {
+        [Header("Network Integration")]
+        [SerializeField, Tooltip("Network 없이 화면 흐름을 검증할 때만 사용합니다. 실제 바인더 연결 시 해제합니다.")]
+        private bool localPreviewEnabled = true;
+
         private enum ScreenId
         {
             MainMenu,
@@ -25,6 +31,15 @@ namespace GetOut.UI
         private bool isReady;
         private bool prefersHomeowner = true;
         private bool isCountdownRunning;
+
+        public bool LocalPreviewEnabled => localPreviewEnabled;
+
+        public event Action CreateRoomRequested;
+        public event Action<string> JoinRoomRequested;
+        public event Action<RolePreference> PreferredRoleRequested;
+        public event Action<bool> ReadyStateRequested;
+        public event Action StartGameRequested;
+        public event Action LeaveLobbyRequested;
 
         private void Awake()
         {
@@ -46,7 +61,7 @@ namespace GetOut.UI
                 (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) &&
                 view.JoinSubmitButton.interactable)
             {
-                BeginJoinPreview();
+                HandleJoinRoomRequested();
                 return;
             }
 
@@ -97,7 +112,7 @@ namespace GetOut.UI
 
         private void WireActions()
         {
-            view.CreateRoomButton.onClick.AddListener(() => ShowScreen(ScreenId.PartyLobby));
+            view.CreateRoomButton.onClick.AddListener(HandleCreateRoomRequested);
             view.JoinRoomButton.onClick.AddListener(() => ShowScreen(ScreenId.JoinRoom));
             view.SettingsButton.onClick.AddListener(() => ShowToast(
                 "설정 화면은 다음 구현 범위입니다.",
@@ -110,16 +125,57 @@ namespace GetOut.UI
             view.JoinBackButton.onClick.AddListener(() => ShowScreen(ScreenId.MainMenu));
             view.PasteButton.onClick.AddListener(PasteRoomCode);
             view.JoinCodeInput.onValueChanged.AddListener(OnRoomCodeChanged);
-            view.JoinSubmitButton.onClick.AddListener(BeginJoinPreview);
+            view.JoinSubmitButton.onClick.AddListener(HandleJoinRoomRequested);
 
-            view.LobbyLeaveButton.onClick.AddListener(() => ShowScreen(ScreenId.MainMenu));
+            view.LobbyLeaveButton.onClick.AddListener(HandleLeaveLobbyRequested);
             view.CopyCodeButton.onClick.AddListener(CopyRoomCode);
             view.LobbySettingsButton.onClick.AddListener(() => ShowToast(
                 "로비 설정은 아직 연결되지 않았습니다.",
                 "Lobby settings are not connected yet."));
-            view.RoleButton.onClick.AddListener(TogglePreferredRole);
-            view.ReadyButton.onClick.AddListener(ToggleReady);
-            view.StartButton.onClick.AddListener(() => StartCoroutine(CountdownPreview()));
+            view.RoleButton.onClick.AddListener(HandlePreferredRoleRequested);
+            view.ReadyButton.onClick.AddListener(HandleReadyStateRequested);
+            view.StartButton.onClick.AddListener(HandleStartGameRequested);
+        }
+
+        public void SetLocalPreviewEnabled(bool enabled)
+        {
+            localPreviewEnabled = enabled;
+        }
+
+        public void PresentLobbyEntered()
+        {
+            ShowScreen(ScreenId.PartyLobby);
+        }
+
+        public void PresentCountdownTick(int remainingSeconds)
+        {
+            isCountdownRunning = true;
+            view.CountdownOverlay.SetActive(true);
+            view.RadialWheel.SetActive(false);
+            SetLobbyInteractable(false);
+            view.CountdownNumber.text = Mathf.Max(0, remainingSeconds).ToString();
+            view.CountdownRole.text = Localize("최종 역할을 확인하세요.", "Check your final role.");
+        }
+
+        public void PresentCountdownAborted(string koreanReason, string englishReason)
+        {
+            isCountdownRunning = false;
+            view.CountdownOverlay.SetActive(false);
+            SetLobbyInteractable(true);
+            ShowToast(koreanReason, englishReason);
+        }
+
+        public void PresentGameSceneTransitionRequested()
+        {
+            isCountdownRunning = true;
+            view.CountdownOverlay.SetActive(false);
+            view.TransitionOverlay.SetActive(true);
+            view.TransitionLabel.text = Localize("본게임으로 이동 중…", "Moving to the match…");
+        }
+
+        public void PresentNetworkMessage(string korean, string english)
+        {
+            ShowToast(korean, english);
         }
 
         private void ShowScreen(ScreenId screen)
@@ -194,6 +250,68 @@ namespace GetOut.UI
         {
             view.JoinCodeInput.text = GUIUtility.systemCopyBuffer;
             view.JoinCodeInput.ActivateInputField();
+        }
+
+        private void HandleCreateRoomRequested()
+        {
+            CreateRoomRequested?.Invoke();
+            if (localPreviewEnabled)
+            {
+                ShowScreen(ScreenId.PartyLobby);
+            }
+        }
+
+        private void HandleJoinRoomRequested()
+        {
+            if (!view.JoinSubmitButton.interactable)
+            {
+                return;
+            }
+
+            JoinRoomRequested?.Invoke(view.JoinCodeInput.text);
+            if (localPreviewEnabled)
+            {
+                BeginJoinPreview();
+            }
+        }
+
+        private void HandlePreferredRoleRequested()
+        {
+            RolePreference requested = prefersHomeowner
+                ? RolePreference.Thief
+                : RolePreference.Homeowner;
+            PreferredRoleRequested?.Invoke(requested);
+            if (localPreviewEnabled)
+            {
+                TogglePreferredRole();
+            }
+        }
+
+        private void HandleReadyStateRequested()
+        {
+            ReadyStateRequested?.Invoke(!isReady);
+            if (localPreviewEnabled)
+            {
+                ToggleReady();
+            }
+        }
+
+        private void HandleStartGameRequested()
+        {
+            StartGameRequested?.Invoke();
+            if (localPreviewEnabled)
+            {
+                StartCoroutine(CountdownPreview());
+            }
+        }
+
+        private void HandleLeaveLobbyRequested()
+        {
+            LeaveLobbyRequested?.Invoke();
+            if (localPreviewEnabled)
+            {
+                ShowScreen(ScreenId.MainMenu);
+            }
         }
 
         private void BeginJoinPreview()
