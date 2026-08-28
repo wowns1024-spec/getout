@@ -35,6 +35,35 @@ namespace GetOut.Network
         /// <summary>그 밖의 연결 실패. 정상 종료는 여기로 오지 않는다.</summary>
         public Action Disconnected;
 
+        /// <summary>
+        /// 이번 틱에 보낼 입력을 만들어 줄 사람. <b>채우는 것은 Player 담당이다.</b>
+        ///
+        /// <para>
+        /// 비워두면 입력을 보내지 않는다. 그 상태에서는 Fusion 이
+        /// <c>could not add input to buffer</c> 경고를 계속 남긴다.
+        /// </para>
+        ///
+        /// <b>이 델리게이트는 매 틱 불린다. 프레임마다가 아니다.</b>
+        /// 틱은 프레임보다 드물게 오므로, 여기서 마우스 delta 를 그때그때 읽으면
+        /// 틱과 틱 사이의 움직임이 버려진다. 프레임마다 쌓아두고
+        /// 여기서 쌓인 값을 넘긴 뒤 비우는 방식이어야 한다.
+        ///
+        /// <see cref="NetworkServices.SetInputProvider"/> 로 등록한다.
+        /// </summary>
+        public Func<PlayerInputData> CollectInput;
+
+        /// <summary>
+        /// 네트워크 씬을 다 읽었다. <b>모든 피어에서 불린다.</b>
+        ///
+        /// 플레이어를 세울 수 있게 되는 시점이다. 세션이 시작될 때 한 번 불리고,
+        /// 그 뒤 <c>Runner.LoadScene</c> 으로 씬을 바꿀 때마다 다시 불린다.
+        ///
+        /// <b>씬이 바뀌면 그 전에 스폰한 오브젝트는 사라진다</b>
+        /// (<c>NetworkSpawnFlags.DontDestroyOnLoad</c> 를 주지 않는 한).
+        /// 그래서 여기서 다시 세워야 한다.
+        /// </summary>
+        public Action SceneLoadDone;
+
         public void OnPlayerJoined(NetworkRunner runner, PlayerRef player)
         {
             PlayerJoined?.Invoke(player);
@@ -63,6 +92,25 @@ namespace GetOut.Network
             Disconnected?.Invoke();
         }
 
+        /// <summary>
+        /// Fusion 이 "이번 틱 입력을 내놔라" 하고 부른다.
+        ///
+        /// <b>등록된 사람이 없으면 아무것도 넣지 않는다.</b>
+        /// 빈 <see cref="PlayerInputData"/> 라도 넣으면 안 된다.
+        /// 그러면 입력이 없는 상태와 "가만히 있으라는 입력" 이 구분되지 않아,
+        /// 나중에 입력이 끊긴 것을 알아챌 방법이 없어진다.
+        /// </summary>
+        public void OnInput(NetworkRunner runner, NetworkInput input)
+        {
+            var collect = CollectInput;
+
+            if (collect == null) { return; }
+
+            input.Set(collect());
+        }
+
+        public void OnSceneLoadDone(NetworkRunner runner) => SceneLoadDone?.Invoke();
+
         // ────────────────────────────────────────────────────────────
         //  쓰지 않는 콜백 — 인터페이스가 요구해서 비워둔다
         // ────────────────────────────────────────────────────────────
@@ -76,8 +124,6 @@ namespace GetOut.Network
 
         public void OnHostMigration(NetworkRunner runner, HostMigrationToken hostMigrationToken) { }
 
-        public void OnInput(NetworkRunner runner, NetworkInput input) { }
-
         public void OnInputMissing(NetworkRunner runner, PlayerRef player, NetworkInput input) { }
 
         public void OnObjectEnterAOI(NetworkRunner runner, NetworkObject obj, PlayerRef player) { }
@@ -88,8 +134,6 @@ namespace GetOut.Network
 
         public void OnReliableDataReceived(
             NetworkRunner runner, PlayerRef player, ReliableKey key, ReadOnlySpan<byte> data) { }
-
-        public void OnSceneLoadDone(NetworkRunner runner) { }
 
         public void OnSceneLoadStart(NetworkRunner runner) { }
 
