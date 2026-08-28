@@ -148,14 +148,24 @@ namespace GetOut.Interaction.Tests
             Assert.IsTrue(_match.IsRouteSpent(EscapeRoute.Car));
         }
 
+        // 홀드 도중 연결이 끊긴 도둑이 이탈로 확정된 뒤 그 홀드가 완료되는 경로가 있다.
+        // 예외로 Host를 죽이는 대신 확정 없이 돌려보내고, 하수구도 소진하지 않는다.
         [Test]
-        public void SettledThief_CannotUseSewerAgain()
+        public void SewerEscape_ByAlreadySettledThief_IsNoOp()
         {
-            _match.ResolveCarDeparture(new[] { ThiefA });
+            _match.ResolveDisconnect(ThiefA);
 
-            // 하수구는 사용되지 않았지만 A는 이미 떠났다.
-            Assert.Throws<InvalidOperationException>(() => _match.ResolveSewerEscape(ThiefA));
+            EscapeResolution resolution = _match.ResolveSewerEscape(ThiefA);
+
+            Assert.IsFalse(resolution.Settled);
+            Assert.AreEqual(PersonalOutcome.Undetermined, resolution.Outcome);
+            Assert.AreEqual(PersonalOutcome.Disconnected, _match.GetOutcome(ThiefA));
             Assert.IsFalse(_match.IsRouteSpent(EscapeRoute.Sewer));
+
+            // 하수구는 그대로 남아 다른 도둑이 쓸 수 있다.
+            Assert.IsTrue(_match.ResolveSewerEscape(ThiefB).Settled);
+            Assert.AreEqual(PersonalOutcome.Escaped, _match.GetOutcome(ThiefB));
+            Assert.IsTrue(_match.IsRouteSpent(EscapeRoute.Sewer));
         }
 
         // "하수구는 한 판에 한 번, 도둑 한 명만" / "자동차는 한 판에 한 번만 출발할 수 있고" —

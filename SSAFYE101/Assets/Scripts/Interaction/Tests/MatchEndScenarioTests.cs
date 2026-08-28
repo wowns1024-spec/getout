@@ -215,6 +215,27 @@ namespace GetOut.Interaction.Tests
             Assert.Throws<InvalidOperationException>(() => _match.ResolveSewerEscape(ThiefB));
         }
 
+        // 하수구 홀드 도중 연결이 끊긴 도둑의 완료 통보가 뒤늦게 들어와도 하수구는
+        // 소모되지 않는다 — "예약자의 상호작용이 취소되면 하수구를 소모하지 않고 다른
+        // 도둑이 즉시 예약할 수 있다".
+        [Test]
+        public void LateSewerCompletion_ByDisconnectedThief_DoesNotConsumeTheSewer()
+        {
+            _bag.ReleaseFromSafe();
+            Assert.That(_bag.TryPickUp(Thief(ThiefA)).Allowed, Is.True);
+            Assert.That(_match.ResolveDisconnect(ThiefA), Is.EqualTo(MatchEndReason.None));
+
+            EscapeResolution late = _match.ResolveSewerEscape(ThiefA);
+
+            Assert.That(late.Settled, Is.False);
+            Assert.That(_bag.IsExtracted, Is.False);
+            Assert.That(_match.IsRouteSpent(EscapeRoute.Sewer), Is.False);
+
+            // 떨어진 돈보따리를 주운 다른 도둑이 같은 하수구로 나간다.
+            Assert.That(_bag.TryPickUp(Thief(ThiefB)).Allowed, Is.True);
+            Assert.That(EscapeThroughSewer(ThiefB).Outcome, Is.EqualTo(PersonalOutcome.Victory));
+        }
+
         // 운반자가 이탈하면 돈보따리는 바닥에 남는다 — 반출도 아니고 사라지지도 않는다.
         // 남은 도둑이 그것을 주워 나가면 집주인은 패배한다.
         [Test]

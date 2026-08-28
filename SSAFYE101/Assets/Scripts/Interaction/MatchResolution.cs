@@ -124,11 +124,20 @@ namespace GetOut.Interaction
 
         // 하수구 탈출 완료 시 호출한다. 하수구 규칙의 MarkUsed와 짝이다.
         // "돈보따리를 가지고 하수구로 탈출한 도둑은 개인 승리한다."
+        //
+        // 이미 결과가 확정된 도둑의 완료 통보는 확정 없이 돌려보낸다(Settled = false).
+        // 홀드 도중 연결이 끊긴 도둑이 이탈로 확정된 뒤 그 홀드가 완료되는 경로가 있기
+        // 때문이다. 이 경우 하수구는 소진되지 않는다 — "예약자의 상호작용이 취소되면
+        // 하수구를 소모하지 않고 다른 도둑이 즉시 예약할 수 있다".
+        // 그래서 규칙 쪽 MarkUsed도 이 호출이 Settled로 답한 뒤에 하는 것이 안전하다.
         public EscapeResolution ResolveSewerEscape(int escapedActorId)
         {
             RequireRunning();
             RequireRouteUnspent(EscapeRoute.Sewer);
-            RequireUnsettled(escapedActorId);
+            if (GetOutcome(escapedActorId) != PersonalOutcome.Undetermined)
+            {
+                return new EscapeResolution(PersonalOutcome.Undetermined, false, MatchEndReason.None);
+            }
 
             // ① 개인 결과 먼저 — 반출 판정도 이 단계에 속한다.
             bool extracted = _moneyBag.TryExtractCarriedBy(escapedActorId);
@@ -143,6 +152,10 @@ namespace GetOut.Interaction
         // 자동차 출발 확정 시 호출한다. 목록은 CarDepartureRule.TryMarkDeparted가 돌려준
         // 출발 순간의 탑승자 그대로다 — "출발 순간 탑승 중인 도둑만 자동차 탈출 결과에
         // 포함한다". 운반자 한 명이 아니라 그 차의 탑승자 전원이 같은 결과를 받는다.
+        //
+        // 돌려주는 Outcome은 이 출발로 확정된 값 하나뿐이라 건너뛴 탑승자(이미 결과가
+        // 있던 도둑)까지 대표한다. 개인별 정본은 언제나 GetOutcome(actorId)이므로
+        // 결과 화면·통계는 이 값이 아니라 그쪽을 읽어야 한다.
         public EscapeResolution ResolveCarDeparture(IReadOnlyList<int> departedOccupants)
         {
             RequireRunning();
@@ -349,12 +362,5 @@ namespace GetOut.Interaction
             }
         }
 
-        private void RequireUnsettled(int actorId)
-        {
-            if (GetOutcome(actorId) != PersonalOutcome.Undetermined)
-            {
-                throw new InvalidOperationException("개인 결과가 이미 확정된 도둑은 다시 탈출할 수 없다.");
-            }
-        }
     }
 }
