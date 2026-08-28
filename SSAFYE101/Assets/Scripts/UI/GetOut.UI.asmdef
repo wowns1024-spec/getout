@@ -1,0 +1,18 @@
+{
+    "name": "GetOut.UI",
+    "rootNamespace": "GetOut.UI",
+    "references": [
+        "GUID:0fab2fe15c67756439a9a35df984befc",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
