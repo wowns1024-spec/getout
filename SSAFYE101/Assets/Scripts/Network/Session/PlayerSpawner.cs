@@ -118,12 +118,51 @@ namespace GetOut.Network
             // 동기 Spawn 이 아니라 SpawnAsync 를 쓴다.
             // 프리팹이 아직 메모리에 없으면 동기 쪽은 예외를 던진다.
             // 세션을 끊었다 다시 열면 실제로 그렇게 된다 (2026-08-27 로비 백엔드에서 관측).
+            //
+            // 자리는 인자로만 넘기면 안 되고 onBeforeSpawned 에서 다시 넣어야 한다.
+            // 아래 ApplySpawnPose 주석 참고 — 2피어로 확인한 것이다 (2026-08-28).
             runner.SpawnAsync(
                 _prefab,
                 position,
                 rotation,
                 player,
+                onBeforeSpawned: (spawnRunner, spawned) => ApplySpawnPose(spawned, position, rotation),
                 onCompleted: operation => HandleSpawnCompleted(operation, player));
+        }
+
+        /// <summary>
+        /// 스폰될 오브젝트를 실제로 그 자리에 놓는다. <b>스폰이 네트워크에 올라가기 직전에 불린다.</b>
+        ///
+        /// <para>
+        /// <b><see cref="NetworkRunner.SpawnAsync"/> 에 넘긴 position 인자만으로는 자리가 안 잡힌다.</b>
+        /// 2피어로 확인했다 (2026-08-28). 캡슐 둘이 프리팹에 저장된 자리
+        /// <c>(-3.5, 0, -10)</c> 에 겹쳐 나타났고, 서로 밀어내 1m 쯤 벌어진 채 서 있었다.
+        /// 내가 넘긴 원 둘레 좌표는 어디에도 반영되지 않았다.
+        /// </para>
+        ///
+        /// <para>
+        /// Fusion 문서가 "position·rotation 은 인스턴스를 만들 때 로컬에서만 쓰인다" 고 하는데,
+        /// <c>NetworkTransform</c> 이 네트워크에 실을 초기값을 읽는 시점이 그보다 뒤다.
+        /// 이 콜백이 그 사이에 있어서 여기서 넣은 값이 초기값이 된다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b><c>CharacterController</c> 는 잠시 꺼야 한다.</b> 켜져 있으면 자기가 위치를
+        /// 붙잡고 있어서 <c>transform</c> 에 직접 넣은 값을 되돌린다. 순간이동이
+        /// 무시되는 것은 이 컴포넌트의 알려진 성질이다.
+        /// </para>
+        /// </summary>
+        private static void ApplySpawnPose(NetworkObject spawned, Vector3 position, Quaternion rotation)
+        {
+            var controller = spawned.GetComponentInChildren<CharacterController>();
+
+            var wasEnabled = controller != null && controller.enabled;
+
+            if (wasEnabled) { controller.enabled = false; }
+
+            spawned.transform.SetPositionAndRotation(position, rotation);
+
+            if (wasEnabled) { controller.enabled = true; }
         }
 
         /// <summary>
