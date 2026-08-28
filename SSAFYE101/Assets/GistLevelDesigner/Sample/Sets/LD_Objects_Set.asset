@@ -35,3 +35,429 @@ MonoBehaviour:
     prefab: {fileID: 1690117835345764520, guid: 867d636f7aa2cb54c983833bc70722ea, type: 3}
   - name: Stair
     prefab: {fileID: 919132149155446097, guid: 822393a009d11904f99daf57b67e4c6a, type: 3}
+  - name: Acoustic Guitar Beige
+    prefab: {fileID: 1344463410360530450, guid: 88e418e8a793de547be84bc7d6ad56e1, type: 3}
+  - name: Acoustic Guitar Black
+    prefab: {fileID: 6194506292682951844, guid: 51a85d1a2ba1c904faf2286dee8e6bef, type: 3}
+  - name: Acoustic Guitar Blue
+    prefab: {fileID: 4897599019454065852, guid: fa60aa2985e4dd1469d4932fbb84b619, type: 3}
+  - name: Acoustic Guitar Red
+    prefab: {fileID: 7575880407537617372, guid: 42d2036744f2c5549a520fb2f28d5b47, type: 3}
+  - name: Amplifier
+    prefab: {fileID: 3954806777860621859, guid: 8df51c1113b258a48b5ffb9de9dfe5ce, type: 3}
+  - name: Bass Guitar Black
+    prefab: {fileID: 3171889682695117717, guid: 390dd4e454da57e4786bd17ce2992c1f, type: 3}
+  - name: Bass Guitar Firebird Beige
+    prefab: {fileID: 2759092416927296148, guid: 65a3447f2691cb84a81880a7d25dc497, type: 3}
+  - name: Bass Guitar Firebird Black
+    prefab: {fileID: 8650231281531248458, guid: 87ce8a7539a70cb4ebe9782c2c134927, type: 3}
+  - name: Bass Guitar Firebird Red
+    prefab: {fileID: 4337432969295808608, guid: 4427679a68de2c04c8bac8ab78a16c37, type: 3}
+  - name: Bass Guitar Firebird Yellow
+    prefab: {fileID: 8597855417618169776, guid: 2513b04c9ac400342a82051890c993a5, type: 3}
+  - name: Bass Guitar Orange
+    prefab: {fileID: 62313446385236635, guid: b3d3914a33fffe9429b13554b49cdb69, type: 3}
+  - name: Bass Guitar Red
+    prefab: {fileID: 5067240518515287916, guid: 2859bc8d664576c42ba894304a7bf3f5, type: 3}
+  - name: Bass Guitar White
+    prefab: {fileID: 8551190295284559159, guid: 33be68bd7f8646d489f565354425513c, type: 3}
+  - name: Cello A
+    prefab: {fileID: 6199524963656934226, guid: eeab70f4d841ecb4fbd434598bf6ea52, type: 3}
+  - name: Cello B
+    prefab: {fileID: 6321543715926942224, guid: f13c0bb09a38d614a87bb52f8eefd62f, type: 3}
+  - name: Cello Bow
+    prefab: {fileID: 2401830289329856892, guid: 224add6dda949e24caa70460e7345d20, type: 3}
+  - name: Cello C
+    prefab: {fileID: 5795906930143092714, guid: 4bc81e7bd27d6b04fade588624198f2f, type: 3}
+  - name: Cello Stand A
+    prefab: {fileID: 6009280804826226046, guid: eb4e1bdcca191d547ba93ca4062ceaf3, type: 3}
+  - name: Conga Drum B
+    prefab: {fileID: 7515059436040541539, guid: 0dd4121cb8a23354491c3817cb0655f6, type: 3}
+  - name: "Conga Drum \u0421"
+    prefab: {fileID: 328438965714796760, guid: 3eed44591bbcf5b4f891d39059033b31, type: 3}
+  - name: Conga Drum
+    prefab: {fileID: 8466178203601572850, guid: 77d67ebc711ef474884dc0e1a160c95c, type: 3}
+  - name: Dj Mixer
+    prefab: {fileID: 8470916218144012176, guid: 33e0b851e8e6b5d48a25fa1cddeace2c, type: 3}
+  - name: Drum Barrel
+    prefab: {fileID: 6379156548347137762, guid: c2ca1f1952f5d9d489f742a2b5b914aa, type: 3}
+  - name: Drum Stick
+    prefab: {fileID: 2860206245587581557, guid: 60d20d6d21e456e4ab2241295aa8ab4a, type: 3}
+  - name: Drums A
+    prefab: {fileID: 2424284929063792135, guid: 0e33b48dc4b99d44ba9de967ec8acf8e, type: 3}
+  - name: Drums B
+    prefab: {fileID: 154774542740420808, guid: 2845d01bc79a07e42a99f71efed2d51e, type: 3}
+  - name: Drums C
+    prefab: {fileID: 869717005293682761, guid: b5ceeee292826194a97815c4de09666c, type: 3}
+  - name: Electric Guitar Arrow Black
+    prefab: {fileID: 3958567345401334762, guid: f343f980553601a468e11d52ac44e16c, type: 3}
+  - name: Electric Guitar Arrow Brown
+    prefab: {fileID: 1746903103480790300, guid: 5654595bc61a8b54186ce628f0f482c2, type: 3}
+  - name: Electric Guitar Arrow Red
+    prefab: {fileID: 3926222601486524411, guid: d26c5598990f75644a3bdf9ea0372ea4, type: 3}
+  - name: Electric Guitar Arrow White
+    prefab: {fileID: 3520624815121332178, guid: 39ba3ef063d2b0a4caded2c6288342da, type: 3}
+  - name: Electric Guitar Telecaster Black
+    prefab: {fileID: 6031136399419187081, guid: 81d82634b0a605c4e9da50f0293b51ca, type: 3}
+  - name: Electric Guitar Telecaster Blue
+    prefab: {fileID: 4931963506979295729, guid: 54f7487297bdc194c8fa46285458f5fe, type: 3}
+  - name: Electric Guitar Telecaster Red
+    prefab: {fileID: 5803966401610408321, guid: deff9a39fa15bc7499294181cfcbcb45, type: 3}
+  - name: Electric Guitar Telecaster White
+    prefab: {fileID: 1264855660550438048, guid: f0400dcb6ba82f3468069a69a51459d5, type: 3}
+  - name: Instrument Chair
+    prefab: {fileID: 2471597711171956637, guid: a3d96b866c5b0454185e29aa8dffef79, type: 3}
+  - name: Microfon Stand A
+    prefab: {fileID: 6536839070969460314, guid: 965ce40f67b139845abf1bb7ba881f68, type: 3}
+  - name: Microfon Stand B
+    prefab: {fileID: 3475718450098894177, guid: c2db2e55b9fcae447a3821e8c27924d9, type: 3}
+  - name: Note Stand
+    prefab: {fileID: 1239467347652948182, guid: e161f130f09e8a546bdab688c42b98a1, type: 3}
+  - name: Piano Black
+    prefab: {fileID: 5419073835300680603, guid: 666b69e31f6cd254e9b978eca46603d5, type: 3}
+  - name: Piano White
+    prefab: {fileID: 1413816005183559747, guid: 8c5c83e337bccec4d8b17df8e389a150, type: 3}
+  - name: Saxophone
+    prefab: {fileID: 7461376051898926299, guid: 2a88fed84241741419d87a9789523575, type: 3}
+  - name: Sound Speaker
+    prefab: {fileID: 4397344194321084059, guid: 3f211ddaad1c35a42897d32fa5e3c830, type: 3}
+  - name: Stand Guitar
+    prefab: {fileID: 2749467802085201453, guid: dda9d662044eb0946b09f5c1f7f35f7b, type: 3}
+  - name: Stand
+    prefab: {fileID: 91922765136579647, guid: 615a7772090e5b14ca1b301c857fe52d, type: 3}
+  - name: Synth
+    prefab: {fileID: 426908788845159906, guid: 10cd27ea31ee3df4cae2fd43516c057d, type: 3}
+  - name: Trumpet
+    prefab: {fileID: 93972097495953767, guid: 5b90bb9cae119cf46a475f5afcce1f51, type: 3}
+  - name: Violin Bow
+    prefab: {fileID: 5799844243977337942, guid: 2c919252895e8a2419f73941b00e4d01, type: 3}
+  - name: Violin
+    prefab: {fileID: 7909360083321477596, guid: 19117b63542301f48bc1e6430cd542d1, type: 3}
+  - name: SM_Alcove_01
+    prefab: {fileID: 1846208716538333030, guid: 30de34a35a4305c4498f476c8678d541, type: 3}
+  - name: SM_Archway_01
+    prefab: {fileID: 3152954606340538895, guid: 92b9500dcd2ea724780127ee172ee9a7, type: 3}
+  - name: SM_Ball_01
+    prefab: {fileID: 3487769888083033031, guid: a6f5b2e09e2cfec45b1803180ac584d5, type: 3}
+  - name: SM_Bench_01
+    prefab: {fileID: 6703019572579880635, guid: 4383a2e5cb59a9a47b88d999c2299e4a, type: 3}
+  - name: SM_Bench_02
+    prefab: {fileID: 6133992563787848647, guid: f69fa572bedaac24b813b2dd34fce7b0, type: 3}
+  - name: SM_Bench_03
+    prefab: {fileID: 4731363833152447829, guid: 7771c02e50845c148830a38f099c87ce, type: 3}
+  - name: SM_Border_01
+    prefab: {fileID: 2286156552527579798, guid: e1b71672fd2c5ab41bb58d8c8bbb8469, type: 3}
+  - name: SM_Border_40
+    prefab: {fileID: 5275270548676325789, guid: f57df6306c27153428ccdaf4afc9067d, type: 3}
+  - name: SM_Border_100
+    prefab: {fileID: 5570012496207360367, guid: d3293ea4a24df1840bb80a59cf73ef0f, type: 3}
+  - name: SM_Border_200
+    prefab: {fileID: 8883091523930676877, guid: 2d75f008eccc7ba40b8c5236e0b10311, type: 3}
+  - name: SM_Box_Ground_01
+    prefab: {fileID: 3865387857548848110, guid: a6127c022565ea946804415a1af07b12, type: 3}
+  - name: SM_Chair_01
+    prefab: {fileID: 7573520422180465665, guid: 500925a97305aff4a8bc1171f7643ff4, type: 3}
+  - name: SM_Chair_02
+    prefab: {fileID: 9083170598403261171, guid: f9c7a0fb35d0caf4ca51e7ca6fc9a87a, type: 3}
+  - name: SM_Crossbar_Stairs_01
+    prefab: {fileID: 530147588502193990, guid: 0a01ce2f5c886ac469ab722a233b6650, type: 3}
+  - name: SM_Flowers_01
+    prefab: {fileID: 4337116803773559145, guid: ad08133495a7adb49b6ccc63132fd923, type: 3}
+  - name: SM_Flowers_02
+    prefab: {fileID: 3395260072555334217, guid: 49d0e1a0411092349ab46bb76dd7e5b5, type: 3}
+  - name: SM_Flowers_03
+    prefab: {fileID: 5654759934159595845, guid: b2f9830beaa7bc64a93b9cec2e7a3916, type: 3}
+  - name: SM_Game_Piramid_01
+    prefab: {fileID: 7226899359155137390, guid: a44cccc20f3187546becc81725456fb2, type: 3}
+  - name: SM_Game_Stairs_01
+    prefab: {fileID: 947576878283017124, guid: 3b50afe5616a95e4d8fcb29f08b823fa, type: 3}
+  - name: SM_Grass_01
+    prefab: {fileID: 6391572996815671003, guid: 5fe99a1fac0a3004cafced165f34aba2, type: 3}
+  - name: SM_Grass_02
+    prefab: {fileID: 6767546374251425599, guid: e2947d46bde79124c82b000f57bf9ca1, type: 3}
+  - name: SM_Grass_03
+    prefab: {fileID: 7291038580486291444, guid: a96ec426591c1a74b90aa643726f600d, type: 3}
+  - name: SM_Lamp_01
+    prefab: {fileID: 6592526923072191675, guid: 308803aad978b3c48a7a7174dc84ef86, type: 3}
+  - name: SM_Playground_01
+    prefab: {fileID: 4962223851112443088, guid: 372d31140fa703a4dbfe7f1f34bd4a98, type: 3}
+  - name: SM_Playground_02
+    prefab: {fileID: 2446329296860682998, guid: 320e1716c0bedb84a91c9707981bd279, type: 3}
+  - name: SM_Playground_03
+    prefab: {fileID: 6887492905121085115, guid: 2a1e00f6fd8038f4eb484539be2d71d2, type: 3}
+  - name: SM_Playground_04
+    prefab: {fileID: 3448096148395246193, guid: 0ed0922b8b8e6b0479c7f593d52df669, type: 3}
+  - name: SM_Playground_05
+    prefab: {fileID: 4207457694302367893, guid: 7a9b12c91eb11314eb8dbbeeb81b7593, type: 3}
+  - name: SM_Railings_01
+    prefab: {fileID: 5879730223814200956, guid: 19cf7c2c56fd68545a31c378b59a6b92, type: 3}
+  - name: SM_Railings_220
+    prefab: {fileID: 4251048322367009210, guid: 20defdf087831834e9fe91491e024973, type: 3}
+  - name: SM_Railings_Angle_01
+    prefab: {fileID: 2020436221224429820, guid: 6ed24e37d2b36dc45977bf6b83f69595, type: 3}
+  - name: SM_Rings_Crossbar_01
+    prefab: {fileID: 4455263080433830715, guid: ad642aad4a32e5f4288f38f16fecd99b, type: 3}
+  - name: SM_Sandbox_01
+    prefab: {fileID: 5130029478089651992, guid: 189a0b5ee84cb454e98d2835383607d1, type: 3}
+  - name: SM_Sandbox_02
+    prefab: {fileID: 7093660499286963764, guid: ee3d910545b206946a646dfdbb9b8c71, type: 3}
+  - name: SM_Sandbox_03
+    prefab: {fileID: 4259539283039676125, guid: f0badc85adb9b744ea1894728e94ef2f, type: 3}
+  - name: SM_Stand_01
+    prefab: {fileID: 1651336645242926817, guid: 2e045b07ba0f74947bd82b767b57b5fa, type: 3}
+  - name: SM_Stand_02
+    prefab: {fileID: 5564983022489243425, guid: 4de75b156eca74e4cb387cb66d846bca, type: 3}
+  - name: SM_Stone_01
+    prefab: {fileID: 5235933020984592719, guid: fe8749275d701b4418ca6a811ea83976, type: 3}
+  - name: SM_Stone_02
+    prefab: {fileID: 259534554852313541, guid: 9e065b028a5d26a43b4157d88572f54d, type: 3}
+  - name: SM_Swings_01
+    prefab: {fileID: 207510570429624245, guid: 9fc0d344e6ba1574183600c17ba78f3b, type: 3}
+  - name: SM_Swings_02
+    prefab: {fileID: 5617008723372108304, guid: 44239bcf89012c540843eb92d48b4351, type: 3}
+  - name: SM_Swings_03
+    prefab: {fileID: 7690065063643396277, guid: 16d4c257c40500540bf530cf3ca1ae27, type: 3}
+  - name: SM_Swings_04
+    prefab: {fileID: 5322093474552579706, guid: 76127311a732f7f4683e127ce2d794b5, type: 3}
+  - name: SM_Table_01
+    prefab: {fileID: 2803530938579133470, guid: c2c9d020f4e67ae4b83c54faa410ad9e, type: 3}
+  - name: SM_Table_02
+    prefab: {fileID: 7908459327875329471, guid: 12052b0eb059abf42a1c6ce6208507dc, type: 3}
+  - name: SM_Toy_01
+    prefab: {fileID: 4227770572395643567, guid: 7db570eaa30856d4990fda8502c9ce04, type: 3}
+  - name: SM_Toy_02
+    prefab: {fileID: 7718196877719149443, guid: d76604d888e1f2e4a9ea00687d223934, type: 3}
+  - name: SM_Toy_03
+    prefab: {fileID: 2920579843610485532, guid: 5557004b13d0f4644bff0b6278ea475b, type: 3}
+  - name: SM_Toy_04
+    prefab: {fileID: 4994351627686537942, guid: f397ff5fa4702af4eb0ee7721adacc54, type: 3}
+  - name: SM_Toy_05
+    prefab: {fileID: 1860204950555500670, guid: 0841527e7a56414448c3a4f010c3e1fe, type: 3}
+  - name: SM_Toy_06
+    prefab: {fileID: 3885205801483390603, guid: 8162285b6b8717e4bb13e44c94b9e83d, type: 3}
+  - name: SM_Toy_07
+    prefab: {fileID: 6251621407145054174, guid: e82daa09e0925164282b8c8639cd585c, type: 3}
+  - name: SM_Toy_08
+    prefab: {fileID: 1581076150795937726, guid: a9ec45772d935864bbb59e8f4d2feab7, type: 3}
+  - name: SM_Trash_01
+    prefab: {fileID: 8080791612385640318, guid: df5f74d542da77f46b448ff86a251662, type: 3}
+  - name: SM_Trash_02
+    prefab: {fileID: 6598686750349785018, guid: ee4a7f34f5261724c901112cd4fb5846, type: 3}
+  - name: SM_Trash_03
+    prefab: {fileID: 2273859514413515652, guid: 689939cca3be1eb42bb030f4013c62e3, type: 3}
+  - name: SM_Tree_01
+    prefab: {fileID: 3855868508848879697, guid: 6a3bea1dd0263bf43861bde07f3af72f, type: 3}
+  - name: SM_Tree_02
+    prefab: {fileID: 8572224221814955538, guid: fd6a3b627ddc2df4d89542b893289c52, type: 3}
+  - name: SM_Tree_03
+    prefab: {fileID: 6539010581056835241, guid: ead76e3a9a32299448dfa6d8122b482e, type: 3}
+  - name: SM_Tube_01
+    prefab: {fileID: 2463392687493586225, guid: 918a8146c8dd2c749bc63349d9ca7c46, type: 3}
+  - name: Prop_Bathroom_Shower
+    prefab: {fileID: 919132149155446097, guid: 575434845576f6e40ac291d274a5c125, type: 3}
+  - name: Prop_Bathroom_Shower_Curtain
+    prefab: {fileID: 919132149155446097, guid: b27a8803dcf061447ae2288a4ad667db, type: 3}
+  - name: Prop_Bathroom_Toilet
+    prefab: {fileID: 919132149155446097, guid: e5ec68f6cf589c04a9e159ade9bbc5d8, type: 3}
+  - name: Prop_Bathroom_Toilet_Paper_Dispenser
+    prefab: {fileID: 919132149155446097, guid: 32f62b9e91c772a43897da7631af9fea, type: 3}
+  - name: Prop_Bathroom_Towel_Rack
+    prefab: {fileID: 919132149155446097, guid: 00609eed238b69346bc81dc43d782926, type: 3}
+  - name: Prop_Bathroom_Towel_Rack_Stocked
+    prefab: {fileID: 919132149155446097, guid: 2a692941308992a4bbd817c9092f8b33, type: 3}
+  - name: Prop_Bedroom_Bed_Bunk
+    prefab: {fileID: 919132149155446097, guid: e25cb793703cd0d4cbd9cb8a894b47f3, type: 3}
+  - name: Prop_Bedroom_Bed_Queen
+    prefab: {fileID: 919132149155446097, guid: cd39c140d5f2d614d995a06f89ce4ce7, type: 3}
+  - name: Prop_Bedroom_Bed_Single
+    prefab: {fileID: 919132149155446097, guid: 3e47c009342242047b6cc137e4f59641, type: 3}
+  - name: Prop_Bedroom_Dresser_Double
+    prefab: {fileID: 919132149155446097, guid: e8b6a7f83ad30ee4fae87957755ce693, type: 3}
+  - name: Prop_Bedroom_Dresser_Mirror
+    prefab: {fileID: 919132149155446097, guid: 8a3fe610fc199e54fbd4d25eb029bc1a, type: 3}
+  - name: Prop_Bedroom_Dresser_Single
+    prefab: {fileID: 919132149155446097, guid: 74cadd6b516bc50419a50474c1aff45e, type: 3}
+  - name: Prop_Bedroom_Dresser_Single_Tall
+    prefab: {fileID: 919132149155446097, guid: 551ded46ab08ec34594cdd8ab14d6590, type: 3}
+  - name: Prop_Curtains_Double
+    prefab: {fileID: 919132149155446097, guid: 1aca1759a0fc75b4ca036068be7e565f, type: 3}
+  - name: Prop_Curtains_Single
+    prefab: {fileID: 919132149155446097, guid: 96a9f83a5382ac547b86f70a9c2c643a, type: 3}
+  - name: Prop_Dining_Room_Chair
+    prefab: {fileID: 919132149155446097, guid: 87f28732efd3e0b4db7e268da9fffb81, type: 3}
+  - name: Prop_Dining_Room_Table_Modular_Center
+    prefab: {fileID: 919132149155446097, guid: 779f92b342fc1eb4d89b36f557cacb1f, type: 3}
+  - name: Prop_Dining_Room_Table_Modular_Corner
+    prefab: {fileID: 919132149155446097, guid: 25ed8efb6e006ba429f2680b7d3faa31, type: 3}
+  - name: Prop_Dining_Room_Table_Modular_Side
+    prefab: {fileID: 919132149155446097, guid: 9fd5220e42e4dff498093ca6461d1355, type: 3}
+  - name: Prop_Dining_Room_Table_Rectangle
+    prefab: {fileID: 919132149155446097, guid: 46226af1f6c4a9040ae917cb34c0f6ce, type: 3}
+  - name: Prop_Dining_Room_Table_Square
+    prefab: {fileID: 919132149155446097, guid: 5096cc29353370a40ab2cf759629d256, type: 3}
+  - name: Prop_Exterior_Chimney
+    prefab: {fileID: 919132149155446097, guid: 79c9b9381f29e3b4fad25c268f02e4eb, type: 3}
+  - name: Prop_Exterior_Shutter_Louvered
+    prefab: {fileID: 919132149155446097, guid: 17fd7349c5ff7cb469a10c9ab3608a74, type: 3}
+  - name: Prop_Exterior_Shutter_Raised_Panel
+    prefab: {fileID: 919132149155446097, guid: dca0ba011aa363048addc714b948a4aa, type: 3}
+  - name: Prop_Fireplace
+    prefab: {fileID: 919132149155446097, guid: c81537aeebb2ff74c8da580221bb88e7, type: 3}
+  - name: Prop_Fireplace_Mid
+    prefab: {fileID: 919132149155446097, guid: b4d28071710918140abe4d145f0b049e, type: 3}
+  - name: Prop_Kitchen_Bar_Stool
+    prefab: {fileID: 919132149155446097, guid: c6474724d0120a445a40d88fc8b5671f, type: 3}
+  - name: Prop_Kitchen_Microwave
+    prefab: {fileID: 919132149155446097, guid: 0f02872f89b41ee4b8806b02304c8256, type: 3}
+  - name: Prop_Kitchen_Oven
+    prefab: {fileID: 919132149155446097, guid: 0f91571b9c1832b43856159bc3695a59, type: 3}
+  - name: Prop_Kitchen_Refrigerator
+    prefab: {fileID: 919132149155446097, guid: 1042a5424d2ae064296f6e0a5ca602e3, type: 3}
+  - name: Prop_Kitchen_Trashcan
+    prefab: {fileID: 919132149155446097, guid: 0ac5bc8b5f992fc4ea3914149ebc1c7b, type: 3}
+  - name: Prop_Living_Room_Coffee_Table
+    prefab: {fileID: 919132149155446097, guid: 1af4efb990fd9c546938abcb5a41d446, type: 3}
+  - name: Prop_Living_Room_Modular_Couch_Center
+    prefab: {fileID: 919132149155446097, guid: e6da8914f3175bf4d9bd31b3856d2381, type: 3}
+  - name: Prop_Living_Room_Modular_Couch_Corner
+    prefab: {fileID: 919132149155446097, guid: 3bbf4c8745b0ee04e8e68ea00fe03798, type: 3}
+  - name: Prop_Living_Room_Modular_Couch_End
+    prefab: {fileID: 919132149155446097, guid: c582201047000ae4ea34b01ff58be135, type: 3}
+  - name: Prop_Living_Room_Modular_Couch_Leg_Rest
+    prefab: {fileID: 919132149155446097, guid: d3f180747f701bb48badc73bdaef8933, type: 3}
+  - name: Prop_Living_Room_Side_Table
+    prefab: {fileID: 919132149155446097, guid: 47899a83d95a32943b01cbb7a43de49c, type: 3}
+  - name: Prop_Living_Room_TV
+    prefab: {fileID: 919132149155446097, guid: ebed84b00734b864091ed37bbda4ddcd, type: 3}
+  - name: Prop_Living_Room_TV_Stand
+    prefab: {fileID: 919132149155446097, guid: cce1d5549e6ff064d8872104bbbcb0f3, type: 3}
+  - name: Prop_Misc_Ceiling_Fan_5
+    prefab: {fileID: 919132149155446097, guid: b46619a2ba09904419eed178d330fc99, type: 3}
+  - name: Prop_Misc_Ceiling_Fan_6
+    prefab: {fileID: 919132149155446097, guid: dbcd8f84fecfcdd418493415317be64f, type: 3}
+  - name: Prop_Misc_Ceiling_Light_3
+    prefab: {fileID: 919132149155446097, guid: 8c4bcbb98bc32d34695c05a9d4ce8c59, type: 3}
+  - name: Prop_Misc_Ceiling_Light_Large
+    prefab: {fileID: 919132149155446097, guid: 5118827c7dce53742a0523bcd3262390, type: 3}
+  - name: Prop_Misc_Lamp
+    prefab: {fileID: 919132149155446097, guid: 554d836208492e142a22c851f0a52fee, type: 3}
+  - name: Prop_Misc_Picture_Landscape
+    prefab: {fileID: 919132149155446097, guid: 96cbe6031fc6cbb4fa801821e799e80a, type: 3}
+  - name: Prop_Misc_Picture_Portrait
+    prefab: {fileID: 919132149155446097, guid: 72d1c958e4bf1a848a7b2006109f1dd8, type: 3}
+  - name: Prop_Misc_Picture_Square_Large
+    prefab: {fileID: 919132149155446097, guid: 47efc553fb1a3ef42b77245903bb5de5, type: 3}
+  - name: Prop_Misc_Picture_Square_Small
+    prefab: {fileID: 919132149155446097, guid: b7ad9e3b919fcb042b889d978eef4691, type: 3}
+  - name: Prop_Misc_Rug_Circle
+    prefab: {fileID: 919132149155446097, guid: 17e3fdb6350556b4a8c68c23bb862562, type: 3}
+  - name: Prop_Misc_Rug_Rectangle
+    prefab: {fileID: 919132149155446097, guid: 2be8d7ea53a068e44b6c9f39a622b2fc, type: 3}
+  - name: Prop_Misc_Rug_Rounded_Ends
+    prefab: {fileID: 919132149155446097, guid: 30fefccd38a47f040afb2f14f341b4ec, type: 3}
+  - name: Prop_Misc_Rug_Square
+    prefab: {fileID: 919132149155446097, guid: 3ed5cd88ceb5ee7439b956acda70d015, type: 3}
+  - name: Prop_Misc_Trashcan
+    prefab: {fileID: 919132149155446097, guid: de534e2b1485c7c4a97b25224c672fed, type: 3}
+  - name: Structure_Balcony_1_Edge
+    prefab: {fileID: 919132149155446097, guid: f0f218958419caa488b777317704f2c5, type: 3}
+  - name: Structure_Balcony_2_Edges_Corner
+    prefab: {fileID: 919132149155446097, guid: d0e8975b6c650d4488af88c74ff75ae0, type: 3}
+  - name: Structure_Balcony_2_Edges_Opposite
+    prefab: {fileID: 919132149155446097, guid: ecd73942ff11f224fa909c0038c0aed0, type: 3}
+  - name: Structure_Balcony_3_Edges
+    prefab: {fileID: 919132149155446097, guid: b94afa8e67f161b40b1a4741c64e03d6, type: 3}
+  - name: Structure_Balcony_4_Edges
+    prefab: {fileID: 919132149155446097, guid: 08fb48a9f060f98479d51d4d6cc3bbb4, type: 3}
+  - name: Structure_Bathroom_Cabinet_End
+    prefab: {fileID: 919132149155446097, guid: 9b1ff7ba4ec62a847a292769d18d9a39, type: 3}
+  - name: Structure_Bathroom_Cabinet_Full
+    prefab: {fileID: 919132149155446097, guid: 2fec2c111bc7a9a48bb8b8eedc0db376, type: 3}
+  - name: Structure_Bathroom_Cabinet_Half
+    prefab: {fileID: 919132149155446097, guid: 2b1ef06a1b3764f4284231f4441d9f85, type: 3}
+  - name: Structure_Bathroom_Cabinet_Sink
+    prefab: {fileID: 919132149155446097, guid: 3cf63b6a4e8ad4e41afa9e6bc61172c5, type: 3}
+  - name: Structure_Bathroom_Tile_Wall
+    prefab: {fileID: 919132149155446097, guid: 5b561627379463040abb836a52372748, type: 3}
+  - name: Structure_Bathroom_Tile_Wall_Corner
+    prefab: {fileID: 919132149155446097, guid: f93991f451ec34d47a9a53739fbdcfa6, type: 3}
+  - name: Structure_Ceiling_Beam_Angled
+    prefab: {fileID: 919132149155446097, guid: 5431cb9358793c94d9f4bda0e9446fa8, type: 3}
+  - name: Structure_Ceiling_Beam_Angled_Offset
+    prefab: {fileID: 919132149155446097, guid: 972c43d735eba314589a5818b2c6f82f, type: 3}
+  - name: Structure_Ceiling_Beam_Straight
+    prefab: {fileID: 919132149155446097, guid: bf31dde353f6af348bdd8695eb562947, type: 3}
+  - name: Structure_Exterior_Door
+    prefab: {fileID: 919132149155446097, guid: 7e2256ec3ea5d4544bd86cf7ca59b9de, type: 3}
+  - name: Structure_Exterior_Doorway
+    prefab: {fileID: 919132149155446097, guid: 5b6908fa2cd349e4780c10308f1f1e97, type: 3}
+  - name: Structure_Exterior_Doorway_Sidelight
+    prefab: {fileID: 919132149155446097, guid: 2169561656775874594fe537bc1ee082, type: 3}
+  - name: Structure_Exterior_Wall_Corner
+    prefab: {fileID: 919132149155446097, guid: f0e445b9f0f1c3e43bde4284dc13e6c0, type: 3}
+  - name: Structure_Exterior_Wall_Straight
+    prefab: {fileID: 919132149155446097, guid: d80b582b80c604446b2a4502fddd8858, type: 3}
+  - name: Structure_Exterior_Window_Double
+    prefab: {fileID: 919132149155446097, guid: fd0320a4573117c4fb75b56f2aaa0175, type: 3}
+  - name: Structure_Exterior_Window_Single
+    prefab: {fileID: 919132149155446097, guid: 87214928b5a49d3468f1aff67e85cb16, type: 3}
+  - name: Structure_Kitchen_Bar_Center
+    prefab: {fileID: 919132149155446097, guid: 8462785b0db5ca84581ffc56951249ca, type: 3}
+  - name: Structure_Kitchen_Bar_Corner_Inner
+    prefab: {fileID: 919132149155446097, guid: ff587d79890dc4346a503e4ff3c68235, type: 3}
+  - name: Structure_Kitchen_Bar_Corner_Outer
+    prefab: {fileID: 919132149155446097, guid: 1604e300a5baad94faa985f110ff9421, type: 3}
+  - name: Structure_Kitchen_Bar_Edge
+    prefab: {fileID: 919132149155446097, guid: 429a249fcc681ae41a394ffc1e6e1db3, type: 3}
+  - name: Structure_Kitchen_Bar_Half
+    prefab: {fileID: 919132149155446097, guid: 30cd04c04fd408d43a8377078ab6d3d8, type: 3}
+  - name: Structure_Kitchen_Cabinet_Base_Corner
+    prefab: {fileID: 919132149155446097, guid: 0c928cc968f4ee3469cd06b53e97105c, type: 3}
+  - name: Structure_Kitchen_Cabinet_Base_Edge
+    prefab: {fileID: 919132149155446097, guid: bffd30985c28d944a918a4387a3f0f6b, type: 3}
+  - name: Structure_Kitchen_Cabinet_Base_Full
+    prefab: {fileID: 919132149155446097, guid: 21b5be68a5ee5ea408b4881df54a5c7e, type: 3}
+  - name: Structure_Kitchen_Cabinet_Base_Half
+    prefab: {fileID: 919132149155446097, guid: d3954a3bd7ed8f848b4bd6c3eea3c9e5, type: 3}
+  - name: Structure_Kitchen_Cabinet_Base_Sink
+    prefab: {fileID: 919132149155446097, guid: a955a144f61b15647b177c9d9a4ec6f1, type: 3}
+  - name: Structure_Kitchen_Cabinet_Side_Shelves
+    prefab: {fileID: 919132149155446097, guid: a5d4d9f9f4df7ee4fb5faa8672b561a1, type: 3}
+  - name: Structure_Kitchen_Cabinet_Wall_Corner
+    prefab: {fileID: 919132149155446097, guid: f43568dcc69dc2748bee4a3e3144f355, type: 3}
+  - name: Structure_Kitchen_Cabinet_Wall_Full
+    prefab: {fileID: 919132149155446097, guid: 21049bf1751fb95439442cf59a565f8a, type: 3}
+  - name: Structure_Kitchen_Cabinet_Wall_Half
+    prefab: {fileID: 919132149155446097, guid: 5c6cd2a2683a2b14395a734a1818e073, type: 3}
+  - name: Structure_Kitchen_Cabinet_Wall_Open
+    prefab: {fileID: 919132149155446097, guid: 9e3042a53aadd47448d000580e3a66c5, type: 3}
+  - name: Structure_Kitchen_Cabinet_Wall_Short
+    prefab: {fileID: 919132149155446097, guid: c6cbb086a5a4cde41b8c0326cdd6ca36, type: 3}
+  - name: Structure_Roof_Center_Eave
+    prefab: {fileID: 919132149155446097, guid: 980071d2d362db84eb70021d7c60f43a, type: 3}
+  - name: Structure_Roof_Center_Full
+    prefab: {fileID: 919132149155446097, guid: 1e71ec8b4e56b2f43a1db26d3b7d6fb9, type: 3}
+  - name: Structure_Roof_Center_Half
+    prefab: {fileID: 919132149155446097, guid: cd0753b1f92bd6a46bbf961ae57d3fdd, type: 3}
+  - name: Structure_Roof_Edge_Eave
+    prefab: {fileID: 919132149155446097, guid: a7e8698778968464a8b09f322493bc56, type: 3}
+  - name: Structure_Roof_Edge_Full
+    prefab: {fileID: 919132149155446097, guid: ae0f5d0de90304541a9f1cb57c31ba7a, type: 3}
+  - name: Structure_Roof_Edge_Half
+    prefab: {fileID: 919132149155446097, guid: 54c5cfcc949e0fe4c9d134f9e0dbdbbf, type: 3}
+  - name: Structure_Stairs_Curved
+    prefab: {fileID: 919132149155446097, guid: bce7841f6f7353a4fa6f4ab443b65b7b, type: 3}
+  - name: Structure_Stairs_Railing_Landing_Corner
+    prefab: {fileID: 919132149155446097, guid: 6409f3284480fe648836287bc057a27a, type: 3}
+  - name: Structure_Stairs_Railing_Landing_Side
+    prefab: {fileID: 919132149155446097, guid: 1e09da7ae32694647bb21fdb1bd16095, type: 3}
+  - name: Structure_Stairs_Railing_Peg
+    prefab: {fileID: 919132149155446097, guid: 9048aff27bb21af47a0c06096f1cc6da, type: 3}
+  - name: Structure_Stairs_Railing_Post
+    prefab: {fileID: 919132149155446097, guid: e29037bda99163a479f8e40fb31846cc, type: 3}
+  - name: Structure_Stairs_Railing_Rising_Curved_Inner
+    prefab: {fileID: 919132149155446097, guid: bd0ff7095b98a244c9204181849f66b4, type: 3}
+  - name: Structure_Stairs_Railing_Rising_Curved_Outer
+    prefab: {fileID: 919132149155446097, guid: 26fea2b3a6abbd94e8c77f2c2b5c0ec7, type: 3}
+  - name: Structure_Stairs_Railing_Rising_Straight
+    prefab: {fileID: 919132149155446097, guid: ee464692b1d0754468ac475bd0767ee8, type: 3}

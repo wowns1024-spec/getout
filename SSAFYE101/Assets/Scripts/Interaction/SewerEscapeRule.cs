@@ -1,3 +1,5 @@
+using System;
+
 namespace GetOut.Interaction
 {
     // GAME_RULES 하수구 탈출 절을 옮긴 첫 기믹 규칙.
@@ -6,6 +8,7 @@ namespace GetOut.Interaction
     public sealed class SewerEscapeRule : IHoldInteractionRule
     {
         private readonly SewerEscapeSettings _settings;
+        private readonly EscapeTimeWindow _window;
 
         // "하수구는 한 판에 한 번, 도둑 한 명만 사용할 수 있다."
         // 사용 확정은 Host 판정 사항이므로(GAME_RULES 198행) 탈출 완료 시 MarkUsed()로 확정한다.
@@ -13,9 +16,13 @@ namespace GetOut.Interaction
 
         public float HoldSeconds => _settings.HoldSeconds;
 
-        public SewerEscapeRule(SewerEscapeSettings settings)
+        public SewerEscapeRule(SewerEscapeSettings settings, EscapeTimeWindow window)
         {
+            // default 우회 방어 — 무엇이 초기화됨인지는 각 설정 struct가 답한다 (SettingsGuard)
+            SettingsGuard.ThrowIfDefault(in settings, nameof(settings));
+            SettingsGuard.ThrowIfDefault(in window, nameof(window));
             _settings = settings;
+            _window = window;
         }
 
         public HoldRuleVerdict CanBegin(in ActorSnapshot actor)
@@ -43,15 +50,18 @@ namespace GetOut.Interaction
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.TargetAlreadyUsed);
             }
-            // "유효 거리를 벗어나거나" → 취소
-            if (actor.DistanceToTarget > _settings.MaxInteractDistance)
+            // "본게임 5분부터 사용 가능" / "완료 시각이 6분과 같거나 빠를 때만 성공" —
+            // 시작·지속·완료 재검증이 전부 이 판정을 지나므로 마감을 넘긴 홀드는 다음 판정에서 취소된다.
+            HoldDenyReason windowDeny = _window.JudgeAt(actor.MatchElapsedSeconds);
+            if (windowDeny != HoldDenyReason.None)
             {
-                return HoldRuleVerdict.Deny(HoldDenyReason.TooFar);
+                return HoldRuleVerdict.Deny(windowDeny);
             }
-            // "피해, 넉백, 마취총 수면, 테이저건 행동 불가, 체력 소진 기절" → 취소
-            if (actor.IsIncapacitated)
+            // 거리·상태이상은 홀드형 공통 검사 (CommonHoldChecks — 경계 해석도 그쪽 한 곳)
+            HoldDenyReason commonDeny = CommonHoldChecks.Check(in actor, _settings.MaxInteractDistance);
+            if (commonDeny != HoldDenyReason.None)
             {
-                return HoldRuleVerdict.Deny(HoldDenyReason.ActorIncapacitated);
+                return HoldRuleVerdict.Deny(commonDeny);
             }
             return HoldRuleVerdict.Allow();
         }
