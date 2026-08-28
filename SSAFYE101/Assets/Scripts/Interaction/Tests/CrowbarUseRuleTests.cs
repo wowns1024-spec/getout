@@ -14,6 +14,7 @@ namespace GetOut.Interaction.Tests
 
         private SafeOperatorSourceStub _operators;
         private SafeCrackingProgress _progress;
+        private RestraintLedger _restraints;
         private CrowbarUseRule _rule;
 
         internal static SafeCrackingSettings SafeSettings() => new SafeCrackingSettings(
@@ -37,15 +38,17 @@ namespace GetOut.Interaction.Tests
             _operators = new SafeOperatorSourceStub();
             _operators.Grant(Operator);
             _progress = new SafeCrackingProgress(SafeSettings(), "1234");
-            _rule = new CrowbarUseRule(_progress, _operators, Settings());
+            _restraints = new RestraintLedger();
+            _rule = new CrowbarUseRule(_progress, _operators, _restraints, Settings());
         }
 
         [Test]
         public void Constructor_InvalidArguments_Throw()
         {
-            Assert.Throws<ArgumentNullException>(() => new CrowbarUseRule(null, _operators, Settings()));
-            Assert.Throws<ArgumentNullException>(() => new CrowbarUseRule(_progress, null, Settings()));
-            Assert.Throws<ArgumentException>(() => new CrowbarUseRule(_progress, _operators, default));
+            Assert.Throws<ArgumentNullException>(() => new CrowbarUseRule(null, _operators, _restraints, Settings()));
+            Assert.Throws<ArgumentNullException>(() => new CrowbarUseRule(_progress, null, _restraints, Settings()));
+            Assert.Throws<ArgumentNullException>(() => new CrowbarUseRule(_progress, _operators, null, Settings()));
+            Assert.Throws<ArgumentException>(() => new CrowbarUseRule(_progress, _operators, _restraints, default));
             Assert.Throws<ArgumentOutOfRangeException>(() => new CrowbarSettings(0f, MaxDist));
             Assert.Throws<ArgumentOutOfRangeException>(() => new CrowbarSettings(HoldSeconds, 0f));
         }
@@ -107,6 +110,25 @@ namespace GetOut.Interaction.Tests
             Assert.AreEqual(
                 HoldDenyReason.MissingEquipment,
                 _rule.CanBegin(Thief(equipment: EquipmentFlags.Scissors)).Reason);
+        }
+
+        // "속박된 도둑은 이동, 공격, 장비 사용, 상호작용을 할 수 없다" — 금고 앞에서 묶이면
+        // 기절이 끝나 상태이상이 풀려도 권한과 빠루를 그대로 쥔 채 남는다.
+        [Test]
+        public void RestrainedOperator_IsDeniedAndCannotComplete()
+        {
+            _restraints.Restrain(Operator);
+
+            HoldRuleVerdict verdict = _rule.CanBegin(Thief());
+            Assert.IsFalse(verdict.Allowed);
+            Assert.AreEqual(HoldDenyReason.ActorRestrained, verdict.Reason);
+
+            Assert.IsFalse(_rule.TryCompleteUse(Thief()));
+            Assert.AreEqual(SafeStage.Dial, _progress.Stage);
+
+            // 구조되면 다시 쓸 수 있다.
+            _restraints.Release(Operator);
+            Assert.IsTrue(_rule.TryCompleteUse(Thief()));
         }
 
         [Test]

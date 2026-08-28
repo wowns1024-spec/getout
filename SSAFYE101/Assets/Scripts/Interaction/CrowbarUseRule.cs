@@ -10,18 +10,25 @@ namespace GetOut.Interaction
     // 생략이다 — 단계가 순차라 "임의" = 지금 막혀 있는 그 단계이므로 대상을 따로 고르지
     // 않는다. MVP에는 락픽이 없어 "서로 다른 단계에 연결" 조항은 아직 걸리지 않는다.
     //
-    // 시야는 검사하지 않는다. 조작 권한자만 쓸 수 있고 권한은 금고 앞에서 얻는 것이라
-    // 벽 너머 사용이 성립할 수 없다 (자동차 출발과 같은 이유).
+    // 시야는 여기서 검사하지 않는다 — 조작 권한을 얻는 자리인 금고 조작 규칙(후속)이
+    // 시작 조건으로 가질 몫이기 때문이다. 다만 그 규칙이 아직 없으므로 지금은 아무것도
+    // 그 전제를 강제하지 않는다: 조작 권한 규칙이 시야를 걸지 않으면 유효 거리만으로는
+    // 얇은 벽 너머·아래층에서도 생략이 성립한다. 그 규칙의 요구사항으로 넘긴다.
     // 선점 예약과 시간 전이는 IHoldAuthority/HoldInteractionTracker 몫이다.
     public sealed class CrowbarUseRule : IHoldInteractionRule
     {
         private readonly SafeCrackingProgress _progress;
         private readonly ISafeOperatorSource _operators;
+        private readonly RestraintLedger _restraints;
         private readonly CrowbarSettings _settings;
 
         public float HoldSeconds => _settings.HoldSeconds;
 
-        public CrowbarUseRule(SafeCrackingProgress progress, ISafeOperatorSource operators, CrowbarSettings settings)
+        public CrowbarUseRule(
+            SafeCrackingProgress progress,
+            ISafeOperatorSource operators,
+            RestraintLedger restraints,
+            CrowbarSettings settings)
         {
             if (progress == null)
             {
@@ -31,10 +38,15 @@ namespace GetOut.Interaction
             {
                 throw new ArgumentNullException(nameof(operators));
             }
+            if (restraints == null)
+            {
+                throw new ArgumentNullException(nameof(restraints));
+            }
             // default 우회 방어 — 무엇이 초기화됨인지는 설정 struct가 답한다 (SettingsGuard)
             SettingsGuard.ThrowIfDefault(in settings, nameof(settings));
             _progress = progress;
             _operators = operators;
+            _restraints = restraints;
             _settings = settings;
         }
 
@@ -66,6 +78,14 @@ namespace GetOut.Interaction
             if ((actor.Equipment & EquipmentFlags.Crowbar) == 0)
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.MissingEquipment);
+            }
+            // "속박된 도둑은 이동, 공격, 장비 사용, 상호작용을 할 수 없다" — 속박은 상태이상과
+            // 다른 축이라 공통 검사가 잡지 못한다. 조작 권한을 쥔 채 묶이는 경우가 실제로
+            // 있다: 금고 앞에서 기절해 케이블타이에 묶이면 기절이 끝나 상태이상은 풀려도
+            // 속박은 남고, 권한 예약은 아무도 회수해주지 않는다.
+            if (_restraints.IsRestrained(actor.ActorId))
+            {
+                return HoldRuleVerdict.Deny(HoldDenyReason.ActorRestrained);
             }
             // 거리·상태이상은 홀드형 공통 검사 (CommonHoldChecks — 경계 해석도 그쪽 한 곳)
             HoldDenyReason commonDeny = CommonHoldChecks.Check(in actor, _settings.MaxInteractDistance);

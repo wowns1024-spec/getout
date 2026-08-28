@@ -12,6 +12,7 @@ namespace GetOut.Interaction.Tests
 
         private SafeOperatorSourceStub _operators;
         private SafeCrackingProgress _progress;
+        private RestraintLedger _restraints;
         private CrowbarUseRule _rule;
 
         [SetUp]
@@ -19,7 +20,8 @@ namespace GetOut.Interaction.Tests
         {
             _operators = new SafeOperatorSourceStub();
             _progress = new SafeCrackingProgress(CrowbarUseRuleTests.SafeSettings(), "1234");
-            _rule = new CrowbarUseRule(_progress, _operators, CrowbarUseRuleTests.Settings());
+            _restraints = new RestraintLedger();
+            _rule = new CrowbarUseRule(_progress, _operators, _restraints, CrowbarUseRuleTests.Settings());
         }
 
         private static ActorSnapshot Thief(int actorId) =>
@@ -86,8 +88,7 @@ namespace GetOut.Interaction.Tests
         [Test]
         public void SafeOpenedByCrowbars_ReleasesTheMoneyBag()
         {
-            var restraints = new RestraintLedger();
-            var bag = new MoneyBagLedger(restraints, MoneyBagLedgerTests.Settings());
+            var bag = new MoneyBagLedger(_restraints, MoneyBagLedgerTests.Settings());
             Assert.That(bag.TryPickUp(Thief(ThiefA)).Allowed, Is.False);
 
             SkipOneStageAs(ThiefA);
