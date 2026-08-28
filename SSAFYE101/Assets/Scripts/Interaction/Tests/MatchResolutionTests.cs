@@ -129,19 +129,53 @@ namespace GetOut.Interaction.Tests
         {
             Assert.Throws<ArgumentNullException>(() => _match.ResolveCarDeparture(null));
             Assert.Throws<ArgumentException>(() => _match.ResolveCarDeparture(Array.Empty<int>()));
-            Assert.Throws<ArgumentException>(() => _match.ResolveCarDeparture(new[] { ThiefA, ThiefA }));
-            // 절반만 확정되고 던지면 남은 도둑 집합이 어긋난다 — 아무도 확정되지 않아야 한다.
+            Assert.Throws<ArgumentException>(() => _match.ResolveCarDeparture(new[] { ThiefA, 99 }));
             Assert.AreEqual(4, _match.RemainingThiefCount);
+            Assert.IsFalse(_match.IsRouteSpent(EscapeRoute.Car));
+        }
+
+        // 출발은 되돌릴 수 없다. 이미 결과가 확정된 탑승자(이탈 등으로 좌석에 남은 도둑)가
+        // 섞여 있어도 정말로 탈출한 나머지가 미확정으로 남으면 안 된다.
+        [Test]
+        public void CarDeparture_SettledOccupantInList_IsSkippedNotThrown()
+        {
+            _match.ResolveDisconnect(ThiefA);
+
+            _match.ResolveCarDeparture(new[] { ThiefA, ThiefB });
+
+            Assert.AreEqual(PersonalOutcome.Disconnected, _match.GetOutcome(ThiefA));
+            Assert.AreEqual(PersonalOutcome.Escaped, _match.GetOutcome(ThiefB));
+            Assert.IsTrue(_match.IsRouteSpent(EscapeRoute.Car));
         }
 
         [Test]
-        public void SettledThief_CannotEscapeAgain()
+        public void SettledThief_CannotUseSewerAgain()
+        {
+            _match.ResolveCarDeparture(new[] { ThiefA });
+
+            // 하수구는 사용되지 않았지만 A는 이미 떠났다.
+            Assert.Throws<InvalidOperationException>(() => _match.ResolveSewerEscape(ThiefA));
+            Assert.IsFalse(_match.IsRouteSpent(EscapeRoute.Sewer));
+        }
+
+        // "하수구는 한 판에 한 번, 도둑 한 명만" / "자동차는 한 판에 한 번만 출발할 수 있고" —
+        // 완료 통보가 두 번 들어와도 두 번째 도둑이 같은 길로 나가지 못한다.
+        [Test]
+        public void SpentSewer_CannotBeUsedTwice()
         {
             _match.ResolveSewerEscape(ThiefA);
 
-            Assert.Throws<InvalidOperationException>(() => _match.ResolveCarDeparture(new[] { ThiefA, ThiefB }));
+            Assert.Throws<InvalidOperationException>(() => _match.ResolveSewerEscape(ThiefB));
             Assert.AreEqual(PersonalOutcome.Undetermined, _match.GetOutcome(ThiefB));
-            Assert.IsFalse(_match.IsRouteSpent(EscapeRoute.Car));
+        }
+
+        [Test]
+        public void SpentCar_CannotDepartTwice()
+        {
+            _match.ResolveCarDeparture(new[] { ThiefA });
+
+            Assert.Throws<InvalidOperationException>(() => _match.ResolveCarDeparture(new[] { ThiefB }));
+            Assert.AreEqual(PersonalOutcome.Undetermined, _match.GetOutcome(ThiefB));
         }
 
         [Test]
@@ -174,15 +208,46 @@ namespace GetOut.Interaction.Tests
         {
             GiveBagTo(ThiefA);
 
-            Assert.IsTrue(_match.ResolveDisconnect(ThiefA));
+            Assert.AreEqual(MatchEndReason.None, _match.ResolveDisconnect(ThiefA));
 
             Assert.AreEqual(PersonalOutcome.Disconnected, _match.GetOutcome(ThiefA));
             Assert.AreEqual(MoneyBagLocation.OnGround, _bag.Location);
             Assert.IsFalse(_bag.IsExtracted);
-            // 두 번째 통보와 종료 후 통보는 아무 일도 하지 않는다.
-            Assert.IsFalse(_match.ResolveDisconnect(ThiefA));
+            // 두 번째 통보는 결과를 바꾸지 않는다.
+            Assert.AreEqual(MatchEndReason.None, _match.ResolveDisconnect(ThiefA));
+            Assert.AreEqual(PersonalOutcome.Disconnected, _match.GetOutcome(ThiefA));
+            // 종료 후 통보는 이미 확정된 결과를 덮지 않는다.
             _match.ResolvePoliceArrival();
-            Assert.IsFalse(_match.ResolveDisconnect(ThiefB));
+            Assert.AreEqual(MatchEndReason.PoliceArrived, _match.ResolveDisconnect(ThiefB));
+            Assert.AreEqual(PersonalOutcome.Arrested, _match.GetOutcome(ThiefB));
+        }
+
+        // 마지막 미확정 도둑이 이탈하면 이탈도 경기를 끝낸다 — 그래서 종료 이유를 돌려준다.
+        [Test]
+        public void Disconnect_OfLastRemainingThief_EndsMatch()
+        {
+            _match.ResolveCarDeparture(new[] { ThiefA, ThiefB, ThiefC });
+
+            Assert.AreEqual(MatchEndReason.AllOutcomesSettled, _match.ResolveDisconnect(ThiefD));
+            Assert.IsTrue(_match.IsEnded);
+            Assert.IsTrue(_match.HomeownerWins);
+        }
+
+        // 집주인도 "떨어진 돈보따리를 들어 다른 위치로 옮길 수 있다" — 그가 들고 나가면
+        // 돈보따리는 아무도 주울 수 없는 상태로 남는다. 명부에 없다고 던져서도 안 된다.
+        [Test]
+        public void Disconnect_OfHomeownerCarryingBag_DropsItWithoutThrowing()
+        {
+            const int Homeowner = 9;
+            _bag.ReleaseFromSafe();
+            Assert.IsTrue(_bag.TryPickUp(
+                new ActorSnapshot(Homeowner, PlayerRole.Homeowner, 1f, true, IncapacitationKind.None, 300f)).Allowed);
+
+            Assert.AreEqual(MatchEndReason.None, _match.ResolveDisconnect(Homeowner));
+
+            Assert.AreEqual(MoneyBagLocation.OnGround, _bag.Location);
+            Assert.AreEqual(4, _match.RemainingThiefCount);
+            Assert.IsTrue(_bag.TryPickUp(Thief(ThiefA)).Allowed);
         }
 
         [Test]

@@ -106,6 +106,24 @@ namespace GetOut.Interaction.Tests
             Assert.That(_match.RemainingThiefCount, Is.EqualTo(0));
         }
 
+        // 마지막 탈출이 두 번째 탈출로를 소진하면서 동시에 전원의 결과를 확정하면,
+        // 아무도 체포되지 않았으므로 종료 이유는 자동 체포가 아니라 전원 결과 확정이다.
+        [Test]
+        public void LastRouteEscape_TakingEveryoneLeft_ReportsAllOutcomesSettled()
+        {
+            EscapeThroughSewer(ThiefA);
+
+            EscapeResolution resolution = DepartCar(ThiefB, ThiefC, ThiefD);
+
+            Assert.That(resolution.EndReason, Is.EqualTo(MatchEndReason.AllOutcomesSettled));
+            Assert.That(_match.IsRouteSpent(EscapeRoute.Car), Is.True);
+            Assert.That(_match.IsRouteSpent(EscapeRoute.Sewer), Is.True);
+            foreach (int actorId in Roster)
+            {
+                Assert.That(_match.GetOutcome(actorId), Is.EqualTo(PersonalOutcome.Escaped));
+            }
+        }
+
         // "돈보따리가 반출되지 않았고 남은 도둑 전원이 속박되어 구조 가능한 자유 도둑이
         //  없다면 집주인 승리로 즉시 종료한다."
         [Test]
@@ -205,7 +223,7 @@ namespace GetOut.Interaction.Tests
             _bag.ReleaseFromSafe();
             Assert.That(_bag.TryPickUp(Thief(ThiefA)).Allowed, Is.True);
 
-            Assert.That(_match.ResolveDisconnect(ThiefA), Is.True);
+            Assert.That(_match.ResolveDisconnect(ThiefA), Is.EqualTo(MatchEndReason.None));
             Assert.That(_match.GetOutcome(ThiefA), Is.EqualTo(PersonalOutcome.Disconnected));
             Assert.That(_bag.Location, Is.EqualTo(MoneyBagLocation.OnGround));
 

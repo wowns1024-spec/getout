@@ -127,6 +127,7 @@ namespace GetOut.Interaction
         public EscapeResolution ResolveSewerEscape(int escapedActorId)
         {
             RequireRunning();
+            RequireRouteUnspent(EscapeRoute.Sewer);
             RequireUnsettled(escapedActorId);
 
             // ① 개인 결과 먼저 — 반출 판정도 이 단계에 속한다.
@@ -145,6 +146,7 @@ namespace GetOut.Interaction
         public EscapeResolution ResolveCarDeparture(IReadOnlyList<int> departedOccupants)
         {
             RequireRunning();
+            RequireRouteUnspent(EscapeRoute.Car);
             if (departedOccupants == null)
             {
                 throw new ArgumentNullException(nameof(departedOccupants));
@@ -154,17 +156,15 @@ namespace GetOut.Interaction
             {
                 throw new ArgumentException("탑승자 없는 자동차 출발은 성립하지 않는다.", nameof(departedOccupants));
             }
-            // 확정을 시작하기 전에 전원을 검사한다 — 중간에 실패해 절반만 확정되면
-            // 남은 도둑 집합이 어긋난 채 종료 판정으로 넘어간다.
+
+            // 확정을 시작하기 전에 명부 소속만 검사한다 — 중간에 던지면 절반만 확정된 채
+            // 남은 도둑 집합이 어긋난다. 이미 결과가 확정된 탑승자는 여기서 걸러내지
+            // 않는다. 그건 오류가 아니라 건너뛸 대상이다(아래 참조).
             for (int i = 0; i < departedOccupants.Count; i++)
             {
-                RequireUnsettled(departedOccupants[i]);
-                for (int j = 0; j < i; j++)
+                if (!_outcomes.ContainsKey(departedOccupants[i]))
                 {
-                    if (departedOccupants[j] == departedOccupants[i])
-                    {
-                        throw new ArgumentException("탑승자 목록에 같은 배우가 두 번 들어 있다.", nameof(departedOccupants));
-                    }
+                    throw new ArgumentException("도둑 명부에 없는 배우가 탑승자 목록에 있다.", nameof(departedOccupants));
                 }
             }
 
@@ -174,7 +174,17 @@ namespace GetOut.Interaction
             PersonalOutcome outcome = extracted ? PersonalOutcome.Victory : PersonalOutcome.Escaped;
             for (int i = 0; i < departedOccupants.Count; i++)
             {
-                Settle(departedOccupants[i], outcome);
+                int actorId = departedOccupants[i];
+                // 이미 결과가 확정된 탑승자는 건너뛴다 — 이탈한 도둑이 좌석에 남아 있을 수
+                // 있기 때문이다(좌석 정리는 좌석 장부의 몫이라 여기가 보장하지 못한다).
+                // 출발은 되돌릴 수 없으므로 여기서 던지면 정말로 탈출한 나머지 탑승자가
+                // 미확정으로 남아 경찰 도착 때 체포된다. 같은 배우가 두 번 들어 있어도
+                // 두 번째는 이 검사에 걸려 결과가 뒤집히지 않는다.
+                if (_outcomes[actorId] != PersonalOutcome.Undetermined)
+                {
+                    continue;
+                }
+                Settle(actorId, outcome);
             }
 
             // ② 경로 소진 → ③ 종료 판정
@@ -199,25 +209,33 @@ namespace GetOut.Interaction
             return End(MatchEndReason.PoliceArrived);
         }
 
-        // 연결 해제된 도둑의 결과 확정. 이미 결과가 있거나 경기가 끝났으면 아무 일도
-        // 하지 않는다(멱등) — 확정된 결과는 뒤집히지 않는다.
+        // 연결 해제된 배우의 처리. 이탈도 경기를 끝낼 수 있으므로(마지막 미확정 도둑이
+        // 빠지면 전원 결과 확정) 다른 판정과 같은 모양으로 종료 이유를 돌려준다.
+        // 이미 결과가 있거나 경기가 끝났으면 결과를 바꾸지 않는다 — 확정은 뒤집히지 않는다.
         // 좌석 해제 같은 다른 장부 정리는 각 장부의 몫이라 여기서 하지 않는다.
-        public bool ResolveDisconnect(int actorId)
+        public MatchEndReason ResolveDisconnect(int actorId)
         {
             if (IsEnded)
             {
-                return false;
-            }
-            if (GetOutcome(actorId) != PersonalOutcome.Undetermined)
-            {
-                return false;
+                return _endReason;
             }
             // "연결 해제되면 마지막 유효 위치에 즉시 떨어뜨린다" — 들고 사라지면 반출도
-            // 회수도 불가능한 돈보따리가 된다. 들고 있지 않았으면 무시된다(멱등).
+            // 회수도 불가능한 돈보따리가 된다. 집주인도 "떨어진 돈보따리를 들어 다른
+            // 위치로 옮길 수 있"으므로 도둑 명부 검사보다 이 처리가 먼저다.
+            // 들고 있지 않았으면 무시된다(멱등).
             _moneyBag.ForceDrop(actorId, MoneyBagDropCause.Disconnected);
+
+            // 집주인은 개인 결과를 갖지 않는다 — 돈보따리만 내려놓고 끝난다.
+            if (!_outcomes.TryGetValue(actorId, out PersonalOutcome outcome))
+            {
+                return _endReason;
+            }
+            if (outcome != PersonalOutcome.Undetermined)
+            {
+                return _endReason;
+            }
             Settle(actorId, PersonalOutcome.Disconnected);
-            CheckEnd();
-            return true;
+            return CheckEnd();
         }
 
         // 이 클래스 밖에서 사실이 바뀐 뒤 다시 판정한다 — 속박이 적용·해제된 직후가
@@ -229,6 +247,15 @@ namespace GetOut.Interaction
             if (IsEnded)
             {
                 return _endReason;
+            }
+
+            // "탈출 경로가 남아 있더라도 모든 도둑의 탈출·체포 결과가 이미 확정되면
+            //  남은 시간을 기다리지 않고 경기를 종료한다."
+            // 아래 두 조건보다 먼저 본다 — 체포될 도둑이 하나도 없는데 자동 체포로
+            // 끝났다고 보고하면 결과 화면이 잡히지 않은 도둑을 잡혔다고 말하게 된다.
+            if (RemainingThiefCount == 0)
+            {
+                return End(MatchEndReason.AllOutcomesSettled);
             }
 
             // "자동차와 하수구가 모두 사용되면 맵에 남은 모든 도둑을 즉시 체포됨으로
@@ -249,13 +276,6 @@ namespace GetOut.Interaction
             {
                 ArrestRemaining();
                 return End(MatchEndReason.AllThievesRestrained);
-            }
-
-            // "탈출 경로가 남아 있더라도 모든 도둑의 탈출·체포 결과가 이미 확정되면
-            //  남은 시간을 기다리지 않고 경기를 종료한다."
-            if (RemainingThiefCount == 0)
-            {
-                return End(MatchEndReason.AllOutcomesSettled);
             }
 
             return MatchEndReason.None;
@@ -314,6 +334,18 @@ namespace GetOut.Interaction
             if (IsEnded)
             {
                 throw new InvalidOperationException("이미 종료된 경기에서 탈출을 확정할 수 없다 — 같은 틱이면 탈출 처리가 먼저다.");
+            }
+        }
+
+        // "하수구는 한 판에 한 번, 도둑 한 명만 사용할 수 있다" / "자동차는 한 판에 한 번만
+        // 출발할 수 있고" — 각 규칙 객체가 이미 막지만, 소진 여부의 최종 근거는 여기다.
+        // 규칙 객체를 다시 만들거나 완료 통보가 두 번 들어오면 규칙 쪽 표시는 되살아나도
+        // 이 장부는 되살아나지 않는다.
+        private void RequireRouteUnspent(EscapeRoute route)
+        {
+            if (IsRouteSpent(route))
+            {
+                throw new InvalidOperationException("이미 사용된 탈출로다 — 한 판에 한 번뿐이다.");
             }
         }
 
