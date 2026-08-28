@@ -329,6 +329,7 @@ GameObject:
   - component: {fileID: 1253464220}
   - component: {fileID: 1253464221}
   - component: {fileID: 1253464224}
+  - component: {fileID: 1253464225}
   m_Layer: 0
   m_Name: 'NetworkServices '
   m_TagString: Untagged
@@ -363,6 +364,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: edab0f533ccface4196e47c6ee2275d9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: GetOut.Network::GetOut.Network.NetworkServices
+  lobbyBackendPrefab: {fileID: 5137060404618648283, guid: 5e63f1b87af844e42b31d3176434af97, type: 3}
 --- !u!114 &1253464224
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -375,6 +377,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ef80348eaa7a1694c89ba7e58e1a9e22, type: 3}
   m_Name: 
   m_EditorClassIdentifier: GetOut.Network::GetOut.Network.SessionServiceDebugGUI
+--- !u!114 &1253464225
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1253464219}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 61f35b6dea57e12438a09ef522c76b8a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Network::GetOut.Network.LobbyServiceDebugGUI
 --- !u!1 &1980023132
 GameObject:
   m_ObjectHideFlags: 0
