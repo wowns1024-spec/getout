@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 4555650778388114372}
   - component: {fileID: 5700934372013803925}
   - component: {fileID: 4256962406880381036}
+  - component: {fileID: 5643746835235133486}
   m_Layer: 0
   m_Name: LobbyUiRoot
   m_TagString: Untagged
@@ -43,7 +44,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e791bdc1b307cd444877740c221af0fe, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: GetOut.UI::GetOut.UI.LobbyUiController
   localPreviewEnabled: 1
 --- !u!114 &4256962406880381036
@@ -63,3 +64,15 @@ MonoBehaviour:
     \uCD94\uAC00\uD569\uB2C8\uB2E4. \uBC14\uC778\uB354\uB294 GetOut.UI \uC5B4\uC148\uBE14\uB9AC\uC5D0
     \uB450\uACE0 Controller \uC774\uBCA4\uD2B8\uB97C \uAD6C\uB3C5\uD569\uB2C8\uB2E4.
     \uC2E4\uC81C \uC5F0\uB3D9 \uC2DC Local Preview Enabled\uB97C \uD574\uC81C\uD569\uB2C8\uB2E4."
+--- !u!114 &5643746835235133486
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8329503518678569479}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85a33604449ac964b9301ff330a28867, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: GetOut.UI::GetOut.UI.LobbyNetworkBinder

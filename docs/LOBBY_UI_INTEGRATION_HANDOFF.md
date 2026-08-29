@@ -3,7 +3,7 @@
 > 관련 Story: S15P21E101-81
 > 관련 Task: S15P21E101-82
 > 최초 구현 MR: GitLab !57
-> Presenter 보완 브랜치: `fix/S15P21E101-82-lobby-presenters`
+> 바인더 통합 브랜치: `fix/S15P21E101-82-lobby-network-binder`
 > UI 소유 Scene: `Assets/Scenes/UI/Lobby.unity`
 
 ## 1. 전달 범위
@@ -17,14 +17,15 @@ UI는 `Bootstrap`, `NetworkServices`, `NetworkRunner`, `NetworkObject`, `GAME.un
 
 ## 2. 개발자 연결 위치
 
-`LobbyUiRoot.prefab`의 루트에는 다음 두 컴포넌트가 있다.
+`LobbyUiRoot.prefab`의 루트에는 다음 세 컴포넌트가 있다.
 
 1. `LobbyUiController`
 2. `LobbyUiIntegrationSlot`
+3. `LobbyNetworkBinder`
 
-Network 담당자가 제공하는 얇은 바인더는 같은 루트에 추가한다. 바인더 코드는 `GetOut.UI` 어셈블리 안에 두며, `LobbyUiIntegrationSlot.Controller`를 참조한다. 실제 서비스 연결 시 `LobbyUiController`의 `Local Preview Enabled`를 해제한다.
+Network 담당자가 제공한 얇은 바인더를 같은 루트에 추가했다. 바인더 코드는 `GetOut.UI` 어셈블리 안에 있으며, `LobbyUiIntegrationSlot.Controller`를 참조한다. `NetworkServices`를 찾으면 `LobbyUiController`의 Local Preview를 자동으로 끄고, Lobby Scene을 단독 실행해 서비스를 찾지 못하면 미리보기를 유지한다.
 
-바인더는 `OnEnable`에서 이벤트를 구독하고 `OnDisable`에서 반드시 해제한다. Network 서비스와 Fusion 컴포넌트를 `Lobby.unity`에 추가하지 않는다.
+바인더는 `Start`에서 이벤트를 구독하고 `OnDestroy`에서 해제한다. Network 서비스와 Fusion 컴포넌트를 `Lobby.unity`에 추가하지 않는다.
 
 ## 3. UI 요청 → Network 호출
 
@@ -78,13 +79,13 @@ Fusion 전환 코드는 Scene 이름을 추측하지 않고 팀에서 확정한 
 
 ## 6. 개발자 전달 체크리스트
 
-- [ ] `Lobby.unity`가 단독으로 열림
-- [ ] `LobbyUiRoot.prefab` 인스턴스가 Scene 루트에 있음
-- [ ] Local Preview에서 Main → Join 또는 Party Lobby → Countdown → Transition 확인
-- [ ] 실제 바인더 연결 전 `Local Preview Enabled` 해제
-- [ ] 바인더가 UI 어셈블리 안에 있고 `GetOut.Network`만 참조
-- [ ] `OnEnable`/`OnDisable` 이벤트 구독 대칭 확인
-- [ ] `Lobby.unity`에 Network/Fusion 컴포넌트가 없는지 확인
+- [x] `Lobby.unity`가 단독으로 열림
+- [x] `LobbyUiRoot.prefab` 인스턴스가 Scene 루트에 있음
+- [x] Local Preview에서 Main → Join 또는 Party Lobby → Countdown → Transition 확인
+- [x] 바인더가 서비스 연결 시 Local Preview를 자동으로 해제
+- [x] 바인더가 UI 어셈블리 안에 있고 `GetOut.Network`만 참조
+- [x] `Start`/`OnDestroy` 이벤트 구독과 해제 대칭 확인
+- [x] `Lobby.unity`에 Network/Fusion 컴포넌트가 없는지 확인
 - [ ] Bootstrap·Game 씬은 각 소유자가 수정
 - [ ] Host 1명과 Client 4명으로 생성·참가·준비·시작·이탈 검증
 
@@ -95,12 +96,15 @@ Fusion 전환 코드는 Scene 이름을 추측하지 않고 팀에서 확정한 
 - Unity C# 컴파일
 - `LobbyUiController` 1개
 - `LobbyUiIntegrationSlot` 1개와 Controller 참조
+- `LobbyNetworkBinder` 1개를 Integration Slot과 같은 Prefab 루트에 부착
+- `UX/UI/dev`와 `Network/dev` 결합 상태에서 Unity C# 컴파일 및 Prefab 설치 검증
 - Network/Fusion 컴포넌트 0개
 - UI Scene과 Prefab 생성
 
 Step 8 이후 검증:
 
-- 실제 Session/Lobby 이벤트 바인딩
 - Bootstrap(0) → Lobby(1) → Game(2) 전환
 - Host 이탈과 생성·참가 오류 표시
 - 5인 접속 및 카운트다운 중 입력 잠금
+
+현재 `UX/UI/dev` 단독에는 바인더가 사용하는 `NetworkServices.Lobby`, `NetworkServices.LobbyAvailable` 구현이 없다. 이 API는 `Network/dev`의 `8bd0206f`에 포함되어 있으므로, MR 병합과 CI 검증은 해당 Network 변경이 공통 기준 브랜치에 반영된 뒤 진행한다.

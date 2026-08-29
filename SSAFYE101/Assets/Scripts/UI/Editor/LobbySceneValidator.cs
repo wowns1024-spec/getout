@@ -32,6 +32,15 @@ namespace GetOut.UI.Editor
                     "Lobby 씬의 Network 바인딩 슬롯 또는 Controller 참조가 올바르지 않습니다.");
             }
 
+            LobbyNetworkBinder[] binders = UnityEngine.Object.FindObjectsByType<LobbyNetworkBinder>(
+                FindObjectsInactive.Include,
+                FindObjectsSortMode.None);
+            if (binders.Length != 1 || binders[0].gameObject != integrationSlots[0].gameObject)
+            {
+                throw new InvalidOperationException(
+                    "LobbyNetworkBinder가 Integration Slot과 같은 오브젝트에 정확히 하나 있어야 합니다.");
+            }
+
             List<string> forbiddenComponents = new List<string>();
             foreach (GameObject root in scene.GetRootGameObjects())
             {
@@ -60,7 +69,9 @@ namespace GetOut.UI.Editor
                     string.Join("\n", forbiddenComponents));
             }
 
-            Debug.Log("[GetOut.UI] Lobby scene validation passed: controller=1, integration slot=1, network components=0");
+            Debug.Log(
+                "[GetOut.UI] Lobby scene validation passed: " +
+                "controller=1, integration slot=1, network binder=1, network components=0");
         }
     }
 }
