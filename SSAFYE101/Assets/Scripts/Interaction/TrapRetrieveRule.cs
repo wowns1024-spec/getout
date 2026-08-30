@@ -56,10 +56,11 @@ namespace GetOut.Interaction
         {
             // 벽 너머 회수 방지 — 설치는 조준한 지점에만 후보가 생겨 시야가 자연히 성립하지만,
             // 회수는 지점 공급자가 없어 유효 거리만으로는 벽 반대편·아래층에서도 성립한다.
-            // 하수구·구조·케이블타이와 같은 기준(플레이어 충돌체 제외 환경 장애물, 시작 조건).
-            if (!actor.HasLineOfSight)
+            // 시야는 시작 전용 공통 검사 (CommonBeginChecks — 기준 해석도 그쪽 한 곳)
+            HoldDenyReason sightDeny = CommonBeginChecks.CheckLineOfSight(in actor);
+            if (sightDeny != HoldDenyReason.None)
             {
-                return HoldRuleVerdict.Deny(HoldDenyReason.NoLineOfSight);
+                return HoldRuleVerdict.Deny(sightDeny);
             }
             return CanContinue(actor);
         }

@@ -85,9 +85,9 @@ namespace GetOut.Interaction
             {
                 return SafeOperationResult.Deny(deny);
             }
-            // 벽 너머 조작 방지 — 시야는 시작 조건에만 둔다 (하수구·가위와 동일:
-            // 원문의 취소 사유 목록에 시야가 없다). 몸으로 막기는 계산 측이 제외한다.
-            if (!actor.HasLineOfSight)
+            // 벽 너머 조작 방지 — 시야는 시작 전용 공통 검사 (CommonBeginChecks).
+            // 이 규칙만 홀드 계약 밖이라 사유를 금고 사유로 옮겨 적는다.
+            if (CommonBeginChecks.CheckLineOfSight(in actor) != HoldDenyReason.None)
             {
                 return SafeOperationResult.Deny(SafeOperationDenyReason.NoLineOfSight);
             }

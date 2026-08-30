@@ -2,8 +2,8 @@
     "name": "GetOut.Interaction.Network",
     "rootNamespace": "GetOut.Interaction.Network",
     "references": [
-        "GetOut.Interaction",
-        "Fusion.Unity"
+        "GUID:08f2280a2955f6a48980ce2fc67e4e4a",
+        "GUID:1baf1ffff1031e948b3b228ab3453251"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

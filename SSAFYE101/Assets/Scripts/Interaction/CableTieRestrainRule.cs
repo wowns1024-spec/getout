@@ -57,10 +57,11 @@ namespace GetOut.Interaction
 
         public HoldRuleVerdict CanBegin(in ActorSnapshot actor)
         {
-            // 벽 너머 적용 방지 — 시야는 시작 조건에만 둔다 (구조·하수구와 동일 기준).
-            if (!actor.HasLineOfSight)
+            // 벽 너머 적용 방지 — 시야는 시작 전용 공통 검사 (CommonBeginChecks)
+            HoldDenyReason sightDeny = CommonBeginChecks.CheckLineOfSight(in actor);
+            if (sightDeny != HoldDenyReason.None)
             {
-                return HoldRuleVerdict.Deny(HoldDenyReason.NoLineOfSight);
+                return HoldRuleVerdict.Deny(sightDeny);
             }
             // "대상의 체력 소진 기절 시간이 3초 미만 남았다면 케이블타이 적용을 시작할 수 없다"
             // — 시작해도 완주가 불가능한 홀드를 아예 열지 않는다. 정확히 3초 남음은 허용
