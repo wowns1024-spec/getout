@@ -39,6 +39,9 @@ namespace GetOut.Network
 
         private readonly NetworkObject _prefab;
 
+        /// <summary>그 사람의 확정 역할을 묻는다. 자리를 고를 때만 쓴다.</summary>
+        private readonly Func<PlayerRef, FinalRole> _resolveRole;
+
         /// <summary>
         /// 자리 번호별 사용자. 비어 있으면 <see cref="PlayerRef.None"/> 이다.
         ///
@@ -63,12 +66,21 @@ namespace GetOut.Network
         private bool _transformWarned;
 
         /// <param name="prefab">Player 담당이 지정한 플레이어 프리팹.</param>
+        /// <param name="resolveRole">
+        /// 그 사람의 확정 역할을 돌려주는 함수. 모르면 <see cref="FinalRole.Unassigned"/> 다.
+        ///
+        /// <b>사전을 받지 않고 함수로 받는다.</b> 역할은 로비에서 정해져 게임 씬으로
+        /// 옮겨오는 값이라, 사본을 들면 옮겨온 뒤에도 옛 값을 보게 된다.
+        /// <see cref="FusionSessionBackend"/> 가 씬을 <c>Func</c> 로 받는 것과 같은 이유다.
+        /// </param>
         /// <exception cref="ArgumentNullException">프리팹이 없으면 스폰할 것이 없다.</exception>
-        public PlayerSpawner(NetworkObject prefab)
+        public PlayerSpawner(NetworkObject prefab, Func<PlayerRef, FinalRole> resolveRole)
         {
             _prefab = prefab != null
                 ? prefab
                 : throw new ArgumentNullException(nameof(prefab));
+
+            _resolveRole = resolveRole ?? throw new ArgumentNullException(nameof(resolveRole));
         }
 
         /// <summary>
@@ -111,7 +123,7 @@ namespace GetOut.Network
 
             var slot = TakeSlot(player);
 
-            ResolvePose(slot, out var position, out var rotation);
+            ResolvePose(player, slot, out var position, out var rotation);
 
             _requested.Add(player);
 
@@ -269,7 +281,7 @@ namespace GetOut.Network
         /// 캐시하면 씬이 바뀌었을 때 파괴된 <c>Transform</c> 을 들고 있게 되고,
         /// 그 편이 훨씬 찾기 어려운 버그가 된다.
         /// </summary>
-        private void ResolvePose(int slot, out Vector3 position, out Quaternion rotation)
+        private void ResolvePose(PlayerRef player, int slot, out Vector3 position, out Quaternion rotation)
         {
             var points = UnityEngine.Object.FindObjectsByType<PlayerSpawnPoint>(FindObjectsSortMode.None);
 
@@ -277,7 +289,8 @@ namespace GetOut.Network
             {
                 Array.Sort(points, CompareSpawnPoints);
 
-                var point = points[slot % points.Length].transform;
+                var role = _resolveRole(player);
+                var point = PickPoint(points, role, RoleOrdinal(slot, role));
 
                 position = point.position;
                 rotation = point.rotation;
@@ -286,6 +299,117 @@ namespace GetOut.Network
             }
 
             BuildFallbackPose(slot, out position, out rotation);
+        }
+
+        /// <summary>
+        /// 역할에 맞는 자리를 고른다. 없으면 <see cref="SpawnRole.Any"/>, 그것도 없으면 아무거나.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// <b>세 단으로 물러선다.</b> 씬 배치는 레벨디자인 소관이라, 지점이 덜 놓인 동안에도
+        /// 게임이 돌아야 한다. 자리가 하나도 없을 때만 부르는 쪽이 원점 둘레로 흩는다.
+        /// </para>
+        ///
+        /// <list type="number">
+        ///   <item>그 역할 전용 자리</item>
+        ///   <item><see cref="SpawnRole.Any"/> 자리 — 역할 자리가 모자랄 때 메운다</item>
+        ///   <item>전체 — 역할 개념이 아직 안 들어간 씬이 여기 해당한다</item>
+        /// </list>
+        ///
+        /// <para>
+        /// 모자라면 <c>%</c> 로 앞에서부터 다시 쓴다. <b>사람이 겹치지만 죽지는 않는다.</b>
+        /// 겹치는 편이 아무 데도 못 서는 것보다 낫다 — 겹친 것은 눈에 보인다.
+        /// </para>
+        /// </remarks>
+        private static Transform PickPoint(PlayerSpawnPoint[] sorted, FinalRole role, int ordinal)
+        {
+            var wanted = ToSpawnRole(role);
+
+            if (wanted != SpawnRole.Any)
+            {
+                var matched = FindNth(sorted, wanted, ordinal);
+
+                if (matched != null) { return matched; }
+            }
+
+            var shared = FindNth(sorted, SpawnRole.Any, ordinal);
+
+            return shared != null ? shared : sorted[ordinal % sorted.Length].transform;
+        }
+
+        /// <summary>
+        /// 주어진 역할의 자리들 중 <paramref name="ordinal"/> 번째. 하나도 없으면 null.
+        /// 모자라면 앞에서부터 다시 쓴다.
+        /// </summary>
+        private static Transform FindNth(PlayerSpawnPoint[] sorted, SpawnRole role, int ordinal)
+        {
+            var count = 0;
+
+            for (var i = 0; i < sorted.Length; i++)
+            {
+                if (sorted[i].Role == role) { count++; }
+            }
+
+            if (count == 0) { return null; }
+
+            var target = ordinal % count;
+            var seen = 0;
+
+            for (var i = 0; i < sorted.Length; i++)
+            {
+                if (sorted[i].Role != role) { continue; }
+                if (seen == target) { return sorted[i].transform; }
+
+                seen++;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// 그 사람이 자기 역할 안에서 몇 번째인가. 도둑 4명이 도둑 자리 4개에 하나씩 서게 한다.
+        /// </summary>
+        /// <remarks>
+        /// <b>전체 자리 번호를 그대로 쓰면 안 된다.</b> 집주인이 2번 자리를 쓰고 있으면
+        /// 도둑들의 번호가 0·1·3·4 가 되어, 도둑 자리 4개 중 하나가 비고 하나가 겹친다.
+        ///
+        /// <para>
+        /// 앞쪽 자리를 훑어 같은 역할이 몇 명인지 센다. <see cref="_slotOccupants"/> 는
+        /// 나간 사람의 자리를 비워두므로, 사람이 나갔다 들어와도 남은 사람의 번호가 안 밀린다.
+        /// </para>
+        /// </remarks>
+        private int RoleOrdinal(int slot, FinalRole role)
+        {
+            var ordinal = 0;
+            var limit = Math.Min(slot, _slotOccupants.Count);
+
+            for (var i = 0; i < limit; i++)
+            {
+                var occupant = _slotOccupants[i];
+
+                if (occupant == PlayerRef.None) { continue; }
+                if (_resolveRole(occupant) != role) { continue; }
+
+                ordinal++;
+            }
+
+            return ordinal;
+        }
+
+        /// <summary>확정 역할을 자리 역할로 옮긴다. 모르는 값은 <see cref="SpawnRole.Any"/>.</summary>
+        private static SpawnRole ToSpawnRole(FinalRole role)
+        {
+            switch (role)
+            {
+                case FinalRole.Homeowner:
+                    return SpawnRole.Homeowner;
+
+                case FinalRole.Thief:
+                    return SpawnRole.Thief;
+
+                default:
+                    return SpawnRole.Any;
+            }
         }
 
         /// <summary>
