@@ -23,6 +23,16 @@ namespace GetOut.Interaction.Network
         // 타이머 소유자가 정해지면 실측 경과 시간으로 교체한다.
         [SerializeField] private float _matchElapsedSecondsStub = 330f;
 
+        // 공유 장부·역할 공급의 합성 지점. 비워두면 Spawned가 씬에서 찾고, 그래도 없으면
+        // [테스트전용] 통과값 경로로 동작한다(기존 단독 검증 씬 보존).
+        [SerializeField] private InteractionLedgerContext _context;
+        // 시야를 막는 환경 장애물 레이어. "플레이어 충돌체 제외" 기준은 마스크로 표현한다 —
+        // 플레이어 레이어를 여기 넣지 않는 것이 그 해석이다. [테스트전용] 초기값 0(빈 마스크)은
+        // 아무것도 막지 않아 기존 통과값과 같다 — 씬 배선 때 환경 레이어를 지정한다.
+        [SerializeField] private LayerMask _sightBlockingLayers;
+        // [테스트전용] 시야 탐침의 눈높이(아바타 발 기준). 실값은 아바타 실물에 맞춘다.
+        [SerializeField] private float _sightProbeHeight = 1f;
+
         // 복제 상태 — 클라이언트 표시용. 확정은 Host만 한다.
         [Networked] public PlayerRef Holder { get; private set; }
         [Networked] public float ReplicatedElapsedSeconds { get; private set; }
@@ -43,6 +53,10 @@ namespace GetOut.Interaction.Network
             if (!HasStateAuthority)
             {
                 return;
+            }
+            if (_context == null)
+            {
+                _context = FindFirstObjectByType<InteractionLedgerContext>();
             }
             _reservations = new LocalHoldAuthority();
             _tracker = new HoldInteractionTracker(_reservations);
@@ -67,7 +81,11 @@ namespace GetOut.Interaction.Network
                 return;
             }
 
-            ActorSnapshot snapshot = BuildSnapshot(requester);
+            // 스냅샷 구성 실패 = 역할 미확정(Unassigned)·명부 부재 — 요청 거부(무응답).
+            if (!TryBuildSnapshot(requester, out ActorSnapshot snapshot))
+            {
+                return;
+            }
             if (!_rule.CanBegin(in snapshot).Allowed)
             {
                 return;
@@ -100,7 +118,12 @@ namespace GetOut.Interaction.Network
             }
 
             // GAME_RULES: 시작 후에도 거리 이탈·상태이상이면 취소 — 매 틱 재검증.
-            ActorSnapshot snapshot = BuildSnapshot(Holder);
+            // 역할은 세션 중 불변 전제라 여기서 실패할 일이 없지만, 생기면 자격 상실로 끊는다.
+            if (!TryBuildSnapshot(Holder, out ActorSnapshot snapshot))
+            {
+                CancelHold(HoldCancelReason.EligibilityLost);
+                return;
+            }
             HoldRuleVerdict verdict = _rule.CanContinue(in snapshot);
             if (!verdict.Allowed)
             {
@@ -136,28 +159,44 @@ namespace GetOut.Interaction.Network
             ReplicatedElapsedSeconds = 0f;
         }
 
-        private ActorSnapshot BuildSnapshot(PlayerRef player)
+        // 거짓 반환 = 역할 미확정·명부 부재 — 호출자가 요청 거부(시작)나 자격 상실 취소(지속)로 처리.
+        private bool TryBuildSnapshot(PlayerRef player, out ActorSnapshot snapshot)
         {
-            // 거리만 실측한다. 아바타가 없으면(접속 종료 등) 거리 무한대 → 거리 이탈 취소로 수렴.
+            // 거리 실측. 아바타가 없으면(접속 종료 등) 거리 무한대 → 거리 이탈 취소로 수렴.
             float distance = float.MaxValue;
+            bool hasLineOfSight = true;
             if (Runner.TryGetPlayerObject(player, out NetworkObject avatar) && avatar != null)
             {
+                Vector3 eye = avatar.transform.position + Vector3.up * _sightProbeHeight;
                 distance = Vector3.Distance(avatar.transform.position, transform.position);
+                // 시야 실측 — 눈높이에서 대상까지 환경 장애물 라인캐스트. 빈 마스크면 통과값.
+                hasLineOfSight = !Physics.Linecast(eye, transform.position, _sightBlockingLayers);
             }
 
-            // [테스트전용] 역할·시야·상태이상은 담당 파트 어댑터가 아직 없어 통과값으로 둔다.
-            // 역할은 Network FinalRole 매핑, 시야·상태이상은 Player 어댑터가 붙으면 실측으로 교체.
-            // [테스트전용] 장비는 인벤토리 층 미구현이라 None — 하수구는 장비 조건이 없어
-            // 무해하지만, 장비 조건이 있는 기믹(가위·빠루) 어댑터는 반드시 실측을 채워야 한다.
-            // None은 통과값이 아니라 전부-거부값이다 (MissingEquipment).
-            return new ActorSnapshot(
+            // 역할·장비는 컨텍스트가 공급한다. 컨텍스트 미배선이면 [테스트전용] 통과값 경로
+            // (역할 Thief·장비 None — 단독 검증 씬 보존. None은 장비 조건 기믹에선 전부-거부값).
+            PlayerRole role = PlayerRole.Thief;
+            EquipmentFlags equipment = EquipmentFlags.None;
+            if (_context != null)
+            {
+                if (!_context.TryGetRole(player.PlayerId, out role))
+                {
+                    snapshot = default;
+                    return false;
+                }
+                equipment = _context.Equipment.GetEquipmentFlags(player.PlayerId);
+            }
+
+            // [테스트전용] 상태이상은 Player 파트 공급(IncapacitationKind 종류 구분) 대기 — 통과값.
+            snapshot = new ActorSnapshot(
                 player.PlayerId,
-                PlayerRole.Thief,
+                role,
                 distance,
-                hasLineOfSight: true,
+                hasLineOfSight,
                 IncapacitationKind.None,
                 _matchElapsedSecondsStub,
-                EquipmentFlags.None);
+                equipment);
+            return true;
         }
 
     }
