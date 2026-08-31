@@ -424,15 +424,52 @@ namespace GetOut.Interaction.Tests
         // --- 이탈 ---
 
         [Test]
-        public void 이탈_소지_장비는_바닥에_떨어지지_않고_함께_제거된다()
+        public void 이탈_기본_무기를_제외한_소지_장비는_바닥에_떨어진다()
         {
+            _inventory.GrantBasicWeapon(ThiefA, EquipmentKind.TranquilizerGun);
             EquipmentItem scissors = _inventory.CreateGroundItem(EquipmentKind.Scissors);
             _inventory.TryPickUp(Actor(ThiefA, PlayerRole.Thief), scissors.ItemId, false);
 
-            Assert.That(_inventory.RemoveActor(ThiefA), Is.True);
+            var dropped = _inventory.RemoveActor(ThiefA);
+
+            Assert.That(dropped.Count, Is.EqualTo(1), "기본 무기는 드롭 목록에 없다");
+            Assert.That(dropped[0].ItemId, Is.EqualTo(scissors.ItemId), "같은 인스턴스가 바닥으로 간다");
             Assert.That(_inventory.Carries(ThiefA, EquipmentKind.Scissors), Is.False);
-            Assert.That(_inventory.TryGetGroundItem(scissors.ItemId, out _), Is.False, "가위는 바닥에 떨어지지 않는다");
-            Assert.That(_inventory.RemoveActor(ThiefA), Is.False, "이미 비어 있으면 거짓");
+            Assert.That(_inventory.TryGetGroundItem(scissors.ItemId, out _), Is.True, "가위는 바닥에 남는다");
+            Assert.That(_inventory.RemoveActor(ThiefA).Count, Is.Zero, "이미 비어 있으면 빈 목록");
+        }
+
+        [Test]
+        public void 이탈_케이블타이는_보유_수량만큼_바닥_실물이_된다()
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                EquipmentItem tie = _inventory.CreateGroundItem(EquipmentKind.CableTie);
+                _inventory.TryPickUp(Actor(Homeowner, PlayerRole.Homeowner), tie.ItemId, false);
+            }
+
+            var dropped = _inventory.RemoveActor(Homeowner);
+
+            Assert.That(dropped.Count, Is.EqualTo(3));
+            Assert.That(_inventory.CableTieCount(Homeowner), Is.Zero);
+            foreach (EquipmentItem tie in dropped)
+            {
+                Assert.That(tie.Kind, Is.EqualTo(EquipmentKind.CableTie));
+                Assert.That(_inventory.TryGetGroundItem(tie.ItemId, out _), Is.True);
+            }
+        }
+
+        [Test]
+        public void 이탈_드롭된_장비는_재획득_금지_없이_바로_주울_수_있다()
+        {
+            EquipmentItem scissors = _inventory.CreateGroundItem(EquipmentKind.Scissors);
+            _inventory.TryPickUp(Actor(ThiefA, PlayerRole.Thief), scissors.ItemId, false);
+            _inventory.RemoveActor(ThiefA);
+
+            EquipmentPickupResult result = _inventory.TryPickUp(Actor(ThiefB, PlayerRole.Thief), scissors.ItemId, false);
+
+            Assert.That(result.Allowed, Is.True);
+            Assert.That(_inventory.Carries(ThiefB, EquipmentKind.Scissors), Is.True);
         }
 
         // --- 설정 가드 ---
