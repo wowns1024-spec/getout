@@ -71,14 +71,23 @@ namespace GetOut.Network
         private bool _spawnPlayers = true;
 
         /// <summary>
-        /// 로비 씬과 그때의 스폰 여부. <see cref="RestoreLobbyScene"/> 이 이 값으로 되돌린다.
+        /// 게임 씬으로 가기 직전의 씬. <see cref="RestorePreGameScene"/> 이 이 값으로 되돌린다.
         ///
-        /// 게임 씬으로 옮겨간 뒤 방을 나가면 여기로 돌아와야 다음 방이 로비에서 열린다.
+        /// <para>
+        /// <b>"로비 값" 이 아니라 "가기 전 값" 이다.</b> 로비 값을 따로 기억하면
+        /// 그 값이 안 잡히는 경로가 생긴다 — 로비 씬 번호가 빌드 목록 범위 밖이면
+        /// <see cref="BootstrapSceneLoader"/> 가 <see cref="SetNetworkScene"/> 을 부르기
+        /// 전에 반환하는데, 게임 씬 번호는 따로 검증하므로 전환은 성공한다
+        /// (Task 107 MR 리뷰 지적, 2026-08-31).
+        /// </para>
+        ///
+        /// <see cref="LoadNetworkScene"/> 이 덮어쓰기 직전에 찍는다.
+        /// 정상 흐름에서는 이 값이 곧 로비다.
         /// </summary>
-        private SceneRef _lobbyScene;
+        private SceneRef _preGameScene;
 
-        /// <summary>로비에서 사람을 세울지. <see cref="_lobbyScene"/> 과 짝이다.</summary>
-        private bool _spawnInLobby;
+        /// <summary>게임 씬으로 가기 직전의 스폰 여부. <see cref="_preGameScene"/> 과 짝이다.</summary>
+        private bool _spawnBeforeGame;
 
         /// <summary>플레이어 스폰 담당. 프리팹이 비어 있으면 null 이다.</summary>
         private PlayerSpawner _spawner;
@@ -220,15 +229,12 @@ namespace GetOut.Network
                 return;
             }
 
-            _lobbyScene = SceneRef.FromIndex(buildIndex);
-            _spawnInLobby = spawnPlayers;
-
-            _networkScene = _lobbyScene;
-            _spawnPlayers = _spawnInLobby;
+            _networkScene = SceneRef.FromIndex(buildIndex);
+            _spawnPlayers = spawnPlayers;
         }
 
         /// <summary>
-        /// 방이 끝났으니 다음 방을 위해 로비 값으로 되돌린다.
+        /// 방이 끝났으니 게임 씬으로 가기 전 상태로 되돌린다.
         ///
         /// <para>
         /// <b>이게 없으면 두 번째 방이 게임 씬에서 열린다.</b>
@@ -237,15 +243,20 @@ namespace GetOut.Network
         /// (Task 89 MR 리뷰 지적, 2026-08-31).
         /// </para>
         ///
+        /// <para>
+        /// <b>조건 없이 되돌린다.</b> 이전에는 로비 값이 잡혔는지 확인하고 아니면 건너뛰었는데,
+        /// 그 값이 안 잡히는 경로가 있어 결함이 그대로 재현됐다
+        /// (Task 107 MR 리뷰 지적). 지금은 <see cref="LoadNetworkScene"/> 이 갈 때
+        /// 찍어두므로 되돌릴 값이 항상 있다.
+        /// </para>
+        ///
         /// 2026-08-27 에 잡은 "두 번째 방부터 활성 씬이 Fusion 임시 씬을 가리킨다" 와
         /// 같은 부류다. <b>이 프로젝트에서 두 번째 세션은 반복해서 문제가 난다.</b>
         /// </summary>
-        private void RestoreLobbyScene()
+        private void RestorePreGameScene()
         {
-            if (_lobbyScene.IsValid == false) { return; }
-
-            _networkScene = _lobbyScene;
-            _spawnPlayers = _spawnInLobby;
+            _networkScene = _preGameScene;
+            _spawnPlayers = _spawnBeforeGame;
         }
 
         /// <summary>
@@ -278,6 +289,19 @@ namespace GetOut.Network
 
             // Host 가 아니면 부를 필요가 없다. 오류는 아니다 — 따라오는 쪽이다.
             if (runner.IsServer == false) { return false; }
+
+            // 덮어쓰기 직전에 지금 값을 찍어둔다. 방을 나가면 여기로 되돌아간다.
+            //
+            // 로비 값을 따로 기억하는 방식은 쓰지 않는다. 그 값이 안 잡히는 경로가 있다 —
+            // 로비 씬 번호가 빌드 목록 범위 밖이면 BootstrapSceneLoader 가
+            // SetNetworkScene 을 부르기 전에 반환하는데, 게임 씬 번호는 따로 검증하므로
+            // 게임 씬 전환은 성공한다. 그러면 되돌릴 기준이 없어진다
+            // (Task 107 MR 리뷰 지적, 2026-08-31).
+            //
+            // 여기서 찍으면 앞이 로비든 Bootstrap 이든 "가기 전 상태" 로 정확히 돌아간다.
+            // 이 메서드를 부르기 전에 SetNetworkScene 이 불려야 한다는 전제도 사라진다.
+            _preGameScene = _networkScene;
+            _spawnBeforeGame = _spawnPlayers;
 
             // 본게임 씬에서는 항상 세운다. 스폰은 Host 에서만 일어나므로
             // 이 플래그도 Host 것만 의미가 있다 (PlayerSpawner 가 IsServer 로 거른다).
@@ -719,7 +743,7 @@ namespace GetOut.Network
             if (_relay != null) { _relay.ProvideInput = null; }
 
             // 게임 씬으로 옮겨간 값을 되돌린다. 이게 없으면 다음 방이 게임 씬에서 열린다.
-            RestoreLobbyScene();
+            RestorePreGameScene();
         }
 
         // ────────────────────────────────────────────────────────────
