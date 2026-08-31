@@ -40,6 +40,23 @@ namespace GetOut.Network
 
         private RunnerCallbackRelay _relay;
 
+        /// <summary>
+        /// 다음 세션이 쓸 네트워크 씬. <see cref="SetNetworkScene"/> 로만 바꾼다.
+        ///
+        /// <b>활성 씬을 그때그때 읽지 않는 이유가 있다.</b> 세션을 한 번 끊으면 활성 씬이
+        /// Fusion 의 임시 씬으로 바뀌어, 두 번째 방부터 빌드 목록에 없는 씬을 가리킨다
+        /// (2026-08-27 관측). 그래서 우리가 일부러 넣은 값만 들고 있는다.
+        /// </summary>
+        private SceneRef _networkScene;
+
+        /// <summary>
+        /// 씬을 다 읽었을 때 플레이어를 세울지 여부. <see cref="SetNetworkScene"/> 가 정한다.
+        ///
+        /// 로비는 아직 바닥이 없어 기본으로 꺼둔다. 켜면 로비에서도 사람이 선다
+        /// — 3D 파티 로비의 최종 모습이 그것이다 (2026-08-31 UI 와 확정).
+        /// </summary>
+        private bool _spawnOnSceneLoad = true;
+
         /// <summary>플레이어 스폰 담당. 프리팹이 비어 있으면 null 이다.</summary>
         private PlayerSpawner _spawner;
 
@@ -151,6 +168,80 @@ namespace GetOut.Network
             _relay.ProvideInput = provider;
         }
 
+        /// <summary>
+        /// 다음 세션이 쓸 네트워크 씬을 지정한다. <b>세션을 열기 전에</b> 불러야 한다.
+        ///
+        /// <para>
+        /// Bootstrap 에서 초기화하고 Lobby 에서 방을 여는 흐름이라, 초기화 시점의 씬을
+        /// 그대로 쓰면 Bootstrap 이 네트워크 씬으로 박힌다. 2026-08-29 실측에서
+        /// 로비에 있는데도 플레이어가 Bootstrap 에 스폰됐고, 바닥이 없어 Y 가 -1642 까지
+        /// 떨어졌다. Bootstrap 카메라도 내려가지 않아 오디오 리스너가 둘이 됐다.
+        /// </para>
+        ///
+        /// <see cref="BootstrapSceneLoader"/> 가 로비를 열면서 부른다.
+        /// </summary>
+        /// <param name="buildIndex">빌드 목록 번호. 범위 밖이면 아무것도 하지 않는다.</param>
+        /// <param name="spawnPlayers">
+        /// 이 씬에서 플레이어를 세울지. 로비는 아직 바닥이 없어 <c>false</c> 로 부른다.
+        /// 로비 공간이 들어오면 <c>true</c> 로 바꾸면 된다.
+        /// </param>
+        public void SetNetworkScene(int buildIndex, bool spawnPlayers)
+        {
+            if (buildIndex < 0 || buildIndex >= SceneManager.sceneCountInBuildSettings)
+            {
+                Debug.LogError(
+                    $"네트워크 씬 번호 {buildIndex} 가 빌드 목록 범위 밖입니다. " +
+                    $"지금 목록에 {SceneManager.sceneCountInBuildSettings}개가 있습니다.",
+                    this);
+
+                return;
+            }
+
+            _networkScene = SceneRef.FromIndex(buildIndex);
+            _spawnOnSceneLoad = spawnPlayers;
+        }
+
+        /// <summary>
+        /// 네트워크 씬을 연다. <b>Host 만 의미가 있고, 나머지 피어는 Fusion 이 따라오게 한다.</b>
+        ///
+        /// <para>
+        /// 각 피어가 <c>SceneManager.LoadScene</c> 을 따로 부르면 안 된다.
+        /// 5명이 서로 다른 순간에 서로 다른 씬으로 가서 세션이 깨진다.
+        /// </para>
+        ///
+        /// 러너를 밖으로 내보내지 않고 이 통로만 연다.
+        /// 러너를 꺼내 쓰기 시작하면 수명주기를 이 클래스가 더는 책임질 수 없다.
+        /// </summary>
+        /// <returns>전환을 시작했으면 true. Host 가 아니거나 러너가 없으면 false.</returns>
+        public bool LoadNetworkScene(int buildIndex)
+        {
+            if (buildIndex < 0 || buildIndex >= SceneManager.sceneCountInBuildSettings)
+            {
+                Debug.LogError(
+                    $"씬 번호 {buildIndex} 가 빌드 목록 범위 밖입니다. " +
+                    $"지금 목록에 {SceneManager.sceneCountInBuildSettings}개가 있습니다.",
+                    this);
+
+                return false;
+            }
+
+            var runner = _sessionBackend?.ActiveRunner;
+
+            if (runner == null) { return false; }
+
+            // Host 가 아니면 부를 필요가 없다. 오류는 아니다 — 따라오는 쪽이다.
+            if (runner.IsServer == false) { return false; }
+
+            // 본게임 씬에서는 항상 세운다. 스폰은 Host 에서만 일어나므로
+            // 이 플래그도 Host 것만 의미가 있다 (PlayerSpawner 가 IsServer 로 거른다).
+            _networkScene = SceneRef.FromIndex(buildIndex);
+            _spawnOnSceneLoad = true;
+
+            runner.LoadScene(SceneRef.FromIndex(buildIndex));
+
+            return true;
+        }
+
         private void Awake()
         {
             // 씬을 넘어 살아남는 객체라 중복 생성이 조용한 버그가 된다 (GIT_RULES 164행).
@@ -172,10 +263,14 @@ namespace GetOut.Network
             _instance = this;
             DontDestroyOnLoad(gameObject);
 
-            // 씬을 지금 붙잡아 둔다.
-            // 세션을 한 번 끊으면 활성 씬이 Fusion 의 임시 씬으로 바뀌어,
-            // 그때 읽으면 두 번째 방부터 빌드 목록에 없는 씬을 가리키게 된다.
-            _sessionBackend = new FusionSessionBackend(CreateRunner, ResolveSessionScene());
+            // 지금 씬을 기본값으로 잡아둔다. Bootstrap 에서 초기화하면 Bootstrap 이 들어간다.
+            // 로비로 넘어갈 때 SetNetworkScene 으로 바뀐다.
+            //
+            // 활성 씬을 늦게 읽지 않는 이유는 FusionSessionBackend 생성자 주석에 있다.
+            // 세션을 한 번 끊으면 활성 씬이 Fusion 의 임시 씬으로 바뀐다.
+            _networkScene = ResolveSessionScene();
+
+            _sessionBackend = new FusionSessionBackend(CreateRunner, () => _networkScene);
 
             _session = new SessionCoordinator(
                 _sessionBackend,
@@ -437,9 +532,12 @@ namespace GetOut.Network
             // 스폰도 같은 이유로 여기서 한 번 훑는다.
             // 방을 연 사람 자신은 러너 콜백이 이 시점보다 먼저 지나가 있다.
             //
-            // 게임 씬이 생기면 이 호출이 "씬을 다 읽었다" 시점으로 옮겨간다.
-            // 옮겨도 PlayerSpawner 안쪽은 바뀌지 않는다.
-            _spawner?.SpawnAll(runner);
+            // 로비에서는 세우지 않는다. 아직 바닥이 없어 그대로 떨어진다
+            // (2026-08-31 실측: 이 줄을 막지 않아 로비에서 수직속도 -266 이 나왔다).
+            //
+            // 게임 씬은 "씬을 다 읽었다" 시점의 SpawnAll 이 맡는다.
+            // 옛 주석이 예고한 이동이 그것이고, 이 줄은 로비 전용으로 남는다.
+            if (_spawnOnSceneLoad) { _spawner?.SpawnAll(runner); }
 
             // 전부 성공했다. 이제 밖에 내놓는다.
             lobby.LobbyExited += HandleLobbyExited;
@@ -469,7 +567,8 @@ namespace GetOut.Network
         {
             NotifyPlayerJoined(_lobby, player);
 
-            _spawner?.Spawn(_sessionBackend.ActiveRunner, player);
+            // 로비에 있는 동안은 세우지 않는다. 본게임 씬을 읽을 때 SpawnAll 이 전원을 세운다.
+            if (_spawnOnSceneLoad) { _spawner?.Spawn(_sessionBackend.ActiveRunner, player); }
         }
 
         /// <summary>
@@ -514,7 +613,9 @@ namespace GetOut.Network
             if (_spawner != null)
             {
                 _spawner.NotifySceneChanged();
-                _spawner.SpawnAll(_sessionBackend.ActiveRunner);
+
+                // 로비에서는 세우지 않는다. 아직 바닥이 없어 그대로 떨어진다.
+                if (_spawnOnSceneLoad) { _spawner.SpawnAll(_sessionBackend.ActiveRunner); }
             }
 
             // 알림이 먼저 나가면 UI 가 로딩을 지우는데 아직 아무도 안 서 있다.
