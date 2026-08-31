@@ -16,7 +16,7 @@ namespace GetOut.Player
         [SerializeField] private PlayerLookSettings settings;
         // lookAction 필드 삭제 — 입력은 PlayerInputAdapter로 이동
 
-        // TODO 1: [Networked] 프로퍼티 두 개
+        //[Networked] 프로퍼티 두 개
         //         형태: [Networked] private float Pitch { get; set; }
         //         필드가 아니라 프로퍼티, { get; set; } 형태여야 한다
         [Networked] private float Pitch { get; set; }
@@ -26,14 +26,14 @@ namespace GetOut.Player
 
         public override void Spawned()
         {
-            // TODO 2: 내 아바타인지 판정
+            // 내 아바타인지 판정
             //         Object.HasInputAuthority 를 bool 변수에 담는다
             //         (Object 는 NetworkBehaviour가 제공하는 NetworkObject 참조)
             bool isMyAvatar = Object.HasInputAuthority;
-            // TODO 3: 카메라를 내 것일 때만 켠다
+            // 카메라를 내 것일 때만 켠다
             //         cameraTransform.gameObject.SetActive(...)
             cameraTransform.gameObject.SetActive(isMyAvatar);
-            // TODO 4: 내 것일 때만 커서 잠금
+            // 내 것일 때만 커서 잠금
             //         Cursor.lockState, Cursor.visible
             if (isMyAvatar)
             {
@@ -61,7 +61,7 @@ namespace GetOut.Player
         }
         public override void FixedUpdateNetwork()
         {
-            // TODO 1: 입력이 있을 때만 계산
+            // 입력이 있을 때만 계산
             //         if (GetInput(out PlayerInputData data))
             //         {
             //             LookIntent 조립 — data.LookDelta 의 x, y 사용
@@ -78,7 +78,7 @@ namespace GetOut.Player
                 Yaw = next.Yaw;
 
             }
-            // TODO 2: if 블록 밖에서 트랜스폼 적용
+            // if 블록 밖에서 트랜스폼 적용
             //         transform.localRotation      ← Yaw
             //         cameraTransform.localRotation ← Pitch
             //         어제 쓴 Quaternion.Euler 형태 그대로

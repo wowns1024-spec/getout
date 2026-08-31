@@ -7,13 +7,16 @@ using UnityEngine;
 namespace GetOut.Player
 {
     [RequireComponent(typeof(CharacterController))]
+    [RequireComponent(typeof(PlayerInputAdapter))]  //GameObject에 PlayerInputAdapter가 없을시 자동으로 붙여줌+adapter만 벗겨내는것도 막아줌
+                                                    //->Spawned()의 GetComponent<PlayerInputAdapter>()가 null을 반환할 경로가 에디터 수준에서 차단
+
     public class PlayerMovementController : NetworkBehaviour
     {
         [SerializeField] private PlayerMovementSettings settings;
         // inputAdapter 필드 삭제 — 입력은 GetInput 으로 받는다
         // [SerializeField] MoveState state 삭제 — 아래 [Networked] 로 분해
 
-        // TODO 1: [Networked] 프로퍼티 두 개
+        //[Networked] 프로퍼티 두 개
         //         Stamina, VerticalVelocity
         //         isGrounded 는 매 틱 재조회하므로 제외
         [Networked] private float Stamina { get; set; }
@@ -34,7 +37,7 @@ namespace GetOut.Player
             if (HasStateAuthority)
                 Stamina = settings.MaxStamina;
 
-            // TODO 1: 내 아바타일 때만 입력 제공자로 등록
+            //내 아바타일 때만 입력 제공자로 등록
             //         Object.HasInputAuthority 검사 필수
             //         GetComponent<PlayerInputAdapter>() 로 어댑터를 찾고
             //         NetworkServices.Instance.SetInputProvider(adapter.CollectInput)
@@ -45,21 +48,18 @@ namespace GetOut.Player
             }
         }
 
-        // TODO 2: Despawned 추가
+        //Despawned 추가
         //         public override void Despawned(NetworkRunner runner, bool hasState)
         //         내 아바타였다면 SetInputProvider(null) 로 해제
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
-            if (runner.IsPlayer)
-            {
                 if (Object.HasInputAuthority)
-                    NetworkServices.Instance.SetInputProvider(null);
-            }
+                    NetworkServices.Instance?.SetInputProvider(null);
         }
 
         public override void FixedUpdateNetwork()
         {
-            // TODO 3: 입력 수신
+            // 입력 수신
             //         if (GetInput(out PlayerInputData data)) { ... }
             //         실패하면 입력 없이 진행 — 아래 참고
             MoveIntent intent = default; // 먼저 선언, 입력 없으면 전부 0/false
@@ -68,14 +68,14 @@ namespace GetOut.Player
             {
                 NetworkButtons pressed = data.Buttons.GetPressed(PreviousButtons);
 
-                // TODO 4: MoveIntent 조립 (입력이 있을 때만)
+                // MoveIntent 조립 (입력이 있을 때만)
                 //         data.MoveDirection.x  → moveX
                 //         data.MoveDirection.y  → moveZ   (2D y = 3D z)
                 //         data.Buttons.IsSet((int)PlayerInputButton.Sprint) → sprintHeld
-                //         점프는 아래 TODO 5 참고
+                //         점프는 아래 참고
                 intent.moveX = data.MoveDirection.x;
                 intent.moveZ = data.MoveDirection.y;
-                // TODO 5: 점프 판정
+                // 점프 판정
                 //         data.Buttons.GetPressed(previousButtons) 로
                 //         "이번에 새로 눌린 것" 만 골라낸다
                 //         previousButtons 를 어디에 보관할지 생각해볼 것
@@ -86,7 +86,7 @@ namespace GetOut.Player
 
             }
 
-            // TODO 6: MoveState 조립
+            // MoveState 조립
             //         new MoveState(...) — 필드 순서 확인 필요
             //         isGrounded 는 controller.isGrounded 를 그대로
             MoveState state = default;
@@ -95,21 +95,21 @@ namespace GetOut.Player
             state.verticalVelocity = VerticalVelocity;
             state.isGrounded = controller.isGrounded;
             state.timeSinceRun = TimeSinceRun;
-            // TODO 7: Calculator 호출
+            // Calculator 호출
             //         Time.fixedDeltaTime → Runner.DeltaTime
             state = PlayerMovementCalculator.Calculate(state, intent, settings, Runner.DeltaTime, out Vector3 displacement);
-            // TODO 8: 결과를 [Networked] 에 되돌려 담기
+            // 결과를 [Networked] 에 되돌려 담기
             //         Stamina, VerticalVelocity
             Stamina = state.stamina;
             VerticalVelocity = state.verticalVelocity;
             TimeSinceRun = state.timeSinceRun;
-            // TODO 9:
+           
             controller.Move(transform.TransformDirection(displacement));
         }
 
         private void OnGUI()
         {
-            // TODO 10: 내 아바타일 때만 표시
+            // 내 아바타일 때만 표시
             //          Object.HasInputAuthority 체크
             //          Object 가 null 일 수 있으니 주의 (스폰 전)
             if (Object == null || !Object.HasInputAuthority)
