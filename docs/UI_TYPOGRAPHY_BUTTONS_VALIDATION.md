@@ -72,4 +72,39 @@
 - OS 폰트 폴백을 되살리거나 폰트·스프라이트 원본을 재생성하지 않았다.
 - Unity Localization 테이블로의 전체 이관, Figma 104 작업, 인게임 HUD/Result 화면은 이번 범위가 아니다. 기존 한영 바인딩 방식을 유지했다.
 - Bootstrap 및 Network/main 의존성 반영 후 Host/Client 실제 접속·씬 전환·5인 통합 검증이 남는다. 정식 Editor/Windows 빌드 및 실제 해상도별 가독성 검증도 별도다.
-- !70·!71은 계속 병합 보류다. 이후 103번 MR을 준비할 때 102번 의존성을 명시하고 !70 반영 후 차이를 다시 확인한다. 이 문서는 병합 완료나 네트워크 통합 완료의 증거가 아니다.
+- !70·!71·!72는 계속 병합 보류다. 103번 MR !72에는 102번 의존성이 명시되어 있으며 !70 반영 후 차이를 다시 확인한다. 이 문서는 병합 완료나 네트워크 통합 완료의 증거가 아니다.
+
+## 5. Network main 승격 후 재검증 — 2026-08-31
+
+### 원격 기준과 MR 상태
+
+- `Network/main`: `8aff1c18`, 전체 `main`: `e1b4b4f0`. fetch 후 네트워크 브랜치가 전체 main의 조상임을 확인했다. 두 ref의 `Assets/Scripts/Network` 소스도 동일하다.
+- `UX/UI/main`: `4c2bb85f`, `UX/UI/dev`: `23e1a053`. 최신 전체 main은 아직 UI 장기 브랜치에 동기화되지 않았다.
+- UI 구현 검증 기준: `fix/S15P21E101-103-ui-type-buttons`의 `7ae944d2`.
+- 전체 main과 UI 구현의 `git merge-tree --write-tree` 검사에서 충돌이 없었다. 트리: `114538cacf88f19f198e8a48219b65966434f7ad`. 실제 장기 브랜치를 병합한 것은 아니다.
+- GitLab 화면에서 !70(102 → UI dev), !72(103 → UI dev), !71(UI dev → UI main)이 모두 Open / Draft이고 파이프라인은 0건임을 확인했다. !71의 다른 팀원 승인은 확인되지 않았다. GitLab의 `Approval is optional` 표시는 프로젝트 문서의 외부 리뷰 의무를 면제하지 않는다.
+
+### 승격 소스 기반 제한 컴파일
+
+- 전체 main에서 Network 소스와 Fusion Assemblies를 새로 추출했다. 이전 Network/dev DLL을 새 검증의 근거로 재사용하지 않았다.
+- Network 런타임 소스 29개, UI 소스 7개, UI Editor 소스 6개를 순서대로 컴파일했다. 세 어셈블리 모두 오류 0건, 기존 `integrationNote` 경고 1건이다.
+- 컴파일러는 설치된 Unity `6000.3.20f1`이며 Unity 엔진·패키지와 `Fusion.Unity` 참조는 기존 검증 캐시를 사용했다. Network 테스트 어셈블리는 이 검사에 포함하지 않았다. 전체 프로젝트 Import/Weaving·정식 Editor·Windows 빌드 통과를 의미하지 않는다.
+- 검증 스크립트와 어셈블리별 로그: `C:/CodexTemp/ui-network-promotion-20260831/verify-compile.ps1`, `GetOut.Network.log`, `GetOut.UI.log`, `GetOut.UI.Editor.log`.
+- C# 변경분의 공백 검사에는 문제가 없었다. 전체 diff의 공백 검사에는 Unity 직렬화 파일·원본 라이선스·Markdown 줄바꿈의 기존 공백 경고가 있어 이들을 임의 정리하지 않았다.
+
+### 승격 계약 기반 UI 회귀 검사
+
+- 기존 격리 프로젝트의 검증 의존성을 백업하고 새로 컴파일한 Network DLL 및 승격된 Fusion Assemblies로 교체한 뒤 `TypeButtonsPlayCheck.Begin`을 재실행했다.
+- UI 런타임 소스 7개와 `LobbyUiTypographyValidator`가 원본 작업 브랜치와 동일함을 확인했다. 격리 환경의 기존 보조 Editor 도구에는 경로·참조 차이가 있어, 전체 원본 Editor 환경과 동일하다고 간주하지 않는다.
+- 로그에서 `[UI-103-PLAY] PASS: 135건`을 확인했다. Hover/Focus/Pressed/Disabled, Modal·Tab, 한영 계약 오류·역할·카운트다운 검사가 통과했다. 로그: `C:/CodexTemp/ui-network-promotion-20260831/play.log`.
+- UI에 계약 데이터를 주입한 회귀 검사이며 실제 Runner 접속·NetworkBehaviour Weaving·Host/Client 동기화 검사는 아니다. TMP 동적 캐시 등 격리 프로젝트 변경을 저장소로 복사하지 않았다.
+
+### 아직 충족하지 못한 병합 조건
+
+1. `전체 main → UX/UI/main → UX/UI/dev` 의존성 동기화가 필요하다. 장기 브랜치에 직접 push하거나 Network/dev를 임의 병합하지 않는다.
+2. 프로젝트 지정 버전은 `6000.3.22f1`이며 이 PC에는 해당 버전이 없다. 지정 버전의 전체 통합 컴파일·필요한 Windows 빌드는 미실행이다.
+3. 최신 전체 main에 Bootstrap 씬이 없다. `BootstrapSceneLoader.cs`도 아직 어느 씬에도 붙어 있지 않다고 명시한다. `EditorBuildSettings.asset`에는 `GAME.unity` 한 개만 있어 Bootstrap(0) → Lobby(1) → GAME(2) 연결을 검증할 수 없다. UI 작업에서 팀장 소유 Bootstrap·기존 Scene/Prefab·빌드 목록을 임의로 수정하지 않았다.
+4. 실제 Host 방 생성·Client 참가·역할/준비·카운트다운·씬 전환·접속 종료 경로를 검증해야 한다. 다른 네트워크 브랜치의 예행연습 결과는 현재 UI 통합본의 테스트 결과로 대체하지 않는다.
+5. !70 → !72 반영 후 !71의 변경 범위를 다시 확인하고 작성자 외 팀원의 리뷰·승인을 받아야 한다. 조건을 충족하기 전 Draft 해제·자동 병합·병합·Jira 완료 처리를 하지 않는다.
+
+판정: **Network 미승격 조건은 해소되었으나, UI 장기 브랜치 의존성 반영 및 최종 통합 검증은 미완료다.**
