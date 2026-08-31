@@ -1,4 +1,3 @@
-using Fusion;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -19,9 +18,15 @@ namespace GetOut.Network
     /// </code>
     ///
     /// <para>
-    /// <b>이 파일은 아직 실험용이다 (2026-08-28).</b>
-    /// Bootstrap 씬 소유자가 확정되지 않아 버릴 브랜치에서 확인하는 중이다.
-    /// 확인이 끝나면 씬 전환 티켓에서 정식으로 올린다.
+    /// <b>아직 어느 씬에도 붙어 있지 않다 (2026-08-31).</b>
+    /// Bootstrap 씬은 팀장 소관이고 저장소에 없다. 그 씬이 생기면
+    /// <see cref="NetworkServices"/> 와 같은 오브젝트에 컴포넌트로 추가한다.
+    /// 그때까지 이 클래스는 코드로만 존재하고 실행되지 않는다.
+    /// </para>
+    ///
+    /// <para>
+    /// 검증은 Bootstrap·Lobby·GAME 씬을 갖춘 임시 브랜치에서 2피어로 했다.
+    /// 로비 전환, 게임 씬 전파, 로비 씬 정리까지 확인했다.
     /// </para>
     /// </summary>
     [DisallowMultipleComponent]
@@ -43,10 +48,12 @@ namespace GetOut.Network
                  "지금 켜면 설 자리가 없어 그대로 떨어진다.")]
         private bool spawnPlayersInLobby = false;
 
-        [Header("실험용")]
+#if UNITY_EDITOR
+        [Header("실험용 (에디터 전용)")]
         [SerializeField]
-        [Tooltip("5명을 모으지 않고 게임 씬 전환을 눌러보기 위한 버튼. 확인이 끝나면 지운다.")]
-        private bool showForceTransitionButton = true;
+        [Tooltip("5명을 모으지 않고 게임 씬 전환을 눌러보기 위한 버튼. 5인 확인이 끝나면 지운다.")]
+        private bool showForceTransitionButton = false;
+#endif
 
         private NetworkServices _services;
         private ILobbyService _lobby;
@@ -148,14 +155,14 @@ namespace GetOut.Network
             }
         }
 
+#if UNITY_EDITOR
         /// <summary>
-        /// 5명을 모으지 않고 씬 전환을 눌러보기 위한 임시 버튼.
+        /// 5명을 모으지 않고 씬 전환을 눌러보기 위한 임시 버튼. <b>에디터에서만 그린다.</b>
         ///
-        /// <b>확인하려는 것은 "스폰한 오브젝트가 씬을 넘어 살아남는가" 다.</b>
-        /// <c>NetworkSpawnFlags.DontDestroyOnLoad</c> 가 존재한다는 것만 알고
-        /// 실제로 띄워본 적이 없다. 씬이 두 개가 되어야 확인된다.
+        /// 빌드에도 나오면 테스트 빌드를 남에게 줄 때 디버그 버튼이 화면에 남는다.
+        /// 필드와 함께 <c>UNITY_EDITOR</c> 로 묶어둔다 (Task 89 MR 리뷰 지적, 2026-08-31).
         ///
-        /// 확인이 끝나면 이 메서드와 <c>showForceTransitionButton</c> 을 지운다.
+        /// 5인 확인이 끝나면 이 블록을 통째로 지운다.
         /// </summary>
         private void OnGUI()
         {
@@ -170,5 +177,6 @@ namespace GetOut.Network
                 }
             }
         }
+#endif
     }
 }
