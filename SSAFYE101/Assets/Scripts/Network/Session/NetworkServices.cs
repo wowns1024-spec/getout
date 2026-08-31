@@ -169,18 +169,6 @@ namespace GetOut.Network
         }
 
         /// <summary>
-        /// 네트워크 씬을 연다. <b>Host 만 의미가 있고, 나머지 피어는 Fusion 이 따라오게 한다.</b>
-        ///
-        /// <para>
-        /// 각 피어가 <c>SceneManager.LoadScene</c> 을 따로 부르면 안 된다.
-        /// 5명이 서로 다른 순간에 서로 다른 씬으로 가서 세션이 깨진다.
-        /// </para>
-        ///
-        /// 러너를 밖으로 내보내지 않고 이 통로만 연다.
-        /// 러너를 꺼내 쓰기 시작하면 수명주기를 이 클래스가 더는 책임질 수 없다.
-        /// </summary>
-        /// <returns>전환을 시작했으면 true. Host 가 아니거나 러너가 없으면 false.</returns>
-        /// <summary>
         /// 다음 세션이 쓸 네트워크 씬을 지정한다. <b>세션을 열기 전에</b> 불러야 한다.
         ///
         /// <para>
@@ -213,6 +201,18 @@ namespace GetOut.Network
             _spawnOnSceneLoad = spawnPlayers;
         }
 
+        /// <summary>
+        /// 네트워크 씬을 연다. <b>Host 만 의미가 있고, 나머지 피어는 Fusion 이 따라오게 한다.</b>
+        ///
+        /// <para>
+        /// 각 피어가 <c>SceneManager.LoadScene</c> 을 따로 부르면 안 된다.
+        /// 5명이 서로 다른 순간에 서로 다른 씬으로 가서 세션이 깨진다.
+        /// </para>
+        ///
+        /// 러너를 밖으로 내보내지 않고 이 통로만 연다.
+        /// 러너를 꺼내 쓰기 시작하면 수명주기를 이 클래스가 더는 책임질 수 없다.
+        /// </summary>
+        /// <returns>전환을 시작했으면 true. Host 가 아니거나 러너가 없으면 false.</returns>
         public bool LoadNetworkScene(int buildIndex)
         {
             if (buildIndex < 0 || buildIndex >= SceneManager.sceneCountInBuildSettings)
@@ -532,9 +532,12 @@ namespace GetOut.Network
             // 스폰도 같은 이유로 여기서 한 번 훑는다.
             // 방을 연 사람 자신은 러너 콜백이 이 시점보다 먼저 지나가 있다.
             //
-            // 게임 씬이 생기면 이 호출이 "씬을 다 읽었다" 시점으로 옮겨간다.
-            // 옮겨도 PlayerSpawner 안쪽은 바뀌지 않는다.
-            _spawner?.SpawnAll(runner);
+            // 로비에서는 세우지 않는다. 아직 바닥이 없어 그대로 떨어진다
+            // (2026-08-31 실측: 이 줄을 막지 않아 로비에서 수직속도 -266 이 나왔다).
+            //
+            // 게임 씬은 "씬을 다 읽었다" 시점의 SpawnAll 이 맡는다.
+            // 옛 주석이 예고한 이동이 그것이고, 이 줄은 로비 전용으로 남는다.
+            if (_spawnOnSceneLoad) { _spawner?.SpawnAll(runner); }
 
             // 전부 성공했다. 이제 밖에 내놓는다.
             lobby.LobbyExited += HandleLobbyExited;
