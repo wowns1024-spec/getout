@@ -88,4 +88,98 @@ public class PlayerMovementCalculatorTests
         //검증
         Assert.AreEqual(settings.Gravity * dt, result.verticalVelocity, 0.001f);  //수직 속도가 jumpimpulse와 같지 않은지
     }
+    // 공통 참고:
+    //   MoveState state = default; 로 시작해서 필요한 필드만 채우면 된다
+    //   MoveIntent intent = default; → 이동 없음, sprint/jump 전부 false
+    //   호출 형태: PlayerMovementCalculator.Calculate(state, intent, settings, dt, out Vector3 _)
+    //   displacement 가 필요 없는 테스트는 out Vector3 _ 로 버려도 된다
+
+    [Test]
+    public void 대기시간_달리지_않으면_deltaTime만큼_누적되는가()
+    {
+        // 준비
+        // state — stamina 는 절반쯤 (settings.MaxStamina * 0.5f),
+        //               timeSinceRun = 0f
+        //       intent — default 그대로 (sprintHeld = false 가 핵심)
+        //       dt — 0.02f 같은 상수를 지역 변수로
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = new MoveState { verticalVelocity = 0f, isGrounded = false, stamina = settings.MaxStamina * 0.5f, timeSinceRun = 0f };
+        MoveIntent intent = new MoveIntent { moveX = 0f, moveZ = 0f, jumpPressed = false, sprintHeld = false };
+        float dt = 0.02f;
+
+        // 실행
+        // Calculate 1회 호출
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, out Vector3 displacement);
+
+        // 검증
+        // Assert.AreEqual(dt, next.timeSinceRun, 0.0001f)
+        Assert.AreEqual(dt, next.timeSinceRun, 0.0001f);
+    }
+
+    [Test]
+    public void 회복_경계값_대기시간이_정확히_RecoverDelay일때_회복되는가()
+    {
+        // 준비
+        // stamina 절반, timeSinceRun = settings.StaminaRecoverDelay
+        //       (직접 대입 — 테스트 1이 누적을 이미 증명하므로)
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = new MoveState { verticalVelocity = 0f, isGrounded = false, stamina = settings.MaxStamina * 0.5f, timeSinceRun = settings.StaminaRecoverDelay };
+        MoveIntent intent = new MoveIntent { moveX = 0f, moveZ = 0f, jumpPressed = false, sprintHeld = false };
+        float dt = 0.02f;
+
+        // 실행
+        // Calculate 1회
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, out Vector3 displacement);
+
+        // 검증
+        // Assert.Greater(next.stamina, 시작값)
+        //       — 정확한 양보다 "증가했다" 가 이 테스트의 관심사
+        Assert.Greater(next.stamina, state.stamina);
+    }
+
+    [Test]
+    public void 회복_상한_MaxStamina를_넘지_않는가()
+    {
+        // 준비
+        // stamina = settings.MaxStamina 보다 아주 살짝 아래
+        //       timeSinceRun = 회복 조건 충족값
+        //       힌트: 회복량(RecoverPerSecond * dt)보다 부족분이 작아야
+        //             Clamp 가 실제로 작동하는 상황이 된다
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = new MoveState { verticalVelocity = 0f, isGrounded = false, stamina = settings.MaxStamina - 0.01f, timeSinceRun = settings.StaminaRecoverDelay };
+        MoveIntent intent = new MoveIntent { moveX = 0f, moveZ = 0f, jumpPressed = false, sprintHeld = false };
+        float dt = 0.02f;
+
+        // 실행
+        // Calculate 1회
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, out Vector3 displacement);
+
+        // 검증
+        // Assert.AreEqual(settings.MaxStamina, next.stamina, 0.0001f)
+        //       Assert.LessOrEqual 도 함께 걸면 이중 안전장치
+        Assert.AreEqual(settings.MaxStamina, next.stamina, 0.0001f);
+        Assert.LessOrEqual(next.stamina, settings.MaxStamina);
+
+    }
+
+    [Test]
+    public void 리셋_달리는_동안_timeSinceRun이_0이_되는가()
+    {
+        // 준비
+        // timeSinceRun 을 큰 값(예: RecoverDelay)으로 시작
+        //       intent.sprintHeld = true, stamina > 0 이어야 isRunning 성립
+        //       (Calculate 첫 줄 조건 확인해볼 것)
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = new MoveState { verticalVelocity = 0f, isGrounded = false, stamina = settings.MaxStamina, timeSinceRun = settings.StaminaRecoverDelay };
+        MoveIntent intent = new MoveIntent { moveX = 0f, moveZ = 0f, jumpPressed = false, sprintHeld = true };
+        float dt = 0.02f;
+
+        // 실행
+        // Calculate 1회
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, out Vector3 displacement);
+
+        // 검증
+        // next.timeSinceRun == 0f
+        Assert.AreEqual(0f, next.timeSinceRun);
+    }
 }
