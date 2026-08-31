@@ -106,15 +106,20 @@ namespace GetOut.UI
         private const float ReferenceWidth = 1920f;
         private const float ReferenceHeight = 1080f;
 
-        private static TMP_FontAsset runtimeFont;
-        private static Sprite roundedSprite;
+        private static TMP_FontAsset _font;
+        private static Sprite _roundedSprite;
 
         public static LobbyUiView Build(Transform owner)
         {
+            // TMP 컴포넌트의 Awake보다 먼저 리소스를 검사한다.
+            if (!LobbyUiResources.TryLoad(out _font, out _roundedSprite))
+            {
+                return null;
+            }
+
             LobbyUiView view = new LobbyUiView();
             Canvas canvas = CreateCanvas(owner);
             EnsureEventSystem(owner);
-            ResolveResources();
 
             RectTransform canvasRoot = canvas.transform as RectTransform;
             BuildBackdrop(canvasRoot);
@@ -155,29 +160,6 @@ namespace GetOut.UI
             eventSystem.transform.SetParent(owner, false);
         }
 
-        private static void ResolveResources()
-        {
-            if (roundedSprite == null)
-            {
-                roundedSprite = Resources.GetBuiltinResource<Sprite>("UI/Skin/UISprite.psd");
-            }
-
-            if (runtimeFont != null)
-            {
-                return;
-            }
-
-            Font osFont = Font.CreateDynamicFontFromOSFont(
-                new[] { "Noto Sans KR", "Noto Sans KR Variable", "Malgun Gothic", "Arial" },
-                32);
-
-            if (osFont != null)
-            {
-                runtimeFont = TMP_FontAsset.CreateFontAsset(osFont);
-                runtimeFont.name = "Runtime_NotoSansKR_Fallback";
-            }
-        }
-
         private static void BuildBackdrop(RectTransform parent)
         {
             RectTransform background = Panel(parent, "Background_SunsetHouse", FullRect(), LobbyUiTokens.SunsetSky);
@@ -203,7 +185,8 @@ namespace GetOut.UI
             RectTransform screen = Panel(parent, "Screen_MainMenu", FullRect(), Color.clear, false);
             RectTransform veil = Panel(screen, "LeftVeil", new Rect(0, 0, 650, 1080), LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.86f));
 
-            Text(view, veil, "Logo", "GETOUT", "GETOUT", new Rect(80, 72, 480, 92), 64, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left, FontStyles.Bold);
+            TMP_Text logo = Text(view, veil, "Logo", "GETOUT", "GETOUT", new Rect(80, 72, 480, 92), 64, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left, FontStyles.Bold);
+            FitLargeLabel(logo, 48, 64);
             Text(view, veil, "Tagline", "웃음은 계획대로 되지 않는다.", "The laughs never go according to plan.", new Rect(84, 160, 480, 36), 18, LobbyUiTokens.PlayfulYellow, TextAlignmentOptions.Left);
             Text(view, veil, "Prompt", "친구들과 한 판 벌여볼까요?", "Ready to make some trouble?", new Rect(84, 255, 470, 40), 22, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left, FontStyles.Bold);
 
@@ -248,7 +231,8 @@ namespace GetOut.UI
             RectTransform screen = Panel(parent, "Screen_PartyLobby", FullRect(), Color.clear, false);
 
             RectTransform roomInfo = Panel(screen, "Panel_RoomInfo", new Rect(32, 32, 340, 120), LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.84f));
-            Text(view, roomInfo, "GameName", "GETOUT", "GETOUT", new Rect(16, 10, 308, 34), 28, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left, FontStyles.Bold);
+            TMP_Text gameName = Text(view, roomInfo, "GameName", "GETOUT", "GETOUT", new Rect(16, 10, 308, 34), 28, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left, FontStyles.Bold);
+            FitLargeLabel(gameName, 20, 28);
             view.LobbyRoomName = Text(null, roomInfo, "RoomName", string.Empty, string.Empty, new Rect(16, 50, 218, 24), 14, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
             view.LobbyPlayerCount = Text(null, roomInfo, "PlayerCount", string.Empty, string.Empty, new Rect(236, 50, 88, 24), 14, LobbyUiTokens.PlayfulYellow, TextAlignmentOptions.Right, FontStyles.Bold);
             view.LobbyHostName = Text(null, roomInfo, "HostName", string.Empty, string.Empty, new Rect(16, 80, 308, 24), 14, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
@@ -365,6 +349,7 @@ namespace GetOut.UI
             Text(view, card, "Heading", "경기가 곧 시작됩니다.", "The match is about to begin.", new Rect(32, 28, 676, 44), 28, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center, FontStyles.Bold);
             RectTransform numberBox = Panel(card, "NumberBox", new Rect(260, 86, 220, 220), LobbyUiTokens.PlayfulYellow);
             view.CountdownNumber = Text(null, numberBox, "Number", "5", "5", new Rect(0, 0, 220, 220), 160, LobbyUiTokens.InkNavy, TextAlignmentOptions.Center, FontStyles.Bold);
+            FitLargeLabel(view.CountdownNumber, 128, 160);
             view.CountdownRole = Text(null, card, "FinalRole", string.Empty, string.Empty, new Rect(32, 314, 676, 36), 20, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center, FontStyles.Bold);
             Text(view, card, "LockHint", "모든 로비 조작과 연습 행동이 잠깁니다.", "All lobby controls and practice actions are locked.", new Rect(32, 360, 676, 30), 14, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
             Text(view, card, "TransitionHint", "5초 후 본게임으로 자동 전환", "The match loads automatically after 5 seconds.", new Rect(32, 404, 676, 30), 16, LobbyUiTokens.PlayfulYellow, TextAlignmentOptions.Center);
@@ -438,7 +423,16 @@ namespace GetOut.UI
             outline.effectDistance = new Vector2(2, -2);
 
             RectTransform mark = Panel(visual, "FocusMark", new Rect(10, 10, 8, rect.height - 20), LobbyUiTokens.PlayfulYellow);
-            label = Text(view, visual, "Label", korean, english, new Rect(24, 0, rect.width - 48, rect.height), kind == ButtonKind.Menu ? 22 : 16, ButtonLabel(kind), TextAlignmentOptions.Center, FontStyles.Bold);
+            // 짧은 상단 버튼도 영문 Copy/Settings가 글자 중간에서 줄바꿈되지 않게 한다.
+            float labelPadding = rect.width < 160 ? 16 : 24;
+            label = Text(view, visual, "Label", korean, english, new Rect(labelPadding, 0, rect.width - labelPadding * 2, rect.height), kind == ButtonKind.Menu ? 22 : 16, ButtonLabel(kind), TextAlignmentOptions.Center, FontStyles.Bold);
+            if (rect.width < 160)
+            {
+                label.textWrappingMode = TextWrappingModes.NoWrap;
+                label.enableAutoSizing = true;
+                label.fontSizeMin = 13;
+                label.fontSizeMax = 16;
+            }
 
             Button button = root.GetComponent<Button>();
             button.targetGraphic = target;
@@ -495,13 +489,10 @@ namespace GetOut.UI
             label.color = color;
             label.alignment = alignment;
             label.fontStyle = style;
-            label.enableWordWrapping = true;
+            label.textWrappingMode = TextWrappingModes.Normal;
             label.overflowMode = TextOverflowModes.Ellipsis;
             label.raycastTarget = false;
-            if (runtimeFont != null)
-            {
-                label.font = runtimeFont;
-            }
+            label.font = _font;
 
             if (view != null)
             {
@@ -509,6 +500,14 @@ namespace GetOut.UI
             }
 
             return label;
+        }
+
+        private static void FitLargeLabel(TMP_Text label, float minimum, float maximum)
+        {
+            // CJK 폰트의 큰 행 높이 때문에 로고/숫자 전체가 Ellipsis 처리되는 것을 방지한다.
+            label.enableAutoSizing = true;
+            label.fontSizeMin = minimum;
+            label.fontSizeMax = maximum;
         }
 
         private static RectTransform Panel(RectTransform parent, string name, Rect rect, Color color, bool raycast = false)
@@ -528,9 +527,9 @@ namespace GetOut.UI
             Image image = go.GetComponent<Image>();
             image.color = color;
             image.raycastTarget = raycast;
-            if (roundedSprite != null)
+            if (_roundedSprite != null)
             {
-                image.sprite = roundedSprite;
+                image.sprite = _roundedSprite;
                 image.type = Image.Type.Sliced;
             }
 
