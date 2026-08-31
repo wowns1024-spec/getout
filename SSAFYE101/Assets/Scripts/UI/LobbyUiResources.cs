@@ -9,7 +9,27 @@ namespace GetOut.UI
     public static class LobbyUiResources
     {
         public const string FontResourcePath = "UI/Fonts/NotoSansKR-Regular SDF";
+        public const string MediumFontResourcePath = "UI/Fonts/NotoSansKR-Medium SDF";
+        public const string BoldFontResourcePath = "UI/Fonts/NotoSansKR-Bold SDF";
+        public const string DisplayFontResourcePath = "UI/Fonts/BlackHanSans-Regular SDF";
         public const string PanelResourcePath = "UI/Sprites/RoundedPanel";
+
+        public static string GetFontResourcePath(LobbyUiTokens.FontFace face)
+        {
+            return face switch
+            {
+                LobbyUiTokens.FontFace.NotoRegular => FontResourcePath,
+                LobbyUiTokens.FontFace.NotoMedium => MediumFontResourcePath,
+                LobbyUiTokens.FontFace.NotoBold => BoldFontResourcePath,
+                LobbyUiTokens.FontFace.BlackHanRegular => DisplayFontResourcePath,
+                _ => throw new System.ArgumentOutOfRangeException(nameof(face), face, "정의되지 않은 폰트입니다.")
+            };
+        }
+
+        public static TMP_FontAsset LoadFont(LobbyUiTokens.FontFace face)
+        {
+            return Resources.Load<TMP_FontAsset>(GetFontResourcePath(face));
+        }
 
         public static bool TryLoad(out TMP_FontAsset font, out Sprite panel)
         {
@@ -24,15 +44,19 @@ namespace GetOut.UI
                 return false;
             }
 
-            font = Resources.Load<TMP_FontAsset>(FontResourcePath);
-            if (font == null || font.material == null || font.material.shader == null ||
-                font.atlasTextures == null || font.atlasTextures.Length == 0 || font.atlasTextures[0] == null ||
-                (font.atlasPopulationMode != AtlasPopulationMode.Static && font.sourceFontFile == null))
+            foreach (LobbyUiTokens.FontFace face in System.Enum.GetValues(typeof(LobbyUiTokens.FontFace)))
             {
-                Debug.LogError("[GetOut.UI] Noto Sans KR 폰트 리소스가 누락되었거나 불완전합니다. " +
-                    "Assets/UI와 .meta 파일을 함께 받아주세요. 에디터 복구: GetOut > UI > Prepare Lobby Resources.");
-                return false;
+                TMP_FontAsset candidate = LoadFont(face);
+                if (candidate == null || candidate.material == null || candidate.material.shader == null ||
+                    candidate.atlasTextures == null || candidate.atlasTextures.Length == 0 || candidate.atlasTextures[0] == null ||
+                    candidate.atlasPopulationMode != AtlasPopulationMode.Dynamic || candidate.sourceFontFile == null)
+                {
+                    Debug.LogError("[GetOut.UI] 폰트 리소스가 누락되었거나 불완전합니다: " + GetFontResourcePath(face) +
+                        ". Assets/UI와 .meta 파일을 함께 받아주세요. 복구: GetOut > UI > Prepare Lobby Resources.");
+                    return false;
+                }
             }
+            font = LoadFont(LobbyUiTokens.FontFace.NotoRegular);
 
             panel = Resources.Load<Sprite>(PanelResourcePath);
             if (panel == null)

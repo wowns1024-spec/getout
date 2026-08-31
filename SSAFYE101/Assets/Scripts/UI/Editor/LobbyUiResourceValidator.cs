@@ -23,6 +23,7 @@ namespace GetOut.UI.Editor
                 scene.path == "Assets/Scenes/UI/Lobby.unity"))
             {
                 ValidateAssets();
+                LobbyUiFontFoundationValidator.Validate();
             }
         }
 

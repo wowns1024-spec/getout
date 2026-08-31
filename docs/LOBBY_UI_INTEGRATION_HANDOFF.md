@@ -131,3 +131,11 @@ Unity 메뉴:
 리소스가 커밋에 포함되면 팀원이 매번 TMP를 수동 임포트하거나 폰트를 OS에 설치할 필요가 없다. `Prepare Lobby Resources`는 패키지 버전/manifest를 변경하지 않는다. 배치 실행에서는 비동기 임포트를 기다리는 `GetOut.UI.Editor.LobbyUiResourceBuilder.PrepareBatch`를 사용하고 `-quit`를 넣지 않는다.
 
 검증 환경·범위·남은 제약은 [UI 리소스 수정 검증 기록](UI_RESOURCE_FIX_VALIDATION.md)을 따른다. Bootstrap, GAME, 기존 Prefab, Network 소스와 UI/Network 계약은 이번 보완에서 변경하지 않았다.
+
+### Task 102: 2-Font 기반 확장
+
+Task 82의 위 리소스 보완을 보존한 별도 로컬 작업본에서 Noto Sans KR 400/500/700과 Black Han Sans 400 원본 및 TMP 에셋을 준비했다. `Assets/UI/Fonts`와 `StreamingAssets/ThirdPartyNotices`에는 두 폰트의 라이선스가 모두 있어야 한다. `Prepare Lobby Resources`는 기존 GUID를 유지하고 Noto의 400/500/700 Weight Table을 실제 원본 에셋으로 연결한다.
+
+`GetOut > UI > Validate Font Foundations`로 원본·라이선스 해시, 타입 토큰 7개와 실제 굵기 연결을 검사한다. 로비가 빌드 목록에 포함되면 빌드 전에도 이 검사를 수행한다. `LobbyUiTokens.TypeStyle.LineHeight`는 디자인 명세 값이며 TMP의 추가 행간 값에 그대로 대입하면 안 된다. 화면별 타입 적용은 Task 103 범위다.
+
+검증 결과와 Git 전달 상태를 구분한다. Task 82 리소스 변경은 선행 커밋 `caf9a76d`로 분리했으며 Task 102 파일은 그 위에 전달한다. 위 Task 82 기록과 구별되는 검증 결과·의존 변경·후속 작업은 [폰트 기반 정비 검증 기록](UI_FONT_FOUNDATIONS_VALIDATION.md)을, 최신 푸시·MR 상태는 Task 102 Jira 댓글과 실제 Git 이력을 따른다.
