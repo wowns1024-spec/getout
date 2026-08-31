@@ -244,10 +244,15 @@ namespace GetOut.Network
         /// </para>
         ///
         /// <para>
-        /// <b>조건 없이 되돌린다.</b> 이전에는 로비 값이 잡혔는지 확인하고 아니면 건너뛰었는데,
-        /// 그 값이 안 잡히는 경로가 있어 결함이 그대로 재현됐다
-        /// (Task 107 MR 리뷰 지적). 지금은 <see cref="LoadNetworkScene"/> 이 갈 때
-        /// 찍어두므로 되돌릴 값이 항상 있다.
+        /// <b>되돌릴 기준은 "갈 때 찍은 값" 이다.</b> 예전에는 로비 값을 따로 기억했는데
+        /// 그 값이 안 잡히는 경로가 있어 결함이 재현됐다 (Task 107 MR 리뷰 지적).
+        /// 지금은 <see cref="LoadNetworkScene"/> 이 덮어쓰기 직전에 찍는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>찍은 값이 없으면 아무것도 하지 않는다.</b> 게임 씬에 간 적이 없거나
+        /// 클라이언트로 참가한 피어는 스냅샷이 없다. 그대로 덮으면 씬이 무효가 되고
+        /// 스폰이 꺼진 채 굳는다 (Task 116 MR 리뷰 지적). 메서드 안 주석에 자세히 적었다.
         /// </para>
         ///
         /// 2026-08-27 에 잡은 "두 번째 방부터 활성 씬이 Fusion 임시 씬을 가리킨다" 와
@@ -255,6 +260,24 @@ namespace GetOut.Network
         /// </summary>
         private void RestorePreGameScene()
         {
+            // 갈 때 안 찍었으면 되돌릴 것도 없다.
+            //
+            // <b>이 가드를 지우면 게임 씬에 간 적 없는 경로가 깨진다.</b>
+            // 스냅샷은 LoadNetworkScene 안에서, 그것도 IsServer 검사 뒤에만 찍힌다.
+            // 그래서 아래 둘은 스냅샷이 없는 상태로 여기 온다.
+            //
+            //   방 만들기 → 로비 나가기 → 다시 방 만들기   (게임 씬에 간 적 없음)
+            //   클라이언트로 참가한 피어                    (IsServer 가 false)
+            //
+            // 그대로 덮으면 _networkScene 이 무효가 되고 _spawnPlayers 가 false 로
+            // 굳는다. SetNetworkScene 은 BootstrapSceneLoader.Start 에서 한 번만
+            // 불리는데 그 오브젝트는 DontDestroyOnLoad 라 Start 가 다시 돌지 않는다.
+            // 복구 경로가 없다 (Task 116 MR 리뷰 지적, 2026-08-31).
+            //
+            // 가드와 스냅샷은 배타적이지 않다. 기준을 _lobbyScene 에서 _preGameScene 으로
+            // 옮긴 것이 107 의 수정이고, 가드 자체는 그대로 필요하다.
+            if (_preGameScene.IsValid == false) { return; }
+
             _networkScene = _preGameScene;
             _spawnPlayers = _spawnBeforeGame;
         }
