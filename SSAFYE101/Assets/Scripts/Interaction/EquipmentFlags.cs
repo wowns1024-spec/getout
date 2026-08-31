@@ -13,5 +13,6 @@ namespace GetOut.Interaction
         Scissors = 1 << 0, // 가위 — 케이블타이 구조 (무소모)
         Crowbar = 1 << 1,  // 빠루 — 금고 단계 생략 (소모)
         Lockpick = 1 << 2, // 락픽 — 금고 단계 생략 (소모)
+        CableTie = 1 << 3, // 케이블타이 — 기절한 도둑 속박 (집주인 전용, 소모)
     }
 }

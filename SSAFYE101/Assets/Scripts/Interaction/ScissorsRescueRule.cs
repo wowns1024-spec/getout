@@ -41,11 +41,11 @@ namespace GetOut.Interaction
 
         public HoldRuleVerdict CanBegin(in ActorSnapshot actor)
         {
-            // 벽 너머 구조 방지 — 시야는 시작 조건에만 둔다 (하수구와 동일: 진행 중
-            // 취소 사유 목록에는 시야가 없다). 몸으로 막기는 계산 측이 제외한다.
-            if (!actor.HasLineOfSight)
+            // 벽 너머 구조 방지 — 시야는 시작 전용 공통 검사 (CommonBeginChecks)
+            HoldDenyReason sightDeny = CommonBeginChecks.CheckLineOfSight(in actor);
+            if (sightDeny != HoldDenyReason.None)
             {
-                return HoldRuleVerdict.Deny(HoldDenyReason.NoLineOfSight);
+                return HoldRuleVerdict.Deny(sightDeny);
             }
             // 나머지 시작 조건 = 지속 조건 전부. 역할 검사까지 CanContinue에 있어
             // 완료 재검증(TryCompleteRescue)도 같은 판정을 지난다.
