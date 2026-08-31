@@ -104,7 +104,7 @@ namespace GetOut.Network
                 return;
             }
 
-            GUILayout.BeginArea(new Rect(10f, 10f, 460f, 260f), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(10f, 10f, 460f, 400f), GUI.skin.box);
 
             // 계약 v1.1: 생성 실패 사유는 완료 이벤트가 아니라 속성으로 노출된다.
             // 수용량 초과와 일반 오류가 실제로 갈리는지 눈으로 확인하려면 여기 보여야 한다.
