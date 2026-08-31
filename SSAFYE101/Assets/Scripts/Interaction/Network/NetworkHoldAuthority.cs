@@ -52,9 +52,9 @@ namespace GetOut.Interaction.Network
         }
 
         // Host 전용 진입점. 클라이언트의 홀드 의사는 RPC가 아니라 Fusion 입력으로 전달되고,
-        // Host 측에서 입력 틱마다 이 메서드를 부르는 구조다. 그 입력 해석 어댑터는 아직 없다 —
-        // 관통 검증 때 쓴 코드(TestNetworkInput·TestPlayerAvatar)는 일회용이라 삭제했고
-        // (MR !34의 f7a48165에 보존), 정식 어댑터는 Network 파트 입력 구조체 착륙 후 붙인다.
+        // Host 측에서 입력 틱마다 이 메서드를 부르는 구조다. 그 입력 해석 어댑터가
+        // InteractionInputRelay다 — 아바타의 PlayerInputData에서 상호작용 버튼을 읽어
+        // 이 메서드를 부른다. 입력 수집(클라이언트) 자체는 Player 담당 몫.
         // (현재 이 프로젝트에서는 위빙된 RPC 호출이 즉시 MethodAccessException으로 죽는다 —
         //  프로젝트 전체에서 재현되는 관측 사실이고, 원인은 Network 파트가 확인 중.
         //  정리 전까지 RPC 금지.)
