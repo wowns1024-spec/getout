@@ -86,13 +86,18 @@ namespace GetOut.Interaction.Network
         protected override void OnHoldCompleted(in ActorSnapshot snapshot)
         {
             // 완료 커밋 — "출발은 되돌릴 수 없다". 유령 방지의 핵심 호출이라 빼먹을 수 없는
-            // 자리(추상 훅)에 둔다. 탑승자 반출(돈보따리 TryExtractCarriedByAny)·개인 결과
-            // 확정·종료 판정은 EscapeResolution 경로로 종료 판정 어댑터 티켓에서 이 지점에
-            // 합류한다 — 순서 계약(확정→소진→판정)이 그쪽에 있다.
+            // 자리(추상 훅)에 둔다.
             if (_departureRule.TryMarkDeparted(in snapshot, out IReadOnlyList<int> departedOccupants))
             {
                 HasDeparted = true;
                 SyncSeatState();
+                // 탑승자 반출·개인 결과 확정·종료 판정 — 원자 순서는 코어(ResolveCarDeparture)
+                // 한 호출 안에 있다. 미배선(단독 검증 씬)이면 출발 사실까지만.
+                NetworkMatchAuthority match = Context.MatchAuthority;
+                if (match != null && match.IsMatchReady)
+                {
+                    match.HostResolveCarDeparture(departedOccupants);
+                }
             }
         }
 

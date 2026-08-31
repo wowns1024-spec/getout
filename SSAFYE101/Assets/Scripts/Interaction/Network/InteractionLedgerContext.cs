@@ -51,6 +51,18 @@ namespace GetOut.Interaction.Network
         // 교환품 재스폰을 바닥 실물 어댑터가 부른다).
         public NetworkEquipmentManager EquipmentManager { get; set; }
 
+        // 종료 판정 어댑터의 자기 등록 — 탈출 확정·종료 판정 합류 지점을 다른 어댑터가 부른다.
+        public NetworkMatchAuthority MatchAuthority { get; set; }
+
+        // 종료 판정 장부 — 도둑 명부가 필요해(역할 확정 후) Awake가 아니라 경기 시작
+        // 배선이 지연 생성한다. null = 판이 아직 시작 전(단독 검증 씬 포함).
+        public MatchResolution Match { get; private set; }
+
+        public void InitializeMatch(IReadOnlyList<int> thiefActorIds)
+        {
+            Match = new MatchResolution(thiefActorIds, MoneyBag, Restraints);
+        }
+
         // 상호작용 대상 레지스트리 — 어댑터가 Spawned에서 스스로 등록하고 릴레이가 읽는다.
         // 매 눌림마다 씬 전체를 뒤지지 않기 위한 구조(FindObjectsByType 할당 제거).
         private readonly List<IHostInteractable> _interactables = new List<IHostInteractable>();

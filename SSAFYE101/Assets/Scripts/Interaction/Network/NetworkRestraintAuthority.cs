@@ -79,16 +79,20 @@ namespace GetOut.Interaction.Network
                     {
                         Debug.LogWarning("[NetworkRestraintAuthority] 케이블타이 소모 실패 — 보유 배선이 어긋났다");
                     }
-                    // 속박 적용 직후 종료 판정(EvaluateEnd)은 종료 판정 어댑터 티켓에서 이 지점에 합류.
                 }
             }
             else if (ActiveRule == _rescueRule)
             {
                 // 완료 커밋(장부 해제) — "가위는 사용해도 소모되지 않는다": 소모 통보 없음.
-                // 해제 직후 종료 판정 합류도 위와 같다.
                 _rescueRule.TryCompleteRescue(in snapshot);
             }
             IsRestrained = Context.Restraints.IsRestrained(TargetActorId);
+            // 속박 적용·해제 직후 종료 판정 — "남은 도둑 전원이 속박되면 즉시 종료"의 입구.
+            NetworkMatchAuthority match = Context.MatchAuthority;
+            if (match != null && match.IsMatchReady)
+            {
+                match.HostEvaluateEnd();
+            }
         }
     }
 }
