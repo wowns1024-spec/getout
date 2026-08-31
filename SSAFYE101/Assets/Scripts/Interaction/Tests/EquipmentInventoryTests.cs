@@ -256,12 +256,12 @@ namespace GetOut.Interaction.Tests
         // --- 가위 드롭 ---
 
         [Test]
-        public void 가위드롭_자유로운_도둑은_내려놓을_수_있고_재획득_금지가_없다()
+        public void 드롭_자유로운_도둑은_가위를_내려놓을_수_있고_재획득_금지가_없다()
         {
             EquipmentItem scissors = _inventory.CreateGroundItem(EquipmentKind.Scissors);
             _inventory.TryPickUp(Actor(ThiefA, PlayerRole.Thief, atSeconds: 100f), scissors.ItemId, false);
 
-            EquipmentDropResult drop = _inventory.TryDropScissors(Actor(ThiefA, PlayerRole.Thief, atSeconds: 100f), true);
+            EquipmentDropResult drop = _inventory.TryDrop(Actor(ThiefA, PlayerRole.Thief, atSeconds: 100f), EquipmentKind.Scissors, true);
 
             Assert.That(drop.Allowed, Is.True);
             Assert.That(drop.DroppedItemId, Is.EqualTo(scissors.ItemId));
@@ -270,23 +270,58 @@ namespace GetOut.Interaction.Tests
         }
 
         [Test]
-        public void 가위드롭_미보유_속박_기절_바닥없음은_각각_거부된다()
+        public void 드롭_일반_장비도_같은_입구로_내려놓는다()
         {
-            Assert.That(_inventory.TryDropScissors(Actor(ThiefA, PlayerRole.Thief), true).Reason,
+            EquipmentItem pan = _inventory.CreateGroundItem(EquipmentKind.FryingPan);
+            _inventory.TryPickUp(Actor(Homeowner, PlayerRole.Homeowner), pan.ItemId, false);
+
+            EquipmentDropResult drop = _inventory.TryDrop(Actor(Homeowner, PlayerRole.Homeowner), EquipmentKind.FryingPan, true);
+
+            Assert.That(drop.Allowed, Is.True);
+            Assert.That(drop.DroppedItemId, Is.EqualTo(pan.ItemId), "같은 인스턴스가 바닥으로 간다");
+            Assert.That(_inventory.TryGetGroundItem(pan.ItemId, out _), Is.True);
+            Assert.That(_inventory.Carries(Homeowner, EquipmentKind.FryingPan), Is.False);
+        }
+
+        [Test]
+        public void 드롭_기본_무기와_전용_슬롯_케이블타이는_미보유로_거부된다()
+        {
+            // "기본 무기는 자발적으로 바닥에 내려놓거나 다른 플레이어에게 전달할 수 없으며"
+            _inventory.GrantBasicWeapon(Homeowner, EquipmentKind.TaserGun);
+            Assert.That(_inventory.TryDrop(Actor(Homeowner, PlayerRole.Homeowner), EquipmentKind.TaserGun, true).Reason,
+                Is.EqualTo(EquipmentDropDenyReason.NotCarrying));
+
+            // 케이블타이는 일반 칸에 없다 — 전용 슬롯의 드롭은 이 확장의 범위 밖.
+            EquipmentItem tie = _inventory.CreateGroundItem(EquipmentKind.CableTie);
+            _inventory.TryPickUp(Actor(Homeowner, PlayerRole.Homeowner), tie.ItemId, false);
+            Assert.That(_inventory.TryDrop(Actor(Homeowner, PlayerRole.Homeowner), EquipmentKind.CableTie, true).Reason,
+                Is.EqualTo(EquipmentDropDenyReason.NotCarrying));
+            Assert.That(_inventory.CableTieCount(Homeowner), Is.EqualTo(1), "전용 슬롯 수량은 그대로");
+        }
+
+        [Test]
+        public void 드롭_미보유_속박_기절_탑승_바닥없음은_각각_거부된다()
+        {
+            Assert.That(_inventory.TryDrop(Actor(ThiefA, PlayerRole.Thief), EquipmentKind.Scissors, true).Reason,
                 Is.EqualTo(EquipmentDropDenyReason.NotCarrying));
 
             EquipmentItem scissors = _inventory.CreateGroundItem(EquipmentKind.Scissors);
             _inventory.TryPickUp(Actor(ThiefA, PlayerRole.Thief), scissors.ItemId, false);
 
-            Assert.That(_inventory.TryDropScissors(Actor(ThiefA, PlayerRole.Thief, incapacitation: IncapacitationKind.KnockedOut), true).Reason,
+            Assert.That(_inventory.TryDrop(Actor(ThiefA, PlayerRole.Thief, incapacitation: IncapacitationKind.KnockedOut), EquipmentKind.Scissors, true).Reason,
                 Is.EqualTo(EquipmentDropDenyReason.ActorIncapacitated));
 
             _restraints.Restrain(ThiefA);
-            Assert.That(_inventory.TryDropScissors(Actor(ThiefA, PlayerRole.Thief), true).Reason,
+            Assert.That(_inventory.TryDrop(Actor(ThiefA, PlayerRole.Thief), EquipmentKind.Scissors, true).Reason,
                 Is.EqualTo(EquipmentDropDenyReason.ActorRestrained));
             _restraints.Release(ThiefA);
 
-            Assert.That(_inventory.TryDropScissors(Actor(ThiefA, PlayerRole.Thief), false).Reason,
+            _carSeats.TryBoard(Actor(ThiefA, PlayerRole.Thief));
+            Assert.That(_inventory.TryDrop(Actor(ThiefA, PlayerRole.Thief), EquipmentKind.Scissors, true).Reason,
+                Is.EqualTo(EquipmentDropDenyReason.AboardCar), "차 안에서 바닥 드롭은 성립하지 않는다");
+            _carSeats.Disembark(ThiefA);
+
+            Assert.That(_inventory.TryDrop(Actor(ThiefA, PlayerRole.Thief), EquipmentKind.Scissors, false).Reason,
                 Is.EqualTo(EquipmentDropDenyReason.NoValidGround));
             Assert.That(_inventory.Carries(ThiefA, EquipmentKind.Scissors), Is.True);
         }

@@ -20,8 +20,9 @@ namespace GetOut.Interaction
     // 규칙 층에는 EquipmentFlags 보유 비트를 공급한다 — 어댑터 BuildSnapshot의
     // EquipmentFlags.None 스텁이 GetEquipmentFlags로 교체된다.
     //
-    // 가위 외 일반 장비의 자발적 드롭은 여기 없다 — "장비 추가, 슬롯 증가, 가위 전달·
-    // 자동 교환을 제외한 일반 장비의 자발적 드롭은 별도 Jira 티켓에서 확장한다".
+    // 일반 장비의 자발적 드롭은 TryDrop 하나로 받는다 — 원문이 별도 티켓으로 미뤘던
+    // "가위 전달·자동 교환을 제외한 일반 장비의 자발적 드롭"의 확장이고, 가위 드롭도
+    // 같은 입구로 수렴한다(차단 조건이 동일 세트라 전용 메서드가 필요 없다).
     public sealed class EquipmentInventory
     {
         private struct RepickupBan
@@ -224,14 +225,21 @@ namespace GetOut.Interaction
             return EquipmentPickupResult.Allow(dropped.ItemId);
         }
 
-        // 가위 자발적 드롭 — "가위를 가진 자유로운 도둑은 가위를 자발적으로 바닥에
-        // 내려놓거나 다른 자유로운 도둑에게 건넬 수 있다. 드롭과 전달은 Host가 소유권,
-        // 거리, 대상 상태를 검증한다."
+        // 일반 장비 자발적 드롭 — 가위 조항("가위를 가진 자유로운 도둑은 가위를 자발적으로
+        // 바닥에 내려놓거나 다른 자유로운 도둑에게 건넬 수 있다. 드롭과 전달은 Host가
+        // 소유권, 거리, 대상 상태를 검증한다")을 일반 장비 전체로 확장한 입구다 —
+        // 원문이 별도 티켓으로 미룬 "가위 전달·자동 교환을 제외한 일반 장비의 자발적 드롭".
+        //
+        // 대상은 일반 칸의 장비뿐이다. 기본 무기는 IndexOfKind가 건너뛰어 NotCarrying으로
+        // 떨어지고("기본 무기는 자발적으로 바닥에 내려놓거나 다른 플레이어에게 전달할 수
+        // 없으며"), 케이블타이는 일반 칸에 존재하지 않아 같은 사유로 떨어진다(전용 슬롯의
+        // 드롭은 이 확장의 범위 밖).
+        //
         // 재획득 금지는 걸지 않는다 — 원문이 그 금지를 자동 교환 드롭에만 건다.
-        public EquipmentDropResult TryDropScissors(in ActorSnapshot actor, bool hasValidGroundSpot)
+        public EquipmentDropResult TryDrop(in ActorSnapshot actor, EquipmentKind kind, bool hasValidGroundSpot)
         {
             List<EquipmentItem> carried = CarriedOf(actor.ActorId);
-            int index = IndexOfKind(carried, EquipmentKind.Scissors);
+            int index = IndexOfKind(carried, kind);
             if (index < 0)
             {
                 return EquipmentDropResult.Deny(EquipmentDropDenyReason.NotCarrying);
@@ -243,6 +251,12 @@ namespace GetOut.Interaction
             if (_restraints.IsRestrained(actor.ActorId))
             {
                 return EquipmentDropResult.Deny(EquipmentDropDenyReason.ActorRestrained);
+            }
+            // 차 안에서 바닥 드롭은 성립하지 않는다 — 어댑터의 유효 표면 측정에 맡기지
+            // 않고 코어가 명시한다(관례 의존 제거).
+            if (_carSeats.IsAboard(actor.ActorId))
+            {
+                return EquipmentDropResult.Deny(EquipmentDropDenyReason.AboardCar);
             }
             if (!hasValidGroundSpot)
             {
