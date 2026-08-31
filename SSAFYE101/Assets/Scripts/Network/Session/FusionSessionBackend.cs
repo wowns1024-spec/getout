@@ -15,12 +15,24 @@ namespace GetOut.Network
     {
         private readonly Func<NetworkRunner> _createRunner;
 
+        /// <summary>세션이 쓸 네트워크 씬. 생성 시점에 한 번 정해지고 바뀌지 않는다.</summary>
+        private readonly SceneRef _sessionScene;
+
         /// <summary>시작에 성공한 러너. 실패한 러너는 Fusion 이 파괴하므로 여기에 남지 않는다.</summary>
         private NetworkRunner _activeRunner;
 
-        public FusionSessionBackend(Func<NetworkRunner> createRunner)
+        /// <param name="createRunner">시도마다 새 러너를 만들어 주는 함수.</param>
+        /// <param name="sessionScene">
+        /// 세션이 쓸 네트워크 씬. 유효하지 않으면 씬을 지정하지 않는다.
+        ///
+        /// <b>여기서 직접 활성 씬을 읽지 않는다.</b> 러너를 한 번 껐다 켜면 활성 씬이
+        /// Fusion 의 임시 씬으로 바뀌어 있어, 두 번째 세션부터 빌드 목록에 없는 씬을 가리킨다.
+        /// 멀티피어 모드에서는 그것이 경고가 아니라 오류라서 스폰까지 막힌다 (2026-08-27 관측).
+        /// </param>
+        public FusionSessionBackend(Func<NetworkRunner> createRunner, SceneRef sessionScene)
         {
             _createRunner = createRunner ?? throw new ArgumentNullException(nameof(createRunner));
+            _sessionScene = sessionScene;
         }
 
         /// <summary>현재 살아 있는 러너. 로비·게임 계층이 참조한다. 세션이 없으면 null 이다.</summary>
@@ -64,26 +76,26 @@ namespace GetOut.Network
         /// <summary>
         /// 러너가 다룰 네트워크 씬을 지정한다.
         /// PeerMode 가 Multiple 이면 Fusion 이 피어마다 씬 사본을 만들어야 해서 이 값을 요구한다.
-        /// 지정하지 않으면 NetworkSceneManagerDefault 가 오류를 남긴다.
+        /// 지정하지 않으면 NetworkSceneManagerDefault 가 오류를 남기고, 그 피어에는
+        /// 스폰할 곳이 없어 <c>Runner.Spawn</c> 도 조용히 아무 일도 하지 않는다.
         ///
-        /// 지금은 현재 활성 씬을 그대로 넘긴다. Lobby 씬이 생기면 어느 씬을 로드할지
-        /// 이 클래스 밖에서 받도록 바꾼다. 세션 백엔드가 씬 구성을 알 이유는 없다.
+        /// 씬은 생성 시점에 밖에서 받는다. 여기서 활성 씬을 읽지 않는다.
+        /// Bootstrap 과 Lobby 씬이 생기면 넘겨주는 값만 바뀌고 이 메서드는 그대로다.
         /// </summary>
-        private static NetworkSceneInfo BuildSceneInfo()
+        private NetworkSceneInfo BuildSceneInfo()
         {
             var sceneInfo = new NetworkSceneInfo();
-            var activeScene = SceneManager.GetActiveScene();
 
-            // SceneRef 는 빌드 인덱스로 만든다. 빌드 설정에 없는 씬은 인덱스가 -1 이라 쓸 수 없다.
-            if (activeScene.buildIndex >= 0 && activeScene.buildIndex < SceneManager.sceneCountInBuildSettings)
+            if (_sessionScene.IsValid)
             {
-                sceneInfo.AddSceneRef(SceneRef.FromIndex(activeScene.buildIndex), LoadSceneMode.Additive);
+                sceneInfo.AddSceneRef(_sessionScene, LoadSceneMode.Additive);
             }
             else
             {
                 Debug.LogWarning(
-                    $"활성 씬 '{activeScene.name}' 이 빌드 설정에 없어 네트워크 씬으로 지정할 수 없습니다. " +
-                    "멀티피어 모드에서는 Fusion 이 오류를 남깁니다. Build Profiles 의 Scene List 에 추가하세요.");
+                    "세션에 쓸 네트워크 씬이 지정되지 않았습니다. " +
+                    "멀티피어 모드에서는 Fusion 이 오류를 남기고 스폰이 되지 않습니다. " +
+                    "현재 씬을 Build Profiles 의 Scene List 에 추가하세요.");
             }
 
             return sceneInfo;

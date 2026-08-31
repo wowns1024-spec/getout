@@ -110,6 +110,20 @@ namespace GetOut.Network
             _ = JoinRoomAsync(normalized);
         }
 
+        /// <summary>
+        /// 방 생성 흐름.
+        ///
+        /// <b><c>try</c> 는 백엔드 호출만 감싼다.</b> 참가 경로(<see cref="JoinRoomAsync"/>)와 같은 모양이다.
+        ///
+        /// 예전에는 성공 처리와 알림까지 <c>try</c> 안에 있었다. 그러면 <c>LobbyEntered</c> 구독자가
+        /// 던진 예외를 여기서 삼켜 <c>CreateRoomFailure.NetworkError</c> 로 보고했다.
+        /// 네트워크는 멀쩡한데 네트워크 오류라고 말하는 셈이고, 예외 내용은 아무 데도 남지 않았다.
+        /// 게다가 <c>MarkInLobby</c> 는 이미 실행된 뒤라 "상태는 Error 인데 로비 안" 이 되었다.
+        /// 2026-08-27 에 실제로 그 상태를 관측했다.
+        ///
+        /// 지금은 구독자 예외가 이 메서드 밖으로 나간다. 호출부가 <c>_ =</c> 로 버리므로
+        /// 조용히 사라지지만, 적어도 거짓 사유를 만들지는 않는다. 이 부분은 참가 경로도 같다.
+        /// </summary>
         private async Task CreateRoomAsync()
         {
             // 새 요청이므로 이전 실패 사유를 먼저 지운다. 상태보다 먼저 지워야
@@ -117,37 +131,37 @@ namespace GetOut.Network
             _lastCreateRoomFailure = CreateRoomFailure.None;
             SetCreateRoomState(AsyncOperationState.Loading);
 
-            try
-            {
-                var outcome = SessionStartOutcome.NetworkError;
+            var outcome = SessionStartOutcome.NetworkError;
 
-                for (var attempt = 0; attempt < MaxRoomCodeAttempts; attempt++)
+            for (var attempt = 0; attempt < MaxRoomCodeAttempts; attempt++)
+            {
+                try
                 {
                     outcome = await _backend.StartHostAsync(_generateRoomCode());
-
-                    if (outcome == SessionStartOutcome.Success)
-                    {
-                        // 참가 성공 경로와 같은 이유로 로비 진입을 먼저 확정하고, 알림은 마지막에 낸다.
-                        MarkInLobby();
-                        SetCreateRoomState(AsyncOperationState.Success);
-                        RaiseLobbyEntered();
-                        return;
-                    }
-
-                    // 같은 코드의 방이 이미 있으면 다시 뽑는다. 그 밖의 실패는 재시도해도 소용없다.
-                    if (outcome != SessionStartOutcome.RoomCodeTaken)
-                    {
-                        break;
-                    }
+                }
+                catch (Exception)
+                {
+                    // 백엔드가 던진 것만 여기서 삼킨다. 결과는 상태와 사유로만 알린다.
+                    outcome = SessionStartOutcome.NetworkError;
                 }
 
-                FailCreateRoom(ToCreateRoomFailure(outcome));
+                // 같은 코드의 방이 이미 있으면 다시 뽑는다. 그 밖의 결과는 재시도해도 소용없다.
+                if (outcome != SessionStartOutcome.RoomCodeTaken)
+                {
+                    break;
+                }
             }
-            catch (Exception)
+
+            if (outcome == SessionStartOutcome.Success)
             {
-                // 예외가 UI 로 새어 나가지 않게 막는다. 결과는 상태와 사유로만 알린다.
-                FailCreateRoom(CreateRoomFailure.NetworkError);
+                // 참가 성공 경로와 같은 이유로 로비 진입을 먼저 확정하고, 알림은 마지막에 낸다.
+                MarkInLobby();
+                SetCreateRoomState(AsyncOperationState.Success);
+                RaiseLobbyEntered();
+                return;
             }
+
+            FailCreateRoom(ToCreateRoomFailure(outcome));
         }
 
         /// <summary>
