@@ -5,7 +5,7 @@
 - 작업 브랜치: `fix/S15P21E101-103-ui-type-buttons`
 - 작업 공간: `C:/w103`, Unity 프로젝트: `C:/w103/SSAFYE101`
 - 기준: `UX/UI/dev`에서 분기한 뒤 미병합 Task 102의 `cd037258`까지 fast-forward하여 폰트 기반을 포함했다. 기존 102번 작업 공간과 원격 브랜치는 수정하지 않았다.
-- 상태: 구현·격리 UI 검증 완료. 이 기록을 포함해 Task 103 변경을 Git 전달 대상으로 정리했다. 커밋·push 및 MR 번호는 해당 작업 브랜치와 Jira의 전달 기록을 기준으로 확인한다. 모듈 dev/main 병합·네트워크 통합 QA는 미완료이며 Jira는 진행 중을 유지한다.
+- 상태: 구현·격리 UI 검증 완료. 구현 커밋 `d78f3ef5`를 원격 작업 브랜치에 푸시하고 [Draft MR !72](https://lab.ssafy.com/s15-metaverse-game-sub1/S15P21E101/-/merge_requests/72)를 `UX/UI/dev` 대상으로 생성했다. Task 102와 !70에 의존하므로 현재 MR에는 해당 선행 커밋도 포함된다. 모듈 dev/main 병합·네트워크 통합 QA는 미완료이며 Jira는 진행 중을 유지한다.
 
 ## 1. 반영 사항
 
