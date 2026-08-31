@@ -3,7 +3,8 @@
     "rootNamespace": "GetOut.Interaction.Network",
     "references": [
         "GUID:08f2280a2955f6a48980ce2fc67e4e4a",
-        "GUID:1baf1ffff1031e948b3b228ab3453251"
+        "GUID:1baf1ffff1031e948b3b228ab3453251",
+        "GUID:0fab2fe15c67756439a9a35df984befc"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
