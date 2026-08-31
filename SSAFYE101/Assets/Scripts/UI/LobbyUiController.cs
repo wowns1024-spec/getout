@@ -45,6 +45,7 @@ namespace GetOut.UI
         private JoinRoomResult presentedJoinRoomResult;
         private FinalRole presentedFinalRole = FinalRole.Unassigned;
         private bool wasFinalRoleRandomlyAssigned;
+        private int selectedTrapIndex;
 
         public bool LocalPreviewEnabled => localPreviewEnabled;
 
@@ -73,13 +74,19 @@ namespace GetOut.UI
 
         private void Update()
         {
+            if (Input.GetKeyDown(KeyCode.Tab))
+            {
+                MoveTabFocus(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+                return;
+            }
+
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 HandleBackInput();
                 return;
             }
 
-            if (currentScreen == ScreenId.JoinRoom &&
+            if (currentScreen == ScreenId.JoinRoom && view.JoinCodeInput.isFocused &&
                 (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) &&
                 view.JoinSubmitButton.interactable)
             {
@@ -104,12 +111,39 @@ namespace GetOut.UI
             }
         }
 
+        private void MoveTabFocus(bool backwards)
+        {
+            if (EventSystem.current == null || isCountdownRunning || view.TransitionOverlay.activeSelf ||
+                view.RadialWheel.activeSelf) return;
+            Selectable[] order = view.ExitModal.activeSelf
+                ? new Selectable[] { view.ExitCancelButton, view.ExitConfirmButton }
+                : currentScreen switch
+                {
+                    ScreenId.MainMenu => new Selectable[] { view.CreateRoomButton, view.JoinRoomButton,
+                        view.SettingsButton, view.ExitButton, view.LanguageButton },
+                    ScreenId.JoinRoom => new Selectable[] { view.JoinCodeInput, view.PasteButton,
+                        view.JoinSubmitButton, view.JoinBackButton },
+                    _ => new Selectable[] { view.CopyCodeButton, view.LobbySettingsButton,
+                        view.LobbyLeaveButton, view.RoleButton, view.ReadyButton, view.StartButton }
+                };
+            int current = Array.FindIndex(order, item => item.gameObject == EventSystem.current.currentSelectedGameObject);
+            if (current < 0) current = backwards ? 0 : -1;
+            for (int offset = 1; offset <= order.Length; offset++)
+            {
+                int index = (current + (backwards ? -offset : offset) + order.Length) % order.Length;
+                Selectable next = order[index];
+                if (!next.IsActive() || !next.IsInteractable()) continue;
+                EventSystem.current.SetSelectedGameObject(next.gameObject);
+                if (next is TMP_InputField input) input.ActivateInputField();
+                return;
+            }
+        }
+
         private void HandleBackInput()
         {
             if (view.ExitModal.activeSelf)
             {
-                view.ExitModal.SetActive(false);
-                EventSystem.current?.SetSelectedGameObject(view.ExitButton.gameObject);
+                CloseExitModal();
                 return;
             }
 
@@ -127,8 +161,7 @@ namespace GetOut.UI
 
             if (currentScreen == ScreenId.MainMenu)
             {
-                view.ExitModal.SetActive(true);
-                EventSystem.current?.SetSelectedGameObject(view.ExitCancelButton.gameObject);
+                OpenExitModal();
             }
         }
 
@@ -139,8 +172,8 @@ namespace GetOut.UI
             view.SettingsButton.onClick.AddListener(() => ShowToast(
                 "설정 화면은 다음 구현 범위입니다.",
                 "Settings are coming in the next implementation pass."));
-            view.ExitButton.onClick.AddListener(() => view.ExitModal.SetActive(true));
-            view.ExitCancelButton.onClick.AddListener(() => view.ExitModal.SetActive(false));
+            view.ExitButton.onClick.AddListener(OpenExitModal);
+            view.ExitCancelButton.onClick.AddListener(CloseExitModal);
             view.ExitConfirmButton.onClick.AddListener(QuitGame);
             view.LanguageButton.onClick.AddListener(() => SetLanguage(!isKorean));
 
@@ -157,6 +190,24 @@ namespace GetOut.UI
             view.RoleButton.onClick.AddListener(HandlePreferredRoleRequested);
             view.ReadyButton.onClick.AddListener(HandleReadyStateRequested);
             view.StartButton.onClick.AddListener(HandleStartGameRequested);
+        }
+
+        private void OpenExitModal()
+        {
+            view.ExitModal.SetActive(true);
+            // 마우스로 열 때도 안전한 취소에 Focus를 두고 배경의 키보드 탐색을 차단한다.
+            var group = view.MainMenuScreen.GetComponent<CanvasGroup>();
+            if (group == null) group = view.MainMenuScreen.AddComponent<CanvasGroup>();
+            group.interactable = false;
+            EventSystem.current?.SetSelectedGameObject(view.ExitCancelButton.gameObject);
+        }
+
+        private void CloseExitModal()
+        {
+            view.ExitModal.SetActive(false);
+            var group = view.MainMenuScreen.GetComponent<CanvasGroup>();
+            if (group != null) group.interactable = true;
+            EventSystem.current?.SetSelectedGameObject(view.ExitButton.gameObject);
         }
 
         public void SetLocalPreviewEnabled(bool enabled)
@@ -340,6 +391,8 @@ namespace GetOut.UI
             view.ExitModal.SetActive(false);
             view.RadialWheel.SetActive(false);
             view.Toast.SetActive(false);
+            var menuGroup = view.MainMenuScreen.GetComponent<CanvasGroup>();
+            if (menuGroup != null) menuGroup.interactable = true;
 
             if (screen == ScreenId.MainMenu)
             {
@@ -372,6 +425,7 @@ namespace GetOut.UI
             isKorean = korean;
             view.SetLanguage(korean);
             view.LanguageLabel.text = korean ? "언어  한국어  ▼" : "Language  English  ▼";
+            RefreshSelectedTrap();
             RefreshSessionActions();
             RefreshJoinStatus();
             RefreshLobbyRoom();
@@ -585,7 +639,7 @@ namespace GetOut.UI
 
             string roleKo = prefersHomeowner ? "집주인" : "도둑";
             string roleEn = prefersHomeowner ? "Homeowner" : "Thief";
-            view.CurrentRoleLabel.text = Localize($"현재 희망 역할  ·  {roleKo}", $"Preferred role  ·  {roleEn}");
+            view.CurrentRoleLabel.text = Localize($"현재 희망 역할\n{roleKo}", $"Preferred role\n{roleEn}");
             view.RoleButtonLabel.text = Localize("희망 역할 전환", "Switch preferred role");
             view.ReadyButtonLabel.text = isReady ? Localize("준비 해제", "Unready") : Localize("준비", "Ready");
 
@@ -753,13 +807,13 @@ namespace GetOut.UI
         {
             IReadOnlyList<LobbyPlayerStatusView> slots = view.PlayerStatuses;
             string[] names = { "Player1", Localize("나", "You"), "Player3", "Player4", "Player5" };
-            string homeownerStatus = Localize("방장  ·  집주인 희망  ·  ✓ 준비", "Host  ·  Prefers Homeowner  ·  ✓ Ready");
+            string homeownerStatus = Localize("집주인 희망\n방장  ·  ✓ 준비", "Prefers Homeowner\nRoom Host  ·  ✓ Ready");
             string selfRoleKo = prefersHomeowner ? "집주인" : "도둑";
             string selfRoleEn = prefersHomeowner ? "Homeowner" : "Thief";
             string selfStatus = isReady
-                ? Localize($"{selfRoleKo} 희망  ·  ✓ 준비", $"Prefers {selfRoleEn}  ·  ✓ Ready")
-                : Localize($"{selfRoleKo} 희망  ·  ○ 대기", $"Prefers {selfRoleEn}  ·  ○ Waiting");
-            string thiefStatus = Localize("도둑 희망  ·  ✓ 준비", "Prefers Thief  ·  ✓ Ready");
+                ? Localize($"{selfRoleKo} 희망\n✓ 준비", $"Prefers {selfRoleEn}\n✓ Ready")
+                : Localize($"{selfRoleKo} 희망\n○ 대기", $"Prefers {selfRoleEn}\n○ Waiting");
+            string thiefStatus = Localize("도둑 희망\n✓ 준비", "Prefers Thief\n✓ Ready");
 
             for (int index = 0; index < slots.Count; index++)
             {
@@ -783,7 +837,7 @@ namespace GetOut.UI
         private string BuildPlayerStatus(LobbyPlayerInfo player)
         {
             string hostKo = player.IsHost ? "방장  ·  " : string.Empty;
-            string hostEn = player.IsHost ? "Host  ·  " : string.Empty;
+            string hostEn = player.IsHost ? "Room Host  ·  " : string.Empty;
             bool hasFinalRole = player.FinalRole != FinalRole.Unassigned;
             string roleKo = hasFinalRole
                 ? GetFinalRoleName(player.FinalRole, true)
@@ -791,13 +845,13 @@ namespace GetOut.UI
             string roleEn = hasFinalRole
                 ? GetFinalRoleName(player.FinalRole, false)
                 : "Prefers " + GetPreferredRoleName(player.PreferredRole, false);
-            string randomKo = hasFinalRole && player.WasRandomlyAssigned ? "  ·  무작위 배정" : string.Empty;
-            string randomEn = hasFinalRole && player.WasRandomlyAssigned ? "  ·  Randomly assigned" : string.Empty;
+            string randomKo = hasFinalRole && player.WasRandomlyAssigned ? "\n무작위 배정" : string.Empty;
+            string randomEn = hasFinalRole && player.WasRandomlyAssigned ? "\nRandomly assigned" : string.Empty;
             string readyKo = player.Ready == ReadyState.Ready ? "✓ 준비" : "○ 대기";
             string readyEn = player.Ready == ReadyState.Ready ? "✓ Ready" : "○ Waiting";
             return Localize(
-                $"{hostKo}{roleKo}{randomKo}  ·  {readyKo}",
-                $"{hostEn}{roleEn}{randomEn}  ·  {readyEn}");
+                $"{roleKo}\n{hostKo}{readyKo}{randomKo}",
+                $"{roleEn}\n{hostEn}{readyEn}{randomEn}");
         }
 
         private Color GetRoleColor(LobbyPlayerInfo player)
@@ -904,16 +958,28 @@ namespace GetOut.UI
                 out Vector2 localPoint);
 
             float angle = Mathf.Atan2(localPoint.y, localPoint.x) * Mathf.Rad2Deg;
-            string trap = angle switch
+            selectedTrapIndex = angle switch
             {
-                >= -45f and < 45f => Localize("미끄럼 함정", "Slip trap"),
-                >= 45f and < 135f => Localize("양동이 함정", "Bucket trap"),
-                >= -135f and < -45f => Localize("스프링 함정", "Spring trap"),
-                _ => Localize("소음 함정", "Noise trap")
+                >= -45f and < 45f => 0,
+                >= 45f and < 135f => 1,
+                >= -135f and < -45f => 2,
+                _ => 3
             };
-
-            view.SelectedTrapLabel.text = Localize($"선택된 함정  ·  {trap}", $"Selected trap  ·  {trap}");
+            string trap = RefreshSelectedTrap();
             ShowToast(Localize($"{trap} 선택!", $"{trap} selected!"), Localize($"{trap} 선택!", $"{trap} selected!"));
+        }
+
+        private string RefreshSelectedTrap()
+        {
+            string trap = selectedTrapIndex switch
+            {
+                1 => Localize("양동이 함정", "Bucket trap"),
+                2 => Localize("스프링 함정", "Spring trap"),
+                3 => Localize("소음 함정", "Noise trap"),
+                _ => Localize("미끄럼 함정", "Slip trap")
+            };
+            view.SelectedTrapLabel.text = Localize($"선택된 함정  ·  {trap}", $"Selected trap  ·  {trap}");
+            return trap;
         }
 
         private static string GetPreferredRoleName(RolePreference role, bool korean)
