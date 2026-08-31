@@ -112,6 +112,12 @@ namespace GetOut.Interaction.Network
                 {
                     continue;
                 }
+                // 요청자 자신에게 붙은 대상(자기 아바타의 속박 어댑터)은 제외 — 거리 0이라
+                // 항상 최근접이 되어 다른 모든 대상을 가려버린다. 씬 오브젝트는 None이라 통과.
+                if (candidate.InputAuthority == Object.InputAuthority)
+                {
+                    continue;
+                }
                 float sqr = (candidate.transform.position - transform.position).sqrMagnitude;
                 if (sqr < nearestSqr)
                 {

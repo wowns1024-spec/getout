@@ -59,8 +59,30 @@ namespace GetOut.Interaction.Network
             return null;
         }
 
-        // 역할 공급자 — 부트스트랩이 로비 서비스를 감싼 LobbyRoleSource로 채운다.
+        // 역할 공급자 — 우리 쪽 설치 코드가 NetworkServices.LobbyAvailable을 기다려
+        // LobbyRoleSource로 채운다(Network → 우리 참조는 순환이라 주입은 Interaction 몫).
         public IActorRoleSource RoleSource { get; set; }
+
+        // 기절 공급자 — 실측은 Player 파트(상태이상) 착륙 시 교체. [테스트전용] 스텁은
+        // "기절자 없음" — 케이블타이 시작이 전부 거부되는 것이 미배선의 정직한 기본값이다
+        // (아무나 묶이는 통과값보다 안전).
+        private sealed class NoKnockouts : IKnockoutSource
+        {
+            public bool TryGetKnockoutRemaining(int actorId, out float remainingSeconds)
+            {
+                remainingSeconds = 0f;
+                return false;
+            }
+        }
+
+        private static readonly IKnockoutSource _noKnockouts = new NoKnockouts();
+        private IKnockoutSource _knockoutSource;
+
+        public IKnockoutSource KnockoutSource
+        {
+            get => _knockoutSource ?? _noKnockouts;
+            set => _knockoutSource = value;
+        }
 
         private void Awake()
         {

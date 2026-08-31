@@ -25,10 +25,16 @@ namespace GetOut.Interaction.Network
 
         public bool HasHolder => Holder != PlayerRef.None;
 
+        public PlayerRef InputAuthority => Object != null ? Object.InputAuthority : PlayerRef.None;
+
         // Host 전용 코어. 클라이언트에서는 만들지 않는다 — 판정 코드가 두 곳에서 도는 것을 막는다.
         private LocalHoldAuthority _reservations;
         private HoldInteractionTracker _tracker;
         private IHoldInteractionRule _rule;
+
+        // 진행 중 홀드가 쓰는 규칙 — 시작 시점에 ResolveRule이 고른 것. 완료 커밋이
+        // 규칙별로 갈리는 어댑터(속박: 가위/케이블타이)가 이걸 보고 분기한다.
+        protected IHoldInteractionRule ActiveRule { get; private set; }
 
         protected InteractionLedgerContext Context => _context;
         protected int TargetId => unchecked((int)Object.Id.Raw);
@@ -68,6 +74,10 @@ namespace GetOut.Interaction.Network
         // 완료 커밋 — 이 틱의 스냅샷과 함께 불린다. 소진 마킹·장부 확정이 여기 들어간다.
         protected abstract void OnHoldCompleted(in ActorSnapshot snapshot);
 
+        // 시작 시점 규칙 선택 — 기본은 CreateRule이 만든 규칙 하나. 요청자에 따라 행위가
+        // 갈리는 어댑터(속박: 집주인=케이블타이·도둑=가위 구조)가 재정의한다.
+        protected virtual IHoldInteractionRule ResolveRule(in ActorSnapshot requesterSnapshot) => _rule;
+
         // 릴레이 공통 창구 — 홀드형 기본: 누름=시작, 뗌=취소. 즉시형이 섞인 어댑터(자동차
         // 탑승 등)는 재정의로 분기한다.
         public virtual void HostInteractPressed(PlayerRef requester)
@@ -88,7 +98,7 @@ namespace GetOut.Interaction.Network
         public void HostRequestBeginHold(PlayerRef requester)
         {
             // 선점 규칙: 먼저 유효하게 시작한 한 명만 예약을 가진다.
-            if (!HasStateAuthority || _tracker == null || _rule == null || _tracker.State == HoldState.Holding)
+            if (!HasStateAuthority || _tracker == null || _tracker.State == HoldState.Holding)
             {
                 return;
             }
@@ -98,16 +108,22 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            if (!_rule.CanBegin(in snapshot).Allowed)
+            IHoldInteractionRule rule = ResolveRule(in snapshot);
+            if (rule == null)
+            {
+                return;
+            }
+            if (!rule.CanBegin(in snapshot).Allowed)
             {
                 return;
             }
 
-            if (!_tracker.TryStart(new HoldRequest(requester.PlayerId, TargetId), _rule.HoldSeconds))
+            if (!_tracker.TryStart(new HoldRequest(requester.PlayerId, TargetId), rule.HoldSeconds))
             {
                 return;
             }
 
+            ActiveRule = rule;
             Holder = requester;
             ReplicatedElapsedSeconds = 0f;
         }
@@ -124,7 +140,7 @@ namespace GetOut.Interaction.Network
 
         public override void FixedUpdateNetwork()
         {
-            if (!HasStateAuthority || _tracker == null || _rule == null || _tracker.State != HoldState.Holding)
+            if (!HasStateAuthority || _tracker == null || ActiveRule == null || _tracker.State != HoldState.Holding)
             {
                 return;
             }
@@ -136,7 +152,7 @@ namespace GetOut.Interaction.Network
                 CancelHold(HoldCancelReason.EligibilityLost);
                 return;
             }
-            HoldRuleVerdict verdict = _rule.CanContinue(in snapshot);
+            HoldRuleVerdict verdict = ActiveRule.CanContinue(in snapshot);
             if (!verdict.Allowed)
             {
                 CancelHold(HoldReasonMapping.ToCancelReason(verdict.Reason, snapshot.Incapacitation));
@@ -165,6 +181,7 @@ namespace GetOut.Interaction.Network
 
         private void ClearHolder()
         {
+            ActiveRule = null;
             Holder = PlayerRef.None;
             ReplicatedElapsedSeconds = 0f;
         }

@@ -27,6 +27,8 @@ namespace GetOut.Interaction.Network
 
         public MoneyBagLocation Location => (MoneyBagLocation)LocationState;
 
+        public PlayerRef InputAuthority => Object != null ? Object.InputAuthority : PlayerRef.None;
+
         public override void Spawned()
         {
             if (!HasStateAuthority)

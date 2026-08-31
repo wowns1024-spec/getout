@@ -15,6 +15,11 @@ namespace GetOut.Interaction.Network
         NetworkRunner Runner { get; }
         Transform transform { get; }
 
+        // 이 대상이 붙은 오브젝트의 입력 권한자. 씬 오브젝트(문·돈보따리)는 None이고,
+        // 아바타 부착 대상(속박 어댑터)은 그 아바타의 주인이다 — 릴레이가 "요청자 자신에게
+        // 붙은 대상"을 후보에서 제외하는 데 쓴다(자기 자신이 항상 최근접이 되는 문제).
+        PlayerRef InputAuthority { get; }
+
         void HostInteractPressed(PlayerRef requester);
         void HostInteractReleased(PlayerRef requester);
     }

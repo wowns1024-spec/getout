@@ -18,6 +18,8 @@ namespace GetOut.Interaction.Network
         // 복제 상태 — 클라이언트 표시용. 확정은 Host의 장부가 한다.
         [Networked] public NetworkBool IsOpen { get; private set; }
 
+        public PlayerRef InputAuthority => Object != null ? Object.InputAuthority : PlayerRef.None;
+
         private int DoorId => unchecked((int)Object.Id.Raw);
 
         // 같은 틱의 두 번째 요청이 첫 요청의 결과를 뒤집지 않게, 목표 상태는 "이 틱 시작
