@@ -1,0 +1,1159 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using GetOut.Network;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace GetOut.UI
+{
+    /// <summary>
+    /// Lobby 씬의 정적 UI 프로토타입을 소유한다.
+    /// 네트워크 사실을 만들거나 추론하지 않으며, 현재 버튼 동작은 화면 검증용 로컬 흐름이다.
+    /// </summary>
+    public sealed class LobbyUiController : MonoBehaviour
+    {
+        [Header("Network Integration")]
+        [SerializeField, Tooltip("Network 없이 화면 흐름을 검증할 때만 사용합니다. 실제 바인더 연결 시 해제합니다.")]
+        private bool localPreviewEnabled = true;
+
+        private enum ScreenId
+        {
+            MainMenu,
+            JoinRoom,
+            PartyLobby
+        }
+
+        private LobbyUiView view;
+        private ScreenId currentScreen;
+        private bool isKorean = true;
+        private bool isReady;
+        private bool prefersHomeowner = true;
+        private bool isCountdownRunning;
+        private bool canCreateRoom = true;
+        private bool canRequestJoin = true;
+        private bool hasPresentedRoom;
+        private bool hasPresentedPermissions;
+        private bool hasJoinRoomResult;
+        private LobbyRoomInfo presentedRoom;
+        private LobbyPermissions presentedPermissions;
+        private LobbyPlayerInfo[] presentedPlayers = Array.Empty<LobbyPlayerInfo>();
+        private AsyncOperationState createRoomState = AsyncOperationState.Idle;
+        private AsyncOperationState joinRoomState = AsyncOperationState.Idle;
+        private JoinRoomResult presentedJoinRoomResult;
+        private FinalRole presentedFinalRole = FinalRole.Unassigned;
+        private bool wasFinalRoleRandomlyAssigned;
+        private int selectedTrapIndex;
+
+        public bool LocalPreviewEnabled => localPreviewEnabled;
+
+        public event Action CreateRoomRequested;
+        public event Action<string> JoinRoomRequested;
+        public event Action<RolePreference> PreferredRoleRequested;
+        public event Action<bool> ReadyStateRequested;
+        public event Action StartGameRequested;
+        public event Action LeaveLobbyRequested;
+
+        private void Awake()
+        {
+            view = LobbyUiViewFactory.Build(transform);
+            if (view == null)
+            {
+                // 불완전한 UI를 바인더가 갱신하거나 Update가 반복 호출하지 않도록 중단한다.
+                // 구체적인 누락 리소스와 복구 방법은 리소스 검사에서 한 번 기록한다.
+                gameObject.SetActive(false);
+                return;
+            }
+
+            WireActions();
+            SetLanguage(true);
+            ShowScreen(ScreenId.MainMenu);
+        }
+
+        private void Update()
+        {
+            if (Input.GetKeyDown(KeyCode.Tab))
+            {
+                MoveTabFocus(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+                return;
+            }
+
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                HandleBackInput();
+                return;
+            }
+
+            if (currentScreen == ScreenId.JoinRoom && view.JoinCodeInput.isFocused &&
+                (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) &&
+                view.JoinSubmitButton.interactable)
+            {
+                HandleJoinRoomRequested();
+                return;
+            }
+
+            if (currentScreen != ScreenId.PartyLobby || isCountdownRunning)
+            {
+                return;
+            }
+
+            if (Input.GetKeyDown(KeyCode.G))
+            {
+                view.RadialWheel.SetActive(true);
+            }
+
+            if (Input.GetKeyUp(KeyCode.G) && view.RadialWheel.activeSelf)
+            {
+                SelectTrapFromPointer();
+                view.RadialWheel.SetActive(false);
+            }
+        }
+
+        private void MoveTabFocus(bool backwards)
+        {
+            if (EventSystem.current == null || isCountdownRunning || view.TransitionOverlay.activeSelf ||
+                view.RadialWheel.activeSelf) return;
+            Selectable[] order = view.ExitModal.activeSelf
+                ? new Selectable[] { view.ExitCancelButton, view.ExitConfirmButton }
+                : currentScreen switch
+                {
+                    ScreenId.MainMenu => new Selectable[] { view.CreateRoomButton, view.JoinRoomButton,
+                        view.SettingsButton, view.ExitButton, view.LanguageButton },
+                    ScreenId.JoinRoom => new Selectable[] { view.JoinCodeInput, view.PasteButton,
+                        view.JoinSubmitButton, view.JoinBackButton },
+                    _ => new Selectable[] { view.CopyCodeButton, view.LobbySettingsButton,
+                        view.LobbyLeaveButton, view.RoleButton, view.ReadyButton, view.StartButton }
+                };
+            int current = Array.FindIndex(order, item => item.gameObject == EventSystem.current.currentSelectedGameObject);
+            if (current < 0) current = backwards ? 0 : -1;
+            for (int offset = 1; offset <= order.Length; offset++)
+            {
+                int index = (current + (backwards ? -offset : offset) + order.Length) % order.Length;
+                Selectable next = order[index];
+                if (!next.IsActive() || !next.IsInteractable()) continue;
+                EventSystem.current.SetSelectedGameObject(next.gameObject);
+                if (next is TMP_InputField input) input.ActivateInputField();
+                return;
+            }
+        }
+
+        private void HandleBackInput()
+        {
+            if (view.ExitModal.activeSelf)
+            {
+                CloseExitModal();
+                return;
+            }
+
+            if (view.RadialWheel.activeSelf)
+            {
+                view.RadialWheel.SetActive(false);
+                return;
+            }
+
+            if (currentScreen == ScreenId.JoinRoom)
+            {
+                ShowScreen(ScreenId.MainMenu);
+                return;
+            }
+
+            if (currentScreen == ScreenId.MainMenu)
+            {
+                OpenExitModal();
+            }
+        }
+
+        private void WireActions()
+        {
+            view.CreateRoomButton.onClick.AddListener(HandleCreateRoomRequested);
+            view.JoinRoomButton.onClick.AddListener(() => ShowScreen(ScreenId.JoinRoom));
+            view.SettingsButton.onClick.AddListener(() => ShowToast(
+                "설정 화면은 다음 구현 범위입니다.",
+                "Settings are coming in the next implementation pass."));
+            view.ExitButton.onClick.AddListener(OpenExitModal);
+            view.ExitCancelButton.onClick.AddListener(CloseExitModal);
+            view.ExitConfirmButton.onClick.AddListener(QuitGame);
+            view.LanguageButton.onClick.AddListener(() => SetLanguage(!isKorean));
+
+            view.JoinBackButton.onClick.AddListener(() => ShowScreen(ScreenId.MainMenu));
+            view.PasteButton.onClick.AddListener(PasteRoomCode);
+            view.JoinCodeInput.onValueChanged.AddListener(OnRoomCodeChanged);
+            view.JoinSubmitButton.onClick.AddListener(HandleJoinRoomRequested);
+
+            view.LobbyLeaveButton.onClick.AddListener(HandleLeaveLobbyRequested);
+            view.CopyCodeButton.onClick.AddListener(CopyRoomCode);
+            view.LobbySettingsButton.onClick.AddListener(() => ShowToast(
+                "로비 설정은 아직 연결되지 않았습니다.",
+                "Lobby settings are not connected yet."));
+            view.RoleButton.onClick.AddListener(HandlePreferredRoleRequested);
+            view.ReadyButton.onClick.AddListener(HandleReadyStateRequested);
+            view.StartButton.onClick.AddListener(HandleStartGameRequested);
+        }
+
+        private void OpenExitModal()
+        {
+            view.ExitModal.SetActive(true);
+            // 마우스로 열 때도 안전한 취소에 Focus를 두고 배경의 키보드 탐색을 차단한다.
+            var group = view.MainMenuScreen.GetComponent<CanvasGroup>();
+            if (group == null) group = view.MainMenuScreen.AddComponent<CanvasGroup>();
+            group.interactable = false;
+            EventSystem.current?.SetSelectedGameObject(view.ExitCancelButton.gameObject);
+        }
+
+        private void CloseExitModal()
+        {
+            view.ExitModal.SetActive(false);
+            var group = view.MainMenuScreen.GetComponent<CanvasGroup>();
+            if (group != null) group.interactable = true;
+            EventSystem.current?.SetSelectedGameObject(view.ExitButton.gameObject);
+        }
+
+        public void SetLocalPreviewEnabled(bool enabled)
+        {
+            localPreviewEnabled = enabled;
+            if (!enabled)
+            {
+                canCreateRoom = false;
+                canRequestJoin = false;
+            }
+
+            RefreshSessionActions();
+            RefreshJoinStatus();
+            RefreshLobbyRoom();
+            RefreshPlayers();
+            RefreshLobbyActions();
+        }
+
+        public void PresentRoom(LobbyRoomInfo room)
+        {
+            presentedRoom = room;
+            hasPresentedRoom = true;
+            RefreshLobbyRoom();
+        }
+
+        public void PresentPlayers(IReadOnlyList<LobbyPlayerInfo> players)
+        {
+            int count = players?.Count ?? 0;
+            presentedPlayers = new LobbyPlayerInfo[count];
+            for (int index = 0; index < count; index++)
+            {
+                // ILobbyService가 StableOrder 기준으로 정렬해 전달하므로 UI는 순서를 바꾸지 않는다.
+                presentedPlayers[index] = players[index];
+                if (!players[index].IsSelf)
+                {
+                    continue;
+                }
+
+                prefersHomeowner = players[index].PreferredRole == RolePreference.Homeowner;
+                isReady = players[index].Ready == ReadyState.Ready;
+                if (players[index].FinalRole != FinalRole.Unassigned)
+                {
+                    presentedFinalRole = players[index].FinalRole;
+                    wasFinalRoleRandomlyAssigned = players[index].WasRandomlyAssigned;
+                }
+            }
+
+            RefreshPlayers();
+            RefreshLobbyRoom();
+            RefreshLobbyActions();
+        }
+
+        public void PresentPermissions(LobbyPermissions permissions)
+        {
+            presentedPermissions = permissions;
+            hasPresentedPermissions = true;
+            SetLobbyInteractable(!permissions.IsInputLocked && !isCountdownRunning);
+        }
+
+        public void PresentFinalRole(FinalRole role, bool wasRandomlyAssigned)
+        {
+            presentedFinalRole = role;
+            wasFinalRoleRandomlyAssigned = wasRandomlyAssigned;
+            RefreshFinalRole();
+        }
+
+        public void PresentRequestRejected(LobbyRequestRejection rejection)
+        {
+            (string korean, string english) = GetRequestRejectedMessage(rejection);
+            ShowToast(korean, english);
+        }
+
+        public void PresentLobbyExited(LobbyExitReason reason)
+        {
+            ShowScreen(ScreenId.MainMenu);
+            (string korean, string english) = GetLobbyExitMessage(reason);
+            ShowToast(korean, english);
+        }
+
+        public void PresentSessionAvailability(bool createAvailable, bool joinAvailable)
+        {
+            canCreateRoom = createAvailable;
+            canRequestJoin = joinAvailable;
+            RefreshSessionActions();
+            RefreshJoinStatus();
+        }
+
+        public void PresentCreateRoomState(AsyncOperationState state, CreateRoomFailure failure)
+        {
+            createRoomState = state;
+            RefreshSessionActions();
+
+            if (state == AsyncOperationState.Loading)
+            {
+                ShowToast("방을 만드는 중입니다…", "Creating a room…");
+            }
+            else if (state == AsyncOperationState.Error)
+            {
+                (string korean, string english) = GetCreateRoomFailureMessage(failure);
+                ShowToast(korean, english);
+            }
+        }
+
+        public void PresentJoinRoomState(AsyncOperationState state)
+        {
+            joinRoomState = state;
+            if (state == AsyncOperationState.Loading)
+            {
+                hasJoinRoomResult = false;
+            }
+
+            RefreshSessionActions();
+            RefreshJoinStatus();
+        }
+
+        public void PresentJoinRoomCompleted(JoinRoomResult result)
+        {
+            presentedJoinRoomResult = result;
+            hasJoinRoomResult = true;
+            joinRoomState = result.IsSuccess ? AsyncOperationState.Success : AsyncOperationState.Error;
+            if (!result.PreserveRoomCode)
+            {
+                view.JoinCodeInput.SetTextWithoutNotify(string.Empty);
+            }
+
+            RefreshSessionActions();
+            RefreshJoinStatus();
+        }
+
+        public void PresentLobbyEntered()
+        {
+            createRoomState = AsyncOperationState.Idle;
+            joinRoomState = AsyncOperationState.Idle;
+            hasJoinRoomResult = false;
+            ShowScreen(ScreenId.PartyLobby);
+        }
+
+        public void PresentCountdownTick(int remainingSeconds)
+        {
+            isCountdownRunning = true;
+            view.CountdownOverlay.SetActive(true);
+            view.RadialWheel.SetActive(false);
+            SetLobbyInteractable(false);
+            view.CountdownNumber.text = Mathf.Max(0, remainingSeconds).ToString();
+            RefreshFinalRole();
+        }
+
+        public void PresentCountdownAborted(CountdownAbortReason reason)
+        {
+            isCountdownRunning = false;
+            view.CountdownOverlay.SetActive(false);
+            SetLobbyInteractable(true);
+            (string koreanReason, string englishReason) = GetCountdownAbortMessage(reason);
+            ShowToast(koreanReason, englishReason);
+        }
+
+        public void PresentGameSceneTransitionRequested()
+        {
+            isCountdownRunning = true;
+            view.CountdownOverlay.SetActive(false);
+            view.TransitionOverlay.SetActive(true);
+            view.TransitionLabel.text = Localize("본게임으로 이동 중…", "Moving to the match…");
+        }
+
+        public void PresentNetworkMessage(string korean, string english)
+        {
+            ShowToast(korean, english);
+        }
+
+        private void ShowScreen(ScreenId screen)
+        {
+            StopAllCoroutines();
+            isCountdownRunning = false;
+            currentScreen = screen;
+
+            view.MainMenuScreen.SetActive(screen == ScreenId.MainMenu);
+            view.JoinRoomScreen.SetActive(screen == ScreenId.JoinRoom);
+            view.PartyLobbyScreen.SetActive(screen == ScreenId.PartyLobby);
+            view.CountdownOverlay.SetActive(false);
+            view.TransitionOverlay.SetActive(false);
+            view.ExitModal.SetActive(false);
+            view.RadialWheel.SetActive(false);
+            view.Toast.SetActive(false);
+            var menuGroup = view.MainMenuScreen.GetComponent<CanvasGroup>();
+            if (menuGroup != null) menuGroup.interactable = true;
+
+            if (screen == ScreenId.MainMenu)
+            {
+                EventSystem.current?.SetSelectedGameObject(view.CreateRoomButton.gameObject);
+            }
+            else if (screen == ScreenId.JoinRoom)
+            {
+                view.JoinCodeInput.Select();
+                view.JoinCodeInput.ActivateInputField();
+            }
+            else
+            {
+                if (localPreviewEnabled)
+                {
+                    ResetLobbyPreview();
+                }
+                else
+                {
+                    RefreshLobbyRoom();
+                    RefreshPlayers();
+                    RefreshLobbyActions();
+                }
+
+                EventSystem.current?.SetSelectedGameObject(view.RoleButton.gameObject);
+            }
+        }
+
+        private void SetLanguage(bool korean)
+        {
+            isKorean = korean;
+            view.SetLanguage(korean);
+            view.LanguageLabel.text = korean ? "언어  한국어  ▼" : "Language  English  ▼";
+            RefreshSelectedTrap();
+            RefreshSessionActions();
+            RefreshJoinStatus();
+            RefreshLobbyRoom();
+            RefreshPlayers();
+            RefreshLobbyActions();
+            RefreshFinalRole();
+        }
+
+        private void OnRoomCodeChanged(string value)
+        {
+            string normalized = value.ToUpperInvariant();
+            if (normalized != value)
+            {
+                view.JoinCodeInput.SetTextWithoutNotify(normalized);
+            }
+
+            if (joinRoomState != AsyncOperationState.Loading)
+            {
+                joinRoomState = AsyncOperationState.Idle;
+                hasJoinRoomResult = false;
+            }
+
+            RefreshJoinStatus();
+        }
+
+        private void RefreshJoinStatus()
+        {
+            if (view == null)
+            {
+                return;
+            }
+
+            bool hasCode = !string.IsNullOrWhiteSpace(view.JoinCodeInput.text);
+            bool loading = joinRoomState == AsyncOperationState.Loading;
+            bool retryAllowed = !hasJoinRoomResult ||
+                                (!presentedJoinRoomResult.IsSuccess && presentedJoinRoomResult.CanRetry);
+            view.JoinCodeInput.interactable = !loading;
+            view.PasteButton.interactable = !loading;
+            view.JoinSubmitButton.interactable = canRequestJoin && hasCode && !loading && retryAllowed;
+
+            if (loading)
+            {
+                view.JoinStatusTitle.text = Localize("방을 확인하는 중입니다…", "Checking the room…");
+                view.JoinStatusBody.text = Localize("잠시만 기다려 주세요.", "Please wait a moment.");
+                return;
+            }
+
+            if (hasJoinRoomResult && !presentedJoinRoomResult.IsSuccess)
+            {
+                (string korean, string english) = GetJoinRoomFailureMessage(presentedJoinRoomResult);
+                view.JoinStatusTitle.text = Localize("방에 참가하지 못했습니다.", "Could not join the room.");
+                view.JoinStatusBody.text = Localize(korean, english);
+                return;
+            }
+
+            if (hasJoinRoomResult && presentedJoinRoomResult.IsSuccess)
+            {
+                view.JoinStatusTitle.text = Localize("방 참가가 확인되었습니다.", "Room join confirmed.");
+                view.JoinStatusBody.text = Localize("파티 로비를 불러오는 중입니다…", "Loading the party lobby…");
+                return;
+            }
+
+            if (!canRequestJoin)
+            {
+                view.JoinStatusTitle.text = Localize("네트워크를 준비하는 중입니다.", "Network is getting ready.");
+                view.JoinStatusBody.text = Localize("연결이 준비되면 참가할 수 있습니다.", "You can join when the connection is ready.");
+                return;
+            }
+
+            view.JoinStatusTitle.text = hasCode
+                ? Localize("참가할 준비가 되었습니다.", "Ready to join.")
+                : Localize("아직 방 코드가 없습니다.", "No room code yet.");
+            view.JoinStatusBody.text = hasCode
+                ? Localize("참가를 누르면 방을 확인합니다.", "Select Join to check the room.")
+                : Localize("친구에게 받은 방 코드를 입력하세요.", "Enter the room code from your friend.");
+        }
+
+        private void PasteRoomCode()
+        {
+            view.JoinCodeInput.text = GUIUtility.systemCopyBuffer;
+            view.JoinCodeInput.ActivateInputField();
+        }
+
+        private void HandleCreateRoomRequested()
+        {
+            CreateRoomRequested?.Invoke();
+            if (localPreviewEnabled)
+            {
+                ShowScreen(ScreenId.PartyLobby);
+            }
+        }
+
+        private void HandleJoinRoomRequested()
+        {
+            if (!view.JoinSubmitButton.interactable)
+            {
+                return;
+            }
+
+            JoinRoomRequested?.Invoke(view.JoinCodeInput.text);
+            if (localPreviewEnabled)
+            {
+                BeginJoinPreview();
+            }
+        }
+
+        private void HandlePreferredRoleRequested()
+        {
+            RolePreference requested = prefersHomeowner
+                ? RolePreference.Thief
+                : RolePreference.Homeowner;
+            PreferredRoleRequested?.Invoke(requested);
+            if (localPreviewEnabled)
+            {
+                TogglePreferredRole();
+            }
+        }
+
+        private void HandleReadyStateRequested()
+        {
+            ReadyStateRequested?.Invoke(!isReady);
+            if (localPreviewEnabled)
+            {
+                ToggleReady();
+            }
+        }
+
+        private void HandleStartGameRequested()
+        {
+            StartGameRequested?.Invoke();
+            if (localPreviewEnabled)
+            {
+                StartCoroutine(CountdownPreview());
+            }
+        }
+
+        private void HandleLeaveLobbyRequested()
+        {
+            LeaveLobbyRequested?.Invoke();
+            if (localPreviewEnabled)
+            {
+                ShowScreen(ScreenId.MainMenu);
+            }
+        }
+
+        private void BeginJoinPreview()
+        {
+            if (!view.JoinSubmitButton.interactable)
+            {
+                return;
+            }
+
+            StartCoroutine(JoinPreview());
+        }
+
+        private IEnumerator JoinPreview()
+        {
+            view.JoinSubmitButton.interactable = false;
+            view.JoinCodeInput.interactable = false;
+            view.PasteButton.interactable = false;
+            view.JoinStatusTitle.text = Localize("방을 확인하는 중입니다…", "Checking the room…");
+            view.JoinStatusBody.text = Localize("잠시만 기다려 주세요.", "Please wait a moment.");
+            yield return new WaitForSecondsRealtime(0.65f);
+            view.JoinCodeInput.interactable = true;
+            view.PasteButton.interactable = true;
+            ShowScreen(ScreenId.PartyLobby);
+        }
+
+        private void ResetLobbyPreview()
+        {
+            isReady = false;
+            prefersHomeowner = true;
+            presentedFinalRole = FinalRole.Unassigned;
+            wasFinalRoleRandomlyAssigned = false;
+            hasPresentedRoom = false;
+            hasPresentedPermissions = false;
+            presentedPlayers = Array.Empty<LobbyPlayerInfo>();
+            RefreshLobbyRoom();
+            RefreshPlayers();
+            RefreshLobbyActions();
+        }
+
+        private void TogglePreferredRole()
+        {
+            if (isReady)
+            {
+                ShowToast(
+                    "준비를 해제한 뒤 역할을 바꿀 수 있습니다.",
+                    "Unready before changing your role.");
+                return;
+            }
+
+            prefersHomeowner = !prefersHomeowner;
+            RefreshPlayers();
+            RefreshLobbyActions();
+        }
+
+        private void ToggleReady()
+        {
+            isReady = !isReady;
+            RefreshPlayers();
+            RefreshLobbyActions();
+        }
+
+        private void RefreshLobbyActions()
+        {
+            if (view == null)
+            {
+                return;
+            }
+
+            string roleKo = prefersHomeowner ? "집주인" : "도둑";
+            string roleEn = prefersHomeowner ? "Homeowner" : "Thief";
+            view.CurrentRoleLabel.text = Localize($"현재 희망 역할\n{roleKo}", $"Preferred role\n{roleEn}");
+            view.RoleButtonLabel.text = Localize("희망 역할 전환", "Switch preferred role");
+            view.ReadyButtonLabel.text = isReady ? Localize("준비 해제", "Unready") : Localize("준비", "Ready");
+
+            bool inputLocked = isCountdownRunning ||
+                               (hasPresentedPermissions && presentedPermissions.IsInputLocked);
+            if (inputLocked)
+            {
+                view.RoleButton.interactable = false;
+                view.ReadyButton.interactable = false;
+                view.StartButton.interactable = false;
+                return;
+            }
+
+            if (!localPreviewEnabled && !hasPresentedPermissions)
+            {
+                view.RoleButton.interactable = false;
+                view.ReadyButton.interactable = false;
+                view.StartButton.interactable = false;
+                view.StartHelper.text = Localize(
+                    "로비 권한 정보를 불러오는 중입니다…",
+                    "Loading lobby permissions…");
+                return;
+            }
+
+            if (!localPreviewEnabled && hasPresentedPermissions)
+            {
+                view.RoleButton.interactable = presentedPermissions.CanChangePreferredRole;
+                view.ReadyButton.interactable = isReady
+                    ? presentedPermissions.CanUnsetReady
+                    : presentedPermissions.CanSetReady;
+                view.StartButton.interactable = presentedPermissions.CanStartGame;
+                (string korean, string english) = GetStartBlockedMessage(presentedPermissions);
+                view.StartHelper.text = Localize(korean, english);
+                return;
+            }
+
+            view.RoleButton.interactable = !isReady;
+            view.ReadyButton.interactable = true;
+            view.StartButton.interactable = isReady;
+            view.StartHelper.text = isReady
+                ? Localize("모두 준비되었습니다. 경기를 시작할 수 있습니다.", "Everyone is ready. You can start the match.")
+                : Localize("모든 플레이어가 준비해야 시작할 수 있습니다.", "All players must be ready before starting.");
+        }
+
+        private void RefreshSessionActions()
+        {
+            if (view == null)
+            {
+                return;
+            }
+
+            view.CreateRoomButton.interactable = canCreateRoom &&
+                                                 createRoomState != AsyncOperationState.Loading;
+            view.JoinRoomButton.interactable = canRequestJoin &&
+                                               joinRoomState != AsyncOperationState.Loading;
+        }
+
+        private void RefreshLobbyRoom()
+        {
+            if (view == null)
+            {
+                return;
+            }
+
+            if (!hasPresentedRoom)
+            {
+                if (!localPreviewEnabled)
+                {
+                    view.LobbyRoomCode.text = "-----";
+                    view.LobbyRoomName.text = Localize("방 정보 확인 중", "Loading room");
+                    view.LobbyPlayerCount.text = "- / -";
+                    view.LobbyHostName.text = Localize("방장  ·  확인 중", "Room Host  ·  Checking");
+                    view.LobbyNoticeLabel.text = Localize(
+                        "Network에서 로비 정보를 기다리고 있습니다.",
+                        "Waiting for lobby data from Network.");
+                    return;
+                }
+
+                view.LobbyRoomCode.text = "A7K9Q";
+                view.LobbyRoomName.text = Localize("앞마당 연습방", "Front Yard Practice");
+                view.LobbyPlayerCount.text = "5 / 5";
+                view.LobbyHostName.text = Localize("방장  ·  Player1", "Room Host  ·  Player1");
+                view.LobbyNoticeLabel.text = Localize(
+                    "준비를 마치고 친구들과 자유롭게 연습하세요.",
+                    "Ready up and practice freely with your friends.");
+                return;
+            }
+
+            view.LobbyRoomCode.text = string.IsNullOrWhiteSpace(presentedRoom.RoomCode)
+                ? "-----"
+                : presentedRoom.RoomCode;
+            view.LobbyRoomName.text = string.IsNullOrWhiteSpace(presentedRoom.RoomName)
+                ? Localize("이름 없는 방", "Unnamed Room")
+                : presentedRoom.RoomName;
+            view.LobbyPlayerCount.text = $"{presentedRoom.CurrentPlayerCount} / {presentedRoom.MaxPlayerCount}";
+
+            string hostName = FindHostDisplayName();
+            view.LobbyHostName.text = Localize($"방장  ·  {hostName}", $"Room Host  ·  {hostName}");
+
+            if (presentedRoom.HasDuplicatedHomeownerPreference)
+            {
+                view.LobbyNoticeLabel.text = Localize(
+                    "집주인 희망자가 여러 명입니다. 최종 역할은 무작위로 정해질 수 있습니다.",
+                    "Multiple players prefer Homeowner. Final roles may be randomized.");
+            }
+            else if (presentedRoom.Phase == LobbyPhase.Countdown)
+            {
+                view.LobbyNoticeLabel.text = Localize(
+                    "최종 역할을 확인하세요. 경기가 곧 시작됩니다.",
+                    "Check your final role. The match is about to begin.");
+            }
+            else if (presentedRoom.Phase == LobbyPhase.TransitionToGame)
+            {
+                view.LobbyNoticeLabel.text = Localize(
+                    "모든 플레이어가 본게임으로 이동하고 있습니다.",
+                    "All players are moving to the match.");
+            }
+            else if (presentedRoom.AllPlayersReady)
+            {
+                view.LobbyNoticeLabel.text = Localize(
+                    "모두 준비되었습니다. 방장이 경기를 시작할 수 있습니다.",
+                    "Everyone is ready. The host can start the match.");
+            }
+            else
+            {
+                view.LobbyNoticeLabel.text = Localize(
+                    "희망 역할을 고르고 준비를 완료하세요.",
+                    "Choose a preferred role and ready up.");
+            }
+        }
+
+        private void RefreshPlayers()
+        {
+            if (view == null)
+            {
+                return;
+            }
+
+            if (localPreviewEnabled && presentedPlayers.Length == 0)
+            {
+                RefreshPreviewPlayers();
+                return;
+            }
+
+            IReadOnlyList<LobbyPlayerStatusView> slots = view.PlayerStatuses;
+            for (int index = 0; index < slots.Count; index++)
+            {
+                if (index >= presentedPlayers.Length)
+                {
+                    slots[index].Root.SetActive(false);
+                    continue;
+                }
+
+                LobbyPlayerInfo player = presentedPlayers[index];
+                slots[index].Root.SetActive(true);
+                slots[index].NameLabel.text = player.IsSelf
+                    ? Localize($"{player.DisplayName} (나)", $"{player.DisplayName} (You)")
+                    : player.DisplayName;
+                slots[index].StatusLabel.text = BuildPlayerStatus(player);
+                slots[index].RoleAccent.color = GetRoleColor(player);
+            }
+        }
+
+        private void RefreshPreviewPlayers()
+        {
+            IReadOnlyList<LobbyPlayerStatusView> slots = view.PlayerStatuses;
+            string[] names = { "Player1", Localize("나", "You"), "Player3", "Player4", "Player5" };
+            string homeownerStatus = Localize("집주인 희망\n방장  ·  ✓ 준비", "Prefers Homeowner\nRoom Host  ·  ✓ Ready");
+            string selfRoleKo = prefersHomeowner ? "집주인" : "도둑";
+            string selfRoleEn = prefersHomeowner ? "Homeowner" : "Thief";
+            string selfStatus = isReady
+                ? Localize($"{selfRoleKo} 희망\n✓ 준비", $"Prefers {selfRoleEn}\n✓ Ready")
+                : Localize($"{selfRoleKo} 희망\n○ 대기", $"Prefers {selfRoleEn}\n○ Waiting");
+            string thiefStatus = Localize("도둑 희망\n✓ 준비", "Prefers Thief\n✓ Ready");
+
+            for (int index = 0; index < slots.Count; index++)
+            {
+                slots[index].Root.SetActive(true);
+                slots[index].NameLabel.text = names[index];
+                slots[index].StatusLabel.text = index switch
+                {
+                    0 => homeownerStatus,
+                    1 => selfStatus,
+                    _ => thiefStatus
+                };
+                slots[index].RoleAccent.color = index switch
+                {
+                    0 => LobbyUiTokens.HomeownerAmber,
+                    1 => prefersHomeowner ? LobbyUiTokens.HomeownerAmber : LobbyUiTokens.ThiefTeal,
+                    _ => LobbyUiTokens.ThiefTeal
+                };
+            }
+        }
+
+        private string BuildPlayerStatus(LobbyPlayerInfo player)
+        {
+            string hostKo = player.IsHost ? "방장  ·  " : string.Empty;
+            string hostEn = player.IsHost ? "Room Host  ·  " : string.Empty;
+            bool hasFinalRole = player.FinalRole != FinalRole.Unassigned;
+            string roleKo = hasFinalRole
+                ? GetFinalRoleName(player.FinalRole, true)
+                : GetPreferredRoleName(player.PreferredRole, true) + " 희망";
+            string roleEn = hasFinalRole
+                ? GetFinalRoleName(player.FinalRole, false)
+                : "Prefers " + GetPreferredRoleName(player.PreferredRole, false);
+            string randomKo = hasFinalRole && player.WasRandomlyAssigned ? "\n무작위 배정" : string.Empty;
+            string randomEn = hasFinalRole && player.WasRandomlyAssigned ? "\nRandomly assigned" : string.Empty;
+            string readyKo = player.Ready == ReadyState.Ready ? "✓ 준비" : "○ 대기";
+            string readyEn = player.Ready == ReadyState.Ready ? "✓ Ready" : "○ Waiting";
+            return Localize(
+                $"{roleKo}\n{hostKo}{readyKo}{randomKo}",
+                $"{roleEn}\n{hostEn}{readyEn}{randomEn}");
+        }
+
+        private Color GetRoleColor(LobbyPlayerInfo player)
+        {
+            bool homeowner = player.FinalRole != FinalRole.Unassigned
+                ? player.FinalRole == FinalRole.Homeowner
+                : player.PreferredRole == RolePreference.Homeowner;
+            return homeowner ? LobbyUiTokens.HomeownerAmber : LobbyUiTokens.ThiefTeal;
+        }
+
+        private string FindHostDisplayName()
+        {
+            foreach (LobbyPlayerInfo player in presentedPlayers)
+            {
+                if (player.IsHost)
+                {
+                    return player.DisplayName;
+                }
+            }
+
+            return Localize("확인 중", "Checking");
+        }
+
+        private void RefreshFinalRole()
+        {
+            if (view == null)
+            {
+                return;
+            }
+
+            if (presentedFinalRole == FinalRole.Unassigned)
+            {
+                view.CountdownRole.text = Localize("최종 역할을 확인하세요.", "Check your final role.");
+                return;
+            }
+
+            string roleKo = GetFinalRoleName(presentedFinalRole, true);
+            string roleEn = GetFinalRoleName(presentedFinalRole, false);
+            string randomKo = wasFinalRoleRandomlyAssigned ? "  ·  무작위 배정" : string.Empty;
+            string randomEn = wasFinalRoleRandomlyAssigned ? "  ·  Randomly assigned" : string.Empty;
+            view.CountdownRole.text = Localize(
+                $"당신의 역할  ·  {roleKo}{randomKo}",
+                $"Your role  ·  {roleEn}{randomEn}");
+        }
+
+        private IEnumerator CountdownPreview()
+        {
+            if (!view.StartButton.interactable)
+            {
+                yield break;
+            }
+
+            isCountdownRunning = true;
+            presentedFinalRole = prefersHomeowner ? FinalRole.Homeowner : FinalRole.Thief;
+            wasFinalRoleRandomlyAssigned = false;
+            view.CountdownOverlay.SetActive(true);
+            view.RadialWheel.SetActive(false);
+            SetLobbyInteractable(false);
+
+            for (int remaining = 5; remaining >= 1; remaining--)
+            {
+                view.CountdownNumber.text = remaining.ToString();
+                RefreshFinalRole();
+                yield return new WaitForSecondsRealtime(1f);
+            }
+
+            view.CountdownOverlay.SetActive(false);
+            view.TransitionOverlay.SetActive(true);
+            view.TransitionLabel.text = Localize("본게임으로 이동 중…", "Moving to the match…");
+            yield return new WaitForSecondsRealtime(1.2f);
+            view.TransitionLabel.text = Localize(
+                "Network의 씬 전환 신호를 기다립니다.",
+                "Waiting for the Network scene transition signal.");
+        }
+
+        private void SetLobbyInteractable(bool value)
+        {
+            view.CopyCodeButton.interactable = value;
+            view.LobbySettingsButton.interactable = value;
+            view.LobbyLeaveButton.interactable = value;
+            if (value)
+            {
+                RefreshLobbyActions();
+                return;
+            }
+
+            view.RoleButton.interactable = false;
+            view.ReadyButton.interactable = false;
+            view.StartButton.interactable = false;
+        }
+
+        private void CopyRoomCode()
+        {
+            GUIUtility.systemCopyBuffer = view.LobbyRoomCode.text;
+            ShowToast("방 코드를 복사했습니다.", "Room code copied.");
+        }
+
+        private void SelectTrapFromPointer()
+        {
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                view.RadialWheel.transform as RectTransform,
+                Input.mousePosition,
+                null,
+                out Vector2 localPoint);
+
+            float angle = Mathf.Atan2(localPoint.y, localPoint.x) * Mathf.Rad2Deg;
+            selectedTrapIndex = angle switch
+            {
+                >= -45f and < 45f => 0,
+                >= 45f and < 135f => 1,
+                >= -135f and < -45f => 2,
+                _ => 3
+            };
+            string trap = RefreshSelectedTrap();
+            ShowToast(Localize($"{trap} 선택!", $"{trap} selected!"), Localize($"{trap} 선택!", $"{trap} selected!"));
+        }
+
+        private string RefreshSelectedTrap()
+        {
+            string trap = selectedTrapIndex switch
+            {
+                1 => Localize("양동이 함정", "Bucket trap"),
+                2 => Localize("스프링 함정", "Spring trap"),
+                3 => Localize("소음 함정", "Noise trap"),
+                _ => Localize("미끄럼 함정", "Slip trap")
+            };
+            view.SelectedTrapLabel.text = Localize($"선택된 함정  ·  {trap}", $"Selected trap  ·  {trap}");
+            return trap;
+        }
+
+        private static string GetPreferredRoleName(RolePreference role, bool korean)
+        {
+            return role == RolePreference.Homeowner
+                ? korean ? "집주인" : "Homeowner"
+                : korean ? "도둑" : "Thief";
+        }
+
+        private static string GetFinalRoleName(FinalRole role, bool korean)
+        {
+            return role switch
+            {
+                FinalRole.Homeowner => korean ? "집주인" : "Homeowner",
+                FinalRole.Thief => korean ? "도둑" : "Thief",
+                _ => korean ? "미정" : "Unassigned"
+            };
+        }
+
+        private static (string Korean, string English) GetStartBlockedMessage(LobbyPermissions permissions)
+        {
+            if (permissions.CanStartGame)
+            {
+                return ("경기를 시작할 수 있습니다.", "You can start the match.");
+            }
+
+            return permissions.StartBlockedReason switch
+            {
+                StartBlockedReason.NotEnoughPlayers =>
+                    ("5명이 모여야 경기를 시작할 수 있습니다.", "Five players are required to start."),
+                StartBlockedReason.PlayersNotReady =>
+                    ("모든 플레이어가 준비해야 시작할 수 있습니다.", "All players must be ready before starting."),
+                StartBlockedReason.NotHost =>
+                    ("방장만 경기를 시작할 수 있습니다.", "Only the host can start the match."),
+                StartBlockedReason.PhaseNotAllowed =>
+                    ("현재 로비 단계에서는 경기를 시작할 수 없습니다.", "The match cannot start during this lobby phase."),
+                _ =>
+                    ("아직 경기를 시작할 수 없습니다.", "The match cannot start yet.")
+            };
+        }
+
+        private static (string Korean, string English) GetCreateRoomFailureMessage(CreateRoomFailure failure)
+        {
+            return failure switch
+            {
+                CreateRoomFailure.ServiceCapacityReached =>
+                    ("현재 생성 가능한 방 수가 가득 찼습니다. 잠시 후 다시 시도해주세요.",
+                        "Room capacity is currently full. Please try again shortly."),
+                CreateRoomFailure.NetworkError =>
+                    ("네트워크 문제로 방을 만들지 못했습니다.", "A network error prevented room creation."),
+                _ =>
+                    ("방을 만들지 못했습니다. 다시 시도해주세요.", "Could not create the room. Please try again.")
+            };
+        }
+
+        private static (string Korean, string English) GetJoinRoomFailureMessage(JoinRoomResult result)
+        {
+            (string korean, string english) = result.Failure switch
+            {
+                JoinRoomFailure.InvalidCode =>
+                    ("방 코드 형식을 확인해주세요.", "Check the room code format."),
+                JoinRoomFailure.NotFound =>
+                    ("해당 방을 찾을 수 없습니다.", "That room could not be found."),
+                JoinRoomFailure.RoomFull =>
+                    ("방이 가득 찼습니다.", "The room is full."),
+                JoinRoomFailure.MatchInProgress =>
+                    ("이미 경기가 시작된 방입니다.", "The match has already started."),
+                JoinRoomFailure.NetworkError =>
+                    ("네트워크 문제로 참가하지 못했습니다.", "A network error prevented joining."),
+                JoinRoomFailure.ServiceCapacityReached =>
+                    ("현재 서비스 접속 인원이 가득 찼습니다.", "The service is currently at capacity."),
+                _ =>
+                    ("방에 참가하지 못했습니다.", "Could not join the room.")
+            };
+
+            if (result.CanRetry)
+            {
+                korean += " 같은 코드로 다시 시도할 수 있습니다.";
+                english += " You can retry with the same code.";
+            }
+
+            return (korean, english);
+        }
+
+        private static (string Korean, string English) GetCountdownAbortMessage(CountdownAbortReason reason)
+        {
+            return reason switch
+            {
+                CountdownAbortReason.NotEnoughPlayers =>
+                    ("플레이어가 나가서 카운트다운이 취소되었습니다.",
+                        "The countdown was cancelled because a player left."),
+                _ =>
+                    ("경기 시작 카운트다운이 취소되었습니다.", "The match countdown was cancelled.")
+            };
+        }
+
+        private static (string Korean, string English) GetLobbyExitMessage(LobbyExitReason reason)
+        {
+            return reason switch
+            {
+                LobbyExitReason.SelfLeft =>
+                    ("파티 로비에서 나왔습니다.", "You left the party lobby."),
+                LobbyExitReason.HostLeft =>
+                    ("방장이 나가서 파티가 종료되었습니다.", "The party ended because the host left."),
+                LobbyExitReason.NetworkError =>
+                    ("네트워크 연결이 끊겨 파티 로비를 나왔습니다.",
+                        "You left the party lobby because the connection was lost."),
+                _ =>
+                    ("파티 로비에서 나왔습니다.", "You left the party lobby.")
+            };
+        }
+
+        private static (string Korean, string English) GetRequestRejectedMessage(LobbyRequestRejection rejection)
+        {
+            string kindKo = rejection.Kind switch
+            {
+                LobbyRequestKind.ChangePreferredRole => "희망 역할 변경",
+                LobbyRequestKind.SetReady => "준비",
+                LobbyRequestKind.UnsetReady => "준비 해제",
+                LobbyRequestKind.StartGame => "경기 시작",
+                LobbyRequestKind.LeaveLobby => "로비 나가기",
+                _ => "요청"
+            };
+            string kindEn = rejection.Kind switch
+            {
+                LobbyRequestKind.ChangePreferredRole => "Preferred role change",
+                LobbyRequestKind.SetReady => "Ready",
+                LobbyRequestKind.UnsetReady => "Unready",
+                LobbyRequestKind.StartGame => "Start match",
+                LobbyRequestKind.LeaveLobby => "Leave lobby",
+                _ => "Request"
+            };
+            string reasonKo = rejection.Reason switch
+            {
+                RequestRejectionReason.NotInLobby => "현재 로비에 참가한 상태가 아닙니다.",
+                RequestRejectionReason.PhaseNotAllowed => "현재 로비 단계에서는 수행할 수 없습니다.",
+                RequestRejectionReason.AlreadyReady => "이미 준비가 완료되었습니다.",
+                RequestRejectionReason.NotReady => "아직 준비 상태가 아닙니다.",
+                RequestRejectionReason.NotHost => "방장 권한이 필요합니다.",
+                RequestRejectionReason.ConditionNotMet => "필요한 조건이 충족되지 않았습니다.",
+                _ => "요청을 수행할 수 없습니다."
+            };
+            string reasonEn = rejection.Reason switch
+            {
+                RequestRejectionReason.NotInLobby => "You are not currently in the lobby.",
+                RequestRejectionReason.PhaseNotAllowed => "This is unavailable during the current lobby phase.",
+                RequestRejectionReason.AlreadyReady => "You are already ready.",
+                RequestRejectionReason.NotReady => "You are not currently ready.",
+                RequestRejectionReason.NotHost => "Host permission is required.",
+                RequestRejectionReason.ConditionNotMet => "The required conditions are not met.",
+                _ => "The request could not be completed."
+            };
+            return ($"{kindKo} 요청이 거절되었습니다. {reasonKo}", $"{kindEn} was rejected. {reasonEn}");
+        }
+
+        private void ShowToast(string korean, string english)
+        {
+            StopCoroutine(nameof(HideToastAfterDelay));
+            view.ToastLabel.text = Localize(korean, english);
+            view.Toast.SetActive(true);
+            StartCoroutine(nameof(HideToastAfterDelay));
+        }
+
+        private IEnumerator HideToastAfterDelay()
+        {
+            yield return new WaitForSecondsRealtime(3f);
+            view.Toast.SetActive(false);
+        }
+
+        private string Localize(string korean, string english) => isKorean ? korean : english;
+
+        private static void QuitGame()
+        {
+            Application.Quit();
+        }
+    }
+}
