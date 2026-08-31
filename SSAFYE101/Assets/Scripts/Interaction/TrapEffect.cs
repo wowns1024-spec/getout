@@ -1,0 +1,74 @@
+using System;
+
+namespace GetOut.Interaction
+{
+    // 함정이 발동했을 때 무엇을 하는가 — 함정 정의의 효과 축.
+    //
+    // 축을 값으로 분리해 두는 이유: 후속 함정(바닥 붕괴·스파이크 등)이 들어올 때
+    // 발동 판정 코어를 고치는 대신 이 값들의 조합만 바뀌게 하기 위해서다.
+    // 효과를 실제로 적용하는 것(이동속도 감소·비명 재생)은 각각 Player·Sound 층의
+    // 일이고, 이 struct는 "무엇을 적용해야 하는가"만 싣는다.
+    public readonly struct TrapEffect : IRuleSettings
+    {
+        // 발동 시 소리로 위치 정보를 만드는가. "함정 발동 위치는 UI 마커, 방향, 거리로
+        // 표시하지 않고 도둑의 비명과 공간 음향으로만 전달한다" — 가청 반경 수치는
+        // 아직 확정된 규칙이 없어 Sound 층 몫으로 남긴다.
+        public readonly bool AlertsOnTrigger;
+
+        // 이동 축. 1이면 둔화 없음. 레고 함정은 "이동속도를 3초 동안 30% 감소"이므로 0.7.
+        // "이동속도 감소는 중첩되지 않으며 다시 적용되면 지속시간만 갱신한다" — 중첩
+        // 처리는 효과를 적용하는 층의 일이고, 정의는 값만 공급한다.
+        public readonly float MoveSpeedMultiplier;
+        public readonly float EffectSeconds;
+
+        // 행동 축. 레고는 "직접 피해나 완전 기절은 주지 않는다"라 None.
+        public readonly IncapacitationKind IncapacitationOnTrigger;
+
+        // 피해 축. 레고는 0.
+        public readonly float Damage;
+
+        // "돈보따리를 든 도둑이 집주인이 설치한 함정에 걸리면 기절 여부와 관계없이
+        //  돈보따리를 즉시 떨어뜨린다" — 함정 공통 성질이지만 종류별로 끌 수 있게 값으로 둔다.
+        public readonly bool DropsMoneyBag;
+
+        // "발동한 함정은 소모된다" — 재사용형 함정이 생기면 이 값이 false가 된다.
+        public readonly bool ConsumedOnTrigger;
+
+        // 생성자를 거쳤으면 항상 참 (중립 배수 1도 0보다 크다) — default 우회 탐지용.
+        public bool IsInitialized => MoveSpeedMultiplier > 0f;
+
+        public TrapEffect(
+            bool alertsOnTrigger,
+            float moveSpeedMultiplier,
+            float effectSeconds,
+            IncapacitationKind incapacitationOnTrigger,
+            float damage,
+            bool dropsMoneyBag,
+            bool consumedOnTrigger)
+        {
+            // 이 검사가 없으면 default(TrapEffect)의 배수 0이 "완전 이동 불가 함정"으로 읽힌다.
+            // 중립값은 1(둔화 없음)이지 0이 아니므로, 채워지지 않은 효과 블록이 조용히
+            // 최강 함정이 되는 길을 막는다.
+            if (moveSpeedMultiplier <= 0f)
+            {
+                throw new ArgumentOutOfRangeException(nameof(moveSpeedMultiplier), "이동속도 배수는 0보다 커야 한다 (1 = 둔화 없음).");
+            }
+            if (effectSeconds < 0f)
+            {
+                throw new ArgumentOutOfRangeException(nameof(effectSeconds), "효과 지속 시간은 음수일 수 없다.");
+            }
+            if (damage < 0f)
+            {
+                throw new ArgumentOutOfRangeException(nameof(damage), "피해량은 음수일 수 없다.");
+            }
+
+            AlertsOnTrigger = alertsOnTrigger;
+            MoveSpeedMultiplier = moveSpeedMultiplier;
+            EffectSeconds = effectSeconds;
+            IncapacitationOnTrigger = incapacitationOnTrigger;
+            Damage = damage;
+            DropsMoneyBag = dropsMoneyBag;
+            ConsumedOnTrigger = consumedOnTrigger;
+        }
+    }
+}

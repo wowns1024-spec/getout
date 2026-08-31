@@ -1,0 +1,87 @@
+using System;
+
+namespace GetOut.Interaction
+{
+    // GAME_RULES 함정 운용 절의 발동 판정 — 설치 장부에서 지우고 효과를 통보하는 쪽.
+    //
+    // "겹쳤다"는 사건은 함정 실물의 트리거 콜라이더(맵 층)가 감지해 보고하고, 이 규칙은
+    // 보고가 들어왔을 때 발동이 성립하는지만 판정한다 — 감지와 판정의 분리는 거리·시야를
+    // 바깥이 재서 넣는 다른 기믹들과 같은 문법이다. 트리거 층이 도둑 캐릭터만 보고해도
+    // 여기서 재검증한다("설치 완료 시점 Host 재검증"과 같은 마지막 방어선).
+    //
+    // 발동은 상태 전이가 아니라 소멸이다 — "발동한 함정은 소모된다". 그래서 같은 틱에
+    // 두 도둑이 겹쳐도 첫 보고가 기록을 지우고, 두 번째 보고는 사라진 기록을 만나
+    // 발동하지 않는다 (돈보따리 획득과 같은 선점 구조).
+    //
+    // 상태이상·속박 검사가 없는 이유: 발동은 배우의 상호작용(행위)이 아니라 걸리는
+    // 사건이고, 원문의 상호작용 차단 목록("이동, 공격, 장비 사용, 상호작용")에
+    // 함정 발동은 없다. 수면 중 밀려 들어가도 함정은 터진다.
+    public sealed class TrapActivationRule
+    {
+        private readonly TrapPlacementLedger _placements;
+        private readonly TrapCatalog _catalog;
+        private readonly MoneyBagLedger _moneyBag;
+
+        public TrapActivationRule(TrapPlacementLedger placements, TrapCatalog catalog, MoneyBagLedger moneyBag)
+        {
+            if (placements == null)
+            {
+                throw new ArgumentNullException(nameof(placements));
+            }
+            if (catalog == null)
+            {
+                throw new ArgumentNullException(nameof(catalog));
+            }
+            if (moneyBag == null)
+            {
+                throw new ArgumentNullException(nameof(moneyBag));
+            }
+            _placements = placements;
+            _catalog = catalog;
+            _moneyBag = moneyBag;
+        }
+
+        // 트리거 겹침 보고 입구. 발동이 확정되면 그 자리에서 소모와 강제 드롭까지 끝난다.
+        //
+        // 작동 준비 1초의 타이머는 어댑터 몫이다 — 준비가 끝나는 시점에 어댑터가
+        // TrapPlacementLedger.MarkArmed를 부르고, 그 전의 겹침은 여기서 NotArmed로 무시된다.
+        public TrapActivationResult TryTrigger(int placementId, in ActorSnapshot actor)
+        {
+            // 이미 발동해 소모됐거나 부모 오브젝트와 함께 소멸한 기록 — 동시 겹침의
+            // 두 번째 보고도 여기로 떨어진다.
+            if (!_placements.TryGet(placementId, out TrapPlacement placement))
+            {
+                return TrapActivationResult.Deny(TrapActivationDenyReason.TrapGone);
+            }
+            // "설치가 완료된 함정은 1초 동안 작동 준비 상태를 거친 뒤 활성화된다.
+            //  준비 상태에서도 함정 외형은 보이지만 도둑에게 효과를 적용하거나
+            //  발동·소모되지 않는다."
+            if (placement.State != TrapPlacementState.Active)
+            {
+                return TrapActivationResult.Deny(TrapActivationDenyReason.NotArmed);
+            }
+            // "떨어진 일반 장비, 돈보따리, 물리 오브젝트로는 레고 함정이 발동하지 않으며
+            //  도둑 캐릭터만 발동시킬 수 있다" — 집주인은 자기 함정을 밟아도 발동 없음.
+            if (actor.Role != PlayerRole.Thief)
+            {
+                return TrapActivationResult.Deny(TrapActivationDenyReason.NotThief);
+            }
+
+            // 미등록 종류는 던진다 — 장부에 있는 함정이 카탈로그에 없다면 정의 데이터
+            // 배선이 어긋난 것이고, 조용히 무시하면 밟아도 안 터지는 유령 함정이 남는다.
+            TrapDefinition definition = _catalog.Get(placement.Kind);
+
+            // "발동한 함정은 소모된다" — 재사용형 함정(정의값 false)이 생기면 남는다.
+            if (definition.Effect.ConsumedOnTrigger)
+            {
+                _placements.Remove(placementId);
+            }
+            // "돈보따리를 든 도둑이 집주인이 설치한 함정에 걸리면 기절 여부와 관계없이
+            //  돈보따리를 즉시 떨어뜨린다" — 운반자가 아니면 ForceDrop이 거짓을 돌려준다.
+            bool moneyBagDropped = definition.Effect.DropsMoneyBag
+                && _moneyBag.ForceDrop(actor.ActorId, MoneyBagDropCause.Trap);
+
+            return TrapActivationResult.Trigger(definition.Effect, moneyBagDropped);
+        }
+    }
+}
