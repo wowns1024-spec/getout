@@ -4,6 +4,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using static GetOut.UI.LobbyUiTokens;
 
 namespace GetOut.UI
 {
@@ -122,7 +123,7 @@ namespace GetOut.UI
             EnsureEventSystem(owner);
 
             RectTransform canvasRoot = canvas.transform as RectTransform;
-            BuildBackdrop(canvasRoot);
+            BuildBackdrop(canvasRoot, view);
             view.MainMenuScreen = BuildMainMenu(canvasRoot, view);
             view.JoinRoomScreen = BuildJoinRoom(canvasRoot, view);
             view.PartyLobbyScreen = BuildPartyLobby(canvasRoot, view);
@@ -160,7 +161,7 @@ namespace GetOut.UI
             eventSystem.transform.SetParent(owner, false);
         }
 
-        private static void BuildBackdrop(RectTransform parent)
+        private static void BuildBackdrop(RectTransform parent, LobbyUiView view)
         {
             RectTransform background = Panel(parent, "Background_SunsetHouse", FullRect(), LobbyUiTokens.SunsetSky);
             Panel(background, "SunsetGlow", new Rect(0, 0, 1920, 410), LobbyUiTokens.SunsetGlow);
@@ -175,9 +176,9 @@ namespace GetOut.UI
             Panel(house, "WindowRight", new Rect(455, 100, 112, 92), LobbyUiTokens.PlayfulYellow);
             Panel(background, "Path", new Rect(1265, 690, 190, 390), LobbyUiTokens.WithAlpha(LobbyUiTokens.WarmIvory, 0.55f));
 
-            RectTransform tape = Panel(background, "PlayfulTape", new Rect(1550, 170, 210, 48), LobbyUiTokens.PlayfulYellow);
+            RectTransform tape = Panel(background, "PlayfulTape", new Rect(1550, 170, 250, 48), LobbyUiTokens.PlayfulYellow);
             tape.localRotation = Quaternion.Euler(0, 0, 4f);
-            Text(null, tape, "TapeNote", "오늘의 작전", "TODAY'S PLAN", new Rect(12, 8, 186, 32), 18, LobbyUiTokens.InkNavy, TextAlignmentOptions.Center, FontStyles.Bold);
+            Text(view, tape, "TapeNote", "오늘의 작전", "TODAY'S PLAN", new Rect(12, 4, 226, 40), BodyM, LobbyUiTokens.InkNavy, TextAlignmentOptions.Center);
         }
 
         private static GameObject BuildMainMenu(RectTransform parent, LobbyUiView view)
@@ -185,19 +186,18 @@ namespace GetOut.UI
             RectTransform screen = Panel(parent, "Screen_MainMenu", FullRect(), Color.clear, false);
             RectTransform veil = Panel(screen, "LeftVeil", new Rect(0, 0, 650, 1080), LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.86f));
 
-            TMP_Text logo = Text(view, veil, "Logo", "GETOUT", "GETOUT", new Rect(80, 72, 480, 92), 64, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left, FontStyles.Bold);
-            FitLargeLabel(logo, 48, 64);
-            Text(view, veil, "Tagline", "웃음은 계획대로 되지 않는다.", "The laughs never go according to plan.", new Rect(84, 160, 480, 36), 18, LobbyUiTokens.PlayfulYellow, TextAlignmentOptions.Left);
-            Text(view, veil, "Prompt", "친구들과 한 판 벌여볼까요?", "Ready to make some trouble?", new Rect(84, 255, 470, 40), 22, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left, FontStyles.Bold);
+            TMP_Text logo = Text(view, veil, "Logo", "GETOUT", "GETOUT", new Rect(80, 60, 480, 108), DisplayXL, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
+            Text(view, veil, "Tagline", "웃음은 계획대로 되지 않는다.", "The laughs never go according to plan.", new Rect(84, 176, 480, 56), BodyM, LobbyUiTokens.PlayfulYellow, TextAlignmentOptions.Left);
+            Text(view, veil, "Prompt", "친구들과 한 판 벌여볼까요?", "Ready to make some trouble?", new Rect(84, 248, 480, 44), LabelL, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
 
             view.CreateRoomButton = Button(view, veil, "Button_CreateRoom", "방 만들기", "Create Room", new Rect(80, 320, 440, 64), ButtonKind.Menu, out _);
             view.JoinRoomButton = Button(view, veil, "Button_JoinRoom", "방 참가", "Join Room", new Rect(80, 400, 440, 64), ButtonKind.Menu, out _);
             view.SettingsButton = Button(view, veil, "Button_Settings", "설정", "Settings", new Rect(80, 480, 440, 64), ButtonKind.Menu, out _);
-            view.ExitButton = Button(view, veil, "Button_Exit", "게임 종료", "Exit Game", new Rect(80, 560, 440, 64), ButtonKind.Secondary, out _);
+            view.ExitButton = Button(view, veil, "Button_Exit", "게임 종료", "Exit game", new Rect(80, 580, 440, 56), ButtonKind.Secondary, out _);
             view.LanguageButton = Button(null, veil, "Button_Language", string.Empty, string.Empty, new Rect(80, 800, 440, 56), ButtonKind.Secondary, out TMP_Text languageLabel);
             view.LanguageLabel = languageLabel;
 
-            Text(view, veil, "InputHint", "클릭 또는 방향키로 선택  ·  Enter 확인", "Click or use arrow keys  ·  Enter to confirm", new Rect(80, 982, 500, 32), 14, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
+            Text(view, veil, "InputHint", "클릭 또는 방향키로 선택  ·  Enter 확인", "Click or use arrow keys  ·  Enter to confirm", new Rect(80, 960, 500, 56), CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
             return screen.gameObject;
         }
 
@@ -206,23 +206,23 @@ namespace GetOut.UI
             RectTransform screen = Panel(parent, "Screen_JoinRoom", FullRect(), Color.clear, false);
             RectTransform panel = Panel(screen, "Panel_JoinRoom", new Rect(80, 150, 620, 760), LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.92f));
 
-            Text(view, panel, "Title", "방 참가", "Join Room", new Rect(32, 28, 556, 48), 32, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left, FontStyles.Bold);
-            Text(view, panel, "Description", "친구에게 받은 방 코드를 입력하세요.", "Enter the room code from your friend.", new Rect(32, 80, 556, 32), 16, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
-            Text(view, panel, "InputLabel", "방 코드", "Room code", new Rect(32, 134, 360, 28), 16, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left, FontStyles.Bold);
+            Text(view, panel, "Title", "방 참가", "Join Room", new Rect(32, 18, 556, 64), DisplayL, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
+            Text(view, panel, "Description", "친구에게 받은 방 코드를 입력하세요.", "Enter the room code from your friend.", new Rect(32, 90, 556, 36), BodyM, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
+            Text(view, panel, "InputLabel", "방 코드", "Room code", new Rect(32, 126, 360, 40), LabelL, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
 
             view.JoinCodeInput = InputField(view, panel, "Input_RoomCode", new Rect(32, 170, 360, 56), "예: A7K9Q", "e.g. A7K9Q");
             view.PasteButton = Button(view, panel, "Button_Paste", "붙여넣기", "Paste", new Rect(408, 170, 180, 56), ButtonKind.Secondary, out _);
 
-            RectTransform status = Panel(panel, "Status_Join", new Rect(32, 260, 556, 150), LobbyUiTokens.WithAlpha(Color.black, 0.3f));
-            Image accent = Panel(status, "Accent", new Rect(0, 0, 6, 150), LobbyUiTokens.PlayfulYellow).GetComponent<Image>();
+            RectTransform status = Panel(panel, "Status_Join", new Rect(32, 250, 556, 176), LobbyUiTokens.WithAlpha(Color.black, 0.3f));
+            Image accent = Panel(status, "Accent", new Rect(0, 0, 6, 176), LobbyUiTokens.PlayfulYellow).GetComponent<Image>();
             accent.raycastTarget = false;
-            view.JoinStatusTitle = Text(null, status, "StatusTitle", string.Empty, string.Empty, new Rect(24, 20, 500, 32), 18, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left, FontStyles.Bold);
-            view.JoinStatusBody = Text(null, status, "StatusBody", string.Empty, string.Empty, new Rect(24, 62, 500, 56), 14, LobbyUiTokens.WarmIvory, TextAlignmentOptions.TopLeft);
+            view.JoinStatusTitle = Text(null, status, "StatusTitle", string.Empty, string.Empty, new Rect(24, 16, 508, 44), LabelL, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
+            view.JoinStatusBody = Text(null, status, "StatusBody", string.Empty, string.Empty, new Rect(24, 66, 508, 88), BodyM, LobbyUiTokens.WarmIvory, TextAlignmentOptions.TopLeft);
 
-            view.JoinSubmitButton = Button(view, panel, "Button_Join", "참가", "Join", new Rect(32, 442, 556, 64), ButtonKind.Primary, out _);
-            view.JoinBackButton = Button(view, panel, "Button_Back", "시작 화면으로", "Back to Main Menu", new Rect(32, 522, 556, 64), ButtonKind.Secondary, out _);
-            Text(view, panel, "Policy", "빈 입력에서는 참가할 수 없습니다.", "A room code is required.", new Rect(32, 610, 556, 28), 14, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
-            Text(view, screen, "InputHint", "Tab 이동  ·  Enter 참가  ·  Esc 시작 화면", "Tab to move  ·  Enter to join  ·  Esc to return", new Rect(80, 982, 760, 32), 14, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
+            view.JoinSubmitButton = Button(view, panel, "Button_Join", "참가", "Join", new Rect(32, 452, 556, 56), ButtonKind.Primary, out _);
+            view.JoinBackButton = Button(view, panel, "Button_Back", "시작 화면으로", "Back to main menu", new Rect(32, 528, 556, 56), ButtonKind.Secondary, out _);
+            Text(view, panel, "Policy", "빈 입력에서는 참가할 수 없습니다.", "A room code is required.", new Rect(32, 610, 556, 28), CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
+            Text(view, screen, "InputHint", "Tab 이동  ·  Enter 참가  ·  Esc 시작 화면", "Tab to move  ·  Enter to join  ·  Esc to return", new Rect(80, 982, 760, 32), CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
             return screen.gameObject;
         }
 
@@ -230,37 +230,41 @@ namespace GetOut.UI
         {
             RectTransform screen = Panel(parent, "Screen_PartyLobby", FullRect(), Color.clear, false);
 
-            RectTransform roomInfo = Panel(screen, "Panel_RoomInfo", new Rect(32, 32, 340, 120), LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.84f));
-            TMP_Text gameName = Text(view, roomInfo, "GameName", "GETOUT", "GETOUT", new Rect(16, 10, 308, 34), 28, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left, FontStyles.Bold);
-            FitLargeLabel(gameName, 20, 28);
-            view.LobbyRoomName = Text(null, roomInfo, "RoomName", string.Empty, string.Empty, new Rect(16, 50, 218, 24), 14, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
-            view.LobbyPlayerCount = Text(null, roomInfo, "PlayerCount", string.Empty, string.Empty, new Rect(236, 50, 88, 24), 14, LobbyUiTokens.PlayfulYellow, TextAlignmentOptions.Right, FontStyles.Bold);
-            view.LobbyHostName = Text(null, roomInfo, "HostName", string.Empty, string.Empty, new Rect(16, 80, 308, 24), 14, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
+            RectTransform roomInfo = Panel(screen, "Panel_RoomInfo", new Rect(32, 32, 390, 152), LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.84f));
+            TMP_Text gameName = Text(view, roomInfo, "GameName", "GETOUT", "GETOUT", new Rect(16, 4, 358, 54), HeadingM, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
+            view.LobbyRoomName = Text(null, roomInfo, "RoomName", string.Empty, string.Empty, new Rect(16, 62, 260, 28), CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
+            view.LobbyPlayerCount = Text(null, roomInfo, "PlayerCount", string.Empty, string.Empty, new Rect(286, 62, 88, 28), CaptionS, LobbyUiTokens.PlayfulYellow, TextAlignmentOptions.Right);
+            view.LobbyHostName = Text(null, roomInfo, "HostName", string.Empty, string.Empty, new Rect(16, 102, 358, 28), CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
+            foreach (TMP_Text userText in new[] { view.LobbyRoomName, view.LobbyHostName })
+            {
+                userText.textWrappingMode = TextWrappingModes.NoWrap;
+                userText.overflowMode = TextOverflowModes.Ellipsis;
+            }
 
-            RectTransform objective = Panel(screen, "Bar_Objective", new Rect(555, 32, 810, 56), LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.84f));
-            view.LobbyNoticeLabel = Text(null, objective, "Objective", string.Empty, string.Empty, new Rect(24, 12, 762, 32), 16, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
+            RectTransform objective = Panel(screen, "Bar_Objective", new Rect(470, 32, 800, 88), LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.84f));
+            view.LobbyNoticeLabel = Text(null, objective, "Objective", string.Empty, string.Empty, new Rect(24, 12, 752, 64), BodyM, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
 
-            RectTransform controls = Panel(screen, "Panel_RoomControls", new Rect(1368, 32, 520, 64), LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.84f));
-            Text(view, controls, "RoomCodePrefix", "방 코드", "Code", new Rect(12, 16, 68, 32), 14, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
-            view.LobbyRoomCode = Text(null, controls, "RoomCode", "A7K9Q", "A7K9Q", new Rect(78, 16, 84, 32), 16, LobbyUiTokens.PlayfulYellow, TextAlignmentOptions.Left, FontStyles.Bold);
-            view.CopyCodeButton = Button(view, controls, "Button_Copy", "복사", "Copy", new Rect(170, 8, 88, 48), ButtonKind.Accent, out _);
-            view.LobbySettingsButton = Button(view, controls, "Button_Settings", "설정", "Settings", new Rect(266, 8, 96, 48), ButtonKind.Secondary, out _);
-            view.LobbyLeaveButton = Button(view, controls, "Button_Leave", "나가기", "Leave", new Rect(370, 8, 138, 48), ButtonKind.Secondary, out _);
+            RectTransform controls = Panel(screen, "Panel_RoomControls", new Rect(1320, 32, 568, 148), LobbyUiTokens.WarmIvory);
+            Text(view, controls, "RoomCodePrefix", "방 코드", "Code", new Rect(16, 8, 88, 40), LabelL, LobbyUiTokens.InkNavy, TextAlignmentOptions.Left);
+            view.LobbyRoomCode = Text(null, controls, "RoomCode", "A7K9Q", "A7K9Q", new Rect(112, 8, 220, 40), LabelL, LobbyUiTokens.InkNavy, TextAlignmentOptions.Left);
+            view.CopyCodeButton = Button(view, controls, "Button_Copy", "복사", "Copy", new Rect(16, 76, 168, 56), ButtonKind.Secondary, out _);
+            view.LobbySettingsButton = Button(view, controls, "Button_Settings", "설정", "Settings", new Rect(200, 76, 168, 56), ButtonKind.Text, out _);
+            view.LobbyLeaveButton = Button(view, controls, "Button_Leave", "나가기", "Leave", new Rect(384, 76, 168, 56), ButtonKind.Secondary, out _);
 
             BuildWorldStatusMarkers(screen, view);
 
-            RectTransform actionBar = Panel(screen, "Bar_LobbyActions", new Rect(360, 908, 1200, 140), LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.9f));
-            view.CurrentRoleLabel = Text(null, actionBar, "CurrentRole", string.Empty, string.Empty, new Rect(24, 18, 310, 56), 18, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left, FontStyles.Bold);
-            view.RoleButton = Button(null, actionBar, "Button_Role", string.Empty, string.Empty, new Rect(344, 16, 250, 56), ButtonKind.Secondary, out TMP_Text roleLabel);
+            RectTransform actionBar = Panel(screen, "Bar_LobbyActions", new Rect(320, 894, 1280, 154), LobbyUiTokens.WarmIvory);
+            view.CurrentRoleLabel = Text(null, actionBar, "CurrentRole", string.Empty, string.Empty, new Rect(24, 8, 304, 80), LabelL, LobbyUiTokens.InkNavy, TextAlignmentOptions.Left);
+            view.RoleButton = Button(null, actionBar, "Button_Role", string.Empty, string.Empty, new Rect(344, 20, 296, 56), ButtonKind.Secondary, out TMP_Text roleLabel);
             view.RoleButtonLabel = roleLabel;
-            view.ReadyButton = Button(null, actionBar, "Button_Ready", string.Empty, string.Empty, new Rect(606, 16, 220, 56), ButtonKind.Accent, out TMP_Text readyLabel);
+            view.ReadyButton = Button(null, actionBar, "Button_Ready", string.Empty, string.Empty, new Rect(652, 20, 296, 56), ButtonKind.Secondary, out TMP_Text readyLabel);
             view.ReadyButtonLabel = readyLabel;
-            view.StartButton = Button(view, actionBar, "Button_Start", "게임 시작", "Start Match", new Rect(838, 16, 330, 56), ButtonKind.Primary, out _);
-            view.StartHelper = Text(null, actionBar, "StartHelper", string.Empty, string.Empty, new Rect(24, 84, 1144, 32), 14, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
+            view.StartButton = Button(view, actionBar, "Button_Start", "게임 시작", "Start match", new Rect(960, 20, 296, 56), ButtonKind.Primary, out _);
+            view.StartHelper = Text(null, actionBar, "StartHelper", string.Empty, string.Empty, new Rect(24, 100, 1232, 40), CaptionS, LobbyUiTokens.InkNavy, TextAlignmentOptions.Left);
 
-            RectTransform trapHint = Panel(screen, "Hint_TrapWheel", new Rect(1540, 800, 348, 88), LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.86f));
-            Text(view, trapHint, "Key", "G 길게 누르기", "Hold G", new Rect(16, 10, 316, 28), 18, LobbyUiTokens.PlayfulYellow, TextAlignmentOptions.Left, FontStyles.Bold);
-            view.SelectedTrapLabel = Text(null, trapHint, "SelectedTrap", "선택된 함정  ·  미끄럼 함정", "Selected trap  ·  Slip trap", new Rect(16, 44, 316, 28), 14, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
+            RectTransform trapHint = Panel(screen, "Hint_TrapWheel", new Rect(1500, 760, 388, 112), LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.86f));
+            Text(view, trapHint, "Key", "G 길게 누르기", "Hold G", new Rect(16, 8, 356, 40), LabelL, LobbyUiTokens.PlayfulYellow, TextAlignmentOptions.Left);
+            view.SelectedTrapLabel = Text(view, trapHint, "SelectedTrap", "선택된 함정  ·  미끄럼 함정", "Selected trap  ·  Slip trap", new Rect(16, 52, 356, 48), CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
 
             view.RadialWheel = BuildRadialWheel(screen, view).gameObject;
             view.RadialWheel.SetActive(false);
@@ -269,11 +273,11 @@ namespace GetOut.UI
 
         private static void BuildWorldStatusMarkers(RectTransform parent, LobbyUiView view)
         {
-            CreateStatusMarker(parent, "Marker_Player1", new Rect(560, 530, 250, 60), view);
-            CreateStatusMarker(parent, "Marker_Player2", new Rect(820, 680, 280, 60), view);
-            CreateStatusMarker(parent, "Marker_Player3", new Rect(1140, 500, 250, 60), view);
-            CreateStatusMarker(parent, "Marker_Player4", new Rect(1350, 650, 250, 60), view);
-            CreateStatusMarker(parent, "Marker_Player5", new Rect(940, 400, 250, 60), view);
+            CreateStatusMarker(parent, "Marker_Player1", new Rect(500, 510, 310, 132), view);
+            CreateStatusMarker(parent, "Marker_Player2", new Rect(820, 696, 310, 132), view);
+            CreateStatusMarker(parent, "Marker_Player3", new Rect(1180, 490, 310, 132), view);
+            CreateStatusMarker(parent, "Marker_Player4", new Rect(1500, 612, 310, 132), view);
+            CreateStatusMarker(parent, "Marker_Player5", new Rect(850, 344, 310, 132), view);
         }
 
         private static void CreateStatusMarker(
@@ -287,30 +291,33 @@ namespace GetOut.UI
             {
                 Root = marker.gameObject,
                 RoleAccent = Panel(marker, "RoleAccent", new Rect(0, 0, 8, rect.height), LobbyUiTokens.DisabledLabel).GetComponent<Image>(),
-                NameLabel = Text(null, marker, "Name", string.Empty, string.Empty, new Rect(18, 6, rect.width - 34, 22), 14, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left, FontStyles.Bold),
-                StatusLabel = Text(null, marker, "Status", string.Empty, string.Empty, new Rect(18, 30, rect.width - 34, 22), 13, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left)
+                NameLabel = Text(null, marker, "Name", string.Empty, string.Empty, new Rect(18, 4, rect.width - 34, 30), CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left),
+                StatusLabel = Text(null, marker, "Status", string.Empty, string.Empty, new Rect(18, 40, rect.width - 34, 80), CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left)
             };
+            status.NameLabel.overflowMode = TextOverflowModes.Ellipsis;
+            status.NameLabel.textWrappingMode = TextWrappingModes.NoWrap;
+            status.NameLabel.richText = false;
             view.AddPlayerStatus(status);
         }
 
         private static RectTransform BuildRadialWheel(RectTransform parent, LobbyUiView view)
         {
             RectTransform wheel = Panel(parent, "Overlay_TrapRadialWheel", new Rect(710, 250, 500, 500), LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.9f));
-            Text(view, wheel, "Title", "마우스로 함정 선택  ·  G를 놓아 확정", "Aim with the mouse  ·  Release G to select", new Rect(50, 34, 400, 36), 18, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center, FontStyles.Bold);
+            Text(view, wheel, "Title", "마우스로 함정 선택  ·  G를 놓아 확정", "Aim with the mouse  ·  Release G to select", new Rect(30, 20, 440, 60), BodyM, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
             RadialSlot(wheel, "Slot_Top", new Rect(175, 88, 150, 78), "양동이", "Bucket");
             RadialSlot(wheel, "Slot_Right", new Rect(326, 210, 150, 78), "미끄럼", "Slip");
             RadialSlot(wheel, "Slot_Bottom", new Rect(175, 334, 150, 78), "스프링", "Spring");
             RadialSlot(wheel, "Slot_Left", new Rect(24, 210, 150, 78), "소음", "Noise");
             RectTransform center = Panel(wheel, "Center", new Rect(190, 205, 120, 90), LobbyUiTokens.PlayfulYellow);
-            Text(view, center, "Key", "G", "G", new Rect(0, 5, 120, 48), 36, LobbyUiTokens.InkNavy, TextAlignmentOptions.Center, FontStyles.Bold);
-            Text(view, center, "Hint", "놓아 선택", "Release", new Rect(0, 52, 120, 26), 13, LobbyUiTokens.InkNavy, TextAlignmentOptions.Center);
+            Text(view, center, "Key", "G", "G", new Rect(0, 0, 120, 66), HudNumberL, LobbyUiTokens.InkNavy, TextAlignmentOptions.Center);
+            Text(view, center, "Hint", "놓아 선택", "Release", new Rect(0, 62, 120, 26), CaptionS, LobbyUiTokens.InkNavy, TextAlignmentOptions.Center);
             return wheel;
 
             void RadialSlot(RectTransform slotParent, string name, Rect rect, string ko, string en)
             {
                 RectTransform slot = Panel(slotParent, name, rect, LobbyUiTokens.WarmIvory);
-                Text(view, slot, "Icon", "◆", "◆", new Rect(8, 8, 38, 62), 24, LobbyUiTokens.InkNavy, TextAlignmentOptions.Center);
-                Text(view, slot, "Label", ko, en, new Rect(46, 10, 94, 58), 16, LobbyUiTokens.InkNavy, TextAlignmentOptions.Center, FontStyles.Bold);
+                Text(view, slot, "Icon", "◆", "◆", new Rect(8, 8, 38, 62), LabelL, LobbyUiTokens.InkNavy, TextAlignmentOptions.Center);
+                Text(view, slot, "Label", ko, en, new Rect(46, 10, 94, 58), CaptionS, LobbyUiTokens.InkNavy, TextAlignmentOptions.Center);
             }
         }
 
@@ -320,9 +327,9 @@ namespace GetOut.UI
             view.CountdownOverlay = BuildCountdownOverlay(parent, view).gameObject;
             view.TransitionOverlay = BuildTransitionOverlay(parent, view).gameObject;
 
-            RectTransform toast = Panel(parent, "Toast", new Rect(1488, 116, 400, 88), LobbyUiTokens.InkNavy);
-            Panel(toast, "Accent", new Rect(0, 0, 6, 88), LobbyUiTokens.PlayfulYellow);
-            view.ToastLabel = Text(null, toast, "ToastLabel", string.Empty, string.Empty, new Rect(24, 16, 352, 56), 16, LobbyUiTokens.WarmIvory, TextAlignmentOptions.MidlineLeft);
+            RectTransform toast = Panel(parent, "Toast", new Rect(1448, 196, 440, 136), LobbyUiTokens.InkNavy);
+            Panel(toast, "Accent", new Rect(0, 0, 6, 136), LobbyUiTokens.PlayfulYellow);
+            view.ToastLabel = Text(null, toast, "ToastLabel", string.Empty, string.Empty, new Rect(24, 16, 392, 104), BodyM, LobbyUiTokens.WarmIvory, TextAlignmentOptions.MidlineLeft);
             view.Toast = toast.gameObject;
 
             view.ExitModal.SetActive(false);
@@ -335,10 +342,16 @@ namespace GetOut.UI
         {
             RectTransform overlay = Panel(parent, "Modal_ExitConfirm", FullRect(), LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.6f), true);
             RectTransform card = Panel(overlay, "Card", new Rect(640, 340, 640, 360), LobbyUiTokens.WarmIvory);
-            Text(view, card, "Title", "정말 게임을 종료할까요?", "Exit the game?", new Rect(32, 32, 576, 52), 28, LobbyUiTokens.InkNavy, TextAlignmentOptions.Left, FontStyles.Bold);
-            Text(view, card, "Body", "현재 로비에서 나가고 게임을 종료합니다.", "You will leave the current lobby and close the game.", new Rect(32, 104, 576, 72), 16, LobbyUiTokens.InkNavy, TextAlignmentOptions.TopLeft);
-            view.ExitCancelButton = Button(view, card, "Button_Cancel", "취소", "Cancel", new Rect(208, 256, 160, 56), ButtonKind.Secondary, out _);
-            view.ExitConfirmButton = Button(view, card, "Button_ConfirmExit", "종료", "Exit", new Rect(384, 256, 224, 56), ButtonKind.Danger, out _);
+            Text(view, card, "Title", "정말 게임을 종료할까요?", "Exit the game?", new Rect(32, 24, 576, 60), HeadingM, LobbyUiTokens.InkNavy, TextAlignmentOptions.Left);
+            Text(view, card, "Body", "현재 로비에서 나가고 게임을 종료합니다.", "You will leave the current lobby and close the game.", new Rect(32, 104, 576, 96), BodyM, LobbyUiTokens.InkNavy, TextAlignmentOptions.TopLeft);
+            view.ExitCancelButton = Button(view, card, "Button_Cancel", "취소", "Cancel", new Rect(144, 256, 224, 56), ButtonKind.Secondary, out _);
+            view.ExitConfirmButton = Button(view, card, "Button_ConfirmExit", "종료", "Exit", new Rect(384, 256, 224, 56), ButtonKind.Primary, out _, danger: true);
+            Navigation cancelNavigation = new Navigation { mode = Navigation.Mode.Explicit,
+                selectOnRight = view.ExitConfirmButton, selectOnDown = view.ExitConfirmButton };
+            Navigation confirmNavigation = new Navigation { mode = Navigation.Mode.Explicit,
+                selectOnLeft = view.ExitCancelButton, selectOnUp = view.ExitCancelButton };
+            view.ExitCancelButton.navigation = cancelNavigation;
+            view.ExitConfirmButton.navigation = confirmNavigation;
             return overlay;
         }
 
@@ -346,13 +359,12 @@ namespace GetOut.UI
         {
             RectTransform overlay = Panel(parent, "Overlay_Countdown", FullRect(), LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.34f), true);
             RectTransform card = Panel(overlay, "CountdownCard", new Rect(590, 210, 740, 464), LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.95f));
-            Text(view, card, "Heading", "경기가 곧 시작됩니다.", "The match is about to begin.", new Rect(32, 28, 676, 44), 28, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center, FontStyles.Bold);
-            RectTransform numberBox = Panel(card, "NumberBox", new Rect(260, 86, 220, 220), LobbyUiTokens.PlayfulYellow);
-            view.CountdownNumber = Text(null, numberBox, "Number", "5", "5", new Rect(0, 0, 220, 220), 160, LobbyUiTokens.InkNavy, TextAlignmentOptions.Center, FontStyles.Bold);
-            FitLargeLabel(view.CountdownNumber, 128, 160);
-            view.CountdownRole = Text(null, card, "FinalRole", string.Empty, string.Empty, new Rect(32, 314, 676, 36), 20, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center, FontStyles.Bold);
-            Text(view, card, "LockHint", "모든 로비 조작과 연습 행동이 잠깁니다.", "All lobby controls and practice actions are locked.", new Rect(32, 360, 676, 30), 14, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
-            Text(view, card, "TransitionHint", "5초 후 본게임으로 자동 전환", "The match loads automatically after 5 seconds.", new Rect(32, 404, 676, 30), 16, LobbyUiTokens.PlayfulYellow, TextAlignmentOptions.Center);
+            Text(view, card, "Heading", "경기가 곧 시작됩니다.", "The match is about to begin.", new Rect(32, 16, 676, 60), HeadingM, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
+            RectTransform numberBox = Panel(card, "NumberBox", new Rect(260, 80, 220, 236), LobbyUiTokens.PlayfulYellow);
+            view.CountdownNumber = Text(null, numberBox, "Number", "5", "5", new Rect(0, 0, 220, 236), CountdownNumber, LobbyUiTokens.InkNavy, TextAlignmentOptions.Center);
+            view.CountdownRole = Text(null, card, "FinalRole", string.Empty, string.Empty, new Rect(32, 316, 676, 44), LabelL, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
+            Text(view, card, "LockHint", "모든 로비 조작과 연습 행동이 잠깁니다.", "All lobby controls and practice actions are locked.", new Rect(32, 370, 676, 30), CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
+            Text(view, card, "TransitionHint", "5초 후 본게임으로 자동 전환", "The match loads automatically after 5 seconds.", new Rect(32, 414, 676, 30), CaptionS, LobbyUiTokens.PlayfulYellow, TextAlignmentOptions.Center);
             return overlay;
         }
 
@@ -360,10 +372,10 @@ namespace GetOut.UI
         {
             RectTransform overlay = Panel(parent, "Overlay_TransitionLoading", FullRect(), LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.94f), true);
             RectTransform card = Panel(overlay, "LoadingCard", new Rect(610, 390, 700, 300), LobbyUiTokens.WarmIvory);
-            Text(view, card, "Tape", "작전 개시!", "PLAN IN MOTION!", new Rect(190, 42, 320, 52), 28, LobbyUiTokens.InkNavy, TextAlignmentOptions.Center, FontStyles.Bold);
+            Text(view, card, "Tape", "작전 개시!", "Plan in motion!", new Rect(100, 34, 500, 64), HeadingM, LobbyUiTokens.InkNavy, TextAlignmentOptions.Center);
             RectTransform track = Panel(card, "ProgressTrack", new Rect(190, 126, 320, 16), LobbyUiTokens.DisabledSurface);
             Panel(track, "ProgressFill", new Rect(0, 0, 230, 16), LobbyUiTokens.PlayfulYellow);
-            view.TransitionLabel = Text(null, card, "LoadingLabel", string.Empty, string.Empty, new Rect(60, 172, 580, 70), 18, LobbyUiTokens.InkNavy, TextAlignmentOptions.Center);
+            view.TransitionLabel = Text(null, card, "LoadingLabel", string.Empty, string.Empty, new Rect(60, 172, 580, 70), BodyM, LobbyUiTokens.InkNavy, TextAlignmentOptions.Center);
             return overlay;
         }
 
@@ -383,88 +395,68 @@ namespace GetOut.UI
 
             RectTransform viewport = Panel(root, "Viewport", new Rect(16, 0, rect.width - 32, rect.height), Color.clear, false);
             viewport.gameObject.AddComponent<RectMask2D>();
-            TMP_Text text = Text(null, viewport, "Text", string.Empty, string.Empty, new Rect(0, 0, rect.width - 32, rect.height), 18, LobbyUiTokens.InkNavy, TextAlignmentOptions.MidlineLeft);
-            TMP_Text placeholder = Text(view, viewport, "Placeholder", koreanPlaceholder, englishPlaceholder, new Rect(0, 0, rect.width - 32, rect.height), 18, LobbyUiTokens.DisabledLabel, TextAlignmentOptions.MidlineLeft);
-            placeholder.fontStyle = FontStyles.Italic;
+            TMP_Text text = Text(null, viewport, "Text", string.Empty, string.Empty, new Rect(0, 0, rect.width - 32, rect.height), BodyM, LobbyUiTokens.InkNavy, TextAlignmentOptions.MidlineLeft);
+            TMP_Text placeholder = Text(view, viewport, "Placeholder", koreanPlaceholder, englishPlaceholder, new Rect(0, 0, rect.width - 32, rect.height), BodyM, LobbyUiTokens.DisabledLabel, TextAlignmentOptions.MidlineLeft);
+            placeholder.fontStyle = FontStyles.Normal;
             input.textViewport = viewport;
             input.textComponent = text;
             input.placeholder = placeholder;
             return input;
         }
 
-        private enum ButtonKind
-        {
-            Primary,
-            Secondary,
-            Accent,
-            Danger,
-            Menu
-        }
+        // Menu는 큰 텍스트 전용 Component이며 일반 Button의 계층이 아니다.
+        private enum ButtonKind { Primary, Secondary, Text, Menu }
 
         private static Button Button(
-            LobbyUiView view,
-            RectTransform parent,
-            string name,
-            string korean,
-            string english,
-            Rect rect,
-            ButtonKind kind,
-            out TMP_Text label)
+            LobbyUiView view, RectTransform parent, string name, string korean, string english,
+            Rect rect, ButtonKind kind, out TMP_Text label, bool danger = false)
         {
+            bool menu = kind == ButtonKind.Menu;
+            if (!menu && (rect.height != ButtonHeight || rect.width < ButtonMinWidth))
+                throw new ArgumentException("일반 Button은 높이 56, 최소 너비 160을 사용합니다: " + name);
+
             GameObject root = new GameObject(name, typeof(RectTransform), typeof(Button));
             root.transform.SetParent(parent, false);
-            SetRect(root.GetComponent<RectTransform>(), rect);
-
-            RectTransform visual = Panel(root.GetComponent<RectTransform>(), "Visual", new Rect(0, 0, rect.width, rect.height), ButtonFill(kind));
-            Image target = visual.GetComponent<Image>();
-            target.raycastTarget = true;
+            RectTransform rootRect = root.GetComponent<RectTransform>();
+            SetRect(rootRect, rect);
+            Color fill = danger ? Error : kind == ButtonKind.Primary ? InkNavy :
+                kind == ButtonKind.Secondary ? WarmIvory : Color.clear;
+            Color labelColor = danger ? InkNavy :
+                menu || kind == ButtonKind.Primary ? WarmIvory : InkNavy;
+            RectTransform visual = Panel(rootRect, "Visual", new Rect(0, 0, rect.width, rect.height), fill, true);
             Outline outline = visual.gameObject.AddComponent<Outline>();
-            outline.effectColor = kind == ButtonKind.Danger ? LobbyUiTokens.Error : LobbyUiTokens.InkNavy;
+            outline.effectColor = InkNavy;
             outline.effectDistance = new Vector2(2, -2);
+            outline.enabled = kind == ButtonKind.Secondary;
 
-            RectTransform mark = Panel(visual, "FocusMark", new Rect(10, 10, 8, rect.height - 20), LobbyUiTokens.PlayfulYellow);
-            // 짧은 상단 버튼도 영문 Copy/Settings가 글자 중간에서 줄바꿈되지 않게 한다.
-            float labelPadding = rect.width < 160 ? 16 : 24;
-            label = Text(view, visual, "Label", korean, english, new Rect(labelPadding, 0, rect.width - labelPadding * 2, rect.height), kind == ButtonKind.Menu ? 22 : 16, ButtonLabel(kind), TextAlignmentOptions.Center, FontStyles.Bold);
-            if (rect.width < 160)
+            // Ring과 화살표는 독립 Layer이며 입력과 Layout에 관여하지 않는다.
+            RectTransform focus = Panel(rootRect, "FocusRing", new Rect(-6, -6, rect.width + 12, rect.height + 12), Color.clear);
+            Color ringColor = danger ? InkNavy : PlayfulYellow;
+            Panel(focus, "Top", new Rect(0, 0, rect.width + 12, 2), ringColor);
+            Panel(focus, "Bottom", new Rect(0, rect.height + 10, rect.width + 12, 2), ringColor);
+            Panel(focus, "Left", new Rect(0, 0, 2, rect.height + 12), ringColor);
+            Panel(focus, "Right", new Rect(rect.width + 10, 0, 2, rect.height + 12), ringColor);
+
+            RectTransform hover = null;
+            if (!danger)
             {
-                label.textWrappingMode = TextWrappingModes.NoWrap;
-                label.enableAutoSizing = true;
-                label.fontSizeMin = 13;
-                label.fontSizeMax = 16;
+                hover = Panel(visual, "HoverArrow", new Rect(6, rect.height / 2 - 6, 12, 12), Color.clear);
+                RectTransform upper = Panel(hover, "Upper", new Rect(1, 0, 9, 3), PlayfulYellow);
+                upper.localRotation = Quaternion.Euler(0, 0, -35);
+                RectTransform lower = Panel(hover, "Lower", new Rect(1, 10, 9, 3), PlayfulYellow);
+                lower.localRotation = Quaternion.Euler(0, 0, 35);
             }
-
+            label = Text(view, visual, "Label", korean, english,
+                new Rect(ButtonPadding, 0, rect.width - ButtonPadding * 2, rect.height),
+                menu ? DisplayL : LabelL, labelColor, menu ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Midline);
+            label.textWrappingMode = TextWrappingModes.NoWrap;
             Button button = root.GetComponent<Button>();
-            button.targetGraphic = target;
-            ColorBlock colors = button.colors;
-            colors.normalColor = Color.white;
-            colors.highlightedColor = kind == ButtonKind.Danger ? new Color(1f, 0.92f, 0.92f) : new Color(1f, 0.98f, 0.82f);
-            colors.selectedColor = colors.highlightedColor;
-            colors.pressedColor = new Color(0.9f, 0.9f, 0.9f);
-            colors.disabledColor = LobbyUiTokens.DisabledSurface;
-            colors.colorMultiplier = 1f;
-            colors.fadeDuration = 0.12f;
-            button.colors = colors;
-
-            LobbyUiButtonFeedback feedback = root.AddComponent<LobbyUiButtonFeedback>();
-            feedback.Configure(visual, mark.GetComponent<Image>(), button);
+            button.targetGraphic = visual.GetComponent<Image>();
+            // 기본 Tint와 중복 적용하지 않고 Disabled의 글자·면·테두리 색을 각각 제어한다.
+            button.transition = Selectable.Transition.None;
+            root.AddComponent<LobbyUiButtonFeedback>().Configure(visual, focus.GetComponent<Image>(),
+                hover != null ? hover.GetComponent<Image>() : null, button, label, outline);
             return button;
-        }
-
-        private static Color ButtonFill(ButtonKind kind)
-        {
-            return kind switch
-            {
-                ButtonKind.Primary => LobbyUiTokens.InkNavy,
-                ButtonKind.Accent => LobbyUiTokens.PlayfulYellow,
-                ButtonKind.Danger => LobbyUiTokens.Error,
-                _ => LobbyUiTokens.WarmIvory
-            };
-        }
-
-        private static Color ButtonLabel(ButtonKind kind)
-        {
-            return kind == ButtonKind.Primary ? LobbyUiTokens.WarmIvory : LobbyUiTokens.InkNavy;
         }
 
         private static TMP_Text Text(
@@ -474,10 +466,9 @@ namespace GetOut.UI
             string korean,
             string english,
             Rect rect,
-            float size,
+            TypeStyle typography,
             Color color,
-            TextAlignmentOptions alignment,
-            FontStyles style = FontStyles.Normal)
+            TextAlignmentOptions alignment)
         {
             GameObject go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
             go.transform.SetParent(parent, false);
@@ -485,14 +476,23 @@ namespace GetOut.UI
 
             TextMeshProUGUI label = go.GetComponent<TextMeshProUGUI>();
             label.text = korean;
-            label.fontSize = size;
+            label.fontSize = typography.Size;
+            label.enableAutoSizing = false;
             label.color = color;
             label.alignment = alignment;
-            label.fontStyle = style;
+            label.fontStyle = FontStyles.Normal;
             label.textWrappingMode = TextWrappingModes.Normal;
-            label.overflowMode = TextOverflowModes.Ellipsis;
+            label.overflowMode = TextOverflowModes.Overflow;
             label.raycastTarget = false;
-            label.font = _font;
+            label.font = LobbyUiResources.LoadFont(typography.Face);
+            // 별도의 실제 Weight 파일을 사용하므로 TMP의 합성 Bold를 적용하지 않는다.
+            label.fontWeight = (FontWeight)typography.Weight;
+            float scale = typography.Size / label.font.faceInfo.pointSize * label.font.faceInfo.scale;
+            // TMP lineSpacing은 em 백분율 보정값이다. 설계 행 높이를 그대로 넣지 않는다.
+            label.lineSpacing = (typography.LineHeight - label.font.faceInfo.lineHeight * scale)
+                / (typography.Size * 0.01f);
+            label.paragraphSpacing = 0;
+            label.richText = false;
 
             if (view != null)
             {
@@ -500,14 +500,6 @@ namespace GetOut.UI
             }
 
             return label;
-        }
-
-        private static void FitLargeLabel(TMP_Text label, float minimum, float maximum)
-        {
-            // CJK 폰트의 큰 행 높이 때문에 로고/숫자 전체가 Ellipsis 처리되는 것을 방지한다.
-            label.enableAutoSizing = true;
-            label.fontSizeMin = minimum;
-            label.fontSizeMax = maximum;
         }
 
         private static RectTransform Panel(RectTransform parent, string name, Rect rect, Color color, bool raycast = false)

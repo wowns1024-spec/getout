@@ -39,6 +39,15 @@ namespace GetOut.UI
         public static readonly TypeStyle HudNumberL = new("HUD Number/L", FontFace.NotoBold, 700, 44, 52);
         public static readonly TypeStyle DisplayXL = new("Display/XL", FontFace.BlackHanRegular, 400, 64, 72);
 
+        // 카운트다운의 기존 160px 표시는 일반 Type Scale과 구분하는 화면 전용 예외다.
+        public static readonly TypeStyle CountdownNumber = new("Countdown/Number", FontFace.NotoBold, 700, 160, 192);
+        public const float ButtonHeight = 56f;
+        public const float ButtonMinWidth = 160f;
+        public const float ButtonPadding = 24f;
+        public const float HoverDuration = 0.12f;
+        public const float PressDuration = 0.08f;
+        public const float RestoreDuration = 0.14f;
+
         public static readonly Color InkNavy = Hex("#1B2230");
         public static readonly Color WarmIvory = Hex("#F4EFE3");
         public static readonly Color HomeownerAmber = Hex("#E89B3C");
