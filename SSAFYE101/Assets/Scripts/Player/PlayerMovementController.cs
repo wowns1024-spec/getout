@@ -18,6 +18,7 @@ namespace GetOut.Player
         //         isGrounded 는 매 틱 재조회하므로 제외
         [Networked] private float Stamina { get; set; }
         [Networked] private float VerticalVelocity { get; set; }
+        [Networked] private float TimeSinceRun { get; set; }
         [Networked] private NetworkButtons PreviousButtons { get; set; }
         private CharacterController controller;
 
@@ -93,6 +94,7 @@ namespace GetOut.Player
             state.stamina = Stamina;
             state.verticalVelocity = VerticalVelocity;
             state.isGrounded = controller.isGrounded;
+            state.timeSinceRun = TimeSinceRun;
             // TODO 7: Calculator 호출
             //         Time.fixedDeltaTime → Runner.DeltaTime
             state = PlayerMovementCalculator.Calculate(state, intent, settings, Runner.DeltaTime, out Vector3 displacement);
@@ -100,6 +102,7 @@ namespace GetOut.Player
             //         Stamina, VerticalVelocity
             Stamina = state.stamina;
             VerticalVelocity = state.verticalVelocity;
+            TimeSinceRun = state.timeSinceRun;
             // TODO 9:
             controller.Move(transform.TransformDirection(displacement));
         }
