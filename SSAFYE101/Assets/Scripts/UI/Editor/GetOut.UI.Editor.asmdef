@@ -3,6 +3,7 @@
     "rootNamespace": "GetOut.UI.Editor",
     "references": [
         "GetOut.UI",
+        "GetOut.Network",
         "Unity.TextMeshPro",
         "UnityEngine.UI"
     ],
