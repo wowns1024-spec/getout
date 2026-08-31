@@ -1,0 +1,388 @@
+using System;
+using System.Collections.Generic;
+using Fusion;
+using UnityEngine;
+
+namespace GetOut.Network
+{
+    /// <summary>
+    /// 플레이어 오브젝트를 스폰하고 디스폰한다. <b>Host 에서만 의미가 있다.</b>
+    ///
+    /// <para>
+    /// <b>경계.</b> "언제" 는 Network 가 정하고 "무엇을 · 어디에" 는 Player 가 정한다.
+    /// 프리팹은 <see cref="NetworkServices"/> 의 인스펙터에서 받고,
+    /// 자리는 씬에 놓인 <see cref="PlayerSpawnPoint"/> 에서 찾는다.
+    /// 이 클래스는 그 둘을 이어 붙이기만 한다.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>스폰 위치는 네트워크로 전달되지 않는다.</b> Fusion 문서가 못 박고 있다 —
+    /// position·rotation 인자는 스폰하는 쪽에서 인스턴스를 만들 때만 쓰인다.
+    /// 다른 피어에게 그 위치가 보이려면 프리팹에 <c>NetworkTransform</c> 이 있어야 한다.
+    /// 없으면 전원이 프리팹 기본 위치에 겹쳐 서 있는 것으로 보인다.
+    /// <b>그래서 없으면 경고를 남긴다.</b> 겹쳐 보이는 것을 스폰 실패로 오해하기 쉽다.
+    /// </para>
+    ///
+    /// MonoBehaviour 가 아니다. Unity 수명주기가 필요 없고,
+    /// <see cref="NetworkServices"/> 가 이미 그 역할을 맡고 있다.
+    /// </summary>
+    public sealed class PlayerSpawner
+    {
+        /// <summary>집주인 1 + 도둑 4. 임시 배치의 둘레를 나눌 때만 쓴다.</summary>
+        private const int ExpectedPlayerCount = 5;
+
+        /// <summary>임시 배치의 반지름. 서로 보이되 겹치지 않을 정도.</summary>
+        private const float FallbackRingRadius = 3f;
+
+        /// <summary>임시 배치의 높이. 0 으로 두면 바닥에 반쯤 묻힌다.</summary>
+        private const float FallbackHeight = 1f;
+
+        private readonly NetworkObject _prefab;
+
+        /// <summary>
+        /// 자리 번호별 사용자. 비어 있으면 <see cref="PlayerRef.None"/> 이다.
+        ///
+        /// <c>Dictionary</c> 가 아니라 목록인 이유는 <b>빈 자리를 남겨야 하기 때문</b>이다.
+        /// 2번이 나가면 그 자리를 비워두고, 다음 사람이 그 자리를 받는다.
+        /// 사람 수로 자리를 정하면 나갔다 들어올 때마다 전원이 밀린다.
+        /// </summary>
+        private readonly List<PlayerRef> _slotOccupants = new List<PlayerRef>(ExpectedPlayerCount);
+
+        /// <summary>
+        /// 스폰을 이미 요청한 사람들.
+        ///
+        /// 스폰이 비동기라 요청과 완료 사이에 틈이 있다. 그 사이에 다시 요청하면
+        /// 한 사람이 둘로 보인다. 완료를 기다리는 동안에도 막아야 해서 따로 둔다.
+        /// </summary>
+        private readonly HashSet<PlayerRef> _requested = new HashSet<PlayerRef>();
+
+        /// <summary>임시 배치 경고를 한 번만 내기 위한 표시. 매 스폰마다 내면 로그가 묻힌다.</summary>
+        private bool _fallbackWarned;
+
+        /// <summary>NetworkTransform 경고를 한 번만 내기 위한 표시.</summary>
+        private bool _transformWarned;
+
+        /// <param name="prefab">Player 담당이 지정한 플레이어 프리팹.</param>
+        /// <exception cref="ArgumentNullException">프리팹이 없으면 스폰할 것이 없다.</exception>
+        public PlayerSpawner(NetworkObject prefab)
+        {
+            _prefab = prefab != null
+                ? prefab
+                : throw new ArgumentNullException(nameof(prefab));
+        }
+
+        /// <summary>
+        /// 지금 접속해 있는 사람 전부를 스폰한다. 이미 스폰된 사람은 건너뛴다.
+        ///
+        /// <para>
+        /// <b>씬 전환이 붙으면 이 메서드를 부르는 자리가 옮겨간다.</b>
+        /// 지금은 로비에 들어온 순간에 부르지만, 게임 씬이 생기면
+        /// 그 씬을 다 읽은 뒤에 불러야 한다. 옮기는 것은 호출 한 줄이고
+        /// 이 안쪽은 그대로다.
+        /// </para>
+        ///
+        /// <para>
+        /// 참고 — 스폰된 오브젝트는 씬을 바꾸면 사라진다.
+        /// 살리려면 <c>NetworkSpawnFlags.DontDestroyOnLoad</c> 를 넘겨야 한다.
+        /// 지금은 넘기지 않는다. 씬 전환 티켓에서 실제로 띄워보고 정한다.
+        /// </para>
+        /// </summary>
+        public void SpawnAll(NetworkRunner runner)
+        {
+            if (IsHost(runner) == false) { return; }
+
+            foreach (var player in runner.ActivePlayers) { Spawn(runner, player); }
+        }
+
+        /// <summary>
+        /// 한 사람을 스폰한다. 두 번 불러도 하나만 생긴다.
+        /// Host 가 아니면 아무 일도 하지 않는다 — 복제로 받는 쪽이다.
+        /// </summary>
+        public void Spawn(NetworkRunner runner, PlayerRef player)
+        {
+            if (IsHost(runner) == false) { return; }
+
+            // 이미 요청했거나 이미 서 있다. 둘 다 확인해야 한다.
+            // _requested 는 완료 전을, PlayerObject 는 완료 후를 막는다.
+            if (_requested.Contains(player)) { return; }
+            if (runner.TryGetPlayerObject(player, out var existing) && existing != null) { return; }
+
+            WarnIfPrefabCannotReplicateTransform();
+
+            var slot = TakeSlot(player);
+
+            ResolvePose(slot, out var position, out var rotation);
+
+            _requested.Add(player);
+
+            // 동기 Spawn 이 아니라 SpawnAsync 를 쓴다.
+            // 프리팹이 아직 메모리에 없으면 동기 쪽은 예외를 던진다.
+            // 세션을 끊었다 다시 열면 실제로 그렇게 된다 (2026-08-27 로비 백엔드에서 관측).
+            //
+            // 자리는 인자로만 넘기면 안 되고 onBeforeSpawned 에서 다시 넣어야 한다.
+            // 아래 ApplySpawnPose 주석 참고 — 2피어로 확인한 것이다 (2026-08-28).
+            runner.SpawnAsync(
+                _prefab,
+                position,
+                rotation,
+                player,
+                onBeforeSpawned: (spawnRunner, spawned) => ApplySpawnPose(spawned, position, rotation),
+                onCompleted: operation => HandleSpawnCompleted(operation, player));
+        }
+
+        /// <summary>
+        /// 스폰될 오브젝트를 실제로 그 자리에 놓는다. <b>스폰이 네트워크에 올라가기 직전에 불린다.</b>
+        ///
+        /// <para>
+        /// <b><see cref="NetworkRunner.SpawnAsync"/> 에 넘긴 position 인자만으로는 자리가 안 잡힌다.</b>
+        /// 2피어로 확인했다 (2026-08-28). 캡슐 둘이 프리팹에 저장된 자리
+        /// <c>(-3.5, 0, -10)</c> 에 겹쳐 나타났고, 서로 밀어내 1m 쯤 벌어진 채 서 있었다.
+        /// 내가 넘긴 원 둘레 좌표는 어디에도 반영되지 않았다.
+        /// </para>
+        ///
+        /// <para>
+        /// Fusion 문서가 "position·rotation 은 인스턴스를 만들 때 로컬에서만 쓰인다" 고 하는데,
+        /// <c>NetworkTransform</c> 이 네트워크에 실을 초기값을 읽는 시점이 그보다 뒤다.
+        /// 이 콜백이 그 사이에 있어서 여기서 넣은 값이 초기값이 된다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b><c>CharacterController</c> 는 잠시 꺼야 한다.</b> 켜져 있으면 자기가 위치를
+        /// 붙잡고 있어서 <c>transform</c> 에 직접 넣은 값을 되돌린다. 순간이동이
+        /// 무시되는 것은 이 컴포넌트의 알려진 성질이다.
+        /// </para>
+        /// </summary>
+        private static void ApplySpawnPose(NetworkObject spawned, Vector3 position, Quaternion rotation)
+        {
+            var controller = spawned.GetComponentInChildren<CharacterController>();
+
+            var wasEnabled = controller != null && controller.enabled;
+
+            if (wasEnabled) { controller.enabled = false; }
+
+            spawned.transform.SetPositionAndRotation(position, rotation);
+
+            if (wasEnabled) { controller.enabled = true; }
+        }
+
+        /// <summary>
+        /// 나간 사람의 오브젝트를 치운다.
+        ///
+        /// <b>이것이 빠지면 나간 사람이 그 자리에 그대로 서 있다.</b>
+        /// Host 모드에서는 상태 권한이 Host 에게 있어 Fusion 이 알아서 지우지 않는다.
+        /// </summary>
+        public void Despawn(NetworkRunner runner, PlayerRef player)
+        {
+            FreeSlot(player);
+            _requested.Remove(player);
+
+            if (IsHost(runner) == false) { return; }
+
+            if (runner.TryGetPlayerObject(player, out var spawned) == false) { return; }
+            if (spawned == null) { return; }
+
+            runner.Despawn(spawned);
+        }
+
+        /// <summary>
+        /// 씬이 바뀌었다. <b>"이미 세웠다" 는 기억만 지운다.</b>
+        ///
+        /// <para>
+        /// 씬을 바꾸면 그전에 스폰한 오브젝트가 사라진다. 그런데 이 클래스는
+        /// 두 번 세우지 않으려고 요청 기록을 들고 있어서, 그대로 두면
+        /// <b>새 씬에서 아무도 안 세운다.</b> 몸이 없는 채로 게임이 시작된다.
+        /// </para>
+        ///
+        /// <para>
+        /// 자리 배정은 남긴다. 같은 사람이 같은 번호를 유지해야
+        /// 씬이 바뀌어도 배치가 뒤섞이지 않는다.
+        /// </para>
+        ///
+        /// 혹시 오브젝트가 살아남았더라도 <see cref="Spawn"/> 이
+        /// <c>TryGetPlayerObject</c> 로 한 번 더 거르므로 둘로 늘어나지 않는다.
+        /// </summary>
+        public void NotifySceneChanged()
+        {
+            _requested.Clear();
+
+            // 새 씬에는 표식이 없을 수 있다. 씬마다 한 번씩은 알려야 한다.
+            _fallbackWarned = false;
+        }
+
+        /// <summary>
+        /// 방이 끝났다. 자리 배정을 버린다.
+        ///
+        /// 오브젝트는 러너와 함께 사라지므로 여기서 디스폰하지 않는다.
+        /// 남는 것은 이 클래스가 들고 있는 자리 정보뿐이고,
+        /// 그것을 안 비우면 다음 방에서 첫 사람이 2번 자리부터 시작한다.
+        /// </summary>
+        public void Reset()
+        {
+            _slotOccupants.Clear();
+            _requested.Clear();
+        }
+
+        // ────────────────────────────────────────────────────────────
+        //  자리 배정
+        // ────────────────────────────────────────────────────────────
+
+        /// <summary>빈 자리를 찾아 준다. 없으면 뒤에 하나 늘린다.</summary>
+        private int TakeSlot(PlayerRef player)
+        {
+            for (var i = 0; i < _slotOccupants.Count; i++)
+            {
+                if (_slotOccupants[i] == player) { return i; }
+            }
+
+            for (var i = 0; i < _slotOccupants.Count; i++)
+            {
+                if (_slotOccupants[i] != PlayerRef.None) { continue; }
+
+                _slotOccupants[i] = player;
+                return i;
+            }
+
+            _slotOccupants.Add(player);
+
+            return _slotOccupants.Count - 1;
+        }
+
+        private void FreeSlot(PlayerRef player)
+        {
+            for (var i = 0; i < _slotOccupants.Count; i++)
+            {
+                if (_slotOccupants[i] != player) { continue; }
+
+                _slotOccupants[i] = PlayerRef.None;
+                return;
+            }
+        }
+
+        // ────────────────────────────────────────────────────────────
+        //  자리 위치
+        // ────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// 씬에 놓인 표식을 쓰고, 없으면 원점 둘레에 임시로 흩어 놓는다.
+        ///
+        /// 스폰이 자주 일어나지 않으므로 캐시하지 않는다.
+        /// 캐시하면 씬이 바뀌었을 때 파괴된 <c>Transform</c> 을 들고 있게 되고,
+        /// 그 편이 훨씬 찾기 어려운 버그가 된다.
+        /// </summary>
+        private void ResolvePose(int slot, out Vector3 position, out Quaternion rotation)
+        {
+            var points = UnityEngine.Object.FindObjectsByType<PlayerSpawnPoint>(FindObjectsSortMode.None);
+
+            if (points.Length > 0)
+            {
+                Array.Sort(points, CompareSpawnPoints);
+
+                var point = points[slot % points.Length].transform;
+
+                position = point.position;
+                rotation = point.rotation;
+
+                return;
+            }
+
+            BuildFallbackPose(slot, out position, out rotation);
+        }
+
+        /// <summary>
+        /// 표식이 없을 때 쓰는 임시 배치. 원점을 둘러싸고 안쪽을 바라본다.
+        ///
+        /// <b>겹치지 않게 하고 서로 마주 보게 하는 것이 목적이다.</b>
+        /// "5명이 서로 보인다" 를 확인하려면 그 두 가지면 된다.
+        /// 씬에 표식이 놓이면 이 경로는 다시 쓰이지 않는다.
+        /// </summary>
+        private void BuildFallbackPose(int slot, out Vector3 position, out Quaternion rotation)
+        {
+            if (_fallbackWarned == false)
+            {
+                _fallbackWarned = true;
+
+                Debug.LogWarning(
+                    $"{nameof(PlayerSpawnPoint)} 가 씬에 하나도 없습니다. " +
+                    "원점 둘레에 임시로 배치합니다. " +
+                    $"빈 GameObject 에 {nameof(PlayerSpawnPoint)} 를 붙여 " +
+                    $"{ExpectedPlayerCount}개 놓으면 그쪽을 씁니다.");
+            }
+
+            var radians = slot * (2f * Mathf.PI / ExpectedPlayerCount);
+            var offset = new Vector3(Mathf.Sin(radians), 0f, Mathf.Cos(radians)) * FallbackRingRadius;
+
+            position = offset + Vector3.up * FallbackHeight;
+
+            // 안쪽을 본다. offset 이 바깥 방향이므로 뒤집으면 원점 쪽이다.
+            rotation = Quaternion.LookRotation(-offset.normalized, Vector3.up);
+        }
+
+        /// <summary>
+        /// <see cref="PlayerSpawnPoint.Order"/> 가 먼저, 같으면 이름 순.
+        ///
+        /// <c>FindObjectsByType</c> 이 돌려주는 순서는 보장되지 않는다.
+        /// 정렬하지 않으면 실행할 때마다 사람이 다른 자리에 서서,
+        /// 자리 문제를 재현하려 할 때 원인을 못 찾는다.
+        /// </summary>
+        private static int CompareSpawnPoints(PlayerSpawnPoint left, PlayerSpawnPoint right)
+        {
+            var byOrder = left.Order.CompareTo(right.Order);
+
+            return byOrder != 0
+                ? byOrder
+                : string.CompareOrdinal(left.name, right.name);
+        }
+
+        // ────────────────────────────────────────────────────────────
+        //  뒤처리와 경고
+        // ────────────────────────────────────────────────────────────
+
+        private void HandleSpawnCompleted(NetworkSpawnOp operation, PlayerRef player)
+        {
+            if (operation.IsSpawned == false)
+            {
+                // 요청 표시를 풀어야 다음 기회에 다시 시도할 수 있다.
+                _requested.Remove(player);
+                FreeSlot(player);
+
+                Debug.LogError($"플레이어 {player} 를 스폰하지 못했습니다. 상태={operation.Status}");
+
+                return;
+            }
+
+            // Fusion 이 들고 있는 "이 사람의 오브젝트" 자리에 넣는다.
+            // 나갈 때 이 값으로 찾아 지운다. 우리 쪽에 사전을 따로 두지 않는 이유다.
+            operation.Runner.SetPlayerObject(player, operation.Object);
+        }
+
+        /// <summary>
+        /// 프리팹에 <c>NetworkTransform</c> 이 없으면 알린다.
+        ///
+        /// 없어도 스폰은 되고 오류도 없다. 다만 <b>다른 피어에게는 전원이
+        /// 같은 자리에 겹쳐 보인다.</b> 증상이 "스폰이 안 된다" 처럼 보여서
+        /// 원인을 엉뚱한 곳에서 찾게 된다.
+        /// </summary>
+        private void WarnIfPrefabCannotReplicateTransform()
+        {
+            if (_transformWarned) { return; }
+
+            _transformWarned = true;
+
+            if (_prefab.GetComponentInChildren<NetworkTRSP>() != null) { return; }
+
+            Debug.LogWarning(
+                $"플레이어 프리팹 '{_prefab.name}' 에 NetworkTransform 이 없습니다. " +
+                "스폰 위치는 네트워크로 전달되지 않으므로 다른 피어에게는 전원이 겹쳐 보입니다. " +
+                "프리팹에 NetworkTransform 을 추가해야 합니다 (Player 담당).",
+                _prefab);
+        }
+
+        /// <summary>
+        /// 러너가 살아 있고 우리가 Host 인가.
+        ///
+        /// <c>?.</c> 를 쓰지 않는다. 파괴된 러너는 진짜 null 이 아니라
+        /// <c>==</c> 오버로드로만 null 처럼 보이기 때문이다.
+        /// </summary>
+        private static bool IsHost(NetworkRunner runner) => runner != null && runner.IsServer;
+    }
+}

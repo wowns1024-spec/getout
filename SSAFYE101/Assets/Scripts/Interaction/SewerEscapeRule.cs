@@ -36,10 +36,11 @@ namespace GetOut.Interaction
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.WrongRole);
             }
-            // "몸으로 막더라도 유효 거리와 ... 시야 조건을 만족하면 시작할 수 있다"
-            if (!actor.HasLineOfSight)
+            // 시야는 시작 전용 공통 검사 (CommonBeginChecks — 기준 해석도 그쪽 한 곳)
+            HoldDenyReason sightDeny = CommonBeginChecks.CheckLineOfSight(in actor);
+            if (sightDeny != HoldDenyReason.None)
             {
-                return HoldRuleVerdict.Deny(HoldDenyReason.NoLineOfSight);
+                return HoldRuleVerdict.Deny(sightDeny);
             }
             return CanContinue(actor);
         }
