@@ -382,18 +382,44 @@ namespace GetOut.Interaction
             return flags;
         }
 
-        // 연결 해제 시 호출한다. "가위를 소지한 도둑이 연결 해제하면 가위를 바닥에
-        // 떨어뜨리지 않고 해당 플레이어와 함께 경기에서 제거한다" — 소지 장비 전부를
-        // 플레이어와 함께 지운다. 가위 외 장비의 이탈 처리는 원문에 없어 가위와 같은
-        // 제거로 통일한다 — 원문 보완 제안은 팀 확인 대기.
-        public bool RemoveActor(int actorId)
+        // 연결 해제 시 호출한다. 기본 무기를 제외한 소지 장비 전부를 바닥에 떨어뜨린다 —
+        // 가위·빠루 같은 진행 수단이 이탈자와 함께 판에서 소멸하면 남은 인원의 승리 루트가
+        // 사라질 수 있다. 원문 "가위를 바닥에 떨어뜨리지 않고 해당 플레이어와 함께 경기에서
+        // 제거한다"의 개정 방향이며 팀 확인 대기.
+        //
+        // 기본 무기는 역할 지급품이라 플레이어와 함께 제거한다. 케이블타이는 묶음이 소지
+        // 상태의 개념이라 보유 수량만큼 바닥 실물을 새로 발급한다. 재획득 금지는 걸지
+        // 않는다 — 원문이 그 금지를 자동 교환 드롭에만 건다.
+        //
+        // 반환 = 바닥에 떨어진 실물 목록(없으면 빈 목록). 어댑터가 이탈 위치에 실물을
+        // 스폰하는 데 쓴다 — 지점 선정은 맵 층의 일이고 장부는 사실만 기록한다.
+        public List<EquipmentItem> RemoveActor(int actorId)
         {
-            bool removed = _carried.Remove(actorId);
-            if (_cableTies.Remove(actorId))
+            List<EquipmentItem> dropped = new List<EquipmentItem>();
+            if (_carried.TryGetValue(actorId, out List<EquipmentItem> carried))
             {
-                removed = true;
+                for (int i = 0; i < carried.Count; i++)
+                {
+                    if (carried[i].IsBasicIssue)
+                    {
+                        continue;
+                    }
+                    _ground[carried[i].ItemId] = carried[i];
+                    dropped.Add(carried[i]);
+                }
+                _carried.Remove(actorId);
             }
-            return removed;
+            if (_cableTies.TryGetValue(actorId, out int tieCount))
+            {
+                for (int i = 0; i < tieCount; i++)
+                {
+                    EquipmentItem tie = new EquipmentItem(_nextItemId++, EquipmentKind.CableTie, false);
+                    _ground[tie.ItemId] = tie;
+                    dropped.Add(tie);
+                }
+                _cableTies.Remove(actorId);
+            }
+            return dropped;
         }
 
         public bool TryGetGroundItem(int itemId, out EquipmentItem item) => _ground.TryGetValue(itemId, out item);
