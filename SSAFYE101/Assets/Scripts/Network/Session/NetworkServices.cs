@@ -50,12 +50,35 @@ namespace GetOut.Network
         private SceneRef _networkScene;
 
         /// <summary>
-        /// 씬을 다 읽었을 때 플레이어를 세울지 여부. <see cref="SetNetworkScene"/> 가 정한다.
+        /// 지금 씬에서 플레이어를 세울지 여부.
+        ///
+        /// <para>
+        /// <b>씬 로드 시점만 보는 값이 아니다.</b> 사람이 들어올 때와 로비 백엔드가
+        /// 붙을 때도 이 값을 본다. 스폰 경로 세 곳이 모두 여기를 지난다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>Host 와 Client 에서 값이 다르다.</b> <see cref="LoadNetworkScene"/> 은
+        /// Host 가 아니면 대입 전에 돌아가므로, 클라이언트 쪽 값은 로비 값에 머문다.
+        /// 지금은 <see cref="PlayerSpawner"/> 가 <c>IsServer</c> 로 걸러 무해하지만,
+        /// 스폰이 shared 나 client-authority 로 바뀌면 이 차이가 문제가 된다.
+        /// 그때는 이 값을 러너 상태에서 끌어오도록 바꿔야 한다.
+        /// </para>
         ///
         /// 로비는 아직 바닥이 없어 기본으로 꺼둔다. 켜면 로비에서도 사람이 선다
         /// — 3D 파티 로비의 최종 모습이 그것이다 (2026-08-31 UI 와 확정).
         /// </summary>
-        private bool _spawnOnSceneLoad = true;
+        private bool _spawnPlayers = true;
+
+        /// <summary>
+        /// 로비 씬과 그때의 스폰 여부. <see cref="RestoreLobbyScene"/> 이 이 값으로 되돌린다.
+        ///
+        /// 게임 씬으로 옮겨간 뒤 방을 나가면 여기로 돌아와야 다음 방이 로비에서 열린다.
+        /// </summary>
+        private SceneRef _lobbyScene;
+
+        /// <summary>로비에서 사람을 세울지. <see cref="_lobbyScene"/> 과 짝이다.</summary>
+        private bool _spawnInLobby;
 
         /// <summary>플레이어 스폰 담당. 프리팹이 비어 있으면 null 이다.</summary>
         private PlayerSpawner _spawner;
@@ -197,8 +220,32 @@ namespace GetOut.Network
                 return;
             }
 
-            _networkScene = SceneRef.FromIndex(buildIndex);
-            _spawnOnSceneLoad = spawnPlayers;
+            _lobbyScene = SceneRef.FromIndex(buildIndex);
+            _spawnInLobby = spawnPlayers;
+
+            _networkScene = _lobbyScene;
+            _spawnPlayers = _spawnInLobby;
+        }
+
+        /// <summary>
+        /// 방이 끝났으니 다음 방을 위해 로비 값으로 되돌린다.
+        ///
+        /// <para>
+        /// <b>이게 없으면 두 번째 방이 게임 씬에서 열린다.</b>
+        /// <see cref="LoadNetworkScene"/> 이 게임 씬으로 바꿔놓은 값을 아무도 되돌리지 않아,
+        /// 방 생성 → 게임 씬 → 나가기 → 다시 방 생성 순서에서 로비 시점에 또 스폰된다
+        /// (Task 89 MR 리뷰 지적, 2026-08-31).
+        /// </para>
+        ///
+        /// 2026-08-27 에 잡은 "두 번째 방부터 활성 씬이 Fusion 임시 씬을 가리킨다" 와
+        /// 같은 부류다. <b>이 프로젝트에서 두 번째 세션은 반복해서 문제가 난다.</b>
+        /// </summary>
+        private void RestoreLobbyScene()
+        {
+            if (_lobbyScene.IsValid == false) { return; }
+
+            _networkScene = _lobbyScene;
+            _spawnPlayers = _spawnInLobby;
         }
 
         /// <summary>
@@ -235,7 +282,7 @@ namespace GetOut.Network
             // 본게임 씬에서는 항상 세운다. 스폰은 Host 에서만 일어나므로
             // 이 플래그도 Host 것만 의미가 있다 (PlayerSpawner 가 IsServer 로 거른다).
             _networkScene = SceneRef.FromIndex(buildIndex);
-            _spawnOnSceneLoad = true;
+            _spawnPlayers = true;
 
             runner.LoadScene(SceneRef.FromIndex(buildIndex));
 
@@ -537,7 +584,7 @@ namespace GetOut.Network
             //
             // 게임 씬은 "씬을 다 읽었다" 시점의 SpawnAll 이 맡는다.
             // 옛 주석이 예고한 이동이 그것이고, 이 줄은 로비 전용으로 남는다.
-            if (_spawnOnSceneLoad) { _spawner?.SpawnAll(runner); }
+            if (_spawnPlayers) { _spawner?.SpawnAll(runner); }
 
             // 전부 성공했다. 이제 밖에 내놓는다.
             lobby.LobbyExited += HandleLobbyExited;
@@ -568,7 +615,7 @@ namespace GetOut.Network
             NotifyPlayerJoined(_lobby, player);
 
             // 로비에 있는 동안은 세우지 않는다. 본게임 씬을 읽을 때 SpawnAll 이 전원을 세운다.
-            if (_spawnOnSceneLoad) { _spawner?.Spawn(_sessionBackend.ActiveRunner, player); }
+            if (_spawnPlayers) { _spawner?.Spawn(_sessionBackend.ActiveRunner, player); }
         }
 
         /// <summary>
@@ -615,7 +662,7 @@ namespace GetOut.Network
                 _spawner.NotifySceneChanged();
 
                 // 로비에서는 세우지 않는다. 아직 바닥이 없어 그대로 떨어진다.
-                if (_spawnOnSceneLoad) { _spawner.SpawnAll(_sessionBackend.ActiveRunner); }
+                if (_spawnPlayers) { _spawner.SpawnAll(_sessionBackend.ActiveRunner); }
             }
 
             // 알림이 먼저 나가면 UI 가 로딩을 지우는데 아직 아무도 안 서 있다.
@@ -670,6 +717,9 @@ namespace GetOut.Network
             _spawner?.Reset();
 
             if (_relay != null) { _relay.ProvideInput = null; }
+
+            // 게임 씬으로 옮겨간 값을 되돌린다. 이게 없으면 다음 방이 게임 씬에서 열린다.
+            RestoreLobbyScene();
         }
 
         // ────────────────────────────────────────────────────────────
