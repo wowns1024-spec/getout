@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace GetOut.Interaction.Network
 {
@@ -23,6 +25,39 @@ namespace GetOut.Interaction.Network
         public CarSeats CarSeats { get; private set; }
         public MoneyBagLedger MoneyBag { get; private set; }
         public EquipmentInventory Equipment { get; private set; }
+        public DoorLedger Doors { get; private set; }
+
+        // 상호작용 대상 레지스트리 — 어댑터가 Spawned에서 스스로 등록하고 릴레이가 읽는다.
+        // 매 눌림마다 씬 전체를 뒤지지 않기 위한 구조(FindObjectsByType 할당 제거).
+        private readonly List<IHostInteractable> _interactables = new List<IHostInteractable>();
+        public IReadOnlyList<IHostInteractable> Interactables => _interactables;
+
+        public void RegisterInteractable(IHostInteractable interactable)
+        {
+            if (!_interactables.Contains(interactable))
+            {
+                _interactables.Add(interactable);
+            }
+        }
+
+        public void UnregisterInteractable(IHostInteractable interactable)
+        {
+            _interactables.Remove(interactable);
+        }
+
+        // 멀티 피어 에디터 검증에서는 FindFirstObjectByType이 다른 피어 씬의 컨텍스트를
+        // 집을 수 있다 — 자기 씬 것만 찾는다. 정식 배선(부트스트랩 주입)까지의 안전판.
+        public static InteractionLedgerContext FindInScene(Scene scene)
+        {
+            foreach (InteractionLedgerContext candidate in FindObjectsByType<InteractionLedgerContext>(FindObjectsSortMode.None))
+            {
+                if (candidate.gameObject.scene == scene)
+                {
+                    return candidate;
+                }
+            }
+            return null;
+        }
 
         // 역할 공급자 — 부트스트랩이 로비 서비스를 감싼 LobbyRoleSource로 채운다.
         public IActorRoleSource RoleSource { get; set; }
@@ -34,6 +69,7 @@ namespace GetOut.Interaction.Network
             MoneyBag = new MoneyBagLedger(Restraints, new MoneyBagSettings(_repickupBlockSeconds, _maxInteractDistance));
             Equipment = new EquipmentInventory(Restraints, MoneyBag, CarSeats,
                 new EquipmentInventorySettings(_generalSlots, _repickupBlockSeconds, _maxInteractDistance, _cableTieMaxStack));
+            Doors = new DoorLedger(Restraints, CarSeats, new DoorSettings(_maxInteractDistance));
         }
 
         // [테스트전용] 공급자 미배선이면 도둑 통과값 — 기존 검증 씬(로비 없는 단독 실행)을
