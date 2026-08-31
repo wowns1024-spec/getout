@@ -58,6 +58,14 @@ namespace GetOut.UI
         private void Awake()
         {
             view = LobbyUiViewFactory.Build(transform);
+            if (view == null)
+            {
+                // 불완전한 UI를 바인더가 갱신하거나 Update가 반복 호출하지 않도록 중단한다.
+                // 구체적인 누락 리소스와 복구 방법은 리소스 검사에서 한 번 기록한다.
+                gameObject.SetActive(false);
+                return;
+            }
+
             WireActions();
             SetLanguage(true);
             ShowScreen(ScreenId.MainMenu);
@@ -363,7 +371,7 @@ namespace GetOut.UI
         {
             isKorean = korean;
             view.SetLanguage(korean);
-            view.LanguageLabel.text = korean ? "언어  한국어  ▾" : "Language  English  ▾";
+            view.LanguageLabel.text = korean ? "언어  한국어  ▼" : "Language  English  ▼";
             RefreshSessionActions();
             RefreshJoinStatus();
             RefreshLobbyRoom();

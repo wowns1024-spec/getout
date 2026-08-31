@@ -108,3 +108,34 @@ Step 8 이후 검증:
 - 5인 접속 및 카운트다운 중 입력 잠금
 
 현재 `UX/UI/dev` 단독에는 바인더가 사용하는 `NetworkServices.Lobby`, `NetworkServices.LobbyAvailable` 구현이 없다. 이 API는 `Network/dev`의 `8bd0206f`에 포함되어 있으므로, MR 병합과 CI 검증은 해당 Network 변경이 공통 기준 브랜치에 반영된 뒤 진행한다.
+
+## 8. UI 리소스 보완 (2026-08-31)
+
+이번 보완 파일을 받을 때 스크립트만 복사하지 말고 다음 에셋과 `.meta`를 함께 포함한다.
+
+* `Assets/TextMesh Pro`: 현재 uGUI 패키지에 동봉된 TMP Essential Resources. Examples & Extras는 제외.
+* `Assets/UI/Fonts`: Noto Sans KR 원본, OFL 라이선스, 출처·해시 기록.
+* `Assets/UI/Resources/UI/Fonts`: 프로젝트 원본을 참조하는 Dynamic TMP 폰트.
+* `Assets/UI/Resources/UI/Sprites`: 프로젝트 소유 RoundedPanel 9-slice.
+* `Assets/StreamingAssets/ThirdPartyNotices`: 게임 배포에 포함되는 Noto 라이선스.
+
+OS 폰트 생성과 `UI/Skin/UISprite.psd` 조회를 제거했다. TMP Settings/폰트가 없으면 구체적인 오류를 남기고 UI 루트를 비활성화해 연쇄 예외를 막는다. 패널 스프라이트만 누락된 경우 경고 후 단색 사각형으로 표시한다. 정상 배포에서는 에셋 누락을 허용하지 않으며 에디터 검증에서 실패 처리한다.
+
+Unity 메뉴:
+
+1. `GetOut > UI > Prepare Lobby Resources`: 처음 준비하거나 누락 에셋을 복구. 기존 폰트와 패널은 덮어쓰지 않는다.
+2. `GetOut > UI > Validate Lobby Resources`: 설정·폰트 원본·9-slice·라이선스 확인.
+3. `GetOut > UI > Validate Lobby Text Coverage`: UI 소스의 한·영 및 기호 글리프 확인.
+4. `GetOut > UI > Validate Lobby View Construction`: 모든 로비 텍스트 생성 확인.
+
+리소스가 커밋에 포함되면 팀원이 매번 TMP를 수동 임포트하거나 폰트를 OS에 설치할 필요가 없다. `Prepare Lobby Resources`는 패키지 버전/manifest를 변경하지 않는다. 배치 실행에서는 비동기 임포트를 기다리는 `GetOut.UI.Editor.LobbyUiResourceBuilder.PrepareBatch`를 사용하고 `-quit`를 넣지 않는다.
+
+검증 환경·범위·남은 제약은 [UI 리소스 수정 검증 기록](UI_RESOURCE_FIX_VALIDATION.md)을 따른다. Bootstrap, GAME, 기존 Prefab, Network 소스와 UI/Network 계약은 이번 보완에서 변경하지 않았다.
+
+### Task 102: 2-Font 기반 확장
+
+Task 82의 위 리소스 보완을 보존한 별도 로컬 작업본에서 Noto Sans KR 400/500/700과 Black Han Sans 400 원본 및 TMP 에셋을 준비했다. `Assets/UI/Fonts`와 `StreamingAssets/ThirdPartyNotices`에는 두 폰트의 라이선스가 모두 있어야 한다. `Prepare Lobby Resources`는 기존 GUID를 유지하고 Noto의 400/500/700 Weight Table을 실제 원본 에셋으로 연결한다.
+
+`GetOut > UI > Validate Font Foundations`로 원본·라이선스 해시, 타입 토큰 7개와 실제 굵기 연결을 검사한다. 로비가 빌드 목록에 포함되면 빌드 전에도 이 검사를 수행한다. `LobbyUiTokens.TypeStyle.LineHeight`는 디자인 명세 값이며 TMP의 추가 행간 값에 그대로 대입하면 안 된다. 화면별 타입 적용은 Task 103 범위다.
+
+검증 결과와 Git 전달 상태를 구분한다. Task 82 리소스 변경은 선행 커밋 `caf9a76d`로 분리했으며 Task 102 파일은 그 위에 전달한다. 위 Task 82 기록과 구별되는 검증 결과·의존 변경·후속 작업은 [폰트 기반 정비 검증 기록](UI_FONT_FOUNDATIONS_VALIDATION.md)을, 최신 푸시·MR 상태는 Task 102 Jira 댓글과 실제 Git 이력을 따른다.
