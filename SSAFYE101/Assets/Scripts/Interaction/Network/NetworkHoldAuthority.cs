@@ -10,7 +10,7 @@ namespace GetOut.Interaction.Network
     // (입력을 이 메서드 호출로 해석하는 어댑터는 후속 작업 — 아래 진입점 주석 참고.)
     // 규칙·시간 전이·선점 예약은 오프라인 코어(SewerEscapeRule / HoldInteractionTracker /
     // LocalHoldAuthority)를 그대로 재사용한다 — 이 클래스는 운반과 시간 공급만 담당한다.
-    public sealed class NetworkHoldAuthority : NetworkBehaviour
+    public sealed class NetworkHoldAuthority : NetworkBehaviour, IHostInteractable
     {
         // [테스트전용] 실값 미정. GAME_RULES: "정확히 2초" / 유효 거리.
         // 규칙 코드가 아니라 설정 공급 지점이므로 인스펙터 기본값으로 둔다.
@@ -56,7 +56,11 @@ namespace GetOut.Interaction.Network
             }
             if (_context == null)
             {
-                _context = FindFirstObjectByType<InteractionLedgerContext>();
+                _context = InteractionLedgerContext.FindInScene(gameObject.scene);
+            }
+            if (_context != null)
+            {
+                _context.RegisterInteractable(this);
             }
             _reservations = new LocalHoldAuthority();
             _tracker = new HoldInteractionTracker(_reservations);
@@ -159,44 +163,31 @@ namespace GetOut.Interaction.Network
             ReplicatedElapsedSeconds = 0f;
         }
 
-        // 거짓 반환 = 역할 미확정·명부 부재 — 호출자가 요청 거부(시작)나 자격 상실 취소(지속)로 처리.
-        private bool TryBuildSnapshot(PlayerRef player, out ActorSnapshot snapshot)
+        public override void Despawned(NetworkRunner runner, bool hasState)
         {
-            // 거리 실측. 아바타가 없으면(접속 종료 등) 거리 무한대 → 거리 이탈 취소로 수렴.
-            float distance = float.MaxValue;
-            bool hasLineOfSight = true;
-            if (Runner.TryGetPlayerObject(player, out NetworkObject avatar) && avatar != null)
-            {
-                Vector3 eye = avatar.transform.position + Vector3.up * _sightProbeHeight;
-                distance = Vector3.Distance(avatar.transform.position, transform.position);
-                // 시야 실측 — 눈높이에서 대상까지 환경 장애물 라인캐스트. 빈 마스크면 통과값.
-                hasLineOfSight = !Physics.Linecast(eye, transform.position, _sightBlockingLayers);
-            }
-
-            // 역할·장비는 컨텍스트가 공급한다. 컨텍스트 미배선이면 [테스트전용] 통과값 경로
-            // (역할 Thief·장비 None — 단독 검증 씬 보존. None은 장비 조건 기믹에선 전부-거부값).
-            PlayerRole role = PlayerRole.Thief;
-            EquipmentFlags equipment = EquipmentFlags.None;
             if (_context != null)
             {
-                if (!_context.TryGetRole(player.PlayerId, out role))
-                {
-                    snapshot = default;
-                    return false;
-                }
-                equipment = _context.Equipment.GetEquipmentFlags(player.PlayerId);
+                _context.UnregisterInteractable(this);
             }
+        }
 
-            // [테스트전용] 상태이상은 Player 파트 공급(IncapacitationKind 종류 구분) 대기 — 통과값.
-            snapshot = new ActorSnapshot(
-                player.PlayerId,
-                role,
-                distance,
-                hasLineOfSight,
-                IncapacitationKind.None,
-                _matchElapsedSecondsStub,
-                equipment);
-            return true;
+        // 릴레이 공통 창구 — 홀드형은 누름=시작, 뗌=취소.
+        public void HostInteractPressed(PlayerRef requester)
+        {
+            HostRequestBeginHold(requester);
+        }
+
+        public void HostInteractReleased(PlayerRef requester)
+        {
+            HostRequestCancelHold(requester);
+        }
+
+        // 거짓 반환 = 역할 미확정·명부 부재 — 호출자가 요청 거부(시작)나 자격 상실 취소(지속)로 처리.
+        // 구성 자체는 어댑터 공통 프로브 한 곳(ActorSnapshotProbe)을 지난다.
+        private bool TryBuildSnapshot(PlayerRef player, out ActorSnapshot snapshot)
+        {
+            return ActorSnapshotProbe.TryBuild(Runner, _context, player, transform.position,
+                _sightBlockingLayers, _sightProbeHeight, _matchElapsedSecondsStub, out snapshot);
         }
 
     }
