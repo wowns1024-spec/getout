@@ -47,6 +47,10 @@ namespace GetOut.Interaction.Network
         // 실물 동기화를 다른 어댑터가 부를 수 있게 하는 통로.
         public NetworkMoneyBagAuthority MoneyBagAuthority { get; set; }
 
+        // 장비 매니저의 자기 등록 — 바닥 실물의 스폰·디스폰을 한 곳이 맡는다(자동 교환의
+        // 교환품 재스폰을 바닥 실물 어댑터가 부른다).
+        public NetworkEquipmentManager EquipmentManager { get; set; }
+
         // 상호작용 대상 레지스트리 — 어댑터가 Spawned에서 스스로 등록하고 릴레이가 읽는다.
         // 매 눌림마다 씬 전체를 뒤지지 않기 위한 구조(FindObjectsByType 할당 제거).
         private readonly List<IHostInteractable> _interactables = new List<IHostInteractable>();
