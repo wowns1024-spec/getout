@@ -54,7 +54,7 @@ namespace GetOut.Player
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
                 if (Object.HasInputAuthority)
-                    NetworkServices.Instance.SetInputProvider(null);
+                    NetworkServices.Instance?.SetInputProvider(null);
         }
 
         public override void FixedUpdateNetwork()
