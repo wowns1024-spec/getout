@@ -6,19 +6,19 @@ namespace GetOut.Player
     // MonoBehaviour 그대로 — 네트워크 상태가 없고 씬 데이터만 들고 있다.
     public class PlayerSpawnPoints : MonoBehaviour
     {
-        // TODO 1: 집주인 스폰 지점 (1개)
+        // 집주인 스폰 지점 (1개)
         //         [SerializeField] private Transform ...
         [SerializeField] private Transform homeownerSpawn;
-        // TODO 2: 도둑 스폰 지점 (여러 개)
+        // 도둑 스폰 지점 (여러 개)
         //         Transform[] 배열로 선언한다
         [SerializeField] private Transform[] thiefSpawns;
-        // TODO 3: 집주인 지점을 꺼내는 메서드
+        // 집주인 지점을 꺼내는 메서드
         //         public Transform GetHomeownerSpawn()
         public Transform GetHomeownerSpawn()
         {
             return homeownerSpawn;
         }
-        // TODO 4: 도둑 지점을 순서대로 꺼내는 메서드
+        // 도둑 지점을 순서대로 꺼내는 메서드
         //         public Transform GetThiefSpawn(int index)
         //
         //         함정 — index 가 배열 길이를 넘으면 어떻게 될까?

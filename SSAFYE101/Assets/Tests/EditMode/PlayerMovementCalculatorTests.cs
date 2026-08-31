@@ -98,7 +98,7 @@ public class PlayerMovementCalculatorTests
     public void 대기시간_달리지_않으면_deltaTime만큼_누적되는가()
     {
         // 준비
-        // TODO: state — stamina 는 절반쯤 (settings.MaxStamina * 0.5f),
+        // state — stamina 는 절반쯤 (settings.MaxStamina * 0.5f),
         //               timeSinceRun = 0f
         //       intent — default 그대로 (sprintHeld = false 가 핵심)
         //       dt — 0.02f 같은 상수를 지역 변수로
@@ -108,7 +108,7 @@ public class PlayerMovementCalculatorTests
         float dt = 0.02f;
 
         // 실행
-        // TODO: Calculate 1회 호출
+        // Calculate 1회 호출
         MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, out Vector3 displacement);
 
         // 검증
@@ -120,7 +120,7 @@ public class PlayerMovementCalculatorTests
     public void 회복_경계값_대기시간이_정확히_RecoverDelay일때_회복되는가()
     {
         // 준비
-        // TODO: stamina 절반, timeSinceRun = settings.StaminaRecoverDelay
+        // stamina 절반, timeSinceRun = settings.StaminaRecoverDelay
         //       (직접 대입 — 테스트 1이 누적을 이미 증명하므로)
         var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
         MoveState state = new MoveState { verticalVelocity = 0f, isGrounded = false, stamina = settings.MaxStamina * 0.5f, timeSinceRun = settings.StaminaRecoverDelay };
@@ -128,11 +128,11 @@ public class PlayerMovementCalculatorTests
         float dt = 0.02f;
 
         // 실행
-        // TODO: Calculate 1회
+        // Calculate 1회
         MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, out Vector3 displacement);
 
         // 검증
-        // TODO: Assert.Greater(next.stamina, 시작값)
+        // Assert.Greater(next.stamina, 시작값)
         //       — 정확한 양보다 "증가했다" 가 이 테스트의 관심사
         Assert.Greater(next.stamina, state.stamina);
     }
@@ -141,7 +141,7 @@ public class PlayerMovementCalculatorTests
     public void 회복_상한_MaxStamina를_넘지_않는가()
     {
         // 준비
-        // TODO: stamina = settings.MaxStamina 보다 아주 살짝 아래
+        // stamina = settings.MaxStamina 보다 아주 살짝 아래
         //       timeSinceRun = 회복 조건 충족값
         //       힌트: 회복량(RecoverPerSecond * dt)보다 부족분이 작아야
         //             Clamp 가 실제로 작동하는 상황이 된다
@@ -151,11 +151,11 @@ public class PlayerMovementCalculatorTests
         float dt = 0.02f;
 
         // 실행
-        // TODO: Calculate 1회
+        // Calculate 1회
         MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, out Vector3 displacement);
 
         // 검증
-        // TODO: Assert.AreEqual(settings.MaxStamina, next.stamina, 0.0001f)
+        // Assert.AreEqual(settings.MaxStamina, next.stamina, 0.0001f)
         //       Assert.LessOrEqual 도 함께 걸면 이중 안전장치
         Assert.AreEqual(settings.MaxStamina, next.stamina, 0.0001f);
         Assert.LessOrEqual(next.stamina, settings.MaxStamina);
@@ -166,7 +166,7 @@ public class PlayerMovementCalculatorTests
     public void 리셋_달리는_동안_timeSinceRun이_0이_되는가()
     {
         // 준비
-        // TODO: timeSinceRun 을 큰 값(예: RecoverDelay)으로 시작
+        // timeSinceRun 을 큰 값(예: RecoverDelay)으로 시작
         //       intent.sprintHeld = true, stamina > 0 이어야 isRunning 성립
         //       (Calculate 첫 줄 조건 확인해볼 것)
         var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
@@ -175,11 +175,11 @@ public class PlayerMovementCalculatorTests
         float dt = 0.02f;
 
         // 실행
-        // TODO: Calculate 1회
+        // Calculate 1회
         MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, out Vector3 displacement);
 
         // 검증
-        // TODO: next.timeSinceRun == 0f
+        // next.timeSinceRun == 0f
         Assert.AreEqual(0f, next.timeSinceRun);
     }
 }
