@@ -112,7 +112,7 @@ public class PlayerMovementCalculatorTests
         MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, out Vector3 displacement);
 
         // 검증
-        // TODO: Assert.AreEqual(dt, next.timeSinceRun, 0.0001f)
+        // Assert.AreEqual(dt, next.timeSinceRun, 0.0001f)
         Assert.AreEqual(dt, next.timeSinceRun, 0.0001f);
     }
 
