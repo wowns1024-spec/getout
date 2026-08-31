@@ -34,9 +34,20 @@ namespace GetOut.Interaction.Network
 
         protected override void OnHoldCompleted(in ActorSnapshot snapshot)
         {
+            // 탈출 확정 경로 — 개인 결과 확정 → 소진 마킹 → 종료 판정의 원자 순서는
+            // 코어(ResolveSewerEscape) 한 호출 안에 있다. Settled가 거짓이면 이미 확정된
+            // 도둑의 완료 통보라 건너뛰고 하수구도 소모하지 않는다(다른 도둑이 쓸 수 있다).
+            NetworkMatchAuthority match = Context != null ? Context.MatchAuthority : null;
+            if (match != null && match.IsMatchReady)
+            {
+                EscapeResolution resolution = match.HostResolveSewerEscape(snapshot.ActorId);
+                if (!resolution.Settled)
+                {
+                    return;
+                }
+            }
             // "예약자의 상호작용이 취소되면 하수구를 소모하지 않고" — 소모 확정은 완료 경로뿐.
-            // 종료 판정 어댑터가 붙으면 이 지점이 EscapeResolution 경로(개인 결과 확정 →
-            // Settled일 때만 MarkUsed → 종료 판정)로 재배선된다 — 지금은 기존 동작 유지.
+            // 종료 판정 미배선(단독 검증 씬)에서는 기존 동작 그대로다.
             _sewerRule.MarkUsed();
             IsUsed = true;
         }
