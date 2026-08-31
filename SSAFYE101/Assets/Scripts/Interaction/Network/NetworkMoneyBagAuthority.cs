@@ -45,6 +45,8 @@ namespace GetOut.Interaction.Network
                 return;
             }
             _context.RegisterInteractable(this);
+            // 함정 발동 등 다른 어댑터가 강제 드롭 후 실물 동기화를 부를 수 있게 자기 등록.
+            _context.MoneyBagAuthority = this;
             SyncReplicatedState();
         }
 

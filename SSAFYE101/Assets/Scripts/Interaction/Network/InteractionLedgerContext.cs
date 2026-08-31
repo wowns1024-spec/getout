@@ -20,12 +20,32 @@ namespace GetOut.Interaction.Network
         [SerializeField] private int _cableTieMaxStack = 4;
         [SerializeField] private float _carDepartureHoldSeconds = 2f;
         [SerializeField] private int _carSeatCount = 4;
+        // [테스트전용] 함정 값 — 원문 확정(설치 2초·회수 1초·작동 준비 1초)과 미정(반경·둔화·한도).
+        [SerializeField] private int _trapMaxCarried = 2;
+        [SerializeField] private int _trapMaxActivePlacements = 3;
+        [SerializeField] private float _trapPlaceHoldSeconds = 2f;
+        [SerializeField] private float _trapRetrieveHoldSeconds = 1f;
+        [SerializeField] private float _trapMinPlayerDistance = 1f;
+        [SerializeField] private float _trapMinTrapSpacing = 1f;
+        [SerializeField] private float _legoDetectionRadius = 0.5f;
+        [SerializeField] private float _legoArmingSeconds = 1f;
+        [SerializeField] private float _legoMoveSpeedMultiplier = 0.5f;
+        [SerializeField] private float _legoEffectSeconds = 3f;
 
         public RestraintLedger Restraints { get; private set; }
         public CarSeats CarSeats { get; private set; }
         public MoneyBagLedger MoneyBag { get; private set; }
         public EquipmentInventory Equipment { get; private set; }
         public DoorLedger Doors { get; private set; }
+        public TrapInventory TrapInventory { get; private set; }
+        public TrapPlacementLedger TrapPlacements { get; private set; }
+        public TrapCatalog TrapCatalog { get; private set; }
+        public TrapActivationRule TrapActivation { get; private set; }
+        public TrapPlacementSettings TrapPlacementSettings { get; private set; }
+
+        // 돈보따리 어댑터의 자기 등록 — 함정 발동(강제 드롭)처럼 장부를 직접 지나간 변경의
+        // 실물 동기화를 다른 어댑터가 부를 수 있게 하는 통로.
+        public NetworkMoneyBagAuthority MoneyBagAuthority { get; set; }
 
         // 상호작용 대상 레지스트리 — 어댑터가 Spawned에서 스스로 등록하고 릴레이가 읽는다.
         // 매 눌림마다 씬 전체를 뒤지지 않기 위한 구조(FindObjectsByType 할당 제거).
@@ -84,6 +104,31 @@ namespace GetOut.Interaction.Network
             set => _knockoutSource = value;
         }
 
+        // 설치 지점 공급자 — 실측(조준 레이캐스트·표면 분류·좌표 잠금)은 배치 입력 해석이
+        // 착륙할 때 교체. [테스트전용] 스텁은 "지점 없음" — 설치 시작이 전부 거부되는 것이
+        // 미배선의 정직한 기본값이다.
+        private sealed class NoSites : ITrapSiteSource
+        {
+            public bool TryGetPlacementSite(int actorId, out TrapPlacementSite site)
+            {
+                site = default;
+                return false;
+            }
+
+            public bool TryLockSite(int actorId) => false;
+
+            public void ReleaseSite(int actorId) { }
+        }
+
+        private static readonly ITrapSiteSource _noSites = new NoSites();
+        private ITrapSiteSource _trapSiteSource;
+
+        public ITrapSiteSource TrapSiteSource
+        {
+            get => _trapSiteSource ?? _noSites;
+            set => _trapSiteSource = value;
+        }
+
         private void Awake()
         {
             Restraints = new RestraintLedger();
@@ -92,6 +137,28 @@ namespace GetOut.Interaction.Network
             Equipment = new EquipmentInventory(Restraints, MoneyBag, CarSeats,
                 new EquipmentInventorySettings(_generalSlots, _repickupBlockSeconds, _maxInteractDistance, _cableTieMaxStack));
             Doors = new DoorLedger(Restraints, CarSeats, new DoorSettings(_maxInteractDistance));
+
+            TrapInventory = new TrapInventory(_trapMaxCarried);
+            TrapPlacements = new TrapPlacementLedger(_trapMaxActivePlacements);
+            TrapPlacementSettings = new TrapPlacementSettings(
+                _trapPlaceHoldSeconds, _trapRetrieveHoldSeconds, _maxInteractDistance,
+                _trapMinPlayerDistance, _trapMinTrapSpacing);
+            TrapCatalog = new TrapCatalog();
+            // 레고 — 정의 데이터의 첫 인스턴스. 값 확정은 밸런싱 몫, 추후 ScriptableObject로 이동.
+            TrapCatalog.Register(new TrapDefinition(
+                TrapKind.Lego,
+                _legoDetectionRadius,
+                TrapSurfaceKind.Floor | TrapSurfaceKind.Stairs | TrapSurfaceKind.FurnitureTop,
+                _legoArmingSeconds,
+                new TrapEffect(
+                    alertsOnTrigger: true,
+                    moveSpeedMultiplier: _legoMoveSpeedMultiplier,
+                    effectSeconds: _legoEffectSeconds,
+                    incapacitationOnTrigger: IncapacitationKind.None,
+                    damage: 0f,
+                    dropsMoneyBag: true,
+                    consumedOnTrigger: true)));
+            TrapActivation = new TrapActivationRule(TrapPlacements, TrapCatalog, MoneyBag);
         }
 
         // [테스트전용] 공급자 미배선이면 도둑 통과값 — 기존 검증 씬(로비 없는 단독 실행)을
