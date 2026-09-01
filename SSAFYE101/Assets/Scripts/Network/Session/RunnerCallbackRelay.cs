@@ -82,7 +82,41 @@ namespace GetOut.Network
             PlayerLeft?.Invoke(player);
         }
 
-        public void OnDisconnectedFromServer(NetworkRunner runner, NetDisconnectReason reason) => HostLost?.Invoke();
+        /// <summary>
+        /// 서버와의 연결이 끊겼다.
+        ///
+        /// <para>
+        /// <b>사유를 봐야 한다.</b> 예전에는 무조건 <see cref="HostLost"/> 로 넘겼다.
+        /// 그러면 인터넷이 끊긴 사람에게도 "방장이 나갔습니다" 가 뜬다.
+        /// </para>
+        ///
+        /// <code>
+        /// ByRemote   상대가 끊었다 — 우리 구조에서 상대는 방을 닫은 Host 다
+        /// Timeout    연결 시간 초과 — 진짜 오류다
+        /// Requested  우리가 요청했다 — 코어가 이미 SelfLeft 로 확정했다
+        /// </code>
+        ///
+        /// <b>이 콜백은 Host 가 나갈 때 불리지 않았다</b> (2026-09-01 2피어 실측).
+        /// 그때는 <see cref="OnShutdown"/> 하나만 온다.
+        ///
+        /// <para>
+        /// <b>Host 본인에게는 <see cref="HostLost"/> 를 보내지 않는다.</b>
+        /// Host 도 Photon 서버에 붙어 있어서, 서버가 호스트를 끊으면 여기로 <c>ByRemote</c> 가
+        /// 온다. 역할을 안 보면 방장 본인에게 "방장이 나갔습니다" 가 뜬다
+        /// (MR !96 리뷰 지적).
+        /// </para>
+        /// </summary>
+        public void OnDisconnectedFromServer(NetworkRunner runner, NetDisconnectReason reason)
+        {
+            if (reason == NetDisconnectReason.ByRemote && IsClientPeer(runner))
+            {
+                HostLost?.Invoke();
+
+                return;
+            }
+
+            Disconnected?.Invoke();
+        }
 
         public void OnConnectFailed(NetworkRunner runner, NetAddress remoteAddress, NetConnectFailedReason reason)
             => Disconnected?.Invoke();
@@ -92,13 +126,66 @@ namespace GetOut.Network
         ///
         /// <see cref="ShutdownReason.Ok"/> 는 우리가 <c>LeaveSession</c> 으로 끈 경우다.
         /// 그때는 코어가 이미 SelfLeft 로 퇴장을 확정했으므로 다시 알리지 않는다.
+        ///
+        /// <para>
+        /// <b>Host 가 나가면 남은 피어는 여기로만 통보를 받는다.</b>
+        /// <see cref="OnDisconnectedFromServer"/> 는 불리지 않는다 (2026-09-01 2피어 실측).
+        /// 그래서 사유를 여기서 갈라야 한다. 안 가르면 전부 NetworkError 가 되어,
+        /// 계약상 HostLeft 를 받아야 할 남은 인원이 "연결 오류" 안내를 본다.
+        /// </para>
         /// </summary>
         public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason)
         {
             if (shutdownReason == ShutdownReason.Ok) { return; }
 
+            if (IsRoomClosedByHost(runner, shutdownReason))
+            {
+                HostLost?.Invoke();
+
+                return;
+            }
+
             Disconnected?.Invoke();
         }
+
+        /// <summary>Host 가 방을 닫아서 세션이 끝난 것인지.</summary>
+        /// <remarks>
+        /// <b>실측한 값만 넣는다.</b> 통신 오류를 <c>HostLeft</c> 로 덮으면
+        /// 진짜 오류가 영영 안 보인다. UI 가 명시적으로 금지한 방향이기도 하다.
+        ///
+        /// <para>
+        /// <c>GameClosed</c> 도 뜻은 맞지만 아직 관측하지 못했다. 문서상
+        /// "참가하려는 방이 닫혔다" 로 참가 실패 쪽 값이라 여기 넣지 않았다.
+        /// 남은 피어에서 실제로 보이면 그때 추가한다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>Host 본인에게는 성립하지 않는다.</b> "방장이 나갔다" 를 방장에게 알릴 수는 없다.
+        /// Photon 이 서버 쪽 사정으로 방을 닫으면(대시보드에서 앱 비활성화, 방 수명 만료,
+        /// 점검) Host 피어도 같은 사유를 받는데, 그때는 통신 오류가 맞다.
+        /// <b>이 갈래는 관측한 것이 아니라 뜻으로 막았다</b> — 셀프 리뷰에서 나왔다.
+        /// </para>
+        /// </remarks>
+        private static bool IsRoomClosedByHost(NetworkRunner runner, ShutdownReason reason)
+            // Host 가 러너를 끄면 Photon 플러그인이 남은 피어를 이 사유로 끊는다
+            // (2026-09-01 2피어 실측: peer1 = DisconnectedByPluginLogic).
+            => IsClientPeer(runner) && reason == ShutdownReason.DisconnectedByPluginLogic;
+
+        /// <summary>
+        /// 이 피어가 Host 가 아닌지. <b>"방장이 나갔다" 는 방장에게 성립하지 않는다.</b>
+        /// </summary>
+        /// <remarks>
+        /// 판정하는 곳이 둘(<see cref="OnShutdown"/> · <see cref="OnDisconnectedFromServer"/>)이라
+        /// 한 곳에 모은다. 한쪽에만 붙였다가 다른 쪽에 같은 결함이 남았다 (MR !96 리뷰 지적).
+        ///
+        /// <para>
+        /// <b>파괴된 러너는 <c>==</c> 오버로드로만 알 수 있다.</b> 두 콜백 다 정의상
+        /// 정리 중에 오므로 파괴된 참조가 올 수 있고, <c>?.</c> 는 그 오버로드를 안 탄다.
+        /// 알 수 없으면 클라이언트로 본다 — 그래야 남은 인원이 안내를 못 받는 일이 없다.
+        /// </para>
+        /// </remarks>
+        private static bool IsClientPeer(NetworkRunner runner)
+            => runner == null || runner.IsServer == false;
 
         /// <summary>
         /// Fusion 이 "이번 틱 입력을 내놔라" 하고 부른다.
