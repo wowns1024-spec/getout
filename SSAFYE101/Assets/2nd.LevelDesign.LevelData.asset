@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 670ad16e6abf4aa4b9b9c6bb5ea81170, type: 3}
+  m_Name: 2nd.LevelDesign.LevelData
+  m_EditorClassIdentifier: LevelDesigner.Editor::GistLevelDesigner.LevelData_SO
+  levelData:
+    prefabGUID: 2c2697e7ace6e1b469288e98542a0f20
+    mainSet: {fileID: 11400000, guid: 5c68f49ae842d3c44841737380909fb8, type: 2}
+    objectsSet: {fileID: 11400000, guid: 338340c5f485df24cb45c8831b969b62, type: 2}
+    optionsSettings:
+      moveSnap: 1
+      rotationSnap: 22.5
+      wallsManipulatorsHeight: 1
+      hoverResponsiveHandles: 1
+    visibilitySettings:
+      movement: 1
+      rotation: 1
+      walls: 1
+      wallsMovement: 1
+      wallsRotation: 1
+      wings: 1
+      wingsGrowth: 1
+      wingsLines: 1
+      objects: 1
+      floors: 1
+      hidden: 0
+    wallsData: []
+    simpleObjectsData: []
+    floorsData:
+    - simpleObjectData:
+        fileID: 8306759098764596652
+      prefabGUID: b16132cdfbdb448a91778da65d11fc46
+      size: 4
+      tilesFileIDsWidth: 9
+      startingRow: 2
+      startingCol: 4
+      tilesFileIDs: 98ffec5a926b8106722536d286e6b540fe291cc8e2f8935a6cdf5bee128687221be5e7a8129f3f2ef14c892cbcb0bb33607893c3c260697b9b251c6141ef3628c2109c23b5d7365498893006f9e02a7660507de84a70c11da970d8e101a9844cd1ab265f47ee78722caa2b3e2a2cf633003f51cbc790e10e0a708a00832c314cfe3d53eacb5e1a07296a4d56bca0b62a38d8b0896728dc0e8c791ea87728d270cbc169ff8f6f8976805de4c1cfef36759aa88fe4e4993419ec575601a2e44c6a03b5950f24f46539cae3fc1b18c80407a675e605fa11db08b835ca8e05107b6f8f9a32bce6a6250abb6b445427b69c62dd49aaf400227c6d0b78ca72b5d876212bed643ed602bb27c9023c229dc8b52c21beadee55f81b58a91be184f693ab69e9da93c4a94a4f643b589cac516db75830748df21462f96ce1cf9c7faf69d533387c372a8f634a064f0651b9148f431a173f42d74ebda7692232faca7bd00a544a814872414a961b
