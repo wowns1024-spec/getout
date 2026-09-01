@@ -92,6 +92,32 @@ namespace GetOut.Network
         /// <summary>플레이어 스폰 담당. 프리팹이 비어 있으면 null 이다.</summary>
         private PlayerSpawner _spawner;
 
+        /// <summary>
+        /// 게임 씬으로 가기 직전에 찍어둔 확정 역할. <see cref="_preGameScene"/> 과 같은 자리에서 찍는다.
+        ///
+        /// <para>
+        /// <b>역할은 로비 백엔드에만 있고, 그 오브젝트는 로비 씬과 함께 사라진다.</b>
+        /// <c>FinalRole</c> 은 <c>LobbyPlayerNetState</c> 에 <c>[Networked]</c> 로 들어 있는데,
+        /// 이것을 든 <see cref="FusionLobbyBackend"/> 가 로비 씬 소속이다. 게임 씬이 열리면
+        /// 함께 없어져, 정작 스폰할 때는 누가 집주인인지 알 수 없다 (2026-08-31 확인).
+        /// </para>
+        ///
+        /// <para>
+        /// 그래서 <b>아직 로비가 살아 있는 동안</b> 여기에 옮겨 담는다.
+        /// <see cref="NetworkServices"/> 는 <c>DontDestroyOnLoad</c> 라 씬을 넘어 산다.
+        /// </para>
+        ///
+        /// <para>
+        /// Task 126 에서 로비 백엔드를 씬 너머로 살리는 안을 택하면 이 스냅샷은 없어도 된다.
+        /// 그래도 이쪽을 먼저 두는 이유는 <b>게임 씬이 로비 백엔드에 의존하지 않는 편이 낫고</b>,
+        /// 126 의 큰 결정에 스폰을 묶고 싶지 않기 때문이다.
+        /// </para>
+        /// </summary>
+        private readonly Dictionary<PlayerId, FinalRole> _roleSnapshot = new Dictionary<PlayerId, FinalRole>(ExpectedPlayerCount);
+
+        /// <summary>집주인 1 + 도둑 4. 스냅샷 사전의 초기 크기로만 쓴다.</summary>
+        private const int ExpectedPlayerCount = 5;
+
         /// <summary>스폰된 백엔드를 찾을 때 재사용하는 버퍼. 매 프레임 새 리스트를 만들지 않기 위한 것이다.</summary>
         private readonly List<FusionLobbyBackend> _foundBackends = new List<FusionLobbyBackend>(1);
 
@@ -326,6 +352,10 @@ namespace GetOut.Network
             _preGameScene = _networkScene;
             _spawnBeforeGame = _spawnPlayers;
 
+            // 씬 상태와 같은 자리에서 역할도 찍는다. 지금은 로비가 아직 살아 있다 —
+            // 게임 씬이 열리면 로비 백엔드가 사라져 물어볼 곳이 없어진다.
+            CaptureRoles();
+
             // 본게임 씬에서는 항상 세운다. 스폰은 Host 에서만 일어나므로
             // 이 플래그도 Host 것만 의미가 있다 (PlayerSpawner 가 IsServer 로 거른다).
             _networkScene = SceneRef.FromIndex(buildIndex);
@@ -334,6 +364,48 @@ namespace GetOut.Network
             runner.LoadScene(SceneRef.FromIndex(buildIndex));
 
             return true;
+        }
+
+        /// <summary>
+        /// 로비 참가자의 확정 역할을 <see cref="_roleSnapshot"/> 에 옮겨 담는다.
+        /// 반드시 로비가 살아 있을 때 불러야 한다.
+        /// </summary>
+        /// <remarks>
+        /// <b><c>Unassigned</c> 는 담지 않는다.</b> 카운트다운 전에는 전원이 그 값이라,
+        /// 담아두면 "역할이 있는데 Unassigned" 와 "아예 못 찍었다" 가 구분되지 않는다.
+        /// 없는 사람은 조회에서 <c>Unassigned</c> 로 나오므로 결과는 같고, 뜻만 분명해진다.
+        /// </remarks>
+        private void CaptureRoles()
+        {
+            _roleSnapshot.Clear();
+
+            var players = _lobby?.Players;
+
+            if (players == null) { return; }
+
+            for (var i = 0; i < players.Count; i++)
+            {
+                var info = players[i];
+
+                if (info.FinalRole == FinalRole.Unassigned) { continue; }
+
+                _roleSnapshot[info.Id] = info.FinalRole;
+            }
+        }
+
+        /// <summary>
+        /// 찍어둔 확정 역할을 돌려준다. 모르면 <see cref="FinalRole.Unassigned"/>.
+        /// <see cref="PlayerSpawner"/> 가 자리를 고를 때 쓴다.
+        /// </summary>
+        /// <remarks>
+        /// <b>모른다고 스폰을 막지 않는다.</b> 역할 없이도 사람은 서야 한다.
+        /// 스포너가 <c>Unassigned</c> 를 "아무 자리나" 로 다룬다.
+        /// </remarks>
+        private FinalRole ResolveRole(PlayerRef player)
+        {
+            var id = FusionLobbyBackend.ToPlayerId(player);
+
+            return _roleSnapshot.TryGetValue(id, out var role) ? role : FinalRole.Unassigned;
         }
 
         private void Awake()
@@ -386,7 +458,10 @@ namespace GetOut.Network
             // 여기서 막지 않으면 사람이 들어올 때마다 같은 오류가 반복해서 나온다.
             if (playerPrefab != null)
             {
-                _spawner = new PlayerSpawner(playerPrefab);
+                // 역할은 함수로 넘긴다. 스냅샷을 통째로 주면 스포너가 사전 수명까지
+                // 신경 써야 하고, 여기서 값을 갱신해도 스포너가 옛 사본을 들게 된다.
+                // FusionSessionBackend 가 씬을 Func 로 받는 것과 같은 이유다.
+                _spawner = new PlayerSpawner(playerPrefab, ResolveRole);
             }
             else
             {
@@ -764,6 +839,10 @@ namespace GetOut.Network
             _spawner?.Reset();
 
             if (_relay != null) { _relay.ProvideInput = null; }
+
+            // 찍어둔 역할도 버린다. 남겨두면 지난 판의 집주인이
+            // 다음 방에서도 집주인 자리에 선다. 역할은 방마다 새로 정한다.
+            _roleSnapshot.Clear();
 
             // 게임 씬으로 옮겨간 값을 되돌린다. 이게 없으면 다음 방이 게임 씬에서 열린다.
             RestorePreGameScene();

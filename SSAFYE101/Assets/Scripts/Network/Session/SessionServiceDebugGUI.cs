@@ -90,6 +90,40 @@ namespace GetOut.Network
             return sessionInfo == null ? "-" : sessionInfo.Name;
         }
 
+        /// <summary>
+        /// 지금 붙어 있는 Photon 지역을 돌려준다. 못 알아내면 <c>-</c>.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// <b>지역이 고정돼 있지 않으면 프로세스마다 다른 곳에 붙는다.</b>
+        /// <c>IsBestRegion</c> 이 <c>UseNameServer &amp;&amp; string.IsNullOrEmpty(FixedRegion)</c>
+        /// 이라, 비워두면 각자 핑을 재서 고른다. Host 와 참가자가 갈리면
+        /// Host 는 멀쩡한데 참가만 <c>32758 'Game does not exist'</c> 로 실패한다.
+        /// 2피어에서 두 번 봤다 (2026-08-28, 08-29).
+        /// </para>
+        ///
+        /// <para>
+        /// 그래서 <b>"붙었다" 가 아니라 "어디에 붙었다" 를 봐야 한다.</b>
+        /// 붙는 것은 고정 전에도 대부분 됐다. 갈리는 순간에만 실패한다.
+        /// 이 값이 전원 같아야 한다 (Task 127).
+        /// </para>
+        /// </remarks>
+        private static string CurrentRegion()
+        {
+            var runner = FindAnyObjectByType<NetworkRunner>();
+
+            if (runner == null) { return "-"; }
+            if (runner.IsRunning == false) { return "-"; }
+
+            var sessionInfo = runner.SessionInfo;
+
+            if (sessionInfo == null) { return "-"; }
+
+            var region = sessionInfo.Region;
+
+            return string.IsNullOrEmpty(region) ? "-" : region;
+        }
+
         private void Record(string message)
         {
             _lastEvent = message;
@@ -113,6 +147,7 @@ namespace GetOut.Network
             GUILayout.Label($"참가 상태  {_session.JoinRoomState}");
             GUILayout.Label($"생성 가능  {_session.CanCreateRoom}    참가 가능  {_session.CanRequestJoin}");
             GUILayout.Label($"현재 방 코드  {CurrentSessionName()}");
+            GUILayout.Label($"접속 지역  {CurrentRegion()}");
             GUILayout.Label($"최근 이벤트  {_lastEvent}");
 
             GUILayout.Space(8f);
