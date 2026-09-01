@@ -1,0 +1,171 @@
+using System.Collections.Generic;
+using Fusion;
+using UnityEngine;
+
+namespace GetOut.Interaction.Network
+{
+    // 종료 판정 어댑터 — 씬에 하나. 판정은 전부 코어(MatchResolution)가 하고, 여기는
+    // 각 사건의 입구와 종료 상태 복제만 맡는다.
+    //
+    // 탈출 확정은 언제나 ① 개인 결과 확정 → ② 탈출로 소진 마킹 → ③ 종료 판정이
+    // 한 호출 안에서 원자적으로 끝난다 — 그 순서는 코어의 Resolve* 안에 있고, 어댑터는
+    // 순서를 다시 만들지 않는다(만들면 순서 계약이 두 곳이 된다).
+    public sealed class NetworkMatchAuthority : NetworkBehaviour
+    {
+        [SerializeField] private InteractionLedgerContext _context;
+
+        // 복제 상태 — 클라이언트 표시용(종료 연출·정산 진입).
+        [Networked] public byte EndReasonState { get; private set; }
+        [Networked] public NetworkBool HomeownerWins { get; private set; }
+
+        public MatchEndReason EndReason => (MatchEndReason)EndReasonState;
+
+        // 판이 시작돼 판정 장부가 서 있는가 — 미배선(단독 검증 씬)이면 각 어댑터는
+        // 기존 동작을 유지한다.
+        public bool IsMatchReady => _context != null && _context.Match != null;
+
+        public override void Spawned()
+        {
+            if (!HasStateAuthority)
+            {
+                return;
+            }
+            if (_context == null)
+            {
+                _context = InteractionLedgerContext.FindInScene(gameObject.scene);
+            }
+            if (_context == null)
+            {
+                Debug.LogWarning("[NetworkMatchAuthority] 장부 컨텍스트가 씬에 없다 — 종료 판정이 배선되지 않는다");
+                return;
+            }
+            _context.MatchAuthority = this;
+        }
+
+        // 경기 시작 입구 — 국면 전환(본게임 개시) 배선이 도둑 명부와 함께 부른다.
+        // "미확정이 곧 맵에 남은 도둑의 정의"라 명부는 확정 역할 기준이다.
+        public void HostInitializeMatch(IReadOnlyList<int> thiefActorIds)
+        {
+            if (!HasStateAuthority || _context == null)
+            {
+                return;
+            }
+            _context.InitializeMatch(thiefActorIds);
+            SyncEndState();
+        }
+
+        // 하수구 탈출 확정 — Settled가 거짓이면 이미 확정된 도둑의 완료 통보였다는 뜻이고,
+        // 호출한 어댑터는 하수구를 소모하지 않는다.
+        public EscapeResolution HostResolveSewerEscape(int escapedActorId)
+        {
+            if (!HasStateAuthority || !IsMatchReady)
+            {
+                return default;
+            }
+            EscapeResolution resolution = _context.Match.ResolveSewerEscape(escapedActorId);
+            AfterResolution();
+            return resolution;
+        }
+
+        // 자동차 출발 확정 — 탑승자 반출(TryExtractCarriedByAny 수렴)·개인 결과·종료 판정이
+        // 코어 한 호출 안이다. "출발은 되돌릴 수 없다".
+        public EscapeResolution HostResolveCarDeparture(IReadOnlyList<int> departedOccupants)
+        {
+            if (!HasStateAuthority || !IsMatchReady)
+            {
+                return default;
+            }
+            EscapeResolution resolution = _context.Match.ResolveCarDeparture(departedOccupants);
+            AfterResolution();
+            return resolution;
+        }
+
+        // 속박 적용·해제 직후 합류 — "남은 도둑 전원이 속박되면 즉시 종료".
+        public void HostEvaluateEnd()
+        {
+            if (!HasStateAuthority || !IsMatchReady)
+            {
+                return;
+            }
+            _context.Match.EvaluateEnd();
+            SyncEndState();
+        }
+
+        // 6분 정각 — 호출 주체는 경기 타이머의 주인(J1 [Networked] 타이머).
+        // 같은 틱이면 탈출 확정이 먼저라는 순서는 호출자가 지킨다(정각 완료는 성공).
+        public MatchEndReason HostResolvePoliceArrival()
+        {
+            if (!HasStateAuthority || !IsMatchReady)
+            {
+                return MatchEndReason.None;
+            }
+            MatchEndReason reason = _context.Match.ResolvePoliceArrival();
+            AfterResolution();
+            return reason;
+        }
+
+        // 연결 해제 정리 — 합의 순서(08-28): 홀드 취소 → 좌석 해제 → 판정. 홀드 예약은
+        // 스냅샷 실패(아바타 부재→거리 무한대)로, 금고 권한은 코어 자가 회수로 스스로
+        // 풀리므로 여기서 직접 걷을 것은 좌석·함정 지점 잠금·장비 드롭이다.
+        public MatchEndReason HostHandlePlayerLeft(PlayerRef player, Vector3 lastPosition)
+        {
+            return HandlePlayerLeft(player, hasLastPosition: true, lastPosition);
+        }
+
+        // 위치 없는 이탈 — 이탈자 오브젝트가 이미 사라져 마지막 위치를 읽지 못한 경우의
+        // 입구. 장비는 드롭 대신 소멸한다(원점에 실물을 쏟지 않는다). 그 외 정리는 동일.
+        public MatchEndReason HostHandlePlayerLeft(PlayerRef player)
+        {
+            return HandlePlayerLeft(player, hasLastPosition: false, default);
+        }
+
+        private MatchEndReason HandlePlayerLeft(PlayerRef player, bool hasLastPosition, Vector3 lastPosition)
+        {
+            if (!HasStateAuthority || _context == null)
+            {
+                return MatchEndReason.None;
+            }
+            int actorId = ActorIds.From(player);
+            _context.CarSeats.Disembark(actorId);
+            _context.TrapSiteSource.ReleaseSite(actorId);
+            if (_context.EquipmentManager != null)
+            {
+                if (hasLastPosition)
+                {
+                    _context.EquipmentManager.HostRemoveActor(player, lastPosition);
+                }
+                else
+                {
+                    _context.EquipmentManager.HostRemoveActor(player);
+                }
+            }
+            if (!IsMatchReady)
+            {
+                return MatchEndReason.None;
+            }
+            MatchEndReason reason = _context.Match.ResolveDisconnect(actorId);
+            AfterResolution();
+            return reason;
+        }
+
+        private void AfterResolution()
+        {
+            SyncEndState();
+            // 반출·강제 드롭 등 장부를 직접 지나간 돈보따리 변경을 실물 복제에 반영.
+            if (_context.MoneyBagAuthority != null)
+            {
+                _context.MoneyBagAuthority.HostSyncReplicatedState();
+            }
+        }
+
+        private void SyncEndState()
+        {
+            if (_context.Match == null)
+            {
+                return;
+            }
+            EndReasonState = (byte)_context.Match.EndReason;
+            HomeownerWins = _context.Match.IsEnded && _context.Match.HomeownerWins;
+        }
+    }
+}

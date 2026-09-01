@@ -177,10 +177,30 @@ namespace GetOut.Interaction.Tests
                 () => new TrapEffect(true, 0.7f, -1f, IncapacitationKind.None, 0f, true, true));
             Assert.Throws<System.ArgumentOutOfRangeException>(
                 () => new TrapEffect(true, 0.7f, 3f, IncapacitationKind.None, -1f, true, true));
+            Assert.Throws<System.ArgumentOutOfRangeException>(
+                () => new TrapEffect(true, 0.7f, 3f, IncapacitationKind.None, 0f, true, true, knockbackDistanceMeters: -1f));
+            Assert.Throws<System.ArgumentOutOfRangeException>(
+                () => new TrapEffect(true, 0.7f, 3f, IncapacitationKind.None, 0f, true, true, visionBlockSeconds: -1f));
 
             // 둔화가 없는 함정(배수 1)은 정상 — 정보만 만드는 함정이 있을 수 있다
             Assert.DoesNotThrow(
                 () => new TrapEffect(true, 1f, 0f, IncapacitationKind.None, 0f, false, true));
+        }
+
+        // 넉백·시야 차단 축 — 중립값 0이 기본이라 기존 정의는 무변경으로 성립하고,
+        // 값을 준 정의만 그 값을 나른다.
+        [Test]
+        public void Effect_CarriesKnockbackAndVisionBlock()
+        {
+            TrapEffect lego = TrapPlacementRuleTests.LegoDefinition().Effect;
+            Assert.AreEqual(0f, lego.KnockbackDistanceMeters);
+            Assert.AreEqual(0f, lego.VisionBlockSeconds);
+
+            TrapEffect banana = new TrapEffect(
+                true, 1f, 0f, IncapacitationKind.None, 0f, true, true,
+                knockbackDistanceMeters: 2f, visionBlockSeconds: 1.5f);
+            Assert.AreEqual(2f, banana.KnockbackDistanceMeters);
+            Assert.AreEqual(1.5f, banana.VisionBlockSeconds);
         }
 
         [Test]
