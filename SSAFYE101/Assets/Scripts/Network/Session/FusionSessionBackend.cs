@@ -158,7 +158,30 @@ namespace GetOut.Network
                 case ShutdownReason.MaxCcuReached:
                     return SessionStartOutcome.ServiceCapacityReached;
 
-                // 연결 거부·타임아웃·인증 실패·리전 오류 등은 사용자가 구분해도 할 수 있는 일이 없다.
+                // "the Region is not valid"
+                //
+                // 플레이어에게는 일어나지 않는다. 로컬 PhotonAppSettings 의 FixedRegion 을
+                // 잘못 적은 개발자에게만 온다. 그래서 SessionStartOutcome 에 새 값을 만들지
+                // 않는다 — 그 enum 은 UI-Network 데이터 계약이라, 값을 늘리면 UI 가 화면에
+                // 띄울 수 없는 분기를 하나 더 갖게 된다. 밖으로는 NetworkError 그대로 나간다.
+                //
+                // 다만 개발자에게는 무엇이 잘못됐는지 정확히 말해준다. 기본 경고문
+                // ("매핑되지 않은 종료 사유") 은 이 경우 틀린 안내다 — 매핑이 빠진 게 아니라
+                // 설정이 틀린 것이다 (Task 127).
+                //
+                // 2026-08-29 에 FixedRegion 에 없는 토큰(zz)을 넣어 실제로 관측했다.
+                // 대시보드 「리전 허가 리스트」가 kr 로 좁혀진 뒤로는, 허가 목록에 없는
+                // 지역을 적어도 같은 사유로 막힌다.
+                case ShutdownReason.InvalidRegion:
+                    Debug.LogError(
+                        "Photon 지역 설정이 잘못됐습니다. " +
+                        "PhotonAppSettings 의 FixedRegion 을 확인하세요 — 저장소 값은 kr 입니다. " +
+                        "비우면 대시보드 「리전 허가 리스트」를 따르고, " +
+                        "허가 리스트에 없는 지역을 적으면 이 오류가 납니다. " +
+                        "정본은 대시보드입니다.");
+                    return SessionStartOutcome.NetworkError;
+
+                // 연결 거부·타임아웃·인증 실패 등은 사용자가 구분해도 할 수 있는 일이 없다.
                 default:
                     // MaxCcuReached 매핑은 문서를 근거로 넣었을 뿐 실제로 관측한 적이 없다.
                     // 다른 사유로 온다면 새 값이 영영 발생하지 않으므로, 무엇으로 왔는지 남긴다.
