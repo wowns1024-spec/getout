@@ -41,6 +41,10 @@ namespace GetOut.UI
             public Player[] players;
             public int uiControllers;
             public bool localPreview;
+            public bool uiMainMenu;
+            public bool uiCreateEnabled;
+            public bool uiJoinEnabled;
+            public string uiExitToastReason;
             public bool uiRoomMatches;
             public bool uiCountMatches;
             public int uiMarkers;
@@ -105,6 +109,7 @@ namespace GetOut.UI
                 if (service.Lobby != null && _observedLobby != service.Lobby)
                 {
                     _observedLobby = service.Lobby;
+                    _exitReason = "";
                     _observedLobby.LobbyExited += reason => _exitReason = reason.ToString();
                 }
                 if (_host && service.Lobby != null && !File.Exists(Path.Combine(_directory, "session.secret")))
@@ -169,7 +174,15 @@ namespace GetOut.UI
             if (command.action == "quit") { _sequence = command.sequence; ExitSession(); return; }
             var lobby = service.Lobby;
             var ui = FindUi();
-            if (lobby == null || ui == null) return;
+            if (ui == null) return;
+            if (command.action == "create")
+            {
+                if (lobby != null) return;
+                Click(ui, "Button_CreateRoom");
+                _sequence = command.sequence;
+                return;
+            }
+            if (lobby == null) return;
             var self = lobby.Players.Single(player => player.IsSelf);
             if (command.action == "roles")
             {
@@ -194,10 +207,17 @@ namespace GetOut.UI
             var lobby = service.Lobby;
             var controllers = FindObjectsByType<LobbyUiController>(FindObjectsSortMode.None);
             var ui = controllers.Length == 1 ? controllers[0] : null;
+            var createButton = ui == null ? null : FindButton(ui, "Button_CreateRoom");
+            var joinButton = ui == null ? null : FindButton(ui, "Button_JoinRoom");
             var state = new State
             {
                 peer = _peer, pid = System.Diagnostics.Process.GetCurrentProcess().Id, sequence = _sequence,
                 inLobby = lobby != null, uiControllers = controllers.Length, localPreview = ui != null && ui.LocalPreviewEnabled,
+                uiMainMenu = createButton != null && createButton.gameObject.activeInHierarchy &&
+                    joinButton != null && joinButton.gameObject.activeInHierarchy,
+                uiCreateEnabled = createButton != null && createButton.IsInteractable(),
+                uiJoinEnabled = joinButton != null && joinButton.IsInteractable(),
+                uiExitToastReason = DetectExitToast(ui),
                 createState = service.Session.CreateRoomState.ToString(), joinState = service.Session.JoinRoomState.ToString(),
                 sessionReady = service.Session.CanCreateRoom && service.Session.CanRequestJoin,
                 error = _error, exitReason = _exitReason
@@ -229,6 +249,26 @@ namespace GetOut.UI
                 }
             }
             File.WriteAllText(Path.Combine(_directory, $"peer-{_peer}.state.json"), JsonUtility.ToJson(state, true));
+        }
+
+        private static string DetectExitToast(LobbyUiController ui)
+        {
+            if (ui == null) return "";
+
+            var label = ui.GetComponentsInChildren<TMP_Text>(true)
+                .SingleOrDefault(text => text.name == "ToastLabel");
+
+            if (label == null || label.transform.parent == null ||
+                label.transform.parent.gameObject.activeInHierarchy == false) return "";
+
+            return label.text switch
+            {
+                "파티 로비에서 나왔습니다." or "You left the party lobby." => "SelfLeft",
+                "방장이 나가서 파티가 종료되었습니다." or "The party ended because the host left." => "HostLeft",
+                "네트워크 연결이 끊겨 파티 로비를 나왔습니다." or
+                    "You left the party lobby because the connection was lost." => "NetworkError",
+                _ => ""
+            };
         }
 
         private static string Hash(string value)

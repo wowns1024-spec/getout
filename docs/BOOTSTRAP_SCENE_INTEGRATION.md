@@ -8,6 +8,8 @@
 - 2026-08-31 후속: 초기 키보드 포커스 수정 및 오프라인 smoke 통과. 실제 Host 방 생성/UI 데이터 반영도 성공했다. **방 종료 후 메뉴 씬이 사라지는 문제로 온라인 Host 전체 smoke는 실패 상태**이며 병합/온라인 통합 QA 완료를 의미하지 않는다.
 - 추가 승인 후 독립 Windows 프로세스 2인/5인 접속을 실행했다. **5인 접속·로비 상태 동기화는 통과했지만, Host 이탈 사유 불일치 때문에 5인 전체 검증은 실패**다. 아래 다중 피어 결과를 참고한다.
 - 담당자에게 전달할 재현 절차·보완 요청·완료 기준은 [NETWORK_BOOTSTRAP_FIX_HANDOFF.md](NETWORK_BOOTSTRAP_FIX_HANDOFF.md)에 정리했다. 이번 묶음은 미해결 문제를 포함한 공유용이며, 안정화 브랜치 병합본이 아니다.
+- 2026-09-01 Network는 메뉴 씬 복구를 Task 142/MR !95, HostLeft 판정을 Task 143/MR !96에서 보완했다. 두 MR은 아직 병합·UI 재검증 전이다.
+- UI는 사라지는 Binder가 받은 `LobbyExitReason`을 `NetworkServices` 인스턴스별 일회성 상태로 보존하고, 새 Binder가 한 번만 소비하도록 보완했다. 정적 전역 사유를 공유하지 않아 Multiple Peer의 피어별 상태를 섞지 않는다.
 
 ## 연결 구성
 
@@ -56,6 +58,8 @@ Unity 실행 파일에 아래 인자를 지정한다. 로그 경로는 실행 �
 
 실제 Photon Host 검사(명시적으로 요청했을 때만 실행): 위 Play Mode 명령의 메서드를 `GetOut.UI.Editor.BootstrapLobbySmokeCheck.RunHostBatch`로 바꾼다. 초기/포커스 검사 후 UI 버튼을 통해 임시 방을 만들고, 실제 데이터 반영과 정상 나가기·화면 복구를 검사한다. 게임 씬에는 들어가지 않는다. 검사 종료 전 생성한 로비에 이탈을 요청한다. 기본 검사는 90초, Host 검사는 150초 제한이며 Host 종료 화면 검사는 씬 정리를 위해 5초 기다린다.
 
+독립 프로세스 검사 스크립트는 이탈 후 UI Controller 1개, Main Menu 활성, Local Preview 비활성, 생성·참가 버튼 활성, `LobbyExitReason`과 토스트 일치까지 성공 조건으로 강제한다. 이어서 기존 Client 한 명이 새 방을 만들고 다시 나오는 재진입 경로를 검사한다. 2인 Host 이탈 사유를 검사할 때는 빈 검사 집합을 피하도록 반드시 `-HostLeavesFirst`를 지정한다.
+
 ## 확인한 결과
 
 - Unity 씬 생성: 종료 코드 0, 정적 연결 검증 PASS, C# 컴파일 오류 없음.
@@ -69,13 +73,13 @@ Unity 실행 파일에 아래 인자를 지정한다. 로그 경로는 실행 �
 - 초기 검사 도구에서 발생한 빈 씬 복원 예외는 도구를 수정했다. 시작 직후 Play Mode에 바로 진입할 때 발생한 Unity SearchDatabase 내부 예외는 초기화 대기를 추가한 두 차례 실행에서 재발하지 않았다.
 - 로컬 로그: `C:/CodexTemp/bootstrap-133-validation/`의 `create.log`, `repeat-create.log`, `focus-r2.log`, `focus-final.log`, `host-r1.log`, `host-r2.log`. 이전 `smoke-r5.log`는 수정 전 실패 기록이다.
 
-## 포커스 수정과 남은 씬 복구 문제
+## 포커스 수정과 씬 복구 후속
 
 기존 `LobbyUiController.Awake`가 방 만들기 버튼을 선택한 다음, 바인더 Start의 `SetLocalPreviewEnabled(false)`가 생성/참가 버튼을 일시 비활성화하면서 uGUI가 선택을 해제했다. 이번 수정은 해당 UI 갱신이 제거한 선택만 기억해, 같은 메인 메뉴에서 해당 버튼이 다시 활성화되고 현재 선택이 비어 있을 때 복원한다. 화면 전환/모달 진입/다른 선택 시에는 기억을 비운다. 바인더의 안전한 초기 비활성화는 그대로 유지했다.
 
-방 종료 후 화면 소실은 별도 문제다. 현재 Fusion은 Multiple Peer 설정이며, `FusionLobbyBackend.LeaveSession`의 `Runner.Shutdown()`은 `NetworkSceneManagerDefault.Shutdown()`을 통해 소유 씬을 언로드한다. `BootstrapSceneLoader.HandleLobbyExited`는 구독 해제만 하고 Lobby 씬을 다시 열지 않는다. UI에서 잠깐 MainMenuPanel을 켜도 그 UI를 가진 씬 자체가 제거된다. 실제 관측에서도 비활성 UI까지 포함한 Controller 수가 0이었다.
+방 종료 후 화면 소실은 별도 문제로 확인됐다. Fusion Multiple Peer는 세션 시작 시 Lobby 내용을 러너 소유 씬으로 옮기고, `Runner.Shutdown()` 때 해당 씬을 제거한다. 기존 `BootstrapSceneLoader`는 Lobby 씬을 다시 열지 않아 비활성 UI까지 포함한 Controller 수가 0이 됐다.
 
-이 문제를 UI에서 임의로 씬을 열거나 기존 Network 코드를 수정해 우회하지 않았다. Network 담당자와 **세션 종료/씬 정리 완료 후 로컬 Lobby 재로드의 소유권과 완료 시점**을 합의해야 한다. 이후 SelfLeft뿐 아니라 HostLeft/NetworkError에서도 중복 로드 없이 복구되는지, 방을 다시 만들 수 있는지 검증해야 한다. 같은 방을 유지한 파티 로비 복귀나 게임 중 동기화 씬 전환과는 구분한다.
+Network Task 142/MR !95는 씬 정리가 끝났는지를 `Scene.isLoaded`로 판정한 뒤 로컬 Lobby를 다시 열도록 수정했다. UI는 기존 화면이 실제로 파괴될 때만 퇴장 사유를 보존하고, 재생성된 Binder가 이를 한 번 소비해 토스트를 다시 표시한다. 새 방이 이미 붙어 있으면 지난 사유를 폐기한다. MR !95·!96 병합 뒤 SelfLeft/HostLeft/NetworkError, UI·EventSystem 중복, 방 재생성, 이전 사유 재표시를 새 빌드로 다시 검증해야 한다.
 
 ## 다중 피어 검증 결과 (2026-08-31)
 

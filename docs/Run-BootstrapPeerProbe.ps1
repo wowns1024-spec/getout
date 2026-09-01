@@ -75,6 +75,11 @@ function Test-ConsistentLobby($States, [int]$Expected) {
     return @($selfIds | Select-Object -Unique).Count -eq $States.Count
 }
 
+function Test-RestoredMenu($State) {
+    return -not $State.inLobby -and $State.sessionReady -and $State.uiControllers -eq 1 -and
+        -not $State.localPreview -and $State.uiMainMenu -and $State.uiCreateEnabled -and $State.uiJoinEnabled
+}
+
 try {
     foreach ($index in $peerIndexes) {
         $arguments = @('-batchmode', '-nographics', '-logFile', ('"{0}"' -f (Join-Path $probeRunPath "peer-$index.log")),
@@ -119,21 +124,46 @@ try {
             param($s)
             $remaining = @($s | Where-Object { $_.peer -ne ($Peers - 1) })
             (Test-ConsistentLobby $remaining ($Peers - 1)) -and -not $s[$Peers - 1].inLobby -and
-            $s[$Peers - 1].exitReason -eq 'SelfLeft' -and @($remaining | Where-Object canStart).Count -eq 0
+            (Test-RestoredMenu $s[$Peers - 1]) -and $s[$Peers - 1].exitReason -eq 'SelfLeft' -and
+            $s[$Peers - 1].uiExitToastReason -eq 'SelfLeft' -and @($remaining | Where-Object canStart).Count -eq 0
         }
     }
     Send-Command @(0) 'leave'
     $states = Wait-Phase '07-host-disconnected' {
         param($s)
-        @($s | Where-Object { $_.inLobby -or -not $_.sessionReady }).Count -eq 0
+        @($s | Where-Object { -not (Test-RestoredMenu $_) }).Count -eq 0
     }
     $affectedClients = @($states | Where-Object { $_.peer -gt 0 -and ($HostLeavesFirst -or $_.peer -lt ($Peers - 1)) })
     if (@($affectedClients | Where-Object { $_.exitReason -ne 'HostLeft' }).Count -ne 0) {
         $reasons = ($affectedClients | ForEach-Object { "peer$($_.peer)=$($_.exitReason)" }) -join ','
         throw "Host 이탈 사유 계약 불일치: $reasons (기대 HostLeft)"
     }
+    if ($states[0].exitReason -ne 'SelfLeft' -or $states[0].uiExitToastReason -ne 'SelfLeft') {
+        throw "Host 본인 퇴장 안내 불일치: reason=$($states[0].exitReason), toast=$($states[0].uiExitToastReason)"
+    }
+    if (@($affectedClients | Where-Object { $_.uiExitToastReason -ne 'HostLeft' }).Count -ne 0) {
+        $toasts = ($affectedClients | ForEach-Object { "peer$($_.peer)=$($_.uiExitToastReason)" }) -join ','
+        throw "Host 이탈 토스트 불일치: $toasts (기대 HostLeft)"
+    }
     Save-Checkpoint '08-host-left-reason' $states
-    Write-Host '접속/동기화/이탈 검사 통과. 이탈 후 메뉴 복구는 별도 결함으로 기록합니다.'
+
+    $reentryPeer = $(if ($Peers -gt 1) { 1 } else { 0 })
+    Send-Command @($reentryPeer) 'create'
+    $states = Wait-Phase '09-reentry-created' {
+        param($s)
+        $target = $s[$reentryPeer]
+        $target.inLobby -and $target.count -eq 1 -and $target.uiControllers -eq 1 -and
+        -not $target.localPreview -and $target.uiExitToastReason -eq '' -and
+        $target.sequence -eq $commandSequence
+    } 90
+    Send-Command @($reentryPeer) 'leave'
+    $states = Wait-Phase '10-reentry-left' {
+        param($s)
+        $target = $s[$reentryPeer]
+        (Test-RestoredMenu $target) -and $target.exitReason -eq 'SelfLeft' -and
+        $target.uiExitToastReason -eq 'SelfLeft' -and $target.sequence -eq $commandSequence
+    }
+    Write-Host '접속/동기화/이탈/메뉴 복구/재진입 검사 통과.'
 }
 catch {
     $runFailure = $_.Exception.Message
@@ -162,7 +192,7 @@ finally {
     if (Test-Path -LiteralPath $secretPath) { Remove-Item -LiteralPath $secretPath }
     @{
         peers = $Peers; hostLeavesFirst = [bool]$HostLeavesFirst; passed = [string]::IsNullOrEmpty($runFailure); failure = $runFailure
-        checkpoints = $checkpoints; knownSeparateIssue = '세션 종료 후 메뉴 씬 복구 누락'
+        checkpoints = $checkpoints; knownSeparateIssue = $null
         processes = @($peerProcesses | ForEach-Object { @{ pid = $_.Id; exited = $_.HasExited; exitCode = $(if ($_.HasExited) { $_.ExitCode } else { $null }) } })
     } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $probeRunPath 'summary.json') -Encoding utf8
 }
