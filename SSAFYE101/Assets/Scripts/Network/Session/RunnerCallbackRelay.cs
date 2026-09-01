@@ -98,10 +98,17 @@ namespace GetOut.Network
         ///
         /// <b>이 콜백은 Host 가 나갈 때 불리지 않았다</b> (2026-09-01 2피어 실측).
         /// 그때는 <see cref="OnShutdown"/> 하나만 온다.
+        ///
+        /// <para>
+        /// <b>Host 본인에게는 <see cref="HostLost"/> 를 보내지 않는다.</b>
+        /// Host 도 Photon 서버에 붙어 있어서, 서버가 호스트를 끊으면 여기로 <c>ByRemote</c> 가
+        /// 온다. 역할을 안 보면 방장 본인에게 "방장이 나갔습니다" 가 뜬다
+        /// (MR !96 리뷰 지적).
+        /// </para>
         /// </summary>
         public void OnDisconnectedFromServer(NetworkRunner runner, NetDisconnectReason reason)
         {
-            if (reason == NetDisconnectReason.ByRemote)
+            if (reason == NetDisconnectReason.ByRemote && IsClientPeer(runner))
             {
                 HostLost?.Invoke();
 
@@ -160,13 +167,25 @@ namespace GetOut.Network
         /// </para>
         /// </remarks>
         private static bool IsRoomClosedByHost(NetworkRunner runner, ShutdownReason reason)
-        {
-            if (runner != null && runner.IsServer) { return false; }
-
             // Host 가 러너를 끄면 Photon 플러그인이 남은 피어를 이 사유로 끊는다
             // (2026-09-01 2피어 실측: peer1 = DisconnectedByPluginLogic).
-            return reason == ShutdownReason.DisconnectedByPluginLogic;
-        }
+            => IsClientPeer(runner) && reason == ShutdownReason.DisconnectedByPluginLogic;
+
+        /// <summary>
+        /// 이 피어가 Host 가 아닌지. <b>"방장이 나갔다" 는 방장에게 성립하지 않는다.</b>
+        /// </summary>
+        /// <remarks>
+        /// 판정하는 곳이 둘(<see cref="OnShutdown"/> · <see cref="OnDisconnectedFromServer"/>)이라
+        /// 한 곳에 모은다. 한쪽에만 붙였다가 다른 쪽에 같은 결함이 남았다 (MR !96 리뷰 지적).
+        ///
+        /// <para>
+        /// <b>파괴된 러너는 <c>==</c> 오버로드로만 알 수 있다.</b> 두 콜백 다 정의상
+        /// 정리 중에 오므로 파괴된 참조가 올 수 있고, <c>?.</c> 는 그 오버로드를 안 탄다.
+        /// 알 수 없으면 클라이언트로 본다 — 그래야 남은 인원이 안내를 못 받는 일이 없다.
+        /// </para>
+        /// </remarks>
+        private static bool IsClientPeer(NetworkRunner runner)
+            => runner == null || runner.IsServer == false;
 
         /// <summary>
         /// Fusion 이 "이번 틱 입력을 내놔라" 하고 부른다.
