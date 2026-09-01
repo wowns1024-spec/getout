@@ -289,8 +289,7 @@ namespace GetOut.Network
             {
                 Array.Sort(points, CompareSpawnPoints);
 
-                var role = _resolveRole(player);
-                var point = PickPoint(points, role, RoleOrdinal(slot, role));
+                var point = AssignPoint(points, slot);
 
                 position = point.position;
                 rotation = point.rotation;
@@ -302,98 +301,110 @@ namespace GetOut.Network
         }
 
         /// <summary>
-        /// 역할에 맞는 자리를 고른다. 없으면 <see cref="SpawnRole.Any"/>, 그것도 없으면 아무거나.
-        /// </summary>
-        /// <remarks>
+        /// 이 자리에 설 사람의 지점을 고른다.
+        ///
         /// <para>
         /// <b>세 단으로 물러선다.</b> 씬 배치는 레벨디자인 소관이라, 지점이 덜 놓인 동안에도
-        /// 게임이 돌아야 한다. 자리가 하나도 없을 때만 부르는 쪽이 원점 둘레로 흩는다.
+        /// 게임이 돌아야 한다.
         /// </para>
         ///
         /// <list type="number">
         ///   <item>그 역할 전용 자리</item>
-        ///   <item><see cref="SpawnRole.Any"/> 자리 — 역할 자리가 모자랄 때 메운다</item>
-        ///   <item>전체 — 역할 개념이 아직 안 들어간 씬이 여기 해당한다</item>
+        ///   <item><see cref="SpawnRole.Any"/> 자리 — 역할 자리가 없거나 다 찼을 때 메운다</item>
+        ///   <item>자리 번호로 되돌아가기 — 역할 개념이 아직 안 들어간 씬이 여기 해당한다</item>
         /// </list>
         ///
         /// <para>
-        /// 모자라면 <c>%</c> 로 앞에서부터 다시 쓴다. <b>사람이 겹치지만 죽지는 않는다.</b>
-        /// 겹치는 편이 아무 데도 못 서는 것보다 낫다 — 겹친 것은 눈에 보인다.
+        /// <b>혼자 계산하지 않고 앞 사람들부터 다시 배정한다.</b> 역할별로 따로 번호를 세면
+        /// 자기 역할 자리가 없을 때 서로 다른 역할이 같은 공용 자리로 내려온다.
+        /// 집주인의 "역할 내 0번" 과 도둑의 "역할 내 0번" 이 공용 자리에서 만나는 식이다.
         /// </para>
-        /// </remarks>
-        private static Transform PickPoint(PlayerSpawnPoint[] sorted, FinalRole role, int ordinal)
-        {
-            var wanted = ToSpawnRole(role);
-
-            if (wanted != SpawnRole.Any)
-            {
-                var matched = FindNth(sorted, wanted, ordinal);
-
-                if (matched != null) { return matched; }
-            }
-
-            var shared = FindNth(sorted, SpawnRole.Any, ordinal);
-
-            return shared != null ? shared : sorted[ordinal % sorted.Length].transform;
-        }
-
-        /// <summary>
-        /// 주어진 역할의 자리들 중 <paramref name="ordinal"/> 번째. 하나도 없으면 null.
-        /// 모자라면 앞에서부터 다시 쓴다.
-        /// </summary>
-        private static Transform FindNth(PlayerSpawnPoint[] sorted, SpawnRole role, int ordinal)
-        {
-            var count = 0;
-
-            for (var i = 0; i < sorted.Length; i++)
-            {
-                if (sorted[i].Role == role) { count++; }
-            }
-
-            if (count == 0) { return null; }
-
-            var target = ordinal % count;
-            var seen = 0;
-
-            for (var i = 0; i < sorted.Length; i++)
-            {
-                if (sorted[i].Role != role) { continue; }
-                if (seen == target) { return sorted[i].transform; }
-
-                seen++;
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// 그 사람이 자기 역할 안에서 몇 번째인가. 도둑 4명이 도둑 자리 4개에 하나씩 서게 한다.
-        /// </summary>
-        /// <remarks>
-        /// <b>전체 자리 번호를 그대로 쓰면 안 된다.</b> 집주인이 2번 자리를 쓰고 있으면
-        /// 도둑들의 번호가 0·1·3·4 가 되어, 도둑 자리 4개 중 하나가 비고 하나가 겹친다.
+        ///
+        /// <code>
+        /// 지점 5개를 전부 Any 로 두면 (2026-09-01 발견)
+        ///   집주인  → 공용 0번
+        ///   도둑A   → 공용 0번    겹친다
+        ///   도둑B   → 공용 1번
+        ///                        공용 4번이 빈다
+        /// </code>
         ///
         /// <para>
-        /// 앞쪽 자리를 훑어 같은 역할이 몇 명인지 센다. <see cref="_slotOccupants"/> 는
-        /// 나간 사람의 자리를 비워두므로, 사람이 나갔다 들어와도 남은 사람의 번호가 안 밀린다.
+        /// 사람이 다섯이라 매번 다시 계산해도 싸다.
+        /// <b>나간 사람의 자리는 건너뛴다.</b> 그래서 경기 도중 누가 나가면 그 뒤 사람들의
+        /// 배정이 한 칸씩 당겨진다 — 이미 서 있는 사람이 움직이지는 않지만,
+        /// 그 뒤에 들어온 사람이 남의 자리에 겹칠 수 있다. 자리를 기억해두면 막을 수 있는데,
+        /// 씬이 바뀌면 파괴된 <c>Transform</c> 을 들고 있게 되어 더 찾기 어려운 버그가 된다.
+        /// 5인 경기에서 중도 재입장은 드물어 여기까지 두었다.
         /// </para>
-        /// </remarks>
-        private int RoleOrdinal(int slot, FinalRole role)
+        /// </summary>
+        private Transform AssignPoint(PlayerSpawnPoint[] sorted, int slot)
         {
-            var ordinal = 0;
-            var limit = Math.Min(slot, _slotOccupants.Count);
+            var taken = new bool[sorted.Length];
+            var mine = sorted[0].transform;
+
+            var limit = Math.Min(slot + 1, _slotOccupants.Count);
 
             for (var i = 0; i < limit; i++)
             {
                 var occupant = _slotOccupants[i];
 
                 if (occupant == PlayerRef.None) { continue; }
-                if (_resolveRole(occupant) != role) { continue; }
 
-                ordinal++;
+                var picked = ClaimPoint(sorted, taken, ToSpawnRole(_resolveRole(occupant)), i);
+
+                if (i == slot) { mine = picked; }
             }
 
-            return ordinal;
+            return mine;
+        }
+
+        /// <summary>
+        /// 아직 비어 있는 지점 하나를 차지한다.
+        /// 자기 역할 자리를 먼저 보고, 없거나 다 찼으면 공용으로 내려온다.
+        /// </summary>
+        /// <remarks>
+        /// 공용까지 다 찼으면 자리 번호로 되돌아가 앞에서부터 다시 쓴다.
+        /// <b>겹치지만 죽지는 않는다</b> — 겹친 것은 눈에 보이고, 아무 데도 못 서는 것보다 낫다.
+        /// </remarks>
+        private static Transform ClaimPoint(
+            PlayerSpawnPoint[] sorted, bool[] taken, SpawnRole role, int slot)
+        {
+            if (role != SpawnRole.Any)
+            {
+                var own = FindFree(sorted, taken, role);
+
+                if (own >= 0)
+                {
+                    taken[own] = true;
+
+                    return sorted[own].transform;
+                }
+            }
+
+            var shared = FindFree(sorted, taken, SpawnRole.Any);
+
+            if (shared >= 0)
+            {
+                taken[shared] = true;
+
+                return sorted[shared].transform;
+            }
+
+            return sorted[slot % sorted.Length].transform;
+        }
+
+        /// <summary>그 역할의 지점 중 아직 안 찬 첫 번째. 하나도 없으면 -1.</summary>
+        private static int FindFree(PlayerSpawnPoint[] sorted, bool[] taken, SpawnRole role)
+        {
+            for (var i = 0; i < sorted.Length; i++)
+            {
+                if (taken[i]) { continue; }
+                if (sorted[i].Role != role) { continue; }
+
+                return i;
+            }
+
+            return -1;
         }
 
         /// <summary>확정 역할을 자리 역할로 옮긴다. 모르는 값은 <see cref="SpawnRole.Any"/>.</summary>
