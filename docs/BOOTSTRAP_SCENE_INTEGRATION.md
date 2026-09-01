@@ -3,13 +3,14 @@
 ## 범위와 상태
 
 - Jira: S15P21E101-133, 관련 Story S15P21E101-81, 환경 준비 Task S15P21E101-131.
-- 브랜치: `feat/S15P21E101-133-bootstrap-scene`, 기준 통합본 `ee521472`.
+- 브랜치: `feat/S15P21E101-133-bootstrap-scene`, UI 보완 `fcf9b13d`, Network/dev 병합본 `01b48800`.
 - 작업 환경: `C:/w131-bootstrap/SSAFYE101`, Unity `6000.3.22f1`.
 - 2026-08-31 후속: 초기 키보드 포커스 수정 및 오프라인 smoke 통과. 실제 Host 방 생성/UI 데이터 반영도 성공했다. **방 종료 후 메뉴 씬이 사라지는 문제로 온라인 Host 전체 smoke는 실패 상태**이며 병합/온라인 통합 QA 완료를 의미하지 않는다.
 - 추가 승인 후 독립 Windows 프로세스 2인/5인 접속을 실행했다. **5인 접속·로비 상태 동기화는 통과했지만, Host 이탈 사유 불일치 때문에 5인 전체 검증은 실패**다. 아래 다중 피어 결과를 참고한다.
 - 담당자에게 전달할 재현 절차·보완 요청·완료 기준은 [NETWORK_BOOTSTRAP_FIX_HANDOFF.md](NETWORK_BOOTSTRAP_FIX_HANDOFF.md)에 정리했다. 이번 묶음은 미해결 문제를 포함한 공유용이며, 안정화 브랜치 병합본이 아니다.
-- 2026-09-01 Network는 메뉴 씬 복구를 Task 142/MR !95, HostLeft 판정을 Task 143/MR !96에서 보완했다. 두 MR은 아직 병합·UI 재검증 전이다.
+- 2026-09-01 Network는 메뉴 씬 복구를 Task 142/MR !95, HostLeft 판정을 Task 143/MR !96에서 보완했다. 두 MR과 역할별 스폰 지점 보완이 포함된 `Network/dev` `3196e1ee`를 UI 기능 브랜치에 병합했다.
 - UI는 사라지는 Binder가 받은 `LobbyExitReason`을 `NetworkServices` 인스턴스별 일회성 상태로 보존하고, 새 Binder가 한 번만 소비하도록 보완했다. 정적 전역 사유를 공유하지 않아 Multiple Peer의 피어별 상태를 섞지 않는다.
+- 병합 조합으로 정적 검사·오프라인 smoke·새 Windows Development 빌드가 통과했다. 실제 Photon 2인 Host 선이탈, 5인 Client 선이탈, 5인 Host 선이탈도 메뉴 복구·토스트·재입장을 포함해 전부 통과했다.
 
 ## 연결 구성
 
@@ -79,7 +80,7 @@ Unity 실행 파일에 아래 인자를 지정한다. 로그 경로는 실행 �
 
 방 종료 후 화면 소실은 별도 문제로 확인됐다. Fusion Multiple Peer는 세션 시작 시 Lobby 내용을 러너 소유 씬으로 옮기고, `Runner.Shutdown()` 때 해당 씬을 제거한다. 기존 `BootstrapSceneLoader`는 Lobby 씬을 다시 열지 않아 비활성 UI까지 포함한 Controller 수가 0이 됐다.
 
-Network Task 142/MR !95는 씬 정리가 끝났는지를 `Scene.isLoaded`로 판정한 뒤 로컬 Lobby를 다시 열도록 수정했다. UI는 기존 화면이 실제로 파괴될 때만 퇴장 사유를 보존하고, 재생성된 Binder가 이를 한 번 소비해 토스트를 다시 표시한다. 새 방이 이미 붙어 있으면 지난 사유를 폐기한다. MR !95·!96 병합 뒤 SelfLeft/HostLeft/NetworkError, UI·EventSystem 중복, 방 재생성, 이전 사유 재표시를 새 빌드로 다시 검증해야 한다.
+Network Task 142/MR !95는 씬 정리가 끝났는지를 `Scene.isLoaded`로 판정한 뒤 로컬 Lobby를 다시 열도록 수정했다. UI는 기존 화면이 실제로 파괴될 때만 퇴장 사유를 보존하고, 재생성된 Binder가 이를 한 번 소비해 토스트를 다시 표시한다. 새 방이 이미 붙어 있으면 지난 사유를 폐기한다. MR !95·!96 병합 뒤 새 빌드로 SelfLeft/HostLeft, UI 중복, 방 재생성, 이전 사유 재표시를 자동 재검증했고 모두 통과했다. 실제 네트워크 오류 강제 재현은 별도 항목으로 남긴다.
 
 ## 다중 피어 검증 결과 (2026-08-31)
 
@@ -110,10 +111,22 @@ Network Task 142/MR !95는 씬 정리가 끝났는지를 `Scene.isLoaded`로 판
 - 코드상 조사 후보: `RunnerCallbackRelay.OnShutdown(non-Ok)`는 일반 연결 오류 경로를 호출하고 `OnDisconnectedFromServer`는 Host 이탈 경로를 호출한다. 실제 콜백 순서/종료 사유 계측은 하지 않았으므로 구체적인 경합 원인은 아직 확정하지 않는다.
 - Network 담당자가 원인 판정/종료 계약을 보완해야 한다. 메뉴 씬 재로드 누락과는 별도 문제이며 이번 UI 작업에서는 네트워크 코드를 수정하지 않았다.
 
+### Network 수정 병합 후 재검증 (2026-09-01)
+
+- 정확한 조합: UI `fcf9b13d` + Network/dev `3196e1ee`, merge commit `01b48800`.
+- Unity 정적 검사와 C# 컴파일 통과. 오류 0, 기존 `LobbyUiIntegrationSlot.integrationNote` 경고 1건.
+- 오프라인 Play Mode smoke에서 ENTRY, FOCUS, 최종 PASS를 확인했다.
+- 새 로비 전용 Windows x64 Development 빌드 성공. 오류 0, 경고 1.
+- 2인 Host 선이탈: Host `SelfLeft`, Client `HostLeft`, 메뉴 복구, 토스트, 재입장 통과.
+- 5인 Client 선이탈: 자발적 Client `SelfLeft`, 이후 남은 Client의 `HostLeft`, 메뉴 복구, 토스트, 재입장까지 10단계 통과.
+- 5인 Host 선이탈: 남은 Client 4명 전원 `HostLeft`, 메뉴 복구, 토스트, 재입장 통과.
+- 각 재입장에서는 이전 종료 토스트가 새 파티 화면에 재표시되지 않았고, 다시 나간 뒤 새 `SelfLeft` 안내가 표시됐다.
+
 ### 테스트 빌드와 재현
 
 - 빌드: Unity 6000.3.22f1 Windows x64 Development, 오류 0/기존 경고 3. 빌드 로그 `C:/CodexTemp/bootstrap-133-validation/peer-build-v1.log`.
 - 실행 파일: `C:/CodexTemp/bootstrap-133-validation/peer-build-v1/GetOutLobbyProbe.exe`.
+- 최종 재검증 빌드: 오류 0/경고 1. 로그 `C:/CodexTemp/bootstrap-133-validation/peer-build-network-merged-v1.log`, 실행 파일 `C:/CodexTemp/bootstrap-133-validation/peer-build-network-merged-v1/GetOutLobbyProbe.exe`.
 - **Bootstrap(0), Lobby(1)만 포함하는 테스트 빌드**다. Game/Result 미포함이며 팀 배포용 본게임 빌드가 아니다.
 - 개발 도구 `BootstrapPeerProbe.cs`는 `GETOUT_BOOTSTRAP_PEER_SMOKE && DEVELOPMENT_BUILD`일 때만 컴파일된다. 별도 실행 인자까지 있어야 켜지므로 일반 빌드/일반 실행에는 자동 방 생성이 없다.
 - 빌드 메서드: `GetOut.UI.Editor.BootstrapPeerBuild.BuildWindowsLobbyProbe`. 환경 변수 `GETOUT_PEER_BUILD_OUTPUT`에 새 비어 있는 출력 폴더를 지정한다. 별도 define은 `BuildPlayerOptions.extraScriptingDefines`에만 넣으며 프로젝트 설정을 변경하지 않는다.
@@ -129,6 +142,9 @@ Network Task 142/MR !95는 씬 정리가 끝났는지를 `Scene.isLoaded`로 판
 - `peers-2-r1/summary.json`: 선택한 접속/상태/자발적 이탈 검사 통과, 종료 코드 0. 메뉴 복구는 별도 미해결로 명시.
 - `peers-5-r1/summary.json`: 6개 체크포인트 통과 후 HostLeft 조건 불충족으로 실패. `07-host-left-timeout.json`에서 실제 수신 사유 확인 가능.
 - `peers-5-r2-host-first/summary.json`: 접속/준비/세션 정리 통과, Client 4명의 종료 사유 계약 불일치를 명시해 실패, 시험 실행 스크립트 종료 코드 1.
+- `run-network-merged-2-host-first-v1/summary.json`: 병합 후 2인 Host 선이탈·메뉴 복구·재입장 통과.
+- `run-network-merged-5-client-first-v1/summary.json`: 병합 후 5인 Client 선이탈 포함 10단계 통과.
+- `run-network-merged-5-host-first-v1/summary.json`: 병합 후 5인 Host 선이탈·남은 Client 4명의 `HostLeft`·재입장 통과.
 - 각 폴더의 `03-all-ready.json`, `04-client-unready.json` 등에 모든 피어 관측값을 보존했다. 방 코드와 실제 이름은 결과 JSON에 없으며 방 코드/참가자 일치 확인에는 해시를 사용한다.
 - 모든 시험 프로세스는 종료 코드 0으로 정상 종료했고, 활성 시험 프로세스는 남기지 않았다. 임시 방 코드를 전달한 `session.secret`만 삭제하고 로그/결과/빌드는 보존했다.
 - Unity 빌드가 자동 저장한 URP 캐시, 폰트 글리프/기능 테이블, PlayerSettings 배칭, UnityConnect 설정 변경은 원복했다. Network/기존 씬/프리팹/패키지/Photon 설정은 보존했다.
