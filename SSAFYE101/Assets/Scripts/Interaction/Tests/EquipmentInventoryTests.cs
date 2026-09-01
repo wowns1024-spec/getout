@@ -219,6 +219,14 @@ namespace GetOut.Interaction.Tests
             Assert.Throws<ArgumentException>(() => _inventory.GrantBasicWeapon(ThiefB, EquipmentKind.Scissors));
         }
 
+        [Test]
+        public void 락픽_발급은_던진다()
+        {
+            // 락픽은 게임에서 제외됐다 — 금고 단계 생략은 빠루가 담당한다.
+            // 발급 입구가 막히면 획득·드롭·전달·소모 어디에도 락픽이 나타날 수 없다.
+            Assert.Throws<ArgumentException>(() => _inventory.CreateGroundItem(EquipmentKind.Lockpick));
+        }
+
         // --- 케이블타이 전용 슬롯 ---
 
         [Test]
