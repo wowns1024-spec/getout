@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: LevelDesign.LevelDesign.LevelData
   m_EditorClassIdentifier: LevelDesigner.Editor::GistLevelDesigner.LevelData_SO
   levelData:
-    prefabGUID: a8c6f44e5b54a9f4687d572a6f85d743
+    prefabGUID: c3ca1263f0c276b4598423b5d6b63974
     mainSet: {fileID: 11400000, guid: 5c68f49ae842d3c44841737380909fb8, type: 2}
     objectsSet: {fileID: 11400000, guid: 338340c5f485df24cb45c8831b969b62, type: 2}
     optionsSettings:
@@ -35,4 +35,36 @@ MonoBehaviour:
       hidden: 0
     wallsData: []
     simpleObjectsData: []
-    floorsData: []
+    floorsData:
+    - simpleObjectData:
+        fileID: -1
+      prefabGUID: 51d3f088660648df8901d62aaff72ee4
+      size: 4
+      tilesFileIDsWidth: 9
+      startingRow: 3
+      startingCol: 4
+      tilesFileIDs: ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+    - simpleObjectData:
+        fileID: -1
+      prefabGUID: ed3c08d9088c41b5a5d569787efe233d
+      size: 4
+      tilesFileIDsWidth: 3
+      startingRow: 2
+      startingCol: 1
+      tilesFileIDs: ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+    - simpleObjectData:
+        fileID: -1
+      prefabGUID: a2d8ab3651b54ab4acd186a81d941267
+      size: 4
+      tilesFileIDsWidth: 7
+      startingRow: 3
+      startingCol: 3
+      tilesFileIDs: ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff
+    - simpleObjectData:
+        fileID: -1
+      prefabGUID: a2d8ab3651b54ab4acd186a81d941267
+      size: 4
+      tilesFileIDsWidth: 3
+      startingRow: 0
+      startingCol: 1
+      tilesFileIDs: ffffffffffffffffffffffffffffffffffffffffffffffff
