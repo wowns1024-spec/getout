@@ -329,6 +329,11 @@ namespace GetOut.Network
         /// </code>
         ///
         /// <para>
+        /// 판정 자체는 <see cref="SpawnAssignment"/> 가 한다. 씬을 모르는 순수 함수라
+        /// 테스트가 붙어 있다. 여기서는 지점과 사람을 역할 목록으로 옮겨 넘기기만 한다.
+        /// </para>
+        ///
+        /// <para>
         /// 사람이 다섯이라 매번 다시 계산해도 싸다.
         /// <b>나간 사람의 자리는 건너뛴다.</b> 그래서 경기 도중 누가 나가면 그 뒤 사람들의
         /// 배정이 한 칸씩 당겨진다 — 이미 서 있는 사람이 움직이지는 않지만,
@@ -339,88 +344,27 @@ namespace GetOut.Network
         /// </summary>
         private Transform AssignPoint(PlayerSpawnPoint[] sorted, int slot)
         {
-            var taken = new bool[sorted.Length];
-            var mine = sorted[0].transform;
+            var pointRoles = new SpawnRole[sorted.Length];
 
-            var limit = Math.Min(slot + 1, _slotOccupants.Count);
+            for (var i = 0; i < sorted.Length; i++) { pointRoles[i] = sorted[i].Role; }
 
-            for (var i = 0; i < limit; i++)
+            var occupants = new FinalRole?[_slotOccupants.Count];
+
+            for (var i = 0; i < _slotOccupants.Count; i++)
             {
                 var occupant = _slotOccupants[i];
 
-                if (occupant == PlayerRef.None) { continue; }
-
-                var picked = ClaimPoint(sorted, taken, ToSpawnRole(_resolveRole(occupant)), i);
-
-                if (i == slot) { mine = picked; }
+                occupants[i] = occupant == PlayerRef.None
+                    ? (FinalRole?)null
+                    : _resolveRole(occupant);
             }
 
-            return mine;
-        }
+            var assigned = SpawnAssignment.Assign(pointRoles, occupants);
+            var index = slot >= 0 && slot < assigned.Length ? assigned[slot] : -1;
 
-        /// <summary>
-        /// 아직 비어 있는 지점 하나를 차지한다.
-        /// 자기 역할 자리를 먼저 보고, 없거나 다 찼으면 공용으로 내려온다.
-        /// </summary>
-        /// <remarks>
-        /// 공용까지 다 찼으면 자리 번호로 되돌아가 앞에서부터 다시 쓴다.
-        /// <b>겹치지만 죽지는 않는다</b> — 겹친 것은 눈에 보이고, 아무 데도 못 서는 것보다 낫다.
-        /// </remarks>
-        private static Transform ClaimPoint(
-            PlayerSpawnPoint[] sorted, bool[] taken, SpawnRole role, int slot)
-        {
-            if (role != SpawnRole.Any)
-            {
-                var own = FindFree(sorted, taken, role);
-
-                if (own >= 0)
-                {
-                    taken[own] = true;
-
-                    return sorted[own].transform;
-                }
-            }
-
-            var shared = FindFree(sorted, taken, SpawnRole.Any);
-
-            if (shared >= 0)
-            {
-                taken[shared] = true;
-
-                return sorted[shared].transform;
-            }
-
-            return sorted[slot % sorted.Length].transform;
-        }
-
-        /// <summary>그 역할의 지점 중 아직 안 찬 첫 번째. 하나도 없으면 -1.</summary>
-        private static int FindFree(PlayerSpawnPoint[] sorted, bool[] taken, SpawnRole role)
-        {
-            for (var i = 0; i < sorted.Length; i++)
-            {
-                if (taken[i]) { continue; }
-                if (sorted[i].Role != role) { continue; }
-
-                return i;
-            }
-
-            return -1;
-        }
-
-        /// <summary>확정 역할을 자리 역할로 옮긴다. 모르는 값은 <see cref="SpawnRole.Any"/>.</summary>
-        private static SpawnRole ToSpawnRole(FinalRole role)
-        {
-            switch (role)
-            {
-                case FinalRole.Homeowner:
-                    return SpawnRole.Homeowner;
-
-                case FinalRole.Thief:
-                    return SpawnRole.Thief;
-
-                default:
-                    return SpawnRole.Any;
-            }
+            // -1 은 빈 자리거나 지점이 없을 때다. 여기까지 왔다면 지점은 있으므로
+            // 앞자리로 세운다. 겹칠 수는 있어도 아무 데도 못 서는 것보다 낫다.
+            return index >= 0 ? sorted[index].transform : sorted[0].transform;
         }
 
         /// <summary>
@@ -453,20 +397,21 @@ namespace GetOut.Network
         }
 
         /// <summary>
-        /// <see cref="PlayerSpawnPoint.Order"/> 가 먼저, 같으면 이름 순.
+        /// 씬에서 찾은 지점을 늘 같은 순서로 세운다.
         ///
-        /// <c>FindObjectsByType</c> 이 돌려주는 순서는 보장되지 않는다.
-        /// 정렬하지 않으면 실행할 때마다 사람이 다른 자리에 서서,
-        /// 자리 문제를 재현하려 할 때 원인을 못 찾는다.
+        /// <para>
+        /// <c>FindObjectsByType</c> 이 돌려주는 순서는 보장되지 않는다. 정렬하지 않으면
+        /// 실행할 때마다 사람이 다른 자리에 서서, 자리 문제를 재현하려 할 때 원인을 못 찾는다.
+        /// </para>
+        ///
+        /// <b>판단은 <see cref="SpawnAssignment.ComparePoints"/> 가 한다.</b>
+        /// 왜 서로 다른 지점에 0 을 돌려주면 안 되는지도 거기 적혀 있고,
+        /// 순수 함수라 테스트가 붙어 있다.
         /// </summary>
         private static int CompareSpawnPoints(PlayerSpawnPoint left, PlayerSpawnPoint right)
-        {
-            var byOrder = left.Order.CompareTo(right.Order);
-
-            return byOrder != 0
-                ? byOrder
-                : string.CompareOrdinal(left.name, right.name);
-        }
+            => SpawnAssignment.ComparePoints(
+                left.Order, left.name, left.GetInstanceID(),
+                right.Order, right.name, right.GetInstanceID());
 
         // ────────────────────────────────────────────────────────────
         //  뒤처리와 경고
