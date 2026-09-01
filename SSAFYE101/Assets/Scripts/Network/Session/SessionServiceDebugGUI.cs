@@ -95,11 +95,21 @@ namespace GetOut.Network
         /// </summary>
         /// <remarks>
         /// <para>
+        /// <b>지금은 저장소에서 <c>kr</c> 로 고정돼 있다</b> (Task 127, 2026-09-01).
+        /// 아래는 고정 전에 무슨 일이 있었는지, 그리고 누가 비워두면 무슨 일이 나는지다.
+        ///
+        /// <para>
         /// <b>지역이 고정돼 있지 않으면 프로세스마다 다른 곳에 붙는다.</b>
         /// <c>IsBestRegion</c> 이 <c>UseNameServer &amp;&amp; string.IsNullOrEmpty(FixedRegion)</c>
         /// 이라, 비워두면 각자 핑을 재서 고른다. Host 와 참가자가 갈리면
         /// Host 는 멀쩡한데 참가만 <c>32758 'Game does not exist'</c> 로 실패한다.
         /// 2피어에서 두 번 봤다 (2026-08-28, 08-29).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>해외를 열면 다시 봐야 한다.</b> <c>kr</c> 고정은 개발용이다.
+        /// Steam 출시 때 국외 이용자를 받으려면 고정을 풀거나 지역을 늘려야 하고,
+        /// 그때 위 문단이 다시 현재형이 된다 (MR !92 리뷰 지적).
         /// </para>
         ///
         /// <para>
