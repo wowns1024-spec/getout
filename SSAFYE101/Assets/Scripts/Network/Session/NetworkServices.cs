@@ -422,6 +422,12 @@ namespace GetOut.Network
         /// </para>
         ///
         /// <para>
+        /// <b>못 찾으면 <paramref name="role"/> 은 <see cref="FinalRole.Unassigned"/> 다.</b>
+        /// 돌려주는 값을 무시하고 <paramref name="role"/> 만 써도 안전하다 —
+        /// 우연이 아니라 보장이다.
+        /// </para>
+        ///
+        /// <para>
         /// Interaction 담당 요청으로 열었다 (2026-09-01). 그쪽 어댑터가 경계에서
         /// <see cref="PlayerRef"/> 를 받으므로 이 모양이 맞다.
         /// <see cref="FusionLobbyBackend.ToPlayerId"/> 가 <c>internal</c> 이라
