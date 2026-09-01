@@ -175,9 +175,10 @@ namespace GetOut.Network
                 case ShutdownReason.InvalidRegion:
                     Debug.LogError(
                         "Photon 지역 설정이 잘못됐습니다. " +
-                        "PhotonAppSettings 의 FixedRegion 을 확인하세요 — " +
-                        "비워두면 대시보드 허가 리스트를 따릅니다(현재 kr). " +
-                        "허가 리스트에 없는 지역을 적으면 이 오류가 납니다.");
+                        "PhotonAppSettings 의 FixedRegion 을 확인하세요 — 저장소 값은 kr 입니다. " +
+                        "비우면 대시보드 「리전 허가 리스트」를 따르고, " +
+                        "허가 리스트에 없는 지역을 적으면 이 오류가 납니다. " +
+                        "정본은 대시보드입니다.");
                     return SessionStartOutcome.NetworkError;
 
                 // 연결 거부·타임아웃·인증 실패 등은 사용자가 구분해도 할 수 있는 일이 없다.
