@@ -58,6 +58,12 @@ namespace GetOut.Network
         private NetworkServices _services;
         private ILobbyService _lobby;
 
+        /// <summary>
+        /// 퇴장 뒤 로비 화면을 다시 열어야 하는지.
+        /// 씬 정리가 끝나면 <see cref="Update"/> 가 처리한다.
+        /// </summary>
+        private bool _restorePending;
+
         private void Start()
         {
             _services = GetComponent<NetworkServices>();
@@ -90,7 +96,7 @@ namespace GetOut.Network
         /// </summary>
         private void LoadLobbyIfInBootstrap()
         {
-            if (lobbySceneBuildIndex < 0 || lobbySceneBuildIndex >= SceneManager.sceneCountInBuildSettings)
+            if (IsLobbyIndexOutOfRange())
             {
                 Debug.LogError(
                     $"로비 씬 번호 {lobbySceneBuildIndex} 가 빌드 목록 범위 밖입니다. " +
@@ -125,6 +131,10 @@ namespace GetOut.Network
 
             if (_lobby == null) { return; }
 
+            // 새 방이 열렸다. 늦게 도착한 복구가 이 방의 화면을 덮지 않도록 예약을 취소한다.
+            // 나가자마자 다시 방을 만들면 실제로 이 순서가 될 수 있다.
+            _restorePending = false;
+
             _lobby.GameSceneTransitionRequested += HandleGameSceneTransitionRequested;
             _lobby.LobbyExited += HandleLobbyExited;
         }
@@ -139,7 +149,85 @@ namespace GetOut.Network
             _lobby = null;
         }
 
-        private void HandleLobbyExited(LobbyExitReason reason) => DetachLobby();
+        /// <summary>
+        /// 로비가 끝났다. <b>구독을 끊고, 로비 화면을 다시 열 예약을 건다.</b>
+        ///
+        /// <para>
+        /// <b>왜 화면이 사라지는가.</b> Multiple Peer 모드의 Fusion 은 세션이 시작될 때
+        /// 러너마다 씬을 하나 만들고 그 안으로 씬 내용을 옮긴다. 한 프로세스에 피어를
+        /// 여럿 띄우기 위한 구조다. 그때부터 로비 UI 는 그 러너 씬 안에 살고,
+        /// 러너가 멈추면 씬째로 사라진다.
+        /// </para>
+        ///
+        /// <code>
+        /// 퇴장 순간   씬 2개 [NetworkRunner (...)_[Player:1] 로드중, FusionSceneManager_TempEmptyScene]
+        /// +2프레임    씬 1개 [FusionSceneManager_TempEmptyScene]
+        /// </code>
+        ///
+        /// <para>
+        /// <see cref="LoadLobbyIfInBootstrap"/> 는 <c>Start</c> 에서 한 번만 도는데
+        /// <see cref="NetworkServices"/> 는 <c>DontDestroyOnLoad</c> 라 두 번 오지 않는다.
+        /// 그래서 아무도 다시 열지 않고 검은 화면만 남는다
+        /// (2026-09-01 측정, UI Task S15P21E101-133 보고).
+        /// </para>
+        ///
+        /// <b>여기서 바로 열면 안 된다.</b> 이 시점의 러너 씬은 아직 내려가는 중이라
+        /// 그 위에 씬을 얹으면 Fusion 의 정리와 겹친다.
+        /// </summary>
+        private void HandleLobbyExited(LobbyExitReason reason)
+        {
+            DetachLobby();
+
+            _restorePending = true;
+        }
+
+        /// <summary>
+        /// 예약된 로비 복구를 처리한다. <b>시간이 아니라 조건으로 기다린다.</b>
+        ///
+        /// <para>
+        /// 내려가는 중인 씬(<c>isLoaded == false</c>)이 하나라도 있으면 정리가 안 끝난 것이다.
+        /// 몇 프레임인지는 적지 않는다 — 측정값은 2프레임이었지만 그건 이 PC 의 이번 값이다.
+        /// 고정 시간 대기로 우회하지 말라는 것이 UI 의 요청이기도 하다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>사유를 보지 않는다.</b> SelfLeft·HostLeft·NetworkError 가 모두 같은 경로로 돌아온다.
+        /// 사유별 안내 문구는 UI 가 자기 화면에서 맡고, 여기서는 화면을 되돌려 놓기만 한다.
+        /// </para>
+        /// </summary>
+        private void Update()
+        {
+            if (_restorePending == false) { return; }
+            if (IsSceneTeardownInProgress()) { return; }
+
+            _restorePending = false;
+
+            // 이미 로비면 다시 열지 않는다. 두 번 열면 UI 와 EventSystem 이 겹친다.
+            if (SceneManager.GetActiveScene().buildIndex == lobbySceneBuildIndex) { return; }
+
+            // 범위 밖이면 Start 에서 이미 오류를 남겼다. 여기서 또 남기지 않는다.
+            if (IsLobbyIndexOutOfRange()) { return; }
+
+            SceneManager.LoadScene(lobbySceneBuildIndex);
+        }
+
+        /// <summary>
+        /// 로비 씬 번호가 빌드 목록 밖인지.
+        /// 여는 곳이 두 군데(<see cref="Start"/> 와 퇴장 복구)라 판정을 한 곳에 둔다.
+        /// </summary>
+        private bool IsLobbyIndexOutOfRange()
+            => lobbySceneBuildIndex < 0 || lobbySceneBuildIndex >= SceneManager.sceneCountInBuildSettings;
+
+        /// <summary>정리 중인 씬이 하나라도 있는지.</summary>
+        private static bool IsSceneTeardownInProgress()
+        {
+            for (var i = 0; i < SceneManager.sceneCount; i++)
+            {
+                if (SceneManager.GetSceneAt(i).isLoaded == false) { return true; }
+            }
+
+            return false;
+        }
 
         /// <summary>
         /// 카운트다운이 끝났다. <b>Host 만 부른다.</b>

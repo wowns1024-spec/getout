@@ -92,6 +92,32 @@ namespace GetOut.Network
         /// <summary>플레이어 스폰 담당. 프리팹이 비어 있으면 null 이다.</summary>
         private PlayerSpawner _spawner;
 
+        /// <summary>
+        /// 게임 씬으로 가기 직전에 찍어둔 확정 역할. <see cref="_preGameScene"/> 과 같은 자리에서 찍는다.
+        ///
+        /// <para>
+        /// <b>역할은 로비 백엔드에만 있고, 그 오브젝트는 로비 씬과 함께 사라진다.</b>
+        /// <c>FinalRole</c> 은 <c>LobbyPlayerNetState</c> 에 <c>[Networked]</c> 로 들어 있는데,
+        /// 이것을 든 <see cref="FusionLobbyBackend"/> 가 로비 씬 소속이다. 게임 씬이 열리면
+        /// 함께 없어져, 정작 스폰할 때는 누가 집주인인지 알 수 없다 (2026-08-31 확인).
+        /// </para>
+        ///
+        /// <para>
+        /// 그래서 <b>아직 로비가 살아 있는 동안</b> 여기에 옮겨 담는다.
+        /// <see cref="NetworkServices"/> 는 <c>DontDestroyOnLoad</c> 라 씬을 넘어 산다.
+        /// </para>
+        ///
+        /// <para>
+        /// Task 126 에서 로비 백엔드를 씬 너머로 살리는 안을 택하면 이 스냅샷은 없어도 된다.
+        /// 그래도 이쪽을 먼저 두는 이유는 <b>게임 씬이 로비 백엔드에 의존하지 않는 편이 낫고</b>,
+        /// 126 의 큰 결정에 스폰을 묶고 싶지 않기 때문이다.
+        /// </para>
+        /// </summary>
+        private readonly Dictionary<PlayerId, FinalRole> _roleSnapshot = new Dictionary<PlayerId, FinalRole>(ExpectedPlayerCount);
+
+        /// <summary>집주인 1 + 도둑 4. 스냅샷 사전의 초기 크기로만 쓴다.</summary>
+        private const int ExpectedPlayerCount = 5;
+
         /// <summary>스폰된 백엔드를 찾을 때 재사용하는 버퍼. 매 프레임 새 리스트를 만들지 않기 위한 것이다.</summary>
         private readonly List<FusionLobbyBackend> _foundBackends = new List<FusionLobbyBackend>(1);
 
@@ -326,6 +352,10 @@ namespace GetOut.Network
             _preGameScene = _networkScene;
             _spawnBeforeGame = _spawnPlayers;
 
+            // 씬 상태와 같은 자리에서 역할도 찍는다. 지금은 로비가 아직 살아 있다 —
+            // 게임 씬이 열리면 로비 백엔드가 사라져 물어볼 곳이 없어진다.
+            CaptureRoles();
+
             // 본게임 씬에서는 항상 세운다. 스폰은 Host 에서만 일어나므로
             // 이 플래그도 Host 것만 의미가 있다 (PlayerSpawner 가 IsServer 로 거른다).
             _networkScene = SceneRef.FromIndex(buildIndex);
@@ -335,6 +365,89 @@ namespace GetOut.Network
 
             return true;
         }
+
+        /// <summary>
+        /// 로비 참가자의 확정 역할을 <see cref="_roleSnapshot"/> 에 옮겨 담는다.
+        /// 반드시 로비가 살아 있을 때 불러야 한다.
+        /// </summary>
+        /// <remarks>
+        /// <b><c>Unassigned</c> 는 담지 않는다.</b> 카운트다운 전에는 전원이 그 값이라,
+        /// 담아두면 "역할이 있는데 Unassigned" 와 "아예 못 찍었다" 가 구분되지 않는다.
+        /// 없는 사람은 조회에서 <c>Unassigned</c> 로 나오므로 결과는 같고, 뜻만 분명해진다.
+        /// </remarks>
+        private void CaptureRoles()
+        {
+            _roleSnapshot.Clear();
+
+            var players = _lobby?.Players;
+
+            if (players == null) { return; }
+
+            for (var i = 0; i < players.Count; i++)
+            {
+                var info = players[i];
+
+                if (info.FinalRole == FinalRole.Unassigned) { continue; }
+
+                _roleSnapshot[info.Id] = info.FinalRole;
+            }
+        }
+
+        /// <summary>
+        /// 찍어둔 확정 역할을 돌려준다. 모르면 <see cref="FinalRole.Unassigned"/>.
+        /// <see cref="PlayerSpawner"/> 가 자리를 고를 때 쓴다.
+        /// </summary>
+        /// <remarks>
+        /// <b>모른다고 스폰을 막지 않는다.</b> 역할 없이도 사람은 서야 한다.
+        /// 스포너가 <c>Unassigned</c> 를 "아무 자리나" 로 다룬다.
+        /// </remarks>
+        /// <summary>
+        /// 그 사람의 확정 역할을 찾는다. 없으면 <c>false</c>.
+        ///
+        /// <para>
+        /// <b>Host 에서만 값이 있다.</b> 스냅샷을 찍는 <see cref="CaptureRoles"/> 가
+        /// <see cref="LoadNetworkScene"/> 안, 그것도 <c>IsServer</c> 검사 뒤에 있다.
+        /// <b>클라이언트에서 부르면 언제나 <c>false</c> 다</b> — 컴파일도 되고 예외도 안 난다.
+        /// </para>
+        ///
+        /// <code>
+        /// 찍힘    LoadNetworkScene   게임 씬으로 넘어가기 직전
+        /// 지워짐  ReleaseSpawnState  방이 끝날 때
+        /// </code>
+        ///
+        /// <para>
+        /// <b><c>false</c> 는 세 가지를 뭉뚱그린다.</b> Host 가 아니거나, 아직 게임 씬에
+        /// 안 들어갔거나, 그 사람이 로비 명부에 없거나(중도 참가).
+        ///
+        /// <b>나누지 않는 근거는 소비자 쪽에 있다.</b> Interaction 의 처리 문법이
+        /// "역할 없음 = 요청 무시" 하나뿐이라, 셋을 갈라 받아도 다르게 행동할 방법이 없다
+        /// (2026-09-01 확인). <see cref="FinalRole.Unassigned"/> 까지 네 경우가
+        /// 같은 곳으로 수렴한다. <b>지금 없어서가 아니라 앞으로도 필요 없다.</b>
+        /// 다르게 행동해야 하는 소비자가 생기면 그때 나눈다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>못 찾으면 <paramref name="role"/> 은 <see cref="FinalRole.Unassigned"/> 다.</b>
+        /// 돌려주는 값을 무시하고 <paramref name="role"/> 만 써도 안전하다 —
+        /// 우연이 아니라 보장이다.
+        /// </para>
+        ///
+        /// <para>
+        /// Interaction 담당 요청으로 열었다 (2026-09-01). 그쪽 어댑터가 경계에서
+        /// <see cref="PlayerRef"/> 를 받으므로 이 모양이 맞다.
+        /// <see cref="FusionLobbyBackend.ToPlayerId"/> 가 <c>internal</c> 이라
+        /// 바깥에서는 직접 변환할 수 없다.
+        /// </para>
+        /// </summary>
+        public bool TryResolveRole(PlayerRef player, out FinalRole role)
+            => _roleSnapshot.TryGetValue(FusionLobbyBackend.ToPlayerId(player), out role);
+
+        /// <summary>
+        /// 스포너에게 넘길 역할. 모르면 <see cref="FinalRole.Unassigned"/>.
+        /// 조회는 <see cref="TryResolveRole"/> 하나만 쓴다 — 두 벌이 되면 갈라진다.
+        /// </summary>
+        private FinalRole ResolveRole(PlayerRef player)
+            => TryResolveRole(player, out var role) ? role : FinalRole.Unassigned;
 
         private void Awake()
         {
@@ -386,7 +499,10 @@ namespace GetOut.Network
             // 여기서 막지 않으면 사람이 들어올 때마다 같은 오류가 반복해서 나온다.
             if (playerPrefab != null)
             {
-                _spawner = new PlayerSpawner(playerPrefab);
+                // 역할은 함수로 넘긴다. 스냅샷을 통째로 주면 스포너가 사전 수명까지
+                // 신경 써야 하고, 여기서 값을 갱신해도 스포너가 옛 사본을 들게 된다.
+                // FusionSessionBackend 가 씬을 Func 로 받는 것과 같은 이유다.
+                _spawner = new PlayerSpawner(playerPrefab, ResolveRole);
             }
             else
             {
@@ -764,6 +880,10 @@ namespace GetOut.Network
             _spawner?.Reset();
 
             if (_relay != null) { _relay.ProvideInput = null; }
+
+            // 찍어둔 역할도 버린다. 남겨두면 지난 판의 집주인이
+            // 다음 방에서도 집주인 자리에 선다. 역할은 방마다 새로 정한다.
+            _roleSnapshot.Clear();
 
             // 게임 씬으로 옮겨간 값을 되돌린다. 이게 없으면 다음 방이 게임 씬에서 열린다.
             RestorePreGameScene();
