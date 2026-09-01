@@ -34,9 +34,20 @@ namespace GetOut.Interaction
         // "발동한 함정은 소모된다" — 재사용형 함정이 생기면 이 값이 false가 된다.
         public readonly bool ConsumedOnTrigger;
 
+        // 넉백 축. 0이면 밀려나지 않는다. "밟으면 일정거리 밀려나가는" 계열(바나나 후보)의
+        // 자리 — 정의는 거리만 공급하고, 방향(함정→도둑)과 실제 밀어내는 이동은 효과를
+        // 적용하는 층의 일이다.
+        public readonly float KnockbackDistanceMeters;
+
+        // 시야 축. 0이면 차단 없음. 화면을 가리는 연출은 UI 층의 일이고 정의는
+        // 지속시간만 공급한다.
+        public readonly float VisionBlockSeconds;
+
         // 생성자를 거쳤으면 항상 참 (중립 배수 1도 0보다 크다) — default 우회 탐지용.
         public bool IsInitialized => MoveSpeedMultiplier > 0f;
 
+        // 넉백·시야 차단은 중립값이 0(없음)이라 기본 인자로 둔다 — 배수 0이 위험한
+        // 이동 축과 달리, 채워지지 않아도 조용히 최강이 되는 길이 없다.
         public TrapEffect(
             bool alertsOnTrigger,
             float moveSpeedMultiplier,
@@ -44,7 +55,9 @@ namespace GetOut.Interaction
             IncapacitationKind incapacitationOnTrigger,
             float damage,
             bool dropsMoneyBag,
-            bool consumedOnTrigger)
+            bool consumedOnTrigger,
+            float knockbackDistanceMeters = 0f,
+            float visionBlockSeconds = 0f)
         {
             // 이 검사가 없으면 default(TrapEffect)의 배수 0이 "완전 이동 불가 함정"으로 읽힌다.
             // 중립값은 1(둔화 없음)이지 0이 아니므로, 채워지지 않은 효과 블록이 조용히
@@ -61,6 +74,14 @@ namespace GetOut.Interaction
             {
                 throw new ArgumentOutOfRangeException(nameof(damage), "피해량은 음수일 수 없다.");
             }
+            if (knockbackDistanceMeters < 0f)
+            {
+                throw new ArgumentOutOfRangeException(nameof(knockbackDistanceMeters), "넉백 거리는 음수일 수 없다 (0 = 넉백 없음).");
+            }
+            if (visionBlockSeconds < 0f)
+            {
+                throw new ArgumentOutOfRangeException(nameof(visionBlockSeconds), "시야 차단 시간은 음수일 수 없다 (0 = 차단 없음).");
+            }
 
             AlertsOnTrigger = alertsOnTrigger;
             MoveSpeedMultiplier = moveSpeedMultiplier;
@@ -69,6 +90,8 @@ namespace GetOut.Interaction
             Damage = damage;
             DropsMoneyBag = dropsMoneyBag;
             ConsumedOnTrigger = consumedOnTrigger;
+            KnockbackDistanceMeters = knockbackDistanceMeters;
+            VisionBlockSeconds = visionBlockSeconds;
         }
     }
 }

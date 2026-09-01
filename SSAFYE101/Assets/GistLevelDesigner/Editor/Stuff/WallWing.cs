@@ -80,16 +80,21 @@ namespace GistLevelDesigner {
             return growDirection * Wall.GetWallLength() * chain.Length;
         }
         public  WingData GatherData(string rootPrefabPath) {
+            // GetCorrespondingObjectFromSourceAtPath can return null (object not part of the root prefab
+            // source), which used to be passed straight into TryGetGUIDAndLocalFileIdentifier and throw a
+            // NullReferenceException every time data was gathered/saved.
             long[] chainFileIDs = new long[chain.Length];
             for (int i = 0; i < chain.Length; i++) {
                 var chainOriginal = PrefabUtility.GetCorrespondingObjectFromSourceAtPath(chain[i], rootPrefabPath);
-                AssetDatabase.TryGetGUIDAndLocalFileIdentifier(chainOriginal, out string _, out long chainLocalFileID);
+                long chainLocalFileID = -1;
+                if (chainOriginal != null) AssetDatabase.TryGetGUIDAndLocalFileIdentifier(chainOriginal, out string _, out chainLocalFileID);
                 chainFileIDs[i] = chainLocalFileID;
             }
             long capLocalFileID;
             if (cap != null) {
                 var capOriginal = PrefabUtility.GetCorrespondingObjectFromSourceAtPath(cap, rootPrefabPath);
-                AssetDatabase.TryGetGUIDAndLocalFileIdentifier(capOriginal, out string _, out capLocalFileID);
+                capLocalFileID = -1;
+                if (capOriginal != null) AssetDatabase.TryGetGUIDAndLocalFileIdentifier(capOriginal, out string _, out capLocalFileID);
             } else {
                 capLocalFileID = -1;
             }

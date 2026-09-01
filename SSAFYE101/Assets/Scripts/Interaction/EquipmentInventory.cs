@@ -20,8 +20,9 @@ namespace GetOut.Interaction
     // 규칙 층에는 EquipmentFlags 보유 비트를 공급한다 — 어댑터 BuildSnapshot의
     // EquipmentFlags.None 스텁이 GetEquipmentFlags로 교체된다.
     //
-    // 가위 외 일반 장비의 자발적 드롭은 여기 없다 — "장비 추가, 슬롯 증가, 가위 전달·
-    // 자동 교환을 제외한 일반 장비의 자발적 드롭은 별도 Jira 티켓에서 확장한다".
+    // 일반 장비의 자발적 드롭은 TryDrop 하나로 받는다 — 원문이 별도 티켓으로 미뤘던
+    // "가위 전달·자동 교환을 제외한 일반 장비의 자발적 드롭"의 확장이고, 가위 드롭도
+    // 같은 입구로 수렴한다(차단 조건이 동일 세트라 전용 메서드가 필요 없다).
     public sealed class EquipmentInventory
     {
         private struct RepickupBan
@@ -224,14 +225,21 @@ namespace GetOut.Interaction
             return EquipmentPickupResult.Allow(dropped.ItemId);
         }
 
-        // 가위 자발적 드롭 — "가위를 가진 자유로운 도둑은 가위를 자발적으로 바닥에
-        // 내려놓거나 다른 자유로운 도둑에게 건넬 수 있다. 드롭과 전달은 Host가 소유권,
-        // 거리, 대상 상태를 검증한다."
+        // 일반 장비 자발적 드롭 — 가위 조항("가위를 가진 자유로운 도둑은 가위를 자발적으로
+        // 바닥에 내려놓거나 다른 자유로운 도둑에게 건넬 수 있다. 드롭과 전달은 Host가
+        // 소유권, 거리, 대상 상태를 검증한다")을 일반 장비 전체로 확장한 입구다 —
+        // 원문이 별도 티켓으로 미룬 "가위 전달·자동 교환을 제외한 일반 장비의 자발적 드롭".
+        //
+        // 대상은 일반 칸의 장비뿐이다. 기본 무기는 IndexOfKind가 건너뛰어 NotCarrying으로
+        // 떨어지고("기본 무기는 자발적으로 바닥에 내려놓거나 다른 플레이어에게 전달할 수
+        // 없으며"), 케이블타이는 일반 칸에 존재하지 않아 같은 사유로 떨어진다(전용 슬롯의
+        // 드롭은 이 확장의 범위 밖).
+        //
         // 재획득 금지는 걸지 않는다 — 원문이 그 금지를 자동 교환 드롭에만 건다.
-        public EquipmentDropResult TryDropScissors(in ActorSnapshot actor, bool hasValidGroundSpot)
+        public EquipmentDropResult TryDrop(in ActorSnapshot actor, EquipmentKind kind, bool hasValidGroundSpot)
         {
             List<EquipmentItem> carried = CarriedOf(actor.ActorId);
-            int index = IndexOfKind(carried, EquipmentKind.Scissors);
+            int index = IndexOfKind(carried, kind);
             if (index < 0)
             {
                 return EquipmentDropResult.Deny(EquipmentDropDenyReason.NotCarrying);
@@ -243,6 +251,12 @@ namespace GetOut.Interaction
             if (_restraints.IsRestrained(actor.ActorId))
             {
                 return EquipmentDropResult.Deny(EquipmentDropDenyReason.ActorRestrained);
+            }
+            // 차 안에서 바닥 드롭은 성립하지 않는다 — 어댑터의 유효 표면 측정에 맡기지
+            // 않고 코어가 명시한다(관례 의존 제거).
+            if (_carSeats.IsAboard(actor.ActorId))
+            {
+                return EquipmentDropResult.Deny(EquipmentDropDenyReason.AboardCar);
             }
             if (!hasValidGroundSpot)
             {
@@ -382,18 +396,55 @@ namespace GetOut.Interaction
             return flags;
         }
 
-        // 연결 해제 시 호출한다. "가위를 소지한 도둑이 연결 해제하면 가위를 바닥에
-        // 떨어뜨리지 않고 해당 플레이어와 함께 경기에서 제거한다" — 소지 장비 전부를
-        // 플레이어와 함께 지운다. 가위 외 장비의 이탈 처리는 원문에 없어 가위와 같은
-        // 제거로 통일한다 — 원문 보완 제안은 팀 확인 대기.
-        public bool RemoveActor(int actorId)
+        // 연결 해제 시 호출한다. 기본 무기를 제외한 소지 장비 전부를 바닥에 떨어뜨린다 —
+        // 가위·빠루 같은 진행 수단이 이탈자와 함께 판에서 소멸하면 남은 인원의 승리 루트가
+        // 사라질 수 있다. 원문 "가위를 바닥에 떨어뜨리지 않고 해당 플레이어와 함께 경기에서
+        // 제거한다"의 개정 방향이며 팀 확인 대기.
+        //
+        // 기본 무기는 역할 지급품이라 플레이어와 함께 제거한다. 케이블타이는 묶음이 소지
+        // 상태의 개념이라 보유 수량만큼 바닥 실물을 새로 발급한다. 재획득 금지는 걸지
+        // 않는다 — 원문이 그 금지를 자동 교환 드롭에만 건다.
+        //
+        // 반환 = 바닥에 떨어진 실물 목록(없으면 빈 목록). 어댑터가 이탈 위치에 실물을
+        // 스폰하는 데 쓴다 — 지점 선정은 맵 층의 일이고 장부는 사실만 기록한다.
+        public List<EquipmentItem> RemoveActor(int actorId) => RemoveActor(actorId, dropToGround: true);
+
+        // dropToGround가 거짓이면 장비는 바닥 기록 없이 소멸한다 — 이탈자의 마지막 위치를
+        // 알 수 없어 실물을 놓을 자리가 없는 경우다. 실물 없는 바닥 기록은 "보이지 않는데
+        // 주울 수 있는" 유령 장비가 되므로 장부에도 남기지 않는다.
+        public List<EquipmentItem> RemoveActor(int actorId, bool dropToGround)
         {
-            bool removed = _carried.Remove(actorId);
-            if (_cableTies.Remove(actorId))
+            List<EquipmentItem> dropped = new List<EquipmentItem>();
+            if (_carried.TryGetValue(actorId, out List<EquipmentItem> carried))
             {
-                removed = true;
+                for (int i = 0; i < carried.Count; i++)
+                {
+                    if (carried[i].IsBasicIssue)
+                    {
+                        continue;
+                    }
+                    if (dropToGround)
+                    {
+                        _ground[carried[i].ItemId] = carried[i];
+                    }
+                    dropped.Add(carried[i]);
+                }
+                _carried.Remove(actorId);
             }
-            return removed;
+            if (_cableTies.TryGetValue(actorId, out int tieCount))
+            {
+                for (int i = 0; i < tieCount; i++)
+                {
+                    EquipmentItem tie = new EquipmentItem(_nextItemId++, EquipmentKind.CableTie, false);
+                    if (dropToGround)
+                    {
+                        _ground[tie.ItemId] = tie;
+                    }
+                    dropped.Add(tie);
+                }
+                _cableTies.Remove(actorId);
+            }
+            return dropped;
         }
 
         public bool TryGetGroundItem(int itemId, out EquipmentItem item) => _ground.TryGetValue(itemId, out item);
