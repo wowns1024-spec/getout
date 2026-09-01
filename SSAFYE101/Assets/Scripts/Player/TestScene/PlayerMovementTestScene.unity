@@ -222,7 +222,7 @@ AudioSource:
   m_GameObject: {fileID: 917260690}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: -3264459257028442670, guid: 87af6d8554a088142b7e884e93cf1704, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 0
@@ -338,7 +338,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: GetOut.Player::SoundSmokeTest
   soundManager: {fileID: 917260691}
-  testClip: {fileID: 8300000, guid: 518b7525b2dd5414aa9680483dca2298, type: 3}
+  testClip: {fileID: 8300000, guid: f553e885457ddc4419dc926604474f07, type: 3}
 --- !u!1 &1259655775
 GameObject:
   m_ObjectHideFlags: 0
