@@ -407,7 +407,12 @@ namespace GetOut.Interaction
         //
         // 반환 = 바닥에 떨어진 실물 목록(없으면 빈 목록). 어댑터가 이탈 위치에 실물을
         // 스폰하는 데 쓴다 — 지점 선정은 맵 층의 일이고 장부는 사실만 기록한다.
-        public List<EquipmentItem> RemoveActor(int actorId)
+        public List<EquipmentItem> RemoveActor(int actorId) => RemoveActor(actorId, dropToGround: true);
+
+        // dropToGround가 거짓이면 장비는 바닥 기록 없이 소멸한다 — 이탈자의 마지막 위치를
+        // 알 수 없어 실물을 놓을 자리가 없는 경우다. 실물 없는 바닥 기록은 "보이지 않는데
+        // 주울 수 있는" 유령 장비가 되므로 장부에도 남기지 않는다.
+        public List<EquipmentItem> RemoveActor(int actorId, bool dropToGround)
         {
             List<EquipmentItem> dropped = new List<EquipmentItem>();
             if (_carried.TryGetValue(actorId, out List<EquipmentItem> carried))
@@ -418,7 +423,10 @@ namespace GetOut.Interaction
                     {
                         continue;
                     }
-                    _ground[carried[i].ItemId] = carried[i];
+                    if (dropToGround)
+                    {
+                        _ground[carried[i].ItemId] = carried[i];
+                    }
                     dropped.Add(carried[i]);
                 }
                 _carried.Remove(actorId);
@@ -428,7 +436,10 @@ namespace GetOut.Interaction
                 for (int i = 0; i < tieCount; i++)
                 {
                     EquipmentItem tie = new EquipmentItem(_nextItemId++, EquipmentKind.CableTie, false);
-                    _ground[tie.ItemId] = tie;
+                    if (dropToGround)
+                    {
+                        _ground[tie.ItemId] = tie;
+                    }
                     dropped.Add(tie);
                 }
                 _cableTies.Remove(actorId);

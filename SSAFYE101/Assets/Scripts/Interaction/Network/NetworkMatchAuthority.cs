@@ -109,16 +109,35 @@ namespace GetOut.Interaction.Network
         // 풀리므로 여기서 직접 걷을 것은 좌석·함정 지점 잠금·장비 드롭이다.
         public MatchEndReason HostHandlePlayerLeft(PlayerRef player, Vector3 lastPosition)
         {
+            return HandlePlayerLeft(player, hasLastPosition: true, lastPosition);
+        }
+
+        // 위치 없는 이탈 — 이탈자 오브젝트가 이미 사라져 마지막 위치를 읽지 못한 경우의
+        // 입구. 장비는 드롭 대신 소멸한다(원점에 실물을 쏟지 않는다). 그 외 정리는 동일.
+        public MatchEndReason HostHandlePlayerLeft(PlayerRef player)
+        {
+            return HandlePlayerLeft(player, hasLastPosition: false, default);
+        }
+
+        private MatchEndReason HandlePlayerLeft(PlayerRef player, bool hasLastPosition, Vector3 lastPosition)
+        {
             if (!HasStateAuthority || _context == null)
             {
                 return MatchEndReason.None;
             }
-            int actorId = player.PlayerId;
+            int actorId = ActorIds.From(player);
             _context.CarSeats.Disembark(actorId);
             _context.TrapSiteSource.ReleaseSite(actorId);
             if (_context.EquipmentManager != null)
             {
-                _context.EquipmentManager.HostRemoveActor(player, lastPosition);
+                if (hasLastPosition)
+                {
+                    _context.EquipmentManager.HostRemoveActor(player, lastPosition);
+                }
+                else
+                {
+                    _context.EquipmentManager.HostRemoveActor(player);
+                }
             }
             if (!IsMatchReady)
             {

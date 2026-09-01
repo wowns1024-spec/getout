@@ -49,7 +49,7 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            _context.Equipment.GrantBasicWeapon(player.PlayerId, kind);
+            _context.Equipment.GrantBasicWeapon(ActorIds.From(player), kind);
         }
 
         // 맵 배치 스폰(케이블타이 4·빠루 1~3·근접 무기 최소 1 보장) — 지점 선정은 Level 몫.
@@ -123,12 +123,24 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            List<EquipmentItem> dropped = _context.Equipment.RemoveActor(player.PlayerId);
+            List<EquipmentItem> dropped = _context.Equipment.RemoveActor(ActorIds.From(player));
             for (int i = 0; i < dropped.Count; i++)
             {
                 Vector3 offset = new Vector3((i % 3) * 0.4f, 0f, (i / 3) * 0.4f);
                 HostSpawnGroundItem(dropped[i], dropPosition + offset);
             }
+        }
+
+        // 위치를 모르는 이탈 — 아바타가 이미 사라져 마지막 위치를 읽지 못한 경우다.
+        // 이탈 시점은 네트워크가 정하는 바깥 사건이므로 드롭을 건너뛰고 장비를 소멸시킨다.
+        // 원점(Vector3.zero) 같은 임의 좌표에 실물을 쏟는 것보다 낫다.
+        public void HostRemoveActor(PlayerRef player)
+        {
+            if (!HasStateAuthority || _context == null)
+            {
+                return;
+            }
+            _context.Equipment.RemoveActor(ActorIds.From(player), dropToGround: false);
         }
 
         // --- 실물 수명 ---

@@ -118,7 +118,7 @@ namespace GetOut.Interaction.Network
                 return;
             }
 
-            if (!_tracker.TryStart(new HoldRequest(requester.PlayerId, TargetId), rule.HoldSeconds))
+            if (!_tracker.TryStart(new HoldRequest(ActorIds.From(requester), TargetId), rule.HoldSeconds))
             {
                 return;
             }

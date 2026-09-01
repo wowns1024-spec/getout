@@ -35,7 +35,7 @@ namespace GetOut.Interaction.Network
         private Vector3 _lockedPosition;
         private Quaternion _lockedRotation;
 
-        private int PlacerActorId => Object.InputAuthority.PlayerId;
+        private int PlacerActorId => ActorIds.From(Object.InputAuthority);
 
         public override void Spawned()
         {

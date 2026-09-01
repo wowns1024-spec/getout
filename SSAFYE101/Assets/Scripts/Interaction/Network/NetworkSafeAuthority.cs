@@ -76,8 +76,8 @@ namespace GetOut.Interaction.Network
                 return;
             }
             bool isOperator = _operationRule.TryGetOperator(out int operatorId)
-                && operatorId == requester.PlayerId;
-            if (isOperator && (Context.Equipment.GetEquipmentFlags(requester.PlayerId) & EquipmentFlags.Crowbar) != 0)
+                && operatorId == ActorIds.From(requester);
+            if (isOperator && (Context.Equipment.GetEquipmentFlags(ActorIds.From(requester)) & EquipmentFlags.Crowbar) != 0)
             {
                 base.HostInteractPressed(requester); // 빠루 3초 홀드
                 return;
@@ -104,7 +104,7 @@ namespace GetOut.Interaction.Network
             {
                 return false;
             }
-            bool released = _operationRule.ReleaseOperation(requester.PlayerId);
+            bool released = _operationRule.ReleaseOperation(ActorIds.From(requester));
             if (released)
             {
                 _operatorRef = PlayerRef.None;
@@ -129,7 +129,7 @@ namespace GetOut.Interaction.Network
             // 스냅샷 구성 실패(역할 소실 등)는 자격 상실과 같은 처리로 해제한다.
             if (!TryBuildSnapshot(_operatorRef, out ActorSnapshot snapshot))
             {
-                _operationRule.ReleaseOperation(_operatorRef.PlayerId);
+                _operationRule.ReleaseOperation(ActorIds.From(_operatorRef));
                 _operatorRef = PlayerRef.None;
                 SyncReplicatedState();
                 return;
@@ -206,7 +206,7 @@ namespace GetOut.Interaction.Network
             if (_progress.IsOpened)
             {
                 // 조작자의 손으로 열렸다 — 다음 틱의 Completed를 기다리지 않고 즉시 연쇄.
-                _operationRule.ReleaseOperation(requester.PlayerId);
+                _operationRule.ReleaseOperation(ActorIds.From(requester));
                 _operatorRef = PlayerRef.None;
                 OnSafeOpened();
             }
@@ -218,7 +218,7 @@ namespace GetOut.Interaction.Network
             return HasStateAuthority
                 && _operationRule != null
                 && _operationRule.TryGetOperator(out int operatorId)
-                && operatorId == requester.PlayerId;
+                && operatorId == ActorIds.From(requester);
         }
 
         // "금고가 한 번 열리면 다시 잠기지 않으며" — 개방의 연쇄는 돈보따리 해방 하나다.
