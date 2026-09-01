@@ -16,15 +16,18 @@ namespace GetOut.Player
         [SerializeField] private InputActionReference jumpAction;
         [SerializeField] private InputActionReference sprintAction;
         [SerializeField] private InputActionReference interactAction;
+        [SerializeField] private InputActionReference fireAction;
+        [SerializeField] private InputActionReference altFireAction;
+        [SerializeField] private InputActionReference dropAction;
 
         // PlayerLookSettings 참조 추가
         //         감도를 여기서 곱해야 하므로 필요하다
         [SerializeField] private PlayerLookSettings settings;
         // 프레임/틱 간극을 메우기 위한 큐.
         // Update 는 프레임마다, OnInput 은 틱마다 호출되므로
-        // 짧은 입력이 틱 사이에 끼어 사라지는 것을 막는다.
+        // 짧은 입력이 틱 사이에 끼어 사라지는 것을 막는다.(Jump전용)
         private bool jumpQueued;
-        private bool interactQueued;
+
         //누적 필드 추가
         //         private Vector2 lookAccumulated;
         //         jumpQueued 옆에 두면 성격이 같아 읽기 좋다
@@ -38,6 +41,9 @@ namespace GetOut.Player
             jumpAction.action.Enable();
             interactAction.action.Enable();
             lookAction.action.Enable();
+            fireAction.action.Enable();
+            altFireAction.action.Enable();
+            dropAction.action.Enable();
         }
 
         private void OnDisable()
@@ -48,22 +54,21 @@ namespace GetOut.Player
             jumpAction.action.Disable();
             interactAction.action.Disable();
             lookAction.action.Disable();
+            fireAction.action.Disable();
+            altFireAction.action.Disable();
+            dropAction.action.Disable();
         }
 
         private void Update()
         {
-            // 눌림 감지해서 큐에 세우기
-            //         jumpAction.action.WasPressedThisFrame() 이면 jumpQueued = true
-            //         interact 도 동일
-            //         한 번 true 가 되면 OnInput 이 소비할 때까지 유지된다
+            // 눌림 감지해서 큐에 세우기 — 순간 입력인 Jump 전용.
+            // 한 번 true 가 되면 OnInput 이 소비할 때까지 유지된다.
+            // (지속 입력들은 CollectInput 에서 IsPressed 로 직접 읽는다)
             if (jumpAction.action.WasPressedThisFrame())
             {
                 jumpQueued = true;
             }
-            if (interactAction.action.WasPressedThisFrame())
-            {
-                interactQueued = true;
-            }
+
             //마우스 델타를 매 프레임 누적
             //         lookAccumulated += lookAction.action.ReadValue<Vector2>();
             lookAccumulated += lookAction.action.ReadValue<Vector2>();
@@ -85,16 +90,20 @@ namespace GetOut.Player
             // 계약상 감도가 이미 곱해진 값을 보내야 하므로 여기서 곱한다.
             data.LookDelta = lookAccumulated * settings.Sensitivity;
             // 버튼 채우기
-            //         Sprint 는 큐가 아니라 현재 눌림 상태 그대로
-            //         Interact 는 Jump 와 동일하게 큐 사용
+            //   Jump 만 큐 (틱 사이 짧은 탭 보존이 필요한 순간 입력)
+            //   나머지는 현재 눌림 상태 그대로 — 즉시형 판정은 소비자가
+            //   GetPressed(previousButtons) 에지 검출로 (S15P21E101-129)
             data.Buttons.Set((int)PlayerInputButton.Jump, jumpQueued);
-            data.Buttons.Set((int)PlayerInputButton.Interact, interactQueued);
+            data.Buttons.Set((int)PlayerInputButton.Interact,interactAction.action.IsPressed());
             data.Buttons.Set((int)PlayerInputButton.Sprint, sprintAction.action.IsPressed());
+            data.Buttons.Set((int)PlayerInputButton.Fire, fireAction.action.IsPressed());
+            data.Buttons.Set((int)PlayerInputButton.AltFire, altFireAction.action.IsPressed());
+            data.Buttons.Set((int)PlayerInputButton.Drop, dropAction.action.IsPressed());
 
             // 큐 비우기
             //     비우지 않으면 한 번 누른 점프가 계속 반복된다
             jumpQueued = false;
-            interactQueued = false;
+
             // 누적값도 비운다
             //         Vector2.zero 로 초기화
             //         비우지 않으면 계속 더해져서 시점이 폭주한다
