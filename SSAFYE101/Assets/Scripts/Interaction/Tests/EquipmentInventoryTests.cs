@@ -472,6 +472,28 @@ namespace GetOut.Interaction.Tests
             Assert.That(_inventory.Carries(ThiefB, EquipmentKind.Scissors), Is.True);
         }
 
+        [Test]
+        public void 이탈_위치를_모르면_장비는_바닥_기록_없이_소멸한다()
+        {
+            // 이탈자 실물이 이미 사라져 놓을 자리가 없는 경우 — 실물 없는 바닥 기록은
+            // "보이지 않는데 주울 수 있는" 유령 장비가 되므로 장부에도 남기지 않는다.
+            _inventory.GrantBasicWeapon(ThiefA, EquipmentKind.TranquilizerGun);
+            EquipmentItem scissors = _inventory.CreateGroundItem(EquipmentKind.Scissors);
+            _inventory.TryPickUp(Actor(ThiefA, PlayerRole.Thief), scissors.ItemId, false);
+            EquipmentItem tie = _inventory.CreateGroundItem(EquipmentKind.CableTie);
+            _inventory.TryPickUp(Actor(Homeowner, PlayerRole.Homeowner), tie.ItemId, false);
+
+            var removedThief = _inventory.RemoveActor(ThiefA, dropToGround: false);
+            var removedOwner = _inventory.RemoveActor(Homeowner, dropToGround: false);
+
+            Assert.That(removedThief.Count, Is.EqualTo(1), "기본 무기는 소멸 목록에도 없다");
+            Assert.That(removedOwner.Count, Is.EqualTo(1));
+            Assert.That(_inventory.Carries(ThiefA, EquipmentKind.Scissors), Is.False);
+            Assert.That(_inventory.CableTieCount(Homeowner), Is.Zero);
+            Assert.That(_inventory.TryGetGroundItem(scissors.ItemId, out _), Is.False, "바닥 기록이 없다");
+            Assert.That(_inventory.TryGetGroundItem(removedOwner[0].ItemId, out _), Is.False);
+        }
+
         // --- 설정 가드 ---
 
         [Test]

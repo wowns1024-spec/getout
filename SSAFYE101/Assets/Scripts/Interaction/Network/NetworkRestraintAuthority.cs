@@ -26,7 +26,7 @@ namespace GetOut.Interaction.Network
         private ScissorsRescueRule _rescueRule;
         private CableTieRestrainRule _restrainRule;
 
-        private int TargetActorId => Object.InputAuthority.PlayerId;
+        private int TargetActorId => ActorIds.From(Object.InputAuthority);
 
         protected override IHoldInteractionRule CreateRule()
         {

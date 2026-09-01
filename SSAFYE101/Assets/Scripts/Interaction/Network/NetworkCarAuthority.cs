@@ -44,7 +44,7 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            if (Context.CarSeats.IsAboard(requester.PlayerId))
+            if (Context.CarSeats.IsAboard(ActorIds.From(requester)))
             {
                 base.HostInteractPressed(requester);
                 return;
@@ -75,7 +75,7 @@ namespace GetOut.Interaction.Network
             {
                 return false;
             }
-            bool left = Context.CarSeats.Disembark(requester.PlayerId);
+            bool left = Context.CarSeats.Disembark(ActorIds.From(requester));
             if (left)
             {
                 SyncSeatState();

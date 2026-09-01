@@ -20,6 +20,7 @@ namespace GetOut.Interaction.Network
             float matchElapsedSeconds,
             out ActorSnapshot snapshot)
         {
+            int actorId = ActorIds.From(player);
             // 거리 실측. 아바타가 없으면(접속 종료 등) 거리 무한대 → 거리 이탈로 수렴.
             float distance = float.MaxValue;
             bool hasLineOfSight = true;
@@ -38,17 +39,17 @@ namespace GetOut.Interaction.Network
             EquipmentFlags equipment = EquipmentFlags.None;
             if (context != null)
             {
-                if (!context.TryGetRole(player.PlayerId, out role))
+                if (!context.TryGetRole(actorId, out role))
                 {
                     snapshot = default;
                     return false;
                 }
-                equipment = context.Equipment.GetEquipmentFlags(player.PlayerId);
+                equipment = context.Equipment.GetEquipmentFlags(actorId);
             }
 
             // [테스트전용] 상태이상은 Player 파트 공급(IncapacitationKind 종류 구분) 대기 — 통과값.
             snapshot = new ActorSnapshot(
-                player.PlayerId,
+                actorId,
                 role,
                 distance,
                 hasLineOfSight,
