@@ -46,6 +46,7 @@ namespace GetOut.UI
         private FinalRole presentedFinalRole = FinalRole.Unassigned;
         private bool wasFinalRoleRandomlyAssigned;
         private int selectedTrapIndex;
+        private Selectable _pendingSessionFocus;
 
         public bool LocalPreviewEnabled => localPreviewEnabled;
 
@@ -194,6 +195,7 @@ namespace GetOut.UI
 
         private void OpenExitModal()
         {
+            _pendingSessionFocus = null;
             view.ExitModal.SetActive(true);
             // 마우스로 열 때도 안전한 취소에 Focus를 두고 배경의 키보드 탐색을 차단한다.
             var group = view.MainMenuScreen.GetComponent<CanvasGroup>();
@@ -380,6 +382,7 @@ namespace GetOut.UI
         private void ShowScreen(ScreenId screen)
         {
             StopAllCoroutines();
+            _pendingSessionFocus = null;
             isCountdownRunning = false;
             currentScreen = screen;
 
@@ -691,10 +694,37 @@ namespace GetOut.UI
                 return;
             }
 
-            view.CreateRoomButton.interactable = canCreateRoom &&
-                                                 createRoomState != AsyncOperationState.Loading;
-            view.JoinRoomButton.interactable = canRequestJoin &&
-                                               joinRoomState != AsyncOperationState.Loading;
+            bool createEnabled = canCreateRoom && createRoomState != AsyncOperationState.Loading;
+            bool joinEnabled = canRequestJoin && joinRoomState != AsyncOperationState.Loading;
+            var selected = EventSystem.current?.currentSelectedGameObject;
+
+            // uGUI는 선택 중인 버튼을 비활성화하면 선택을 해제한다.
+            // 우리가 비활성화하는 선택만 기억해, 세션 준비 후 되살린다.
+            if (selected == view.CreateRoomButton.gameObject && !createEnabled)
+                _pendingSessionFocus = view.CreateRoomButton;
+            else if (selected == view.JoinRoomButton.gameObject && !joinEnabled)
+                _pendingSessionFocus = view.JoinRoomButton;
+            else if (selected != null)
+                _pendingSessionFocus = null;
+
+            view.CreateRoomButton.interactable = createEnabled;
+            view.JoinRoomButton.interactable = joinEnabled;
+            RestorePendingSessionFocus();
+        }
+
+        private void RestorePendingSessionFocus()
+        {
+            if (_pendingSessionFocus == null || EventSystem.current == null ||
+                EventSystem.current.currentSelectedGameObject != null) return;
+
+            // 입력창/팝업/전환 화면으로 옮긴 뒤 도착한 네트워크 알림이 포커스를 빼앗지 않는다.
+            if (currentScreen != ScreenId.MainMenu || !view.MainMenuScreen.activeInHierarchy ||
+                view.ExitModal.activeSelf || view.TransitionOverlay.activeSelf ||
+                view.CountdownOverlay.activeSelf || view.RadialWheel.activeSelf) return;
+            if (!_pendingSessionFocus.IsActive() || !_pendingSessionFocus.IsInteractable()) return;
+
+            EventSystem.current.SetSelectedGameObject(_pendingSessionFocus.gameObject);
+            _pendingSessionFocus = null;
         }
 
         private void RefreshLobbyRoom()

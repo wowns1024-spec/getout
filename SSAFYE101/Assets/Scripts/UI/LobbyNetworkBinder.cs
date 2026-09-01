@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using GetOut.Network;
 using UnityEngine;
 
@@ -32,6 +33,8 @@ namespace GetOut.UI
         private NetworkServices _services;
         private ISessionService _session;
         private ILobbyService _lobby;
+        private bool _hasPendingExitNotice;
+        private LobbyExitReason _pendingExitReason;
 
         /// <summary>
         /// <c>Awake</c> 가 아니라 <c>Start</c> 에서 붙는다.
@@ -77,10 +80,14 @@ namespace GetOut.UI
             // 이 오브젝트가 늦게 켜졌다면 알림이 이미 지나갔을 수 있다.
             // 구독 직후에 한 번 더 확인해야 그 경우를 놓치지 않는다.
             HandleLobbyAvailable();
+
+            PresentPendingExitNotice();
         }
 
         private void OnDestroy()
         {
+            PreservePendingExitNotice();
+
             if (_controller != null) { UnbindController(); }
 
             if (_session != null) { UnbindSession(); }
@@ -180,7 +187,12 @@ namespace GetOut.UI
         /// 방에 들어갔다. <b>화면 전환용이다. 이 시점에 로비는 아직 없다.</b>
         /// 로비 값은 <see cref="HandleLobbyAvailable"/> 에서 채운다.
         /// </summary>
-        private void HandleLobbyEntered() => _controller.PresentLobbyEntered();
+        private void HandleLobbyEntered()
+        {
+            _hasPendingExitNotice = false;
+            LobbyExitNoticeStore.Clear(_services);
+            _controller.PresentLobbyEntered();
+        }
 
         // ────────────────────────────────────────────────────────────
         //  로비 -> 화면
@@ -270,9 +282,77 @@ namespace GetOut.UI
         /// </summary>
         private void HandleLobbyExited(LobbyExitReason reason)
         {
+            // Multiple Peer의 러너가 Lobby 씬을 소유하므로, 세션 종료 시 이 UI도 함께 사라진다.
+            // 실제로 파괴될 때만 영구 서비스별 저장소에 옮겨 새 UI가 한 번 소비하게 한다.
+            _pendingExitReason = reason;
+            _hasPendingExitNotice = true;
             _controller.PresentLobbyExited(reason);
 
             DetachLobby();
+        }
+
+        private void PreservePendingExitNotice()
+        {
+            if (_hasPendingExitNotice == false || _services == null) { return; }
+
+            LobbyExitNoticeStore.Publish(_services, _pendingExitReason);
+            _hasPendingExitNotice = false;
+        }
+
+        private void PresentPendingExitNotice()
+        {
+            if (_services.Lobby != null)
+            {
+                // 이미 새 방이 붙었다면 지난 퇴장 안내가 현재 파티 화면을 덮으면 안 된다.
+                LobbyExitNoticeStore.Clear(_services);
+                return;
+            }
+
+            if (LobbyExitNoticeStore.TryConsume(_services, out var reason) == false) { return; }
+
+            _controller.PresentLobbyExited(reason);
+        }
+    }
+
+    /// <summary>
+    /// 사라지는 Lobby UI와 새로 열린 Lobby UI 사이에서 퇴장 사유 하나만 넘긴다.
+    /// NetworkServices 인스턴스를 키로 사용해 Fusion Multiple Peer의 피어별 상태를 섞지 않는다.
+    /// </summary>
+    internal static class LobbyExitNoticeStore
+    {
+        private sealed class Notice
+        {
+            public bool HasValue;
+            public LobbyExitReason Reason;
+        }
+
+        private static readonly ConditionalWeakTable<NetworkServices, Notice> Notices = new();
+
+        public static void Publish(NetworkServices services, LobbyExitReason reason)
+        {
+            if (services == null) { return; }
+
+            var notice = Notices.GetOrCreateValue(services);
+            notice.Reason = reason;
+            notice.HasValue = true;
+        }
+
+        public static bool TryConsume(NetworkServices services, out LobbyExitReason reason)
+        {
+            reason = default;
+            if (services == null || Notices.TryGetValue(services, out var notice) == false ||
+                notice.HasValue == false) { return false; }
+
+            reason = notice.Reason;
+            notice.HasValue = false;
+            return true;
+        }
+
+        public static void Clear(NetworkServices services)
+        {
+            if (services == null || Notices.TryGetValue(services, out var notice) == false) { return; }
+
+            notice.HasValue = false;
         }
     }
 }
