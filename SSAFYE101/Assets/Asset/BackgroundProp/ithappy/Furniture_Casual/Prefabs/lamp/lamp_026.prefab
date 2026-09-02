@@ -80,3 +80,4 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 5612100101288987012, guid: 9d3275a363966d643beef6bc12478ebc, type: 3}
+
