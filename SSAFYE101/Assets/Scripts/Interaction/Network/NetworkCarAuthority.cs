@@ -22,6 +22,8 @@ namespace GetOut.Interaction.Network
 
         // 복제 상태 — 클라이언트 표시용. 확정은 Host의 좌석 장부(CarSeats)가 한다.
         [Networked] public NetworkBool HasDeparted { get; private set; }
+        // 출발 확정 틱 — 출발 연출이 전 피어에서 같은 시점을 계산하는 기준.
+        [Networked] public int DepartedTick { get; private set; }
         [Networked] public byte OccupantCount { get; private set; }
 
         // 좌석별 탑승자 — 색인 = 좌석 번호 = 탑승 순서("첫 번째 탑승 도둑은 조수석에
@@ -177,6 +179,7 @@ namespace GetOut.Interaction.Network
             if (_departureRule.TryMarkDeparted(in snapshot, out IReadOnlyList<int> departedOccupants))
             {
                 HasDeparted = true;
+                DepartedTick = Runner.Tick;
                 SyncSeatState();
                 // 탑승자 반출·개인 결과 확정·종료 판정 — 원자 순서는 코어(ResolveCarDeparture)
                 // 한 호출 안에 있다. 미배선(단독 검증 씬)이면 출발 사실까지만.

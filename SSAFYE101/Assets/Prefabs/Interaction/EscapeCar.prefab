@@ -172,6 +172,7 @@ GameObject:
   - component: {fileID: 3417807691162000540}
   - component: {fileID: 6965445679563530799}
   - component: {fileID: 8974329336110491407}
+  - component: {fileID: 3318755471519319639}
   m_Layer: 0
   m_Name: EscapeCar
   m_TagString: Untagged
@@ -216,6 +217,7 @@ MonoBehaviour:
   NetworkedBehaviours:
   - {fileID: 8974329336110491407}
   - {fileID: 3417807691162000540}
+  - {fileID: 3318755471519319639}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &3417807691162000540
 MonoBehaviour:
@@ -245,6 +247,7 @@ MonoBehaviour:
   - {fileID: 7784600457369860091}
   _HasDeparted:
     RawValue: 0
+  _DepartedTick: 0
   _OccupantCount: 0
 --- !u!65 &6965445679563530799
 BoxCollider:
@@ -307,6 +310,21 @@ MonoBehaviour:
     MinImpactfulCollisionAlignment: 0.3
     ImpactStartCorrectionTime: 0.1
     ImpactCorrectionTimeComplete: 0.3
+--- !u!114 &3318755471519319639
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8395747447488527249}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 04bd38383bbe4314093e4eaeef23331b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.EscapeCarDepartureView
+  _departSpeedMetersPerSecond: 8
+  _departSeconds: 4
+  _renderers: []
 --- !u!1001 &4348233846344947602
 PrefabInstance:
   m_ObjectHideFlags: 0
