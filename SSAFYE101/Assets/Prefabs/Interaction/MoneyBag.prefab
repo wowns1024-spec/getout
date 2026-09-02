@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 1171281488790780879}
   - component: {fileID: 1455893189884213619}
   - component: {fileID: 7241700005285208970}
+  - component: {fileID: 3532865136683244462}
   m_Layer: 0
   m_Name: MoneyBag
   m_TagString: Untagged
@@ -55,6 +56,7 @@ MonoBehaviour:
   NetworkedBehaviours:
   - {fileID: 1455893189884213619}
   - {fileID: 7241700005285208970}
+  - {fileID: 3532865136683244462}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &1455893189884213619
 MonoBehaviour:
@@ -116,6 +118,21 @@ MonoBehaviour:
   _matchElapsedSecondsStub: 330
   _LocationState: 0
   _CarrierActorId: 0
+--- !u!114 &3532865136683244462
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1848280123936270377}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c423336d7781c084f8f5c4f1950a24b5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.MoneyBagCarryView
+  _view: {fileID: 1870047930068908648}
+  _renderers: []
+  _carryLocalOffset: {x: 0, y: 1.1, z: -0.35}
 --- !u!1 &6233999817306757260
 GameObject:
   m_ObjectHideFlags: 0
