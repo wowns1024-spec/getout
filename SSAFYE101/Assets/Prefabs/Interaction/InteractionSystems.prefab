@@ -13,6 +13,7 @@ GameObject:
   - component: {fileID: 6457749986392275417}
   - component: {fileID: 3375543315346416687}
   - component: {fileID: 7373106783117724588}
+  - component: {fileID: 2142935796895106355}
   m_Layer: 0
   m_Name: InteractionSystems
   m_TagString: Untagged
@@ -119,3 +120,16 @@ MonoBehaviour:
   _EndReasonState: 0
   _HomeownerWins:
     RawValue: 0
+--- !u!114 &2142935796895106355
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5483791396739437484}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3cae1c094cc443448f0c8451d1fca266, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.RoleSourceInstaller
+  _context: {fileID: 6457749986392275417}

@@ -144,8 +144,8 @@ Transform:
   m_GameObject: {fileID: 6233999817306757260}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.3, z: 0}
-  m_LocalScale: {x: 0.6, y: 0.6, z: 0.6}
+  m_LocalPosition: {x: -0, y: 0.25, z: -0.000000007913743}
+  m_LocalScale: {x: 0.53108233, y: 0.53108233, z: 0.53108233}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 292720417549476957}
@@ -157,7 +157,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6233999817306757260}
-  m_Mesh: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
+  m_Mesh: {fileID: -4591691535414999888, guid: 4c7b6916c515b364d978489a946949b5, type: 3}
 --- !u!135 &3235521726532741968
 SphereCollider:
   m_ObjectHideFlags: 0
@@ -177,8 +177,8 @@ SphereCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Radius: 0.5
-  m_Center: {x: 0, y: 0, z: 0}
+  m_Radius: 0.4707368
+  m_Center: {x: 0, y: 0, z: 0.000000014901161}
 --- !u!23 &6525225451353696111
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -204,7 +204,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+  - {fileID: 2100000, guid: 997789b5add66664387fd9a3051d5dba, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

@@ -76,6 +76,12 @@ namespace GetOut.Interaction
         // 마취총·테이저건은 "역할 제한 없는 일반 장비"인 맵 획득판이다.
         public EquipmentItem CreateGroundItem(EquipmentKind kind)
         {
+            if (kind == EquipmentKind.Lockpick)
+            {
+                // 락픽은 게임에서 제외됐다 — 금고 단계 생략은 빠루가 담당한다.
+                // 유일한 발급 입구가 여기이므로, 여기서 막히면 락픽은 세계에 존재할 수 없다.
+                throw new ArgumentException("락픽은 제외된 장비다 — 발급 배선 오류.", nameof(kind));
+            }
             EquipmentItem item = new EquipmentItem(_nextItemId++, kind, false);
             _ground[item.ItemId] = item;
             return item;
