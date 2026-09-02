@@ -36,6 +36,23 @@ namespace GetOut.Network
         public static bool HasStarted(int startTick) => startTick != NoTick;
 
         /// <summary>
+        /// 복제 필드에 담을 값. <b>Fusion 의 <c>[Networked]</c> 기본값 0 이 「없음」이 되도록
+        /// 1 을 더해 둔다.</b>
+        ///
+        /// <para>
+        /// 그냥 Tick 을 담고 0 을 「없음」으로 쓰면 세션 첫 틱에 스폰된 백엔드가 영원히
+        /// 시계 없음이 된다. 반대로 -1 을 「없음」으로 쓰려 해도 복제 기본값이 0 이라
+        /// 아무도 -1 을 넣지 않는다 — 가드가 있는 척만 하게 된다 (2026-09-02 리뷰 지적).
+        /// </para>
+        ///
+        /// <para>1 을 더해 두면 <b>「안 찍힘」이 기본값 그 자체</b>라 빠뜨릴 수가 없다.</para>
+        /// </summary>
+        public static int ToStored(int tick) => tick + 1;
+
+        /// <summary>복제 필드에서 읽은 값을 Tick 으로 되돌린다. 0(기본값)이면 <see cref="NoTick"/> 이다.</summary>
+        public static int FromStored(int storedValue) => storedValue - 1;
+
+        /// <summary>
         /// 시작 Tick 부터 흐른 초.
         ///
         /// <para>

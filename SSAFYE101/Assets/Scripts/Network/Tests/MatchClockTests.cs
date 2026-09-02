@@ -33,6 +33,38 @@ namespace GetOut.Network.Tests
             Assert.That(MatchClock.ElapsedSeconds(60, 0, Delta), Is.EqualTo(1f).Within(0.0001f));
         }
 
+        // ─── 복제 필드에 담는 방식 ──────────────────────────────────
+
+        /// <summary>
+        /// <b>Fusion 의 <c>[Networked]</c> 기본값 0 이 곧 「안 찍힘」이어야 한다.</b>
+        ///
+        /// <para>
+        /// 처음에는 -1 을 「없음」으로 두었는데, 복제 기본값이 0 이라 아무도 -1 을 넣지
+        /// 않아 가드가 있는 척만 했다 (2026-09-02 리뷰 지적). 1 을 더해 담으면
+        /// 잘못된 상태를 표현할 수가 없다.
+        /// </para>
+        /// </summary>
+        [Test]
+        public void 복제_기본값_0_은_시작하지_않은_것이다()
+        {
+            Assert.That(MatchClock.FromStored(0), Is.EqualTo(MatchClock.NoTick));
+            Assert.That(MatchClock.HasStarted(MatchClock.FromStored(0)), Is.False);
+        }
+
+        /// <summary>Tick 0 도 유효한 시작점이다. 여기가 무너지면 세션 첫 틱을 잃는다.</summary>
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(3600)]
+        [TestCase(25200)]
+        public void 담았다_꺼내면_같은_Tick_이다(int tick)
+        {
+            var stored = MatchClock.ToStored(tick);
+
+            Assert.That(stored, Is.Not.EqualTo(0), "담은 값이 0 이면 「안 찍힘」과 구분이 안 된다");
+            Assert.That(MatchClock.FromStored(stored), Is.EqualTo(tick));
+            Assert.That(MatchClock.HasStarted(MatchClock.FromStored(stored)), Is.True);
+        }
+
         [Test]
         public void 시작한_틱에는_0초다()
         {

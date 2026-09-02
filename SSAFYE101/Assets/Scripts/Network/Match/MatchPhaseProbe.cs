@@ -28,6 +28,16 @@ namespace GetOut.Network
         /// <summary>국면이 바뀐 시각. 화면에서 사라진 전이를 나중에 짚기 위한 것이다.</summary>
         private float _lastChangeAtSeconds;
 
+        /// <summary>
+        /// 그때 시계가 돌고 있었는가.
+        ///
+        /// <para>
+        /// 시계가 없으면 경과가 0 으로 오는데, 그걸 그대로 남기면 「정각 0초에 전이했다」로
+        /// 읽힌다. 이 창은 국면과 시계를 가르려고 있는 것이라 그 둘이 헷갈리면 안 된다.
+        /// </para>
+        /// </summary>
+        private bool _lastChangeHadClock;
+
         private void Update()
         {
             var services = NetworkServices.Instance;
@@ -37,10 +47,11 @@ namespace GetOut.Network
             if (services.CurrentMatchPhase == _lastSeenPhase) { return; }
 
             _lastSeenPhase = services.CurrentMatchPhase;
-            services.TryGetMatchElapsedSeconds(out _lastChangeAtSeconds);
+            _lastChangeHadClock = services.TryGetMatchElapsedSeconds(out _lastChangeAtSeconds);
 
-            Debug.Log($"[MatchPhaseProbe] 국면이 {_lastSeenPhase} 로 바뀌었다. " +
-                      $"본게임 경과 {_lastChangeAtSeconds:0.00}초");
+            var whenText = _lastChangeHadClock ? $"본게임 경과 {_lastChangeAtSeconds:0.00}초" : "시계 없음";
+
+            Debug.Log($"[MatchPhaseProbe] 국면이 {_lastSeenPhase} 로 바뀌었다. {whenText}");
         }
 
         private void OnGUI()
@@ -65,7 +76,9 @@ namespace GetOut.Network
             GUILayout.Label($"백엔드      {(services.IsMatchPhaseReady ? "준비됨" : "없음")}");
             GUILayout.Label($"시계        {(hasClock ? "돈다" : "없음")}");
             GUILayout.Label($"본게임 경과  {matchElapsed:0.00}초");
-            GUILayout.Label($"마지막 전이  {_lastSeenPhase} @ {_lastChangeAtSeconds:0.00}초");
+            var lastChangeText = _lastChangeHadClock ? $"{_lastChangeAtSeconds:0.00}초" : "시계 없음";
+
+            GUILayout.Label($"마지막 전이  {_lastSeenPhase} @ {lastChangeText}");
 
             // 스폰 입구. 이 씬에는 씬 전환이 없어 Host 가 스스로 스폰하지 않는다.
             // 국면을 옮기는 것이 아니라 백엔드를 세우기만 한다 — 시계는 스스로 돈다.

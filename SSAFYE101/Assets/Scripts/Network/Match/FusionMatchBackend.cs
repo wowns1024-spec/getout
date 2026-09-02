@@ -38,7 +38,7 @@ namespace GetOut.Network
         private MatchPhase ReplicatedPhase { get; set; }
 
         /// <summary>
-        /// 세션이 시작된 Tick. <b>이 값 하나만 복제한다.</b>
+        /// 세션이 시작된 Tick + 1. <b>이 값 하나만 복제한다.</b>
         ///
         /// <para>
         /// 초를 매 프레임 실어 보내지 않는다. 전 피어가 같은 <c>Tick</c> 과 같은
@@ -46,10 +46,19 @@ namespace GetOut.Network
         /// (<see cref="MatchClock"/>).
         /// </para>
         ///
-        /// <para>준비 시작이 0 이다. 본게임 경과는 여기서 60초를 뺀 값이다.</para>
+        /// <para>
+        /// <b>1 을 더해 담는 이유</b>는 <c>[Networked]</c> 기본값 0 을 「아직 안 찍힘」으로
+        /// 쓰기 위해서다. Tick 0 도 유효한 시작점이라 0 을 그냥 「없음」으로 쓸 수 없고,
+        /// -1 을 「없음」으로 두면 복제 기본값이 0 이라 아무도 -1 을 넣지 않는다.
+        /// </para>
+        ///
+        /// <para>준비 시작이 0 초다. 본게임 경과는 여기서 60초를 뺀 값이다.</para>
         /// </summary>
         [Networked]
-        private int SessionStartTick { get; set; }
+        private int StoredSessionStartTick { get; set; }
+
+        /// <summary>세션 시작 Tick. 아직 안 찍혔으면 <see cref="MatchClock.NoTick"/> 이다.</summary>
+        private int SessionStartTick => MatchClock.FromStored(StoredSessionStartTick);
 
         /// <summary>
         /// <c>Spawned()</c> 가 끝났는가.
@@ -86,7 +95,7 @@ namespace GetOut.Network
 
                 // 준비 시작이 여기다. 이 백엔드는 본게임 씬을 다 읽은 뒤에 뜨므로
                 // 스폰 시점이 곧 경기 세션의 0초다.
-                SessionStartTick = Runner.Tick;
+                StoredSessionStartTick = MatchClock.ToStored(Runner.Tick);
             }
 
             IsReady = true;
