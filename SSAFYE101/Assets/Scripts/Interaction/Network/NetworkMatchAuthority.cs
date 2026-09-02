@@ -166,6 +166,12 @@ namespace GetOut.Interaction.Network
             }
             EndReasonState = (byte)_context.Match.EndReason;
             HomeownerWins = _context.Match.IsEnded && _context.Match.HomeownerWins;
+            // 조기 종료(탈출로 소진·전원 속박·전원 확정)는 여기서만 나므로 국면 주인에게
+            // 통보한다 — 시간으로는 알 수 없는 전이다. 이미 종료 국면이면 멱등(거짓).
+            if (_context.Match.IsEnded && _context.MatchPhaseBridge != null)
+            {
+                _context.MatchPhaseBridge.TryEndMatch();
+            }
         }
     }
 }

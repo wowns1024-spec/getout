@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 3375543315346416687}
   - component: {fileID: 7373106783117724588}
   - component: {fileID: 2142935796895106355}
+  - component: {fileID: 8578498688651347119}
   m_Layer: 0
   m_Name: InteractionSystems
   m_TagString: Untagged
@@ -56,6 +57,7 @@ MonoBehaviour:
   NetworkedBehaviours:
   - {fileID: 3375543315346416687}
   - {fileID: 7373106783117724588}
+  - {fileID: 8578498688651347119}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &6457749986392275417
 MonoBehaviour:
@@ -133,3 +135,40 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.RoleSourceInstaller
   _context: {fileID: 6457749986392275417}
+--- !u!114 &8578498688651347119
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5483791396739437484}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7e1decec5d24e14cb3c06a5d3fd1cac, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.NetworkMatchSpawner
+  _context: {fileID: 6457749986392275417}
+  _safePrefab: {fileID: 5719511469555620006, guid: 5e164af2924554a4f83346c33beb5f59, type: 3}
+  _moneyBagPrefab: {fileID: 7241700005285208970, guid: 35cfa3e335dac924f993210505e6e6a5, type: 3}
+  _sewerPrefab: {fileID: 3207520197537206477, guid: 145c913c672385c46a888de698a00b38, type: 3}
+  _escapeCarPrefab: {fileID: 3417807691162000540, guid: 684cf44783c5186468312101e48a7b72, type: 3}
+  _candidateBlockingLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  _candidateClearRadius: 0.75
+  _cableTieCount: 4
+  _crowbarMin: 1
+  _crowbarMax: 3
+  _meleeMinimum: 1
+  _freeCandidates: 0200000005000000060000000000000001000000
+  _initialLegoCount: 4
+  _debugTimelineWhenUnbridged: 1
+  _debugPreparationSeconds: 60
+  _debugEscapeOpensAtSeconds: 300
+  _debugPoliceArrivesAtSeconds: 360
+  _SetupFailed:
+    RawValue: 0
+  _PreparationSpawned:
+    RawValue: 0
+  _EscapeCarSpawned:
+    RawValue: 0
