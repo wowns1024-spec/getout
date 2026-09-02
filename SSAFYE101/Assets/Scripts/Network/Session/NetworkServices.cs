@@ -908,6 +908,25 @@ namespace GetOut.Network
         /// <returns>국면이 바뀌었으면 true. 이미 종료였으면 false 다.</returns>
         public bool TryEndMatch() => _matchBackend != null && _matchBackend.HostEndMatch();
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>
+        /// <b>S15P21E101-170 검증 전용.</b> 씬 전환 없이 경기 백엔드를 세운다.
+        ///
+        /// <para>
+        /// 경기 백엔드는 본게임 씬을 다 읽은 뒤에 뜨는데, Network/dev 에는 게임 씬이 없어
+        /// 그 경로를 탈 수 없다. 복제와 권한을 확인하려면 입구가 하나 필요하다.
+        /// </para>
+        ///
+        /// <para>실제 시계가 붙는 Task 171 에서 이 메서드와 MatchPhaseProbe 를 같이 지운다.</para>
+        /// </summary>
+        public void DebugBeginMatchBackend()
+        {
+            _matchSceneActive = true;
+
+            BeginAwaitMatchBackend();
+        }
+#endif
+
         /// <summary>
         /// 본게임 씬을 다 읽었다. 경기 백엔드를 기다리기 시작한다.
         ///
