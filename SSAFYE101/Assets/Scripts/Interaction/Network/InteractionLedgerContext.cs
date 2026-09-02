@@ -175,7 +175,11 @@ namespace GetOut.Interaction.Network
             TrapCatalog.Register(new TrapDefinition(
                 TrapKind.Lego,
                 _legoDetectionRadius,
-                TrapSurfaceKind.Floor | TrapSurfaceKind.Stairs | TrapSurfaceKind.FurnitureTop,
+                // 표면 분류를 벽·바닥·문 셋으로 운용한다(사용자 확정) — 맵 층이 계단·가구
+                // 상판까지 Floor로 표시하므로 정의는 Floor 하나로 계단·가구 위를 함께 덮는다.
+                // enum의 나머지 값은 원문 분류를 보존한 자리고, 그 표면을 요구하는 함정이
+                // 생기면 그때 정의에 더한다.
+                TrapSurfaceKind.Floor,
                 _legoArmingSeconds,
                 new TrapEffect(
                     alertsOnTrigger: true,
@@ -189,7 +193,7 @@ namespace GetOut.Interaction.Network
             TrapCatalog.Register(new TrapDefinition(
                 TrapKind.Banana,
                 _bananaDetectionRadius,
-                TrapSurfaceKind.Floor | TrapSurfaceKind.Stairs,
+                TrapSurfaceKind.Floor,
                 _bananaArmingSeconds,
                 new TrapEffect(
                     alertsOnTrigger: true,
@@ -208,7 +212,7 @@ namespace GetOut.Interaction.Network
             TrapCatalog.Register(new TrapDefinition(
                 TrapKind.Slime,
                 _slimeDetectionRadius,
-                TrapSurfaceKind.Floor | TrapSurfaceKind.Stairs,
+                TrapSurfaceKind.Floor,
                 _slimeArmingSeconds,
                 new TrapEffect(
                     alertsOnTrigger: true,
