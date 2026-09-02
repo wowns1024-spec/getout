@@ -23,6 +23,13 @@ namespace GetOut.Interaction.Tests
         private static TrapDefinition LegoDefinition() =>
             new TrapDefinition(TrapKind.Lego, 1f, TrapSurfaceKind.Floor, 1f, LegoEffect());
 
+        // 슬라임 값: 체류형이라 소모되지 않고 돈보따리도 떨어뜨리지 않는다.
+        private static TrapEffect SlimeEffect() =>
+            new TrapEffect(true, 0.5f, 1.5f, IncapacitationKind.None, 0f, false, false);
+
+        private static TrapDefinition SlimeDefinition() =>
+            new TrapDefinition(TrapKind.Slime, 1f, TrapSurfaceKind.Floor, 1f, SlimeEffect());
+
         [SetUp]
         public void SetUp()
         {
@@ -156,6 +163,47 @@ namespace GetOut.Interaction.Tests
             Assert.Throws<ArgumentNullException>(() => new TrapActivationRule(null, _catalog, _moneyBag));
             Assert.Throws<ArgumentNullException>(() => new TrapActivationRule(_placements, null, _moneyBag));
             Assert.Throws<ArgumentNullException>(() => new TrapActivationRule(_placements, _catalog, null));
+        }
+
+        // --- 재사용형(체류형) 함정 ---
+
+        [Test]
+        public void 재사용형_발동해도_장부에_남아_다시_발동한다()
+        {
+            _catalog.Register(SlimeDefinition());
+            int id = _placements.Place(Homeowner, TrapKind.Slime, 0);
+            _placements.MarkArmed(id);
+
+            TrapActivationResult first = _rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief));
+
+            Assert.That(first.Triggered, Is.True);
+            // "재사용형 함정(정의값 false)이 생긴다" — 소모되지 않으므로 기록이 남는다.
+            Assert.That(_placements.TryGet(id, out _), Is.True);
+
+            // 겹침 보고는 체류하는 동안 매 틱 들어온다 — 두 번째도 그대로 발동해야
+            // "위에 있는 동안 둔화"가 지속시간 갱신으로 성립한다.
+            TrapActivationResult second = _rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief));
+
+            Assert.That(second.Triggered, Is.True);
+            Assert.That(second.Effect.MoveSpeedMultiplier, Is.EqualTo(0.5f));
+            Assert.That(_placements.TryGet(id, out _), Is.True);
+        }
+
+        [Test]
+        public void 재사용형_드롭_없음이면_운반자가_밟아도_돈보따리를_유지한다()
+        {
+            _catalog.Register(SlimeDefinition());
+            _moneyBag.ReleaseFromSafe();
+            Assert.That(_moneyBag.TryPickUp(Actor(ThiefA, PlayerRole.Thief)).Allowed, Is.True);
+            int id = _placements.Place(Homeowner, TrapKind.Slime, 0);
+            _placements.MarkArmed(id);
+
+            TrapActivationResult result = _rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief));
+
+            Assert.That(result.Triggered, Is.True);
+            // 남아 있는 함정이 매 틱 떨어뜨리면 그 자리가 돈보따리 영구 봉쇄 구역이 된다.
+            Assert.That(result.MoneyBagDropped, Is.False);
+            Assert.That(_moneyBag.CarrierId, Is.EqualTo(ThiefA));
         }
     }
 }
