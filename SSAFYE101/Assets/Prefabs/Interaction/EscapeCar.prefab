@@ -238,6 +238,11 @@ MonoBehaviour:
   _ReplicatedElapsedSeconds: 0
   _escapeOpensAtSeconds: 300
   _escapeClosesAtSeconds: 360
+  _seatAnchors:
+  - {fileID: 2120262781357461701}
+  - {fileID: 1449192558164272846}
+  - {fileID: 4602341134018969283}
+  - {fileID: 7784600457369860091}
   _HasDeparted:
     RawValue: 0
   _OccupantCount: 0

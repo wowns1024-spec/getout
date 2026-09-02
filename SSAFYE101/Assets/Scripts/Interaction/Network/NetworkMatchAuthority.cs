@@ -126,7 +126,11 @@ namespace GetOut.Interaction.Network
                 return MatchEndReason.None;
             }
             int actorId = ActorIds.From(player);
-            _context.CarSeats.Disembark(actorId);
+            if (_context.CarSeats.Disembark(actorId) && _context.CarAuthority != null)
+            {
+                // 장부만 비우면 좌석 복제값이 이탈자를 계속 태우고 있다.
+                _context.CarAuthority.HostSyncSeatState();
+            }
             _context.TrapSiteSource.ReleaseSite(actorId);
             if (_context.EquipmentManager != null)
             {

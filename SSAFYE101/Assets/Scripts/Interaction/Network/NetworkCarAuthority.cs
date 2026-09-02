@@ -16,12 +16,99 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _escapeOpensAtSeconds = 300f;
         [SerializeField] private float _escapeClosesAtSeconds = 360f;
 
-        // 복제 상태 — 클라이언트 표시용. 좌석 상세(누가 어느 좌석인가)의 복제 형태는
-        // Player 파트와 구독 방식 합의(08-26)의 실물을 맞출 때 확장한다.
+        // 좌석 앵커 — 프리팹의 좌석 자리. 색인 = 좌석 번호(0 = 조수석, 1~ = 짐칸).
+        // Player 파트가 아바타 부착·카메라 기준으로 읽는다. 자세는 앵커의 Transform 그대로.
+        [SerializeField] private Transform[] _seatAnchors;
+
+        // 복제 상태 — 클라이언트 표시용. 확정은 Host의 좌석 장부(CarSeats)가 한다.
         [Networked] public NetworkBool HasDeparted { get; private set; }
         [Networked] public byte OccupantCount { get; private set; }
 
+        // 좌석별 탑승자 — 색인 = 좌석 번호 = 탑승 순서("첫 번째 탑승 도둑은 조수석에
+        // 배치하고 이후 탑승자는 뒷좌석에 순서대로 배치"). 값 = ActorId, 0 = 빈 좌석.
+        // 이걸 복제해야 클라이언트가 "누가 어느 좌석인가"를 알아 몸을 붙이고 이동을 막고
+        // 카메라를 바꾼다(Player 파트와 08-26 합의: 우리가 복제하고 Player가 구독).
+        //
+        // 출발 뒤에는 출발 순간 확정된 탑승자를 그대로 둔다 — 장부는 "빈 차"로 답하지만
+        // 연출은 떠난 사람이 누구인지 알아야 한다.
+        public const int MaxSeats = 4;
+        [Networked, Capacity(MaxSeats)]
+        private NetworkArray<int> SeatOccupants { get; }
+
         private CarDepartureRule _departureRule;
+        private bool _seatCountWarned;
+
+        public override void Spawned()
+        {
+            base.Spawned();
+            if (!HasStateAuthority || Context == null)
+            {
+                return;
+            }
+            // 이탈 정리처럼 좌석 장부를 직접 비우는 다른 어댑터가 복제 동기화를 부를 수 있게 자기 등록.
+            Context.CarAuthority = this;
+            SyncSeatState();
+        }
+
+        // --- 좌석 읽기(전 피어) — Player 파트의 구독 지점 ---
+
+        public int SeatCount => _seatAnchors != null ? Mathf.Min(_seatAnchors.Length, MaxSeats) : MaxSeats;
+
+        // 좌석 번호의 탑승자. 빈 좌석·범위 밖이면 거짓.
+        public bool TryGetSeatOccupant(int seatIndex, out int actorId)
+        {
+            actorId = 0;
+            if (seatIndex < 0 || seatIndex >= MaxSeats)
+            {
+                return false;
+            }
+            actorId = SeatOccupants[seatIndex];
+            return actorId != 0;
+        }
+
+        // 배우의 좌석 번호. 타고 있지 않으면 거짓. 0이면 조수석 = 출발 권한자.
+        public bool TryGetSeatIndex(int actorId, out int seatIndex)
+        {
+            seatIndex = -1;
+            if (actorId == 0)
+            {
+                return false;
+            }
+            for (int i = 0; i < MaxSeats; i++)
+            {
+                if (SeatOccupants[i] == actorId)
+                {
+                    seatIndex = i;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // 복제값 기준 탑승 여부 — 클라이언트의 이동 차단 판단용. Host 판정은 장부가 한다.
+        public bool IsSeated(int actorId) => TryGetSeatIndex(actorId, out _);
+
+        // 좌석 자리. 앵커가 안 붙었거나 범위 밖이면 거짓 — 호출자는 자동차 원점으로 폴백.
+        public bool TryGetSeatAnchor(int seatIndex, out Transform anchor)
+        {
+            anchor = null;
+            if (_seatAnchors == null || seatIndex < 0 || seatIndex >= _seatAnchors.Length)
+            {
+                return false;
+            }
+            anchor = _seatAnchors[seatIndex];
+            return anchor != null;
+        }
+
+        // 좌석 장부를 어댑터 밖에서 바꾼 쪽(이탈 정리)이 부른다 — 복제값을 장부에 다시 맞춘다.
+        public void HostSyncSeatState()
+        {
+            if (!HasStateAuthority || Context == null)
+            {
+                return;
+            }
+            SyncSeatState();
+        }
 
         protected override IHoldInteractionRule CreateRule()
         {
@@ -103,7 +190,19 @@ namespace GetOut.Interaction.Network
 
         private void SyncSeatState()
         {
-            OccupantCount = (byte)Context.CarSeats.OccupantCount;
+            CarSeats seats = Context.CarSeats;
+            OccupantCount = (byte)seats.OccupantCount;
+            // 출발 전 = 현재 탑승자, 출발 후 = 출발 순간 확정된 탑승자(떠난 사람).
+            IReadOnlyList<int> occupants = seats.HasDeparted ? seats.DepartedOccupants : seats.Occupants;
+            if (occupants.Count > MaxSeats && !_seatCountWarned)
+            {
+                _seatCountWarned = true;
+                Debug.LogWarning($"[NetworkCarAuthority] 탑승자 {occupants.Count}명이 복제 좌석 {MaxSeats}칸을 넘는다 — 정원 설정과 MaxSeats를 맞춰야 한다", this);
+            }
+            for (int i = 0; i < MaxSeats; i++)
+            {
+                SeatOccupants.Set(i, i < occupants.Count ? occupants[i] : 0);
+            }
         }
     }
 }
