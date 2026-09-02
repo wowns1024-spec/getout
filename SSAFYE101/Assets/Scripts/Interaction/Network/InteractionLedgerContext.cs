@@ -29,8 +29,18 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _trapMinTrapSpacing = 1f;
         [SerializeField] private float _legoDetectionRadius = 0.5f;
         [SerializeField] private float _legoArmingSeconds = 1f;
-        [SerializeField] private float _legoMoveSpeedMultiplier = 0.5f;
+        // GAME_RULES: "이동속도를 3초 동안 30% 감소" — 배수 0.7이 그 문장이다.
+        [SerializeField] private float _legoMoveSpeedMultiplier = 0.7f;
         [SerializeField] private float _legoEffectSeconds = 3f;
+        [SerializeField] private float _bananaDetectionRadius = 0.5f;
+        [SerializeField] private float _bananaArmingSeconds = 1f;
+        [SerializeField] private float _bananaKnockbackMeters = 3f;
+        [SerializeField] private float _slimeDetectionRadius = 0.5f;
+        [SerializeField] private float _slimeArmingSeconds = 1f;
+        [SerializeField] private float _slimeMoveSpeedMultiplier = 0.5f;
+        // 체류형이라 짧다 — 겹쳐 있는 동안 매 틱 갱신되고, 벗어나면 이 시간 뒤 풀린다.
+        // 길게 잡으면 "위에 있는 동안"이 아니라 "밟으면 오래 느려짐"이 된다.
+        [SerializeField] private float _slimeEffectSeconds = 1.5f;
 
         public RestraintLedger Restraints { get; private set; }
         public CarSeats CarSeats { get; private set; }
@@ -175,6 +185,39 @@ namespace GetOut.Interaction.Network
                     damage: 0f,
                     dropsMoneyBag: true,
                     consumedOnTrigger: true)));
+            // 바나나 — 넉백 축의 첫 인스턴스. 둔화·피해 없이 밀어내기만 한다.
+            TrapCatalog.Register(new TrapDefinition(
+                TrapKind.Banana,
+                _bananaDetectionRadius,
+                TrapSurfaceKind.Floor | TrapSurfaceKind.Stairs,
+                _bananaArmingSeconds,
+                new TrapEffect(
+                    alertsOnTrigger: true,
+                    moveSpeedMultiplier: 1f,
+                    effectSeconds: 0f,
+                    incapacitationOnTrigger: IncapacitationKind.None,
+                    damage: 0f,
+                    dropsMoneyBag: true,
+                    consumedOnTrigger: true,
+                    knockbackDistanceMeters: _bananaKnockbackMeters)));
+            // 슬라임 — 첫 재사용형(consumedOnTrigger 거짓). 겹침 보고가 매 틱 들어오고
+            // 소모되지 않으므로 "위에 있는 동안 둔화"가 지속시간 갱신으로 성립한다.
+            // 돈보따리를 떨어뜨리지 않는 이유: 남아 있는 함정이라 매 틱 떨어뜨리면
+            // 그 자리가 돈보따리 영구 봉쇄 구역이 된다. 원문의 강제 드롭 문장도
+            // 레고 함정을 대상으로 한다.
+            TrapCatalog.Register(new TrapDefinition(
+                TrapKind.Slime,
+                _slimeDetectionRadius,
+                TrapSurfaceKind.Floor | TrapSurfaceKind.Stairs,
+                _slimeArmingSeconds,
+                new TrapEffect(
+                    alertsOnTrigger: true,
+                    moveSpeedMultiplier: _slimeMoveSpeedMultiplier,
+                    effectSeconds: _slimeEffectSeconds,
+                    incapacitationOnTrigger: IncapacitationKind.None,
+                    damage: 0f,
+                    dropsMoneyBag: false,
+                    consumedOnTrigger: false)));
             TrapActivation = new TrapActivationRule(TrapPlacements, TrapCatalog, MoneyBag);
         }
 
