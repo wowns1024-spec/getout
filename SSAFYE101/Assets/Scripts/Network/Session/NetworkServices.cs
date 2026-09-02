@@ -901,6 +901,13 @@ namespace GetOut.Network
             }
             catch (System.Exception exception)
             {
+                // 예외만 찍으면 읽는 사람이 「무엇이 안 끝났는가」를 모른다.
+                // 이 구독자가 좌석·함정 지점·장비를 걷고 이탈 판정을 내는 쪽이라,
+                // 중간에 끊기면 마지막 도둑이 나가도 경기가 끝나지 않는다 —
+                // 시간이 다 차기를 기다려야 끝난다. 그게 어디서 왔는지 알려준다.
+                Debug.LogError(
+                    $"이탈 통보 구독자가 던졌습니다. player={player} — 좌석·함정 지점·장비 정리와 "
+                    + "이탈 판정이 중간에 끊겼을 수 있습니다. 아래 예외를 보세요.", this);
                 Debug.LogException(exception, this);
             }
 
