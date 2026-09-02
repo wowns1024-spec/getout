@@ -143,21 +143,25 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 8839193058195105313}
     m_Modifications:
+    - target: {fileID: 1436650282504731038, guid: 98559e3e2771dd8419fd080f06117048, type: 3}
+      propertyPath: m_VersionIndex
+      value: 16
+      objectReference: {fileID: 0}
     - target: {fileID: 1455737308956336961, guid: 98559e3e2771dd8419fd080f06117048, type: 3}
       propertyPath: m_Name
       value: Visual
       objectReference: {fileID: 0}
     - target: {fileID: 1906815109763200706, guid: 98559e3e2771dd8419fd080f06117048, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0
+      value: -0.254
       objectReference: {fileID: 0}
     - target: {fileID: 1906815109763200706, guid: 98559e3e2771dd8419fd080f06117048, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0
+      value: 1.248
       objectReference: {fileID: 0}
     - target: {fileID: 1906815109763200706, guid: 98559e3e2771dd8419fd080f06117048, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0
+      value: -0.146
       objectReference: {fileID: 0}
     - target: {fileID: 1906815109763200706, guid: 98559e3e2771dd8419fd080f06117048, type: 3}
       propertyPath: m_LocalRotation.w
@@ -186,6 +190,26 @@ PrefabInstance:
     - target: {fileID: 1906815109763200706, guid: 98559e3e2771dd8419fd080f06117048, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4845369022480344854, guid: 98559e3e2771dd8419fd080f06117048, type: 3}
+      propertyPath: m_VersionIndex
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 5819467195250613864, guid: 98559e3e2771dd8419fd080f06117048, type: 3}
+      propertyPath: m_VersionIndex
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 6294104067017305297, guid: 98559e3e2771dd8419fd080f06117048, type: 3}
+      propertyPath: m_VersionIndex
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 6405359499498047464, guid: 98559e3e2771dd8419fd080f06117048, type: 3}
+      propertyPath: m_VersionIndex
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 8718024860565202609, guid: 98559e3e2771dd8419fd080f06117048, type: 3}
+      propertyPath: m_VersionIndex
+      value: 16
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
