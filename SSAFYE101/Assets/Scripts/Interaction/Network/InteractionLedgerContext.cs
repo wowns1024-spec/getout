@@ -64,6 +64,10 @@ namespace GetOut.Interaction.Network
         // 종료 판정 어댑터의 자기 등록 — 탈출 확정·종료 판정 합류 지점을 다른 어댑터가 부른다.
         public NetworkMatchAuthority MatchAuthority { get; set; }
 
+        // 자동차 어댑터의 자기 등록 — 이탈 정리처럼 좌석 장부를 직접 비운 쪽이 좌석 복제
+        // 동기화를 부르는 통로(돈보따리와 같은 문법). null = 자동차 미스폰(5분 전).
+        public NetworkCarAuthority CarAuthority { get; set; }
+
         // 경기 국면 공급자 — 설치 컴포넌트가 Network 파트의 국면 조회에 붙여 채운다
         // (역할 공급과 같은 문법). null = 미배선. 스폰 배선은 [테스트전용] 자체 시계로
         // 국면을 흉내 내고, 조기 종료 통보는 갈 곳이 없어 건너뛴다.
