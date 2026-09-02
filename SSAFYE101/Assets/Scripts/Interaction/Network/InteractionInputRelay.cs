@@ -32,7 +32,7 @@ namespace GetOut.Interaction.Network
         [SerializeField] private InteractionLedgerContext _context;
 
         // 바닥 유효 위치 측정("전방 우선, 막히면 발밑 폴백") — 드롭 자리와 임시 설치 자리.
-        // Nothing이면 측정 없이 전방 지점을 유효로 본다(단독 검증 씬).
+        // 비워두면 Environment 레이어(InteractionLayers). 그마저 없으면 측정 없이 전방 지점을 유효로 본다.
         [SerializeField] private LayerMask _groundLayers;
         [SerializeField] private float _forwardDropDistance = 1f;
         [SerializeField] private float _groundProbeHeight = 1f;
@@ -200,7 +200,7 @@ namespace GetOut.Interaction.Network
         private bool TryProbeGround(out Vector3 point)
         {
             Vector3 forward = transform.position + transform.forward * _forwardDropDistance;
-            if (_groundLayers.value == 0)
+            if (InteractionLayers.Resolve(_groundLayers).value == 0)
             {
                 point = forward;
                 return true;
@@ -216,7 +216,7 @@ namespace GetOut.Interaction.Network
         {
             Vector3 origin = from + Vector3.up * _groundProbeHeight;
             if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, _groundProbeHeight + _groundProbeDepth,
-                    _groundLayers, QueryTriggerInteraction.Ignore))
+                    InteractionLayers.Resolve(_groundLayers), QueryTriggerInteraction.Ignore))
             {
                 point = hit.point;
                 return true;

@@ -183,7 +183,7 @@ namespace GetOut.Interaction.Network
         private bool TryBuildSnapshot(PlayerRef player, Vector3 targetPosition, out ActorSnapshot snapshot)
         {
             return ActorSnapshotProbe.TryBuild(Runner, _context, player, targetPosition,
-                _sightBlockingLayers, _sightProbeHeight, _matchElapsedSecondsStub, out snapshot);
+                InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _matchElapsedSecondsStub, out snapshot);
         }
     }
 }
