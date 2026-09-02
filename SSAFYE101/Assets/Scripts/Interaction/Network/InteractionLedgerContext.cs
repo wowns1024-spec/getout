@@ -95,8 +95,9 @@ namespace GetOut.Interaction.Network
             return null;
         }
 
-        // 역할 공급자 — 우리 쪽 설치 코드가 NetworkServices.LobbyAvailable을 기다려
-        // LobbyRoleSource로 채운다(Network → 우리 참조는 순환이라 주입은 Interaction 몫).
+        // 역할 공급자 — RoleSourceInstaller가 RoleSnapshotSource로 채운다
+        // (Network → 우리 참조는 순환이라 주입은 Interaction 몫). 로비 백엔드는 로비
+        // 씬과 함께 사라지므로 게임 씬의 역할 소스는 NetworkServices의 역할 스냅샷이다.
         public IActorRoleSource RoleSource { get; set; }
 
         // 기절 공급자 — 실측은 Player 파트(상태이상) 착륙 시 교체. [테스트전용] 스텁은

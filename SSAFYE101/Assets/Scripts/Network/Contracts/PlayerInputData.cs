@@ -88,6 +88,19 @@ namespace GetOut.Network
     {
         Jump = 0,
         Sprint = 1,
-        Interact = 2
+        Interact = 2,
+
+        // 이하 계약 v1.1 — 맨 뒤 append, 기존 숫자 보존 (S15P21E101-129, Interaction 요청)
+        // 셋 다 "눌려 있음" 상태로 전송한다. 즉시형 판정이 필요한 소비자는
+        // GetPressed(previousButtons) 로 상승 에지를 검출할 것. IsSet 은 상태다.
+
+        /// <summary>좌클릭. 무기 발사·배치 확정 등 — 해석은 소비자 몫.</summary>
+        Fire = 3,
+
+        /// <summary>우클릭. 조준·배치 취소 등 — 해석은 소비자 몫.</summary>
+        AltFire = 4,
+
+        /// <summary>들고 있는 아이템 내려놓기.</summary>
+        Drop = 5
     }
 }

@@ -7,7 +7,7 @@ namespace GetOut.Core
     {
         public float verticalVelocity;  //낙하속도
         public bool isGrounded; //땅접지 판단
-        public float stamina;   //스태미나 양
+        public float stamina;   //스태미나 양    
         public float timeSinceRun;  //달리기 이후 시간지연 계산 변수
     }
     public struct MoveIntent

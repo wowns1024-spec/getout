@@ -128,14 +128,22 @@ namespace GetOut.Interaction.Network
             ReplicatedElapsedSeconds = 0f;
         }
 
-        // 상호작용 키 해제에 의한 취소. 예약자가 아닌 요청은 무시한다 (멱등).
-        public void HostRequestCancelHold(PlayerRef requester)
+        // 바깥 사건에 의한 취소. 예약자가 아닌 요청은 무시한다 (멱등).
+        //
+        // 사유를 받는 이유: 상태이상 셋(수면·행동 불가·기절)은 매 틱 스냅샷 재검증이
+        // 걸러내지만 피해·넉백은 순간 사건이라 다음 틱에는 이미 지나간 일이다 —
+        // "피해, 넉백, ... 중 하나가 발생하면 취소한다"(GAME_RULES 자동차·하수구 절)를
+        // 지키려면 밀어 넣는 입구가 사유까지 실어야 한다. 사유를 고정하면 피격 취소가
+        // "키를 뗐다"로 통지된다.
+        //
+        // 기본값이 InputReleased인 것은 릴레이의 키 뗌이 가장 흔한 호출자이기 때문이다.
+        public void HostRequestCancelHold(PlayerRef requester, HoldCancelReason reason = HoldCancelReason.InputReleased)
         {
             if (!HasStateAuthority || _tracker == null || requester != Holder)
             {
                 return;
             }
-            CancelHold(HoldCancelReason.InputReleased);
+            CancelHold(reason);
         }
 
         public override void FixedUpdateNetwork()
