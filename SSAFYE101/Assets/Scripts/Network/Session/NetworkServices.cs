@@ -25,6 +25,10 @@ namespace GetOut.Network
         private NetworkObject lobbyBackendPrefab;
 
         [SerializeField]
+        [Tooltip("경기 국면을 실어 나르는 네트워크 오브젝트. 본게임 씬을 다 읽은 뒤 Host 가 스폰한다.")]
+        private NetworkObject matchBackendPrefab;
+
+        [SerializeField]
         [Tooltip("스폰할 플레이어 프리팹. 어떤 프리팹을 쓸지는 Player 담당이 정한다. " +
                  "비워두면 스폰을 건너뛰고 경고만 남긴다.")]
         private NetworkObject playerPrefab;
@@ -120,6 +124,24 @@ namespace GetOut.Network
 
         /// <summary>스폰된 백엔드를 찾을 때 재사용하는 버퍼. 매 프레임 새 리스트를 만들지 않기 위한 것이다.</summary>
         private readonly List<FusionLobbyBackend> _foundBackends = new List<FusionLobbyBackend>(1);
+
+        /// <summary>경기 백엔드를 찾을 때 쓰는 임시 목록. 로비와 같은 이유로 매번 비운다.</summary>
+        private readonly List<FusionMatchBackend> _foundMatchBackends = new List<FusionMatchBackend>(1);
+
+        /// <summary>본게임 씬으로 전환했는가. 경기 백엔드를 스폰할지 가르는 값이다.</summary>
+        private bool _matchSceneActive;
+
+        /// <summary>경기 백엔드를 기다리는 중인가.</summary>
+        private bool _awaitingMatchBackend;
+
+        /// <summary>Host 가 경기 백엔드 스폰을 이미 요청했는가.</summary>
+        private bool _matchBackendSpawnRequested;
+
+        /// <summary>경기 백엔드 대기 시한.</summary>
+        private double _matchBackendDeadline;
+
+        /// <summary>찾아서 붙인 경기 백엔드. 아직 없으면 null 이다.</summary>
+        private FusionMatchBackend _matchBackend;
 
         /// <summary>로비에 들어왔지만 아직 백엔드를 찾지 못한 상태.</summary>
         private bool _awaitingLobbyBackend;
@@ -306,6 +328,8 @@ namespace GetOut.Network
 
             _networkScene = _preGameScene;
             _spawnPlayers = _spawnBeforeGame;
+            _matchSceneActive = false;
+            ReleaseMatchBackend();
         }
 
         /// <summary>
@@ -360,6 +384,7 @@ namespace GetOut.Network
             // 이 플래그도 Host 것만 의미가 있다 (PlayerSpawner 가 IsServer 로 거른다).
             _networkScene = SceneRef.FromIndex(buildIndex);
             _spawnPlayers = true;
+            _matchSceneActive = true;
 
             runner.LoadScene(SceneRef.FromIndex(buildIndex));
 
@@ -828,6 +853,9 @@ namespace GetOut.Network
                 if (_spawnPlayers) { _spawner.SpawnAll(_sessionBackend.ActiveRunner); }
             }
 
+            // 국면은 본게임 씬에서만 산다. 로비 씬 로드에서는 시작하지 않는다.
+            if (_matchSceneActive) { BeginAwaitMatchBackend(); }
+
             // 알림이 먼저 나가면 UI 가 로딩을 지우는데 아직 아무도 안 서 있다.
             // 구독자에서 난 예외가 스폰까지 되돌리면 안 되므로 여기서 막는다.
             try
@@ -840,6 +868,155 @@ namespace GetOut.Network
             }
         }
 
+
+        // ────────────────────────────────────────────────────────────
+        //  경기 백엔드 — 로비 백엔드와 같은 스폰·발견 방식이다
+        // ────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// 지금 국면. 백엔드가 아직 없으면 <see cref="MatchPhase.Preparation"/> 이다.
+        ///
+        /// <para>
+        /// 준비를 기본값으로 두는 이유는 그것이 유일하게 안전한 오답이기 때문이다 —
+        /// 늦게 받은 피어가 잠깐 준비로 보이면 다음 복제에 따라잡지만, 종료로 보이면
+        /// 그 사이에 종료 연출이 뜬다.
+        /// </para>
+        /// </summary>
+        public MatchPhase CurrentMatchPhase
+            => _matchBackend == null ? MatchPhase.Preparation : _matchBackend.Phase;
+
+        /// <summary>경기 백엔드가 서서 국면을 물어볼 수 있는가.</summary>
+        public bool IsMatchPhaseReady => _matchBackend != null && _matchBackend.IsReady;
+
+        /// <summary>
+        /// 시간으로 갈 수 있는 데까지 국면을 올린다. <b>Host 에서만 실제로 바뀐다.</b>
+        ///
+        /// <para>
+        /// 경과 초의 주인은 이 클래스가 아니다. 값을 받아 규칙에 넘길 뿐이다 —
+        /// 시계는 별도 Task 가 만든다.
+        /// </para>
+        /// </summary>
+        /// <param name="sessionElapsedSeconds">준비 시작부터의 초. 준비 60초를 포함한다.</param>
+        /// <returns>국면이 바뀌었으면 true.</returns>
+        public bool TryAdvanceMatchPhase(float sessionElapsedSeconds)
+            => _matchBackend != null && _matchBackend.HostAdvanceByTime(sessionElapsedSeconds);
+
+        /// <summary>
+        /// 조기 종료를 반영한다. <b>Host 에서만 실제로 바뀐다.</b>
+        /// 탈출로 소진·전원 속박·전원 결과 확정을 통보받은 쪽이 부른다.
+        /// </summary>
+        /// <returns>국면이 바뀌었으면 true. 이미 종료였으면 false 다.</returns>
+        public bool TryEndMatch() => _matchBackend != null && _matchBackend.HostEndMatch();
+
+        /// <summary>
+        /// 본게임 씬을 다 읽었다. 경기 백엔드를 기다리기 시작한다.
+        ///
+        /// <para>
+        /// <b>씬을 읽은 뒤에 스폰한다.</b> 전환 전에 스폰하면 <c>Runner.LoadScene</c> 이
+        /// 그 오브젝트를 같이 지운다 — 로비 백엔드가 본게임에서 사라지는 것과 같은 이유다.
+        /// </para>
+        ///
+        /// <para>
+        /// 씬 로드는 되돌아오기(<see cref="RestorePreGameScene"/>) 없이 여러 번 일어날 수
+        /// 있으므로 이미 붙어 있으면 아무것도 하지 않는다.
+        /// </para>
+        /// </summary>
+        private void BeginAwaitMatchBackend()
+        {
+            if (_matchBackend != null) { return; }
+            if (_awaitingMatchBackend) { return; }
+
+            _awaitingMatchBackend = true;
+            _matchBackendSpawnRequested = false;
+            _matchBackendDeadline = Time.unscaledTimeAsDouble + LobbyBackendTimeoutSeconds;
+        }
+
+        /// <summary>
+        /// 경기 백엔드를 스폰하고 찾는다. 찾을 때까지 매 프레임 시도한다.
+        ///
+        /// <para>
+        /// <b>실패해도 세션을 닫지 않는다.</b> 로비 백엔드가 없으면 사용자가 아무것도 못 하는
+        /// 상태에 갇히지만, 국면이 없으면 국면 표시와 종료가 안 될 뿐 이동과 상호작용은 돈다.
+        /// 방을 닫아버리면 그 편이 더 나쁘다. 대신 이유를 남기고 기다림만 멈춘다.
+        /// </para>
+        /// </summary>
+        private void PumpMatchBackend()
+        {
+            var runner = _sessionBackend.ActiveRunner;
+
+            if (runner == null)
+            {
+                AbandonMatchBackend("본게임 씬을 읽었는데 러너가 없습니다.");
+                return;
+            }
+
+            if (runner.IsServer && _matchBackendSpawnRequested == false)
+            {
+                if (matchBackendPrefab == null)
+                {
+                    AbandonMatchBackend(
+                        $"{nameof(matchBackendPrefab)} 이 비어 있습니다. " +
+                        "NetworkServices 의 인스펙터에 Match Backend Prefab 을 지정하세요.");
+
+                    return;
+                }
+
+                // 로비 백엔드와 같은 이유로 SpawnAsync 다.
+                // 동기 Spawn 은 프리팹이 아직 메모리에 없으면 예외를 던진다.
+                runner.SpawnAsync(matchBackendPrefab);
+                _matchBackendSpawnRequested = true;
+            }
+
+            // GetAllBehaviours 는 리스트를 비우지 않고 덧붙인다. 반드시 먼저 비운다.
+            _foundMatchBackends.Clear();
+
+            runner.GetAllBehaviours(_foundMatchBackends);
+
+            // 시한은 모든 대기 경로를 덮어야 한다. 안쪽 조건에만 두면
+            // "찾았는데 준비가 안 되는" 경우를 놓쳐 영원히 기다린다.
+            if (Time.unscaledTimeAsDouble >= _matchBackendDeadline)
+            {
+                AbandonMatchBackend(
+                    $"{LobbyBackendTimeoutSeconds}초를 넘겼습니다. 찾은 개수={_foundMatchBackends.Count}. " +
+                    "0 이면 스폰이 안 된 것이고, 1 이상이면 Spawned() 가 불리지 않은 것입니다.");
+
+                return;
+            }
+
+            if (_foundMatchBackends.Count == 0) { return; }
+
+            var backend = _foundMatchBackends[0];
+
+            // 러너는 Spawned() 전에도 컴포넌트를 목록에 넣어준다.
+            // 그 사이에 [Networked] 속성을 읽으면 예외가 난다.
+            if (backend.IsReady == false) { return; }
+
+            _matchBackend = backend;
+            _awaitingMatchBackend = false;
+        }
+
+        /// <summary>
+        /// 경기 백엔드를 세우지 못했다. 기다림만 멈추고 세션은 그대로 둔다.
+        /// 이유를 남기지 않으면 국면이 안 바뀌는 이유를 아무도 못 찾는다.
+        /// </summary>
+        private void AbandonMatchBackend(string reason)
+        {
+            _awaitingMatchBackend = false;
+            _matchBackendSpawnRequested = false;
+
+            Debug.LogError($"경기 국면 백엔드를 세우지 못했습니다. {reason}", this);
+        }
+
+        /// <summary>
+        /// 붙여둔 경기 백엔드를 놓는다. 다음 경기에서 새로 찾게 하려는 것이다.
+        /// 들고 있으면 지난 경기의 디스폰된 백엔드에 국면을 물어보게 된다.
+        /// </summary>
+        private void ReleaseMatchBackend()
+        {
+            _matchBackend = null;
+            _awaitingMatchBackend = false;
+            _matchBackendSpawnRequested = false;
+        }
         private void HandleHostLost() => _lobby?.NotifyHostLeft();
 
         private void HandleDisconnected() => _lobby?.NotifyDisconnected();
@@ -864,6 +1041,8 @@ namespace GetOut.Network
             _lobbyBackendSpawnRequested = false;
             _lobby = null;
             _awaitingLobbyBackend = false;
+            _matchSceneActive = false;
+            ReleaseMatchBackend();
 
             ReleaseSpawnState();
         }
@@ -905,6 +1084,8 @@ namespace GetOut.Network
             _lobby?.Tick();
 
             if (_awaitingLobbyBackend) { PumpLobbyBackend(); }
+
+            if (_awaitingMatchBackend) { PumpMatchBackend(); }
         }
 
         private void OnDestroy()
