@@ -60,7 +60,7 @@ namespace GetOut.Network
 
             // 기존 디버그 GUI 두 개를 피한다 — SessionServiceDebugGUI (10,10,460,400) ·
             // LobbyServiceDebugGUI (480,10,420,520). 겹치면 글씨가 포개져 아무것도 못 읽는다.
-            GUILayout.BeginArea(new Rect(10f, 420f, 460f, 180f), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(10f, 420f, 460f, 200f), GUI.skin.box);
 
             if (services == null)
             {
@@ -79,6 +79,15 @@ namespace GetOut.Network
             var lastChangeText = _lastChangeHadClock ? $"{_lastChangeAtSeconds:0.00}초" : "시계 없음";
 
             GUILayout.Label($"마지막 전이  {_lastSeenPhase} @ {lastChangeText}");
+
+            // 차단 사유가 있을 때만 보여준다. 없을 때 "-" 를 띄우면 차단 여부가
+            // 매번 눈에 걸려 정작 있을 때 안 보인다.
+            var blockReason = services.MatchStartBlockReason;
+
+            if (string.IsNullOrEmpty(blockReason) == false)
+            {
+                GUILayout.Label($"시작 차단   {blockReason}");
+            }
 
             // 스폰 입구. 이 씬에는 씬 전환이 없어 Host 가 스스로 스폰하지 않는다.
             // 국면을 옮기는 것이 아니라 백엔드를 세우기만 한다 — 시계는 스스로 돈다.

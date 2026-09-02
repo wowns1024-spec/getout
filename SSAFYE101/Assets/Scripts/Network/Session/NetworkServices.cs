@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Fusion;
 using UnityEngine;
@@ -152,6 +153,12 @@ namespace GetOut.Network
 
         /// <summary>찾아서 붙인 경기 백엔드. 아직 없으면 null 이다.</summary>
         private FusionMatchBackend _matchBackend;
+
+        /// <summary>
+        /// 등록된 경기 시작 조건 검사. 백엔드가 뜨기 전에 등록될 수 있어 여기서 들고 있다가
+        /// 붙는 순간 넘긴다.
+        /// </summary>
+        private Func<string> _matchStartCheck;
 
         /// <summary>로비에 들어왔지만 아직 백엔드를 찾지 못한 상태.</summary>
         private bool _awaitingLobbyBackend;
@@ -744,7 +751,7 @@ namespace GetOut.Network
             // 2026-08-27 에 실제로 그 상태를 봤다.
             var lobby = new LobbyCoordinator(
                 backend,
-                new PreferenceRandomRoleAssignment(count => Random.Range(0, count)),
+                new PreferenceRandomRoleAssignment(count => UnityEngine.Random.Range(0, count)),
                 () => Time.unscaledTimeAsDouble,
 
                 // 로비를 벗어났음을 세션에 알리는 통로.
@@ -900,6 +907,20 @@ namespace GetOut.Network
         public bool IsMatchPhaseReady => _matchBackend != null && _matchBackend.IsReady;
 
         /// <summary>
+        /// 경기 시작이 막힌 사유. 막히지 않았으면 빈 문자열이다.
+        ///
+        /// <para>
+        /// 백엔드가 <c>[Networked]</c> 로 복제하므로 <b>클라이언트에서도 읽힌다.</b>
+        /// 문구는 등록된 검사가 만든 것을 그대로 낸다 — Network 는 문구를 만들지 않는다.
+        /// </para>
+        /// </summary>
+        public string MatchStartBlockReason
+            => _matchBackend == null ? string.Empty : _matchBackend.MatchStartBlockReason.ToString();
+
+        /// <summary>경기 시작이 막혔는가.</summary>
+        public bool IsMatchStartBlocked => _matchBackend != null && _matchBackend.IsMatchStartBlocked;
+
+        /// <summary>
         /// 조기 종료를 반영한다. <b>Host 에서만 실제로 바뀐다.</b>
         /// 탈출로 소진·전원 속박·전원 결과 확정을 통보받은 쪽이 부른다.
         /// </summary>
@@ -934,6 +955,35 @@ namespace GetOut.Network
             seconds = _matchBackend.MatchElapsedSeconds;
 
             return true;
+        }
+
+        /// <summary>
+        /// 경기 시작 조건 검사를 등록한다. <b>null 이면 통과다.</b>
+        ///
+        /// <para>
+        /// 검사는 문자열을 돌려준다 — 비었으면 통과, 있으면 그 사유로 시작을 막는다.
+        /// "유효 후보가 없으면 오류를 표시하고 경기를 시작하지 않는다"(GAME_RULES)를
+        /// Network 가 혼자 판단할 수 없어(금고·하수구는 Interaction 것) 등록 지점만 낸다.
+        /// <c>TryResolveRole</c> 을 Interaction 설치 컴포넌트가 가져다 쓰는 것과 같은 방향이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>막히면 「준비」에 머무른다.</b> 침입·탈출·종료로 가지 않는 것이
+        /// "경기를 시작하지 않는다" 다. 시계는 계속 돈다 — 멈추면 원인 파악이 어려워진다.
+        /// 사유는 <c>FusionMatchBackend.MatchStartBlockReason</c> 으로 복제되니 UI 가 읽는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>백엔드가 뜨기 전에 불러도 된다.</b> 들고 있다가 붙는 순간 넘긴다 —
+        /// Interaction 설치 컴포넌트가 <c>Start()</c> 에서 등록하는데 그때 백엔드가
+        /// 아직 없을 수 있다.
+        /// </para>
+        /// </summary>
+        public void RegisterMatchStartCheck(Func<string> check)
+        {
+            _matchStartCheck = check;
+
+            _matchBackend?.SetStartCheck(check);
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -1043,6 +1093,9 @@ namespace GetOut.Network
                     _matchBackend = backend;
                     _awaitingMatchBackend = false;
 
+                    // 등록이 백엔드보다 먼저 올 수 있다. 들고 있던 검사를 여기서 넘긴다.
+                    _matchBackend.SetStartCheck(_matchStartCheck);
+
                     // 붙은 순간을 남긴다. 이 줄이 없으면 "국면이 안 바뀐다" 는 신고가 들어와도
                     // 백엔드를 못 찾은 것인지 전이가 안 된 것인지 로그로 못 가른다.
                     // 클라이언트에도 찍혀야 한다 — 스폰은 Host 만 하지만 찾기는 전원이 한다.
@@ -1094,6 +1147,11 @@ namespace GetOut.Network
         private void ReleaseMatchBackend()
         {
             _matchBackend = null;
+
+            // 검사도 같이 놓는다. 등록한 것은 게임 씬의 설치 컴포넌트인데 이 클래스는
+            // DontDestroyOnLoad 라 씬을 넘어 산다. 안 놓으면 파괴된 오브젝트를 가리키는
+            // 델리게이트가 남아, 다음 경기에서 그걸 부르게 된다.
+            _matchStartCheck = null;
 
             StopLookingForMatchBackend();
         }
