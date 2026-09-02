@@ -231,6 +231,45 @@ namespace GetOut.Network
         public event System.Action NetworkSceneLoaded;
 
         /// <summary>
+        /// 누가 세션에서 나갔다. <b>몸을 치우기 전에</b> 발행한다.
+        ///
+        /// <para>
+        /// Interaction 이 이걸 받아 좌석·함정 지점 잠금·장비를 정리하고, 도둑이 전원
+        /// 나갔으면 경기를 끝낸다. 판정은 그쪽에 이미 있고 <b>안 불려서 안 돌던 것</b>이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>경기 밖에서도 불린다.</b> 이 콜백은 세션이 열릴 때 한 번 걸어두므로 로비
+        /// 이탈에도 발행된다 — 그래서 이름이 Match 가 아니라 Session 이다. 로비에는
+        /// 구독자가 없어 지금은 아무 일도 안 일어나고, 받는 쪽
+        /// <c>HostHandlePlayerLeft</c> 도 <c>_context == null</c> 이면 그냥 돌아선다.
+        /// 경기 중만 보고 싶은 구독자는 <see cref="CurrentMatchPhase"/> 를 스스로 봐야
+        /// 한다. 여기서 국면으로 거르지 않는 이유는 씬 진입 시점을 아는 값이 Host 에만
+        /// 있어서다 — 그걸로 거르면 클라이언트가 통째로 빠진다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>위치를 넘기지 않는다.</b> 받는 쪽이 <c>Runner.TryGetPlayerObject</c> 로
+        /// 직접 읽는다. 넘기면 못 읽는 경우에 <c>Vector3.zero</c> 를 보내게 되고
+        /// 그러면 맵 밖 원점에 장비가 쌓인다 — 읽는 쪽이 갈라 쓰는 편이 그 경로를 없앤다.
+        /// 그래서 <b>디스폰 전에 발행하는 순서가 계약이다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// <b>Host 만 발행하지 않는다.</b> Fusion 의 <c>OnPlayerLeft</c> 는 클라이언트에도
+        /// 오고, 받는 쪽 <c>HostHandlePlayerLeft</c> 안에 StateAuthority 가드가 있다.
+        /// 여기서 한 번 더 거르면 가드가 두 군데가 된다 (J3 확인, 2026-09-02).
+        /// </para>
+        ///
+        /// <para>
+        /// 구독자는 씬 오브젝트다. 이 클래스는 <c>DontDestroyOnLoad</c> 라 씬을 넘어 사니
+        /// <b>구독을 푸는 것은 구독자 책임</b>이다. 안 풀린 핸들러가 던져도 몸 치우기는
+        /// 계속되도록 발행을 감싼다.
+        /// </para>
+        /// </summary>
+        public event System.Action<PlayerRef> PlayerLeftSession;
+
+        /// <summary>
         /// 살아 있는 하나뿐인 인스턴스. 아직 <c>Awake</c> 전이면 null 이다.
         ///
         /// <b>다른 모듈이 러너 수준의 훅을 걸 통로가 필요해서 연다.</b>
@@ -849,6 +888,21 @@ namespace GetOut.Network
         private void HandlePlayerLeft(PlayerRef player)
         {
             _lobby?.NotifyPlayerLeft(FusionLobbyBackend.ToPlayerId(player));
+
+            // 몸을 치우기 전에 알린다. 받는 쪽이 Runner.TryGetPlayerObject 로 마지막
+            // 위치를 읽어 장비를 떨어뜨리는데, 디스폰 뒤에는 그 오브젝트가 없다.
+            //
+            // 구독자에서 난 예외가 몸 치우기를 막으면 나간 사람이 그 자리에 그대로
+            // 서 있는다. 구독자는 씬 오브젝트라 구독을 안 풀고 사라질 수 있어
+            // 실제로 던질 수 있다 — NetworkSceneLoaded 와 같은 이유로 감싼다.
+            try
+            {
+                PlayerLeftSession?.Invoke(player);
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogException(exception, this);
+            }
 
             _spawner?.Despawn(_sessionBackend.ActiveRunner, player);
         }
