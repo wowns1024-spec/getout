@@ -268,7 +268,28 @@ namespace GetOut.Network
 
             _startCheckDone = true;
 
-            var reason = _startCheck?.Invoke();
+            if (_startCheck == null) { return; }
+
+            string reason;
+
+            // 남의 델리게이트다. 던지면 「검사를 못 돌린 것」이지 「통과」가 아니다.
+            //
+            // 감싸지 않으면 예외가 FixedUpdateNetwork 로 전해져 그 틱의 국면 전이가
+            // 사라지고, _startCheckDone 이 이미 true 라 다시 보지도 않는다. 결과는
+            // 금고도 하수구도 없는 판이 그대로 돌아가는 것 — 이 검사가 막으려던 바로 그것이다.
+            //
+            // 같은 이유로 NetworkServices 의 NetworkSceneLoaded 도 감싸져 있다.
+            try
+            {
+                reason = _startCheck.Invoke();
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception, this);
+
+                // 통과로 삼지 않는다. 검사가 고장 났으면 시작을 막는 편이 안전하다.
+                reason = "시작 조건 검사가 예외를 던졌습니다. 위 예외를 보세요.";
+            }
 
             if (string.IsNullOrEmpty(reason)) { return; }
 

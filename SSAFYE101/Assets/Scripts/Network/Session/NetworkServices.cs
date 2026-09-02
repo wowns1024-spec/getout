@@ -160,6 +160,12 @@ namespace GetOut.Network
         /// </summary>
         private Func<string> _matchStartCheck;
 
+        /// <summary>
+        /// 차단 사유를 문자열로 만든 것을 담아 둔다. 경기당 한 번만 만든다.
+        /// 경기 백엔드를 놓을 때 같이 비운다 — 안 비우면 다음 경기에 지난 사유가 나온다.
+        /// </summary>
+        private string _cachedBlockReason = string.Empty;
+
         /// <summary>로비에 들어왔지만 아직 백엔드를 찾지 못한 상태.</summary>
         private bool _awaitingLobbyBackend;
 
@@ -915,7 +921,23 @@ namespace GetOut.Network
         /// </para>
         /// </summary>
         public string MatchStartBlockReason
-            => _matchBackend == null ? string.Empty : _matchBackend.MatchStartBlockReason.ToString();
+        {
+            get
+            {
+                if (IsMatchStartBlocked == false) { return string.Empty; }
+
+                // 한 번만 문자열로 만든다. 사유는 경기당 한 번 정해지는데, 이 속성은
+                // UI 가 매 프레임 폴링하는 자리다 — 부를 때마다 만들면 버려지는
+                // 문자열이 프레임마다 쌓인다. IsMatchStartBlocked 를 NetworkBool 로
+                // 따로 둔 이유와 같다.
+                if (_cachedBlockReason.Length == 0)
+                {
+                    _cachedBlockReason = _matchBackend.MatchStartBlockReason.ToString();
+                }
+
+                return _cachedBlockReason;
+            }
+        }
 
         /// <summary>경기 시작이 막혔는가.</summary>
         public bool IsMatchStartBlocked => _matchBackend != null && _matchBackend.IsMatchStartBlocked;
@@ -1152,6 +1174,7 @@ namespace GetOut.Network
             // DontDestroyOnLoad 라 씬을 넘어 산다. 안 놓으면 파괴된 오브젝트를 가리키는
             // 델리게이트가 남아, 다음 경기에서 그걸 부르게 된다.
             _matchStartCheck = null;
+            _cachedBlockReason = string.Empty;
 
             StopLookingForMatchBackend();
         }
