@@ -21,6 +21,9 @@ namespace GetOut.Network.Tests
         private const MatchPhase Esc = MatchPhase.Escape;
         private const MatchPhase End = MatchPhase.Ended;
 
+        /// <summary>전이표에 없는 국면. 국면을 늘렸는데 규칙을 안 고친 상태를 흉내낸다.</summary>
+        private const MatchPhase Unknown = (MatchPhase)99;
+
         /// <summary>본게임 경과 초를 세션 경과 초로 옮긴다. 테스트는 본게임 기준으로 읽는 것이 쉽다.</summary>
         private static float Match(float matchElapsedSeconds)
             => matchElapsedSeconds + MatchPhaseRules.PreparationSeconds;
@@ -214,19 +217,30 @@ namespace GetOut.Network.Tests
         // ─── 모르는 국면은 조용히 넘어가지 않는다 ────────────────────
 
         /// <summary>
-        /// 국면을 늘렸는데 <c>NextOf</c> 를 안 고치면 그 국면이 통째로 건너뛰어지고
-        /// 경기가 조기 종료된다. 새 국면을 모르는 테스트는 하나도 안 깨지므로
-        /// 알아챌 방법이 없다 — 그래서 던져야 한다.
+        /// 국면을 늘렸는데 <c>TryAdvance</c> 를 안 고치면 경기가 조용히 멈추거나
+        /// 조용히 끝난다. 새 국면을 모르는 테스트는 하나도 안 깨지므로 알아챌 방법이
+        /// 없다 — 그래서 던져야 한다.
         /// </summary>
         [Test]
-        public void 전이표가_모르는_국면은_예외로_알린다()
+        public void 시간_판정이_모르는_국면은_예외로_알린다()
         {
-            var unknown = (MatchPhase)99;
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => MatchPhaseRules.ResolveByTime(Unknown, Match(500f)));
+        }
 
+        /// <summary>
+        /// <b>종료로 가는 경로도 검사를 받아야 한다.</b> 짧은 답부터 돌려주면
+        /// <c>to == Ended</c> 가 전이표를 부르기 전에 true 로 빠져나가, 조기 종료
+        /// 경로만 모르는 국면을 통과시킨다. 안전망에 구멍이 나는 자리다.
+        /// </summary>
+        [TestCase(MatchPhase.Preparation)]
+        [TestCase(MatchPhase.Intrusion)]
+        [TestCase(MatchPhase.Escape)]
+        [TestCase(MatchPhase.Ended)]
+        public void 어느_국면으로_가든_모르는_출발_국면은_예외로_알린다(MatchPhase to)
+        {
             Assert.Throws<ArgumentOutOfRangeException>(
-                () => MatchPhaseRules.CanTransition(unknown, Intru));
-            Assert.Throws<ArgumentOutOfRangeException>(
-                () => MatchPhaseRules.ResolveByTime(unknown, Match(500f)));
+                () => MatchPhaseRules.CanTransition(Unknown, to));
         }
     }
 }

@@ -32,6 +32,12 @@ namespace GetOut.Network
         public const float PoliceArrivesAtSeconds = 360f;
 
         /// <summary>
+        /// 시각을 보지 않고 다음 국면만 꺼낼 때 넘기는 값.
+        /// 어떤 진입 판정도 통과하지 못하므로 순서만 읽힌다.
+        /// </summary>
+        private const float BeforeAnyEntry = float.NegativeInfinity;
+
+        /// <summary>
         /// 세션 경과를 본게임 경과로 옮긴다. 준비 시간 동안에는 음수다.
         ///
         /// <para>
@@ -60,72 +66,9 @@ namespace GetOut.Network
         /// </summary>
         public static MatchPhase ResolveByTime(MatchPhase current, float sessionElapsedSeconds)
         {
-            if (current == MatchPhase.Ended) { return MatchPhase.Ended; }
-
-            var next = NextOf(current);
             var matchElapsed = ToMatchElapsedSeconds(sessionElapsedSeconds);
 
-            return HasReachedEntry(next, matchElapsed) ? next : current;
-        }
-
-        /// <summary>
-        /// 그 국면에 들어갈 시각이 됐는지. 부등호가 <c>EscapeTimeWindow.JudgeAt</c> 와 짝이다.
-        ///
-        /// <para>
-        /// <b>종료만 초과(<c>&gt;</c>)다.</b> "완료 시각이 6분 경찰 도착 시각과 같거나
-        /// 빠를 때만 성공"(GAME_RULES 150행)이라 정각 360.0 에는 탈출 창이 아직 열려 있다.
-        /// <c>&gt;=</c> 로 쓰면 정각에 탈출한 도둑이 체포로 뒤집힌다.
-        /// </para>
-        ///
-        /// <para>
-        /// 반대로 탈출 개방은 이상(<c>&gt;=</c>)이다. <c>JudgeAt</c> 이 <c>t &lt; 300</c> 만
-        /// 막으므로 정각 300.0 은 열려 있다. 국면과 홀드 판정이 갈리지 않으려면
-        /// 두 부등호가 이렇게 맞물려야 한다.
-        /// </para>
-        /// </summary>
-        private static bool HasReachedEntry(MatchPhase phase, float matchElapsedSeconds)
-        {
-            switch (phase)
-            {
-                case MatchPhase.Intrusion:
-                    return matchElapsedSeconds >= 0f;
-                case MatchPhase.Escape:
-                    return matchElapsedSeconds >= EscapeOpensAtSeconds;
-                case MatchPhase.Ended:
-                    return matchElapsedSeconds > PoliceArrivesAtSeconds;
-                default:
-                    return false;
-            }
-        }
-
-        /// <summary>
-        /// 바로 다음 국면.
-        ///
-        /// <para>
-        /// <b>모르는 국면이면 던진다.</b> 새 국면을 끼웠는데 여기를 갱신하지 않으면
-        /// 그 국면이 통째로 건너뛰어지고 경기가 조용히 조기 종료된다. 새 국면을 모르는
-        /// 테스트는 하나도 깨지지 않으므로 알아챌 방법이 없다. 빠뜨리면 시끄럽게 실패시킨다
-        /// (같은 이유로 <c>MatchResolution.IsRouteSpent</c> 도 던진다).
-        /// </para>
-        ///
-        /// <para>
-        /// <c>Ended</c> 로는 불리지 않는다 — 두 호출부가 모두 먼저 걸러낸다.
-        /// </para>
-        /// </summary>
-        private static MatchPhase NextOf(MatchPhase phase)
-        {
-            switch (phase)
-            {
-                case MatchPhase.Preparation:
-                    return MatchPhase.Intrusion;
-                case MatchPhase.Intrusion:
-                    return MatchPhase.Escape;
-                case MatchPhase.Escape:
-                    return MatchPhase.Ended;
-                default:
-                    throw new ArgumentOutOfRangeException(
-                        nameof(phase), phase, "전이표가 모르는 국면이다 — NextOf 를 같이 고쳐야 한다.");
-            }
+            return TryAdvance(current, matchElapsed, out var next) ? next : current;
         }
 
         /// <summary>
@@ -138,14 +81,82 @@ namespace GetOut.Network
         /// </para>
         ///
         /// <para>같은 국면으로의 전이는 전이가 아니므로 false 다.</para>
+        ///
+        /// <para>
+        /// <b>다음 국면을 먼저 꺼낸다.</b> 그래야 종료로 가는 경로에서도 모르는 국면이
+        /// 걸린다. 짧은 답부터 돌려주면 조기 종료 경로만 검사를 통째로 건너뛴다.
+        /// </para>
         /// </summary>
         public static bool CanTransition(MatchPhase from, MatchPhase to)
         {
+            var next = NextOf(from);
+
             if (from == to) { return false; }
             if (from == MatchPhase.Ended) { return false; }
             if (to == MatchPhase.Ended) { return true; }
 
-            return to == NextOf(from);
+            return to == next;
+        }
+
+        /// <summary>
+        /// <b>국면의 순서와 진입 시각이 함께 사는 유일한 자리다.</b>
+        ///
+        /// <para>
+        /// 순서와 시각을 두 함수로 나눠 뒀다가 한쪽만 고치는 사고가 났다 (셀프 리뷰,
+        /// 2026-09-02). 다음 국면을 갱신하고 진입 시각을 잊으면 그 국면에서 영원히
+        /// 멈추고, 반대면 국면이 통째로 건너뛰어진다. 둘 다 기존 테스트는 안 깨진다.
+        /// 그래서 같은 <c>case</c> 안에 붙여 뒀다 — 한쪽만 고칠 수가 없다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>종료만 초과(<c>&gt;</c>)다.</b> "완료 시각이 6분 경찰 도착 시각과 같거나
+        /// 빠를 때만 성공"(GAME_RULES 150행)이라 정각 360.0 에는 탈출 창이 아직 열려 있다.
+        /// <c>&gt;=</c> 로 쓰면 정각에 탈출한 도둑이 체포로 뒤집힌다.
+        /// 반대로 탈출 개방은 이상(<c>&gt;=</c>)이다 — <c>EscapeTimeWindow.JudgeAt</c> 이
+        /// <c>t &lt; 300</c> 만 막으므로 정각 300.0 은 열려 있다. 두 부등호가 이렇게
+        /// 맞물려야 국면과 홀드 판정이 갈리지 않는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>모르는 국면이면 던진다.</b> 새 국면을 끼웠는데 여기를 갱신하지 않으면
+        /// 경기가 조용히 멈추거나 조용히 끝난다. 새 국면을 모르는 테스트는 하나도
+        /// 깨지지 않으므로 알아챌 방법이 없다. 빠뜨리면 시끄럽게 실패시킨다
+        /// (같은 이유로 <c>MatchResolution.IsRouteSpent</c> 도 던진다).
+        /// </para>
+        /// </summary>
+        /// <returns>진입 시각이 됐으면 true. 종료는 다음이 없으므로 언제나 false 다.</returns>
+        private static bool TryAdvance(MatchPhase current, float matchElapsedSeconds, out MatchPhase next)
+        {
+            switch (current)
+            {
+                case MatchPhase.Preparation:
+                    next = MatchPhase.Intrusion;
+                    return matchElapsedSeconds >= 0f;
+
+                case MatchPhase.Intrusion:
+                    next = MatchPhase.Escape;
+                    return matchElapsedSeconds >= EscapeOpensAtSeconds;
+
+                case MatchPhase.Escape:
+                    next = MatchPhase.Ended;
+                    return matchElapsedSeconds > PoliceArrivesAtSeconds;
+
+                case MatchPhase.Ended:
+                    next = MatchPhase.Ended;
+                    return false;
+
+                default:
+                    throw new ArgumentOutOfRangeException(
+                        nameof(current), current, "전이표가 모르는 국면이다 — TryAdvance 를 같이 고쳐야 한다.");
+            }
+        }
+
+        /// <summary>바로 다음 국면. 시각은 보지 않는다. 종료의 다음은 종료다.</summary>
+        private static MatchPhase NextOf(MatchPhase phase)
+        {
+            TryAdvance(phase, BeforeAnyEntry, out var next);
+
+            return next;
         }
     }
 }
