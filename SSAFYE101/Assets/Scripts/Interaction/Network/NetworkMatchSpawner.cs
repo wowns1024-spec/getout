@@ -1,0 +1,361 @@
+using System;
+using System.Collections.Generic;
+using Fusion;
+using UnityEngine;
+
+namespace GetOut.Interaction.Network
+{
+    // 경기 스폰 배선 — 씬에 하나(살림 묶음). 국면을 읽어 "언제"를 잡고, 맵의 자리 표시
+    // (InteractionSpawnPoint)에서 "어디"를 뽑아 기믹 실물을 세운다. Host 전용.
+    //
+    // 시점은 셋이다.
+    //   준비 시작 — 도둑 명부·기본 무기·집주인 레고 지급, 금고(+돈보따리)·하수구 무작위
+    //              스폰, 맵 장비 지점마다 하나씩. "집주인은 준비 시간 동안 무작위로 배치된
+    //              금고와 하수구의 실제 위치를 직접 확인할 수 있다"라 경기 시작이 아니라
+    //              준비 시작이 스폰 시점이다.
+    //   탈출 개방 — "5분이 되면 도둑 편 자동차 운전 NPC가 고정 탈출 구역에 나타나" —
+    //              자동차는 무작위가 아니라 고정 자리 하나에 이 시점 스폰이다.
+    //   시간 종료 — 국면이 종료로 바뀌었는데 판정이 아직 열려 있으면 경찰 도착이다.
+    //              (조기 종료는 반대 방향 — 판정이 국면 주인에게 통보한다.)
+    //
+    // "유효 후보가 하나도 없으면 오류를 표시하고 경기를 시작하지 않는다" — 시작을 멈추는
+    // 권한은 국면 주인에게 있으므로 여기서는 검증 실패를 복제 값(SetupFailed)과 오류
+    // 로그로 알리고 스폰을 건너뛴다. 시작 전 검증 입구(HostValidateSpawnSetup)는
+    // 국면 주인이 시작 직전에 부를 수 있게 열어둔다.
+    //
+    // 스폰 위치는 Fusion이 원격 피어에 전달하지 않는다 — 실물 프리팹마다 NetworkTransform이
+    // 있어야 클라이언트가 같은 자리를 본다(프리팹 쪽 전제).
+    public sealed class NetworkMatchSpawner : NetworkBehaviour
+    {
+        [SerializeField] private InteractionLedgerContext _context;
+
+        // 스폰할 실물 — 전부 NetworkProjectConfig 프리팹 테이블에 등록돼 있어야 한다.
+        [SerializeField] private NetworkSafeAuthority _safePrefab;
+        [SerializeField] private NetworkMoneyBagAuthority _moneyBagPrefab;
+        [SerializeField] private NetworkHoldAuthority _sewerPrefab;
+        [SerializeField] private NetworkCarAuthority _escapeCarPrefab;
+
+        // 후보 검증 — "플레이어, 함정, 장애물과 겹치지 않고". 이 레이어와 겹치는 후보는
+        // 뺀다. Nothing이면 겹침 검증 없이 전 후보가 유효하다(단독 검증 씬).
+        // 한계: "도둑이 실제로 접근할 수 있는지"(경로 존재)는 검증하지 않는다 —
+        // 후보 자리를 접근 가능한 곳에 심는 것은 맵 층의 몫이다.
+        [SerializeField] private LayerMask _candidateBlockingLayers;
+        [SerializeField] private float _candidateClearRadius = 0.75f;
+
+        // 맵 장비 구성 — "케이블타이는 맵에 기본 4개를 배치" / 빠루 1~3(팀 확정) /
+        // 근접 무기 최소 1(프라이팬·방망이 0개인 판에 집주인 승리 루트가 없다).
+        [SerializeField] private int _cableTieCount = 4;
+        [SerializeField] private int _crowbarMin = 1;
+        [SerializeField] private int _crowbarMax = 3;
+        [SerializeField] private int _meleeMinimum = 1;
+        // "설정된 후보 목록" — 보장분을 채우고 남은 지점에 놓을 종류. 락픽·케이블타이 금지.
+        [SerializeField] private EquipmentKind[] _freeCandidates =
+        {
+            EquipmentKind.Scissors, EquipmentKind.FryingPan, EquipmentKind.BaseballBat,
+            EquipmentKind.TranquilizerGun, EquipmentKind.TaserGun,
+        };
+        // "준비 시간에 집주인에게 레고 함정 4개를 지급"
+        [SerializeField] private int _initialLegoCount = 4;
+
+        // [테스트전용] 국면 공급자 미배선이면 자체 시계로 국면을 흉내 낸다 — 세션 없이
+        // 씬을 직접 연 단독 검증용. 공급자가 설치되면 무시된다.
+        [SerializeField] private bool _debugTimelineWhenUnbridged = true;
+        [SerializeField] private float _debugPreparationSeconds = 60f;
+        [SerializeField] private float _debugEscapeOpensAtSeconds = 300f;
+        [SerializeField] private float _debugPoliceArrivesAtSeconds = 360f;
+
+        // 복제 상태 — 클라이언트 표시용. SetupFailed = "오류를 표시하고"의 표시 근거.
+        [Networked] public NetworkBool SetupFailed { get; private set; }
+        [Networked] public NetworkBool PreparationSpawned { get; private set; }
+        [Networked] public NetworkBool EscapeCarSpawned { get; private set; }
+
+        private System.Random _rng;
+        private bool _preparationHandled;
+        private bool _escapeHandled;
+        private bool _timeEndHandled;
+        private float _spawnedAtSeconds;
+
+        public override void Spawned()
+        {
+            if (!HasStateAuthority)
+            {
+                return;
+            }
+            if (_context == null)
+            {
+                _context = InteractionLedgerContext.FindInScene(gameObject.scene);
+            }
+            if (_context == null)
+            {
+                Debug.LogWarning("[NetworkMatchSpawner] 장부 컨텍스트가 씬에 없다 — 스폰이 배선되지 않는다");
+                return;
+            }
+            _rng = new System.Random();
+            _spawnedAtSeconds = Runner.SimulationTime;
+        }
+
+        public override void FixedUpdateNetwork()
+        {
+            if (!HasStateAuthority || _context == null)
+            {
+                return;
+            }
+            MatchStage stage = ReadStage();
+            if (stage == MatchStage.Unknown)
+            {
+                return;
+            }
+            // 늦게 본 국면이라도 앞 단계 일을 건너뛰지 않는다(>= 비교).
+            if (stage >= MatchStage.Preparation && !_preparationHandled)
+            {
+                _preparationHandled = true;
+                HostBeginPreparation();
+            }
+            if (stage >= MatchStage.Escape && !_escapeHandled)
+            {
+                _escapeHandled = true;
+                HostOpenEscape();
+            }
+            if (stage == MatchStage.Ended && !_timeEndHandled)
+            {
+                _timeEndHandled = true;
+                HostHandleTimeEnd();
+            }
+        }
+
+        private MatchStage ReadStage()
+        {
+            IMatchPhaseBridge bridge = _context.MatchPhaseBridge;
+            if (bridge != null)
+            {
+                return bridge.CurrentStage;
+            }
+            if (!_debugTimelineWhenUnbridged)
+            {
+                return MatchStage.Unknown;
+            }
+            // [테스트전용] 자체 시계 — 스폰 시각을 준비 시작으로 본다.
+            float elapsed = Runner.SimulationTime - _spawnedAtSeconds;
+            float matchElapsed = elapsed - _debugPreparationSeconds;
+            if (matchElapsed > _debugPoliceArrivesAtSeconds) return MatchStage.Ended;
+            if (matchElapsed >= _debugEscapeOpensAtSeconds) return MatchStage.Escape;
+            if (matchElapsed >= 0f) return MatchStage.Intrusion;
+            return MatchStage.Preparation;
+        }
+
+        // --- 시작 전 검증 ---
+
+        // 국면 주인이 경기 시작 직전에 부를 수 있는 입구. 거짓이면 "경기를 시작하지 않는다".
+        public bool HostValidateSpawnSetup(out string error)
+        {
+            error = null;
+            if (!HasStateAuthority || _context == null)
+            {
+                error = "Host가 아니거나 장부 컨텍스트가 없다";
+                return false;
+            }
+            if (_safePrefab == null || _moneyBagPrefab == null || _sewerPrefab == null || _escapeCarPrefab == null)
+            {
+                error = "실물 프리팹 참조가 비어 있다(금고·돈보따리·하수구·자동차)";
+                return false;
+            }
+            if (CollectValidPoints(InteractionSpawnKind.Safe).Count == 0)
+            {
+                error = "유효한 금고 후보 지점이 없다";
+                return false;
+            }
+            if (CollectValidPoints(InteractionSpawnKind.Sewer).Count == 0)
+            {
+                error = "유효한 하수구 후보 지점이 없다";
+                return false;
+            }
+            if (InteractionSpawnPoint.CollectInScene(gameObject.scene, InteractionSpawnKind.EscapeCar).Count == 0)
+            {
+                error = "자동차 고정 탈출 구역 표시가 없다";
+                return false;
+            }
+            return true;
+        }
+
+        // --- 준비 시작 ---
+
+        private void HostBeginPreparation()
+        {
+            if (!HostValidateSpawnSetup(out string error))
+            {
+                SetupFailed = true;
+                Debug.LogError($"[NetworkMatchSpawner] 스폰 검증 실패 — 경기를 시작할 수 없다: {error}", this);
+                return;
+            }
+
+            HostInitializeRosterAndIssue();
+
+            Transform safePoint = PickUniform(CollectValidPoints(InteractionSpawnKind.Safe));
+            NetworkObject safe = Runner.Spawn(_safePrefab.GetComponent<NetworkObject>(), safePoint.position, safePoint.rotation);
+            // 돈보따리는 금고 안에서 시작한다(장부 초기값 InSafe) — 실물도 금고 자리에 둔다.
+            Runner.Spawn(_moneyBagPrefab.GetComponent<NetworkObject>(), safe.transform.position, safe.transform.rotation);
+
+            Transform sewerPoint = PickUniform(CollectValidPoints(InteractionSpawnKind.Sewer));
+            Runner.Spawn(_sewerPrefab.GetComponent<NetworkObject>(), sewerPoint.position, sewerPoint.rotation);
+
+            HostSpawnMapEquipment();
+            PreparationSpawned = true;
+        }
+
+        // 도둑 명부(종료 판정)·기본 무기(전원)·집주인 레고 — 역할이 확정된 전원을 훑는다.
+        private void HostInitializeRosterAndIssue()
+        {
+            List<int> thieves = new List<int>();
+            List<(int actorId, PlayerRole role)> roster = new List<(int, PlayerRole)>();
+            foreach (PlayerRef player in Runner.ActivePlayers)
+            {
+                int actorId = ActorIds.From(player);
+                if (!_context.TryGetRole(actorId, out PlayerRole role))
+                {
+                    Debug.LogWarning($"[NetworkMatchSpawner] 역할 미확정 배우 {actorId} — 명부·지급에서 제외", this);
+                    continue;
+                }
+                roster.Add((actorId, role));
+                if (role == PlayerRole.Thief)
+                {
+                    thieves.Add(actorId);
+                }
+            }
+
+            if (_context.MatchAuthority != null)
+            {
+                _context.MatchAuthority.HostInitializeMatch(thieves);
+            }
+            else
+            {
+                Debug.LogWarning("[NetworkMatchSpawner] 종료 판정 어댑터가 없다 — 명부가 서지 않는다", this);
+            }
+
+            for (int i = 0; i < roster.Count; i++)
+            {
+                (int actorId, PlayerRole role) = roster[i];
+                EquipmentKind basicWeapon = role == PlayerRole.Homeowner
+                    ? EquipmentKind.TranquilizerGun   // "집주인의 기본 무기는 마취총이다"
+                    : EquipmentKind.TaserGun;         // "도둑의 기본 무기는 테이저건이며"
+                try
+                {
+                    _context.Equipment.GrantBasicWeapon(actorId, basicWeapon);
+                }
+                catch (InvalidOperationException e)
+                {
+                    // 호출 순서 문제(중복 지급·칸 없음)는 코어가 던진다 — 틱을 죽이지 않고 기록한다.
+                    Debug.LogError($"[NetworkMatchSpawner] 기본 무기 지급 실패 배우 {actorId}: {e.Message}", this);
+                }
+                if (role == PlayerRole.Homeowner && _initialLegoCount > 0)
+                {
+                    int granted = _context.TrapInventory.Grant(actorId, TrapKind.Lego, _initialLegoCount);
+                    if (granted < _initialLegoCount)
+                    {
+                        Debug.LogWarning($"[NetworkMatchSpawner] 레고 초기 지급 {granted}/{_initialLegoCount} — 소지 한도가 지급량보다 작다", this);
+                    }
+                }
+            }
+        }
+
+        // "맵 장비와 추가 함정은 지정된 생성 지점에서 설정된 후보 목록 중 무작위로 등장한다"
+        // — 지점마다 하나, 무작위인 것은 자리다. 계획은 코어(MapEquipmentSpawnPlan).
+        private void HostSpawnMapEquipment()
+        {
+            if (_context.EquipmentManager == null)
+            {
+                Debug.LogWarning("[NetworkMatchSpawner] 장비 매니저가 없다 — 맵 장비가 서지 않는다", this);
+                return;
+            }
+            List<Transform> points = InteractionSpawnPoint.CollectInScene(gameObject.scene, InteractionSpawnKind.GroundItem);
+            MapEquipmentSpawnSettings settings;
+            try
+            {
+                settings = new MapEquipmentSpawnSettings(
+                    _cableTieCount, _crowbarMin, _crowbarMax, _meleeMinimum, _freeCandidates ?? Array.Empty<EquipmentKind>());
+            }
+            catch (ArgumentException e)
+            {
+                Debug.LogError($"[NetworkMatchSpawner] 맵 장비 설정 오류 — 맵 장비를 세우지 않는다: {e.Message}", this);
+                return;
+            }
+            MapEquipmentSpawnPlan plan = MapEquipmentSpawnPlan.Build(points.Count, settings, _rng);
+            if (plan.IsShort)
+            {
+                Debug.LogWarning(
+                    $"[NetworkMatchSpawner] 맵 장비 지점 부족({points.Count}곳) — 케이블타이 {plan.CableTiesPlaced}/{_cableTieCount}, " +
+                    $"빠루 {plan.CrowbarsPlaced}/{plan.CrowbarsWanted}, 근접 무기 {plan.MeleePlaced}/{_meleeMinimum}", this);
+            }
+            foreach (MapEquipmentAssignment assignment in plan.Assignments)
+            {
+                Transform point = points[assignment.PointIndex];
+                _context.EquipmentManager.HostCreateGroundItem(assignment.Kind, point.position);
+            }
+        }
+
+        // --- 탈출 개방 ---
+
+        private void HostOpenEscape()
+        {
+            if (SetupFailed || _escapeCarPrefab == null)
+            {
+                return;
+            }
+            List<Transform> points = InteractionSpawnPoint.CollectInScene(gameObject.scene, InteractionSpawnKind.EscapeCar);
+            if (points.Count == 0)
+            {
+                Debug.LogError("[NetworkMatchSpawner] 자동차 고정 탈출 구역 표시가 없다 — 자동차 탈출이 열리지 않는다", this);
+                return;
+            }
+            if (points.Count > 1)
+            {
+                Debug.LogWarning($"[NetworkMatchSpawner] 자동차 탈출 구역 표시가 {points.Count}곳 — 고정 위치는 하나다. 첫 번째를 쓴다", this);
+            }
+            Transform point = points[0];
+            Runner.Spawn(_escapeCarPrefab.GetComponent<NetworkObject>(), point.position, point.rotation);
+            EscapeCarSpawned = true;
+        }
+
+        // --- 시간 종료 ---
+
+        // 국면이 종료로 바뀌었는데 판정이 아직 열려 있다 = 경찰 도착. 조기 종료로 끝난
+        // 판이면 이미 닫혀 있어 아무 일도 없다. 같은 틱의 탈출 완료는 시간 창이 먼저
+        // 닫혀(EscapeTimeWindow) 스스로 취소되므로 순서 충돌이 없다.
+        private void HostHandleTimeEnd()
+        {
+            NetworkMatchAuthority match = _context.MatchAuthority;
+            if (match == null || !match.IsMatchReady || _context.Match.IsEnded)
+            {
+                return;
+            }
+            match.HostResolvePoliceArrival();
+        }
+
+        // --- 후보 ---
+
+        private List<Transform> CollectValidPoints(InteractionSpawnKind kind)
+        {
+            List<Transform> points = InteractionSpawnPoint.CollectInScene(gameObject.scene, kind);
+            if (_candidateBlockingLayers.value == 0)
+            {
+                return points;
+            }
+            List<Transform> valid = new List<Transform>(points.Count);
+            for (int i = 0; i < points.Count; i++)
+            {
+                // "유효하지 않은 후보에는 생성하지 않는다" — 겹치는 자리는 뺀다.
+                if (!Physics.CheckSphere(points[i].position, _candidateClearRadius,
+                        _candidateBlockingLayers, QueryTriggerInteraction.Ignore))
+                {
+                    valid.Add(points[i]);
+                }
+            }
+            return valid;
+        }
+
+        // "유효 후보 중 하나를 균등한 확률로 선택" — 호출자가 비어 있지 않음을 보장한다.
+        private Transform PickUniform(List<Transform> points)
+        {
+            return points[_rng.Next(points.Count)];
+        }
+    }
+}

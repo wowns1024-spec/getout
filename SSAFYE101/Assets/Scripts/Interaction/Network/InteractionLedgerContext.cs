@@ -54,6 +54,11 @@ namespace GetOut.Interaction.Network
         // 종료 판정 어댑터의 자기 등록 — 탈출 확정·종료 판정 합류 지점을 다른 어댑터가 부른다.
         public NetworkMatchAuthority MatchAuthority { get; set; }
 
+        // 경기 국면 공급자 — 설치 컴포넌트가 Network 파트의 국면 조회에 붙여 채운다
+        // (역할 공급과 같은 문법). null = 미배선. 스폰 배선은 [테스트전용] 자체 시계로
+        // 국면을 흉내 내고, 조기 종료 통보는 갈 곳이 없어 건너뛴다.
+        public IMatchPhaseBridge MatchPhaseBridge { get; set; }
+
         // 종료 판정 장부 — 도둑 명부가 필요해(역할 확정 후) Awake가 아니라 경기 시작
         // 배선이 지연 생성한다. null = 판이 아직 시작 전(단독 검증 씬 포함).
         public MatchResolution Match { get; private set; }
