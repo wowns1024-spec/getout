@@ -6,12 +6,12 @@ namespace GetOut.Core
     [CreateAssetMenu(fileName = "PlayerMovementSettings", menuName = "GetOut/Player Movement Settings")]
     public class PlayerMovementSettings : ScriptableObject
     {
-        [SerializeField] private float walkSpeed = 4f;  //테스트 전 임시값
+        [SerializeField] private float walkSpeed = 7f;  //테스트 전 임시값
         [SerializeField] private float gravity = -9.81f;    // 아래 방향이라 음수
         [SerializeField] private float groundedSnap = -2f;
 
-        [SerializeField] private float runSpeed = 12f;
-        [SerializeField] private float jumpImpulse = 3f;         // 점프 초기 속도
+        [SerializeField] private float runSpeed = 10f;
+        [SerializeField] private float jumpImpulse = 2.2f;         // 점프 초기 속도
         [SerializeField] private float maxStamina = 100f;
         [SerializeField] private float staminaDrainPerSecond = 5f;   // 달릴 때 초당 소모
         [SerializeField] private float jumpStaminaCost = 0;        // 점프 1회 소모
