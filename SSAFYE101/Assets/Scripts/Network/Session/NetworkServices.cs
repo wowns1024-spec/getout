@@ -1026,6 +1026,11 @@ namespace GetOut.Network
                     _matchBackend = backend;
                     _awaitingMatchBackend = false;
 
+                    // 붙은 순간을 남긴다. 이 줄이 없으면 "국면이 안 바뀐다" 는 신고가 들어와도
+                    // 백엔드를 못 찾은 것인지 전이가 안 된 것인지 로그로 못 가른다.
+                    // 클라이언트에도 찍혀야 한다 — 스폰은 Host 만 하지만 찾기는 전원이 한다.
+                    Debug.Log($"경기 국면 백엔드에 붙었습니다. Host={runner.IsServer}", this);
+
                     return;
                 }
             }
