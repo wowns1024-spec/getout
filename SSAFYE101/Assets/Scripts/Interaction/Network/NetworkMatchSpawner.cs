@@ -37,6 +37,8 @@ namespace GetOut.Interaction.Network
 
         // 후보 검증 — "플레이어, 함정, 장애물과 겹치지 않고". 이 레이어와 겹치는 후보는
         // 뺀다. Nothing이면 겹침 검증 없이 전 후보가 유효하다(단독 검증 씬).
+        // ⚠️ 여기에는 Environment(벽·바닥)를 넣지 않는다 — 후보 자리는 바닥 위라 바닥
+        // 콜라이더와 반드시 겹쳐 전 후보가 무효가 된다. 플레이어·함정 레이어가 생기면 그것.
         // 한계: "도둑이 실제로 접근할 수 있는지"(경로 존재)는 검증하지 않는다 —
         // 후보 자리를 접근 가능한 곳에 심는 것은 맵 층의 몫이다.
         [SerializeField] private LayerMask _candidateBlockingLayers;

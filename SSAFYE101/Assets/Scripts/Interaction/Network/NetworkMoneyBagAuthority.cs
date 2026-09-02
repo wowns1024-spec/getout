@@ -67,7 +67,7 @@ namespace GetOut.Interaction.Network
                 return;
             }
             if (!ActorSnapshotProbe.TryBuild(Runner, _context, requester, transform.position,
-                    _sightBlockingLayers, _sightProbeHeight, _matchElapsedSecondsStub, out ActorSnapshot snapshot))
+                    InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _matchElapsedSecondsStub, out ActorSnapshot snapshot))
             {
                 return;
             }
@@ -109,7 +109,7 @@ namespace GetOut.Interaction.Network
                 return false;
             }
             if (!ActorSnapshotProbe.TryBuild(Runner, _context, requester, transform.position,
-                    _sightBlockingLayers, _sightProbeHeight, _matchElapsedSecondsStub, out ActorSnapshot snapshot))
+                    InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _matchElapsedSecondsStub, out ActorSnapshot snapshot))
             {
                 return false;
             }
