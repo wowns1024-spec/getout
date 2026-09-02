@@ -56,7 +56,9 @@ namespace GetOut.Network
         {
             var services = NetworkServices.Instance;
 
-            GUILayout.BeginArea(new Rect(12f, 12f, 340f, 300f), GUI.skin.box);
+            // 기존 디버그 GUI 두 개를 피한다 — SessionServiceDebugGUI (10,10,460,400) ·
+            // LobbyServiceDebugGUI (480,10,420,520). 겹치면 글씨가 포개져 아무것도 못 읽는다.
+            GUILayout.BeginArea(new Rect(10f, 420f, 460f, 336f), GUI.skin.box);
 
             if (services == null)
             {
