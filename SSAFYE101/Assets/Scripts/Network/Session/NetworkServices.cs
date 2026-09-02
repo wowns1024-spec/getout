@@ -900,24 +900,41 @@ namespace GetOut.Network
         public bool IsMatchPhaseReady => _matchBackend != null && _matchBackend.IsReady;
 
         /// <summary>
-        /// 시간으로 갈 수 있는 데까지 국면을 올린다. <b>Host 에서만 실제로 바뀐다.</b>
-        ///
-        /// <para>
-        /// 경과 초의 주인은 이 클래스가 아니다. 값을 받아 규칙에 넘길 뿐이다 —
-        /// 시계는 별도 Task 가 만든다.
-        /// </para>
-        /// </summary>
-        /// <param name="sessionElapsedSeconds">준비 시작부터의 초. 준비 60초를 포함한다.</param>
-        /// <returns>국면이 바뀌었으면 true.</returns>
-        public bool TryAdvanceMatchPhase(float sessionElapsedSeconds)
-            => _matchBackend != null && _matchBackend.HostAdvanceByTime(sessionElapsedSeconds);
-
-        /// <summary>
         /// 조기 종료를 반영한다. <b>Host 에서만 실제로 바뀐다.</b>
         /// 탈출로 소진·전원 속박·전원 결과 확정을 통보받은 쪽이 부른다.
         /// </summary>
         /// <returns>국면이 바뀌었으면 true. 이미 종료였으면 false 다.</returns>
         public bool TryEndMatch() => _matchBackend != null && _matchBackend.HostEndMatch();
+
+        /// <summary>
+        /// 본게임 경과 초. <b>준비 60초는 빼고 센다.</b>
+        ///
+        /// <para>
+        /// Interaction 어댑터가 이 값을 스냅샷에 실어 보내고, 규칙(<c>CarDepartureRule</c> ·
+        /// <c>SewerEscapeRule</c>)이 <c>EscapeTimeWindow.JudgeAt</c> 을 부른다.
+        /// Network 는 <c>JudgeAt</c> 을 직접 부르지 않는다 (계약 합의 2026-09-02).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>국면도 같은 값에서 나온다.</b> 그래서 "국면은 탈출인데 홀드는 거절" 이
+        /// 생길 수 없다.
+        /// </para>
+        /// </summary>
+        /// <param name="seconds">시계가 없으면 0 이다.</param>
+        /// <returns>시계가 돌고 있으면 true.</returns>
+        public bool TryGetMatchElapsedSeconds(out float seconds)
+        {
+            if (_matchBackend == null || _matchBackend.HasClock == false)
+            {
+                seconds = 0f;
+
+                return false;
+            }
+
+            seconds = _matchBackend.MatchElapsedSeconds;
+
+            return true;
+        }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         /// <summary>
