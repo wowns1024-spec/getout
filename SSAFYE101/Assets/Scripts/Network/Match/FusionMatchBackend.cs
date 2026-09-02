@@ -112,8 +112,14 @@ namespace GetOut.Network
         /// <para>
         /// 전 피어가 같은 값을 본다 — 시작 Tick 하나만 복제하고 각자 계산하기 때문이다.
         /// </para>
+        ///
+        /// <para>
+        /// <b>바깥에 열지 않는다.</b> 이 값만 보면 「시계 없음」과 「준비 시작 순간」이
+        /// 구분되지 않는다. 그 구분이 필요해서 <c>NetworkServices.TryGetMatchElapsedSeconds</c>
+        /// 를 계약 입구로 뒀는데, 가드 없는 문을 같이 열어두면 쓰는 쪽이 아무거나 고른다.
+        /// </para>
         /// </summary>
-        public float SessionElapsedSeconds
+        internal float SessionElapsedSeconds
             => IsReady == false || Runner == null
                 ? 0f
                 : MatchClock.ElapsedSeconds(Runner.Tick, SessionStartTick, Runner.DeltaTime);
@@ -125,14 +131,32 @@ namespace GetOut.Network
         /// <c>EscapeTimeWindow.JudgeAt</c> 이 받을 값이 이것이다. 국면 전이도 같은
         /// 원본에서 나오므로 둘이 갈릴 수 없다.
         /// </para>
+        ///
+        /// <para>
+        /// <b>바깥에 열지 않는다.</b> 시계가 안 찍힌 동안 -60 을 돌려주는데, 그 값은
+        /// 「준비 시작 순간」이라는 유효한 값처럼 보여 「시계 없음」과 구분되지 않는다.
+        /// 밖에서는 <c>NetworkServices.TryGetMatchElapsedSeconds</c> 만 쓴다.
+        /// </para>
         /// </summary>
-        public float MatchElapsedSeconds
+        internal float MatchElapsedSeconds
             => MatchPhaseRules.ToMatchElapsedSeconds(SessionElapsedSeconds);
 
         /// <summary>
         /// 시계가 돌기 시작했는가. 스폰 전이거나 시작 Tick 이 안 찍혔으면 false 다.
+        ///
+        /// <para>
+        /// <b>값을 내는 쪽과 같은 조건을 봐야 한다.</b> <see cref="SessionElapsedSeconds"/> 는
+        /// 러너가 없으면 0 을 돌려주는데, 여기서 러너를 안 보면 「시계가 돈다」고 답하면서
+        /// 준비 시작값(-60)을 같이 내보내게 된다. 두 가드의 조건이 어긋나면 그 자리가 생긴다.
+        /// </para>
+        ///
+        /// <para>
+        /// <c>FusionLobbyBackend.IsHost</c> 도 같은 이유로 <c>IsReady</c> 를 먼저 본다 —
+        /// 디스폰된 뒤에는 접근 자체가 터진다.
+        /// </para>
         /// </summary>
-        public bool HasClock => IsReady && MatchClock.HasStarted(SessionStartTick);
+        public bool HasClock
+            => IsReady && Runner != null && MatchClock.HasStarted(SessionStartTick);
 
         /// <summary>
         /// <b>Host 만</b> 매 틱 국면을 밀어 올린다.
