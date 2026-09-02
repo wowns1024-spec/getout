@@ -1,3 +1,4 @@
+using System;
 using Fusion;
 using GetOut.Network;
 using UnityEngine;
@@ -7,15 +8,22 @@ namespace GetOut.Interaction.Network
     // 입력 해석 어댑터 — Fusion 입력(PlayerInputData)의 상호작용 버튼을 심판 호출로 옮긴다.
     // 플레이어 아바타 프리팹에 붙는다(입력 권한 오브젝트가 GetInput의 주소다).
     //
-    // 경계: 입력 수집(E키 → PlayerInputData, 클라이언트)은 Player 담당의
+    // 경계: 입력 수집(키 → PlayerInputData, 클라이언트)은 Player 담당의
     // CollectInput(NetworkInput)이 맡기로 합의됐고(2026-08-28), 이 클래스는 Host에서
     // 도착한 입력을 "어느 심판에게 무슨 요청인가"로 해석하는 쪽만 맡는다.
     // 판정·상태 확정은 각 심판(NetworkHoldAuthority 계열)이 한다 — 여기는 배달만.
     //
+    // 버튼 넷의 해석(키 배정 확정 2026-09-02):
+    //   Interact(E)  가장 가까운 대상에게 눌림·뗌 배달. 탑승 중이면 자동차가 출발 홀드로 분기.
+    //   Drop(Q)      문맥 분기 — 탑승 중이면 하차, 돈보따리 운반 중이면 내려놓기,
+    //                아니면 자유 칸의 일반 장비 드롭. 셋 다 즉시형이라 상승 에지 한 번.
+    //   Fire(좌클릭)  함정 설치 확정(배치 시작). AltFire(우클릭) 설치 취소.
+    //   가위 전달은 기능이 없다 — Q로 떨구고 상대가 E로 줍는다.
+    //
     // 대상 식별은 후보 탐색까지만 한다: 컨텍스트 레지스트리에서 가장 가까운 상호작용
     // 대상(IHostInteractable — 홀드형·즉시형 공통 창구)을 고르되, 유효 거리·시야 판정은
     // 각 심판의 규칙 객체가 스냅샷으로 다시 검증한다(클라이언트 조준을 믿지 않는
-    // Host 재검증 문법). 시선 조준 방식은 시선 각도 동기화(Player 몫)가 착륙하면 재론.
+    // Host 재검증 문법). 시선 조준 방식은 시선 방향 공개(Player 몫)가 착륙하면 재론.
     public sealed class InteractionInputRelay : NetworkBehaviour
     {
         // 후보 탐색 반경 — 판정 기준이 아니라 탐색 컷이다. 심판 유효 거리보다 넉넉하게
@@ -23,8 +31,16 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _candidateRadius = 6f;
         [SerializeField] private InteractionLedgerContext _context;
 
+        // 바닥 유효 위치 측정("전방 우선, 막히면 발밑 폴백") — 드롭 자리와 임시 설치 자리.
+        // Nothing이면 측정 없이 전방 지점을 유효로 본다(단독 검증 씬).
+        [SerializeField] private LayerMask _groundLayers;
+        [SerializeField] private float _forwardDropDistance = 1f;
+        [SerializeField] private float _groundProbeHeight = 1f;
+        [SerializeField] private float _groundProbeDepth = 3f;
+
         private IHostInteractable _target;
-        private bool _prevInteractPressed;
+        private NetworkTrapPlacementAuthority _trapPlacement;
+        private NetworkButtons _previousButtons;
         private bool _contextWarned;
 
         public override void Spawned()
@@ -37,6 +53,8 @@ namespace GetOut.Interaction.Network
             {
                 _context = InteractionLedgerContext.FindInScene(gameObject.scene);
             }
+            // 함정 설치 어댑터는 같은 아바타에 붙는다(배선 대장 — 아바타 부착 3종).
+            _trapPlacement = GetComponent<NetworkTrapPlacementAuthority>();
         }
 
         public override void FixedUpdateNetwork()
@@ -53,18 +71,34 @@ namespace GetOut.Interaction.Network
                 return;
             }
 
-            // IsSet의 인자는 비트마스크가 아니라 자리 번호다 (PlayerInputButton 주석 참조).
-            bool pressed = input.Buttons.IsSet((int)PlayerInputButton.Interact);
-            if (pressed && !_prevInteractPressed)
+            // 계약 v1.1: 버튼은 전부 "눌려 있음" 상태로 온다. 상승·하강 에지는 여기서 검출한다.
+            NetworkButtons pressed = input.Buttons.GetPressed(_previousButtons);
+            NetworkButtons released = input.Buttons.GetReleased(_previousButtons);
+            _previousButtons = input.Buttons;
+
+            if (pressed.IsSet((int)PlayerInputButton.Interact))
             {
                 BeginInteract();
             }
-            else if (!pressed && _prevInteractPressed)
+            else if (released.IsSet((int)PlayerInputButton.Interact))
             {
                 ReleaseInteract();
             }
-            _prevInteractPressed = pressed;
+            if (pressed.IsSet((int)PlayerInputButton.Drop))
+            {
+                HandleDrop();
+            }
+            if (pressed.IsSet((int)PlayerInputButton.Fire))
+            {
+                HandlePlaceTrap();
+            }
+            if (pressed.IsSet((int)PlayerInputButton.AltFire))
+            {
+                _trapPlacement?.HostAbandonPlacement();
+            }
         }
+
+        // --- Interact(E) ---
 
         private void BeginInteract()
         {
@@ -86,6 +120,113 @@ namespace GetOut.Interaction.Network
             _target = null;
         }
 
+        // --- Drop(Q) — 문맥 분기 ---
+
+        // 순서가 규칙이다: 탑승 중이면 Q는 하차뿐("탑승한 도둑은 … 일반 장비를 사용할 수
+        // 없지만 자동차가 출발하기 전에는 자유롭게 하차할 수 있다"). 돈보따리는 일반 칸이
+        // 아닌 목표물 슬롯이라 장비보다 먼저 묻는다 — 들고 있으면 그것부터 내려놓는다.
+        private void HandleDrop()
+        {
+            if (_context == null)
+            {
+                WarnNoContext();
+                return;
+            }
+            int actorId = ActorIds.From(Object.InputAuthority);
+
+            if (_context.CarSeats.IsAboard(actorId))
+            {
+                _context.CarAuthority?.HostRequestDisembark(Object.InputAuthority);
+                return;
+            }
+
+            bool hasGround = TryProbeGround(out Vector3 dropPoint);
+
+            if (_context.MoneyBag.CarrierId == actorId && _context.MoneyBagAuthority != null)
+            {
+                _context.MoneyBagAuthority.HostRequestDropVoluntarily(Object.InputAuthority, hasGround, dropPoint);
+                return;
+            }
+
+            if (_context.EquipmentManager != null && _context.Equipment.TryGetDroppableItem(actorId, out EquipmentItem item))
+            {
+                _context.EquipmentManager.HostDropEquipment(Object.InputAuthority, item.Kind, hasGround, dropPoint);
+            }
+            // 내려놓을 것이 없으면 무응답 — 거부 사유 통지는 RPC 수신 가능해진 뒤 후속.
+        }
+
+        // --- Fire(좌클릭) — 함정 설치 확정 ---
+
+        // 종류는 보유 중인 첫 종류다(선택 UI 없음). 포즈는 [테스트전용] 전방 바닥 지점 —
+        // 시선 방향 공개(Player 몫)와 조준 공급자(ITrapSiteSource 실물)가 착륙하면 그쪽으로.
+        // 설치 시작 판정 자체는 어댑터·코어가 지점 사실로 다시 한다 — 여기는 배달만.
+        private void HandlePlaceTrap()
+        {
+            if (_trapPlacement == null || _context == null)
+            {
+                return;
+            }
+            int actorId = ActorIds.From(Object.InputAuthority);
+            if (!TryGetCarriedTrapKind(actorId, out TrapKind kind))
+            {
+                return;
+            }
+            if (!TryProbeGround(out Vector3 point))
+            {
+                return;
+            }
+            Quaternion facing = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+            _trapPlacement.HostBeginPlacement(kind, point, facing);
+        }
+
+        private bool TryGetCarriedTrapKind(int actorId, out TrapKind kind)
+        {
+            foreach (TrapKind candidate in Enum.GetValues(typeof(TrapKind)))
+            {
+                if (candidate != TrapKind.None && _context.TrapInventory.CountOf(actorId, candidate) > 0)
+                {
+                    kind = candidate;
+                    return true;
+                }
+            }
+            kind = TrapKind.None;
+            return false;
+        }
+
+        // --- 바닥 측정 ---
+
+        // 전방 우선, 막히면 발밑. 둘 다 없으면 거짓 — 코어가 NoValidGround로 거부한다
+        // ("유효한 위치를 확보할 수 없으면 요청을 거부하고 운반 상태를 유지한다").
+        private bool TryProbeGround(out Vector3 point)
+        {
+            Vector3 forward = transform.position + transform.forward * _forwardDropDistance;
+            if (_groundLayers.value == 0)
+            {
+                point = forward;
+                return true;
+            }
+            if (TryRaycastDown(forward, out point))
+            {
+                return true;
+            }
+            return TryRaycastDown(transform.position, out point);
+        }
+
+        private bool TryRaycastDown(Vector3 from, out Vector3 point)
+        {
+            Vector3 origin = from + Vector3.up * _groundProbeHeight;
+            if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, _groundProbeHeight + _groundProbeDepth,
+                    _groundLayers, QueryTriggerInteraction.Ignore))
+            {
+                point = hit.point;
+                return true;
+            }
+            point = default;
+            return false;
+        }
+
+        // --- 후보 탐색 ---
+
         // 시작 시점에 가장 가까운 상호작용 대상 하나 — 컨텍스트 레지스트리에서 고른다
         // (어댑터들이 Spawned에서 스스로 등록, 매 눌림 씬 검색 없음). 배우당 동시 홀드
         // 하나 원칙(소모형 장비 이중 소모 방지)이 눌림 1회=대상 1개 구조로 자연 성립한다.
@@ -93,11 +234,7 @@ namespace GetOut.Interaction.Network
         {
             if (_context == null)
             {
-                if (!_contextWarned)
-                {
-                    _contextWarned = true;
-                    Debug.LogWarning("[InteractionInputRelay] 장부 컨텍스트가 씬에 없다 — 상호작용 입력이 배달되지 않는다(배선 필요)");
-                }
+                WarnNoContext();
                 return null;
             }
 
@@ -126,6 +263,15 @@ namespace GetOut.Interaction.Network
                 }
             }
             return nearest;
+        }
+
+        private void WarnNoContext()
+        {
+            if (!_contextWarned)
+            {
+                _contextWarned = true;
+                Debug.LogWarning("[InteractionInputRelay] 장부 컨텍스트가 씬에 없다 — 상호작용 입력이 배달되지 않는다(배선 필요)");
+            }
         }
     }
 }
