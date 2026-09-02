@@ -83,7 +83,6 @@ MonoBehaviour:
   _maxInteractDistance: 3
   _crowbarHoldSeconds: 3
   _moneyBagDropPoint: {fileID: 4378788045132257441}
-  _moneyBag: {fileID: 0}
   _StageState: 0
   _OperatorActorId: 0
   _OpenProgress01: 0
