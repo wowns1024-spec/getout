@@ -242,5 +242,70 @@ namespace GetOut.Network.Tests
             Assert.Throws<ArgumentOutOfRangeException>(
                 () => MatchPhaseRules.CanTransition(Unknown, to));
         }
+
+        // ─── 시작 차단 ──────────────────────────────────────────────
+
+        /// <summary>
+        /// "유효 후보가 없으면 오류를 표시하고 경기를 시작하지 않는다"(GAME_RULES).
+        /// 준비 60초가 지나도 침입으로 넘어가지 않아야 한다.
+        /// </summary>
+        [Test]
+        public void 시작이_막히면_준비에서_침입으로_안_간다()
+        {
+            Assert.That(
+                MatchPhaseRules.ResolveByTime(Prep, Session(60f), startBlocked: true),
+                Is.EqualTo(Prep));
+        }
+
+        /// <summary>경과가 훌쩍 뛰어도 마찬가지다. 한 단계씩 올라가므로 침입이 첫 관문이다.</summary>
+        [Test]
+        public void 시작이_막히면_경과가_아무리_흘러도_준비다()
+        {
+            Assert.That(
+                MatchPhaseRules.ResolveByTime(Prep, Match(500f), startBlocked: true),
+                Is.EqualTo(Prep));
+        }
+
+        /// <summary>
+        /// <b>이미 시작한 판은 멈추지 않는다.</b> 시작을 막는 것과 진행 중인 판을
+        /// 얼리는 것은 다른 일이다.
+        /// </summary>
+        [Test]
+        public void 시작이_막혀도_침입_이후_전이는_돈다()
+        {
+            Assert.That(
+                MatchPhaseRules.ResolveByTime(Intru, Match(300f), startBlocked: true),
+                Is.EqualTo(Esc));
+
+            Assert.That(
+                MatchPhaseRules.ResolveByTime(Esc, Match(360.1f), startBlocked: true),
+                Is.EqualTo(End));
+        }
+
+        /// <summary>
+        /// <b>조기 종료는 이 함수를 지나지 않는다.</b> 시작을 못 한 판에서 전원이 나가면
+        /// 끝나야 하므로 전이표는 준비 → 종료를 여전히 허용한다.
+        /// </summary>
+        [Test]
+        public void 시작이_막혀도_종료로는_갈_수_있다()
+        {
+            Assert.That(MatchPhaseRules.CanTransition(Prep, End), Is.True);
+        }
+
+        /// <summary>
+        /// <b>기본값은 통과다.</b> 인자를 생략한 기존 호출부와 테스트가 그대로 돌아야 한다.
+        /// 기본값이 true 로 뒤집히면 경기가 아무데서도 시작되지 않는다.
+        /// </summary>
+        [Test]
+        public void 인자를_생략하면_막지_않는다()
+        {
+            Assert.That(
+                MatchPhaseRules.ResolveByTime(Prep, Session(60f)),
+                Is.EqualTo(Intru));
+
+            Assert.That(
+                MatchPhaseRules.ResolveByTime(Prep, Session(60f), startBlocked: false),
+                Is.EqualTo(Intru));
+        }
     }
 }

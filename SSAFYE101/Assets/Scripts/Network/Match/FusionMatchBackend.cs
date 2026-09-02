@@ -1,3 +1,4 @@
+using System;
 using Fusion;
 using UnityEngine;
 
@@ -61,6 +62,53 @@ namespace GetOut.Network
         private int SessionStartTick => MatchClock.FromStored(StoredSessionStartTick);
 
         /// <summary>
+        /// 경기 시작이 막힌 사유. 비어 있으면 막히지 않았다.
+        ///
+        /// <para>
+        /// <b>복제한다.</b> 검사는 Host 만 도니 로컬 문자열로 두면 클라이언트 UI 가 못 본다.
+        /// 평문 <c>string</c> 은 <c>[Networked]</c> 로 쓸 수 없어 고정 길이를 쓴다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>문구는 Network 가 만들지 않는다.</b> 등록된 검사가 돌려준 문자열을 그대로 담는다 —
+        /// 무엇이 없어서 못 시작하는지는 Interaction 만 안다.
+        /// </para>
+        /// </summary>
+        [Networked]
+        public NetworkString<_128> MatchStartBlockReason { get; private set; }
+
+        /// <summary>
+        /// 경기 시작이 막혔는가.
+        ///
+        /// <para>
+        /// <b>사유 문자열에서 파생하지 않고 따로 복제한다.</b> 이유가 둘이다 —
+        /// <c>NetworkString&lt;_N&gt;.Length</c> 가 「담긴 글자 수」인지 「용량」인지
+        /// 확인할 수 없고(Fusion 이 DLL 이다), 용량이면 이 값이 언제나 true 가 되어
+        /// <b>경기가 아무데서도 시작되지 않는다.</b> `ToString()` 비교는 매 틱
+        /// 문자열을 만들어 GC 를 쓴다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>두 값은 같은 자리에서 함께 쓴다</b>(<see cref="HostRunStartCheckIfDue"/>).
+        /// 쓰는 곳이 하나면 어긋날 수 없다.
+        /// </para>
+        /// </summary>
+        public bool IsMatchStartBlocked => IsReady && StartBlocked;
+
+        /// <summary>시작이 막혔음을 나타내는 복제 플래그. 사유와 같은 자리에서 쓴다.</summary>
+        [Networked]
+        private NetworkBool StartBlocked { get; set; }
+
+        /// <summary>
+        /// 시작 조건 검사. Host 가 준비 → 침입 전이 직전에 한 번 부른다.
+        /// 등록은 <c>NetworkServices.RegisterMatchStartCheck</c> 가 받는다.
+        /// </summary>
+        private Func<string> _startCheck;
+
+        /// <summary>검사를 이미 돌렸는가. 결과가 안 바뀌므로 한 번만 본다.</summary>
+        private bool _startCheckDone;
+
+        /// <summary>
         /// <c>Spawned()</c> 가 끝났는가.
         ///
         /// <b>false 인 동안에는 이 객체의 어떤 멤버도 건드리면 안 된다.</b>
@@ -96,7 +144,15 @@ namespace GetOut.Network
                 // 준비 시작이 여기다. 이 백엔드는 본게임 씬을 다 읽은 뒤에 뜨므로
                 // 스폰 시점이 곧 경기 세션의 0초다.
                 StoredSessionStartTick = MatchClock.ToStored(Runner.Tick);
+
+                // Fusion 은 네트워크 오브젝트를 재사용한다. 지난 경기의 차단 사유가
+                // 남으면 새 판이 시작부터 막힌다 — 여기서 비우는 것이 유일한 자리다.
+                StartBlocked = false;
+                MatchStartBlockReason = string.Empty;
             }
+
+            // 로컬 상태도 같이 되돌린다. 재사용된 인스턴스면 true 로 남아 검사를 건너뛴다.
+            _startCheckDone = false;
 
             IsReady = true;
         }
@@ -175,8 +231,80 @@ namespace GetOut.Network
         {
             if (HasStateAuthority == false) { return; }
 
-            HostAdvanceByTime(SessionElapsedSeconds);
+            var elapsed = SessionElapsedSeconds;
+
+            HostRunStartCheckIfDue(elapsed);
+            HostAdvanceByTime(elapsed);
         }
+
+        /// <summary>
+        /// 시작 조건을 <b>준비 → 침입 전이 직전에 한 번</b> 본다.
+        ///
+        /// <para>
+        /// <b>준비 진입 순간에 보면 안 된다.</b> Interaction 설치 컴포넌트가 <c>Start()</c> 에서
+        /// 훅을 등록하므로, 그때 검사하면 등록 전이라 「미등록 통과」로 끝난다 —
+        /// 검증이 있는데 없는 것처럼 동작한다 (J3 지적, 2026-09-02).
+        /// </para>
+        ///
+        /// <para>
+        /// 준비 60초가 끝나는 시점에는 등록이 반드시 끝나 있다. 결과는 씬 구성을 보는 것이라
+        /// 바뀌지 않으므로 한 번만 본다.
+        /// </para>
+        ///
+        /// <para><b>미등록이면 통과다.</b> 어댑터가 아직 씬에 없어도 경기가 돌아야 한다.</para>
+        /// </summary>
+        private void HostRunStartCheckIfDue(float sessionElapsedSeconds)
+        {
+            if (_startCheckDone) { return; }
+            if (ReplicatedPhase != MatchPhase.Preparation) { return; }
+
+            // 전이가 성립하는 순간이 검사 시점이다. 규칙에 같은 질문을 던져 시점을 맞춘다 —
+            // 60초를 여기서 다시 세면 규칙과 어긋날 자리가 생긴다.
+            var wouldAdvance =
+                MatchPhaseRules.ResolveByTime(MatchPhase.Preparation, sessionElapsedSeconds)
+                != MatchPhase.Preparation;
+
+            if (wouldAdvance == false) { return; }
+
+            _startCheckDone = true;
+
+            if (_startCheck == null) { return; }
+
+            string reason;
+
+            // 남의 델리게이트다. 던지면 「검사를 못 돌린 것」이지 「통과」가 아니다.
+            //
+            // 감싸지 않으면 예외가 FixedUpdateNetwork 로 전해져 그 틱의 국면 전이가
+            // 사라지고, _startCheckDone 이 이미 true 라 다시 보지도 않는다. 결과는
+            // 금고도 하수구도 없는 판이 그대로 돌아가는 것 — 이 검사가 막으려던 바로 그것이다.
+            //
+            // 같은 이유로 NetworkServices 의 NetworkSceneLoaded 도 감싸져 있다.
+            try
+            {
+                reason = _startCheck.Invoke();
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception, this);
+
+                // 통과로 삼지 않는다. 검사가 고장 났으면 시작을 막는 편이 안전하다.
+                reason = "시작 조건 검사가 예외를 던졌습니다. 위 예외를 보세요.";
+            }
+
+            if (string.IsNullOrEmpty(reason)) { return; }
+
+            // 두 값을 여기서 함께 쓴다. 나뉘면 「막혔다는데 사유가 없다」가 생긴다.
+            StartBlocked = true;
+            MatchStartBlockReason = reason;
+
+            Debug.LogError($"경기를 시작할 수 없습니다. {reason}", this);
+        }
+
+        /// <summary>
+        /// 시작 조건 검사를 등록한다. null 이면 통과다.
+        /// <c>NetworkServices.RegisterMatchStartCheck</c> 가 넘긴다.
+        /// </summary>
+        internal void SetStartCheck(Func<string> check) => _startCheck = check;
 
         /// <summary>
         /// 시간으로 갈 수 있는 데까지 국면을 올린다. <b>Host 만 실제로 바꾼다.</b>
@@ -192,7 +320,8 @@ namespace GetOut.Network
         {
             if (IsHost == false) { return false; }
 
-            var next = MatchPhaseRules.ResolveByTime(ReplicatedPhase, sessionElapsedSeconds);
+            var next = MatchPhaseRules.ResolveByTime(
+                ReplicatedPhase, sessionElapsedSeconds, IsMatchStartBlocked);
 
             return HostSetPhase(next);
         }

@@ -64,11 +64,37 @@ namespace GetOut.Network
         /// <see cref="CanTransition"/> 로 확인하고 직접 옮긴다.
         /// </para>
         /// </summary>
-        public static MatchPhase ResolveByTime(MatchPhase current, float sessionElapsedSeconds)
+        /// <param name="startBlocked">
+        /// 경기 시작 조건이 안 맞는가. true 면 <b>준비에서 침입으로만</b> 못 넘어간다.
+        ///
+        /// <para>
+        /// "유효 후보가 없으면 오류를 표시하고 경기를 시작하지 않는다"(GAME_RULES).
+        /// 조건 검사는 Interaction 이 하고, 결과를 여기에 넣는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>이미 시작한 판은 멈추지 않는다.</b> 침입·탈출에서 이 값이 켜져도 시간은
+        /// 그대로 흐른다 — 시작을 막는 것과 진행 중인 판을 얼리는 것은 다른 일이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>조기 종료도 막지 않는다.</b> 종료 전이는 이 함수를 지나지 않고
+        /// <see cref="CanTransition"/> 만 거친다. 시작을 못 한 판에서 전원이 나가면
+        /// 끝나야 한다.
+        /// </para>
+        /// </param>
+        public static MatchPhase ResolveByTime(
+            MatchPhase current, float sessionElapsedSeconds, bool startBlocked = false)
         {
             var matchElapsed = ToMatchElapsedSeconds(sessionElapsedSeconds);
 
-            return TryAdvance(current, matchElapsed, out var next) ? next : current;
+            if (TryAdvance(current, matchElapsed, out var next) == false) { return current; }
+
+            // 시작을 막는 문은 여기 하나다. 전이표(TryAdvance)는 시각만 본다 —
+            // 두 관심사를 한 switch 에 섞으면 「왜 안 올라가는가」의 답이 두 곳이 된다.
+            if (startBlocked && current == MatchPhase.Preparation) { return current; }
+
+            return next;
         }
 
         /// <summary>
