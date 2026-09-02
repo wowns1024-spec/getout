@@ -1,3 +1,5 @@
+using System;
+
 namespace GetOut.Network
 {
     /// <summary>
@@ -96,7 +98,20 @@ namespace GetOut.Network
             }
         }
 
-        /// <summary>바로 다음 국면. 종료의 다음은 없으므로 종료 그대로다.</summary>
+        /// <summary>
+        /// 바로 다음 국면.
+        ///
+        /// <para>
+        /// <b>모르는 국면이면 던진다.</b> 새 국면을 끼웠는데 여기를 갱신하지 않으면
+        /// 그 국면이 통째로 건너뛰어지고 경기가 조용히 조기 종료된다. 새 국면을 모르는
+        /// 테스트는 하나도 깨지지 않으므로 알아챌 방법이 없다. 빠뜨리면 시끄럽게 실패시킨다
+        /// (같은 이유로 <c>MatchResolution.IsRouteSpent</c> 도 던진다).
+        /// </para>
+        ///
+        /// <para>
+        /// <c>Ended</c> 로는 불리지 않는다 — 두 호출부가 모두 먼저 걸러낸다.
+        /// </para>
+        /// </summary>
         private static MatchPhase NextOf(MatchPhase phase)
         {
             switch (phase)
@@ -108,7 +123,8 @@ namespace GetOut.Network
                 case MatchPhase.Escape:
                     return MatchPhase.Ended;
                 default:
-                    return MatchPhase.Ended;
+                    throw new ArgumentOutOfRangeException(
+                        nameof(phase), phase, "전이표가 모르는 국면이다 — NextOf 를 같이 고쳐야 한다.");
             }
         }
 

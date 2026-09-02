@@ -1,3 +1,4 @@
+using System;
 using NUnit.Framework;
 
 namespace GetOut.Network.Tests
@@ -208,6 +209,24 @@ namespace GetOut.Network.Tests
 
             Assert.That(next, Is.Not.EqualTo(from), "500초면 어디서든 한 단계는 올라간다");
             Assert.That(MatchPhaseRules.CanTransition(from, next), Is.True);
+        }
+
+        // ─── 모르는 국면은 조용히 넘어가지 않는다 ────────────────────
+
+        /// <summary>
+        /// 국면을 늘렸는데 <c>NextOf</c> 를 안 고치면 그 국면이 통째로 건너뛰어지고
+        /// 경기가 조기 종료된다. 새 국면을 모르는 테스트는 하나도 안 깨지므로
+        /// 알아챌 방법이 없다 — 그래서 던져야 한다.
+        /// </summary>
+        [Test]
+        public void 전이표가_모르는_국면은_예외로_알린다()
+        {
+            var unknown = (MatchPhase)99;
+
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => MatchPhaseRules.CanTransition(unknown, Intru));
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => MatchPhaseRules.ResolveByTime(unknown, Match(500f)));
         }
     }
 }
