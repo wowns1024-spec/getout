@@ -21,8 +21,6 @@ namespace GetOut.Interaction.Network
         [SerializeField] private InteractionLedgerContext _context;
         [SerializeField] private LayerMask _sightBlockingLayers;
         [SerializeField] private float _sightProbeHeight = 1f;
-        // [테스트전용] 경기 타이머 주인이 정해지면 실측으로 교체.
-        [SerializeField] private float _matchElapsedSecondsStub = 330f;
         // 설치 완료 시 스폰할 종류별 함정 실물 프리팹 — 배선 대장 항목.
         // 종류가 늘어도 여기 한 줄만 추가하면 되도록 배열로 둔다(바닥 장비 외형 뷰와 같은 문법).
         [Serializable]
@@ -197,7 +195,7 @@ namespace GetOut.Interaction.Network
         private bool TryBuildSnapshot(Vector3 targetPosition, out ActorSnapshot snapshot)
         {
             return ActorSnapshotProbe.TryBuild(Runner, _context, Object.InputAuthority, targetPosition,
-                InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _matchElapsedSecondsStub, out snapshot);
+                InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _context.MatchElapsedSeconds, out snapshot);
         }
     }
 }
