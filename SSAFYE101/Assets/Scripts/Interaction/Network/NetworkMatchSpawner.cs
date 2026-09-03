@@ -66,8 +66,8 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _debugEscapeOpensAtSeconds = 300f;
         [SerializeField] private float _debugPoliceArrivesAtSeconds = 360f;
 
-        // 복제 상태 — 클라이언트 표시용. SetupFailed = "오류를 표시하고"의 표시 근거.
-        [Networked] public NetworkBool SetupFailed { get; private set; }
+        // 복제 상태 — 클라이언트 표시용. 검증 실패의 표시는 Network의 MatchStartBlockReason
+        // 한 곳이다(시작 조건 검사 훅) — 진실을 두 군데 두지 않는다.
         [Networked] public NetworkBool PreparationSpawned { get; private set; }
         [Networked] public NetworkBool EscapeCarSpawned { get; private set; }
 
@@ -95,6 +95,8 @@ namespace GetOut.Interaction.Network
             }
             _rng = new System.Random();
             _spawnedAtSeconds = Runner.SimulationTime;
+            // 시작 조건 검사(MatchBridgeInstaller)가 지연 해석으로 찾는 자기 등록.
+            _context.MatchSpawner = this;
         }
 
         public override void FixedUpdateNetwork()
@@ -148,10 +150,19 @@ namespace GetOut.Interaction.Network
 
         // --- 시작 전 검증 ---
 
-        // 국면 주인이 경기 시작 직전에 부를 수 있는 입구. 거짓이면 "경기를 시작하지 않는다".
+        // 국면 주인이 경기 시작 직전(준비→침입 전이)에 부르는 입구. 거짓이면 "경기를 시작하지 않는다".
+        // 정상 경로에서 던지지 않는다 — 마커 수집·프리팹 null·겹침 검사뿐이다(Network 쪽은 예외를 차단으로 본다).
+        //
+        // 스폰이 이미 끝났으면 참이다(멱등). 준비 진입 때 이 검증을 통과해 금고를 세웠는데
+        // 60초 시점 재검사가 그 금고 콜라이더를 후보 자리의 "겹침"으로 잡으면, 후보가
+        // 하나뿐인 맵에서 시작이 막힌다 — 검증의 뜻은 "세울 수 있는가"이고 이미 세웠다.
         public bool HostValidateSpawnSetup(out string error)
         {
             error = null;
+            if (PreparationSpawned)
+            {
+                return true;
+            }
             if (!HasStateAuthority || _context == null)
             {
                 error = "Host가 아니거나 장부 컨텍스트가 없다";
@@ -186,7 +197,8 @@ namespace GetOut.Interaction.Network
         {
             if (!HostValidateSpawnSetup(out string error))
             {
-                SetupFailed = true;
+                // 시작을 멈추고 사유를 복제하는 것은 Network의 시작 조건 검사 훅이 한다
+                // (같은 함수를 부른다). 여기서는 스폰만 건너뛴다.
                 Debug.LogError($"[NetworkMatchSpawner] 스폰 검증 실패 — 경기를 시작할 수 없다: {error}", this);
                 return;
             }
@@ -309,8 +321,9 @@ namespace GetOut.Interaction.Network
 
         private void HostOpenEscape()
         {
-            if (SetupFailed || _escapeCarPrefab == null)
+            if (!PreparationSpawned || _escapeCarPrefab == null)
             {
+                // 준비 스폰이 안 된 판(검증 실패)에는 자동차도 세우지 않는다 — 어차피 국면이 준비에 머무른다.
                 return;
             }
             List<Transform> points = InteractionSpawnPoint.CollectInScene(gameObject.scene, InteractionSpawnKind.EscapeCar);

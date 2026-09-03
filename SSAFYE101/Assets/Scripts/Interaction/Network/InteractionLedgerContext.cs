@@ -70,10 +70,32 @@ namespace GetOut.Interaction.Network
         // 동기화를 부르는 통로(돈보따리와 같은 문법). null = 자동차 미스폰(5분 전).
         public NetworkCarAuthority CarAuthority { get; set; }
 
-        // 경기 국면 공급자 — 설치 컴포넌트가 Network 파트의 국면 조회에 붙여 채운다
+        // 경기 국면·시계 공급자 — MatchBridgeInstaller가 NetworkServicesMatchBridge로 채운다
         // (역할 공급과 같은 문법). null = 미배선. 스폰 배선은 [테스트전용] 자체 시계로
         // 국면을 흉내 내고, 조기 종료 통보는 갈 곳이 없어 건너뛴다.
         public IMatchPhaseBridge MatchPhaseBridge { get; set; }
+
+        // 스폰 배선의 자기 등록 — 시작 조건 검사(MatchBridgeInstaller)가 지연 해석으로 찾는다.
+        public NetworkMatchSpawner MatchSpawner { get; set; }
+
+        // [테스트전용] 시계 미배선 시의 본게임 경과 초 — 어댑터 7곳에 흩어져 있던 스텁을
+        // 한 곳으로 모았다. 탈출 창(300~360) 안의 값이라 검증 씬에서 탈출이 열려 있다.
+        [SerializeField] private float _matchElapsedSecondsStub = 330f;
+
+        // 본게임 경과 초 — 스냅샷이 실어 규칙(EscapeTimeWindow·재획득 금지)이 읽는다.
+        // 브리지가 있고 시계가 돌면 그 값, 아니면 스텁. 국면을 올리는 시계와 같은 값이라
+        // "국면은 탈출인데 홀드는 거절"이 생기지 않는다.
+        public float MatchElapsedSeconds
+        {
+            get
+            {
+                if (MatchPhaseBridge != null && MatchPhaseBridge.TryGetMatchElapsedSeconds(out float seconds))
+                {
+                    return seconds;
+                }
+                return _matchElapsedSecondsStub;
+            }
+        }
 
         // 종료 판정 장부 — 도둑 명부가 필요해(역할 확정 후) Awake가 아니라 경기 시작
         // 배선이 지연 생성한다. null = 판이 아직 시작 전(단독 검증 씬 포함).

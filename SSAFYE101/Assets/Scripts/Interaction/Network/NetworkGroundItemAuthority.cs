@@ -13,8 +13,6 @@ namespace GetOut.Interaction.Network
         [SerializeField] private InteractionLedgerContext _context;
         [SerializeField] private LayerMask _sightBlockingLayers;
         [SerializeField] private float _sightProbeHeight = 1f;
-        // [테스트전용] 경기 타이머 주인이 정해지면 실측으로 교체 — 재획득 금지 0.5초가 이 시각을 쓴다.
-        [SerializeField] private float _matchElapsedSecondsStub = 330f;
 
         // 복제 상태 — 클라이언트 표시용(외형 선택).
         [Networked] public int ItemId { get; private set; }
@@ -62,7 +60,7 @@ namespace GetOut.Interaction.Network
                 return;
             }
             if (!ActorSnapshotProbe.TryBuild(Runner, _context, requester, transform.position,
-                    InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _matchElapsedSecondsStub, out ActorSnapshot snapshot))
+                    InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _context.MatchElapsedSeconds, out ActorSnapshot snapshot))
             {
                 return;
             }
