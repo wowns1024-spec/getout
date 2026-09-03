@@ -381,22 +381,34 @@ namespace GetOut.Interaction.Network
 
         // --- 후보 ---
 
+        private static int DefaultCandidateBlockingMask()
+        {
+            int mask = 1 << LayerMask.NameToLayer("Default");
+            int environment = LayerMask.NameToLayer(InteractionLayers.EnvironmentLayerName);
+            if (environment >= 0)
+            {
+                mask |= 1 << environment;
+            }
+            return mask;
+        }
+
         private List<Transform> CollectValidPoints(InteractionSpawnKind kind)
         {
             List<Transform> points = InteractionSpawnPoint.CollectInScene(gameObject.scene, kind);
-            if (_candidateBlockingLayers.value == 0)
-            {
-                return points;
-            }
+            // 마스크가 비어 있으면 검사를 건너뛰는 게 아니라 기본 장애물(Default + Environment)로 본다.
+            // 가구·플레이어·함정은 전부 Default 레이어라 따로 요청할 레이어가 없다(실측 2026-09-04).
+            int mask = _candidateBlockingLayers.value != 0 ? _candidateBlockingLayers.value : DefaultCandidateBlockingMask();
             List<Transform> valid = new List<Transform>(points.Count);
             // 러너의 물리 씬 — 멀티피어 모드에서 전역 Physics는 다른 씬을 본다. 겹침 유무만
             // 필요하므로 버퍼 1칸이면 된다.
             PhysicsScene physics = Runner.GetPhysicsScene();
+            // 검사 구는 바닥에서 반경만큼 띄운다 — 지점은 바닥 위에 찍히므로 바닥 자체에 걸리면 안 된다.
+            Vector3 lift = Vector3.up * (_candidateClearRadius + 0.05f);
             for (int i = 0; i < points.Count; i++)
             {
                 // "유효하지 않은 후보에는 생성하지 않는다" — 겹치는 자리는 뺀다.
-                int overlaps = physics.OverlapSphere(points[i].position, _candidateClearRadius, _overlapBuffer,
-                    _candidateBlockingLayers, QueryTriggerInteraction.Ignore);
+                int overlaps = physics.OverlapSphere(points[i].position + lift, _candidateClearRadius, _overlapBuffer,
+                    mask, QueryTriggerInteraction.Ignore);
                 if (overlaps == 0)
                 {
                     valid.Add(points[i]);
