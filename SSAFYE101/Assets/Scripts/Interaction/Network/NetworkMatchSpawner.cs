@@ -72,6 +72,7 @@ namespace GetOut.Interaction.Network
         [Networked] public NetworkBool EscapeCarSpawned { get; private set; }
 
         private System.Random _rng;
+        private readonly Collider[] _overlapBuffer = new Collider[1];
         private bool _preparationHandled;
         private bool _escapeHandled;
         private bool _timeEndHandled;
@@ -352,11 +353,15 @@ namespace GetOut.Interaction.Network
                 return points;
             }
             List<Transform> valid = new List<Transform>(points.Count);
+            // 러너의 물리 씬 — 멀티피어 모드에서 전역 Physics는 다른 씬을 본다. 겹침 유무만
+            // 필요하므로 버퍼 1칸이면 된다.
+            PhysicsScene physics = Runner.GetPhysicsScene();
             for (int i = 0; i < points.Count; i++)
             {
                 // "유효하지 않은 후보에는 생성하지 않는다" — 겹치는 자리는 뺀다.
-                if (!Physics.CheckSphere(points[i].position, _candidateClearRadius,
-                        _candidateBlockingLayers, QueryTriggerInteraction.Ignore))
+                int overlaps = physics.OverlapSphere(points[i].position, _candidateClearRadius, _overlapBuffer,
+                    _candidateBlockingLayers, QueryTriggerInteraction.Ignore);
+                if (overlaps == 0)
                 {
                     valid.Add(points[i]);
                 }

@@ -215,7 +215,8 @@ namespace GetOut.Interaction.Network
         private bool TryRaycastDown(Vector3 from, out Vector3 point)
         {
             Vector3 origin = from + Vector3.up * _groundProbeHeight;
-            if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, _groundProbeHeight + _groundProbeDepth,
+            // 러너의 물리 씬 — 멀티피어 모드에서 전역 Physics는 다른 씬을 본다.
+            if (Runner.GetPhysicsScene().Raycast(origin, Vector3.down, out RaycastHit hit, _groundProbeHeight + _groundProbeDepth,
                     InteractionLayers.Resolve(_groundLayers), QueryTriggerInteraction.Ignore))
             {
                 point = hit.point;

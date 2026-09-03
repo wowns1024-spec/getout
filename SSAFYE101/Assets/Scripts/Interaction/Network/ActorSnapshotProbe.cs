@@ -30,7 +30,12 @@ namespace GetOut.Interaction.Network
                 distance = Vector3.Distance(avatar.transform.position, targetPosition);
                 // 시야 = 눈높이→대상 환경 장애물 라인캐스트. "플레이어 충돌체 제외" 기준은
                 // 마스크에 플레이어 레이어를 넣지 않는 것으로 표현한다. 빈 마스크면 통과값.
-                hasLineOfSight = !Physics.Linecast(eye, targetPosition, sightBlockingLayers);
+                // 러너의 물리 씬으로 쏜다 — 멀티피어 모드는 러너마다 물리 씬이 따로라
+                // 전역 Physics는 아무것도 못 맞힌다(에디터 실측 2026-09-02).
+                Vector3 toTarget = targetPosition - eye;
+                float length = toTarget.magnitude;
+                hasLineOfSight = length <= 0f || !runner.GetPhysicsScene().Raycast(
+                    eye, toTarget / length, length, sightBlockingLayers, QueryTriggerInteraction.Ignore);
             }
 
             // 컨텍스트 미배선이면 [테스트전용] 통과값 경로(역할 Thief·장비 None — 단독 검증
