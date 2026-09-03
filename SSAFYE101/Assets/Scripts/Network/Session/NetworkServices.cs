@@ -53,6 +53,9 @@ namespace GetOut.Network
         private SessionCoordinator _session;
         private LobbyCoordinator _lobby;
 
+        // 로비 연습 장비. Lobby 보다 먼저 죽는다 — 본게임 씬이 열리면 null 이다.
+        private LobbyLoadoutCatalog _lobbyLoadout;
+
         private RunnerCallbackRelay _relay;
 
         /// <summary>
@@ -199,6 +202,28 @@ namespace GetOut.Network
         /// 읽어도 되는 시점은 <see cref="LobbyAvailable"/> 이다.
         /// </summary>
         public ILobbyService Lobby => _lobby;
+
+        /// <summary>
+        /// UI 가 참조하는 로비 연습 장비. <b>로비 씬에서만 산다.</b>
+        ///
+        /// <para>
+        /// 읽어도 되는 시점은 <see cref="LobbyAvailable"/> 이고,
+        /// <b>본게임 씬이 열리는 순간 null 이 된다.</b> 방이 끝날 때도 null 이 된다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b><see cref="Lobby"/> 보다 먼저 죽는다.</b> `Lobby` 는 본게임 중에도 null 이
+        /// 아닌데(로비를 끝내는 것은 SelfLeft·HostLeft·NetworkError 뿐이고 정상적인
+        /// 경기 시작은 거기 없다), 이 값은 게임 씬 로드에서 끊는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>본게임 장비가 아니기 때문이다.</b> 본게임 장비는 Scene 진입 시 역할별로
+        /// 새로 초기화되며 이 값과 무관하다. 살려두면 UI 가 본게임 HUD 를 여기에 붙여
+        /// 로비 연습 수량을 본게임에 표시할 수 있다 — <b>null 로 끊어 그것을 막는다.</b>
+        /// </para>
+        /// </summary>
+        public ILobbyLoadoutService LobbyLoadout => _lobbyLoadout;
 
         /// <summary>
         /// <see cref="Lobby"/> 를 이제 읽어도 된다.
@@ -840,6 +865,11 @@ namespace GetOut.Network
             lobby.LobbyExited += HandleLobbyExited;
 
             _lobby = lobby;
+
+            // 알리기 전에 세운다. LobbyAvailable 을 받은 UI 가 그 자리에서
+            // LobbyLoadout 을 읽는데 아직 null 이면 안 된다.
+            _lobbyLoadout = new LobbyLoadoutCatalog();
+
             _awaitingLobbyBackend = false;
 
             // 대입한 다음에 알린다. 먼저 알리면 구독자가 읽는 순간 아직 null 이다.
@@ -936,6 +966,25 @@ namespace GetOut.Network
                 // 로비에서는 세우지 않는다. 아직 바닥이 없어 그대로 떨어진다.
                 if (_spawnPlayers) { _spawner.SpawnAll(_sessionBackend.ActiveRunner); }
             }
+
+            // 로비 연습 장비는 씬이 바뀌면 끝난다. 본게임 장비는 Scene 진입 시 역할별로
+            // 새로 초기화되며 이 값과 무관하다 — 살려두면 UI 가 본게임 HUD 를 여기에
+            // 붙여 로비 연습 수량을 본게임에 표시할 수 있다.
+            //
+            // 여기여야 한다 — 처음에 씬을 로드하는 자리에 뒀는데 그건 Host 전용이라
+            // 클라이언트에서는 안 지워졌다 (실측으로 잡았다). UI 는 전 피어에서 도는데
+            // 정작 클라에 값이 남아 있었다 — 바로 아래 주석이 말하는 그 함정이다.
+            //
+            // 조건 없이 지우는 근거는 "세션의 첫 씬 로드가 로비"라는 것 하나다.
+            // 그때는 아직 로비 백엔드를 못 찾았으므로 없는 것을 지운다.
+            //
+            // ⚠️ 다시 세우는 곳은 로비 백엔드를 처음 찾은 자리 한 군데뿐이고,
+            //    그 경로는 _awaitingLobbyBackend 가 false 가 된 뒤로는 안 돈다.
+            //    그래서 "경기 후 로비 복귀" 처럼 로비 씬을 다시 로드하는 경로가
+            //    생기면 여기서 지운 값이 영영 안 돌아온다. 그때는 지우는 조건을
+            //    "본게임 씬인가" 로 좁히거나, 로비 백엔드 탐색을 다시 열어야 한다.
+            //    지금은 LoadNetworkScene 호출자가 게임 씬 하나뿐이라 안 걸린다.
+            _lobbyLoadout = null;
 
             // 전 피어가 찾아본다. Host 만 스폰하지만, 클라이언트도 스스로 찾지 않으면
             // 국면을 영원히 못 본다 — 씬 전환은 Host 만 시작하기 때문이다.
@@ -1263,6 +1312,7 @@ namespace GetOut.Network
             _relayRegistered = false;
             _lobbyBackendSpawnRequested = false;
             _lobby = null;
+            _lobbyLoadout = null;
             _awaitingLobbyBackend = false;
             _matchSceneActive = false;
             ReleaseMatchBackend();
