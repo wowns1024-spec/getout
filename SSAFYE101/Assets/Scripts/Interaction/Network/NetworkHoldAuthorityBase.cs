@@ -208,7 +208,7 @@ namespace GetOut.Interaction.Network
         // 거짓 반환 = 역할 미확정·명부 부재. 구성은 어댑터 공통 프로브 한 곳을 지난다.
         protected bool TryBuildSnapshot(PlayerRef player, out ActorSnapshot snapshot)
         {
-            return ActorSnapshotProbe.TryBuild(Runner, _context, player, transform.position,
+            return ActorSnapshotProbe.TryBuild(Runner, _context, player, transform.position, transform,
                 InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _context.MatchElapsedSeconds, out snapshot);
         }
     }

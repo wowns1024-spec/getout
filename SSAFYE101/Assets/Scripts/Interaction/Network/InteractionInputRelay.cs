@@ -33,6 +33,14 @@ namespace GetOut.Interaction.Network
         // 후보 탐색 반경 — 판정 기준이 아니라 탐색 컷이다. 심판 유효 거리보다 넉넉하게
         // 잡아야 "거리 밖" 거부 사유가 심판에서 나온다(여기서 잘리면 무응답이 된다).
         [SerializeField] private float _candidateRadius = 6f;
+        // 조준 원뿔(도). 아바타 정면 기준 이 각도 안의 대상만 후보다 — "보고 있는 것"만 집는다
+        // (사용자 확정 2026-09-04: 금고를 안 보고 열리면 안 된다). 정면에 가장 가까운 것을 고른다.
+        [SerializeField] private float _aimConeDegrees = 45f;
+        // 눈 = 아바타의 카메라. 피치까지 본다 — 발밑 장비는 내려다봐야 잡힌다(사용자 확정 2026-09-04).
+        // Host는 다른 피어의 카메라 자세도 안다: Player의 Pitch·Yaw가 [Networked]라 Render가 매 프레임 적용한다.
+        private Transform _eye;
+        // 대상 오브젝트의 원점은 바닥이다. 바닥~이 높이 사이 어느 점이든 원뿔에 들어오면 조준한 것으로 본다.
+        private const float AimTargetHeight = 1.5f;
         [SerializeField] private InteractionLedgerContext _context;
 
         // 바닥 유효 위치 측정("전방 우선, 막히면 발밑 폴백") — 드롭 자리와 임시 설치 자리.
@@ -274,18 +282,29 @@ namespace GetOut.Interaction.Network
             return TryRaycastDown(transform.position, mask, out point);
         }
 
+        private static readonly RaycastHit[] GroundHits = new RaycastHit[8];
+
+        // 바닥 = 마스크 레이어(기본 Environment) 또는 Terrain. 마당·도로는 Environment가 아니라
+        // 지형까지 바닥으로 보지 않으면 집 밖에서는 아무것도 내려놓을 수 없다(실측 2026-09-04).
         private bool TryRaycastDown(Vector3 from, int mask, out Vector3 point)
         {
             Vector3 origin = from + Vector3.up * _groundProbeHeight;
             // 러너의 물리 씬 — 멀티피어 모드에서 전역 Physics는 다른 씬을 본다.
-            if (Runner.GetPhysicsScene().Raycast(origin, Vector3.down, out RaycastHit hit, _groundProbeHeight + _groundProbeDepth,
-                    mask, QueryTriggerInteraction.Ignore))
-            {
-                point = hit.point;
-                return true;
-            }
+            int count = Runner.GetPhysicsScene().Raycast(origin, Vector3.down, GroundHits, _groundProbeHeight + _groundProbeDepth,
+                ~0, QueryTriggerInteraction.Ignore);
+            float best = float.MaxValue;
             point = default;
-            return false;
+            for (int i = 0; i < count; i++)
+            {
+                Collider hit = GroundHits[i].collider;
+                bool isFloor = ((1 << hit.gameObject.layer) & mask) != 0 || hit is TerrainCollider;
+                if (isFloor && GroundHits[i].distance < best)
+                {
+                    best = GroundHits[i].distance;
+                    point = GroundHits[i].point;
+                }
+            }
+            return best < float.MaxValue;
         }
 
         // --- 후보 탐색 ---
@@ -293,6 +312,23 @@ namespace GetOut.Interaction.Network
         // 시작 시점에 가장 가까운 상호작용 대상 하나 — 컨텍스트 레지스트리에서 고른다
         // (어댑터들이 Spawned에서 스스로 등록, 매 눌림 씬 검색 없음). 배우당 동시 홀드
         // 하나 원칙(소모형 장비 이중 소모 방지)이 눌림 1회=대상 1개 구조로 자연 성립한다.
+        // 바닥 원점에서 AimTargetHeight까지의 수직 구간 중 시선에 가장 가까운 점이 원뿔 안이면 조준.
+        // 문(경첩 바닥점)·금고(밑면)·바닥 장비(바닥)가 원점 높이가 달라도 한 기준으로 통한다.
+        private bool IsAimedAt(Vector3 eyePos, Vector3 aim, Vector3 targetFloor)
+        {
+            float best = float.MaxValue;
+            for (float h = 0f; h <= AimTargetHeight + 0.01f; h += 0.25f)
+            {
+                Vector3 to = targetFloor + Vector3.up * h - eyePos;
+                if (to.sqrMagnitude < 1e-4f)
+                {
+                    return true;
+                }
+                best = Mathf.Min(best, Vector3.Angle(aim, to));
+            }
+            return best <= _aimConeDegrees;
+        }
+
         private IHostInteractable FindNearestInteractable()
         {
             if (_context == null)
@@ -302,7 +338,17 @@ namespace GetOut.Interaction.Network
             }
 
             IHostInteractable nearest = null;
-            float nearestSqr = _candidateRadius * _candidateRadius;
+            float radiusSqr = _candidateRadius * _candidateRadius;
+            if (_eye == null)
+            {
+                Camera cam = GetComponentInChildren<Camera>(true);
+                _eye = cam != null ? cam.transform : transform;
+            }
+            Vector3 eyePos = _eye.position;
+            Vector3 aim = _eye.forward;
+            // 원뿔 안에서는 가까운 것 우선 — 각도 우선이면 금고 옆에서 서쪽을 보다가 4m 뒤 하수구가
+            // 잡혀 거리 초과가 난다(실측 2026-09-04).
+            float bestSqr = float.MaxValue;
             var candidates = _context.Interactables;
             for (int i = 0; i < candidates.Count; i++)
             {
@@ -318,10 +364,19 @@ namespace GetOut.Interaction.Network
                 {
                     continue;
                 }
-                float sqr = (candidate.transform.position - transform.position).sqrMagnitude;
-                if (sqr < nearestSqr)
+                Vector3 to = candidate.transform.position - transform.position;
+                to.y = 0f;
+                if (to.sqrMagnitude > radiusSqr)
                 {
-                    nearestSqr = sqr;
+                    continue;
+                }
+                if (!IsAimedAt(eyePos, aim, candidate.transform.position))
+                {
+                    continue;
+                }
+                if (to.sqrMagnitude < bestSqr)
+                {
+                    bestSqr = to.sqrMagnitude;
                     nearest = candidate;
                 }
             }

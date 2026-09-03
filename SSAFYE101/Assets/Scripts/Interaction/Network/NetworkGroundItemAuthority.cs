@@ -59,7 +59,7 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            if (!ActorSnapshotProbe.TryBuild(Runner, _context, requester, transform.position,
+            if (!ActorSnapshotProbe.TryBuild(Runner, _context, requester, transform.position, transform,
                     InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _context.MatchElapsedSeconds, out ActorSnapshot snapshot))
             {
                 return;

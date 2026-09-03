@@ -39,7 +39,7 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _legoEffectSeconds = 3f;
         [SerializeField] private float _bananaDetectionRadius = 0.5f;
         [SerializeField] private float _bananaArmingSeconds = 1f;
-        [SerializeField] private float _bananaKnockbackMeters = 3f;
+        [SerializeField] private float _bananaKnockbackMeters = 6f;
         // 거리(m) → Player 넉백 세기(초기 속도 m/s) 변환 계수. Player 넉백은 초기 속도를 1초 잔존율
         // 0.001로 감쇠시키므로 이동 거리 ≈ 초기 속도 ÷ ln(1000) ≈ 속도 ÷ 6.9 — 그 역수가 이 값이다.
         // Player 감쇠 설정의 사본이라 그쪽이 감쇠를 바꾸면 여기도 바꾼다(설정 자산을 직접 읽으려면

@@ -236,7 +236,6 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 0
   _sightProbeHeight: 1
-  _matchElapsedSecondsStub: 330
   _ReplicatedElapsedSeconds: 0
   _escapeOpensAtSeconds: 300
   _escapeClosesAtSeconds: 360
@@ -322,8 +321,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 04bd38383bbe4314093e4eaeef23331b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.EscapeCarDepartureView
-  _departSpeedMetersPerSecond: 8
-  _departSeconds: 4
+  _departSpeedMetersPerSecond: 6
+  _departSeconds: 1
   _renderers: []
 --- !u!1001 &4348233846344947602
 PrefabInstance:

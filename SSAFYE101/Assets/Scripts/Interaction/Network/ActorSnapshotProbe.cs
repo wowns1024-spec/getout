@@ -16,6 +16,7 @@ namespace GetOut.Interaction.Network
             InteractionLedgerContext context,
             PlayerRef player,
             Vector3 targetPosition,
+            Transform ignoreRoot,
             LayerMask sightBlockingLayers,
             float sightProbeHeight,
             float matchElapsedSeconds,
@@ -33,10 +34,12 @@ namespace GetOut.Interaction.Network
                 // 마스크에 플레이어 레이어를 넣지 않는 것으로 표현한다. 빈 마스크면 통과값.
                 // 러너의 물리 씬으로 쏜다 — 멀티피어 모드는 러너마다 물리 씬이 따로라
                 // 전역 Physics는 아무것도 못 맞힌다(에디터 실측 2026-09-02).
-                Vector3 toTarget = targetPosition - eye;
-                float length = toTarget.magnitude;
-                hasLineOfSight = length <= 0f || !runner.GetPhysicsScene().Raycast(
-                    eye, toTarget / length, length, sightBlockingLayers, QueryTriggerInteraction.Ignore);
+                //
+                // 대상점도 같은 높이로 올린다 — 어댑터의 transform.position은 바닥 원점(문 경첩·
+                // 금고 밑면)이라 눈높이에서 바닥점으로 내려 쏘면 바닥이나 대상 자기 몸에 걸린다.
+                // 대상 자신의 콜라이더(문짝·금고 몸체)는 시야를 막는 장애물이 아니다 — 무시한다.
+                hasLineOfSight = HasLineOfSight(runner, eye, targetPosition + Vector3.up * sightProbeHeight,
+                    ignoreRoot, avatar.transform, sightBlockingLayers);
             }
 
             // 컨텍스트 미배선이면 [테스트전용] 통과값 경로(역할 Thief·장비 None — 단독 검증
@@ -65,6 +68,35 @@ namespace GetOut.Interaction.Network
                 incapacitation,
                 matchElapsedSeconds,
                 equipment);
+            return true;
+        }
+
+        private static readonly RaycastHit[] SightHits = new RaycastHit[16];
+
+        private static bool HasLineOfSight(
+            NetworkRunner runner, Vector3 eye, Vector3 target, Transform ignoreRoot, Transform actorRoot, LayerMask mask)
+        {
+            Vector3 toTarget = target - eye;
+            float length = toTarget.magnitude;
+            if (length <= 0f)
+            {
+                return true;
+            }
+            int count = runner.GetPhysicsScene().Raycast(
+                eye, toTarget / length, SightHits, length, mask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Transform hit = SightHits[i].transform;
+                if (ignoreRoot != null && hit.IsChildOf(ignoreRoot))
+                {
+                    continue;
+                }
+                if (actorRoot != null && hit.IsChildOf(actorRoot))
+                {
+                    continue;
+                }
+                return false;
+            }
             return true;
         }
     }

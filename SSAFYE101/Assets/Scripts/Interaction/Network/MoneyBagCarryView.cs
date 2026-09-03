@@ -30,6 +30,7 @@ namespace GetOut.Interaction.Network
         // 미운반 표시 자식(금고 안의 돈) — 비워두면 바닥에서도 보따리 형태를 쓴다.
         [SerializeField] private Transform _untouchedView;
         [SerializeField] private Renderer[] _untouchedRenderers;
+        private Collider[] _colliders = System.Array.Empty<Collider>();
         // 운반자 뿌리 기준 오프셋 — 등 뒤 어깨 높이.
         [SerializeField] private Vector3 _carryLocalOffset = new Vector3(0f, 1.1f, -0.35f);
 
@@ -53,6 +54,9 @@ namespace GetOut.Interaction.Network
             {
                 _renderers = (_view != null ? _view : transform).GetComponentsInChildren<Renderer>(includeInactive: true);
             }
+            // 운반 중엔 실체 콜라이더를 끈다 — 운반 위치(등 뒤)가 아바타 캡슐 안이라 켜 두면
+            // 캐릭터 컨트롤러를 매 틱 밀어내 가만히 서도 미끄러진다(실측 2026-09-04).
+            _colliders = GetComponentsInChildren<Collider>(includeInactive: true);
             if (_untouchedView != null && (_untouchedRenderers == null || _untouchedRenderers.Length == 0))
             {
                 _untouchedRenderers = _untouchedView.GetComponentsInChildren<Renderer>(includeInactive: true);
@@ -76,6 +80,14 @@ namespace GetOut.Interaction.Network
         public override void Render()
         {
             MoneyBagLocation location = _moneyBag.Location;
+            bool solid = location != MoneyBagLocation.Carried;
+            for (int i = 0; i < _colliders.Length; i++)
+            {
+                if (_colliders[i] != null && _colliders[i].enabled != solid)
+                {
+                    _colliders[i].enabled = solid;
+                }
+            }
             bool untouchedOnGround = location == MoneyBagLocation.OnGround
                 && !_moneyBag.HasBeenCarried && _untouchedView != null;
             SetVisible(_untouchedRenderers, untouchedOnGround);

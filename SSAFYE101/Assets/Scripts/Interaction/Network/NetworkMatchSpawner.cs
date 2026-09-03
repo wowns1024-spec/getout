@@ -80,7 +80,7 @@ namespace GetOut.Interaction.Network
         [Networked] public NetworkBool PreparationSpawned { get; private set; }
         [Networked] public NetworkBool EscapeCarSpawned { get; private set; }
 
-        private System.Random _rng;
+        private System.Random _rng = new System.Random();
         private readonly Collider[] _overlapBuffer = new Collider[1];
         private bool _preparationHandled;
         private bool _escapeHandled;
@@ -192,7 +192,7 @@ namespace GetOut.Interaction.Network
                 error = "유효한 하수구 후보 지점이 없다";
                 return false;
             }
-            if (InteractionSpawnPoint.CollectInScene(gameObject.scene, InteractionSpawnKind.EscapeCar).Count == 0)
+            if (InteractionSpawnPoint.CollectInScene(gameObject.scene, InteractionSpawnKind.EscapeCar, Runner.GetPhysicsScene(), _rng).Count == 0)
             {
                 error = "자동차 고정 탈출 구역 표시가 없다";
                 return false;
@@ -214,13 +214,13 @@ namespace GetOut.Interaction.Network
 
             HostInitializeRosterAndIssue();
 
-            Transform safePoint = PickUniform(CollectValidPoints(InteractionSpawnKind.Safe));
-            NetworkObject safe = Runner.Spawn(_safePrefab.GetComponent<NetworkObject>(), safePoint.position, safePoint.rotation);
+            SpawnCandidate safePoint = PickUniform(CollectValidPoints(InteractionSpawnKind.Safe));
+            NetworkObject safe = Runner.Spawn(_safePrefab.GetComponent<NetworkObject>(), safePoint.Position, YawOnly(safePoint.Rotation));
             // 돈보따리는 금고 안에서 시작한다(장부 초기값 InSafe) — 실물도 금고 자리에 둔다.
             Runner.Spawn(_moneyBagPrefab.GetComponent<NetworkObject>(), safe.transform.position, safe.transform.rotation);
 
-            Transform sewerPoint = PickUniform(CollectValidPoints(InteractionSpawnKind.Sewer));
-            Runner.Spawn(_sewerPrefab.GetComponent<NetworkObject>(), sewerPoint.position, sewerPoint.rotation);
+            SpawnCandidate sewerPoint = PickUniform(CollectValidPoints(InteractionSpawnKind.Sewer));
+            Runner.Spawn(_sewerPrefab.GetComponent<NetworkObject>(), sewerPoint.Position, YawOnly(sewerPoint.Rotation));
 
             HostSpawnMapEquipment();
             PreparationSpawned = true;
@@ -307,7 +307,7 @@ namespace GetOut.Interaction.Network
                 Debug.LogWarning("[NetworkMatchSpawner] 장비 매니저가 없다 — 맵 장비가 서지 않는다", this);
                 return;
             }
-            List<Transform> points = InteractionSpawnPoint.CollectInScene(gameObject.scene, InteractionSpawnKind.GroundItem);
+            List<SpawnCandidate> points = InteractionSpawnPoint.CollectInScene(gameObject.scene, InteractionSpawnKind.GroundItem, Runner.GetPhysicsScene(), _rng);
             MapEquipmentSpawnSettings settings;
             try
             {
@@ -328,9 +328,16 @@ namespace GetOut.Interaction.Network
             }
             foreach (MapEquipmentAssignment assignment in plan.Assignments)
             {
-                Transform point = points[assignment.PointIndex];
-                _context.EquipmentManager.HostCreateGroundItem(assignment.Kind, point.position);
+                SpawnCandidate point = points[assignment.PointIndex];
+                _context.EquipmentManager.HostCreateGroundItem(assignment.Kind, point.Position);
             }
+        }
+
+        // 마커 회전은 Y축(바라보는 방향)만 쓴다. 맵 층이 마커를 기울여 놓아도 실물이 눕거나 서지 않는다
+        // — 금고·하수구·자동차는 전부 바닥에 놓이는 물건이라 기울기는 언제나 실수다.
+        private static Quaternion YawOnly(Quaternion rotation)
+        {
+            return Quaternion.Euler(0f, rotation.eulerAngles.y, 0f);
         }
 
         // --- 탈출 개방 ---
@@ -342,7 +349,7 @@ namespace GetOut.Interaction.Network
                 // 준비 스폰이 안 된 판(검증 실패)에는 자동차도 세우지 않는다 — 어차피 국면이 준비에 머무른다.
                 return;
             }
-            List<Transform> points = InteractionSpawnPoint.CollectInScene(gameObject.scene, InteractionSpawnKind.EscapeCar);
+            List<SpawnCandidate> points = InteractionSpawnPoint.CollectInScene(gameObject.scene, InteractionSpawnKind.EscapeCar, Runner.GetPhysicsScene(), _rng);
             if (points.Count == 0)
             {
                 Debug.LogError("[NetworkMatchSpawner] 자동차 고정 탈출 구역 표시가 없다 — 자동차 탈출이 열리지 않는다", this);
@@ -352,8 +359,8 @@ namespace GetOut.Interaction.Network
             {
                 Debug.LogWarning($"[NetworkMatchSpawner] 자동차 탈출 구역 표시가 {points.Count}곳 — 고정 위치는 하나다. 첫 번째를 쓴다", this);
             }
-            Transform point = points[0];
-            Runner.Spawn(_escapeCarPrefab.GetComponent<NetworkObject>(), point.position, point.rotation);
+            SpawnCandidate point = points[0];
+            Runner.Spawn(_escapeCarPrefab.GetComponent<NetworkObject>(), point.Position, YawOnly(point.Rotation));
             EscapeCarSpawned = true;
         }
 
@@ -374,22 +381,34 @@ namespace GetOut.Interaction.Network
 
         // --- 후보 ---
 
-        private List<Transform> CollectValidPoints(InteractionSpawnKind kind)
+        private static int DefaultCandidateBlockingMask()
         {
-            List<Transform> points = InteractionSpawnPoint.CollectInScene(gameObject.scene, kind);
-            if (_candidateBlockingLayers.value == 0)
+            int mask = 1 << LayerMask.NameToLayer("Default");
+            int environment = LayerMask.NameToLayer(InteractionLayers.EnvironmentLayerName);
+            if (environment >= 0)
             {
-                return points;
+                mask |= 1 << environment;
             }
-            List<Transform> valid = new List<Transform>(points.Count);
+            return mask;
+        }
+
+        private List<SpawnCandidate> CollectValidPoints(InteractionSpawnKind kind)
+        {
+            List<SpawnCandidate> points = InteractionSpawnPoint.CollectInScene(gameObject.scene, kind, Runner.GetPhysicsScene(), _rng);
+            // 마스크가 비어 있으면 검사를 건너뛰는 게 아니라 기본 장애물(Default + Environment)로 본다.
+            // 가구·플레이어·함정은 전부 Default 레이어라 따로 요청할 레이어가 없다(실측 2026-09-04).
+            int mask = _candidateBlockingLayers.value != 0 ? _candidateBlockingLayers.value : DefaultCandidateBlockingMask();
+            List<SpawnCandidate> valid = new List<SpawnCandidate>(points.Count);
             // 러너의 물리 씬 — 멀티피어 모드에서 전역 Physics는 다른 씬을 본다. 겹침 유무만
             // 필요하므로 버퍼 1칸이면 된다.
             PhysicsScene physics = Runner.GetPhysicsScene();
+            // 검사 구는 바닥에서 반경만큼 띄운다 — 지점은 바닥 위에 찍히므로 바닥 자체에 걸리면 안 된다.
+            Vector3 lift = Vector3.up * (_candidateClearRadius + 0.05f);
             for (int i = 0; i < points.Count; i++)
             {
                 // "유효하지 않은 후보에는 생성하지 않는다" — 겹치는 자리는 뺀다.
-                int overlaps = physics.OverlapSphere(points[i].position, _candidateClearRadius, _overlapBuffer,
-                    _candidateBlockingLayers, QueryTriggerInteraction.Ignore);
+                int overlaps = physics.OverlapSphere(points[i].Position + lift, _candidateClearRadius, _overlapBuffer,
+                    mask, QueryTriggerInteraction.Ignore);
                 if (overlaps == 0)
                 {
                     valid.Add(points[i]);
@@ -399,7 +418,7 @@ namespace GetOut.Interaction.Network
         }
 
         // "유효 후보 중 하나를 균등한 확률로 선택" — 호출자가 비어 있지 않음을 보장한다.
-        private Transform PickUniform(List<Transform> points)
+        private SpawnCandidate PickUniform(List<SpawnCandidate> points)
         {
             return points[_rng.Next(points.Count)];
         }
