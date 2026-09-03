@@ -467,16 +467,6 @@ namespace GetOut.Network
             // 게임 씬이 열리면 로비 백엔드가 사라져 물어볼 곳이 없어진다.
             CaptureRoles();
 
-            // 로비 연습 장비는 여기서 끝난다. 본게임 장비는 Scene 진입 시 역할별로
-            // 새로 초기화되며 이 값과 무관하다 — 살려두면 UI 가 본게임 HUD 를
-            // 여기에 붙여 로비 연습 수량을 본게임에 표시할 수 있다.
-            //
-            // LobbyExited 로는 안 지워진다. 그 이벤트는 SelfLeft·HostLeft·NetworkError
-            // 뿐이라 "경기가 시작됐다" 가 없다 — 정상 시작은 GameSceneTransitionRequested 다.
-            // 바로 위 CaptureRoles 주석이 같은 사실을 말한다: 게임 씬이 열리면
-            // 로비 백엔드가 사라진다.
-            _lobbyLoadout = null;
-
             // 본게임 씬에서는 항상 세운다. 스폰은 Host 에서만 일어나므로
             // 이 플래그도 Host 것만 의미가 있다 (PlayerSpawner 가 IsServer 로 거른다).
             _networkScene = SceneRef.FromIndex(buildIndex);
@@ -976,6 +966,18 @@ namespace GetOut.Network
                 // 로비에서는 세우지 않는다. 아직 바닥이 없어 그대로 떨어진다.
                 if (_spawnPlayers) { _spawner.SpawnAll(_sessionBackend.ActiveRunner); }
             }
+
+            // 로비 연습 장비는 씬이 바뀌면 끝난다. 본게임 장비는 Scene 진입 시 역할별로
+            // 새로 초기화되며 이 값과 무관하다 — 살려두면 UI 가 본게임 HUD 를 여기에
+            // 붙여 로비 연습 수량을 본게임에 표시할 수 있다.
+            //
+            // 여기여야 한다 — 처음에 씬을 로드하는 자리에 뒀는데 그건 Host 전용이라
+            // 클라이언트에서는 안 지워졌다 (실측으로 잡았다). UI 는 전 피어에서 도는데
+            // 정작 클라에 값이 남아 있었다 — 바로 아래 주석이 말하는 그 함정이다.
+            //
+            // 조건 없이 지운다. 로비 장비는 로비 백엔드를 찾은 뒤에 세워지므로
+            // 로비 씬 로드 때 지워도 아직 없는 것을 지우는 것이다.
+            _lobbyLoadout = null;
 
             // 전 피어가 찾아본다. Host 만 스폰하지만, 클라이언트도 스스로 찾지 않으면
             // 국면을 영원히 못 본다 — 씬 전환은 Host 만 시작하기 때문이다.
