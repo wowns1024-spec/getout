@@ -341,9 +341,25 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: -3956663558660699042, guid: 16a68c0e16fe0554ab587f01de3efa32, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 16a68c0e16fe0554ab587f01de3efa32, type: 3}
       propertyPath: m_Name
       value: money_bag_1
+      objectReference: {fileID: 0}
+    - target: {fileID: 1046869035010877516, guid: 16a68c0e16fe0554ab587f01de3efa32, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2188197072869210599, guid: 16a68c0e16fe0554ab587f01de3efa32, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8128316200009681854, guid: 16a68c0e16fe0554ab587f01de3efa32, type: 3}
+      propertyPath: m_Enabled
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
