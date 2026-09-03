@@ -45,4 +45,5 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: GetOut.Network::GetOut.Network.NetworkServices
   lobbyBackendPrefab: {fileID: 5137060404618648283, guid: 5e63f1b87af844e42b31d3176434af97, type: 3}
+  matchBackendPrefab: {fileID: 5633969503549841416, guid: 4f4b162e773fec342802e0318b902da7, type: 3}
   playerPrefab: {fileID: 526941750774876052, guid: 8e7aeca3175bf4248ab3be27aa419cdb, type: 3}
