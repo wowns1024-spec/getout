@@ -20,7 +20,7 @@ public class PlayerMovementCalculatorTests
         PlayerMovementCalculator.Calculate(state, intent, settings, dt, out Vector3 displacement);
 
         // 검증
-        Assert.AreEqual(0.4f, displacement.z, 0.001f);
+        Assert.AreEqual(settings.WalkSpeed * dt, displacement.z, 0.001f);
         Assert.AreEqual(0f, displacement.x, 0.001f);
     }
     [Test]
