@@ -952,22 +952,25 @@ namespace GetOut.Network
                 if (_spawnPlayers) { _spawner.SpawnAll(_sessionBackend.ActiveRunner); }
             }
 
+            // 전 피어가 찾아본다. Host 만 스폰하지만, 클라이언트도 스스로 찾지 않으면
+            // 국면을 영원히 못 본다 — 씬 전환은 Host 만 시작하기 때문이다.
+            BeginLookingForMatchBackend();
+
             // 명부를 여기서 찍는다. 이름은 로비 백엔드가 실어 오는데 게임 씬이 열리면
             // 그 백엔드가 디스폰돼 물어볼 곳이 없어진다. 코디네이터(_lobby)는 씬을 넘어
             // 살아남아 마지막으로 받은 목록을 들고 있다 — 그것을 베낀다.
             //
-            // 여기여야 한다 — CaptureRoles 는 LoadNetworkScene 안이고 그 함수는
+            // 이 함수여야 한다 — CaptureRoles 는 LoadNetworkScene 안이고 그 함수는
             // Host 전용(IsServer 검사)이라 클라이언트는 아예 안 돈다. 클라이언트가
             // 끼어들 수 있는 자리는 「씬을 다 읽었다」 하나다. 티켓-184 에서 같은
             // 함정을 실측으로 잡았다.
             //
-            // 알림보다 먼저 찍는다. NetworkSceneLoaded 를 받은 UI 가 그 자리에서
-            // 명부를 읽는데 아직 비어 있으면 안 된다.
+            // 함수 안에서의 자리는 두 조건 사이다.
+            //   앞이어야 하는 것   NetworkSceneLoaded 알림 — 받은 UI 가 그 자리에서
+            //                    명부를 읽는데 아직 비어 있으면 안 된다
+            //   뒤로 미룬 것       BeginLookingForMatchBackend — 이 줄은 try 로 감싸여
+            //                    있지 않아서, 여기서 예외가 나면 탐색까지 같이 죽는다
             _participants = MatchRosterRules.Build(_lobby?.Players);
-
-            // 전 피어가 찾아본다. Host 만 스폰하지만, 클라이언트도 스스로 찾지 않으면
-            // 국면을 영원히 못 본다 — 씬 전환은 Host 만 시작하기 때문이다.
-            BeginLookingForMatchBackend();
 
             // 알림이 먼저 나가면 UI 가 로딩을 지우는데 아직 아무도 안 서 있다.
             // 구독자에서 난 예외가 스폰까지 되돌리면 안 되므로 여기서 막는다.
@@ -1038,8 +1041,22 @@ namespace GetOut.Network
         ///
         /// <para>
         /// <c>UI_UX</c> 8.5 가 「도둑팀 상태 — 이름과 상태 아이콘」을 요구한다.
-        /// <b>상태 아이콘은 여기 없다</b> — 속박·수면·기절은 Interaction 것이고,
-        /// UI 가 <see cref="MatchParticipant.Id"/> 로 그쪽에 물어 붙인다.
+        /// <b>상태 아이콘은 여기 없다</b> — 속박·수면·기절은 Interaction·Player 것이다.
+        /// 여기 담으면 같은 값이 두 경로로 흐르고 어느 쪽이 최신인지가 갈린다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>⚠️ 다만 UI 가 그 상태를 물을 경로가 아직 없다.</b> 조회 인터페이스
+        /// <c>IIncapacitationQuery</c> 는 <c>GetOut.Core</c> 에, 유일한 구현
+        /// <c>PlayerHealthController</c> 는 <c>GetOut.Player</c> 에 있는데
+        /// <c>GetOut.UI</c> 는 둘 다 참조하지 않는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>이 목록은 이름과 역할까지만 준다.</b> 상태를 붙이는 경로는 별도 계약이
+        /// 필요하고, 경기 결과 읽기 계약과 같은 종류의 문제다 — 값은 있는데 UI 가
+        /// 닿을 어셈블리가 없다. <b>이 목록을 쓰는 쪽이 그것까지 된다고 가정하지 않게
+        /// 여기 적어 둔다.</b>
         /// </para>
         ///
         /// <para>

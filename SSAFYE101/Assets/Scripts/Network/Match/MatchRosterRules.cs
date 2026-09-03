@@ -32,7 +32,20 @@ namespace GetOut.Network
         ///
         /// <para>
         /// <b>빈 목록도 정상이다.</b> 로비를 안 지나고 씬을 직접 연 단독 검증에서는
-        /// 원천이 없다. 예외를 던지면 그 경로의 스폰이 죽는다.
+        /// 원천이 없다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>그래서 예외를 던지지 않는다.</b> 이 함수를 부르는 자리는
+        /// <c>NetworkServices.HandleSceneLoadDone</c> 이고 <b>try 로 감싸여 있지 않다.</b>
+        /// 던지면 그 뒤의 두 줄이 안 돈다 — <c>BeginLookingForMatchBackend()</c> 와
+        /// <c>NetworkSceneLoaded</c> 알림이다. 그 피어는 <b>국면을 영원히 못 보고</b>
+        /// UI 로딩 화면이 걷힐 시점도 오지 않는다.
+        /// </para>
+        ///
+        /// <para>
+        /// (스폰은 이 함수보다 앞에서 끝나므로 영향이 없다. 처음에 「스폰이 죽는다」로
+        /// 적었는데 순서를 잘못 본 것이다 — 실제 피해는 그보다 크다.)
         /// </para>
         /// </summary>
         /// <param name="lobbyPlayers">로비 코디네이터의 참가자 목록. <c>null</c> 이어도 된다.</param>
