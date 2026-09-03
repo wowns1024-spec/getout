@@ -1,3 +1,4 @@
+using Fusion;
 using GetOut.Network;
 using UnityEngine;
 
@@ -11,7 +12,10 @@ namespace GetOut.Interaction.Network
     // 등록돼 있다. 스포너가 없으면(살림 묶음 미배치·단독 검증) null = 통과 — 검증할
     // 것이 없는 씬에서 경기를 막지 않는다.
     //
-    // 이탈 통보(PlayerLeftMatch)는 Network 티켓-174가 착륙하면 여기서 구독한다.
+    // 이탈 통보(NetworkServices.PlayerLeftSession)도 여기서 구독한다 — 발행은 아바타
+    // 디스폰 전이라 마지막 위치를 Runner.TryGetPlayerObject로 읽을 수 있고, 못 읽으면
+    // 위치 없는 입구로 간다(장비는 드롭 대신 소멸). 세션 범위 이벤트라 로비 이탈에도
+    // 오지만 이 컴포넌트는 경기 씬에만 있고, Host 가드는 HostHandlePlayerLeft 한 곳이다.
     [DisallowMultipleComponent]
     public sealed class MatchBridgeInstaller : MonoBehaviour
     {
@@ -38,16 +42,39 @@ namespace GetOut.Interaction.Network
             }
             _context.MatchPhaseBridge = new NetworkServicesMatchBridge(_services);
             _services.RegisterMatchStartCheck(CheckMatchStart);
+            _services.PlayerLeftSession += HandleLeft;
         }
 
         private void OnDestroy()
         {
             // 씬이 내려가면 검사도 같이 내린다 — NetworkServices는 씬을 넘어 살아서
             // 안 풀면 사라진 스포너를 가리키는 검사가 남는다.
+            // 이탈 구독도 같이 푼다 — 안 풀면 파괴된 컴포넌트의 핸들러가 다음 이탈에 불린다.
             if (_services != null)
             {
                 _services.RegisterMatchStartCheck(null);
+                _services.PlayerLeftSession -= HandleLeft;
             }
+        }
+
+        // 이탈 정리 입구 — 위치를 읽을 수 있으면 위치 있는 입구(장비 드롭), 아니면 없는 입구.
+        // 클라이언트에서도 불리지만 HostHandlePlayerLeft가 StateAuthority로 거른다.
+        private void HandleLeft(PlayerRef player)
+        {
+            NetworkMatchAuthority authority = _context != null ? _context.MatchAuthority : null;
+            if (authority == null)
+            {
+                return;
+            }
+            NetworkRunner runner = authority.Runner;
+            if (runner != null
+                && runner.TryGetPlayerObject(player, out NetworkObject body)
+                && body != null)
+            {
+                authority.HostHandlePlayerLeft(player, body.transform.position);
+                return;
+            }
+            authority.HostHandlePlayerLeft(player);
         }
 
         // null = 통과, 문자열 = 그 사유로 시작 차단(Network가 준비 국면에 머무르고 사유를 복제).
