@@ -170,7 +170,7 @@ MonoBehaviour:
   _crowbarMin: 1
   _crowbarMax: 3
   _meleeMinimum: 1
-  _freeCandidates: 0200000005000000060000000000000001000000
+  _freeCandidates: 020000000500000006000000
   _initialTrapCountPerKind: 4
   _debugTimelineWhenUnbridged: 1
   _debugPreparationSeconds: 60
