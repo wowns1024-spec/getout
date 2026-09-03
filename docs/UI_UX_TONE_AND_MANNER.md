@@ -1,7 +1,7 @@
 # GetOut UI/UX 톤앤매너
 
 > 상태: 1차 방향 합의 완료, 세부 디자인 시스템 수립 중  
-> 최종 업데이트: 2026-08-31  
+> 최종 업데이트: 2026-09-03<br>
 > 적용 범위: 메인 메뉴, 파티 로비, 인게임 HUD, 알림, 결과 화면과 공통 UI 컴포넌트  
 > 기준 문서: `UI_UX_STRATEGY.md`
 
@@ -1104,9 +1104,15 @@ MVP 커스텀 Filled Silhouette 1차 제작 범위:
 
 ### 8.27 Escape Phase Notice
 
-- 탈출 단계가 게임 시스템에서 확정되면 기존 상단 중앙 `Banner Rail`에 **출구 아이콘+단계명+역할별 한 줄 목표**를 표시한다.
+- 탈출 단계가 게임 시스템에서 확정되면 기존 상단 중앙 `Banner Rail`에 **출구 아이콘+단계명+공통 한 줄 안내**를 표시한다.
+- 6분 본게임에서 탈출 단계는 경기 시작 5분 후, 남은 시간 `01:00`에 시작한다. `05:42`처럼 남은 시간이 1분보다 많은 상태와 `탈출 경로 활성화` Banner를 함께 표시하지 않는다.
+- 승인된 Common HUD Escape Phase Style Frame v2의 `본게임 / 01:00` 조합을 구현 기준으로 사용한다. 기존 Common HUD Base Style Frame v1의 `05:42 / 탈출 경로 활성화` 조합은 탐색 기록이며 상태 조합의 기준이 아니다.
+- 집주인의 전환 Banner가 끝나면 왼쪽 Objective를 `돈보따리 반출을 막으세요`로 갱신한다. 도둑 개인의 탈출 자체보다 돈보따리 반출 저지라는 실제 승리 조건을 우선해 표현한다.
+- 돈보따리를 소지하지 않은 도둑의 전환 Banner가 끝나면 Objective를 `돈보따리를 확보하고 탈출하세요`로 갱신한다. 빈 Money Bag Slot을 유지하며 다른 플레이어가 가진 돈보따리의 위치·방향·거리를 추가하지 않는다.
+- 돈보따리를 운반 중인 도둑의 전환 Banner가 끝나면 Objective를 `돈보따리를 들고 탈출 지점으로 이동하세요`로 갱신한다. 보유 Slot과 `-10%`, `공격·장비 불가` 제약을 지속 표시하되 탈출 경로의 위치·방향·거리는 추가하지 않는다.
+- 탈출 단계에서 Money Bag을 떨어뜨린 도둑은 사건 Notice가 끝나면 Objective를 `돈보따리를 다시 확보하고 탈출하세요`로 갱신한다. 빈 Money Bag Slot을 표시하고 운반 제약과 Disabled 장비 상태를 즉시 해제하며 떨어진 Money Bag의 위치·방향·거리는 추가하지 않는다.
 - Banner는 순간적인 단계 전환 인지를 담당하고, 표시가 끝난 뒤에는 같은 목표 정보를 현재 `Objective` HUD가 이어서 제공한다.
-- 출구 아이콘과 단계명은 모든 역할이 공통으로 사용하고 역할별 목표 문구만 시스템이 전달한 Localization Key에 따라 변경한다.
+- 전환 Banner의 출구 아이콘·단계명·보조 안내는 모든 역할이 공통으로 사용한다. 역할별 목표 문구는 Banner 종료 후 시스템이 전달한 Localization Key에 따라 Objective HUD에 표시한다.
 - UI는 탈출 단계 진입 조건이나 역할별 목표를 자체 판정하지 않고 확정된 Phase와 Objective 데이터만 표시한다.
 - Full-screen Cinematic, 조작 차단 Overlay와 중앙 Crosshair를 가리는 대형 Text는 사용하지 않는다.
 - Banner와 Objective가 동시에 서로 다른 단계 문구를 보여주지 않도록 같은 확정 상태 Snapshot을 사용한다.
@@ -1554,7 +1560,11 @@ Typography, 핵심 한·영 용어, 아이콘·Semantic Color Foundation과 MVP 
 - Lobby / Ready Style Frame v1: `ui_ux/styleframes/GetOut_Lobby_Ready_StyleFrame_v1.png`
 - Lobby / Countdown Style Frame v1: `ui_ux/styleframes/GetOut_Lobby_Countdown_StyleFrame_v1.png`
 - Common HUD / Base Style Frame v1: `ui_ux/styleframes/GetOut_CommonHUD_Base_StyleFrame_v1.png`
+- Common HUD / Escape Phase Style Frame v2: `ui_ux/styleframes/GetOut_CommonHUD_EscapePhase_StyleFrame_v2.png`
+- Common HUD / Escape Phase Style Frame v2 Spec: `ui_ux/styleframes/GetOut_CommonHUD_EscapePhase_StyleFrame_v2_spec.md`
 - Homeowner HUD / Base Style Frame v1: `ui_ux/styleframes/GetOut_HomeownerHUD_Base_StyleFrame_v1.png`
+- Homeowner HUD / Escape Phase Persistent Style Frame v1: `ui_ux/styleframes/GetOut_HomeownerHUD_EscapePhasePersistent_StyleFrame_v1.png`
+- Homeowner HUD / Escape Phase Persistent Style Frame v1 Spec: `ui_ux/styleframes/GetOut_HomeownerHUD_EscapePhasePersistent_StyleFrame_v1_spec.md`
 - Homeowner HUD / G Hold Style Frame v1: `ui_ux/styleframes/GetOut_HomeownerHUD_GHold_StyleFrame_v1.png`
 - Homeowner HUD / Placement Progress Style Frame v1: `ui_ux/styleframes/GetOut_HomeownerHUD_PlacementProgress_StyleFrame_v1.png`
 - Homeowner HUD / Placement Blocked Style Frame v1: `ui_ux/styleframes/GetOut_HomeownerHUD_PlacementBlocked_StyleFrame_v1.png`
@@ -1566,6 +1576,12 @@ Typography, 핵심 한·영 용어, 아이콘·Semantic Color Foundation과 MVP 
 - Homeowner HUD / Trap Recovery Complete Style Frame v1: `ui_ux/styleframes/GetOut_HomeownerHUD_TrapRecoveryComplete_StyleFrame_v1.png`
 - Homeowner HUD / Trap Lifecycle ImageGen Prompts: `ui_ux/styleframes/GetOut_HomeownerHUD_TrapLifecycle_StyleFrame_v1_prompts.md`
 - Thief HUD / Base Style Frame v1: `ui_ux/styleframes/GetOut_ThiefHUD_Base_StyleFrame_v1.png`
+- Thief HUD / Escape Phase No Bag Style Frame v1: `ui_ux/styleframes/GetOut_ThiefHUD_EscapePhaseNoBag_StyleFrame_v1.png`
+- Thief HUD / Escape Phase No Bag Style Frame v1 Spec: `ui_ux/styleframes/GetOut_ThiefHUD_EscapePhaseNoBag_StyleFrame_v1_spec.md`
+- Thief HUD / Escape Phase Carrying Style Frame v1: `ui_ux/styleframes/GetOut_ThiefHUD_EscapePhaseCarrying_StyleFrame_v1.png`
+- Thief HUD / Escape Phase Carrying Style Frame v1 Spec: `ui_ux/styleframes/GetOut_ThiefHUD_EscapePhaseCarrying_StyleFrame_v1_spec.md`
+- Thief HUD / Escape Phase Dropped Style Frame v1: `ui_ux/styleframes/GetOut_ThiefHUD_EscapePhaseDropped_StyleFrame_v1.png`
+- Thief HUD / Escape Phase Dropped Style Frame v1 Spec: `ui_ux/styleframes/GetOut_ThiefHUD_EscapePhaseDropped_StyleFrame_v1_spec.md`
 - Thief HUD / Money Bag Carrying Style Frame v1: `ui_ux/styleframes/GetOut_ThiefHUD_MoneyBagCarrying_StyleFrame_v1.png`
 - Thief HUD / Team Crisis Style Frame v1: `ui_ux/styleframes/GetOut_ThiefHUD_TeamCrisis_StyleFrame_v1.png`
 - Thief HUD / ImageGen Prompts: `ui_ux/styleframes/GetOut_ThiefHUD_StyleFrame_v1_prompts.md`
@@ -1601,6 +1617,12 @@ Typography, 핵심 한·영 용어, 아이콘·Semantic Color Foundation과 MVP 
 
 | 날짜 | 변경 내용 |
 | --- | --- |
+| 2026-09-03 | 탈출 단계 승인 시안 5종의 상단 단계명 `분게임` 잔존 오타를 `본게임`으로 교정하고 1920×1080 규격 재검증 |
+| 2026-09-03 | 돈보따리 Drop 이후 도둑의 탈출 단계 지속 HUD 사용자 승인, 재확보 Objective·빈 목표물 Slot·장비 복구를 유지하고 사건 Notice·운반 제약·위치 정보는 제거 |
+| 2026-09-03 | 돈보따리 운반 도둑의 탈출 단계 지속 HUD 사용자 승인, Objective·Money Bag 보유 Slot·`-10%`·`공격·장비 불가`를 유지하고 Transient Notice와 위치 정보는 제거 |
+| 2026-09-03 | 돈보따리 미보유 도둑의 탈출 단계 지속 HUD 사용자 승인, Objective를 `돈보따리를 확보하고 탈출하세요`로 갱신하고 빈 목표물 Slot·위치 정보 비노출 유지 |
+| 2026-09-03 | 집주인 탈출 단계 지속 HUD 사용자 승인, 전환 Banner 제거 후 Objective를 실제 승리 조건인 `돈보따리 반출을 막으세요`로 갱신하고 위치 정보 비노출 유지 |
+| 2026-09-03 | Common HUD 탈출 단계의 잘못된 `05:42 / 탈출 경로 활성화` 조합을 폐기하고 사용자 승인 `본게임 / 01:00` Style Frame v2와 국면·타이머 표시 규칙을 확정 |
 | 2026-09-03 | 개인 결과 대기 화면을 폐기하고 탈출 도둑의 동료 1인칭 관전, 공급 단계 정보 제한, 경기 종료와 동시 체포·공통 결과 전환, 결과 통계 책임 경계를 확정 |
 | 2026-08-28 | 구조 취소·완료·50% 복귀와 개인 수면 Entry/Persistent·테이저·기절·속박 Persistent Style Frame v1 생성, 수면 Blur 규칙과 상호 배타 상태 우선순위 정합성 보완 |
 | 2026-08-27 | Thief HUD Self Bound·Rescue Blocked No Scissors·Rescue Progress Style Frame v1 생성, 속박 구조 흐름 사용자 검토 시작 |
