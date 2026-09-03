@@ -21,6 +21,10 @@ namespace GetOut.Interaction
         // 집주인이 속박을 확정한 횟수.
         public int GetRestrainCount(int byActorId) => Get(_restrainsBy, byActorId);
 
+        // 귀속된 속박 확정의 총합. 케이블타이는 집주인만 쓰므로 이 값이 곧 집주인의 속박 성공
+        // 횟수다 — 복제 층이 집주인의 배우 id를 몰라도 결과 화면 값을 옮길 수 있게 둔다.
+        public int TotalRestrainCount { get; private set; }
+
         // 이 도둑이 속박당한 횟수. 구조된 뒤 다시 묶이면 다시 센다.
         public int GetRestrainedCount(int actorId) => Get(_restrainedCount, actorId);
 
@@ -35,7 +39,11 @@ namespace GetOut.Interaction
 
         internal void RecordRestrained(int actorId) => Increment(_restrainedCount, actorId);
 
-        internal void RecordRestrainedBy(int byActorId) => Increment(_restrainsBy, byActorId);
+        internal void RecordRestrainedBy(int byActorId)
+        {
+            Increment(_restrainsBy, byActorId);
+            TotalRestrainCount++;
+        }
 
         internal void RecordRescuedBy(int byActorId) => Increment(_rescuesBy, byActorId);
 
