@@ -141,7 +141,7 @@ namespace GetOut.Network.Tests
         //
         // ★ 그 대조는 Interaction 쪽 테스트가 맡는다 (J3 합의 2026-09-03).
         //   GetOut.Interaction.Tests 가 GetOut.Network 를 참조해 "카탈로그 함정 식별자 =
-        //   TrapKind 전부" 를 고정한다. 방향이 반대인 것이 요점이다 — enum 을 고치는
+        //   TrapKind 에서 None 을 뺀 전부" 를 고정한다. 방향이 반대인 것이 요점이다 — enum 을 고치는
         //   사람의 테스트가 깨져야 그 사람이 안다. 베끼는 쪽에 두면 원본을 바꾼 사람은
         //   아무 신호도 못 받고, 정작 사본 쪽 브랜치만 멈춘다.
         [Test]

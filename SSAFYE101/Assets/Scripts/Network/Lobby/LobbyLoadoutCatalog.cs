@@ -56,7 +56,9 @@ namespace GetOut.Network
         /// <para>
         /// 그 사각지대는 <b>Interaction 쪽 테스트가 잡는다</b> —
         /// <c>GetOut.Interaction.Tests</c> 가 <c>GetOut.Network</c> 를 참조해
-        /// 「카탈로그 함정 식별자 = <c>TrapKind</c> 전부」를 고정한다 (J3 합의 2026-09-03).
+        /// 「카탈로그 함정 식별자 = <c>TrapKind</c> 에서 <c>None</c> 을 뺀 전부」를 고정한다
+        /// (J3 합의 2026-09-03). <c>None</c> 은 「없음」을 뜻하는 0 값이라 지급도 되지 않는다 —
+        /// 저쪽 <c>foreach</c> 도 그것만 <c>continue</c> 로 건너뛴다.
         /// <b>대조를 베끼는 쪽이 아니라 바꾸는 쪽에 두는 것이다</b> — enum 을 고치는
         /// 사람의 테스트가 깨져야 그 사람이 안다. 반대로 두면 정작 알아야 할 쪽이 조용하다.
         /// </para>
@@ -95,8 +97,21 @@ namespace GetOut.Network
         /// <para>
         /// <b>4 는 종류마다 4 다.</b> 티켓 190 이 준비 시간 지급을 전 종류 각 4개로
         /// 넓혀 병합됐다 — <c>NetworkMatchSpawner._initialTrapCountPerKind = 4</c>.
-        /// GAME_RULES 259 행은 아직 레고 4개로 적혀 있고, 그 개정은 팀 확인 안건이다.
-        /// 어느 쪽이든 <b>종류별</b> 4 이므로 이 값은 안 바뀐다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>GAME_RULES 는 아직 레고 1종 기준이다.</b> 84 행("5. 기본 함정 1종") ·
+        /// 259 행("레고 함정 4개를 지급") · 261 행("별도 함정 슬롯은 레고 함정을 최대
+        /// 4개까지 보관한다") 세 곳이 어긋나 있고, 개정은 팀 확인 안건이다
+        /// (J3 가 190 커밋에 그렇게 적었다). <b>259 행만 고치면 반쪽이다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// <b>⚠️ 이 숫자는 아무도 대조하지 않는다.</b> 식별자 쪽 사각지대는 Interaction
+        /// 테스트가 닫지만(<c>TrapIds</c> 참고) 그 계획은 <b>이름만</b> 고정한다.
+        /// 저쪽이 <c>_initialTrapCountPerKind</c> 를 바꾸면 로비는 조용히 옛 숫자를
+        /// 그리고, 깨지는 테스트가 하나도 없다 — 이번 종류 불일치가 리뷰 없이는
+        /// 안 잡혔던 것과 같은 자리다.
         /// </para>
         /// </summary>
         private const int TrapCountPerKind = 4;
