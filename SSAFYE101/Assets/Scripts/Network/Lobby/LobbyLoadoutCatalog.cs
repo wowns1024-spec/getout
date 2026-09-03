@@ -37,21 +37,26 @@ namespace GetOut.Network
         };
 
         /// <summary>
-        /// <c>TrapKind</c> 에 등록된 종류를 그대로 옮겨 적는다. Banana · Slime 은
-        /// 티켓 172 로 <c>Interaction/dev</c> 에 들어가 있다.
+        /// <b>병합된 인게임 지급과 같은 것만 적는다.</b> 계약 12.6 이 「로비 함정 최대
+        /// 수량은 인게임 지급 수량과 같다」로 둘을 묶어 놨으므로, 인게임이 주지 않는
+        /// 종류를 로비에 띄우면 그 조항을 여기서 깨는 것이 된다.
         ///
         /// <para>
-        /// <b>세 종류를 다 적는 근거는 아직 병합 전이다.</b> 준비 시간 지급을 전 종류로
-        /// 넓히는 것은 티켓 190 이고 MR 이 리뷰 대기다. 병합된 코드는 아직 레고만
-        /// 지급한다. 190 이 병합되지 않으면 이 목록도 <c>"Lego"</c> 한 줄로 되돌린다 —
-        /// v1 은 <c>CanPlace == false</c> 라 되돌려도 깨지는 동작이 없다.
+        /// <c>TrapKind</c> 에는 티켓 172 로 <c>Banana</c> · <c>Slime</c> 이 들어가 있다.
+        /// <b>다만 그 둘을 지급하는 코드는 아직 병합 전이다</b> —
+        /// <c>Interaction/dev</c> 의 <c>NetworkMatchSpawner</c> 는
+        /// <c>Grant(actorId, TrapKind.Lego, 4)</c> 하나뿐이고, 전 종류 지급은
+        /// 티켓 190(MR 리뷰 대기)에 있다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>190 이 병합되면 이 배열에 두 줄을 더한다.</b> 그때가 두 값이 같아지는
+        /// 시점이다. 미리 늘려두면 그 사이 동안 로비가 없는 장비를 보여준다.
         /// </para>
         /// </summary>
         private static readonly string[] TrapIds =
         {
-            "Lego",   // 밟는 순간 발동하고 소모된다
-            "Banana", // 넉백 — 밟는 순간 발동하고 소모된다
-            "Slime",  // 체류형 둔화 — 소모되지 않고 겹쳐 있는 동안 갱신된다
+            "Lego", // MVP 기본 함정 — 밟는 순간 발동하고 소모된다
         };
 
         /// <summary>
@@ -79,10 +84,10 @@ namespace GetOut.Network
         /// </para>
         ///
         /// <para>
-        /// <b>4 의 근거는 레고까지만 병합돼 있다.</b> GAME_RULES 259 행과
-        /// <c>NetworkMatchSpawner</c> 는 둘 다 <b>레고</b> 4개를 말한다.
-        /// Banana · Slime 도 각 4개라는 것은 <c>TrapIds</c> 와 같은 근거
-        /// (티켓 190, 리뷰 대기)다. 190 이 병합되지 않으면 목록과 함께 다시 본다.
+        /// <b>근거는 둘 다 레고에 대한 것이다.</b> GAME_RULES 259 행("집주인에게
+        /// 레고 함정 4개를 지급")과 <c>NetworkMatchSpawner</c> 의
+        /// <c>Grant(actorId, TrapKind.Lego, 4)</c> 다. 목록도 레고 하나라
+        /// (<c>TrapIds</c> 참고) 지금은 근거와 목록의 범위가 맞다.
         /// </para>
         /// </summary>
         private const int TrapCountPerKind = 4;

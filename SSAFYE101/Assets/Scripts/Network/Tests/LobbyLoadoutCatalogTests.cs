@@ -135,11 +135,12 @@ namespace GetOut.Network.Tests
         //   그래서 이것이 잡는 것은 "내가 이 목록을 말없이 바꿨는가" 뿐이다.
         //   저쪽이 이름을 바꾸면 여기서는 못 잡는다. 어휘 정합은 사람이 확인해야 한다.
         //
-        // ⚠️ 그 사각지대가 실제로 결함을 냈다 (2026-09-03).
-        //    티켓 172 로 TrapKind 에 Banana · Slime 이 늘었는데 이 테스트는 11개 전부
-        //    통과했고, 잡은 것은 MR !130 리뷰였다. 사람 확인은 "가끔 놓친다" 가 아니라
-        //    "리뷰가 없으면 못 잡는다" 다. TrapKind · EquipmentKind 가 바뀔 때
-        //    알려달라고 Interaction 쪽에 부탁해 두는 것이 이 테스트보다 앞에 있다.
+        // ⚠️ 그 사각지대가 실제로 드러났다 (2026-09-03).
+        //    티켓 172 로 TrapKind 에 Banana · Slime 이 늘어난 것을 이 테스트는 못 봤고
+        //    11개가 전부 통과했다. 알려준 것은 MR !130 리뷰였다. 사람 확인은
+        //    "가끔 놓친다" 가 아니라 "리뷰가 없으면 못 잡는다" 다.
+        //    TrapKind · EquipmentKind 가 바뀔 때 알려달라고 Interaction 쪽에
+        //    부탁해 두는 것이 이 테스트보다 앞에 있다.
         [Test]
         public void 식별자가_약속한_문자열에서_바뀌지_않았다()
         {
@@ -147,7 +148,7 @@ namespace GetOut.Network.Tests
                 Is.EquivalentTo(new[] { "TranquilizerGun", "TaserGun" }));
 
             Assert.That(_catalog.Traps.Select(t => t.TrapId),
-                Is.EquivalentTo(new[] { "Lego", "Banana", "Slime" }));
+                Is.EquivalentTo(new[] { "Lego" }));
         }
 
         private static void AssertSlotIndexRules(IReadOnlyList<int> indices, string 이름)
