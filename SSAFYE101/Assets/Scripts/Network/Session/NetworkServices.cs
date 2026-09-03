@@ -53,6 +53,9 @@ namespace GetOut.Network
         private SessionCoordinator _session;
         private LobbyCoordinator _lobby;
 
+        // 로비 연습 장비. Lobby 와 같은 수명이다 — 로비 밖에서는 null 이다.
+        private LobbyLoadoutCatalog _lobbyLoadout;
+
         private RunnerCallbackRelay _relay;
 
         /// <summary>
@@ -199,6 +202,17 @@ namespace GetOut.Network
         /// 읽어도 되는 시점은 <see cref="LobbyAvailable"/> 이다.
         /// </summary>
         public ILobbyService Lobby => _lobby;
+
+        /// <summary>
+        /// UI 가 참조하는 로비 연습 장비. <see cref="Lobby"/> 와 같은 수명이다 —
+        /// <b>로비 밖에서는 null 이고, 읽어도 되는 시점도 <see cref="LobbyAvailable"/> 다.</b>
+        ///
+        /// <para>
+        /// <b>본게임 장비가 아니다.</b> 본게임 장비는 Scene 진입 시 역할별로 새로
+        /// 초기화되며 이 값과 무관하다. 로비 밖에서 null 인 것이 그 오해를 막는다.
+        /// </para>
+        /// </summary>
+        public ILobbyLoadoutService LobbyLoadout => _lobbyLoadout;
 
         /// <summary>
         /// <see cref="Lobby"/> 를 이제 읽어도 된다.
@@ -840,6 +854,11 @@ namespace GetOut.Network
             lobby.LobbyExited += HandleLobbyExited;
 
             _lobby = lobby;
+
+            // 알리기 전에 세운다. LobbyAvailable 을 받은 UI 가 그 자리에서
+            // LobbyLoadout 을 읽는데 아직 null 이면 안 된다.
+            _lobbyLoadout = new LobbyLoadoutCatalog();
+
             _awaitingLobbyBackend = false;
 
             // 대입한 다음에 알린다. 먼저 알리면 구독자가 읽는 순간 아직 null 이다.
@@ -1263,6 +1282,7 @@ namespace GetOut.Network
             _relayRegistered = false;
             _lobbyBackendSpawnRequested = false;
             _lobby = null;
+            _lobbyLoadout = null;
             _awaitingLobbyBackend = false;
             _matchSceneActive = false;
             ReleaseMatchBackend();
