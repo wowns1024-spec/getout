@@ -44,9 +44,9 @@ namespace GetOut.Interaction.Tests
         }
 
         // 계약 12.6 "로비 함정 최대 수량은 인게임 지급 수량과 같다". 인게임 지급은 준비 시간에
-        // 전 종류 각 4개(사용자 확정 2026-09-03, NetworkMatchSpawner._initialTrapCountPerKind).
-        // 그 값은 프리팹 직렬화라 여기서 못 읽는다 — 수량이 바뀌면 이 상수와 함께 바꾼다.
-        private const int PreparationGrantPerKind = 4;
+        // 전 종류 각 4개(사용자 확정 2026-09-03). 스포너가 기본값을 상수로 드러내므로 그것을
+        // 직접 읽는다 — 프리팹 인스펙터로 덮어쓴 값까지는 못 보지만, 수량 조정은 상수로 하기로 했다.
+        private const int PreparationGrantPerKind = GetOut.Interaction.Network.NetworkMatchSpawner.DefaultInitialTrapCountPerKind;
 
         [Test]
         public void LobbyTrapCount_MatchesPreparationGrant()
