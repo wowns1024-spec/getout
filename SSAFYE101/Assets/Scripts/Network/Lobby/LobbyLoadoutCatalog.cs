@@ -74,13 +74,15 @@ namespace GetOut.Network
         /// <para>
         /// <b>처음에 잘못된 곳을 봤다.</b> Interaction 의 <c>TrapMaxCarried</c> 를 보고
         /// 2 를 적었는데, 그 값은 <b>종류를 합산한 소지 한도</b>이지 지급 수량이 아니다.
-        /// 지급 수량은 GAME_RULES 259 행("준비 시간에 집주인에게 레고 함정 4개를 지급")
-        /// 과 <c>NetworkMatchSpawner</c> 의 초기 지급값이 둘 다 <b>4</b> 다.
+        /// 슬롯 하나가 종류 하나를 나타내므로 여기 들어갈 값은 종류별 수량이고,
+        /// <b>합산 한도는 이 계약에 자리가 없다</b> — 한도가 바뀌어도 여기는 안 바뀐다.
         /// </para>
         ///
         /// <para>
-        /// 슬롯 하나가 종류 하나를 나타내므로 여기 들어갈 값은 종류별 수량이다.
-        /// <b>합산 한도는 이 계약에 자리가 없다.</b> 한도가 바뀌어도 여기는 안 바뀐다.
+        /// <b>4 의 근거는 레고까지만 병합돼 있다.</b> GAME_RULES 259 행과
+        /// <c>NetworkMatchSpawner</c> 는 둘 다 <b>레고</b> 4개를 말한다.
+        /// Banana · Slime 도 각 4개라는 것은 <c>TrapIds</c> 와 같은 근거
+        /// (티켓 190, 리뷰 대기)다. 190 이 되돌아가면 목록과 함께 다시 본다.
         /// </para>
         /// </summary>
         private const int TrapCountPerKind = 4;
