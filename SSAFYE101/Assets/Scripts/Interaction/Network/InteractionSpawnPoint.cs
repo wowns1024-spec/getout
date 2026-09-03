@@ -87,15 +87,22 @@ namespace GetOut.Interaction.Network
                     ((float)rng.NextDouble() - 0.5f) * box.size.z);
                 Vector3 top = node.TransformPoint(local);
                 top.y = world.max.y + 0.1f;
-                if (TryFindFloor(physics, top, castLength, out Vector3 floor) && floor.y >= world.min.y - 0.5f)
+                if (TryFindFloor(physics, top, castLength, AllowsTerrain(_kind), out Vector3 floor) && floor.y >= world.min.y - 0.5f)
                 {
                     into.Add(new SpawnCandidate(floor, yaw));
                 }
             }
         }
 
-        // 바닥 = Environment 레이어(맵 층이 바닥·벽에 표시) 또는 Terrain. 가구 상판(Default)은 바닥이 아니다.
-        private static bool TryFindFloor(PhysicsScene physics, Vector3 from, float length, out Vector3 floor)
+        // 실내 종류(금고·바닥 장비)는 집 바닥(Environment)만 바닥이다 — 지형까지 받으면 상자가 마당을
+        // 조금만 덮어도 케이블타이가 잔디 위에 깔린다(실측 2026-09-04). 하수구·자동차는 마당이 자리라 지형도 받는다.
+        private static bool AllowsTerrain(InteractionSpawnKind kind)
+        {
+            return kind == InteractionSpawnKind.Sewer || kind == InteractionSpawnKind.EscapeCar;
+        }
+
+        // 바닥 = Environment 레이어(맵 층이 바닥·벽에 표시), 허용 종류면 Terrain도. 가구 상판(Default)은 바닥이 아니다.
+        private static bool TryFindFloor(PhysicsScene physics, Vector3 from, float length, bool allowTerrain, out Vector3 floor)
         {
             int count = physics.Raycast(from, Vector3.down, FloorHits, length, ~0, QueryTriggerInteraction.Ignore);
             float best = float.MaxValue;
@@ -104,7 +111,7 @@ namespace GetOut.Interaction.Network
             for (int i = 0; i < count; i++)
             {
                 Collider hit = FloorHits[i].collider;
-                bool isFloor = hit.gameObject.layer == environment || hit is TerrainCollider;
+                bool isFloor = hit.gameObject.layer == environment || (allowTerrain && hit is TerrainCollider);
                 if (isFloor && FloorHits[i].distance < best)
                 {
                     best = FloorHits[i].distance;
