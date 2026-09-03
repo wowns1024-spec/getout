@@ -17,7 +17,8 @@ namespace GetOut.Core
         [SerializeField] private float jumpStaminaCost = 0;        // 점프 1회 소모
         [SerializeField] private float staminaRecoverPerSecond = 5f; // 초당 회복
         [SerializeField] private float staminaRecoverDelay = 3f;     // 회복 시작까지 대기(초)
-
+        [SerializeField] private float knockbackDamping=0.001f;
+        [SerializeField] private float knockbackStopThreshold=0.1f;
 
         public float WalkSpeed => walkSpeed;
         public float Gravity => gravity;
@@ -30,5 +31,7 @@ namespace GetOut.Core
         public float JumpStaminaCost => jumpStaminaCost;
         public float StaminaRecoverPerSecond => staminaRecoverPerSecond;
         public float StaminaRecoverDelay => staminaRecoverDelay;
+        public float KnockbackDamping => knockbackDamping;
+        public float KnockbackStopThreshold => knockbackStopThreshold;
     }
 }
