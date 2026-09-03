@@ -53,7 +53,7 @@ namespace GetOut.Network
         private SessionCoordinator _session;
         private LobbyCoordinator _lobby;
 
-        // 로비 연습 장비. Lobby 와 같은 수명이다 — 로비 밖에서는 null 이다.
+        // 로비 연습 장비. Lobby 보다 먼저 죽는다 — 본게임 씬이 열리면 null 이다.
         private LobbyLoadoutCatalog _lobbyLoadout;
 
         private RunnerCallbackRelay _relay;
@@ -204,12 +204,23 @@ namespace GetOut.Network
         public ILobbyService Lobby => _lobby;
 
         /// <summary>
-        /// UI 가 참조하는 로비 연습 장비. <see cref="Lobby"/> 와 같은 수명이다 —
-        /// <b>로비 밖에서는 null 이고, 읽어도 되는 시점도 <see cref="LobbyAvailable"/> 다.</b>
+        /// UI 가 참조하는 로비 연습 장비. <b>로비 씬에서만 산다.</b>
         ///
         /// <para>
-        /// <b>본게임 장비가 아니다.</b> 본게임 장비는 Scene 진입 시 역할별로 새로
-        /// 초기화되며 이 값과 무관하다. 로비 밖에서 null 인 것이 그 오해를 막는다.
+        /// 읽어도 되는 시점은 <see cref="LobbyAvailable"/> 이고,
+        /// <b>본게임 씬이 열리는 순간 null 이 된다.</b> 방이 끝날 때도 null 이 된다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b><see cref="Lobby"/> 보다 먼저 죽는다.</b> `Lobby` 는 본게임 중에도 null 이
+        /// 아닌데(로비를 끝내는 것은 SelfLeft·HostLeft·NetworkError 뿐이고 정상적인
+        /// 경기 시작은 거기 없다), 이 값은 게임 씬 로드에서 끊는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>본게임 장비가 아니기 때문이다.</b> 본게임 장비는 Scene 진입 시 역할별로
+        /// 새로 초기화되며 이 값과 무관하다. 살려두면 UI 가 본게임 HUD 를 여기에 붙여
+        /// 로비 연습 수량을 본게임에 표시할 수 있다 — <b>null 로 끊어 그것을 막는다.</b>
         /// </para>
         /// </summary>
         public ILobbyLoadoutService LobbyLoadout => _lobbyLoadout;
@@ -455,6 +466,16 @@ namespace GetOut.Network
             // 씬 상태와 같은 자리에서 역할도 찍는다. 지금은 로비가 아직 살아 있다 —
             // 게임 씬이 열리면 로비 백엔드가 사라져 물어볼 곳이 없어진다.
             CaptureRoles();
+
+            // 로비 연습 장비는 여기서 끝난다. 본게임 장비는 Scene 진입 시 역할별로
+            // 새로 초기화되며 이 값과 무관하다 — 살려두면 UI 가 본게임 HUD 를
+            // 여기에 붙여 로비 연습 수량을 본게임에 표시할 수 있다.
+            //
+            // LobbyExited 로는 안 지워진다. 그 이벤트는 SelfLeft·HostLeft·NetworkError
+            // 뿐이라 "경기가 시작됐다" 가 없다 — 정상 시작은 GameSceneTransitionRequested 다.
+            // 바로 위 CaptureRoles 주석이 같은 사실을 말한다: 게임 씬이 열리면
+            // 로비 백엔드가 사라진다.
+            _lobbyLoadout = null;
 
             // 본게임 씬에서는 항상 세운다. 스폰은 Host 에서만 일어나므로
             // 이 플래그도 Host 것만 의미가 있다 (PlayerSpawner 가 IsServer 로 거른다).
