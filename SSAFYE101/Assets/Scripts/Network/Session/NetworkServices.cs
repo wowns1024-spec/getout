@@ -130,6 +130,21 @@ namespace GetOut.Network
         /// </summary>
         private readonly Dictionary<PlayerId, FinalRole> _roleSnapshot = new Dictionary<PlayerId, FinalRole>(ExpectedPlayerCount);
 
+        /// <summary>
+        /// 본게임 참가자 명부. <b>씬이 바뀔 때 한 번 찍고 그대로 둔다.</b>
+        ///
+        /// <para>
+        /// 로비 백엔드가 게임 씬 로드에서 디스폰돼 이름을 물어볼 곳이 없어지므로,
+        /// 그 전에 <see cref="LobbyCoordinator"/> 의 목록에서 베껴 둔다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>비어 있는 것이 정상인 때가 있다</b> — 로비를 안 지나고 씬을 직접 연
+        /// 단독 검증. 그래서 null 이 아니라 빈 목록으로 둔다.
+        /// </para>
+        /// </summary>
+        private IReadOnlyList<MatchParticipant> _participants = System.Array.Empty<MatchParticipant>();
+
         /// <summary>집주인 1 + 도둑 4. 스냅샷 사전의 초기 크기로만 쓴다.</summary>
         private const int ExpectedPlayerCount = 5;
 
@@ -937,6 +952,19 @@ namespace GetOut.Network
                 if (_spawnPlayers) { _spawner.SpawnAll(_sessionBackend.ActiveRunner); }
             }
 
+            // 명부를 여기서 찍는다. 이름은 로비 백엔드가 실어 오는데 게임 씬이 열리면
+            // 그 백엔드가 디스폰돼 물어볼 곳이 없어진다. 코디네이터(_lobby)는 씬을 넘어
+            // 살아남아 마지막으로 받은 목록을 들고 있다 — 그것을 베낀다.
+            //
+            // 여기여야 한다 — CaptureRoles 는 LoadNetworkScene 안이고 그 함수는
+            // Host 전용(IsServer 검사)이라 클라이언트는 아예 안 돈다. 클라이언트가
+            // 끼어들 수 있는 자리는 「씬을 다 읽었다」 하나다. 티켓-184 에서 같은
+            // 함정을 실측으로 잡았다.
+            //
+            // 알림보다 먼저 찍는다. NetworkSceneLoaded 를 받은 UI 가 그 자리에서
+            // 명부를 읽는데 아직 비어 있으면 안 된다.
+            _participants = MatchRosterRules.Build(_lobby?.Players);
+
             // 전 피어가 찾아본다. Host 만 스폰하지만, 클라이언트도 스스로 찾지 않으면
             // 국면을 영원히 못 본다 — 씬 전환은 Host 만 시작하기 때문이다.
             BeginLookingForMatchBackend();
@@ -1004,6 +1032,38 @@ namespace GetOut.Network
             => _matchBackend == null
                 ? MatchPhaseSnapshot.NotReady
                 : _matchBackend.Snapshot;
+
+        /// <summary>
+        /// 본게임 참가자 명부 — 이름과 확정 역할. <b>Host·Client 양쪽에서 읽힌다.</b>
+        ///
+        /// <para>
+        /// <c>UI_UX</c> 8.5 가 「도둑팀 상태 — 이름과 상태 아이콘」을 요구한다.
+        /// <b>상태 아이콘은 여기 없다</b> — 속박·수면·기절은 Interaction 것이고,
+        /// UI 가 <see cref="MatchParticipant.Id"/> 로 그쪽에 물어 붙인다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b><see cref="TryResolveRole"/> 과 다른 값이다.</b> 저쪽은 <b>Host 전용</b>
+        /// 스폰용 스냅샷이라 클라이언트에서는 언제나 <c>false</c> 다. 이 목록은 전 피어가
+        /// 읽는 표시용이다. 둘이 같은 원천(<see cref="Lobby"/> 의 참가자 목록)을 보지만
+        /// 찍는 시점이 다르다 — 저쪽은 씬 로드 <b>전</b>(스폰이 바로 필요해서),
+        /// 이쪽은 씬 로드 <b>완료 후</b>(클라이언트가 그때만 끼어들 수 있어서)다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>경기 중 바뀌지 않는다.</b> 경기 중 입장이 없고, 이탈해도 항목을 지우지
+        /// 않는다 — UI 가 「이탈」로 표시할 대상이 남아 있어야 한다. 그래서 변경
+        /// 이벤트가 없고, <b>UI 는 매핑을 한 번 만들어 끝까지 쓸 수 있다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// <b>순서가 전 피어에서 같다.</b> <c>StableOrder</c> 로 정렬한다 —
+        /// 피어마다 순서가 다르면 같은 화면이 서로 다르게 그려진다.
+        /// </para>
+        ///
+        /// <para>비어 있으면 아직 본게임 씬을 안 읽었거나 로비를 안 지난 판이다.</para>
+        /// </summary>
+        public IReadOnlyList<MatchParticipant> MatchParticipants => _participants;
 
         /// <summary>
         /// 국면이 바뀐 순간. <b>새 국면</b>을 넘긴다. <b>Host·Client 양쪽에서 발생한다.</b>
@@ -1378,6 +1438,12 @@ namespace GetOut.Network
             // 찍어둔 역할도 버린다. 남겨두면 지난 판의 집주인이
             // 다음 방에서도 집주인 자리에 선다. 역할은 방마다 새로 정한다.
             _roleSnapshot.Clear();
+
+            // 명부도 같이 버린다. 남겨두면 다음 방의 HUD 에 지난 판의 이름이 뜬다.
+            //
+            // null 이 아니라 빈 목록으로 되돌린다 — 읽는 쪽이 null 검사를 하지 않아도
+            // 되게 한 것이 이 표면의 약속이다.
+            _participants = System.Array.Empty<MatchParticipant>();
 
             // 게임 씬으로 옮겨간 값을 되돌린다. 이게 없으면 다음 방이 게임 씬에서 열린다.
             RestorePreGameScene();
