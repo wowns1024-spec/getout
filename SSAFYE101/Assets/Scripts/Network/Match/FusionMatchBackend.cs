@@ -176,6 +176,20 @@ namespace GetOut.Network
         /// 남은 시간 계산은 <see cref="MatchPhaseRules.RemainingSecondsIn"/> 이 한다 —
         /// GAME_RULES 지식은 이 클래스가 아니라 규칙 쪽에 둔다.
         /// </para>
+        ///
+        /// <para>
+        /// <b>모르는 국면이 오면 여기서 예외가 난다.</b> 규칙 쪽이 그렇게 만들어져 있고,
+        /// 이 자리는 UI 가 타이머를 그리려고 매 프레임 읽는 곳이라 <b>프레임마다 던진다.</b>
+        /// 그걸 삼키지 않는 이유는, 그 상황이 오는 경로가 실질적으로 하나이기 때문이다 —
+        /// <b>누군가 <c>MatchPhase</c> 에 국면을 더하고 규칙 표를 안 고친 것.</b>
+        /// 조용히 기본값을 내면 그 실수가 「타이머가 0 에서 안 움직인다」로만 보이고
+        /// 원인을 못 찾는다. 시끄럽게 죽는 편이 개발 중에 빨리 잡힌다.
+        /// </para>
+        ///
+        /// <para>
+        /// 버전이 다른 빌드끼리 붙어 범위 밖 값이 오는 경우는 Photon <c>AppVersion</c> 이
+        /// 세션 단계에서 막는다.
+        /// </para>
         /// </summary>
         internal MatchPhaseSnapshot Snapshot
         {
@@ -185,7 +199,7 @@ namespace GetOut.Network
                 // SessionElapsedSeconds 를 같이 부르므로 여기서 한 번에 막는다.
                 if (IsReady == false)
                 {
-                    return new MatchPhaseSnapshot(MatchPhase.Preparation, hasClock: false, remainingSeconds: 0f);
+                    return MatchPhaseSnapshot.NotReady;
                 }
 
                 // 한 번만 읽는다. 두 번 읽으면 그 사이에 틱이 넘어가 국면과 시간이 갈린다.
@@ -232,9 +246,20 @@ namespace GetOut.Network
         {
             IsReady = false;
 
-            // 구독을 끊는다. Fusion 은 이 오브젝트를 다음 판에 재사용하므로,
-            // 남겨두면 지난 판의 구독자가 새 판의 전이를 받는다.
-            PhaseChanged = null;
+            // 구독은 여기서 끊지 않는다.
+            //
+            // 처음엔 PhaseChanged = null 을 넣었다. 「재사용될 오브젝트에 지난 판의
+            // 구독이 남는다」가 걱정이었는데, 그 걱정이 만드는 구멍이 더 컸다.
+            //
+            // ① 지우지 않아도 디스폰된 오브젝트는 알릴 수 없다 — Render 가 첫 줄에서
+            //    IsReady == false 로 되돌아간다.
+            // ② 지우면 구독의 주인이 둘이 된다. NetworkServices 는 자기가 아직 구독
+            //    중이라고 알고 있는데(_matchBackend 가 그대로 이 객체를 가리킨다)
+            //    실제로는 끊겨 있다. 그 상태에서 이 인스턴스가 다시 Spawned 되면
+            //    BeginLookingForMatchBackend 가 「_matchBackend != null」로 되돌아가
+            //    재구독이 영영 안 일어난다 — 그 판의 전이 공지가 조용히 사라진다.
+            //
+            // 끊는 곳은 NetworkServices.ReleaseMatchBackend 한 곳이다.
         }
 
         /// <summary>

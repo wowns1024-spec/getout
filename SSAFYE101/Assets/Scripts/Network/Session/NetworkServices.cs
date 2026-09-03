@@ -1002,7 +1002,7 @@ namespace GetOut.Network
         /// </summary>
         public MatchPhaseSnapshot CurrentMatchSnapshot
             => _matchBackend == null
-                ? new MatchPhaseSnapshot(MatchPhase.Preparation, hasClock: false, remainingSeconds: 0f)
+                ? MatchPhaseSnapshot.NotReady
                 : _matchBackend.Snapshot;
 
         /// <summary>

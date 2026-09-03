@@ -71,5 +71,29 @@ namespace GetOut.Network.Tests
             Assert.That(snapshot.HasClock, Is.False);
             Assert.That(snapshot.RemainingSeconds, Is.EqualTo(0f));
         }
+        /// <summary>
+        /// <c>NotReady</c> 와 <c>default</c> 가 같은 값이어야 한다.
+        ///
+        /// <para>
+        /// 둘이 갈리면 「백엔드 없음」의 답이 다시 두 개가 된다 —
+        /// 손으로 만든 <c>NotReady</c> 와 구조체 0 초기화가 서로 다른 값을 낸다.
+        /// <c>MatchPhase.Preparation</c> 이 0 이 아니게 되는 날 이 테스트가 잡는다.
+        /// </para>
+        /// </summary>
+        [Test]
+        public void NotReady_는_기본값과_같다()
+        {
+            var notReady = MatchPhaseSnapshot.NotReady;
+
+            Assert.That(notReady.Phase, Is.EqualTo(MatchPhase.Preparation));
+            Assert.That(notReady.HasClock, Is.False);
+            Assert.That(notReady.RemainingSeconds, Is.EqualTo(0f));
+
+            var fallback = default(MatchPhaseSnapshot);
+
+            Assert.That(notReady.Phase, Is.EqualTo(fallback.Phase));
+            Assert.That(notReady.HasClock, Is.EqualTo(fallback.HasClock));
+            Assert.That(notReady.RemainingSeconds, Is.EqualTo(fallback.RemainingSeconds));
+        }
     }
 }
