@@ -69,7 +69,7 @@ namespace GetOut.Interaction.Network
             bool wantOpen = !_tickStartOpen;
 
             // 스냅샷 구성 실패 = 역할 미확정 — 요청 거부(무응답).
-            if (!ActorSnapshotProbe.TryBuild(Runner, _context, requester, transform.position,
+            if (!ActorSnapshotProbe.TryBuild(Runner, _context, requester, transform.position, transform,
                     InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _context.MatchElapsedSeconds, out ActorSnapshot snapshot))
             {
                 return;
