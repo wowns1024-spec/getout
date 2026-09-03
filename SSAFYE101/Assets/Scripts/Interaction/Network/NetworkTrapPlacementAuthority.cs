@@ -75,8 +75,10 @@ namespace GetOut.Interaction.Network
             {
                 return false;
             }
-            if (!rule.TryBeginPlacement(in snapshot).Allowed)
+            HoldRuleVerdict verdict = rule.TryBeginPlacement(in snapshot);
+            if (!verdict.Allowed)
             {
+                _context.NotifyDenied(Object.InputAuthority, InteractionDenial.TrapPlacement(verdict.Reason));
                 return false;
             }
             _activeRule = rule;
@@ -90,8 +92,9 @@ namespace GetOut.Interaction.Network
         }
 
         // 배치 취소(우클릭)·피격 사건 공용 입구. "유효하지 않으면 설치를 취소하고 수량을
-        // 소모하지 않는다" — 취소 경로는 소모가 없다.
-        public void HostAbandonPlacement()
+        // 소모하지 않는다" — 취소 경로는 소모가 없다. 사유는 호출자가 안다(우클릭=InputReleased,
+        // 피격=Damaged 등) — 통지에 그대로 실린다.
+        public void HostAbandonPlacement(HoldCancelReason reason = HoldCancelReason.InputReleased)
         {
             if (!HasStateAuthority || _activeRule == null)
             {
@@ -99,6 +102,7 @@ namespace GetOut.Interaction.Network
             }
             // 잠금 해제가 목적이라 스냅샷 구성 실패와 무관하게 반드시 푼다.
             _context.TrapSiteSource.ReleaseSite(PlacerActorId);
+            _context.NotifyDenied(Object.InputAuthority, InteractionDenial.TrapPlacementCanceled(reason));
             ClearPlacement();
         }
 
@@ -115,9 +119,12 @@ namespace GetOut.Interaction.Network
                 ClearPlacement();
                 return;
             }
-            if (!_activeRule.CanContinue(in snapshot).Allowed)
+            HoldRuleVerdict verdict = _activeRule.CanContinue(in snapshot);
+            if (!verdict.Allowed)
             {
                 _activeRule.AbandonPlacement(in snapshot);
+                _context.NotifyDenied(Object.InputAuthority,
+                    InteractionDenial.TrapPlacementCanceled(HoldReasonMapping.ToCancelReason(verdict.Reason, snapshot.Incapacitation)));
                 ClearPlacement();
                 return;
             }

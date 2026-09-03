@@ -69,7 +69,7 @@ namespace GetOut.Interaction.Network
             EquipmentPickupResult result = _context.Equipment.TryPickUp(in snapshot, ItemId, hasValidDropSurface: true);
             if (!result.Allowed)
             {
-                // 거부는 무응답 — 사유 통지(UI 문구)는 RPC 수신 가능해진 뒤 후속.
+                _context.NotifyDenied(requester, InteractionDenial.EquipmentPickup(result.Reason));
                 return;
             }
 

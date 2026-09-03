@@ -78,6 +78,7 @@ namespace GetOut.Interaction.Network
             EquipmentDropResult result = _context.Equipment.TryDrop(in snapshot, kind, hasValidGroundSpot);
             if (!result.Allowed)
             {
+                _context.NotifyDenied(requester, InteractionDenial.EquipmentDrop(result.Reason));
                 return false;
             }
             if (_context.Equipment.TryGetGroundItem(result.DroppedItemId, out EquipmentItem dropped))

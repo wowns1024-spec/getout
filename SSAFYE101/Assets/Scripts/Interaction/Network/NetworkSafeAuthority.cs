@@ -93,8 +93,9 @@ namespace GetOut.Interaction.Network
             {
                 _operatorRef = requester;
                 SyncReplicatedState();
+                return;
             }
-            // 거부는 무응답 — 사유 통지(UI 문구)는 RPC 수신 가능해진 뒤 후속.
+            Context.NotifyDenied(requester, InteractionDenial.SafeOperation(result.Reason));
         }
 
         // 조작 모드 이탈 — 이탈 입력(우클릭 등)은 미배정이라 입구만 선개방. 피격·넉백

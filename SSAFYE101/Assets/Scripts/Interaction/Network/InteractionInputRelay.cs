@@ -13,6 +13,10 @@ namespace GetOut.Interaction.Network
     // 도착한 입력을 "어느 심판에게 무슨 요청인가"로 해석하는 쪽만 맡는다.
     // 판정·상태 확정은 각 심판(NetworkHoldAuthority 계열)이 한다 — 여기는 배달만.
     //
+    // 되돌아오는 길도 여기다: 심판이 거부·취소하면 컨텍스트(NotifyDenied)를 거쳐 요청자의
+    // 릴레이가 그 클라이언트 한 명에게 RPC로 사유를 보낸다(HostNotifyDenied). 이 컴포넌트가
+    // 통로인 이유는 입력 권한자 = 요청자라 RpcTargets.InputAuthority가 곧 수신자이기 때문이다.
+    //
     // 버튼 넷의 해석(키 배정 확정 2026-09-02):
     //   Interact(E)  가장 가까운 대상에게 눌림·뗌 배달. 탑승 중이면 자동차가 출발 홀드로 분기.
     //   Drop(Q)      문맥 분기 — 탑승 중이면 하차, 돈보따리 운반 중이면 내려놓기,
@@ -55,6 +59,16 @@ namespace GetOut.Interaction.Network
             }
             // 함정 설치 어댑터는 같은 아바타에 붙는다(배선 대장 — 아바타 부착 3종).
             _trapPlacement = GetComponent<NetworkTrapPlacementAuthority>();
+            _context?.RegisterRelay(Object.InputAuthority, this);
+            HookFeedFailureLog();
+        }
+
+        public override void Despawned(NetworkRunner runner, bool hasState)
+        {
+            if (_context != null)
+            {
+                _context.UnregisterRelay(Object.InputAuthority, this);
+            }
         }
 
         public override void FixedUpdateNetwork()
@@ -107,6 +121,10 @@ namespace GetOut.Interaction.Network
             {
                 _target.HostInteractPressed(Object.InputAuthority);
             }
+            else if (_context != null)
+            {
+                HostNotifyDenied(InteractionDenial.Input(InputDenyReason.NoTarget));
+            }
         }
 
         private void ReleaseInteract()
@@ -151,8 +169,9 @@ namespace GetOut.Interaction.Network
             if (_context.EquipmentManager != null && _context.Equipment.TryGetDroppableItem(actorId, out EquipmentItem item))
             {
                 _context.EquipmentManager.HostDropEquipment(Object.InputAuthority, item.Kind, hasGround, dropPoint);
+                return;
             }
-            // 내려놓을 것이 없으면 무응답 — 거부 사유 통지는 RPC 수신 가능해진 뒤 후속.
+            HostNotifyDenied(InteractionDenial.Input(InputDenyReason.NothingToDrop));
         }
 
         // --- Fire(좌클릭) — 함정 설치 확정 ---
@@ -169,14 +188,55 @@ namespace GetOut.Interaction.Network
             int actorId = ActorIds.From(Object.InputAuthority);
             if (!TryGetCarriedTrapKind(actorId, out TrapKind kind))
             {
+                HostNotifyDenied(InteractionDenial.Input(InputDenyReason.NoTrapCarried));
                 return;
             }
             if (!TryProbeGround(out Vector3 point))
             {
+                HostNotifyDenied(InteractionDenial.Input(InputDenyReason.NoValidGround));
                 return;
             }
             Quaternion facing = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
             _trapPlacement.HostBeginPlacement(kind, point, facing);
+        }
+
+        // --- 거부·취소 통지 (Host → 요청자 한 명) ---
+
+        // Host가 부른다. 요청자가 Host 본인이면 네트워크를 타지 않고 바로 피드에 올린다 —
+        // 아래 RPC는 InvokeLocal=false라 Host 자신에게는 오지 않는다(로비 거절 통지와 같은 문법).
+        public void HostNotifyDenied(in InteractionDenial denial)
+        {
+            if (!HasStateAuthority)
+            {
+                return;
+            }
+            if (Object.InputAuthority == Runner.LocalPlayer)
+            {
+                InteractionDenialFeed.Publish(in denial);
+                return;
+            }
+            RpcDenied((byte)denial.Kind, denial.Code);
+        }
+
+        // 입력 권한자(= 요청자) 한 명에게만 간다. 값 두 바이트가 곧 UI 계약이다.
+        [Rpc(RpcSources.StateAuthority, RpcTargets.InputAuthority, InvokeLocal = false)]
+        private void RpcDenied(byte kind, byte code)
+        {
+            InteractionDenialFeed.Publish(new InteractionDenial((InteractionDenialKind)kind, code));
+        }
+
+        // 피드 구독자(UI)가 던지면 코어는 UnityEngine을 몰라 삼키기만 한다 — 로그는 여기서 붙인다.
+        private static bool _feedFailureHooked;
+
+        private static void HookFeedFailureLog()
+        {
+            if (_feedFailureHooked)
+            {
+                return;
+            }
+            _feedFailureHooked = true;
+            InteractionDenialFeed.SubscriberFailed += exception =>
+                Debug.LogException(exception);
         }
 
         private bool TryGetCarriedTrapKind(int actorId, out TrapKind kind)
