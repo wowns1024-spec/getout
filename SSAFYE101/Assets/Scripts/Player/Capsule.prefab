@@ -164,6 +164,9 @@ MonoBehaviour:
   jumpAction: {fileID: -2099379676528639254, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   sprintAction: {fileID: -7471211009204490832, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   interactAction: {fileID: 1781555164194001046, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  fireAction: {fileID: -7052390548588474128, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  altFireAction: {fileID: -2495312157513261965, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  dropAction: {fileID: -5865596241785478681, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   settings: {fileID: 11400000, guid: 2149c53761b43cc4088fb8bca048b52b, type: 2}
 --- !u!114 &9000578250202027770
 MonoBehaviour:
