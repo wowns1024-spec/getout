@@ -78,7 +78,7 @@ MonoBehaviour:
   _cableTieMaxStack: 4
   _carDepartureHoldSeconds: 2
   _carSeatCount: 4
-  _trapMaxCarried: 4
+  _trapMaxCarried: 28
   _trapMaxActivePlacements: 6
   _trapPlaceHoldSeconds: 2
   _trapRetrieveHoldSeconds: 1
@@ -169,7 +169,7 @@ MonoBehaviour:
   _crowbarMax: 3
   _meleeMinimum: 1
   _freeCandidates: 0200000005000000060000000000000001000000
-  _initialLegoCount: 4
+  _initialTrapCountPerKind: 4
   _debugTimelineWhenUnbridged: 1
   _debugPreparationSeconds: 60
   _debugEscapeOpensAtSeconds: 300

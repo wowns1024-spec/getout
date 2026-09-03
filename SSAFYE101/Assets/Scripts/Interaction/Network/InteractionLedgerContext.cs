@@ -22,9 +22,10 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _carDepartureHoldSeconds = 2f;
         [SerializeField] private int _carSeatCount = 4;
         // [테스트전용] 함정 값 — 원문 확정(설치 2초·회수 1초·작동 준비 1초)과 미정(반경·둔화·한도).
-        // GAME_RULES: "초기 MVP의 함정 소지 한도는 4개, 맵 동시 설치 한도는 6개로 시작한다"
-        // (2·3이던 검증 초기값을 원문으로 정정 — 레고 4개 지급이 2에서 잘리던 실측 2026-09-02).
-        [SerializeField] private int _trapMaxCarried = 4;
+        // GAME_RULES 원문은 "함정 소지 한도는 4개, 맵 동시 설치 한도는 6개"이나, 준비 시간에
+        // 전 종류를 각 4개씩 기본 지급하기로 하면서(2026-09-03 사용자 확정) 소지 한도를 28로
+        // 올렸다 — 종류 합산 한도라 종류가 늘어도 지급이 잘리지 않게 여유를 둔다. 원문 개정은 팀 확인 안건.
+        [SerializeField] private int _trapMaxCarried = 28;
         [SerializeField] private int _trapMaxActivePlacements = 6;
         [SerializeField] private float _trapPlaceHoldSeconds = 2f;
         [SerializeField] private float _trapRetrieveHoldSeconds = 1f;
