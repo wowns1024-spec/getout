@@ -36,6 +36,11 @@ namespace GetOut.Interaction.Network
         // 조준 원뿔(도). 아바타 정면 기준 이 각도 안의 대상만 후보다 — "보고 있는 것"만 집는다
         // (사용자 확정 2026-09-04: 금고를 안 보고 열리면 안 된다). 정면에 가장 가까운 것을 고른다.
         [SerializeField] private float _aimConeDegrees = 45f;
+        // 눈 = 아바타의 카메라. 피치까지 본다 — 발밑 장비는 내려다봐야 잡힌다(사용자 확정 2026-09-04).
+        // Host는 다른 피어의 카메라 자세도 안다: Player의 Pitch·Yaw가 [Networked]라 Render가 매 프레임 적용한다.
+        private Transform _eye;
+        // 대상 오브젝트의 원점은 바닥이다. 바닥~이 높이 사이 어느 점이든 원뿔에 들어오면 조준한 것으로 본다.
+        private const float AimTargetHeight = 1.5f;
         [SerializeField] private InteractionLedgerContext _context;
 
         // 바닥 유효 위치 측정("전방 우선, 막히면 발밑 폴백") — 드롭 자리와 임시 설치 자리.
@@ -307,6 +312,23 @@ namespace GetOut.Interaction.Network
         // 시작 시점에 가장 가까운 상호작용 대상 하나 — 컨텍스트 레지스트리에서 고른다
         // (어댑터들이 Spawned에서 스스로 등록, 매 눌림 씬 검색 없음). 배우당 동시 홀드
         // 하나 원칙(소모형 장비 이중 소모 방지)이 눌림 1회=대상 1개 구조로 자연 성립한다.
+        // 바닥 원점에서 AimTargetHeight까지의 수직 구간 중 시선에 가장 가까운 점이 원뿔 안이면 조준.
+        // 문(경첩 바닥점)·금고(밑면)·바닥 장비(바닥)가 원점 높이가 달라도 한 기준으로 통한다.
+        private bool IsAimedAt(Vector3 eyePos, Vector3 aim, Vector3 targetFloor)
+        {
+            float best = float.MaxValue;
+            for (float h = 0f; h <= AimTargetHeight + 0.01f; h += 0.25f)
+            {
+                Vector3 to = targetFloor + Vector3.up * h - eyePos;
+                if (to.sqrMagnitude < 1e-4f)
+                {
+                    return true;
+                }
+                best = Mathf.Min(best, Vector3.Angle(aim, to));
+            }
+            return best <= _aimConeDegrees;
+        }
+
         private IHostInteractable FindNearestInteractable()
         {
             if (_context == null)
@@ -317,15 +339,16 @@ namespace GetOut.Interaction.Network
 
             IHostInteractable nearest = null;
             float radiusSqr = _candidateRadius * _candidateRadius;
+            if (_eye == null)
+            {
+                Camera cam = GetComponentInChildren<Camera>(true);
+                _eye = cam != null ? cam.transform : transform;
+            }
+            Vector3 eyePos = _eye.position;
+            Vector3 aim = _eye.forward;
             // 원뿔 안에서는 가까운 것 우선 — 각도 우선이면 금고 옆에서 서쪽을 보다가 4m 뒤 하수구가
             // 잡혀 거리 초과가 난다(실측 2026-09-04).
             float bestSqr = float.MaxValue;
-            Vector3 forward = transform.forward;
-            forward.y = 0f;
-            if (forward.sqrMagnitude < 1e-4f)
-            {
-                forward = Vector3.forward;
-            }
             var candidates = _context.Interactables;
             for (int i = 0; i < candidates.Count; i++)
             {
@@ -347,9 +370,7 @@ namespace GetOut.Interaction.Network
                 {
                     continue;
                 }
-                // 발밑(수평 거리 0)은 각도를 잴 수 없다 — 정면으로 친다.
-                float angle = to.sqrMagnitude < 1e-4f ? 0f : Vector3.Angle(forward, to);
-                if (angle > _aimConeDegrees)
+                if (!IsAimedAt(eyePos, aim, candidate.transform.position))
                 {
                     continue;
                 }
