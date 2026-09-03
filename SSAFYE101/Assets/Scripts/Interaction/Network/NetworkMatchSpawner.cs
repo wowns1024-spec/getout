@@ -215,12 +215,12 @@ namespace GetOut.Interaction.Network
             HostInitializeRosterAndIssue();
 
             Transform safePoint = PickUniform(CollectValidPoints(InteractionSpawnKind.Safe));
-            NetworkObject safe = Runner.Spawn(_safePrefab.GetComponent<NetworkObject>(), safePoint.position, safePoint.rotation);
+            NetworkObject safe = Runner.Spawn(_safePrefab.GetComponent<NetworkObject>(), safePoint.position, YawOnly(safePoint.rotation));
             // 돈보따리는 금고 안에서 시작한다(장부 초기값 InSafe) — 실물도 금고 자리에 둔다.
             Runner.Spawn(_moneyBagPrefab.GetComponent<NetworkObject>(), safe.transform.position, safe.transform.rotation);
 
             Transform sewerPoint = PickUniform(CollectValidPoints(InteractionSpawnKind.Sewer));
-            Runner.Spawn(_sewerPrefab.GetComponent<NetworkObject>(), sewerPoint.position, sewerPoint.rotation);
+            Runner.Spawn(_sewerPrefab.GetComponent<NetworkObject>(), sewerPoint.position, YawOnly(sewerPoint.rotation));
 
             HostSpawnMapEquipment();
             PreparationSpawned = true;
@@ -333,6 +333,13 @@ namespace GetOut.Interaction.Network
             }
         }
 
+        // 마커 회전은 Y축(바라보는 방향)만 쓴다. 맵 층이 마커를 기울여 놓아도 실물이 눕거나 서지 않는다
+        // — 금고·하수구·자동차는 전부 바닥에 놓이는 물건이라 기울기는 언제나 실수다.
+        private static Quaternion YawOnly(Quaternion rotation)
+        {
+            return Quaternion.Euler(0f, rotation.eulerAngles.y, 0f);
+        }
+
         // --- 탈출 개방 ---
 
         private void HostOpenEscape()
@@ -353,7 +360,7 @@ namespace GetOut.Interaction.Network
                 Debug.LogWarning($"[NetworkMatchSpawner] 자동차 탈출 구역 표시가 {points.Count}곳 — 고정 위치는 하나다. 첫 번째를 쓴다", this);
             }
             Transform point = points[0];
-            Runner.Spawn(_escapeCarPrefab.GetComponent<NetworkObject>(), point.position, point.rotation);
+            Runner.Spawn(_escapeCarPrefab.GetComponent<NetworkObject>(), point.position, YawOnly(point.rotation));
             EscapeCarSpawned = true;
         }
 
