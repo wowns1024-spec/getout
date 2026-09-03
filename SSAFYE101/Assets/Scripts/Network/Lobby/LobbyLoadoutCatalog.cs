@@ -37,12 +37,21 @@ namespace GetOut.Network
         };
 
         /// <summary>
-        /// MVP 범위라 한 종류다 — GAME_RULES 구현 순서 "5. 기본 함정 1종".
-        /// <c>TrapKind</c> 에 Banana · Slime 이 더 있지만 MVP 밖이다.
+        /// <c>TrapKind</c> 에 등록된 종류를 그대로 옮겨 적는다. Banana · Slime 은
+        /// 티켓 172 로 <c>Interaction/dev</c> 에 들어가 있다.
+        ///
+        /// <para>
+        /// <b>세 종류를 다 적는 근거는 아직 병합 전이다.</b> 준비 시간 지급을 전 종류로
+        /// 넓히는 것은 티켓 190 이고 MR 이 리뷰 대기다. 병합된 코드는 아직 레고만
+        /// 지급한다. 190 이 되돌아가면 이 목록도 <c>"Lego"</c> 한 줄로 되돌린다 —
+        /// v1 은 <c>CanPlace == false</c> 라 되돌려도 깨지는 동작이 없다.
+        /// </para>
         /// </summary>
         private static readonly string[] TrapIds =
         {
-            "Lego", // MVP 기본 함정 — 밟는 순간 발동하고 소모된다
+            "Lego",   // 밟는 순간 발동하고 소모된다
+            "Banana", // 넉백 — 밟는 순간 발동하고 소모된다
+            "Slime",  // 체류형 둔화 — 소모되지 않고 겹쳐 있는 동안 갱신된다
         };
 
         /// <summary>

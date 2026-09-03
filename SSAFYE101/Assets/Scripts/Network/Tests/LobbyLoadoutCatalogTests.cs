@@ -141,7 +141,7 @@ namespace GetOut.Network.Tests
                 Is.EquivalentTo(new[] { "TranquilizerGun", "TaserGun" }));
 
             Assert.That(_catalog.Traps.Select(t => t.TrapId),
-                Is.EquivalentTo(new[] { "Lego" }));
+                Is.EquivalentTo(new[] { "Lego", "Banana", "Slime" }));
         }
 
         private static void AssertSlotIndexRules(IReadOnlyList<int> indices, string 이름)
