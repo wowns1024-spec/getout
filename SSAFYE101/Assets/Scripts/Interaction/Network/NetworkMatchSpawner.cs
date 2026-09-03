@@ -226,7 +226,17 @@ namespace GetOut.Interaction.Network
 
             if (_context.MatchAuthority != null)
             {
-                _context.MatchAuthority.HostInitializeMatch(thieves);
+                try
+                {
+                    _context.MatchAuthority.HostInitializeMatch(thieves);
+                }
+                catch (ArgumentException e)
+                {
+                    // 도둑이 0명인 판(단독 검증·전원 이탈 뒤 시작)은 종료 판정을 세울 수 없다 —
+                    // 코어가 던지는 게 맞지만, 그 예외가 금고·하수구 스폰까지 죽여선 안 된다.
+                    // 판정 없는 판으로 계속 가고(IsMatchReady 거짓 = 어댑터가 기존 동작 유지) 기록만 남긴다.
+                    Debug.LogError($"[NetworkMatchSpawner] 종료 판정 명부를 세우지 못했다(도둑 {thieves.Count}명): {e.Message}", this);
+                }
             }
             else
             {
