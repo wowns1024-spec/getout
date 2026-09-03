@@ -277,18 +277,29 @@ namespace GetOut.Interaction.Network
             return TryRaycastDown(transform.position, mask, out point);
         }
 
+        private static readonly RaycastHit[] GroundHits = new RaycastHit[8];
+
+        // 바닥 = 마스크 레이어(기본 Environment) 또는 Terrain. 마당·도로는 Environment가 아니라
+        // 지형까지 바닥으로 보지 않으면 집 밖에서는 아무것도 내려놓을 수 없다(실측 2026-09-04).
         private bool TryRaycastDown(Vector3 from, int mask, out Vector3 point)
         {
             Vector3 origin = from + Vector3.up * _groundProbeHeight;
             // 러너의 물리 씬 — 멀티피어 모드에서 전역 Physics는 다른 씬을 본다.
-            if (Runner.GetPhysicsScene().Raycast(origin, Vector3.down, out RaycastHit hit, _groundProbeHeight + _groundProbeDepth,
-                    mask, QueryTriggerInteraction.Ignore))
-            {
-                point = hit.point;
-                return true;
-            }
+            int count = Runner.GetPhysicsScene().Raycast(origin, Vector3.down, GroundHits, _groundProbeHeight + _groundProbeDepth,
+                ~0, QueryTriggerInteraction.Ignore);
+            float best = float.MaxValue;
             point = default;
-            return false;
+            for (int i = 0; i < count; i++)
+            {
+                Collider hit = GroundHits[i].collider;
+                bool isFloor = ((1 << hit.gameObject.layer) & mask) != 0 || hit is TerrainCollider;
+                if (isFloor && GroundHits[i].distance < best)
+                {
+                    best = GroundHits[i].distance;
+                    point = GroundHits[i].point;
+                }
+            }
+            return best < float.MaxValue;
         }
 
         // --- 후보 탐색 ---
@@ -306,7 +317,9 @@ namespace GetOut.Interaction.Network
 
             IHostInteractable nearest = null;
             float radiusSqr = _candidateRadius * _candidateRadius;
-            float bestAngle = _aimConeDegrees;
+            // 원뿔 안에서는 가까운 것 우선 — 각도 우선이면 금고 옆에서 서쪽을 보다가 4m 뒤 하수구가
+            // 잡혀 거리 초과가 난다(실측 2026-09-04).
+            float bestSqr = float.MaxValue;
             Vector3 forward = transform.forward;
             forward.y = 0f;
             if (forward.sqrMagnitude < 1e-4f)
@@ -336,9 +349,13 @@ namespace GetOut.Interaction.Network
                 }
                 // 발밑(수평 거리 0)은 각도를 잴 수 없다 — 정면으로 친다.
                 float angle = to.sqrMagnitude < 1e-4f ? 0f : Vector3.Angle(forward, to);
-                if (angle <= bestAngle)
+                if (angle > _aimConeDegrees)
                 {
-                    bestAngle = angle;
+                    continue;
+                }
+                if (to.sqrMagnitude < bestSqr)
+                {
+                    bestSqr = to.sqrMagnitude;
                     nearest = candidate;
                 }
             }
