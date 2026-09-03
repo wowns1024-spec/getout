@@ -57,7 +57,10 @@ namespace GetOut.Interaction.Network
             EquipmentKind.TranquilizerGun, EquipmentKind.TaserGun,
         };
         // "준비 시간에 집주인에게 레고 함정 4개를 지급"
-        [SerializeField] private int _initialLegoCount = 4;
+        // 준비 시간 함정 기본 지급 — 등록된 모든 종류에 같은 수량. 새 종류가 TrapKind에 늘어도
+        // 배선 없이 같은 수량을 받는다(사용자 확정 2026-09-03: 전 종류 각 4개, 소지 한도 28).
+        [UnityEngine.Serialization.FormerlySerializedAs("_initialLegoCount")]
+        [SerializeField] private int _initialTrapCountPerKind = 4;
 
         // [테스트전용] 국면 공급자 미배선이면 자체 시계로 국면을 흉내 낸다 — 세션 없이
         // 씬을 직접 연 단독 검증용. 공급자가 설치되면 무시된다.
@@ -271,12 +274,19 @@ namespace GetOut.Interaction.Network
                     // 호출 순서 문제(중복 지급·칸 없음)는 코어가 던진다 — 틱을 죽이지 않고 기록한다.
                     Debug.LogError($"[NetworkMatchSpawner] 기본 무기 지급 실패 배우 {actorId}: {e.Message}", this);
                 }
-                if (role == PlayerRole.Homeowner && _initialLegoCount > 0)
+                if (role == PlayerRole.Homeowner && _initialTrapCountPerKind > 0)
                 {
-                    int granted = _context.TrapInventory.Grant(actorId, TrapKind.Lego, _initialLegoCount);
-                    if (granted < _initialLegoCount)
+                    foreach (TrapKind kind in Enum.GetValues(typeof(TrapKind)))
                     {
-                        Debug.LogWarning($"[NetworkMatchSpawner] 레고 초기 지급 {granted}/{_initialLegoCount} — 소지 한도가 지급량보다 작다", this);
+                        if (kind == TrapKind.None)
+                        {
+                            continue;
+                        }
+                        int granted = _context.TrapInventory.Grant(actorId, kind, _initialTrapCountPerKind);
+                        if (granted < _initialTrapCountPerKind)
+                        {
+                            Debug.LogWarning($"[NetworkMatchSpawner] {kind} 초기 지급 {granted}/{_initialTrapCountPerKind} — 소지 한도가 지급량보다 작다", this);
+                        }
                     }
                 }
             }
