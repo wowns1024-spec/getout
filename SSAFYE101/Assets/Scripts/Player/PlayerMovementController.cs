@@ -23,6 +23,11 @@ namespace GetOut.Player
         [Networked] private float VerticalVelocity { get; set; }
         [Networked] private float TimeSinceRun { get; set; }
         [Networked] private NetworkButtons PreviousButtons { get; set; }
+
+        [Networked] private Vector3 KnockbackVelocity { get; set; }   // 신규 — 틱을 넘는 속도이므로 필수
+
+        // FUN: state 조립에 knockbackVelocity = KnockbackVelocity 추가, 계산 후 되담기
+
         private CharacterController controller;
         private PlayerHealthController health;   // 필드로 — 같은 어셈블리라 구체 타입 OK (아까 답)
 
@@ -61,7 +66,14 @@ namespace GetOut.Player
                 if (Object.HasInputAuthority)
                     NetworkServices.Instance?.SetInputProvider(null);
         }
-
+        public void ApplyKnockback(Vector3 sourcePosition, float power)
+        {
+            if (!Object.HasStateAuthority) return;   // 쓰기 — 가드 (오늘의 그 비대칭)
+            Vector3 dir = transform.position - sourcePosition;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.0001f) return;  // TODO: 같은 위치 폭발 — 방향 불능. 무시할지 임의 방향일지 결정·주석
+            KnockbackVelocity += dir.normalized * power;   // += : 연속 피격 누적 (점프와 동일 선택)
+        }
         public override void FixedUpdateNetwork()
         {
             // 입력 수신
@@ -100,7 +112,8 @@ namespace GetOut.Player
             state.verticalVelocity = VerticalVelocity;
             state.isGrounded = controller.isGrounded;
             state.timeSinceRun = TimeSinceRun;
-
+            state.knockbackVelocity = KnockbackVelocity;
+             
             float speedMultiplier = health != null ? health.CurrentSpeedMultiplier : 1f;
             // Calculator 호출
             //         Time.fixedDeltaTime → Runner.DeltaTime
@@ -110,9 +123,14 @@ namespace GetOut.Player
             Stamina = state.stamina;
             VerticalVelocity = state.verticalVelocity;
             TimeSinceRun = state.timeSinceRun;
-           
-            controller.Move(transform.TransformDirection(displacement));
+            KnockbackVelocity = state.knockbackVelocity;
+
+
+            controller.Move(transform.TransformDirection(displacement)
+                + state.knockbackVelocity * Runner.DeltaTime);
         }
+
+
 
         private void OnGUI()
         {

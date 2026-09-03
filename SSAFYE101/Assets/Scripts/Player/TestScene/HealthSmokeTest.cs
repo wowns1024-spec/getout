@@ -34,8 +34,11 @@ public class HealthSmokeTest : MonoBehaviour
             target.ApplyMoveSpeedModifier(0.5f, 5f);
         if (Keyboard.current.lKey.wasPressedThisFrame)   // 키 감지는 Update — H/J/K와 같은 열
             LogQueryResult();
+        if (Keyboard.current.nKey.wasPressedThisFrame)
+            target.ApplyDamage(new DamageRequest(0f,
+                target.transform.position + new Vector3(1f, 0f, 0f),   // 내 동쪽 1m에서 폭발
+                DamageSourceKind.Trap, 5f));                            // 데미지 0, 넉백만
     }
-    // PlayerHealthController.cs — TODO: 검증 후 삭제 (또는 Slow 배율 작업에서 정식 노출로 대체)
 
     private void LogQueryResult()   // 행동만 — 언제 불릴지는 모름
     {
@@ -49,6 +52,6 @@ public class HealthSmokeTest : MonoBehaviour
         bool koOk = query.TryGetKnockoutRemaining(out float remaining);
 
         Debug.Log($"[Query] Incap: {incapOk} / kind={kind} | Knockout: {koOk} / remaining={remaining:F2}");
-        Debug.Log($"[Query] SpeedMultiplier(디버그): {target.DebugSpeedMultiplier:F2}");
+        Debug.Log($"[Query] SpeedMultiplier: {target.CurrentSpeedMultiplier:F2}");
     }
 }

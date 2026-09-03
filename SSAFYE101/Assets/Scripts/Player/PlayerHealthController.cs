@@ -16,9 +16,10 @@ namespace GetOut.Player
         public event System.Action<IncapacitationKind> OnRecovered; // 뭐에서 풀렸는지
 
         private ChangeDetector _changeDetector;
+        private PlayerMovementController movement;
 
-        // PlayerHealthController.cs — TODO: 검증 후 삭제 (또는 Slow 배율 작업에서 정식 노출로 대체)
-        public float DebugSpeedMultiplier => SpeedMultiplier;
+
+
 
         [Networked] private float Health { get; set; }
         [Networked] private IncapacitationKind Kind { get; set; }
@@ -54,6 +55,7 @@ namespace GetOut.Player
         {
 
             _changeDetector = GetChangeDetector(ChangeDetector.Source.SimulationState);
+            movement = GetComponent<PlayerMovementController>();
 
             if (Object.HasStateAuthority)
             {
@@ -81,6 +83,9 @@ namespace GetOut.Player
             HealthState state = ReadState();
             state = HealthCalculator.ApplyDamage(state, request, settings);
             WriteState(state);
+            if (request.KnockbackPower > 0f && movement != null)
+                movement.ApplyKnockback(request.SourcePosition, request.KnockbackPower);
+            // 체력 반영 후 넉백 — 기절 전이가 일어나도 밀림은 유지 (의도)
         }
 
         public void ApplyIncapacitation(IncapacitationKind kind, float seconds,

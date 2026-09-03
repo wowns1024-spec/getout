@@ -9,6 +9,7 @@ namespace GetOut.Core
         public bool isGrounded; //땅접지 판단
         public float stamina;   //스태미나 양    
         public float timeSinceRun;  //달리기 이후 시간지연 계산 변수
+        public Vector3 knockbackVelocity;   //수평 넉백 잔여 속도 (y=0 유지)
     }
     public struct MoveIntent
     {
@@ -24,12 +25,12 @@ namespace GetOut.Core
             MoveState state,
             MoveIntent intent,
             PlayerMovementSettings settings,
-            float deltaTime,float speedMultiplier,  //신규, 1f값이 정상
+            float deltaTime,
+            float speedMultiplier,  //신규, 1f값이 정상
             out Vector3 displacement)
             {
 
-                // TODO: 수평 속도 결정 지점(walkSpeed/runSpeed 선택 직후)에 speedMultiplier 곱하기
-                // TODO: 결정 — 수직(중력·점프)에는 곱하지 않는다. 둔화는 "이동속도" 배율(계약 v2 문언)
+                
                 //       점프까지 느려지면 낙하 물리가 깨짐. 이 결정을 주석으로 남길 것
 
                 bool isRunning = intent.sprintHeld && state.stamina > 0f;   //달리기 키 눌러져있고 스태미나가 남아있다면
@@ -68,6 +69,13 @@ namespace GetOut.Core
                     vertical = state.verticalVelocity + settings.Gravity * deltaTime;// 2. 수직: 접지면 groundedSnap, 아니면 gravity 누적
 
                 state.stamina = Mathf.Clamp(state.stamina, 0f, settings.MaxStamina);    //1번값이 2번-3번 범위를 넘어가면 자르기
+
+                // 넉백 감쇠 — Pow(damping, dt) 형태라 틱레이트가 바뀌어도 초당 감쇠 체감이 동일
+                // (damping = "1초 후 잔존율". 매 틱 고정 곱이면 틱레이트 변경 시 감쇠 속도가 변함)
+                state.knockbackVelocity *= Mathf.Pow(settings.KnockbackDamping, deltaTime);
+                if (state.knockbackVelocity.sqrMagnitude
+                     < settings.KnockbackStopThreshold * settings.KnockbackStopThreshold)
+                    state.knockbackVelocity = Vector3.zero;   // 미세 미끄러짐 방지 스냅  
 
                 displacement = new Vector3(horizontalX, vertical, horizontalZ) * deltaTime;// 3. displacement = (수평, 수직, 수평) × deltaTime
                 state.verticalVelocity = vertical;

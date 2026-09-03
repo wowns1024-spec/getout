@@ -1,5 +1,6 @@
 using GetOut.Core;
 using NUnit.Framework;
+using NUnit.Framework.Interfaces;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.TestTools;
@@ -213,4 +214,73 @@ public class PlayerMovementCalculatorTests
         //검증
         Assert.AreEqual(settings.Gravity * dt, next.verticalVelocity);
     }
+    [Test]
+    public void 넉백_감쇠_한_틱에_잔존율만큼_줄어든다()
+    {
+        //준비
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = new MoveState { isGrounded = true };
+        state.knockbackVelocity = new Vector3(10f, 0f, 0f);
+        MoveIntent intent = default;          // 1·2번 테스트
+        float dt = 0.1f;
+        //실행
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, out Vector3 displacement);
+
+        //검증
+        float expected = 10f * Mathf.Pow(settings.KnockbackDamping, dt);
+        Assert.AreEqual(expected, next.knockbackVelocity.x, 0.0001f);
+        Assert.AreEqual(0f, next.knockbackVelocity.y, 0.0001f);   // y·z 무오염
+        Assert.AreEqual(0f, next.knockbackVelocity.z, 0.0001f);
+    }
+
+    [Test]
+    public void 넉백_임계_미만이면_0으로_스냅된다()
+    {
+        //준비
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = new MoveState { isGrounded = true };
+        
+        state.knockbackVelocity = new Vector3(settings.KnockbackStopThreshold * 0.9f, 0f, 0f);
+        MoveIntent intent = default;          // 1·2번 테스트
+   
+        float dt = 0.1f;
+        //실행
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, out Vector3 displacement);
+
+        //검증
+        Assert.AreEqual(0f, next.knockbackVelocity.magnitude, 0.0001f);
+    }
+    [Test]
+    public void 넉백이_임계_이상이면_스냅되지_않고_살아남는다()
+    {
+        // 준비 — 역방향 케이스: 스냅이 과잉 작동해 큰 넉백까지 죽이지 않는지
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = new MoveState { isGrounded = true };
+        state.knockbackVelocity = new Vector3(10f, 0f, 0f);   // threshold 대비 충분히 큼
+        MoveIntent intent = default;
+        float dt = 0.1f;
+
+        // 실행
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, out Vector3 displacement);
+
+        // 검증
+        Assert.Greater(next.knockbackVelocity.magnitude, settings.KnockbackStopThreshold);
+    }
+    [Test]
+    public void 넉백이_입력_변위에_섞이지_않는다()
+    {
+        //준비
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = new MoveState { verticalVelocity = 0f, isGrounded = false, stamina = settings.MaxStamina, timeSinceRun = settings.StaminaRecoverDelay };
+        state.knockbackVelocity = new Vector3(10f, 0f, 0f);
+        MoveIntent intent = new MoveIntent { moveZ = 1f };
+        float dt = 0.1f;
+        //실행
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, out Vector3 displacement);
+
+        //검증
+        Assert.AreEqual(0f, displacement.x, 0.0001f);
+        Assert.AreEqual(settings.WalkSpeed * dt, displacement.z, 0.0001f);
+    }
+
 }
