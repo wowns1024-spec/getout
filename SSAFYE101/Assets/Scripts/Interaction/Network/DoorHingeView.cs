@@ -18,8 +18,8 @@ namespace GetOut.Interaction.Network
 
         // 열림 각도. 음수 = 문짝이 안쪽으로 젖혀진다 — "문은 당겨 여는 방향"(확정 사항).
         // 바깥으로 열려야 하는 문은 이 값의 부호만 뒤집는다.
-        // 열림 각도의 크기. 부호는 쓰지 않는다 — 방향은 매번 "여는 사람 쪽으로 당김"으로 정한다.
-        // (사용자 확정 2026-09-04: 모든 문은 손잡이를 잡은 사람 쪽으로 열린다. 미는 문은 없다.)
+        // 열림 각도의 크기. 부호는 쓰지 않는다 — 방향은 매번 "여는 사람 반대쪽으로 밀림"으로 정한다.
+        // (사용자 확정 2026-09-04 정정: 모든 문은 미는 문이다. 당기는 문은 없다.)
         [SerializeField] private float _openAngle = -90f;
 
         // 연출 속도. 판정은 즉시형이라 이 값은 보이는 속도일 뿐 판정과 무관하다.
@@ -102,7 +102,7 @@ namespace GetOut.Interaction.Network
             _hasLeafOffset = _closedLeafOffsetLocal.sqrMagnitude > 1e-4f;
         }
 
-        // 두 방향으로 젖혔을 때 문짝이 여는 사람에게 더 가까워지는 쪽 = 당기는 쪽.
+        // 두 방향으로 젖혔을 때 문짝이 여는 사람에게서 더 멀어지는 쪽 = 미는 쪽.
         // 프리팹마다 문짝이 경첩의 어느 축 방향으로 뻗는지가 달라 부호를 고정할 수 없다.
         private float ChooseOpenSign(Vector3 openerWorld)
         {
@@ -115,7 +115,7 @@ namespace GetOut.Interaction.Network
             float magnitude = Mathf.Abs(_openAngle);
             Vector3 plus = Quaternion.Euler(0f, magnitude, 0f) * _closedLeafOffsetLocal;
             Vector3 minus = Quaternion.Euler(0f, -magnitude, 0f) * _closedLeafOffsetLocal;
-            return Vector3.Dot(plus, opener) >= Vector3.Dot(minus, opener) ? 1f : -1f;
+            return Vector3.Dot(plus, opener) <= Vector3.Dot(minus, opener) ? 1f : -1f;
         }
     }
 }

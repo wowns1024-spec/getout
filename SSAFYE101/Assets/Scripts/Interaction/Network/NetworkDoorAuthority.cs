@@ -15,7 +15,7 @@ namespace GetOut.Interaction.Network
 
         // 복제 상태 — 클라이언트 표시용. 확정은 Host의 장부가 한다.
         [Networked] public NetworkBool IsOpen { get; private set; }
-        // 마지막으로 문을 연 배우의 발 위치. 뷰가 "여는 사람 쪽으로 당겨 열리는" 방향을 이 값으로
+        // 마지막으로 문을 연 배우의 발 위치. 뷰가 "여는 사람 반대쪽으로 밀려 열리는" 방향을 이 값으로
         // 정한다(사용자 확정 2026-09-04). 복제되므로 전 피어가 같은 쪽으로 젖힌다.
         [Networked] public Vector3 OpenerPosition { get; private set; }
 
