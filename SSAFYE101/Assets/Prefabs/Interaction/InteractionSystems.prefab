@@ -90,7 +90,8 @@ MonoBehaviour:
   _legoEffectSeconds: 3
   _bananaDetectionRadius: 0.5
   _bananaArmingSeconds: 1
-  _bananaKnockbackMeters: 3
+  _bananaKnockbackMeters: 6
+  _knockbackSpeedPerMeter: 6.91
   _slimeDetectionRadius: 0.5
   _slimeArmingSeconds: 1
   _slimeMoveSpeedMultiplier: 0.5
@@ -130,6 +131,7 @@ MonoBehaviour:
   _EndReasonState: 0
   _HomeownerWins:
     RawValue: 0
+  _HomeownerRestrainCount: 0
 --- !u!114 &2142935796895106355
 MonoBehaviour:
   m_ObjectHideFlags: 0

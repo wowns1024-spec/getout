@@ -33,6 +33,9 @@ namespace GetOut.Interaction.Network
         // 후보 탐색 반경 — 판정 기준이 아니라 탐색 컷이다. 심판 유효 거리보다 넉넉하게
         // 잡아야 "거리 밖" 거부 사유가 심판에서 나온다(여기서 잘리면 무응답이 된다).
         [SerializeField] private float _candidateRadius = 6f;
+        // 조준 원뿔(도). 아바타 정면 기준 이 각도 안의 대상만 후보다 — "보고 있는 것"만 집는다
+        // (사용자 확정 2026-09-04: 금고를 안 보고 열리면 안 된다). 정면에 가장 가까운 것을 고른다.
+        [SerializeField] private float _aimConeDegrees = 45f;
         [SerializeField] private InteractionLedgerContext _context;
 
         // 바닥 유효 위치 측정("전방 우선, 막히면 발밑 폴백") — 드롭 자리와 임시 설치 자리.
@@ -302,7 +305,14 @@ namespace GetOut.Interaction.Network
             }
 
             IHostInteractable nearest = null;
-            float nearestSqr = _candidateRadius * _candidateRadius;
+            float radiusSqr = _candidateRadius * _candidateRadius;
+            float bestAngle = _aimConeDegrees;
+            Vector3 forward = transform.forward;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 1e-4f)
+            {
+                forward = Vector3.forward;
+            }
             var candidates = _context.Interactables;
             for (int i = 0; i < candidates.Count; i++)
             {
@@ -318,10 +328,17 @@ namespace GetOut.Interaction.Network
                 {
                     continue;
                 }
-                float sqr = (candidate.transform.position - transform.position).sqrMagnitude;
-                if (sqr < nearestSqr)
+                Vector3 to = candidate.transform.position - transform.position;
+                to.y = 0f;
+                if (to.sqrMagnitude > radiusSqr)
                 {
-                    nearestSqr = sqr;
+                    continue;
+                }
+                // 발밑(수평 거리 0)은 각도를 잴 수 없다 — 정면으로 친다.
+                float angle = to.sqrMagnitude < 1e-4f ? 0f : Vector3.Angle(forward, to);
+                if (angle <= bestAngle)
+                {
+                    bestAngle = angle;
                     nearest = candidate;
                 }
             }
