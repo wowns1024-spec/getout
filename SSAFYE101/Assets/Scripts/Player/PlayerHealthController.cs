@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace GetOut.Player
 {
-    public class PlayerHealthController : NetworkBehaviour, IDamageable
+    public class PlayerHealthController : NetworkBehaviour, IDamageable, IIncapacitationQuery
     {
         [SerializeField] private HealthSettings settings;
 
@@ -16,6 +16,9 @@ namespace GetOut.Player
         public event System.Action<IncapacitationKind> OnRecovered; // 뭐에서 풀렸는지
 
         private ChangeDetector _changeDetector;
+
+        // PlayerHealthController.cs — TODO: 검증 후 삭제 (또는 Slow 배율 작업에서 정식 노출로 대체)
+        public float DebugSpeedMultiplier => SpeedMultiplier;
 
         [Networked] private float Health { get; set; }
         [Networked] private IncapacitationKind Kind { get; set; }
@@ -98,6 +101,7 @@ namespace GetOut.Player
 
             HealthState state = ReadState();
             state = HealthCalculator.ApplyMoveSpeedModifier(state, multiplier, seconds);
+            WriteState(state);
         }
 
         // ── 이벤트 3종은 다음 단계(④)에서 ──
@@ -130,6 +134,36 @@ namespace GetOut.Player
                         }
                 }
             }
+        }
+        public bool TryGetIncapacitation(out IncapacitationKind kind)
+        {
+            // TODO: [Networked] 상태에서 kind 읽기 — 가드 없음 (오늘 결론: 읽기는 전 피어 허용)
+            kind = ReadState().kind;
+            // TODO: None이면 false + kind = None
+            if (kind == IncapacitationKind.None)
+            {
+                kind = IncapacitationKind.None;
+                return false;
+            }
+            return true;
+        }
+
+        public bool TryGetKnockoutRemaining(out float remainingSeconds)
+        {
+            HealthState state = ReadState();
+
+            if (state.kind != IncapacitationKind.KnockedOut)
+            {
+                remainingSeconds = 0f;
+                return false;
+            }
+
+            // sentinel은 산술 전에 원본에서 검사 — 뺄셈에 들어간 -1은 복구 불가
+            remainingSeconds = state.ccDuration == HealthRules.InfiniteDuration
+                ? float.PositiveInfinity
+                : state.ccDuration - state.timeSinceCc;
+
+            return true;
         }
 
     }
