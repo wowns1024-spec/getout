@@ -1,4 +1,5 @@
 using System;
+using GetOut.Core;
 
 namespace GetOut.Interaction
 {
