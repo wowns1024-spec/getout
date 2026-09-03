@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 8235085999021701677}
   - component: {fileID: 5037061232791926152}
   - component: {fileID: 7062712705305854274}
+  - component: {fileID: 2474324868225546310}
   m_Layer: 0
   m_Name: Flower_A
   m_TagString: Untagged
@@ -79,3 +80,24 @@ MeshRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
+--- !u!65 &2474324868225546310
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8719874571912306839}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.3245, y: 1.2005, z: 0.4157}
+  m_Center: {x: -0.022, y: 0.5998, z: 0.0392}

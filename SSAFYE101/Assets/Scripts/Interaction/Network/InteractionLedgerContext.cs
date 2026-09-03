@@ -1,0 +1,193 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace GetOut.Interaction.Network
+{
+    // Host 공유 장부의 합성 지점 — 모든 어댑터가 같은 장부 실물을 읽게 하는 한 곳.
+    //
+    // 장부(속박·좌석·돈보따리·인벤토리)는 순수 C# 객체고 경기당 하나여야 한다 —
+    // 어댑터마다 따로 만들면 "가위를 든 사실"이 어댑터마다 달라진다. 씬에 이 컴포넌트를
+    // 하나 두고 어댑터들이 참조한다. 상태 복제는 각 어댑터 몫(장부는 Host 메모리).
+    //
+    // 후속 티켓에서 함정·문·종료 판정 장부가 같은 자리에 추가된다.
+    public sealed class InteractionLedgerContext : MonoBehaviour
+    {
+        // [테스트전용] 실값 미정 — 규칙 코드가 아니라 설정 공급 지점이라 인스펙터 기본값.
+        [SerializeField] private float _maxInteractDistance = 3f;
+        [SerializeField] private float _repickupBlockSeconds = 0.5f;
+        [SerializeField] private int _generalSlots = 2;
+        [SerializeField] private int _cableTieMaxStack = 4;
+        [SerializeField] private float _carDepartureHoldSeconds = 2f;
+        [SerializeField] private int _carSeatCount = 4;
+        // [테스트전용] 함정 값 — 원문 확정(설치 2초·회수 1초·작동 준비 1초)과 미정(반경·둔화·한도).
+        [SerializeField] private int _trapMaxCarried = 2;
+        [SerializeField] private int _trapMaxActivePlacements = 3;
+        [SerializeField] private float _trapPlaceHoldSeconds = 2f;
+        [SerializeField] private float _trapRetrieveHoldSeconds = 1f;
+        [SerializeField] private float _trapMinPlayerDistance = 1f;
+        [SerializeField] private float _trapMinTrapSpacing = 1f;
+        [SerializeField] private float _legoDetectionRadius = 0.5f;
+        [SerializeField] private float _legoArmingSeconds = 1f;
+        [SerializeField] private float _legoMoveSpeedMultiplier = 0.5f;
+        [SerializeField] private float _legoEffectSeconds = 3f;
+
+        public RestraintLedger Restraints { get; private set; }
+        public CarSeats CarSeats { get; private set; }
+        public MoneyBagLedger MoneyBag { get; private set; }
+        public EquipmentInventory Equipment { get; private set; }
+        public DoorLedger Doors { get; private set; }
+        public TrapInventory TrapInventory { get; private set; }
+        public TrapPlacementLedger TrapPlacements { get; private set; }
+        public TrapCatalog TrapCatalog { get; private set; }
+        public TrapActivationRule TrapActivation { get; private set; }
+        public TrapPlacementSettings TrapPlacementSettings { get; private set; }
+
+        // 돈보따리 어댑터의 자기 등록 — 함정 발동(강제 드롭)처럼 장부를 직접 지나간 변경의
+        // 실물 동기화를 다른 어댑터가 부를 수 있게 하는 통로.
+        public NetworkMoneyBagAuthority MoneyBagAuthority { get; set; }
+
+        // 장비 매니저의 자기 등록 — 바닥 실물의 스폰·디스폰을 한 곳이 맡는다(자동 교환의
+        // 교환품 재스폰을 바닥 실물 어댑터가 부른다).
+        public NetworkEquipmentManager EquipmentManager { get; set; }
+
+        // 종료 판정 어댑터의 자기 등록 — 탈출 확정·종료 판정 합류 지점을 다른 어댑터가 부른다.
+        public NetworkMatchAuthority MatchAuthority { get; set; }
+
+        // 종료 판정 장부 — 도둑 명부가 필요해(역할 확정 후) Awake가 아니라 경기 시작
+        // 배선이 지연 생성한다. null = 판이 아직 시작 전(단독 검증 씬 포함).
+        public MatchResolution Match { get; private set; }
+
+        public void InitializeMatch(IReadOnlyList<int> thiefActorIds)
+        {
+            Match = new MatchResolution(thiefActorIds, MoneyBag, Restraints);
+        }
+
+        // 상호작용 대상 레지스트리 — 어댑터가 Spawned에서 스스로 등록하고 릴레이가 읽는다.
+        // 매 눌림마다 씬 전체를 뒤지지 않기 위한 구조(FindObjectsByType 할당 제거).
+        private readonly List<IHostInteractable> _interactables = new List<IHostInteractable>();
+        public IReadOnlyList<IHostInteractable> Interactables => _interactables;
+
+        public void RegisterInteractable(IHostInteractable interactable)
+        {
+            if (!_interactables.Contains(interactable))
+            {
+                _interactables.Add(interactable);
+            }
+        }
+
+        public void UnregisterInteractable(IHostInteractable interactable)
+        {
+            _interactables.Remove(interactable);
+        }
+
+        // 멀티 피어 에디터 검증에서는 FindFirstObjectByType이 다른 피어 씬의 컨텍스트를
+        // 집을 수 있다 — 자기 씬 것만 찾는다. 정식 배선(부트스트랩 주입)까지의 안전판.
+        public static InteractionLedgerContext FindInScene(Scene scene)
+        {
+            foreach (InteractionLedgerContext candidate in FindObjectsByType<InteractionLedgerContext>(FindObjectsSortMode.None))
+            {
+                if (candidate.gameObject.scene == scene)
+                {
+                    return candidate;
+                }
+            }
+            return null;
+        }
+
+        // 역할 공급자 — RoleSourceInstaller가 RoleSnapshotSource로 채운다
+        // (Network → 우리 참조는 순환이라 주입은 Interaction 몫). 로비 백엔드는 로비
+        // 씬과 함께 사라지므로 게임 씬의 역할 소스는 NetworkServices의 역할 스냅샷이다.
+        public IActorRoleSource RoleSource { get; set; }
+
+        // 기절 공급자 — 실측은 Player 파트(상태이상) 착륙 시 교체. [테스트전용] 스텁은
+        // "기절자 없음" — 케이블타이 시작이 전부 거부되는 것이 미배선의 정직한 기본값이다
+        // (아무나 묶이는 통과값보다 안전).
+        private sealed class NoKnockouts : IKnockoutSource
+        {
+            public bool TryGetKnockoutRemaining(int actorId, out float remainingSeconds)
+            {
+                remainingSeconds = 0f;
+                return false;
+            }
+        }
+
+        private static readonly IKnockoutSource _noKnockouts = new NoKnockouts();
+        private IKnockoutSource _knockoutSource;
+
+        public IKnockoutSource KnockoutSource
+        {
+            get => _knockoutSource ?? _noKnockouts;
+            set => _knockoutSource = value;
+        }
+
+        // 설치 지점 공급자 — 실측(조준 레이캐스트·표면 분류·좌표 잠금)은 배치 입력 해석이
+        // 착륙할 때 교체. [테스트전용] 스텁은 "지점 없음" — 설치 시작이 전부 거부되는 것이
+        // 미배선의 정직한 기본값이다.
+        private sealed class NoSites : ITrapSiteSource
+        {
+            public bool TryGetPlacementSite(int actorId, out TrapPlacementSite site)
+            {
+                site = default;
+                return false;
+            }
+
+            public bool TryLockSite(int actorId) => false;
+
+            public void ReleaseSite(int actorId) { }
+        }
+
+        private static readonly ITrapSiteSource _noSites = new NoSites();
+        private ITrapSiteSource _trapSiteSource;
+
+        public ITrapSiteSource TrapSiteSource
+        {
+            get => _trapSiteSource ?? _noSites;
+            set => _trapSiteSource = value;
+        }
+
+        private void Awake()
+        {
+            Restraints = new RestraintLedger();
+            CarSeats = new CarSeats(new CarEscapeSettings(_carDepartureHoldSeconds, _maxInteractDistance, _carSeatCount));
+            MoneyBag = new MoneyBagLedger(Restraints, new MoneyBagSettings(_repickupBlockSeconds, _maxInteractDistance));
+            Equipment = new EquipmentInventory(Restraints, MoneyBag, CarSeats,
+                new EquipmentInventorySettings(_generalSlots, _repickupBlockSeconds, _maxInteractDistance, _cableTieMaxStack));
+            Doors = new DoorLedger(Restraints, CarSeats, new DoorSettings(_maxInteractDistance));
+
+            TrapInventory = new TrapInventory(_trapMaxCarried);
+            TrapPlacements = new TrapPlacementLedger(_trapMaxActivePlacements);
+            TrapPlacementSettings = new TrapPlacementSettings(
+                _trapPlaceHoldSeconds, _trapRetrieveHoldSeconds, _maxInteractDistance,
+                _trapMinPlayerDistance, _trapMinTrapSpacing);
+            TrapCatalog = new TrapCatalog();
+            // 레고 — 정의 데이터의 첫 인스턴스. 값 확정은 밸런싱 몫, 추후 ScriptableObject로 이동.
+            TrapCatalog.Register(new TrapDefinition(
+                TrapKind.Lego,
+                _legoDetectionRadius,
+                TrapSurfaceKind.Floor | TrapSurfaceKind.Stairs | TrapSurfaceKind.FurnitureTop,
+                _legoArmingSeconds,
+                new TrapEffect(
+                    alertsOnTrigger: true,
+                    moveSpeedMultiplier: _legoMoveSpeedMultiplier,
+                    effectSeconds: _legoEffectSeconds,
+                    incapacitationOnTrigger: IncapacitationKind.None,
+                    damage: 0f,
+                    dropsMoneyBag: true,
+                    consumedOnTrigger: true)));
+            TrapActivation = new TrapActivationRule(TrapPlacements, TrapCatalog, MoneyBag);
+        }
+
+        // [테스트전용] 공급자 미배선이면 도둑 통과값 — 기존 검증 씬(로비 없는 단독 실행)을
+        // 살리는 폴백이고, 공급자가 채워지는 순간 실측(Unassigned 거부 포함)으로 바뀐다.
+        public bool TryGetRole(int actorId, out PlayerRole role)
+        {
+            if (RoleSource != null)
+            {
+                return RoleSource.TryGetRole(actorId, out role);
+            }
+            role = PlayerRole.Thief;
+            return true;
+        }
+    }
+}

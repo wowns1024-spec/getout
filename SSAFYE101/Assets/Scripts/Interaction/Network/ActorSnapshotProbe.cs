@@ -1,0 +1,62 @@
+using Fusion;
+using UnityEngine;
+
+namespace GetOut.Interaction.Network
+{
+    // 어댑터 공통 스냅샷 구성 — 거리·시야는 실측하고 역할·장비는 컨텍스트가 공급한다.
+    // 모든 기믹 어댑터가 이 한 곳을 지나야 "같은 사실 위에서 판정한다"가 성립한다.
+    //
+    // 거짓 반환 = 역할 미확정(Unassigned)·명부 부재 — 호출자가 요청 거부(시작)나
+    // 자격 상실 취소(지속)로 처리한다.
+    public static class ActorSnapshotProbe
+    {
+        public static bool TryBuild(
+            NetworkRunner runner,
+            InteractionLedgerContext context,
+            PlayerRef player,
+            Vector3 targetPosition,
+            LayerMask sightBlockingLayers,
+            float sightProbeHeight,
+            float matchElapsedSeconds,
+            out ActorSnapshot snapshot)
+        {
+            int actorId = ActorIds.From(player);
+            // 거리 실측. 아바타가 없으면(접속 종료 등) 거리 무한대 → 거리 이탈로 수렴.
+            float distance = float.MaxValue;
+            bool hasLineOfSight = true;
+            if (runner.TryGetPlayerObject(player, out NetworkObject avatar) && avatar != null)
+            {
+                Vector3 eye = avatar.transform.position + Vector3.up * sightProbeHeight;
+                distance = Vector3.Distance(avatar.transform.position, targetPosition);
+                // 시야 = 눈높이→대상 환경 장애물 라인캐스트. "플레이어 충돌체 제외" 기준은
+                // 마스크에 플레이어 레이어를 넣지 않는 것으로 표현한다. 빈 마스크면 통과값.
+                hasLineOfSight = !Physics.Linecast(eye, targetPosition, sightBlockingLayers);
+            }
+
+            // 컨텍스트 미배선이면 [테스트전용] 통과값 경로(역할 Thief·장비 None — 단독 검증
+            // 씬 보존. None은 장비 조건 기믹에선 전부-거부값).
+            PlayerRole role = PlayerRole.Thief;
+            EquipmentFlags equipment = EquipmentFlags.None;
+            if (context != null)
+            {
+                if (!context.TryGetRole(actorId, out role))
+                {
+                    snapshot = default;
+                    return false;
+                }
+                equipment = context.Equipment.GetEquipmentFlags(actorId);
+            }
+
+            // [테스트전용] 상태이상은 Player 파트 공급(IncapacitationKind 종류 구분) 대기 — 통과값.
+            snapshot = new ActorSnapshot(
+                actorId,
+                role,
+                distance,
+                hasLineOfSight,
+                IncapacitationKind.None,
+                matchElapsedSeconds,
+                equipment);
+            return true;
+        }
+    }
+}

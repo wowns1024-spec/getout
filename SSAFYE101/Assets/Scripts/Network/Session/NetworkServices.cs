@@ -401,12 +401,53 @@ namespace GetOut.Network
         /// <b>모른다고 스폰을 막지 않는다.</b> 역할 없이도 사람은 서야 한다.
         /// 스포너가 <c>Unassigned</c> 를 "아무 자리나" 로 다룬다.
         /// </remarks>
-        private FinalRole ResolveRole(PlayerRef player)
-        {
-            var id = FusionLobbyBackend.ToPlayerId(player);
+        /// <summary>
+        /// 그 사람의 확정 역할을 찾는다. 없으면 <c>false</c>.
+        ///
+        /// <para>
+        /// <b>Host 에서만 값이 있다.</b> 스냅샷을 찍는 <see cref="CaptureRoles"/> 가
+        /// <see cref="LoadNetworkScene"/> 안, 그것도 <c>IsServer</c> 검사 뒤에 있다.
+        /// <b>클라이언트에서 부르면 언제나 <c>false</c> 다</b> — 컴파일도 되고 예외도 안 난다.
+        /// </para>
+        ///
+        /// <code>
+        /// 찍힘    LoadNetworkScene   게임 씬으로 넘어가기 직전
+        /// 지워짐  ReleaseSpawnState  방이 끝날 때
+        /// </code>
+        ///
+        /// <para>
+        /// <b><c>false</c> 는 세 가지를 뭉뚱그린다.</b> Host 가 아니거나, 아직 게임 씬에
+        /// 안 들어갔거나, 그 사람이 로비 명부에 없거나(중도 참가).
+        ///
+        /// <b>나누지 않는 근거는 소비자 쪽에 있다.</b> Interaction 의 처리 문법이
+        /// "역할 없음 = 요청 무시" 하나뿐이라, 셋을 갈라 받아도 다르게 행동할 방법이 없다
+        /// (2026-09-01 확인). <see cref="FinalRole.Unassigned"/> 까지 네 경우가
+        /// 같은 곳으로 수렴한다. <b>지금 없어서가 아니라 앞으로도 필요 없다.</b>
+        /// 다르게 행동해야 하는 소비자가 생기면 그때 나눈다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>못 찾으면 <paramref name="role"/> 은 <see cref="FinalRole.Unassigned"/> 다.</b>
+        /// 돌려주는 값을 무시하고 <paramref name="role"/> 만 써도 안전하다 —
+        /// 우연이 아니라 보장이다.
+        /// </para>
+        ///
+        /// <para>
+        /// Interaction 담당 요청으로 열었다 (2026-09-01). 그쪽 어댑터가 경계에서
+        /// <see cref="PlayerRef"/> 를 받으므로 이 모양이 맞다.
+        /// <see cref="FusionLobbyBackend.ToPlayerId"/> 가 <c>internal</c> 이라
+        /// 바깥에서는 직접 변환할 수 없다.
+        /// </para>
+        /// </summary>
+        public bool TryResolveRole(PlayerRef player, out FinalRole role)
+            => _roleSnapshot.TryGetValue(FusionLobbyBackend.ToPlayerId(player), out role);
 
-            return _roleSnapshot.TryGetValue(id, out var role) ? role : FinalRole.Unassigned;
-        }
+        /// <summary>
+        /// 스포너에게 넘길 역할. 모르면 <see cref="FinalRole.Unassigned"/>.
+        /// 조회는 <see cref="TryResolveRole"/> 하나만 쓴다 — 두 벌이 되면 갈라진다.
+        /// </summary>
+        private FinalRole ResolveRole(PlayerRef player)
+            => TryResolveRole(player, out var role) ? role : FinalRole.Unassigned;
 
         private void Awake()
         {
