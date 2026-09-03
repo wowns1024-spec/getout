@@ -51,10 +51,10 @@ namespace GetOut.Interaction.Network
         [SerializeField] private int _crowbarMax = 3;
         [SerializeField] private int _meleeMinimum = 1;
         // "설정된 후보 목록" — 보장분을 채우고 남은 지점에 놓을 종류. 락픽·케이블타이 금지.
+        // 마취총·테이저건은 역할별 기본 무기로 경기 시작 시 지급되므로 맵에 또 깔지 않는다(사용자 확정 2026-09-04).
         [SerializeField] private EquipmentKind[] _freeCandidates =
         {
             EquipmentKind.Scissors, EquipmentKind.FryingPan, EquipmentKind.BaseballBat,
-            EquipmentKind.TranquilizerGun, EquipmentKind.TaserGun,
         };
         // "준비 시간에 집주인에게 레고 함정 4개를 지급"
         // 준비 시간 함정 기본 지급 — 등록된 모든 종류에 같은 수량. 새 종류가 TrapKind에 늘어도
