@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 8531031424523072532}
   - component: {fileID: 3207520197537206477}
   - component: {fileID: 1305323515484819376}
+  - component: {fileID: 270428576667466167}
   m_Layer: 0
   m_Name: Sewer
   m_TagString: Untagged
@@ -241,6 +242,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 5774739740269807320}
+  - {fileID: 502076152794345968}
   m_Father: {fileID: 1644958080086289561}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!136 &7925475291878220345
@@ -272,7 +274,7 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 5774739740269807320}
+    m_TransformParent: {fileID: 502076152794345968}
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: ba4dbac803f57724d9e48d3a5af357bb, type: 3}
       propertyPath: m_LocalScale.x
@@ -288,39 +290,39 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ba4dbac803f57724d9e48d3a5af357bb, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0.61800694
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ba4dbac803f57724d9e48d3a5af357bb, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 0.17862198
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ba4dbac803f57724d9e48d3a5af357bb, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 0.050725542
+      value: -0.78
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ba4dbac803f57724d9e48d3a5af357bb, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 0.086174645
+      value: 0.5
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ba4dbac803f57724d9e48d3a5af357bb, type: 3}
       propertyPath: m_LocalRotation.x
-      value: -0.15906443
+      value: -0.5
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ba4dbac803f57724d9e48d3a5af357bb, type: 3}
       propertyPath: m_LocalRotation.y
-      value: -0.70183617
+      value: -0.5
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ba4dbac803f57724d9e48d3a5af357bb, type: 3}
       propertyPath: m_LocalRotation.z
-      value: -0.6889837
+      value: -0.5
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ba4dbac803f57724d9e48d3a5af357bb, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
+      value: 270
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ba4dbac803f57724d9e48d3a5af357bb, type: 3}
       propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
+      value: 270
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: ba4dbac803f57724d9e48d3a5af357bb, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
@@ -498,9 +500,6 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1906815109763200706, guid: 98559e3e2771dd8419fd080f06117048, type: 3}
       insertIndex: -1
       addedObject: {fileID: 6649613158048366240}
-    - targetCorrespondingSourceObject: {fileID: 1906815109763200706, guid: 98559e3e2771dd8419fd080f06117048, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1180402272796753135}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 98559e3e2771dd8419fd080f06117048, type: 3}
 --- !u!4 &5774739740269807320 stripped
@@ -508,3 +507,51 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1906815109763200706, guid: 98559e3e2771dd8419fd080f06117048, type: 3}
   m_PrefabInstance: {fileID: 5356364421865500698}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &519148776308987359
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 502076152794345968}
+  m_Layer: 0
+  m_Name: LidPivot
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &502076152794345968
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 519148776308987359}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.13, z: 0.78}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1180402272796753135}
+  m_Father: {fileID: 8839193058195105313}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &270428576667466167
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1350721206669793760}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9ed826379ab84c9199ba1a1af953f887, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.SewerLidView
+  _lidPivot: {fileID: 502076152794345968}
+  _openAngleDegrees: 100
+  _closeSeconds: 0.8
+  _stayOpenAfterUseSeconds: 1.5
