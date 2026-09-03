@@ -40,12 +40,19 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _bananaDetectionRadius = 0.5f;
         [SerializeField] private float _bananaArmingSeconds = 1f;
         [SerializeField] private float _bananaKnockbackMeters = 3f;
+        // 거리(m) → Player 넉백 세기(초기 속도 m/s) 변환 계수. Player 넉백은 초기 속도를 1초 잔존율
+        // 0.001로 감쇠시키므로 이동 거리 ≈ 초기 속도 ÷ ln(1000) ≈ 속도 ÷ 6.9 — 그 역수가 이 값이다.
+        // Player 감쇠 설정의 사본이라 그쪽이 감쇠를 바꾸면 여기도 바꾼다(설정 자산을 직접 읽으려면
+        // Player 어셈블리 참조가 생겨 두지 않는다). 실제 몇 m 밀리는지는 플레이테스트에서 맞춘다.
+        [SerializeField] private float _knockbackSpeedPerMeter = 6.91f;
         [SerializeField] private float _slimeDetectionRadius = 0.5f;
         [SerializeField] private float _slimeArmingSeconds = 1f;
         [SerializeField] private float _slimeMoveSpeedMultiplier = 0.5f;
         // 체류형이라 짧다 — 겹쳐 있는 동안 매 틱 갱신되고, 벗어나면 이 시간 뒤 풀린다.
         // 길게 잡으면 "위에 있는 동안"이 아니라 "밟으면 오래 느려짐"이 된다.
         [SerializeField] private float _slimeEffectSeconds = 1.5f;
+
+        public float KnockbackSpeedPerMeter => _knockbackSpeedPerMeter;
 
         public RestraintLedger Restraints { get; private set; }
         public CarSeats CarSeats { get; private set; }

@@ -144,12 +144,13 @@ namespace GetOut.Interaction.Network
                 damageable.ApplyIncapacitation(effect.IncapacitationOnTrigger, effect.EffectSeconds, DamageSourceKind.Trap);
             }
             // 피해·넉백 축. 둘 다 0이면 요청을 보내지 않는다 — 체력이 0인 대상에게 0 피해를 보내면
-            // Player 계산기가 기절을 새로 걸어 타이머가 되돌아간다. 넉백은 거리(m)를 세기 칸에
-            // 그대로 싣는다 — 실제 밀어내기는 Player 넉백 작업이 오면 그쪽이 단위를 해석한다.
+            // Player 계산기가 기절을 새로 걸어 타이머가 되돌아간다. 넉백 세기는 Player가 초기 속도로
+            // 읽으므로 정의의 거리(m)를 여기서 속도로 바꿔 보낸다(계수는 컨텍스트, 감쇠 설정의 사본).
             if (effect.Damage > 0f || effect.KnockbackDistanceMeters > 0f)
             {
+                float knockbackPower = effect.KnockbackDistanceMeters * Context.KnockbackSpeedPerMeter;
                 damageable.ApplyDamage(new DamageRequest(
-                    effect.Damage, transform.position, DamageSourceKind.Trap, effect.KnockbackDistanceMeters));
+                    effect.Damage, transform.position, DamageSourceKind.Trap, knockbackPower));
             }
         }
 
