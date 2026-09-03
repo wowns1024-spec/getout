@@ -2,9 +2,9 @@
 
 | 항목 | 내용 |
 | --- | --- |
-| 문서 상태 | Design Handoff v1 |
-| 검토일 | 2026-08-24 |
-| 관련 Jira | Story `S15P21E101-32`, Task `S15P21E101-44` |
+| 문서 상태 | Design Handoff v2.5 |
+| 검토일 | 2026-09-03 |
+| 관련 Jira | Story `S15P21E101-32`, Task `S15P21E101-44`, Task `S15P21E101-193` |
 | Figma | [GetOut UI/UX](https://www.figma.com/design/wVisIs5Xb5BGX0bP80dK7Z) |
 | 기준 화면 | 1920×1080 |
 | 지원 언어 | 한국어, 영어 |
@@ -140,6 +140,10 @@ Task 33~37의 Figma 산출물과 이 문서가 `UX/UI/main`에 통합되고 최�
 - 중앙: 조준점, 필요한 순간의 상호작용 안내와 진행도
 - 가장자리: 피해 등 짧은 즉시 피드백
 - 시스템 공지: 단계 전환과 종료 임박을 색·숫자·짧은 움직임으로 함께 전달
+- 6분 본게임의 탈출 단계 전환은 경기 시작 5분 후, 남은 시간 `01:00`에 표시한다.
+- `탈출 경로 활성화` Banner는 확정된 국면 전환 이벤트당 한 번만 표시하고, 퇴장 뒤에는 같은 Snapshot의 역할별 목표를 Objective HUD가 이어받는다.
+- 경찰 도착, 두 탈출 경로 소진 또는 남은 도둑 전원 속박으로 종료가 확정되면 남은 시간과 관계없이 Gameplay HUD를 종료한다.
+- 구현 시 `GetOut_CommonHUD_EscapePhase_StyleFrame_v2.png`와 동봉 명세를 탈출 단계 시각 기준으로 사용한다.
 
 게임 플레이 시야를 비우기 위해 중앙에는 조준점, 짧은 문맥 상호작용, 긴급 공지만 둔다.
 
@@ -152,8 +156,11 @@ Task 33~37의 Figma 산출물과 이 문서가 `UX/UI/main`에 통합되고 최�
 - 설치 취소와 진행도 초기화
 - 설치 완료와 수량 반영
 - 긴 영어 문구
+- 탈출 단계 Banner 종료 후 Objective `돈보따리 반출을 막으세요`
 
 함정 미리보기와 실제 감지 범위는 집주인 개인 화면에서만 보여주며 발동 위치를 전역 HUD에 표시하지 않는다.
+
+탈출 단계 지속 상태는 `GetOut_HomeownerHUD_EscapePhasePersistent_StyleFrame_v1.png`를 기준으로 한다. 시안의 `00:58`은 예시 Snapshot이며 Runtime에서는 Network/Game State가 제공한 남은 시간을 표시한다.
 
 ### 6.3 도둑 HUD
 
@@ -164,8 +171,17 @@ Task 33~37의 Figma 산출물과 이 문서가 `UX/UI/main`에 통합되고 최�
 - 동료 탈출·체포·이탈
 - 돈보따리 떨어뜨림 원인
 - 긴 영어 문구
+- 탈출 단계 Banner 종료 후 돈보따리 미보유 Objective `돈보따리를 확보하고 탈출하세요`
+- 탈출 단계 Banner 종료 후 돈보따리 운반 Objective `돈보따리를 들고 탈출 지점으로 이동하세요`
+- 탈출 단계 Money Bag Drop Notice 종료 후 재확보 Objective `돈보따리를 다시 확보하고 탈출하세요`
 
 돈보따리는 일반 장비와 구분된 목표물 슬롯에 표시한다.
+
+돈보따리 미보유 탈출 단계는 `GetOut_ThiefHUD_EscapePhaseNoBag_StyleFrame_v1.png`를 기준으로 한다. 다른 플레이어가 보유한 돈보따리와 탈출 경로의 위치·방향·거리는 추가하지 않는다.
+
+돈보따리 운반 탈출 단계는 `GetOut_ThiefHUD_EscapePhaseCarrying_StyleFrame_v1.png`를 기준으로 한다. Filled Money Bag Slot과 `-10%`, `공격·장비 불가`를 지속 표시하고 Taser·일반 장비를 Disabled 처리한다. 획득 순간의 Transient Notice는 제거하며 탈출 경로의 위치·방향·거리는 추가하지 않는다.
+
+돈보따리 Drop 이후 탈출 단계는 `GetOut_ThiefHUD_EscapePhaseDropped_StyleFrame_v1.png`를 기준으로 한다. 사건 Notice가 끝나면 빈 Money Bag Slot과 재확보 Objective를 지속 표시하고 운반 제약을 제거하며 Taser·일반 장비를 공급된 정상 상태로 복구한다. 화면에 실제 World Object가 보여도 UI Marker·방향·거리·Outline을 추가하지 않는다.
 
 ### 6.4 상호작용 안내
 
@@ -283,4 +299,10 @@ Story 32는 위 대기 항목이 끝나기 전까지 `진행 중`을 유지한�
 
 | 날짜 | 버전 | 내용 |
 | --- | --- | --- |
+| 2026-09-03 | v2.5 | 탈출 단계 승인 시안 5종의 상단 단계명 `분게임` 잔존 오타를 `본게임`으로 교정하고 1920×1080 규격 재검증 |
+| 2026-09-03 | v2.4 | Money Bag Drop 이후 도둑 탈출 단계 지속 HUD와 장비 복구 분기 추가 |
+| 2026-09-03 | v2.3 | 돈보따리 운반 도둑 탈출 단계 지속 HUD와 운반 제약 분기 추가 |
+| 2026-09-03 | v2.2 | 돈보따리 미보유 도둑 탈출 단계 지속 HUD와 Objective 분기 추가 |
+| 2026-09-03 | v2.1 | 집주인 탈출 단계 지속 HUD와 `돈보따리 반출을 막으세요` Objective 규칙 추가 |
+| 2026-09-03 | v2 | Common HUD 탈출 단계 `본게임 / 01:00` 승인 시안과 국면·타이머·조기 종료 표시 규칙 추가 |
 | 2026-08-24 | v1 | 2주 차 HUD 산출물 인덱스, 구현 의미 요구사항, Figma QA, Story 종료 기준 작성 |
