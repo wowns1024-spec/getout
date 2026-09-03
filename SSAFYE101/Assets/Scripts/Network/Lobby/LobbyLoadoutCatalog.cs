@@ -60,16 +60,21 @@ namespace GetOut.Network
         private const int ProvisionalAmmo = 6;
 
         /// <summary>
-        /// <b>⚠️ 확인이 필요한 값이다.</b> Interaction 의 <c>InteractionLedgerContext</c>
-        /// 에 <c>TrapMaxCarried = 2</c> 가 있어 그것을 따랐다.
+        /// 준비 시간에 <b>종류마다</b> 지급되는 함정 개수다.
         ///
         /// <para>
-        /// 다만 그 값은 <b>동시에 들 수 있는 한도</b>이지 "지급 수량"이라고 적혀 있지는
-        /// 않다. 둘이 다르면 여기를 고친다. 참조로 읽어올 수는 없다 —
-        /// Network 는 Interaction 을 참조하지 않는다.
+        /// <b>처음에 잘못된 곳을 봤다.</b> Interaction 의 <c>TrapMaxCarried</c> 를 보고
+        /// 2 를 적었는데, 그 값은 <b>종류를 합산한 소지 한도</b>이지 지급 수량이 아니다.
+        /// 지급 수량은 GAME_RULES 259 행("준비 시간에 집주인에게 레고 함정 4개를 지급")
+        /// 과 <c>NetworkMatchSpawner</c> 의 초기 지급값이 둘 다 <b>4</b> 다.
+        /// </para>
+        ///
+        /// <para>
+        /// 슬롯 하나가 종류 하나를 나타내므로 여기 들어갈 값은 종류별 수량이다.
+        /// <b>합산 한도는 이 계약에 자리가 없다.</b> 한도가 바뀌어도 여기는 안 바뀐다.
         /// </para>
         /// </summary>
-        private const int ProvisionalTrapCount = 2;
+        private const int TrapCountPerKind = 4;
 
         // 배열이 아니라 읽기 전용 뷰로 들고 있는다.
         //
@@ -145,8 +150,8 @@ namespace GetOut.Network
                 slots[i] = new TrapSlotState(
                     slotIndex: i,
                     trapId: TrapIds[i],
-                    remainingCount: ProvisionalTrapCount,
-                    maxCount: ProvisionalTrapCount,
+                    remainingCount: TrapCountPerKind,
+                    maxCount: TrapCountPerKind,
                     canPlace: false);
             }
 
