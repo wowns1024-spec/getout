@@ -974,6 +974,87 @@ namespace GetOut.Network
         public bool IsMatchPhaseReady => _matchBackend != null && _matchBackend.IsReady;
 
         /// <summary>
+        /// 국면 · 시계 유무 · 남은 시간을 <b>한 번에</b> 읽는다. UI 가 HUD 에 쓰는 값이다.
+        ///
+        /// <para>
+        /// <b>따로 읽지 말라는 뜻이다.</b> <see cref="CurrentMatchPhase"/> ·
+        /// <see cref="IsMatchPhaseReady"/> · <see cref="TryGetMatchElapsedSeconds"/> 를
+        /// 차례로 부르면 그 사이에 값이 바뀌어 「국면은 침입인데 시계는 아직 없음」 같은
+        /// <b>찢어진 조합</b>이 나온다. 화면에 그리면 사용자가 모순된 HUD 를 본다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>기존 조회는 그대로 둔다.</b> Interaction 어댑터가
+        /// <see cref="TryGetMatchElapsedSeconds"/> 로 본게임 경과를 받아
+        /// <c>EscapeTimeWindow.JudgeAt</c> 에 넘기는데, 그 쪽이 필요한 것은 남은 시간이
+        /// 아니라 경과다. 화면용 값과 판정용 값을 한 표면으로 합치면 둘 중 하나가
+        /// 상대에게 맞지 않는 모양이 된다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>타이머는 이 값을 주기적으로 다시 읽어 그린다.</b> 카운트다운은 초마다
+        /// 바뀌는 값이라 이벤트로 밀 수 없다 — 계약 v1 불변조건 6(폴링 금지)의
+        /// 예외이고, 그 근거는 계약 근거 문서에 적었다. 국면 전환처럼
+        /// <b>순간</b>이 필요한 것은 <see cref="MatchPhaseChanged"/> 를 쓴다.
+        /// </para>
+        ///
+        /// <para>백엔드가 아직 없으면 준비 · 시계 없음 · 0 이다.</para>
+        /// </summary>
+        public MatchPhaseSnapshot CurrentMatchSnapshot
+            => _matchBackend == null
+                ? new MatchPhaseSnapshot(MatchPhase.Preparation, hasClock: false, remainingSeconds: 0f)
+                : _matchBackend.Snapshot;
+
+        /// <summary>
+        /// 국면이 바뀐 순간. <b>새 국면</b>을 넘긴다. <b>Host·Client 양쪽에서 발생한다.</b>
+        ///
+        /// <para>
+        /// <c>UI_UX</c> 8.5 가 「단계 전환 시 짧은 공지」와 「본게임 5분에 자동차·하수구
+        /// 활성화 자막」을 요구한다. <b>공지는 「바뀐 순간」이 있어야 띄운다.</b>
+        /// 조회만 있으면 UI 가 직전 값을 들고 매 프레임 비교해야 하는데, 그게 폴링이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>구독을 유지해도 된다.</b> 경기 백엔드는 판마다 교체되지만 이 이벤트는
+        /// 이 클래스의 것이고, 이 클래스는 <c>DontDestroyOnLoad</c> 로 세션을 넘어 산다.
+        /// 붙고 놓는 것은 안에서 한다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>늦게 들어온 피어는 못 받는다.</b> 이미 지나간 전이는 그 피어에게 일어난
+        /// 적이 없다. 현재 값은 <see cref="CurrentMatchSnapshot"/> 으로 얻는다 —
+        /// <see cref="NetworkSceneLoaded"/> 와 조회 표면이 같이 있는 것과 같은 구조다.
+        /// </para>
+        /// </summary>
+        public event Action<MatchPhase> MatchPhaseChanged;
+
+        /// <summary>
+        /// 백엔드의 전이를 받아 밖으로 넘긴다.
+        ///
+        /// <para>
+        /// 구독자에서 난 예외를 여기서 막는다. 여기를 지나면 백엔드의
+        /// <c>Render</c> 로 올라가 그 프레임의 다른 렌더가 끊긴다 —
+        /// <see cref="NetworkSceneLoaded"/> · <see cref="PlayerLeftSession"/> 과 같은 이유다.
+        /// </para>
+        /// </summary>
+        private void HandleMatchPhaseChanged(MatchPhase phase)
+        {
+            try
+            {
+                MatchPhaseChanged?.Invoke(phase);
+            }
+            catch (System.Exception exception)
+            {
+                // 무엇이 안 됐는지 적는다. 예외만 찍으면 읽는 사람이 화면 문제인지
+                // 모른다 — 이 구독자는 전환 공지·자막을 띄우는 쪽이다.
+                Debug.LogError(
+                    $"국면 변경 구독자가 던졌습니다. phase={phase} — 전환 공지나 자막이 "
+                    + "안 떴을 수 있습니다. 아래 예외를 보세요.", this);
+                Debug.LogException(exception, this);
+            }
+        }
+
+        /// <summary>
         /// 경기 시작이 막힌 사유. 막히지 않았으면 빈 문자열이다.
         ///
         /// <para>
@@ -1179,6 +1260,11 @@ namespace GetOut.Network
                     // 등록이 백엔드보다 먼저 올 수 있다. 들고 있던 검사를 여기서 넘긴다.
                     _matchBackend.SetStartCheck(_matchStartCheck);
 
+                    // 국면 전이를 밖으로 이어 낸다. 백엔드는 경기마다 교체되는
+                    // 오브젝트라 UI 가 직접 구독하면 판마다 다시 붙어야 한다 —
+                    // 여기서 한 번 받아 이 클래스의 이벤트로 넘긴다.
+                    _matchBackend.PhaseChanged += HandleMatchPhaseChanged;
+
                     // 붙은 순간을 남긴다. 이 줄이 없으면 "국면이 안 바뀐다" 는 신고가 들어와도
                     // 백엔드를 못 찾은 것인지 전이가 안 된 것인지 로그로 못 가른다.
                     // 클라이언트에도 찍혀야 한다 — 스폰은 Host 만 하지만 찾기는 전원이 한다.
@@ -1229,6 +1315,12 @@ namespace GetOut.Network
         /// </summary>
         private void ReleaseMatchBackend()
         {
+            // 구독을 먼저 끊는다. 참조를 버린 뒤에는 끊을 대상이 없다.
+            //
+            // 디스폰된 백엔드가 Despawned 에서 자기 이벤트를 비우지만, 그 순서를
+            // 여기서 기대하지 않는다 — 백엔드를 못 찾아 놓는 경로도 있다.
+            if (_matchBackend != null) { _matchBackend.PhaseChanged -= HandleMatchPhaseChanged; }
+
             _matchBackend = null;
 
             // 검사도 같이 놓는다. 등록한 것은 게임 씬의 설치 컴포넌트인데 이 클래스는

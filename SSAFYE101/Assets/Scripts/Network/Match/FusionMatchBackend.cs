@@ -135,6 +135,70 @@ namespace GetOut.Network
         /// </summary>
         public MatchPhase Phase => IsReady ? ReplicatedPhase : MatchPhase.Preparation;
 
+        /// <summary>
+        /// 국면이 바뀐 순간. <b>새 국면</b>을 넘긴다.
+        ///
+        /// <para>
+        /// <c>UI_UX</c> 8.5 가 「단계 전환 시 짧은 공지」와 「본게임 5분에 자동차·하수구
+        /// 활성화 자막」을 요구한다. <b>공지는 「바뀐 순간」이 있어야 띄운다.</b>
+        /// 조회만 있으면 쓰는 쪽이 직전 값을 들고 매 프레임 비교해야 하는데,
+        /// 그게 폴링이고 계약 v1 불변조건 6 이 금지한다.
+        /// </para>
+        ///
+        /// <para>
+        /// 밖으로는 <c>NetworkServices.MatchPhaseChanged</c> 가 이어 낸다.
+        /// UI 는 백엔드를 직접 보지 않는다 — 백엔드는 경기마다 교체되는 오브젝트라
+        /// 구독을 UI 가 관리하면 판마다 다시 붙어야 한다.
+        /// </para>
+        /// </summary>
+        internal event Action<MatchPhase> PhaseChanged;
+
+        /// <summary>
+        /// 마지막으로 알린 국면. <see cref="Render"/> 의 기준선이다.
+        ///
+        /// <para>
+        /// <b>스폰 시점 값으로 잡는다.</b> 그래야 이미 진행 중인 판에 늦게 들어온 피어가
+        /// 「탈출로 전이」를 받지 않는다 — 그 피어에게 전이는 일어난 적이 없다.
+        /// </para>
+        /// </summary>
+        private MatchPhase _lastNotifiedPhase;
+
+        /// <summary>
+        /// 국면·시계·남은 시간을 <b>한 번에</b> 낸 값.
+        ///
+        /// <para>
+        /// 세 값을 따로 읽으면 그 사이에 값이 바뀌어 「국면은 침입인데 시계는 없음」 같은
+        /// 찢어진 조합이 나온다. 여기서 <see cref="SessionElapsedSeconds"/> 를 한 번만
+        /// 읽어 만들면 그 자리가 없다.
+        /// </para>
+        ///
+        /// <para>
+        /// 남은 시간 계산은 <see cref="MatchPhaseRules.RemainingSecondsIn"/> 이 한다 —
+        /// GAME_RULES 지식은 이 클래스가 아니라 규칙 쪽에 둔다.
+        /// </para>
+        /// </summary>
+        internal MatchPhaseSnapshot Snapshot
+        {
+            get
+            {
+                // 스폰 전에는 [Networked] 접근 자체가 터진다. Phase 는 그걸 가려주지만
+                // SessionElapsedSeconds 를 같이 부르므로 여기서 한 번에 막는다.
+                if (IsReady == false)
+                {
+                    return new MatchPhaseSnapshot(MatchPhase.Preparation, hasClock: false, remainingSeconds: 0f);
+                }
+
+                // 한 번만 읽는다. 두 번 읽으면 그 사이에 틱이 넘어가 국면과 시간이 갈린다.
+                var elapsed = SessionElapsedSeconds;
+                var phase = ReplicatedPhase;
+
+                return new MatchPhaseSnapshot(
+                    phase,
+                    hasClock: HasClock,
+                    remainingSeconds: MatchPhaseRules.RemainingSecondsIn(phase, elapsed));
+            }
+        }
+
         public override void Spawned()
         {
             if (HasStateAuthority)
@@ -154,12 +218,23 @@ namespace GetOut.Network
             // 로컬 상태도 같이 되돌린다. 재사용된 인스턴스면 true 로 남아 검사를 건너뛴다.
             _startCheckDone = false;
 
+            // 알림 기준선을 「지금 값」으로 잡는다. Host 는 방금 준비로 되돌렸고,
+            // 클라이언트는 Fusion 이 스폰에 실어 준 현재 국면이 들어 있다.
+            //
+            // 진행 중인 판에 늦게 들어온 피어가 「탈출로 전이」를 받지 않게 하는 자리다.
+            // 여기서 Preparation 으로 고정하면 그 피어에게 없던 전이가 두 번 발생한다.
+            _lastNotifiedPhase = ReplicatedPhase;
+
             IsReady = true;
         }
 
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
             IsReady = false;
+
+            // 구독을 끊는다. Fusion 은 이 오브젝트를 다음 판에 재사용하므로,
+            // 남겨두면 지난 판의 구독자가 새 판의 전이를 받는다.
+            PhaseChanged = null;
         }
 
         /// <summary>
@@ -235,6 +310,62 @@ namespace GetOut.Network
 
             HostRunStartCheckIfDue(elapsed);
             HostAdvanceByTime(elapsed);
+        }
+
+        /// <summary>
+        /// 국면이 바뀌었으면 알린다. <b>Host·Client 양쪽에서 돈다.</b>
+        ///
+        /// <para>
+        /// <b><c>Render</c> 인 이유</b>는 <see cref="FusionLobbyBackend.Render"/> 와 같다 —
+        /// 이 값은 화면에 보이는 상태이고, 복제 스냅샷이 도착하는 시점이 시뮬레이션
+        /// 틱과 맞지 않는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>Host 를 빼지 않는다.</b> 로비 백엔드는 Host 를 일찍 되돌려보내는데,
+        /// 거기서는 복제 배열이 코어 목록의 <b>사본</b>이라 되먹이면 원본이 낡은 값으로
+        /// 덮이기 때문이다. 여기는 되먹일 원본이 없다 — 알림 하나를 낼 뿐이고,
+        /// 「전이 공지」는 Host 화면에도 떠야 한다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b><c>ChangeDetector</c> 를 쓰지 않는다.</b> 직전 값과 비교하는 것이 곧
+        /// 감지라서 둘을 같이 쓰면 판정이 두 곳이 된다. 그리고 <c>copyInitial: false</c>
+        /// 는 첫 검사에서 전 속성을 「바뀜」으로 잡으므로, 스폰 직후 <b>바뀌지도 않은
+        /// 준비 전이</b>가 한 번 발생한다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>늦게 들어온 피어는 이 이벤트를 못 받는다.</b> 기준선을 스폰 시점의 값으로
+        /// 잡기 때문이다 — 그 피어에게는 전이가 일어난 적이 없으므로 공지할 것도 없다.
+        /// 현재 값은 <see cref="Snapshot"/> 으로 얻는다. 조회와 이벤트가 각각 있는
+        /// 이유가 이것이다.
+        /// </para>
+        /// </summary>
+        public override void Render()
+        {
+            if (IsReady == false) { return; }
+
+            var phase = ReplicatedPhase;
+
+            if (phase == _lastNotifiedPhase) { return; }
+
+            // 먼저 옮긴다. 구독자가 던져도 같은 전이를 매 프레임 다시 알리지 않는다.
+            _lastNotifiedPhase = phase;
+
+            // 구독자는 씬 오브젝트라 구독을 안 풀고 사라질 수 있다. 그 예외가
+            // Render 로 올라가면 이 프레임의 다른 렌더가 끊긴다 —
+            // NetworkServices 가 자기 이벤트를 감싸는 것과 같은 이유다.
+            try
+            {
+                PhaseChanged?.Invoke(phase);
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError(
+                    $"국면 변경 구독자가 던졌습니다. phase={phase} — 전환 공지가 안 떴을 수 있습니다.", this);
+                Debug.LogException(exception, this);
+            }
         }
 
         /// <summary>
