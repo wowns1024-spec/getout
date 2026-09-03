@@ -43,7 +43,7 @@ namespace GetOut.Network
         /// <para>
         /// <b>세 종류를 다 적는 근거는 아직 병합 전이다.</b> 준비 시간 지급을 전 종류로
         /// 넓히는 것은 티켓 190 이고 MR 이 리뷰 대기다. 병합된 코드는 아직 레고만
-        /// 지급한다. 190 이 되돌아가면 이 목록도 <c>"Lego"</c> 한 줄로 되돌린다 —
+        /// 지급한다. 190 이 병합되지 않으면 이 목록도 <c>"Lego"</c> 한 줄로 되돌린다 —
         /// v1 은 <c>CanPlace == false</c> 라 되돌려도 깨지는 동작이 없다.
         /// </para>
         /// </summary>
@@ -82,7 +82,7 @@ namespace GetOut.Network
         /// <b>4 의 근거는 레고까지만 병합돼 있다.</b> GAME_RULES 259 행과
         /// <c>NetworkMatchSpawner</c> 는 둘 다 <b>레고</b> 4개를 말한다.
         /// Banana · Slime 도 각 4개라는 것은 <c>TrapIds</c> 와 같은 근거
-        /// (티켓 190, 리뷰 대기)다. 190 이 되돌아가면 목록과 함께 다시 본다.
+        /// (티켓 190, 리뷰 대기)다. 190 이 병합되지 않으면 목록과 함께 다시 본다.
         /// </para>
         /// </summary>
         private const int TrapCountPerKind = 4;
