@@ -5,7 +5,9 @@
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
         "GetOut.Interaction",
-        "GetOut.Core"
+        "GetOut.Core",
+        "GetOut.Network",
+        "GetOut.Interaction.Network"
     ],
     "includePlatforms": [
         "Editor"

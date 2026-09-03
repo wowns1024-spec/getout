@@ -59,8 +59,14 @@ namespace GetOut.Interaction.Network
         // "준비 시간에 집주인에게 레고 함정 4개를 지급"
         // 준비 시간 함정 기본 지급 — 등록된 모든 종류에 같은 수량. 새 종류가 TrapKind에 늘어도
         // 배선 없이 같은 수량을 받는다(사용자 확정 2026-09-03: 전 종류 각 4개, 소지 한도 28).
+        //
+        // 기본값을 상수로 드러내는 이유: 로비 카탈로그(Network)가 같은 숫자를 따로 들고 있어
+        // 정합 테스트가 이 값을 읽는다. 인스펙터로 프리팹 값을 바꾸면 상수와 어긋날 수 있으니
+        // 수량 조정은 이 상수를 고치는 것으로 한다.
+        public const int DefaultInitialTrapCountPerKind = 4;
+
         [UnityEngine.Serialization.FormerlySerializedAs("_initialLegoCount")]
-        [SerializeField] private int _initialTrapCountPerKind = 4;
+        [SerializeField] private int _initialTrapCountPerKind = DefaultInitialTrapCountPerKind;
 
         // [테스트전용] 국면 공급자 미배선이면 자체 시계로 국면을 흉내 낸다 — 세션 없이
         // 씬을 직접 연 단독 검증용. 공급자가 설치되면 무시된다.
