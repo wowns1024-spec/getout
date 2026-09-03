@@ -200,23 +200,26 @@ namespace GetOut.Interaction.Network
         private bool TryProbeGround(out Vector3 point)
         {
             Vector3 forward = transform.position + transform.forward * _forwardDropDistance;
-            if (InteractionLayers.Resolve(_groundLayers).value == 0)
+            // 레이어가 없으면(TagManager 미수신·단독 검증) 전 레이어로 잰다 — 아바타 뿌리는
+            // 캡슐 중심 높이라 그대로 쓰면 실물이 허공에 뜬다(실측 2026-09-02).
+            int mask = InteractionLayers.Resolve(_groundLayers).value;
+            if (mask == 0)
             {
-                point = forward;
+                mask = ~0;
+            }
+            if (TryRaycastDown(forward, mask, out point))
+            {
                 return true;
             }
-            if (TryRaycastDown(forward, out point))
-            {
-                return true;
-            }
-            return TryRaycastDown(transform.position, out point);
+            return TryRaycastDown(transform.position, mask, out point);
         }
 
-        private bool TryRaycastDown(Vector3 from, out Vector3 point)
+        private bool TryRaycastDown(Vector3 from, int mask, out Vector3 point)
         {
             Vector3 origin = from + Vector3.up * _groundProbeHeight;
-            if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, _groundProbeHeight + _groundProbeDepth,
-                    InteractionLayers.Resolve(_groundLayers), QueryTriggerInteraction.Ignore))
+            // 러너의 물리 씬 — 멀티피어 모드에서 전역 Physics는 다른 씬을 본다.
+            if (Runner.GetPhysicsScene().Raycast(origin, Vector3.down, out RaycastHit hit, _groundProbeHeight + _groundProbeDepth,
+                    mask, QueryTriggerInteraction.Ignore))
             {
                 point = hit.point;
                 return true;

@@ -72,6 +72,7 @@ namespace GetOut.Interaction.Network
         [Networked] public NetworkBool EscapeCarSpawned { get; private set; }
 
         private System.Random _rng;
+        private readonly Collider[] _overlapBuffer = new Collider[1];
         private bool _preparationHandled;
         private bool _escapeHandled;
         private bool _timeEndHandled;
@@ -226,7 +227,17 @@ namespace GetOut.Interaction.Network
 
             if (_context.MatchAuthority != null)
             {
-                _context.MatchAuthority.HostInitializeMatch(thieves);
+                try
+                {
+                    _context.MatchAuthority.HostInitializeMatch(thieves);
+                }
+                catch (ArgumentException e)
+                {
+                    // 도둑이 0명인 판(단독 검증·전원 이탈 뒤 시작)은 종료 판정을 세울 수 없다 —
+                    // 코어가 던지는 게 맞지만, 그 예외가 금고·하수구 스폰까지 죽여선 안 된다.
+                    // 판정 없는 판으로 계속 가고(IsMatchReady 거짓 = 어댑터가 기존 동작 유지) 기록만 남긴다.
+                    Debug.LogError($"[NetworkMatchSpawner] 종료 판정 명부를 세우지 못했다(도둑 {thieves.Count}명): {e.Message}", this);
+                }
             }
             else
             {
@@ -342,11 +353,15 @@ namespace GetOut.Interaction.Network
                 return points;
             }
             List<Transform> valid = new List<Transform>(points.Count);
+            // 러너의 물리 씬 — 멀티피어 모드에서 전역 Physics는 다른 씬을 본다. 겹침 유무만
+            // 필요하므로 버퍼 1칸이면 된다.
+            PhysicsScene physics = Runner.GetPhysicsScene();
             for (int i = 0; i < points.Count; i++)
             {
                 // "유효하지 않은 후보에는 생성하지 않는다" — 겹치는 자리는 뺀다.
-                if (!Physics.CheckSphere(points[i].position, _candidateClearRadius,
-                        _candidateBlockingLayers, QueryTriggerInteraction.Ignore))
+                int overlaps = physics.OverlapSphere(points[i].position, _candidateClearRadius, _overlapBuffer,
+                    _candidateBlockingLayers, QueryTriggerInteraction.Ignore);
+                if (overlaps == 0)
                 {
                     valid.Add(points[i]);
                 }
