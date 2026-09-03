@@ -120,6 +120,20 @@ namespace GetOut.Interaction.Network
         // 배율 갱신·중첩 금지·기절 타이머·체력은 전부 Player가 관리하고 우리는 정의값만 준다.
         // 체류형(슬라임)은 겹쳐 있는 동안 매 틱 다시 들어오므로 지속시간 갱신이 여기서 성립한다.
         // 아바타가 없으면(판정과 디스폰 사이) 건너뛴다 — 바깥 사건이 원인이면 건너뛴다.
+        // 피해자의 이동 방향 반대편 1m 지점. 서 있으면 바라보는 방향의 반대편.
+        private static Vector3 KnockbackOrigin(Transform victim)
+        {
+            CharacterController controller = victim.GetComponent<CharacterController>();
+            Vector3 move = controller != null ? controller.velocity : Vector3.zero;
+            move.y = 0f;
+            if (move.sqrMagnitude < 0.01f)
+            {
+                move = victim.forward;
+                move.y = 0f;
+            }
+            return victim.position - move.normalized;
+        }
+
         private void HostApplyEffect(PlayerRef victim, in TrapEffect effect)
         {
             if (!Runner.TryGetPlayerObject(victim, out NetworkObject avatar) || avatar == null)
@@ -149,8 +163,11 @@ namespace GetOut.Interaction.Network
             if (effect.Damage > 0f || effect.KnockbackDistanceMeters > 0f)
             {
                 float knockbackPower = effect.KnockbackDistanceMeters * Context.KnockbackSpeedPerMeter;
+                // 넉백 원점 = 피해자 뒤쪽(진행 방향의 반대). 함정 중심을 원점으로 쓰면 감지 반경
+                // 가장자리에서 발동하는 순간 피해자가 다가온 쪽에 있어 왔던 길로 되밀린다 —
+                // 바나나는 "밟고 앞으로 미끄러진다"가 맞다(사용자 확정 2026-09-04).
                 damageable.ApplyDamage(new DamageRequest(
-                    effect.Damage, transform.position, DamageSourceKind.Trap, knockbackPower));
+                    effect.Damage, KnockbackOrigin(avatar.transform), DamageSourceKind.Trap, knockbackPower));
             }
         }
 
