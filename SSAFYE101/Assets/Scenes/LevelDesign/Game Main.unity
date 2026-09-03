@@ -75198,7 +75198,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   _kind: 4
-  _areaSampleCount: 4
+  _areaSampleCount: 8
 --- !u!4 &3990035125415477623
 Transform:
   m_ObjectHideFlags: 0
