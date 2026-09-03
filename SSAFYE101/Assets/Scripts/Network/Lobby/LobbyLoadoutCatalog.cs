@@ -42,21 +42,30 @@ namespace GetOut.Network
         /// 종류를 로비에 띄우면 그 조항을 여기서 깨는 것이 된다.
         ///
         /// <para>
-        /// <c>TrapKind</c> 에는 티켓 172 로 <c>Banana</c> · <c>Slime</c> 이 들어가 있다.
-        /// <b>다만 그 둘을 지급하는 코드는 아직 병합 전이다</b> —
-        /// <c>Interaction/dev</c> 의 <c>NetworkMatchSpawner</c> 는
-        /// <c>Grant(actorId, TrapKind.Lego, 4)</c> 하나뿐이고, 전 종류 지급은
-        /// 티켓 190(MR 리뷰 대기)에 있다.
+        /// <b>지금은 셋이 맞다.</b> 티켓 190 이 병합돼 <c>Interaction/dev</c> 의
+        /// <c>NetworkMatchSpawner</c> 가 <c>foreach (TrapKind)</c> 로 <b>전 종류를
+        /// 각 4개씩</b> 지급한다. 종류는 티켓 172 로 <c>TrapKind</c> 에 들어간 셋이다.
         /// </para>
         ///
         /// <para>
-        /// <b>190 이 병합되면 이 배열에 두 줄을 더한다.</b> 그때가 두 값이 같아지는
-        /// 시점이다. 미리 늘려두면 그 사이 동안 로비가 없는 장비를 보여준다.
+        /// <b><c>TrapKind</c> 가 늘면 여기도 늘려야 한다.</b> 저쪽은 <c>foreach</c> 라
+        /// 배선 없이 따라가는데 이 목록은 손으로 적은 사본이다. 어셈블리 방향이
+        /// Interaction → Network 라 enum 을 볼 수 없어서 그렇다.
+        /// </para>
+        ///
+        /// <para>
+        /// 그 사각지대는 <b>Interaction 쪽 테스트가 잡는다</b> —
+        /// <c>GetOut.Interaction.Tests</c> 가 <c>GetOut.Network</c> 를 참조해
+        /// 「카탈로그 함정 식별자 = <c>TrapKind</c> 전부」를 고정한다 (J3 합의 2026-09-03).
+        /// <b>대조를 베끼는 쪽이 아니라 바꾸는 쪽에 두는 것이다</b> — enum 을 고치는
+        /// 사람의 테스트가 깨져야 그 사람이 안다. 반대로 두면 정작 알아야 할 쪽이 조용하다.
         /// </para>
         /// </summary>
         private static readonly string[] TrapIds =
         {
-            "Lego", // MVP 기본 함정 — 밟는 순간 발동하고 소모된다
+            "Lego",   // 밟는 순간 발동하고 소모된다
+            "Banana", // 넉백 — 밟는 순간 발동하고 소모된다
+            "Slime",  // 체류형 둔화 — 소모되지 않고 겹쳐 있는 동안 갱신된다
         };
 
         /// <summary>
@@ -84,10 +93,10 @@ namespace GetOut.Network
         /// </para>
         ///
         /// <para>
-        /// <b>근거는 둘 다 레고에 대한 것이다.</b> GAME_RULES 259 행("집주인에게
-        /// 레고 함정 4개를 지급")과 <c>NetworkMatchSpawner</c> 의
-        /// <c>Grant(actorId, TrapKind.Lego, 4)</c> 다. 목록도 레고 하나라
-        /// (<c>TrapIds</c> 참고) 지금은 근거와 목록의 범위가 맞다.
+        /// <b>4 는 종류마다 4 다.</b> 티켓 190 이 준비 시간 지급을 전 종류 각 4개로
+        /// 넓혀 병합됐다 — <c>NetworkMatchSpawner._initialTrapCountPerKind = 4</c>.
+        /// GAME_RULES 259 행은 아직 레고 4개로 적혀 있고, 그 개정은 팀 확인 안건이다.
+        /// 어느 쪽이든 <b>종류별</b> 4 이므로 이 값은 안 바뀐다.
         /// </para>
         /// </summary>
         private const int TrapCountPerKind = 4;

@@ -129,18 +129,21 @@ namespace GetOut.Network.Tests
         // 이 목록은 Interaction 의 EquipmentKind · TrapKind 이름을 옮겨 적은 것이다.
         //
         // ★ 이 테스트는 저쪽과 대조하지 않는다. GetOut.Network.Tests 는 GetOut.Network
-        //   만 참조하므로 enum 을 볼 수 없다. 참조를 넣으면 J3 모듈이 깨질 때 내 브랜치의
-        //   테스트가 함께 멈춘다 — 그 결합을 만들지 않는다.
+        //   만 참조하므로 enum 을 볼 수 없다. 참조를 넣으면 Interaction 이 깨질 때 내
+        //   브랜치의 테스트가 함께 멈춘다 — 그 결합을 만들지 않는다.
         //
         //   그래서 이것이 잡는 것은 "내가 이 목록을 말없이 바꿨는가" 뿐이다.
-        //   저쪽이 이름을 바꾸면 여기서는 못 잡는다. 어휘 정합은 사람이 확인해야 한다.
         //
-        // ⚠️ 그 사각지대가 실제로 드러났다 (2026-09-03).
-        //    티켓 172 로 TrapKind 에 Banana · Slime 이 늘어난 것을 이 테스트는 못 봤고
-        //    11개가 전부 통과했다. 알려준 것은 MR !130 리뷰였다. 사람 확인은
-        //    "가끔 놓친다" 가 아니라 "리뷰가 없으면 못 잡는다" 다.
-        //    TrapKind · EquipmentKind 가 바뀔 때 알려달라고 Interaction 쪽에
-        //    부탁해 두는 것이 이 테스트보다 앞에 있다.
+        // ⚠️ 저쪽이 이름을 바꾸는 경우는 여기서 못 잡는다. 그 사각지대가 실제로
+        //    드러났다 (2026-09-03) — 티켓 172 로 TrapKind 에 Banana · Slime 이 늘어난 것을
+        //    이 테스트는 못 봤고 11개가 전부 통과했다. 알려준 것은 MR !130 리뷰였다.
+        //    사람 확인은 "가끔 놓친다" 가 아니라 "리뷰가 없으면 못 잡는다" 다.
+        //
+        // ★ 그 대조는 Interaction 쪽 테스트가 맡는다 (J3 합의 2026-09-03).
+        //   GetOut.Interaction.Tests 가 GetOut.Network 를 참조해 "카탈로그 함정 식별자 =
+        //   TrapKind 전부" 를 고정한다. 방향이 반대인 것이 요점이다 — enum 을 고치는
+        //   사람의 테스트가 깨져야 그 사람이 안다. 베끼는 쪽에 두면 원본을 바꾼 사람은
+        //   아무 신호도 못 받고, 정작 사본 쪽 브랜치만 멈춘다.
         [Test]
         public void 식별자가_약속한_문자열에서_바뀌지_않았다()
         {
@@ -148,7 +151,7 @@ namespace GetOut.Network.Tests
                 Is.EquivalentTo(new[] { "TranquilizerGun", "TaserGun" }));
 
             Assert.That(_catalog.Traps.Select(t => t.TrapId),
-                Is.EquivalentTo(new[] { "Lego" }));
+                Is.EquivalentTo(new[] { "Lego", "Banana", "Slime" }));
         }
 
         private static void AssertSlotIndexRules(IReadOnlyList<int> indices, string 이름)
