@@ -152,5 +152,25 @@ namespace GetOut.Network.Tests
 
             Assert.That(result as MatchParticipant[], Is.Null, "배열로 캐스트되면 원소를 갈아끼울 수 있다");
         }
+
+        /// <summary>
+        /// <b><c>DisplayName</c> 은 null 이 아니다.</b> 생성자가 눌러 준다.
+        ///
+        /// <para>
+        /// UI 가 이 값으로 현지화·표시를 하는데 null 이면 그 자리에서 터진다.
+        /// 빈칸은 보기 사나워도 화면을 죽이지 않는다. 「UI 가 null 검사를 하지 않아도
+        /// 된다」가 이 표면의 약속이라 그것을 여기서 고정한다.
+        /// </para>
+        /// </summary>
+        [Test]
+        public void 이름이_null_이면_빈_문자열이_된다()
+        {
+            var input = new[] { Player(1, null, FinalRole.Thief, stableOrder: 0) };
+
+            var result = MatchRosterRules.Build(input);
+
+            Assert.That(result[0].DisplayName, Is.Not.Null);
+            Assert.That(result[0].DisplayName, Is.Empty);
+        }
     }
 }

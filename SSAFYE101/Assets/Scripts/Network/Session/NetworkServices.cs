@@ -1062,6 +1062,19 @@ namespace GetOut.Network
         /// </para>
         ///
         /// <para>비어 있으면 아직 본게임 씬을 안 읽었거나 로비를 안 지난 판이다.</para>
+        ///
+        /// <para>
+        /// <b>⚠️ 역할로 거를 때 <c>Unassigned</c> 를 같이 버리지 않는다.</b>
+        /// 도둑팀 HUD 를 그리려고 <c>Role == Thief</c> 로 필터하면, 어떤 이유로 역할이
+        /// <c>Unassigned</c> 로 남은 사람이 <b>화면에서 사라진다</b> — 이 목록이 그를
+        /// 일부러 담고 있는 이유가 바로 그걸 막으려는 것인데, 거르는 쪽에서 되살아난다.
+        /// </para>
+        ///
+        /// <para>
+        /// <c>Unassigned</c> 는 <b>「도둑이 아니다」가 아니라 「모른다」</b>다.
+        /// 카운트다운이 끝나면 전원 확정되므로 정상 흐름에는 없지만, 나왔을 때
+        /// <b>역할 없이 보이는 편이 사라지는 것보다 낫다.</b>
+        /// </para>
         /// </summary>
         public IReadOnlyList<MatchParticipant> MatchParticipants => _participants;
 
