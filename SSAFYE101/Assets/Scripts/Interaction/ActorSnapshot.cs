@@ -1,3 +1,5 @@
+using GetOut.Core;
+
 namespace GetOut.Interaction
 {
     // 판정 시점에 필요한 "요청자의 사실" 묶음.

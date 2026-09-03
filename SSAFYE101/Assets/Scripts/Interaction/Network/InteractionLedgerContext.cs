@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Fusion;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using GetOut.Core;
 
 namespace GetOut.Interaction.Network
 {
@@ -172,8 +173,9 @@ namespace GetOut.Interaction.Network
         // 씬과 함께 사라지므로 게임 씬의 역할 소스는 NetworkServices의 역할 스냅샷이다.
         public IActorRoleSource RoleSource { get; set; }
 
-        // 기절 공급자 — 실측은 Player 파트(상태이상) 착륙 시 교체. [테스트전용] 스텁은
-        // "기절자 없음" — 케이블타이 시작이 전부 거부되는 것이 미배선의 정직한 기본값이다
+        // 기절 공급자 — RoleSourceInstaller가 IncapacitationQuerySource(Player의
+        // IIncapacitationQuery 브리지)로 채운다. [테스트전용] 스텁은 "기절자 없음" —
+        // 케이블타이 시작이 전부 거부되는 것이 미배선의 정직한 기본값이다
         // (아무나 묶이는 통과값보다 안전).
         private sealed class NoKnockouts : IKnockoutSource
         {
@@ -191,6 +193,28 @@ namespace GetOut.Interaction.Network
         {
             get => _knockoutSource ?? _noKnockouts;
             set => _knockoutSource = value;
+        }
+
+        // 상태이상 공급자 — 스냅샷의 상태이상 칸(종류 구분)을 채운다. 기절 공급자와 같은
+        // 브리지 실물이 둘 다 구현한다. [테스트전용] 스텁은 "상태 없음" — 홀드가 상태이상으로
+        // 취소되지 않고 좌석 승계가 일어나지 않는 것이 미배선의 기본값이다(실물이 없으면
+        // 상태이상을 걸 주체도 없다).
+        private sealed class NoIncapacitation : IIncapacitationSource
+        {
+            public bool TryGetIncapacitation(int actorId, out IncapacitationKind kind)
+            {
+                kind = IncapacitationKind.None;
+                return false;
+            }
+        }
+
+        private static readonly IIncapacitationSource _noIncapacitation = new NoIncapacitation();
+        private IIncapacitationSource _incapacitationSource;
+
+        public IIncapacitationSource IncapacitationSource
+        {
+            get => _incapacitationSource ?? _noIncapacitation;
+            set => _incapacitationSource = value;
         }
 
         // 설치 지점 공급자 — 실측(조준 레이캐스트·표면 분류·좌표 잠금)은 배치 입력 해석이

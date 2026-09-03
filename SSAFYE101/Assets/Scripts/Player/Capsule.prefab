@@ -18,6 +18,7 @@ GameObject:
   - component: {fileID: 4433578025599098476}
   - component: {fileID: 526941750774876052}
   - component: {fileID: -970546212984388829}
+  - component: {fileID: -2077922930802831361}
   m_Layer: 0
   m_Name: Capsule
   m_TagString: Untagged
@@ -216,6 +217,7 @@ MonoBehaviour:
   - {fileID: -970546212984388829}
   - {fileID: 9000578250202027770}
   - {fileID: 4433578025599098476}
+  - {fileID: -2077922930802831361}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &-970546212984388829
 MonoBehaviour:
@@ -257,6 +259,19 @@ MonoBehaviour:
     MinImpactfulCollisionAlignment: 0.3
     ImpactStartCorrectionTime: 0.1
     ImpactCorrectionTimeComplete: 0.3
+--- !u!114 &-2077922930802831361
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2777249658496398403}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 82c3498c26b87ec49b1266ca8161b484, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Player::GetOut.Player.PlayerHealthController
+  settings: {fileID: 11400000, guid: 4d0f373ca86a7964ea5c7381c666ffbe, type: 2}
 --- !u!1 &6649927193334400313
 GameObject:
   m_ObjectHideFlags: 0

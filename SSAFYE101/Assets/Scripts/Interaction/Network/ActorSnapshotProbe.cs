@@ -1,5 +1,6 @@
 using Fusion;
 using UnityEngine;
+using GetOut.Core;
 
 namespace GetOut.Interaction.Network
 {
@@ -42,6 +43,7 @@ namespace GetOut.Interaction.Network
             // 씬 보존. None은 장비 조건 기믹에선 전부-거부값).
             PlayerRole role = PlayerRole.Thief;
             EquipmentFlags equipment = EquipmentFlags.None;
+            IncapacitationKind incapacitation = IncapacitationKind.None;
             if (context != null)
             {
                 if (!context.TryGetRole(actorId, out role))
@@ -50,15 +52,17 @@ namespace GetOut.Interaction.Network
                     return false;
                 }
                 equipment = context.Equipment.GetEquipmentFlags(actorId);
+                // 상태이상은 종류까지 컨텍스트 공급자(Player 조회 계약 브리지)가 답한다.
+                // 거짓이면 None — 상태 없음과 아바타 부재를 같은 값으로 받는다.
+                context.IncapacitationSource.TryGetIncapacitation(actorId, out incapacitation);
             }
 
-            // [테스트전용] 상태이상은 Player 파트 공급(IncapacitationKind 종류 구분) 대기 — 통과값.
             snapshot = new ActorSnapshot(
                 actorId,
                 role,
                 distance,
                 hasLineOfSight,
-                IncapacitationKind.None,
+                incapacitation,
                 matchElapsedSeconds,
                 equipment);
             return true;

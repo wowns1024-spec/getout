@@ -22,6 +22,10 @@ namespace GetOut.Interaction.Network
         // 복제 상태 — 클라이언트 표시용. 확정은 Host의 장부가 한다.
         [Networked] public byte LocationState { get; private set; }   // MoneyBagLocation
         [Networked] public int CarrierActorId { get; private set; }   // 0 = 운반자 없음
+        // 한 번이라도 운반된 적이 있는가 — 표시 전용. 금고에서 갓 해방된 돈은 "금고 안의 돈"
+        // 형태로, 누군가 들었다 놓은 뒤부터는 보따리 형태로 보인다. 장부에는 이 구분이 없다
+        // (판정은 위치만 본다)라 어댑터가 복제 상태로 든다. 한 방향 래치 — 되돌리지 않는다.
+        [Networked] public NetworkBool HasBeenCarried { get; private set; }
 
         public MoneyBagLocation Location => (MoneyBagLocation)LocationState;
 
@@ -155,6 +159,10 @@ namespace GetOut.Interaction.Network
         {
             LocationState = (byte)_context.MoneyBag.Location;
             CarrierActorId = _context.MoneyBag.CarrierId;
+            if (_context.MoneyBag.Location == MoneyBagLocation.Carried)
+            {
+                HasBeenCarried = true;
+            }
         }
     }
 }
