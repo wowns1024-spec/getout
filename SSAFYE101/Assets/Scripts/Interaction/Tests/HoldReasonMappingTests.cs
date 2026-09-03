@@ -110,7 +110,10 @@ namespace GetOut.Interaction.Tests
                 }
                 // 시작 전용 사유 — 취소로 올라오지 않는다. 역할은 홀드 도중 바뀌지 않고,
                 // 시야는 어느 기믹에서도 지속 조건이 아니다(진행 중 취소 사유 목록에 없다).
-                if (reason == HoldDenyReason.WrongRole || reason == HoldDenyReason.NoLineOfSight)
+                // 선점 실패(TargetBusy)도 시작 시점에만 난다 — 잡은 뒤에는 내가 예약자다.
+                if (reason == HoldDenyReason.WrongRole
+                    || reason == HoldDenyReason.NoLineOfSight
+                    || reason == HoldDenyReason.TargetBusy)
                 {
                     continue;
                 }

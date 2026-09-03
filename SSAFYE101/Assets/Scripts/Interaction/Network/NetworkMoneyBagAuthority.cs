@@ -73,8 +73,9 @@ namespace GetOut.Interaction.Network
             if (result.Allowed)
             {
                 SyncReplicatedState();
+                return;
             }
-            // 거부는 무응답 — 사유 통지(UI 문구)는 RPC 수신 가능해진 뒤 후속.
+            _context.NotifyDenied(requester, InteractionDenial.MoneyBagPickup(result.Reason));
         }
 
         public void HostInteractReleased(PlayerRef requester)
@@ -116,8 +117,10 @@ namespace GetOut.Interaction.Network
             {
                 transform.position = dropPosition;
                 SyncReplicatedState();
+                return true;
             }
-            return result.Allowed;
+            _context.NotifyDenied(requester, InteractionDenial.MoneyBagDrop(result.Reason));
+            return false;
         }
 
         // 강제 드롭 — 피격·수면·기절·속박·함정 사건의 어댑터가 부른다. 운반자가 아니면

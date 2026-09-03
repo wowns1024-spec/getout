@@ -147,8 +147,9 @@ namespace GetOut.Interaction.Network
             if (result.Allowed)
             {
                 SyncSeatState();
+                return;
             }
-            // 거부는 무응답 — 사유 통지(UI 문구)는 RPC 수신 가능해진 뒤 후속.
+            Context.NotifyDenied(requester, InteractionDenial.CarBoarding(result.Reason));
         }
 
         // 뗌은 홀드 취소만 의미 있다 — 탑승(즉시형)에는 사건이 아니고, 예약자 아니면 멱등 무시.

@@ -79,8 +79,9 @@ namespace GetOut.Interaction.Network
             if (result.Allowed)
             {
                 IsOpen = result.IsOpenNow;
+                return;
             }
-            // 거부는 무응답 — 사유 통지(UI 문구)는 RPC 수신 가능해진 뒤 후속 티켓.
+            _context.NotifyDenied(requester, InteractionDenial.DoorOperation(result.Reason));
         }
 
         public void HostInteractReleased(PlayerRef requester)

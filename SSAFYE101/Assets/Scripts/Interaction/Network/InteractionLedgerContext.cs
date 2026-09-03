@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Fusion;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -122,6 +123,33 @@ namespace GetOut.Interaction.Network
         public void UnregisterInteractable(IHostInteractable interactable)
         {
             _interactables.Remove(interactable);
+        }
+
+        // 거부·취소 통지의 통로 — 어댑터는 요청자(PlayerRef)만 알고, 그 클라이언트로 가는
+        // 길(아바타의 입력 릴레이)은 모른다. 릴레이가 Spawned(Host)에서 자기 입력 권한자로
+        // 등록하고, 어댑터는 여기에 맡긴다. 릴레이가 없으면(아바타 부재·이탈 직후) 조용히
+        // 버린다 — 통지는 표시용이지 판정이 아니다.
+        private readonly Dictionary<PlayerRef, InteractionInputRelay> _relays = new Dictionary<PlayerRef, InteractionInputRelay>();
+
+        public void RegisterRelay(PlayerRef player, InteractionInputRelay relay)
+        {
+            _relays[player] = relay;
+        }
+
+        public void UnregisterRelay(PlayerRef player, InteractionInputRelay relay)
+        {
+            if (_relays.TryGetValue(player, out InteractionInputRelay current) && current == relay)
+            {
+                _relays.Remove(player);
+            }
+        }
+
+        public void NotifyDenied(PlayerRef player, in InteractionDenial denial)
+        {
+            if (_relays.TryGetValue(player, out InteractionInputRelay relay) && relay != null)
+            {
+                relay.HostNotifyDenied(in denial);
+            }
         }
 
         // 멀티 피어 에디터 검증에서는 FindFirstObjectByType이 다른 피어 씬의 컨텍스트를
