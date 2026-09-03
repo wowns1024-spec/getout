@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GetOut.Core;
 
 namespace GetOut.Interaction
 {

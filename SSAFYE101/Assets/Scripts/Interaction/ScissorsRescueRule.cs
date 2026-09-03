@@ -98,7 +98,8 @@ namespace GetOut.Interaction
                 return false;
             }
             // "구조 상호작용을 완료하면 케이블타이가 풀리고 묶였던 도둑이 다시 행동할 수 있다"
-            return _ledger.Release(_targetActorId);
+            // 구조자를 넘겨 구조 성공 횟수가 귀속된다.
+            return _ledger.Release(_targetActorId, actor.ActorId);
         }
     }
 }

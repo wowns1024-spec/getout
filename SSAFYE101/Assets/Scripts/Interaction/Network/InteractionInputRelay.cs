@@ -1,3 +1,4 @@
+using System;
 using Fusion;
 using GetOut.Network;
 using UnityEngine;
@@ -7,24 +8,51 @@ namespace GetOut.Interaction.Network
     // 입력 해석 어댑터 — Fusion 입력(PlayerInputData)의 상호작용 버튼을 심판 호출로 옮긴다.
     // 플레이어 아바타 프리팹에 붙는다(입력 권한 오브젝트가 GetInput의 주소다).
     //
-    // 경계: 입력 수집(E키 → PlayerInputData, 클라이언트)은 Player 담당의
+    // 경계: 입력 수집(키 → PlayerInputData, 클라이언트)은 Player 담당의
     // CollectInput(NetworkInput)이 맡기로 합의됐고(2026-08-28), 이 클래스는 Host에서
     // 도착한 입력을 "어느 심판에게 무슨 요청인가"로 해석하는 쪽만 맡는다.
     // 판정·상태 확정은 각 심판(NetworkHoldAuthority 계열)이 한다 — 여기는 배달만.
     //
+    // 되돌아오는 길도 여기다: 심판이 거부·취소하면 컨텍스트(NotifyDenied)를 거쳐 요청자의
+    // 릴레이가 그 클라이언트 한 명에게 RPC로 사유를 보낸다(HostNotifyDenied). 이 컴포넌트가
+    // 통로인 이유는 입력 권한자 = 요청자라 RpcTargets.InputAuthority가 곧 수신자이기 때문이다.
+    //
+    // 버튼 넷의 해석(키 배정 확정 2026-09-02):
+    //   Interact(E)  가장 가까운 대상에게 눌림·뗌 배달. 탑승 중이면 자동차가 출발 홀드로 분기.
+    //   Drop(Q)      문맥 분기 — 탑승 중이면 하차, 돈보따리 운반 중이면 내려놓기,
+    //                아니면 자유 칸의 일반 장비 드롭. 셋 다 즉시형이라 상승 에지 한 번.
+    //   Fire(좌클릭)  함정 설치 확정(배치 시작). AltFire(우클릭) 설치 취소.
+    //   가위 전달은 기능이 없다 — Q로 떨구고 상대가 E로 줍는다.
+    //
     // 대상 식별은 후보 탐색까지만 한다: 컨텍스트 레지스트리에서 가장 가까운 상호작용
     // 대상(IHostInteractable — 홀드형·즉시형 공통 창구)을 고르되, 유효 거리·시야 판정은
     // 각 심판의 규칙 객체가 스냅샷으로 다시 검증한다(클라이언트 조준을 믿지 않는
-    // Host 재검증 문법). 시선 조준 방식은 시선 각도 동기화(Player 몫)가 착륙하면 재론.
+    // Host 재검증 문법). 시선 조준 방식은 시선 방향 공개(Player 몫)가 착륙하면 재론.
     public sealed class InteractionInputRelay : NetworkBehaviour
     {
         // 후보 탐색 반경 — 판정 기준이 아니라 탐색 컷이다. 심판 유효 거리보다 넉넉하게
         // 잡아야 "거리 밖" 거부 사유가 심판에서 나온다(여기서 잘리면 무응답이 된다).
         [SerializeField] private float _candidateRadius = 6f;
+        // 조준 원뿔(도). 아바타 정면 기준 이 각도 안의 대상만 후보다 — "보고 있는 것"만 집는다
+        // (사용자 확정 2026-09-04: 금고를 안 보고 열리면 안 된다). 정면에 가장 가까운 것을 고른다.
+        [SerializeField] private float _aimConeDegrees = 45f;
+        // 눈 = 아바타의 카메라. 피치까지 본다 — 발밑 장비는 내려다봐야 잡힌다(사용자 확정 2026-09-04).
+        // Host는 다른 피어의 카메라 자세도 안다: Player의 Pitch·Yaw가 [Networked]라 Render가 매 프레임 적용한다.
+        private Transform _eye;
+        // 대상 오브젝트의 원점은 바닥이다. 바닥~이 높이 사이 어느 점이든 원뿔에 들어오면 조준한 것으로 본다.
+        private const float AimTargetHeight = 1.5f;
         [SerializeField] private InteractionLedgerContext _context;
 
+        // 바닥 유효 위치 측정("전방 우선, 막히면 발밑 폴백") — 드롭 자리와 임시 설치 자리.
+        // 비워두면 Environment 레이어(InteractionLayers). 그마저 없으면 측정 없이 전방 지점을 유효로 본다.
+        [SerializeField] private LayerMask _groundLayers;
+        [SerializeField] private float _forwardDropDistance = 1f;
+        [SerializeField] private float _groundProbeHeight = 1f;
+        [SerializeField] private float _groundProbeDepth = 3f;
+
         private IHostInteractable _target;
-        private bool _prevInteractPressed;
+        private NetworkTrapPlacementAuthority _trapPlacement;
+        private NetworkButtons _previousButtons;
         private bool _contextWarned;
 
         public override void Spawned()
@@ -36,6 +64,18 @@ namespace GetOut.Interaction.Network
             if (_context == null)
             {
                 _context = InteractionLedgerContext.FindInScene(gameObject.scene);
+            }
+            // 함정 설치 어댑터는 같은 아바타에 붙는다(배선 대장 — 아바타 부착 3종).
+            _trapPlacement = GetComponent<NetworkTrapPlacementAuthority>();
+            _context?.RegisterRelay(Object.InputAuthority, this);
+            HookFeedFailureLog();
+        }
+
+        public override void Despawned(NetworkRunner runner, bool hasState)
+        {
+            if (_context != null)
+            {
+                _context.UnregisterRelay(Object.InputAuthority, this);
             }
         }
 
@@ -53,18 +93,34 @@ namespace GetOut.Interaction.Network
                 return;
             }
 
-            // IsSet의 인자는 비트마스크가 아니라 자리 번호다 (PlayerInputButton 주석 참조).
-            bool pressed = input.Buttons.IsSet((int)PlayerInputButton.Interact);
-            if (pressed && !_prevInteractPressed)
+            // 계약 v1.1: 버튼은 전부 "눌려 있음" 상태로 온다. 상승·하강 에지는 여기서 검출한다.
+            NetworkButtons pressed = input.Buttons.GetPressed(_previousButtons);
+            NetworkButtons released = input.Buttons.GetReleased(_previousButtons);
+            _previousButtons = input.Buttons;
+
+            if (pressed.IsSet((int)PlayerInputButton.Interact))
             {
                 BeginInteract();
             }
-            else if (!pressed && _prevInteractPressed)
+            else if (released.IsSet((int)PlayerInputButton.Interact))
             {
                 ReleaseInteract();
             }
-            _prevInteractPressed = pressed;
+            if (pressed.IsSet((int)PlayerInputButton.Drop))
+            {
+                HandleDrop();
+            }
+            if (pressed.IsSet((int)PlayerInputButton.Fire))
+            {
+                HandlePlaceTrap();
+            }
+            if (pressed.IsSet((int)PlayerInputButton.AltFire))
+            {
+                _trapPlacement?.HostAbandonPlacement();
+            }
         }
+
+        // --- Interact(E) ---
 
         private void BeginInteract()
         {
@@ -72,6 +128,10 @@ namespace GetOut.Interaction.Network
             if (_target != null)
             {
                 _target.HostInteractPressed(Object.InputAuthority);
+            }
+            else if (_context != null)
+            {
+                HostNotifyDenied(InteractionDenial.Input(InputDenyReason.NoTarget));
             }
         }
 
@@ -86,23 +146,209 @@ namespace GetOut.Interaction.Network
             _target = null;
         }
 
+        // --- Drop(Q) — 문맥 분기 ---
+
+        // 순서가 규칙이다: 탑승 중이면 Q는 하차뿐("탑승한 도둑은 … 일반 장비를 사용할 수
+        // 없지만 자동차가 출발하기 전에는 자유롭게 하차할 수 있다"). 돈보따리는 일반 칸이
+        // 아닌 목표물 슬롯이라 장비보다 먼저 묻는다 — 들고 있으면 그것부터 내려놓는다.
+        private void HandleDrop()
+        {
+            if (_context == null)
+            {
+                WarnNoContext();
+                return;
+            }
+            int actorId = ActorIds.From(Object.InputAuthority);
+
+            if (_context.CarSeats.IsAboard(actorId))
+            {
+                _context.CarAuthority?.HostRequestDisembark(Object.InputAuthority);
+                return;
+            }
+
+            bool hasGround = TryProbeGround(out Vector3 dropPoint);
+
+            if (_context.MoneyBag.CarrierId == actorId && _context.MoneyBagAuthority != null)
+            {
+                _context.MoneyBagAuthority.HostRequestDropVoluntarily(Object.InputAuthority, hasGround, dropPoint);
+                return;
+            }
+
+            if (_context.EquipmentManager != null && _context.Equipment.TryGetDroppableItem(actorId, out EquipmentItem item))
+            {
+                _context.EquipmentManager.HostDropEquipment(Object.InputAuthority, item.Kind, hasGround, dropPoint);
+                return;
+            }
+            HostNotifyDenied(InteractionDenial.Input(InputDenyReason.NothingToDrop));
+        }
+
+        // --- Fire(좌클릭) — 함정 설치 확정 ---
+
+        // 종류는 보유 중인 첫 종류다(선택 UI 없음). 포즈는 [테스트전용] 전방 바닥 지점 —
+        // 시선 방향 공개(Player 몫)와 조준 공급자(ITrapSiteSource 실물)가 착륙하면 그쪽으로.
+        // 설치 시작 판정 자체는 어댑터·코어가 지점 사실로 다시 한다 — 여기는 배달만.
+        private void HandlePlaceTrap()
+        {
+            if (_trapPlacement == null || _context == null)
+            {
+                return;
+            }
+            int actorId = ActorIds.From(Object.InputAuthority);
+            if (!TryGetCarriedTrapKind(actorId, out TrapKind kind))
+            {
+                HostNotifyDenied(InteractionDenial.Input(InputDenyReason.NoTrapCarried));
+                return;
+            }
+            if (!TryProbeGround(out Vector3 point))
+            {
+                HostNotifyDenied(InteractionDenial.Input(InputDenyReason.NoValidGround));
+                return;
+            }
+            Quaternion facing = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+            _trapPlacement.HostBeginPlacement(kind, point, facing);
+        }
+
+        // --- 거부·취소 통지 (Host → 요청자 한 명) ---
+
+        // Host가 부른다. 요청자가 Host 본인이면 네트워크를 타지 않고 바로 피드에 올린다 —
+        // 아래 RPC는 InvokeLocal=false라 Host 자신에게는 오지 않는다(로비 거절 통지와 같은 문법).
+        public void HostNotifyDenied(in InteractionDenial denial)
+        {
+            if (!HasStateAuthority)
+            {
+                return;
+            }
+            if (Object.InputAuthority == Runner.LocalPlayer)
+            {
+                InteractionDenialFeed.Publish(in denial);
+                return;
+            }
+            RpcDenied((byte)denial.Kind, denial.Code);
+        }
+
+        // 입력 권한자(= 요청자) 한 명에게만 간다. 값 두 바이트가 곧 UI 계약이다.
+        [Rpc(RpcSources.StateAuthority, RpcTargets.InputAuthority, InvokeLocal = false)]
+        private void RpcDenied(byte kind, byte code)
+        {
+            InteractionDenialFeed.Publish(new InteractionDenial((InteractionDenialKind)kind, code));
+        }
+
+        // 피드 구독자(UI)가 던지면 코어는 UnityEngine을 몰라 삼키기만 한다 — 로그는 여기서 붙인다.
+        private static bool _feedFailureHooked;
+
+        private static void HookFeedFailureLog()
+        {
+            if (_feedFailureHooked)
+            {
+                return;
+            }
+            _feedFailureHooked = true;
+            InteractionDenialFeed.SubscriberFailed += exception =>
+                Debug.LogException(exception);
+        }
+
+        private bool TryGetCarriedTrapKind(int actorId, out TrapKind kind)
+        {
+            foreach (TrapKind candidate in Enum.GetValues(typeof(TrapKind)))
+            {
+                if (candidate != TrapKind.None && _context.TrapInventory.CountOf(actorId, candidate) > 0)
+                {
+                    kind = candidate;
+                    return true;
+                }
+            }
+            kind = TrapKind.None;
+            return false;
+        }
+
+        // --- 바닥 측정 ---
+
+        // 전방 우선, 막히면 발밑. 둘 다 없으면 거짓 — 코어가 NoValidGround로 거부한다
+        // ("유효한 위치를 확보할 수 없으면 요청을 거부하고 운반 상태를 유지한다").
+        private bool TryProbeGround(out Vector3 point)
+        {
+            Vector3 forward = transform.position + transform.forward * _forwardDropDistance;
+            // 레이어가 없으면(TagManager 미수신·단독 검증) 전 레이어로 잰다 — 아바타 뿌리는
+            // 캡슐 중심 높이라 그대로 쓰면 실물이 허공에 뜬다(실측 2026-09-02).
+            int mask = InteractionLayers.Resolve(_groundLayers).value;
+            if (mask == 0)
+            {
+                mask = ~0;
+            }
+            if (TryRaycastDown(forward, mask, out point))
+            {
+                return true;
+            }
+            return TryRaycastDown(transform.position, mask, out point);
+        }
+
+        private static readonly RaycastHit[] GroundHits = new RaycastHit[8];
+
+        // 바닥 = 마스크 레이어(기본 Environment) 또는 Terrain. 마당·도로는 Environment가 아니라
+        // 지형까지 바닥으로 보지 않으면 집 밖에서는 아무것도 내려놓을 수 없다(실측 2026-09-04).
+        private bool TryRaycastDown(Vector3 from, int mask, out Vector3 point)
+        {
+            Vector3 origin = from + Vector3.up * _groundProbeHeight;
+            // 러너의 물리 씬 — 멀티피어 모드에서 전역 Physics는 다른 씬을 본다.
+            int count = Runner.GetPhysicsScene().Raycast(origin, Vector3.down, GroundHits, _groundProbeHeight + _groundProbeDepth,
+                ~0, QueryTriggerInteraction.Ignore);
+            float best = float.MaxValue;
+            point = default;
+            for (int i = 0; i < count; i++)
+            {
+                Collider hit = GroundHits[i].collider;
+                bool isFloor = ((1 << hit.gameObject.layer) & mask) != 0 || hit is TerrainCollider;
+                if (isFloor && GroundHits[i].distance < best)
+                {
+                    best = GroundHits[i].distance;
+                    point = GroundHits[i].point;
+                }
+            }
+            return best < float.MaxValue;
+        }
+
+        // --- 후보 탐색 ---
+
         // 시작 시점에 가장 가까운 상호작용 대상 하나 — 컨텍스트 레지스트리에서 고른다
         // (어댑터들이 Spawned에서 스스로 등록, 매 눌림 씬 검색 없음). 배우당 동시 홀드
         // 하나 원칙(소모형 장비 이중 소모 방지)이 눌림 1회=대상 1개 구조로 자연 성립한다.
+        // 바닥 원점에서 AimTargetHeight까지의 수직 구간 중 시선에 가장 가까운 점이 원뿔 안이면 조준.
+        // 문(경첩 바닥점)·금고(밑면)·바닥 장비(바닥)가 원점 높이가 달라도 한 기준으로 통한다.
+        private bool IsAimedAt(Vector3 eyePos, Vector3 aim, Vector3 targetFloor)
+        {
+            float best = float.MaxValue;
+            for (float h = 0f; h <= AimTargetHeight + 0.01f; h += 0.25f)
+            {
+                Vector3 to = targetFloor + Vector3.up * h - eyePos;
+                if (to.sqrMagnitude < 1e-4f)
+                {
+                    return true;
+                }
+                best = Mathf.Min(best, Vector3.Angle(aim, to));
+            }
+            return best <= _aimConeDegrees;
+        }
+
         private IHostInteractable FindNearestInteractable()
         {
             if (_context == null)
             {
-                if (!_contextWarned)
-                {
-                    _contextWarned = true;
-                    Debug.LogWarning("[InteractionInputRelay] 장부 컨텍스트가 씬에 없다 — 상호작용 입력이 배달되지 않는다(배선 필요)");
-                }
+                WarnNoContext();
                 return null;
             }
 
             IHostInteractable nearest = null;
-            float nearestSqr = _candidateRadius * _candidateRadius;
+            float radiusSqr = _candidateRadius * _candidateRadius;
+            if (_eye == null)
+            {
+                Camera cam = GetComponentInChildren<Camera>(true);
+                _eye = cam != null ? cam.transform : transform;
+            }
+            Vector3 eyePos = _eye.position;
+            Vector3 aim = _eye.forward;
+            // 원뿔 안에서는 가까운 것 우선 — 각도 우선이면 금고 옆에서 서쪽을 보다가 4m 뒤 하수구가
+            // 잡혀 거리 초과가 난다(실측 2026-09-04).
+            float bestSqr = float.MaxValue;
             var candidates = _context.Interactables;
             for (int i = 0; i < candidates.Count; i++)
             {
@@ -118,14 +364,32 @@ namespace GetOut.Interaction.Network
                 {
                     continue;
                 }
-                float sqr = (candidate.transform.position - transform.position).sqrMagnitude;
-                if (sqr < nearestSqr)
+                Vector3 to = candidate.transform.position - transform.position;
+                to.y = 0f;
+                if (to.sqrMagnitude > radiusSqr)
                 {
-                    nearestSqr = sqr;
+                    continue;
+                }
+                if (!IsAimedAt(eyePos, aim, candidate.transform.position))
+                {
+                    continue;
+                }
+                if (to.sqrMagnitude < bestSqr)
+                {
+                    bestSqr = to.sqrMagnitude;
                     nearest = candidate;
                 }
             }
             return nearest;
+        }
+
+        private void WarnNoContext()
+        {
+            if (!_contextWarned)
+            {
+                _contextWarned = true;
+                Debug.LogWarning("[InteractionInputRelay] 장부 컨텍스트가 씬에 없다 — 상호작용 입력이 배달되지 않는다(배선 필요)");
+            }
         }
     }
 }

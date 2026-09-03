@@ -1,4 +1,4 @@
-namespace GetOut.Interaction
+namespace GetOut.Core
 {
     // 경기가 끝난 이유. None이면 아직 진행 중이다.
     //

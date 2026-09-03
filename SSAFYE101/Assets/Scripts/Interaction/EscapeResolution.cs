@@ -1,3 +1,5 @@
+using GetOut.Core;
+
 namespace GetOut.Interaction
 {
     // 탈출 하나를 처리한 결과. 자동차는 탑승자 전원이 같은 결과를 받으므로

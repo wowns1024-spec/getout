@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GetOut.Core;
 
 namespace GetOut.Interaction
 {
@@ -337,6 +338,10 @@ namespace GetOut.Interaction
         private MatchEndReason End(MatchEndReason reason)
         {
             _endReason = reason;
+            // "종료 시 속박 여부는 변환 직전 상태를 보존한다" — 모든 종료 경로가 지나는 이 한 곳에서
+            // 찍는다. 체포 변환(ArrestRemaining)은 개인 결과만 바꾸고 속박 장부는 건드리지 않으므로
+            // 앞뒤 순서는 값에 영향이 없고, 종료 뒤의 구조 완료에 흔들리지 않게 고정하는 것이 목적이다.
+            _restraints.CaptureEndStatistics();
             return reason;
         }
 

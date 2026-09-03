@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Fusion;
 using UnityEngine;
+using GetOut.Core;
 
 namespace GetOut.Interaction.Network
 {
@@ -19,6 +20,76 @@ namespace GetOut.Interaction.Network
         [Networked] public NetworkBool HomeownerWins { get; private set; }
 
         public MatchEndReason EndReason => (MatchEndReason)EndReasonState;
+
+        // 배우별 복제 — 결과 화면용(개인 결과·속박 통계). 색인은 도둑 명부 순서(코어와 동일)이고
+        // 값은 Host 장부의 사본이다. 판정과 집계는 전부 코어가 하고 여기는 옮겨 적기만 한다.
+        // "정확히 5인 시작"이라 도둑은 최대 4명 — 명부가 더 길면 앞 4명만 복제하고 경고한다.
+        public const int MaxThieves = 4;
+
+        [Networked, Capacity(MaxThieves)] private NetworkArray<int> ThiefActorIds { get; }         // 0 = 빈 칸
+        [Networked, Capacity(MaxThieves)] private NetworkArray<byte> OutcomeStates { get; }
+        [Networked, Capacity(MaxThieves)] private NetworkArray<byte> RestrainedCounts { get; }
+        [Networked, Capacity(MaxThieves)] private NetworkArray<byte> RescueCounts { get; }
+        [Networked, Capacity(MaxThieves)] private NetworkArray<NetworkBool> RestrainedAtEnd { get; }
+        [Networked] private byte ThiefCountState { get; set; }
+        // 케이블타이는 집주인만 쓰므로 속박 확정 총합이 곧 집주인의 속박 성공 횟수다.
+        [Networked] public byte HomeownerRestrainCount { get; private set; }
+
+        public int ThiefCount => ThiefCountState;
+
+        // 명부 열거 — 색인 순서가 코어 명부 순서다.
+        public bool TryGetThiefActorId(int index, out int actorId)
+        {
+            if (index < 0 || index >= ThiefCountState)
+            {
+                actorId = 0;
+                return false;
+            }
+            actorId = ThiefActorIds.Get(index);
+            return true;
+        }
+
+        // 거짓 = 명부에 없는 배우(집주인 포함) 또는 아직 명부가 오지 않음.
+        public bool TryGetOutcome(int actorId, out PersonalOutcome outcome)
+        {
+            if (!TryFindIndex(actorId, out int index))
+            {
+                outcome = PersonalOutcome.Undetermined;
+                return false;
+            }
+            outcome = (PersonalOutcome)OutcomeStates.Get(index);
+            return true;
+        }
+
+        // 도둑 한 명의 속박 통계 셋. 종료 시 속박 여부는 종료 전에는 언제나 거짓이다.
+        public bool TryGetRestraintStatistics(int actorId, out int restrainedCount, out int rescueCount, out bool restrainedAtEnd)
+        {
+            if (!TryFindIndex(actorId, out int index))
+            {
+                restrainedCount = 0;
+                rescueCount = 0;
+                restrainedAtEnd = false;
+                return false;
+            }
+            restrainedCount = RestrainedCounts.Get(index);
+            rescueCount = RescueCounts.Get(index);
+            restrainedAtEnd = RestrainedAtEnd.Get(index);
+            return true;
+        }
+
+        private bool TryFindIndex(int actorId, out int index)
+        {
+            for (int i = 0; i < ThiefCountState; i++)
+            {
+                if (ThiefActorIds.Get(i) == actorId)
+                {
+                    index = i;
+                    return true;
+                }
+            }
+            index = -1;
+            return false;
+        }
 
         // 판이 시작돼 판정 장부가 서 있는가 — 미배선(단독 검증 씬)이면 각 어댑터는
         // 기존 동작을 유지한다.
@@ -126,7 +197,11 @@ namespace GetOut.Interaction.Network
                 return MatchEndReason.None;
             }
             int actorId = ActorIds.From(player);
-            _context.CarSeats.Disembark(actorId);
+            if (_context.CarSeats.Disembark(actorId) && _context.CarAuthority != null)
+            {
+                // 장부만 비우면 좌석 복제값이 이탈자를 계속 태우고 있다.
+                _context.CarAuthority.HostSyncSeatState();
+            }
             _context.TrapSiteSource.ReleaseSite(actorId);
             if (_context.EquipmentManager != null)
             {
@@ -158,6 +233,8 @@ namespace GetOut.Interaction.Network
             }
         }
 
+        // 장부 → 복제 옮겨 적기. 판정 직후와 속박 전환 직후(HostEvaluateEnd)에 호출되므로
+        // 개인 결과와 속박 통계가 같은 자리에서 함께 갱신된다.
         private void SyncEndState()
         {
             if (_context.Match == null)
@@ -166,6 +243,49 @@ namespace GetOut.Interaction.Network
             }
             EndReasonState = (byte)_context.Match.EndReason;
             HomeownerWins = _context.Match.IsEnded && _context.Match.HomeownerWins;
+            SyncPerActorState();
+            // 조기 종료(탈출로 소진·전원 속박·전원 확정)는 여기서만 나므로 국면 주인에게
+            // 통보한다 — 시간으로는 알 수 없는 전이다. 이미 종료 국면이면 멱등(거짓).
+            if (_context.Match.IsEnded && _context.MatchPhaseBridge != null)
+            {
+                _context.MatchPhaseBridge.TryEndMatch();
+            }
         }
+
+        private void SyncPerActorState()
+        {
+            IReadOnlyList<int> thieves = _context.Match.Thieves;
+            RestraintStatistics stats = _context.Restraints.Statistics;
+            int count = thieves.Count;
+            if (count > MaxThieves)
+            {
+                Debug.LogWarning($"[NetworkMatchAuthority] 도둑 명부 {count}명 — 복제 용량 {MaxThieves}를 넘어 앞 {MaxThieves}명만 옮긴다");
+                count = MaxThieves;
+            }
+            ThiefCountState = (byte)count;
+            for (int i = 0; i < MaxThieves; i++)
+            {
+                if (i >= count)
+                {
+                    ThiefActorIds.Set(i, 0);
+                    OutcomeStates.Set(i, 0);
+                    RestrainedCounts.Set(i, 0);
+                    RescueCounts.Set(i, 0);
+                    RestrainedAtEnd.Set(i, false);
+                    continue;
+                }
+                int actorId = thieves[i];
+                ThiefActorIds.Set(i, actorId);
+                OutcomeStates.Set(i, (byte)_context.Match.GetOutcome(actorId));
+                RestrainedCounts.Set(i, ToByte(stats.GetRestrainedCount(actorId)));
+                RescueCounts.Set(i, ToByte(stats.GetRescueCount(actorId)));
+                RestrainedAtEnd.Set(i, stats.WasRestrainedAtEnd(actorId));
+            }
+            HomeownerRestrainCount = ToByte(stats.TotalRestrainCount);
+        }
+
+        // 횟수는 한 판에 255를 넘을 수 없지만(케이블타이 4개 중첩·구조 반복이라도), 넘치면 잘라
+        // 되감기지 않게 한다.
+        private static byte ToByte(int count) => (byte)Mathf.Clamp(count, 0, byte.MaxValue);
     }
 }
