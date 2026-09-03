@@ -123,8 +123,8 @@ namespace GetOut.Interaction
                 return false;
             }
             // "케이블타이에 묶인 도둑은 게임 종료까지 속박이 유지된다" — 여기서부터
-            // 가위 구조 규칙만이 이 기록을 풀 수 있다.
-            return _ledger.Restrain(_targetActorId);
+            // 가위 구조 규칙만이 이 기록을 풀 수 있다. 적용자를 넘겨 속박 성공 횟수가 귀속된다.
+            return _ledger.Restrain(_targetActorId, actor.ActorId);
         }
     }
 }
