@@ -71,13 +71,19 @@ namespace GetOut.Network
         /// </summary>
         private const int ProvisionalTrapCount = 2;
 
-        private readonly WeaponSlotState[] _weapons;
-        private readonly TrapSlotState[] _traps;
+        // 배열이 아니라 읽기 전용 뷰로 들고 있는다.
+        //
+        // IReadOnlyList 로 배열을 그대로 내주면 받는 쪽이 배열로 캐스트해 원소를
+        // 갈아끼울 수 있다. 인스턴스가 공유되므로 그 변경이 모든 소비자에게 보인다.
+        // 계약 12.6 은 "UI는 수량을 직접 차감하거나 보관하지 않는다" 고 요청하는데,
+        // 요청으로 두지 않고 못 하게 만든다.
+        private readonly IReadOnlyList<WeaponSlotState> _weapons;
+        private readonly IReadOnlyList<TrapSlotState> _traps;
 
         public LobbyLoadoutCatalog()
         {
-            _weapons = BuildWeapons();
-            _traps = BuildTraps();
+            _weapons = Array.AsReadOnly(BuildWeapons());
+            _traps = Array.AsReadOnly(BuildTraps());
         }
 
         public IReadOnlyList<WeaponSlotState> Weapons => _weapons;

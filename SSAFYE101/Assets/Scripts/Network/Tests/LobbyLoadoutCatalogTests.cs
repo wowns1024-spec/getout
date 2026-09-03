@@ -126,10 +126,16 @@ namespace GetOut.Network.Tests
             Assert.That(trapIds.Distinct().Count(), Is.EqualTo(trapIds.Count), "함정 식별자 중복");
         }
 
-        // Interaction 의 EquipmentKind · TrapKind 이름을 그대로 쓴다.
-        // 어휘가 갈리면 UI 가 어느 쪽으로 아이콘을 찾을지 정해야 한다.
+        // 이 목록은 Interaction 의 EquipmentKind · TrapKind 이름을 옮겨 적은 것이다.
+        //
+        // ★ 이 테스트는 저쪽과 대조하지 않는다. GetOut.Network.Tests 는 GetOut.Network
+        //   만 참조하므로 enum 을 볼 수 없다. 참조를 넣으면 J3 모듈이 깨질 때 내 브랜치의
+        //   테스트가 함께 멈춘다 — 그 결합을 만들지 않는다.
+        //
+        //   그래서 이것이 잡는 것은 "내가 이 목록을 말없이 바꿨는가" 뿐이다.
+        //   저쪽이 이름을 바꾸면 여기서는 못 잡는다. 어휘 정합은 사람이 확인해야 한다.
         [Test]
-        public void 식별자가_Interaction_어휘와_같다()
+        public void 식별자가_약속한_문자열에서_바뀌지_않았다()
         {
             Assert.That(_catalog.Weapons.Select(w => w.WeaponId),
                 Is.EquivalentTo(new[] { "TranquilizerGun", "TaserGun" }));
