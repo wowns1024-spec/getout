@@ -1,4 +1,4 @@
-namespace GetOut.Interaction
+namespace GetOut.Core
 {
     // 도둑 한 명의 개인 결과.
     //

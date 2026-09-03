@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Fusion;
 using UnityEngine;
+using GetOut.Core;
 
 namespace GetOut.Interaction.Network
 {
