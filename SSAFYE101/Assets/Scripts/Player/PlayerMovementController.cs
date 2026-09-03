@@ -24,6 +24,8 @@ namespace GetOut.Player
         [Networked] private float TimeSinceRun { get; set; }
         [Networked] private NetworkButtons PreviousButtons { get; set; }
         private CharacterController controller;
+        private PlayerHealthController health;   // 필드로 — 같은 어셈블리라 구체 타입 OK (아까 답)
+
 
         private void Awake()
         {
@@ -34,6 +36,8 @@ namespace GetOut.Player
 
         public override void Spawned()
         {
+            health = GetComponent<PlayerHealthController>();
+
             if (HasStateAuthority)
                 Stamina = settings.MaxStamina;
 
@@ -45,6 +49,7 @@ namespace GetOut.Player
             {
                 var adapter = GetComponent<PlayerInputAdapter>();
                 NetworkServices.Instance.SetInputProvider(adapter.CollectInput);
+              
             }
         }
 
@@ -95,9 +100,11 @@ namespace GetOut.Player
             state.verticalVelocity = VerticalVelocity;
             state.isGrounded = controller.isGrounded;
             state.timeSinceRun = TimeSinceRun;
+
+            float speedMultiplier = health != null ? health.CurrentSpeedMultiplier : 1f;
             // Calculator 호출
             //         Time.fixedDeltaTime → Runner.DeltaTime
-            state = PlayerMovementCalculator.Calculate(state, intent, settings, Runner.DeltaTime, out Vector3 displacement);
+            state = PlayerMovementCalculator.Calculate(state, intent, settings, Runner.DeltaTime,speedMultiplier, out Vector3 displacement);
             // 결과를 [Networked] 에 되돌려 담기
             //         Stamina, VerticalVelocity
             Stamina = state.stamina;

@@ -24,15 +24,22 @@ namespace GetOut.Core
             MoveState state,
             MoveIntent intent,
             PlayerMovementSettings settings,
-            float deltaTime,
+            float deltaTime,float speedMultiplier,  //신규, 1f값이 정상
             out Vector3 displacement)
             {
+
+                // TODO: 수평 속도 결정 지점(walkSpeed/runSpeed 선택 직후)에 speedMultiplier 곱하기
+                // TODO: 결정 — 수직(중력·점프)에는 곱하지 않는다. 둔화는 "이동속도" 배율(계약 v2 문언)
+                //       점프까지 느려지면 낙하 물리가 깨짐. 이 결정을 주석으로 남길 것
+
                 bool isRunning = intent.sprintHeld && state.stamina > 0f;   //달리기 키 눌러져있고 스태미나가 남아있다면
                 bool isJumping = intent.jumpPressed && state.stamina > settings.JumpStaminaCost;  //점프 키 눌러져있고 스테미나 남아있다면
                 float speed = isRunning ? settings.RunSpeed : settings.WalkSpeed;   //달리기속도 혹은 걷는 속도
 
                 float horizontalX=intent.moveX * speed;
+                horizontalX *= speedMultiplier;
                 float horizontalZ = intent.moveZ * speed;// 1. 수평: 입력 방향 × speed
+                horizontalZ *= speedMultiplier;    
                 float vertical;
 
                 //스태미나 값 결정

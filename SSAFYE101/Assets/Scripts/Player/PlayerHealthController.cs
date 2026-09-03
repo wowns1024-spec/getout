@@ -165,6 +165,7 @@ namespace GetOut.Player
 
             return true;
         }
-
+        /// 현재 이동속도 배율 (1 = 정상). MovementController가 매 틱 읽는다.
+        public float CurrentSpeedMultiplier => SpeedMultiplier;
     }
 }
