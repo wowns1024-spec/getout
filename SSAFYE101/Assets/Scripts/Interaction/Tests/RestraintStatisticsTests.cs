@@ -30,6 +30,7 @@ namespace GetOut.Interaction.Tests
 
             Assert.AreEqual(1, _stats.GetRestrainCount(Homeowner));
             Assert.AreEqual(1, _stats.GetRestrainedCount(ThiefA));
+            Assert.AreEqual(1, _stats.TotalRestrainCount);
         }
 
         // "이미 속박된 대상에 대한 중복 적용은 세지 않는다"
@@ -83,6 +84,7 @@ namespace GetOut.Interaction.Tests
 
             Assert.AreEqual(1, _stats.GetRestrainedCount(ThiefA));
             Assert.AreEqual(0, _stats.GetRestrainCount(Homeowner));
+            Assert.AreEqual(0, _stats.TotalRestrainCount);
             Assert.AreEqual(0, _stats.GetRescueCount(Rescuer));
         }
 
