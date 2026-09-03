@@ -116,7 +116,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.0048372736, y: 0.0048372736, z: 0.0048372736}
+  m_LocalScale: {x: 0.012093184, y: 0.012093184, z: 0.012093184}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 3432961223426584881}
@@ -199,7 +199,6 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 0
   _sightProbeHeight: 1
-  _matchElapsedSecondsStub: 330
   _ReplicatedElapsedSeconds: 0
   _PlacementId: 0
   _KindState: 0
@@ -237,8 +236,8 @@ SphereCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Radius: 0.5
-  m_Center: {x: 0, y: 0.25, z: 0}
+  m_Radius: 1.25
+  m_Center: {x: 0, y: 0.625, z: 0}
 --- !u!54 &4668152896642291483
 Rigidbody:
   m_ObjectHideFlags: 0
