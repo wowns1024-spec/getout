@@ -1120,84 +1120,35 @@ MVP 커스텀 Filled Silhouette 1차 제작 범위:
 - 역할 차이는 시스템이 제공한 목표 문구로 전달하며 공통 출구 아이콘과 단계명 색상을 역할별로 바꾸지 않는다.
 - Banner Surface는 기존 Ink Navy+Warm Ivory 규칙과 Radius를 재사용하고 장식 Illustration이나 큰 역할 Emblem을 추가하지 않는다.
 
-### 8.28 Personal Result Waiting
+### 8.28 Escaped Thief Spectating
 
-- 플레이어 개인 행동이 종료됐지만 전체 경기 결과가 확정되지 않은 동안에는 **개인 결과 대기 화면**을 사용한다.
-- 진행 중인 다른 플레이어를 관전시키지 않고 경기 정보를 노출하지 않는 중립 결과 배경 위에 Ink Navy `60%` Overlay와 중앙 Compact Card를 배치한다.
-- Card에는 시스템이 확정한 **개인 결과**, `다른 플레이어 결과를 기다리는 중` 안내와 **경기 남은 시간**만 표시한다.
-- 개인에게 이미 확정된 `승리`, `탈출함`, `체포됨` 등의 결과는 표시하되 전체 경기 확정 전에는 팀 공통 최종 승패, Trophy·Confetti와 최종 보상 연출을 선표시하지 않는다.
-- 다른 플레이어 상태·위치, Money Bag 위치·반출 여부와 탈출 수단 사용 상태 등 진행 중인 경기 정보는 표시하지 않는다.
-- 개인 결과와 경기 남은 시간은 게임 시스템이 전달한 값을 사용하고 UI가 결과나 종료 시점을 추론하지 않는다.
-- 전용 배경 Asset이 없으면 같은 Overlay와 Card 구조를 유지하고 기존 Black Fallback을 사용한다.
-- 중앙 Card는 기준 너비 `560px`, 화면 폭이 좁을 때 최대 `90%` 안에서 축소하고 외곽 Padding `32px`를 사용한다.
-- Card Surface는 Warm Ivory, Text는 Ink Navy를 사용하고 Highlight Yellow는 상태 아이콘이나 한 곳의 Accent에만 제한한다.
-- 개인 결과 아이콘은 `48px`, 결과명은 `24px/700`, 대기 안내는 `18px/400`, 경기 남은 시간은 `16px/500`으로 구성한다.
-- 대기 안내 옆에는 기존 Loading 규칙의 `24px` Spinner를 재사용하고 Spinner만으로 대기 이유를 전달하지 않는다.
-- 최종 승패 Semantic Color, Role Color 전체 Fill, Trophy·Confetti 장식은 이 대기 Card에 사용하지 않는다.
-- 개인 종료 상태 진입 후 `200ms`가 지나도 전체 결과가 미확정일 때만 대기 Overlay와 Card를 표시하고 그 전에 결과가 확정되면 대기 화면을 건너뛴다.
-- Overlay와 Card는 위치·Scale 변화 없이 `160ms` Fade In하며 한 번 표시된 뒤에는 최소 `400ms` 동안 유지해 짧은 깜빡임을 방지한다.
-- 경기 남은 시간이 갱신되면 Card Layout과 숫자 폭을 유지한 채 해당 정보 Group만 `120ms` Cross-fade한다.
-- 대기 상태에서 Scale Pop·Bounce·반복 Pulse를 사용하지 않으며 Spinner는 기존 Indeterminate Loading Motion Token을 재사용한다.
-- Reduce Motion에서는 Fade와 정보 Cross-fade를 제거하되 `200ms` 표시 지연과 최소 `400ms` 가시 시간은 유지한다.
-- 개인 결과 대기 Card 하단에는 `설정`, `로비로 돌아가기`, `게임 종료`를 Secondary Action으로 제공하고 대기 자체를 기본 상태로 두어 별도 Primary Button은 만들지 않는다.
-- 일반 참가자의 `로비로 돌아가기`와 모든 플레이어의 `설정`·`게임 종료` 가능 여부는 게임 시스템이 전달한 Action Metadata를 따른다.
-- Host의 `로비로 돌아가기`는 전체 경기 종료 전 Disabled로 표시하고 Button 인접 영역에 `호스트는 경기 종료 후 로비로 돌아갈 수 있습니다.`와 같은 지속 Helper Text를 제공한다.
-- `게임 종료`는 즉시 실행하지 않고 기존 Danger Confirmation Modal을 거치며 최초 Action은 Secondary Style을 유지한다.
-- Disabled 이유는 Tooltip만으로 제공하지 않고 Keyboard Focus 여부와 관계없이 Card 안에서 읽을 수 있게 한다.
-- 일반 참가자가 `로비로 돌아가기`를 선택하면 즉시 이동하지 않고 현재 경기 재참가 불가를 설명하는 Confirmation Modal을 표시한다.
-- 확인 문구는 `로비로 돌아가면 현재 경기에는 다시 참가할 수 없습니다. 확정된 개인 결과와 파티 자리는 유지됩니다.`를 기준으로 Localization한다.
-- Modal의 초기 Keyboard Focus는 안전한 `계속 기다리기`에 두고 최종 `로비로 돌아가기`는 Error Button으로 표시한다.
-- Modal을 `Esc`로 닫는 동작은 `계속 기다리기`와 동일하게 처리하고 로비 복귀를 실행하지 않는다.
-- 로비 복귀 성공·실패와 연결 종료 처리는 게임 시스템의 확정 결과를 따르며 UI는 성공 전에 대기 화면을 제거하지 않는다.
+- 먼저 탈출한 도둑의 개인 결과가 `탈출함`으로 확정됐지만 전체 경기가 계속되면 **탈출 도둑 관전 HUD**로 전환한다. 기존 Personal Result Waiting Card는 사용하지 않는다.
+- 중립 배경, Full-screen Dim, 중앙 대기 Card와 Spinner를 만들지 않고 유효한 동료 도둑의 정상 1인칭 화면을 그대로 사용한다.
+- 관전 대상은 아직 탈출하지 않았고 접속 중이며 속박되지 않은 동료 도둑으로 제한한다. 대상이 유효하지 않게 되면 시스템이 제공한 다음 유효 대상을 표시한다.
+- 유효한 관전 대상이 없으면 별도 대기 화면으로 폴백하지 않는다. Host가 종료 조건을 확정하면 공통 결과 화면으로 전환한다.
+- 관전 HUD에는 중립색 Compact Label로 `관전 중`과 대상 닉네임을 표시하고, 경기 국면과 남은 시간은 시스템 Snapshot을 그대로 사용한다.
+- 관전자의 이전 Health, Weapon, Ammo, Inventory와 Interaction Prompt는 제거하고 관전 대상에게 원래 공개되는 정보만 표시한다.
+- 집주인 시점, Free Camera, 벽 너머 Outline·방향·거리·Map Marker, 발견하지 않은 Sewer 위치, Money Bag·탈출 경로의 숨은 상태와 최종 보상 예상값은 표시하지 않는다.
+- 가시성 제한은 UI의 표시 분기만 믿지 않고 공급 단계에서 적용한다. 전달되지 않은 값을 Placeholder나 추정값으로 만들지 않는다.
+- 관전 진입과 대상 전환은 위치·Scale 연출 없이 `120ms` Cross-fade를 사용한다. Reduce Motion에서는 즉시 전환한다.
+- 관전 상태를 승리 Celebration으로 표현하지 않는다. `탈출함`은 개인 결과이며 팀 최종 승패와 보상은 경기 종료 전 확정해 보이지 않는다.
+- 속박된 도둑은 구조 가능한 상태이므로 자신의 1인칭 화면과 속박 피드백을 유지한다. `체포됨`은 경기 종료와 동시에 확정되므로 체포자 전용 관전·대기 화면은 없다.
+- 설정·경기 나가기·게임 종료는 기존 In-game Menu 정책과 Action Metadata를 따른다.
 
 ### 8.29 Match Result Screen
 
-- 전체 경기 결과가 게임 시스템에서 확정되면 **승패 Header → Money Bag 중심 핵심 결과 요약 → 플레이어별 결과·기여 정보 → 다음 행동 Button** 순서의 단일 결과 화면을 표시한다.
-- 승패 Header는 결과를 가장 먼저 인식하게 하고, 핵심 요약은 승패를 만든 Money Bag 결과와 시스템이 제공한 주요 사건을 짧게 설명한다.
-- 플레이어 정보 영역은 각 플레이어의 역할·개인 결과와 시스템이 제공하는 기여 항목을 비교 가능한 반복 Row로 구성한다.
-- 다음 행동 영역은 결과 확인을 마친 뒤 가능한 행동만 제공하고 Button 우선순위는 기존 Primary·Secondary 규칙을 재사용한다.
-- 집주인과 도둑 결과 화면은 Layout·정보 순서·Component를 공유하고 역할 아이콘·제한적 Accent·Localization 결과 문구만 Variant로 변경한다.
-- UI는 승패, 기여도, Money Bag 결과와 가능한 다음 행동을 자체 계산하지 않고 확정된 결과 데이터를 표시한다.
-- 승패 Header의 결과 제목은 Black Han Sans `48px`, 역할 아이콘은 `40px`, Money Bag 결과 Illustration은 `96px`를 사용한다.
-- 승리 Variant는 Highlight Yellow Burst와 반듯한 구도로 명확한 성취감을 주고, 패배 Variant는 Error Accent와 살짝 기울어진 종이·테이프 구도로 아쉬움을 표현한다.
-- 패배 화면도 어두운 Full-screen Red·Black, 파손 효과와 비참한 캐릭터 묘사를 사용하지 않고 코믹한 경쟁 톤을 유지한다.
-- 승패를 색상과 구도만으로 구분하지 않고 결과 제목 Text와 결과 아이콘을 항상 함께 표시한다.
-- Role Color는 역할 아이콘과 제한적 Accent에만 사용하고 결과 화면 전체 배경 Fill을 역할별로 바꾸지 않는다.
-- 핵심 결과 요약은 게임 시스템이 제공한 결과 중 Money Bag 결과를 포함해 최대 `3개`의 Summary Card만 가로로 표시한다.
-- 각 Summary Card는 `32px` 아이콘, `16px` Label과 `24px` 핵심 값으로 구성하고 숫자 값에는 Tabular Numeral을 사용한다.
-- Card 간 정보 중요도를 장식 크기로 과장하지 않고 동일한 Component 구조를 유지하며 Money Bag Card는 배열의 첫 번째에 둔다.
-- 제공되지 않은 결과 항목은 `0`, `-`, `N/A` Placeholder로 채우지 않고 해당 Card 자체를 생략한다.
-- 표시할 Card가 `1~2개`뿐이면 빈 Slot을 만들지 않고 전체 Summary Group을 중앙 정렬한다.
-- 플레이어 결과 Row는 높이 `56px`로 하고 **플레이어명 → 역할 Chip → 개인 결과 Chip → 기여 지표 최대 2개** 순서로 한 줄에 배치한다.
-- 플레이어명은 `18px/700`, Chip과 기여 Label은 기존 Status Chip·정보 Text Token을 재사용하고 숫자 기여 값에는 Tabular Numeral을 사용한다.
-- 현재 플레이어 Row만 Highlight Yellow `2px` Outline으로 표시하고 별도의 `나` Label 또는 접근 가능한 현재 플레이어 설명을 함께 제공한다.
-- 역할별 전체 Row Fill, 크기 차이와 순위 Podium 표현은 사용하지 않아 역할과 승패를 서열처럼 보이게 하지 않는다.
-- 시스템이 제공하지 않은 기여 항목은 빈 열로 남기지 않고 생략하며 모든 Row는 비교 가능한 공통 Column 기준을 유지한다.
-- 결과 화면의 다음 행동 영역은 화면 하단 중앙에 최대 `3개` Button을 `16px` 간격으로 가로 배치한다.
-- 게임 시스템이 제공한 권장 다음 행동 `1개`만 Primary로 표시하고 나머지 가능한 행동은 Secondary로 표시한다.
-- UI는 행동의 노출·활성 조건과 권장 행동을 임의로 결정하지 않고 시스템이 전달한 Action Metadata를 따른다.
-- 자동 선택, 자동 Focus 실행과 결과 화면 자동 종료 Countdown을 사용하지 않으며 플레이어가 결과를 읽고 직접 행동을 선택하게 한다.
-- Button State·Focus·Disabled 이유와 입력 동작은 기존 공통 Button 규칙을 그대로 재사용한다.
-- 결과 화면 배경은 `200ms` Fade로 전환하고 Header와 Money Bag Illustration은 `220ms` 동안 `96%→100%` Scale+Fade로 등장한다.
-- Summary Group, Player Row Group과 Button Group은 위에서 아래 순서로 `60ms` 간격을 두고 각각 `160ms` Fade한다.
-- 개별 Summary Card나 Player Row마다 Stagger를 추가하지 않고 Group 단위만 나눠 전체 등장 시간을 짧게 유지한다.
-- 반복 Pulse, 무한 Loop Burst와 지속 Confetti를 사용하지 않으며 결과 데이터가 갱신되어도 전체 등장 Motion을 다시 실행하지 않는다.
-- Reduce Motion에서는 Scale·Stagger·Fade를 제거하고 확정된 결과 화면의 모든 요소를 동시에 표시한다.
-- 결과 화면의 주요 Content Container는 최대 너비 `1200px`로 하고 1920×1080 기준 사방 Safe Margin `80px`를 확보한다.
-- 21:9처럼 가로가 넓은 화면에서도 Header·Summary·Player Row·Button Group은 중앙 16:9 안전 영역 안에 유지하고 배경만 바깥 영역까지 확장한다.
-- 세로 공간이 부족하면 Header와 하단 Button Group은 고정하고 Player Row 영역만 Scroll Container로 전환한다.
-- Summary Card를 먼저 숨기거나 Text 크기를 축소하지 않으며 세로 간격을 Compact Token까지 줄인 뒤 Player Row Scroll을 적용한다.
-- Scroll 영역에는 상·하단 경계 단서와 Mouse Wheel·Keyboard Focus 이동을 제공하고 Button Group이 Scroll에 함께 밀려 화면 밖으로 나가지 않게 한다.
-- 확정된 승패 Header와 시스템이 제공한 다음 행동 Button은 상세 결과 데이터의 로딩·실패와 분리해 계속 표시한다.
-- Summary와 Player Row 데이터가 늦으면 해당 영역에만 기존 Skeleton Component를 사용하고 결과 화면 전체를 Loading Overlay로 다시 가리지 않는다.
-- 상세 결과 로딩이 실패하면 해당 영역을 기존 Inline Error 패턴과 명시적 재시도 행동으로 교체하되 이미 확정된 승패 문구는 Error 상태로 바꾸지 않는다.
-- 상세 기록 실패 때문에 결과 화면 이탈·다음 행동을 일괄 Disabled하지 않으며 각 Action의 사용 가능 여부는 시스템 Metadata를 따른다.
-- 재시도 성공 시 Skeleton·Error 영역만 실제 Summary·Player Row로 전환하고 Header·Button Layout과 Focus를 초기화하지 않는다.
-- 결과 화면 진입 시 게임 시스템이 제공한 권장 Primary Button에 Keyboard Focus를 두되 Focus만 설정하고 행동을 자동 실행하지 않는다.
-- `Esc` 입력만으로 결과 화면을 닫거나 이전 Gameplay 화면으로 돌아가지 않으며 화면 이탈은 명시적인 Action Button을 통해서만 수행한다.
-- 상세 Error의 재시도 행동이 있으면 Keyboard Focus 순서는 **재시도 → Secondary Actions → Primary Action**으로 구성한다.
-- 읽기 전용 Summary Card와 Player Row는 기본 Tab Focus 대상에서 제외하되 Screen Reader가 결과 정보를 순서대로 읽을 수 있는 접근성 구조는 제공한다.
-- Mouse 이동이나 결과 데이터 갱신으로 현재 Keyboard Focus를 강제로 Primary Button으로 되돌리지 않는다.
+- 전체 경기 결과 화면은 Host가 경기 국면을 `종료`로 확정한 뒤 접속 중인 모든 플레이어에게 동시에 표시한다. 먼저 탈출한 플레이어에게도 탈출 직후에는 표시하지 않는다.
+- 기존 Match Result Style Frame과 Personal Result Waiting Card의 구체 Layout·크기·Motion은 탐색 기록으로만 남기며 현재 구현 기준으로 사용하지 않는다.
+- 결과 화면은 추후 별도 재설계에서 정보 구조와 시각 구성을 확정한다. 이 절에서는 데이터 의미와 톤의 경계만 고정한다.
+- 반드시 다룰 정보 범주는 팀 최종 승패와 판정 이유, 플레이어별 역할과 최종 결과, 역할별 획득·손실 재화 및 상세 항목, 시스템이 기록한 결과 통계, 다음 행동이다.
+- 결과 통계는 기절·수면·테이저·속박 적용 횟수, 종료 시 속박 여부, 함정·금고·Money Bag·탈출 기여처럼 실제로 기록 가능한 사건을 후보로 삼는다. 정확한 항목과 Snapshot Schema는 별도 계약에서 확정한다.
+- 경기 중 속박은 상태이고 종료 시점까지 유지돼 `체포됨`으로 전환된 경우에도 속박 횟수와 종료 시 속박 여부는 별도 통계로 보존한다.
+- UI는 승패, 개인 결과, 재화, 기여도와 통계를 계산하거나 추론하지 않고 소유 모듈이 확정한 Snapshot을 표시한다.
+- 집주인 저지 보상은 최종 `체포됨` 인원을 기준으로 한 번만 표시하며 속박 통계를 별도 보상으로 중복 합산하지 않는다.
+- 결과 화면은 메뉴·로비보다 분명한 승부의 마무리를 제공하되 공포·잔혹함·과도한 조롱보다 코믹한 경쟁 톤을 유지한다.
+- 승패와 개인 결과는 색상에만 의존하지 않고 Text와 아이콘을 함께 사용한다. 숫자에는 Tabular Numeral을 사용한다.
+- 제공되지 않은 통계는 UI가 `0`으로 만들어 채우지 않으며 미제공·로딩·실패를 구분한다.
+- 결과 화면을 자동으로 닫거나 행동을 자동 실행하지 않는다. 가능한 다음 행동과 권장 행동은 시스템의 Action Metadata를 따른다.
 
 ### 8.30 In-game Menu
 
@@ -1356,7 +1307,7 @@ MVP 커스텀 Filled Silhouette 1차 제작 범위:
 - Money Bag Drop Binding은 Input System Metadata를 받기 전 임의 Keycap으로 확정하지 않는다.
 - 속박 동료는 Cable Tie 형태, Critical Accent와 `속박 · 구조 필요` Label을 함께 사용한다. 동료 위치·방향·거리는 노출하지 않는다.
 - 구조 행동을 시작하기 전에는 `가위 보유` 여부와 가위가 필요하다는 안내만 표시하고, 실제 Hold Progress와 입력 Keycap은 Context Interaction 단계에서만 제공한다.
-- `탈출함`, `체포됨`, `이탈`은 Host가 확정한 상태를 Compact Rail에 지속 표시한다. `탈출함`은 승리와 동일하지 않으므로 축하 연출이나 보상 표현을 사용하지 않는다.
+- 경기 진행 중 `탈출함`, `이탈`은 Host가 확정한 상태를 Compact Rail에 지속 표시한다. `체포됨`은 경기 종료와 동시에 확정되므로 공통 결과 화면에서 표시한다. `탈출함`은 승리와 동일하지 않으므로 축하 연출이나 보상 표현을 사용하지 않는다.
 - Money Bag을 떨어뜨리면 Slim Critical Notice에 사건과 제공된 원인을 표시하고 Objective를 재확보 행동으로 전환한다. 운반 제한은 즉시 해제하고 Taser와 일반 장비 상태를 정상 구조로 복구한다.
 - 떨어진 Money Bag은 플레이어 시야에 들어온 실제 World Object로만 판독하며 전역 Marker, 방향, 거리, Minimap과 벽 너머 Outline을 자동 제공하지 않는다.
 - 본인이 케이블타이에 속박되면 무기를 숨기고 묶인 손을 화면 하단에 낮게 표시하며, `속박` Persistent Status Pill과 좌우 하단 Cable Tie VFX를 함께 사용한다. 중앙 Crosshair와 시야는 유지한다.
@@ -1650,6 +1601,7 @@ Typography, 핵심 한·영 용어, 아이콘·Semantic Color Foundation과 MVP 
 
 | 날짜 | 변경 내용 |
 | --- | --- |
+| 2026-09-03 | 개인 결과 대기 화면을 폐기하고 탈출 도둑의 동료 1인칭 관전, 공급 단계 정보 제한, 경기 종료와 동시 체포·공통 결과 전환, 결과 통계 책임 경계를 확정 |
 | 2026-08-28 | 구조 취소·완료·50% 복귀와 개인 수면 Entry/Persistent·테이저·기절·속박 Persistent Style Frame v1 생성, 수면 Blur 규칙과 상호 배타 상태 우선순위 정합성 보완 |
 | 2026-08-27 | Thief HUD Self Bound·Rescue Blocked No Scissors·Rescue Progress Style Frame v1 생성, 속박 구조 흐름 사용자 검토 시작 |
 | 2026-08-27 | Thief HUD Base·Money Bag Carrying·Team Crisis Style Frame v1 사용자 승인, 기본·운반·수면·기절 방향 확정 |
