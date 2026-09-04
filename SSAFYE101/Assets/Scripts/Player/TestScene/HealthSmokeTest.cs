@@ -37,7 +37,14 @@ public class HealthSmokeTest : MonoBehaviour
         if (Keyboard.current.nKey.wasPressedThisFrame)
             target.ApplyDamage(new DamageRequest(0f,
                 target.transform.position + new Vector3(1f, 0f, 0f),   // 내 동쪽 1m에서 폭발
-                DamageSourceKind.Trap, 5f));                            // 데미지 0, 넉백만
+                DamageSourceKind.Trap, 5f));
+        if (Keyboard.current.mKey.wasPressedThisFrame)
+            target.ApplyDamage(new DamageRequest(30f,
+                target.transform.position + new Vector3(1f, 0f, 0f),   // 동쪽 1m에서
+                DamageSourceKind.Trap, 5f));                            // 피해 30 + 넉백 5
+                                                                        // 데미지 0, 넉백만
+        if (Keyboard.current.bKey.wasPressedThisFrame)
+            target.ApplyIncapacitation(IncapacitationKind.Disabled, 3f, DamageSourceKind.Trap); // b:테이저 3초
     }
 
     private void LogQueryResult()   // 행동만 — 언제 불릴지는 모름

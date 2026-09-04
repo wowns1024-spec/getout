@@ -27,11 +27,14 @@ namespace GetOut.Core
             PlayerMovementSettings settings,
             float deltaTime,
             float speedMultiplier,  //신규, 1f값이 정상
+            bool movementBlocked,   //true면 이동 의도 무효(행동불능)
             out Vector3 displacement)
             {
-
-                
-                //       점프까지 느려지면 낙하 물리가 깨짐. 이 결정을 주석으로 남길 것
+            // 행동불능이면 이동 의도 전체를 무효화 — 이동·점프·스프린트 동시 차단 (GAME_RULES, -199).
+            // 중력·넉백은 죽이지 않는다: 공중에서 기절하면 떨어져야 하고, 넉백은 intent를 거치지 않는다.
+            if (movementBlocked) intent = default;
+            //       점프까지 느려지면 낙하 물리가 깨짐. 이 결정을 주석으로 남길 것
+            if (movementBlocked) { intent = default; }
 
                 bool isRunning = intent.sprintHeld && state.stamina > 0f;   //달리기 키 눌러져있고 스태미나가 남아있다면
                 bool isJumping = intent.jumpPressed && state.stamina > settings.JumpStaminaCost;  //점프 키 눌러져있고 스테미나 남아있다면
