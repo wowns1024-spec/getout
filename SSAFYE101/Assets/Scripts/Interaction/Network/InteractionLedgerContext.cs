@@ -267,15 +267,15 @@ namespace GetOut.Interaction.Network
         private void Awake()
         {
             Restraints = new RestraintLedger();
+            CarSeats = new CarSeats(new CarEscapeSettings(_carDepartureHoldSeconds, _maxInteractDistance, _carSeatCount));
+            MoneyBag = new MoneyBagLedger(Restraints, new MoneyBagSettings(_repickupBlockSeconds, _maxInteractDistance));
             WeaponSettings weaponSettings = new WeaponSettings(
                 tranquilizerAmmo: 6, taserAmmo: 3, sleepSeconds: 5f, disableSeconds: 3f,
                 _tranquilizerRange, _taserRange, _rangedReuseSeconds,
                 _meleeRange, _meleeArcDegrees, _fryingPanReuseSeconds, _baseballBatReuseSeconds,
                 _fryingPanDamage, _baseballBatDamage, _meleeKnockbackMeters);
             WeaponAmmo = new WeaponAmmoLedger(weaponSettings);
-            WeaponRule = new WeaponUseRule(WeaponAmmo, Restraints, weaponSettings);
-            CarSeats = new CarSeats(new CarEscapeSettings(_carDepartureHoldSeconds, _maxInteractDistance, _carSeatCount));
-            MoneyBag = new MoneyBagLedger(Restraints, new MoneyBagSettings(_repickupBlockSeconds, _maxInteractDistance));
+            WeaponRule = new WeaponUseRule(WeaponAmmo, Restraints, MoneyBag, CarSeats, weaponSettings);
             Equipment = new EquipmentInventory(Restraints, MoneyBag, CarSeats,
                 new EquipmentInventorySettings(_generalSlots, _repickupBlockSeconds, _maxInteractDistance, _cableTieMaxStack));
             Doors = new DoorLedger(Restraints, CarSeats, new DoorSettings(_maxInteractDistance));

@@ -7,6 +7,8 @@ namespace GetOut.Interaction.Tests
     public class WeaponUseRuleTests
     {
         private RestraintLedger _restraints;
+        private MoneyBagLedger _moneyBag;
+        private CarSeats _carSeats;
         private WeaponAmmoLedger _ammo;
         private WeaponUseRule _rule;
 
@@ -19,8 +21,10 @@ namespace GetOut.Interaction.Tests
         public void SetUp()
         {
             _restraints = new RestraintLedger();
+            _moneyBag = new MoneyBagLedger(_restraints, new MoneyBagSettings(0.5f, 3f));
+            _carSeats = new CarSeats(new CarEscapeSettings(2f, 3f, 4));
             _ammo = new WeaponAmmoLedger(WeaponSettings.Default);
-            _rule = new WeaponUseRule(_ammo, _restraints, WeaponSettings.Default);
+            _rule = new WeaponUseRule(_ammo, _restraints, _moneyBag, _carSeats, WeaponSettings.Default);
         }
 
         private static ActorSnapshot Actor(int id, PlayerRole role, float elapsed = 10f,
@@ -81,6 +85,13 @@ namespace GetOut.Interaction.Tests
                 Is.EqualTo(WeaponUseDenyReason.ActorIncapacitated));
             _restraints.Restrain(3);
             Assert.That(_rule.TryBeginUse(Actor(3, PlayerRole.Thief), Taser, 0f).Reason, Is.EqualTo(WeaponUseDenyReason.ActorRestrained));
+        }
+
+        [Test]
+        public void 탑승_중엔_공격할_수_없다()
+        {
+            Assert.That(_carSeats.TryBoard(Actor(8, PlayerRole.Thief, elapsed: 330f)).Allowed, Is.True);
+            Assert.That(_rule.TryBeginUse(Actor(8, PlayerRole.Thief), Taser, 0f).Reason, Is.EqualTo(WeaponUseDenyReason.AboardCar));
         }
 
         [Test]

@@ -68,12 +68,16 @@ namespace GetOut.Interaction
     {
         private readonly WeaponAmmoLedger _ammo;
         private readonly RestraintLedger _restraints;
+        private readonly MoneyBagLedger _moneyBag;
+        private readonly CarSeats _carSeats;
         private readonly WeaponSettings _settings;
 
-        public WeaponUseRule(WeaponAmmoLedger ammo, RestraintLedger restraints, in WeaponSettings settings)
+        public WeaponUseRule(WeaponAmmoLedger ammo, RestraintLedger restraints, MoneyBagLedger moneyBag, CarSeats carSeats, in WeaponSettings settings)
         {
             _ammo = ammo ?? throw new System.ArgumentNullException(nameof(ammo));
             _restraints = restraints ?? throw new System.ArgumentNullException(nameof(restraints));
+            _moneyBag = moneyBag ?? throw new System.ArgumentNullException(nameof(moneyBag));
+            _carSeats = carSeats ?? throw new System.ArgumentNullException(nameof(carSeats));
             _settings = settings;
         }
 
@@ -116,6 +120,16 @@ namespace GetOut.Interaction
             if (_restraints.IsRestrained(attacker.ActorId))
             {
                 return WeaponUseVerdict.Deny(WeaponUseDenyReason.ActorRestrained);
+            }
+            // "돈보따리를 든 캐릭터는 … 무기로 공격하거나 일반 장비를 사용할 수 없다"(131행)
+            if (_moneyBag.CarrierId == attacker.ActorId)
+            {
+                return WeaponUseVerdict.Deny(WeaponUseDenyReason.CarryingMoneyBag);
+            }
+            // "탑승한 도둑은 무기로 공격하거나 일반 장비를 사용할 수 없지만 … 하차할 수 있다"(165행)
+            if (_carSeats.IsAboard(attacker.ActorId))
+            {
+                return WeaponUseVerdict.Deny(WeaponUseDenyReason.AboardCar);
             }
             if (_ammo.IsOnCooldown(attacker.ActorId, weapon.Kind, now))
             {
