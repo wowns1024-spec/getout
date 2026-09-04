@@ -81,9 +81,13 @@ namespace GetOut.Player
             if (!Object.HasStateAuthority) return;
 
             HealthState state = ReadState();
+
+            bool knockbackImmune = HealthRules.IsKnockbackImmune(state.kind);
             state = HealthCalculator.ApplyDamage(state, request, settings);
+
             WriteState(state);
-            if (request.KnockbackPower > 0f && movement != null)
+
+            if (request.KnockbackPower > 0f && movement != null && !knockbackImmune)
                 movement.ApplyKnockback(request.SourcePosition, request.KnockbackPower);
             // 체력 반영 후 넉백 — 기절 전이가 일어나도 밀림은 유지 (의도)
         }

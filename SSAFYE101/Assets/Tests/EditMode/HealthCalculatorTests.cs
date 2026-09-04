@@ -284,4 +284,72 @@ public class HealthCalculatorTests
         Assert.AreEqual(5f, next.ccDuration, 0.001f);
         Assert.AreEqual(1f, next.timeSinceCc, 0.001f);
     }
+
+    // TODO: 기절_중에는_추가_피해를_받지_않는다
+    //   kind=KnockedOut, health를 0이 아닌 값(예: 70)으로 조립 ← health 기준 가드였다면 여기서 실패
+    //   피해 30 적용 → health 70 그대로, ccDuration·timeSinceCc도 불변
+    [Test]
+    public void 기절_중에는_추가_피해를_받지_않는다()
+    {
+        HealthState state = NormalState();
+        state.kind = IncapacitationKind.KnockedOut;
+        state.ccDuration = 15f;
+        state.timeSinceCc = 3f;
+
+        DamageRequest req = new DamageRequest(30f, Vector3.zero, DamageSourceKind.OwnerAttack, 0f);
+
+        HealthState next = HealthCalculator.ApplyDamage(state, in req, settings);
+
+        Assert.AreEqual(state.health, next.health, 0.001f);
+        Assert.AreEqual(state.ccDuration, next.ccDuration, 0.001f);
+        Assert.AreEqual(state.timeSinceCc, next.timeSinceCc, 0.001f);
+    }
+    // TODO: 수면_중_피해로_체력이_0이_되면_기절로_전환된다
+    //   kind=Asleep, ccDuration=5f, timeSinceCc=2f, health=30
+    //   피해 30 → kind=KnockedOut, ccDuration=KnockoutDuration, timeSinceCc=0
+    //   (수면이 "즉시 종료"됐다는 증거 = ccDuration이 5에서 기절값으로 교체)
+    [Test]
+    public void 수면_중_피해로_체력이_0이_되면_기절로_전환된다()
+    {
+        HealthState state = NormalState();
+        state.health = 30f;
+        state.kind = IncapacitationKind.Asleep;
+        state.ccDuration = 5f;
+        state.timeSinceCc = 2f;
+
+        DamageRequest req = new DamageRequest(30f, Vector3.zero, DamageSourceKind.OwnerAttack, 0f);
+
+        HealthState next = HealthCalculator.ApplyDamage(state, in req, settings);
+
+        Assert.AreEqual(IncapacitationKind.KnockedOut, next.kind);
+        Assert.AreEqual(settings.KnockoutDuration, next.ccDuration, 0.001f);
+        Assert.AreEqual(0f, next.timeSinceCc, 0.001f);
+
+    }
+    // TODO: 수면_중_피해는_정상_적용된다
+    //   kind=Asleep, health=70, 피해 30 → health 40, kind는 Asleep 유지
+    [Test]
+    public void 수면_중_피해는_정상_적용된다()
+    {
+        HealthState state = NormalState();
+        state.kind = IncapacitationKind.Asleep;
+        state.ccDuration = 5f;
+        state.timeSinceCc = 2f;
+
+        DamageRequest req = new DamageRequest(30f, Vector3.zero, DamageSourceKind.OwnerAttack, 0f);
+
+        HealthState next = HealthCalculator.ApplyDamage(state, in req, settings);
+
+        Assert.AreEqual(state.health-req.Amount,next.health,0.001f);
+    }
+
+
+    [Test]// GAME_RULES: 기절·수면은 넉백 면역, 테이저는 규정 없어 허용 (-199)
+    public void 넉백_면역은_기절과_수면에만_적용된다()
+    {
+        Assert.IsFalse(HealthRules.IsKnockbackImmune(IncapacitationKind.None));
+        Assert.IsFalse(HealthRules.IsKnockbackImmune(IncapacitationKind.Disabled));
+        Assert.IsTrue(HealthRules.IsKnockbackImmune(IncapacitationKind.Asleep));
+        Assert.IsTrue(HealthRules.IsKnockbackImmune(IncapacitationKind.KnockedOut));
+    }
 }
