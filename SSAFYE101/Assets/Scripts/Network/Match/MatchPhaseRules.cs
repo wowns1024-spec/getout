@@ -50,7 +50,8 @@ namespace GetOut.Network
             => sessionElapsedSeconds - PreparationSeconds;
 
         /// <summary>
-        /// 지금 국면이 끝날 때까지 남은 초. <b>0 아래로 내려가지 않는다.</b>
+        /// 준비 단계에서는 준비 종료까지, 침입·탈출 단계에서는 경찰 도착까지 남은 초.
+        /// <b>0 아래로 내려가지 않는다.</b>
         ///
         /// <para>
         /// <b>이 뺄셈이 여기 있는 이유.</b> UI 는 남은 시간을 그리는데 Network 가 내는
