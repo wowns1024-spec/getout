@@ -11,5 +11,6 @@ namespace GetOut.Interaction
         AboardCar,          // 자동차 탑승 중
         TooFar,             // 유효 거리 밖
         NoLineOfSight,      // 환경 장애물에 시야가 막혔다 (시작 조건 공통 기준)
+        PreparationLocked,  // 준비 시간(본게임 시작 전 60초)에는 도둑이 문을 여닫을 수 없다 — 침입은 본게임부터
     }
 }

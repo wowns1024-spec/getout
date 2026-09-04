@@ -18,12 +18,14 @@ namespace GetOut.Interaction.Network
         [SerializeField] private InteractionLedgerContext _context;
         [SerializeField] private LayerMask _sightBlockingLayers;
         [SerializeField] private float _sightProbeHeight = 1f;
-        // [테스트전용] 경기 타이머 주인이 정해지면 실측으로 교체 — 다른 어댑터와 같은 지점.
-        [SerializeField] private float _matchElapsedSecondsStub = 330f;
 
         // 복제 상태 — 클라이언트 표시용. 확정은 Host의 장부가 한다.
         [Networked] public byte LocationState { get; private set; }   // MoneyBagLocation
         [Networked] public int CarrierActorId { get; private set; }   // 0 = 운반자 없음
+        // 한 번이라도 운반된 적이 있는가 — 표시 전용. 금고에서 갓 해방된 돈은 "금고 안의 돈"
+        // 형태로, 누군가 들었다 놓은 뒤부터는 보따리 형태로 보인다. 장부에는 이 구분이 없다
+        // (판정은 위치만 본다)라 어댑터가 복제 상태로 든다. 한 방향 래치 — 되돌리지 않는다.
+        [Networked] public NetworkBool HasBeenCarried { get; private set; }
 
         public MoneyBagLocation Location => (MoneyBagLocation)LocationState;
 
@@ -66,8 +68,8 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            if (!ActorSnapshotProbe.TryBuild(Runner, _context, requester, transform.position,
-                    _sightBlockingLayers, _sightProbeHeight, _matchElapsedSecondsStub, out ActorSnapshot snapshot))
+            if (!ActorSnapshotProbe.TryBuild(Runner, _context, requester, transform.position, transform,
+                    InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _context.MatchElapsedSeconds, out ActorSnapshot snapshot))
             {
                 return;
             }
@@ -75,8 +77,9 @@ namespace GetOut.Interaction.Network
             if (result.Allowed)
             {
                 SyncReplicatedState();
+                return;
             }
-            // 거부는 무응답 — 사유 통지(UI 문구)는 RPC 수신 가능해진 뒤 후속.
+            _context.NotifyDenied(requester, InteractionDenial.MoneyBagPickup(result.Reason));
         }
 
         public void HostInteractReleased(PlayerRef requester)
@@ -108,8 +111,8 @@ namespace GetOut.Interaction.Network
             {
                 return false;
             }
-            if (!ActorSnapshotProbe.TryBuild(Runner, _context, requester, transform.position,
-                    _sightBlockingLayers, _sightProbeHeight, _matchElapsedSecondsStub, out ActorSnapshot snapshot))
+            if (!ActorSnapshotProbe.TryBuild(Runner, _context, requester, transform.position, transform,
+                    InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _context.MatchElapsedSeconds, out ActorSnapshot snapshot))
             {
                 return false;
             }
@@ -118,8 +121,10 @@ namespace GetOut.Interaction.Network
             {
                 transform.position = dropPosition;
                 SyncReplicatedState();
+                return true;
             }
-            return result.Allowed;
+            _context.NotifyDenied(requester, InteractionDenial.MoneyBagDrop(result.Reason));
+            return false;
         }
 
         // 강제 드롭 — 피격·수면·기절·속박·함정 사건의 어댑터가 부른다. 운반자가 아니면
@@ -154,6 +159,10 @@ namespace GetOut.Interaction.Network
         {
             LocationState = (byte)_context.MoneyBag.Location;
             CarrierActorId = _context.MoneyBag.CarrierId;
+            if (_context.MoneyBag.Location == MoneyBagLocation.Carried)
+            {
+                HasBeenCarried = true;
+            }
         }
     }
 }

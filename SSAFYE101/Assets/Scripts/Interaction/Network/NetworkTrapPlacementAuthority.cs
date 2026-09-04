@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Fusion;
 using UnityEngine;
@@ -20,10 +21,16 @@ namespace GetOut.Interaction.Network
         [SerializeField] private InteractionLedgerContext _context;
         [SerializeField] private LayerMask _sightBlockingLayers;
         [SerializeField] private float _sightProbeHeight = 1f;
-        // [테스트전용] 경기 타이머 주인이 정해지면 실측으로 교체.
-        [SerializeField] private float _matchElapsedSecondsStub = 330f;
-        // 설치 완료 시 스폰할 함정 실물 프리팹 — 배선 대장 항목.
-        [SerializeField] private NetworkPlacedTrapAuthority _placedTrapPrefab;
+        // 설치 완료 시 스폰할 종류별 함정 실물 프리팹 — 배선 대장 항목.
+        // 종류가 늘어도 여기 한 줄만 추가하면 되도록 배열로 둔다(바닥 장비 외형 뷰와 같은 문법).
+        [Serializable]
+        private struct KindPrefab
+        {
+            public TrapKind Kind;
+            public NetworkPlacedTrapAuthority Prefab;
+        }
+
+        [SerializeField] private KindPrefab[] _placedTrapPrefabs;
 
         // 복제 상태 — 설치 진행 게이지 표시용.
         [Networked] public NetworkBool IsPlacing { get; private set; }
@@ -31,6 +38,7 @@ namespace GetOut.Interaction.Network
 
         private readonly Dictionary<TrapKind, TrapPlacementRule> _rules = new Dictionary<TrapKind, TrapPlacementRule>();
         private TrapPlacementRule _activeRule;
+        private TrapKind _activeKind;
         private float _elapsed;
         private Vector3 _lockedPosition;
         private Quaternion _lockedRotation;
@@ -67,11 +75,14 @@ namespace GetOut.Interaction.Network
             {
                 return false;
             }
-            if (!rule.TryBeginPlacement(in snapshot).Allowed)
+            HoldRuleVerdict verdict = rule.TryBeginPlacement(in snapshot);
+            if (!verdict.Allowed)
             {
+                _context.NotifyDenied(Object.InputAuthority, InteractionDenial.TrapPlacement(verdict.Reason));
                 return false;
             }
             _activeRule = rule;
+            _activeKind = kind;
             _elapsed = 0f;
             _lockedPosition = worldPosition;
             _lockedRotation = worldRotation;
@@ -81,8 +92,9 @@ namespace GetOut.Interaction.Network
         }
 
         // 배치 취소(우클릭)·피격 사건 공용 입구. "유효하지 않으면 설치를 취소하고 수량을
-        // 소모하지 않는다" — 취소 경로는 소모가 없다.
-        public void HostAbandonPlacement()
+        // 소모하지 않는다" — 취소 경로는 소모가 없다. 사유는 호출자가 안다(우클릭=InputReleased,
+        // 피격=Damaged 등) — 통지에 그대로 실린다.
+        public void HostAbandonPlacement(HoldCancelReason reason = HoldCancelReason.InputReleased)
         {
             if (!HasStateAuthority || _activeRule == null)
             {
@@ -90,6 +102,7 @@ namespace GetOut.Interaction.Network
             }
             // 잠금 해제가 목적이라 스냅샷 구성 실패와 무관하게 반드시 푼다.
             _context.TrapSiteSource.ReleaseSite(PlacerActorId);
+            _context.NotifyDenied(Object.InputAuthority, InteractionDenial.TrapPlacementCanceled(reason));
             ClearPlacement();
         }
 
@@ -106,9 +119,12 @@ namespace GetOut.Interaction.Network
                 ClearPlacement();
                 return;
             }
-            if (!_activeRule.CanContinue(in snapshot).Allowed)
+            HoldRuleVerdict verdict = _activeRule.CanContinue(in snapshot);
+            if (!verdict.Allowed)
             {
                 _activeRule.AbandonPlacement(in snapshot);
+                _context.NotifyDenied(Object.InputAuthority,
+                    InteractionDenial.TrapPlacementCanceled(HoldReasonMapping.ToCancelReason(verdict.Reason, snapshot.Incapacitation)));
                 ClearPlacement();
                 return;
             }
@@ -124,25 +140,43 @@ namespace GetOut.Interaction.Network
             // 등록·잠금 해제까지 코어가 한다. 성공하면 실물을 잠긴 포즈에 스폰한다.
             if (_activeRule.TryCompletePlacement(in snapshot, out int placementId))
             {
-                SpawnPlacedTrap(placementId);
+                SpawnPlacedTrap(_activeKind, placementId);
             }
             ClearPlacement();
         }
 
-        private void SpawnPlacedTrap(int placementId)
+        private void SpawnPlacedTrap(TrapKind kind, int placementId)
         {
-            if (_placedTrapPrefab == null)
+            NetworkPlacedTrapAuthority prefab = FindPrefab(kind);
+            if (prefab == null)
             {
-                Debug.LogWarning("[NetworkTrapPlacementAuthority] 함정 실물 프리팹이 비어 있다 — 장부에만 기록됐다(배선 필요)");
+                Debug.LogWarning($"[NetworkTrapPlacementAuthority] {kind} 실물 프리팹이 비어 있다 — 장부에만 기록됐다(배선 필요)");
                 return;
             }
-            NetworkObject spawned = Runner.Spawn(_placedTrapPrefab.GetComponent<NetworkObject>(), _lockedPosition, _lockedRotation);
+            NetworkObject spawned = Runner.Spawn(prefab.GetComponent<NetworkObject>(), _lockedPosition, _lockedRotation);
             spawned.GetComponent<NetworkPlacedTrapAuthority>().HostInitialize(placementId);
+        }
+
+        private NetworkPlacedTrapAuthority FindPrefab(TrapKind kind)
+        {
+            if (_placedTrapPrefabs == null)
+            {
+                return null;
+            }
+            for (int i = 0; i < _placedTrapPrefabs.Length; i++)
+            {
+                if (_placedTrapPrefabs[i].Kind == kind)
+                {
+                    return _placedTrapPrefabs[i].Prefab;
+                }
+            }
+            return null;
         }
 
         private void ClearPlacement()
         {
             _activeRule = null;
+            _activeKind = TrapKind.None;
             _elapsed = 0f;
             IsPlacing = false;
             PlacementElapsed = 0f;
@@ -167,8 +201,8 @@ namespace GetOut.Interaction.Network
 
         private bool TryBuildSnapshot(Vector3 targetPosition, out ActorSnapshot snapshot)
         {
-            return ActorSnapshotProbe.TryBuild(Runner, _context, Object.InputAuthority, targetPosition,
-                _sightBlockingLayers, _sightProbeHeight, _matchElapsedSecondsStub, out snapshot);
+            return ActorSnapshotProbe.TryBuild(Runner, _context, Object.InputAuthority, targetPosition, null,
+                InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _context.MatchElapsedSeconds, out snapshot);
         }
     }
 }

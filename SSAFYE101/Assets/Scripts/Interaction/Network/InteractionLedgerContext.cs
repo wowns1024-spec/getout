@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using Fusion;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using GetOut.Core;
 
 namespace GetOut.Interaction.Network
 {
@@ -21,16 +23,36 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _carDepartureHoldSeconds = 2f;
         [SerializeField] private int _carSeatCount = 4;
         // [테스트전용] 함정 값 — 원문 확정(설치 2초·회수 1초·작동 준비 1초)과 미정(반경·둔화·한도).
-        [SerializeField] private int _trapMaxCarried = 2;
-        [SerializeField] private int _trapMaxActivePlacements = 3;
+        // GAME_RULES 원문은 "함정 소지 한도는 4개, 맵 동시 설치 한도는 6개"이나, 준비 시간에
+        // 전 종류를 각 4개씩 기본 지급하기로 하면서(2026-09-03 사용자 확정) 소지 한도를 28로
+        // 올렸다 — 종류 합산 한도라 종류가 늘어도 지급이 잘리지 않게 여유를 둔다. 원문 개정은 팀 확인 안건.
+        [SerializeField] private int _trapMaxCarried = 28;
+        [SerializeField] private int _trapMaxActivePlacements = 6;
         [SerializeField] private float _trapPlaceHoldSeconds = 2f;
         [SerializeField] private float _trapRetrieveHoldSeconds = 1f;
         [SerializeField] private float _trapMinPlayerDistance = 1f;
         [SerializeField] private float _trapMinTrapSpacing = 1f;
         [SerializeField] private float _legoDetectionRadius = 0.5f;
         [SerializeField] private float _legoArmingSeconds = 1f;
-        [SerializeField] private float _legoMoveSpeedMultiplier = 0.5f;
+        // GAME_RULES: "이동속도를 3초 동안 30% 감소" — 배수 0.7이 그 문장이다.
+        [SerializeField] private float _legoMoveSpeedMultiplier = 0.7f;
         [SerializeField] private float _legoEffectSeconds = 3f;
+        [SerializeField] private float _bananaDetectionRadius = 0.5f;
+        [SerializeField] private float _bananaArmingSeconds = 1f;
+        [SerializeField] private float _bananaKnockbackMeters = 6f;
+        // 거리(m) → Player 넉백 세기(초기 속도 m/s) 변환 계수. Player 넉백은 초기 속도를 1초 잔존율
+        // 0.001로 감쇠시키므로 이동 거리 ≈ 초기 속도 ÷ ln(1000) ≈ 속도 ÷ 6.9 — 그 역수가 이 값이다.
+        // Player 감쇠 설정의 사본이라 그쪽이 감쇠를 바꾸면 여기도 바꾼다(설정 자산을 직접 읽으려면
+        // Player 어셈블리 참조가 생겨 두지 않는다). 실제 몇 m 밀리는지는 플레이테스트에서 맞춘다.
+        [SerializeField] private float _knockbackSpeedPerMeter = 6.91f;
+        [SerializeField] private float _slimeDetectionRadius = 0.5f;
+        [SerializeField] private float _slimeArmingSeconds = 1f;
+        [SerializeField] private float _slimeMoveSpeedMultiplier = 0.5f;
+        // 체류형이라 짧다 — 겹쳐 있는 동안 매 틱 갱신되고, 벗어나면 이 시간 뒤 풀린다.
+        // 길게 잡으면 "위에 있는 동안"이 아니라 "밟으면 오래 느려짐"이 된다.
+        [SerializeField] private float _slimeEffectSeconds = 1.5f;
+
+        public float KnockbackSpeedPerMeter => _knockbackSpeedPerMeter;
 
         public RestraintLedger Restraints { get; private set; }
         public CarSeats CarSeats { get; private set; }
@@ -53,6 +75,37 @@ namespace GetOut.Interaction.Network
 
         // 종료 판정 어댑터의 자기 등록 — 탈출 확정·종료 판정 합류 지점을 다른 어댑터가 부른다.
         public NetworkMatchAuthority MatchAuthority { get; set; }
+
+        // 자동차 어댑터의 자기 등록 — 이탈 정리처럼 좌석 장부를 직접 비운 쪽이 좌석 복제
+        // 동기화를 부르는 통로(돈보따리와 같은 문법). null = 자동차 미스폰(5분 전).
+        public NetworkCarAuthority CarAuthority { get; set; }
+
+        // 경기 국면·시계 공급자 — MatchBridgeInstaller가 NetworkServicesMatchBridge로 채운다
+        // (역할 공급과 같은 문법). null = 미배선. 스폰 배선은 [테스트전용] 자체 시계로
+        // 국면을 흉내 내고, 조기 종료 통보는 갈 곳이 없어 건너뛴다.
+        public IMatchPhaseBridge MatchPhaseBridge { get; set; }
+
+        // 스폰 배선의 자기 등록 — 시작 조건 검사(MatchBridgeInstaller)가 지연 해석으로 찾는다.
+        public NetworkMatchSpawner MatchSpawner { get; set; }
+
+        // [테스트전용] 시계 미배선 시의 본게임 경과 초 — 어댑터 7곳에 흩어져 있던 스텁을
+        // 한 곳으로 모았다. 탈출 창(300~360) 안의 값이라 검증 씬에서 탈출이 열려 있다.
+        [SerializeField] private float _matchElapsedSecondsStub = 330f;
+
+        // 본게임 경과 초 — 스냅샷이 실어 규칙(EscapeTimeWindow·재획득 금지)이 읽는다.
+        // 브리지가 있고 시계가 돌면 그 값, 아니면 스텁. 국면을 올리는 시계와 같은 값이라
+        // "국면은 탈출인데 홀드는 거절"이 생기지 않는다.
+        public float MatchElapsedSeconds
+        {
+            get
+            {
+                if (MatchPhaseBridge != null && MatchPhaseBridge.TryGetMatchElapsedSeconds(out float seconds))
+                {
+                    return seconds;
+                }
+                return _matchElapsedSecondsStub;
+            }
+        }
 
         // 종료 판정 장부 — 도둑 명부가 필요해(역할 확정 후) Awake가 아니라 경기 시작
         // 배선이 지연 생성한다. null = 판이 아직 시작 전(단독 검증 씬 포함).
@@ -81,6 +134,33 @@ namespace GetOut.Interaction.Network
             _interactables.Remove(interactable);
         }
 
+        // 거부·취소 통지의 통로 — 어댑터는 요청자(PlayerRef)만 알고, 그 클라이언트로 가는
+        // 길(아바타의 입력 릴레이)은 모른다. 릴레이가 Spawned(Host)에서 자기 입력 권한자로
+        // 등록하고, 어댑터는 여기에 맡긴다. 릴레이가 없으면(아바타 부재·이탈 직후) 조용히
+        // 버린다 — 통지는 표시용이지 판정이 아니다.
+        private readonly Dictionary<PlayerRef, InteractionInputRelay> _relays = new Dictionary<PlayerRef, InteractionInputRelay>();
+
+        public void RegisterRelay(PlayerRef player, InteractionInputRelay relay)
+        {
+            _relays[player] = relay;
+        }
+
+        public void UnregisterRelay(PlayerRef player, InteractionInputRelay relay)
+        {
+            if (_relays.TryGetValue(player, out InteractionInputRelay current) && current == relay)
+            {
+                _relays.Remove(player);
+            }
+        }
+
+        public void NotifyDenied(PlayerRef player, in InteractionDenial denial)
+        {
+            if (_relays.TryGetValue(player, out InteractionInputRelay relay) && relay != null)
+            {
+                relay.HostNotifyDenied(in denial);
+            }
+        }
+
         // 멀티 피어 에디터 검증에서는 FindFirstObjectByType이 다른 피어 씬의 컨텍스트를
         // 집을 수 있다 — 자기 씬 것만 찾는다. 정식 배선(부트스트랩 주입)까지의 안전판.
         public static InteractionLedgerContext FindInScene(Scene scene)
@@ -100,8 +180,9 @@ namespace GetOut.Interaction.Network
         // 씬과 함께 사라지므로 게임 씬의 역할 소스는 NetworkServices의 역할 스냅샷이다.
         public IActorRoleSource RoleSource { get; set; }
 
-        // 기절 공급자 — 실측은 Player 파트(상태이상) 착륙 시 교체. [테스트전용] 스텁은
-        // "기절자 없음" — 케이블타이 시작이 전부 거부되는 것이 미배선의 정직한 기본값이다
+        // 기절 공급자 — RoleSourceInstaller가 IncapacitationQuerySource(Player의
+        // IIncapacitationQuery 브리지)로 채운다. [테스트전용] 스텁은 "기절자 없음" —
+        // 케이블타이 시작이 전부 거부되는 것이 미배선의 정직한 기본값이다
         // (아무나 묶이는 통과값보다 안전).
         private sealed class NoKnockouts : IKnockoutSource
         {
@@ -119,6 +200,28 @@ namespace GetOut.Interaction.Network
         {
             get => _knockoutSource ?? _noKnockouts;
             set => _knockoutSource = value;
+        }
+
+        // 상태이상 공급자 — 스냅샷의 상태이상 칸(종류 구분)을 채운다. 기절 공급자와 같은
+        // 브리지 실물이 둘 다 구현한다. [테스트전용] 스텁은 "상태 없음" — 홀드가 상태이상으로
+        // 취소되지 않고 좌석 승계가 일어나지 않는 것이 미배선의 기본값이다(실물이 없으면
+        // 상태이상을 걸 주체도 없다).
+        private sealed class NoIncapacitation : IIncapacitationSource
+        {
+            public bool TryGetIncapacitation(int actorId, out IncapacitationKind kind)
+            {
+                kind = IncapacitationKind.None;
+                return false;
+            }
+        }
+
+        private static readonly IIncapacitationSource _noIncapacitation = new NoIncapacitation();
+        private IIncapacitationSource _incapacitationSource;
+
+        public IIncapacitationSource IncapacitationSource
+        {
+            get => _incapacitationSource ?? _noIncapacitation;
+            set => _incapacitationSource = value;
         }
 
         // 설치 지점 공급자 — 실측(조준 레이캐스트·표면 분류·좌표 잠금)은 배치 입력 해석이
@@ -165,7 +268,11 @@ namespace GetOut.Interaction.Network
             TrapCatalog.Register(new TrapDefinition(
                 TrapKind.Lego,
                 _legoDetectionRadius,
-                TrapSurfaceKind.Floor | TrapSurfaceKind.Stairs | TrapSurfaceKind.FurnitureTop,
+                // 표면 분류를 벽·바닥·문 셋으로 운용한다(사용자 확정) — 맵 층이 계단·가구
+                // 상판까지 Floor로 표시하므로 정의는 Floor 하나로 계단·가구 위를 함께 덮는다.
+                // enum의 나머지 값은 원문 분류를 보존한 자리고, 그 표면을 요구하는 함정이
+                // 생기면 그때 정의에 더한다.
+                TrapSurfaceKind.Floor,
                 _legoArmingSeconds,
                 new TrapEffect(
                     alertsOnTrigger: true,
@@ -175,6 +282,39 @@ namespace GetOut.Interaction.Network
                     damage: 0f,
                     dropsMoneyBag: true,
                     consumedOnTrigger: true)));
+            // 바나나 — 넉백 축의 첫 인스턴스. 둔화·피해 없이 밀어내기만 한다.
+            TrapCatalog.Register(new TrapDefinition(
+                TrapKind.Banana,
+                _bananaDetectionRadius,
+                TrapSurfaceKind.Floor,
+                _bananaArmingSeconds,
+                new TrapEffect(
+                    alertsOnTrigger: true,
+                    moveSpeedMultiplier: 1f,
+                    effectSeconds: 0f,
+                    incapacitationOnTrigger: IncapacitationKind.None,
+                    damage: 0f,
+                    dropsMoneyBag: true,
+                    consumedOnTrigger: true,
+                    knockbackDistanceMeters: _bananaKnockbackMeters)));
+            // 슬라임 — 첫 재사용형(consumedOnTrigger 거짓). 겹침 보고가 매 틱 들어오고
+            // 소모되지 않으므로 "위에 있는 동안 둔화"가 지속시간 갱신으로 성립한다.
+            // 돈보따리를 떨어뜨리지 않는 이유: 남아 있는 함정이라 매 틱 떨어뜨리면
+            // 그 자리가 돈보따리 영구 봉쇄 구역이 된다. 원문의 강제 드롭 문장도
+            // 레고 함정을 대상으로 한다.
+            TrapCatalog.Register(new TrapDefinition(
+                TrapKind.Slime,
+                _slimeDetectionRadius,
+                TrapSurfaceKind.Floor,
+                _slimeArmingSeconds,
+                new TrapEffect(
+                    alertsOnTrigger: true,
+                    moveSpeedMultiplier: _slimeMoveSpeedMultiplier,
+                    effectSeconds: _slimeEffectSeconds,
+                    incapacitationOnTrigger: IncapacitationKind.None,
+                    damage: 0f,
+                    dropsMoneyBag: false,
+                    consumedOnTrigger: false)));
             TrapActivation = new TrapActivationRule(TrapPlacements, TrapCatalog, MoneyBag);
         }
 

@@ -9,6 +9,8 @@ namespace GetOut.Interaction
     public enum TrapKind
     {
         None = 0,
-        Lego = 1, // MVP의 기본 함정 1종
+        Lego = 1,   // MVP의 기본 함정 — 밟는 순간 발동하고 소모된다
+        Banana = 2, // 넉백 — 밟는 순간 발동하고 소모된다
+        Slime = 3,  // 체류형 둔화 — 소모되지 않고 겹쳐 있는 동안 갱신된다
     }
 }
