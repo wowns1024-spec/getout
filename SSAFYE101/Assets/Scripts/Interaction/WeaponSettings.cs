@@ -17,7 +17,8 @@ namespace GetOut.Interaction
         public readonly float RangedReuseSeconds;  // 설정값
         public readonly float MeleeRange;          // 설정값 — 정면 부채꼴 반경
         public readonly float MeleeArcDegrees;     // 설정값 — 정면 좌우 합계 각
-        public readonly float MeleeReuseSeconds;   // 설정값
+        public readonly float FryingPanReuseSeconds;   // 설정값 — 가볍고 빠르다
+        public readonly float BaseballBatReuseSeconds; // 설정값 — 무겁고 느리다(피해는 더 큼)
         public readonly float FryingPanDamage;     // 임시값
         public readonly float BaseballBatDamage;   // 임시값
         public readonly float MeleeKnockbackMeters; // 설정값 — 수면·탑승 중엔 0(372·169행)
@@ -25,7 +26,7 @@ namespace GetOut.Interaction
         public WeaponSettings(
             int tranquilizerAmmo, int taserAmmo, float sleepSeconds, float disableSeconds,
             float tranquilizerRange, float taserRange, float rangedReuseSeconds,
-            float meleeRange, float meleeArcDegrees, float meleeReuseSeconds,
+            float meleeRange, float meleeArcDegrees, float fryingPanReuseSeconds, float baseballBatReuseSeconds,
             float fryingPanDamage, float baseballBatDamage, float meleeKnockbackMeters)
         {
             if (tranquilizerAmmo < 0) throw new ArgumentOutOfRangeException(nameof(tranquilizerAmmo));
@@ -42,7 +43,8 @@ namespace GetOut.Interaction
             RangedReuseSeconds = rangedReuseSeconds;
             MeleeRange = meleeRange;
             MeleeArcDegrees = meleeArcDegrees;
-            MeleeReuseSeconds = meleeReuseSeconds;
+            FryingPanReuseSeconds = fryingPanReuseSeconds;
+            BaseballBatReuseSeconds = baseballBatReuseSeconds;
             FryingPanDamage = fryingPanDamage;
             BaseballBatDamage = baseballBatDamage;
             MeleeKnockbackMeters = meleeKnockbackMeters;
@@ -51,7 +53,7 @@ namespace GetOut.Interaction
         public static WeaponSettings Default => new WeaponSettings(
             tranquilizerAmmo: 6, taserAmmo: 3, sleepSeconds: 5f, disableSeconds: 3f,
             tranquilizerRange: 25f, taserRange: 15f, rangedReuseSeconds: 0.6f,
-            meleeRange: 2.0f, meleeArcDegrees: 100f, meleeReuseSeconds: 0.6f,
+            meleeRange: 2.0f, meleeArcDegrees: 100f, fryingPanReuseSeconds: 0.35f, baseballBatReuseSeconds: 0.8f,
             fryingPanDamage: 25f, baseballBatDamage: 35f, meleeKnockbackMeters: 1.5f);
 
         public int AmmoFor(EquipmentKind kind)
@@ -74,8 +76,15 @@ namespace GetOut.Interaction
             }
         }
 
-        public float ReuseSecondsFor(EquipmentKind kind) =>
-            WeaponUseRule.IsRanged(kind) ? RangedReuseSeconds : MeleeReuseSeconds;
+        public float ReuseSecondsFor(EquipmentKind kind)
+        {
+            switch (kind)
+            {
+                case EquipmentKind.FryingPan: return FryingPanReuseSeconds;
+                case EquipmentKind.BaseballBat: return BaseballBatReuseSeconds;
+                default: return RangedReuseSeconds;
+            }
+        }
     }
 
     // 탄약 장부 — 무기 인스턴스(ItemId)마다 남은 발 수. "해당 무기 인스턴스는 경기 전체에서

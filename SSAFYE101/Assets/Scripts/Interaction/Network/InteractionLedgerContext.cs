@@ -59,7 +59,8 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _rangedReuseSeconds = 0.6f;
         [SerializeField] private float _meleeRange = 2f;
         [SerializeField] private float _meleeArcDegrees = 100f;
-        [SerializeField] private float _meleeReuseSeconds = 0.6f;
+        [SerializeField] private float _fryingPanReuseSeconds = 0.35f;
+        [SerializeField] private float _baseballBatReuseSeconds = 0.8f;
         [SerializeField] private float _fryingPanDamage = 25f;
         [SerializeField] private float _baseballBatDamage = 35f;
         [SerializeField] private float _meleeKnockbackMeters = 1.5f;
@@ -269,7 +270,7 @@ namespace GetOut.Interaction.Network
             WeaponSettings weaponSettings = new WeaponSettings(
                 tranquilizerAmmo: 6, taserAmmo: 3, sleepSeconds: 5f, disableSeconds: 3f,
                 _tranquilizerRange, _taserRange, _rangedReuseSeconds,
-                _meleeRange, _meleeArcDegrees, _meleeReuseSeconds,
+                _meleeRange, _meleeArcDegrees, _fryingPanReuseSeconds, _baseballBatReuseSeconds,
                 _fryingPanDamage, _baseballBatDamage, _meleeKnockbackMeters);
             WeaponAmmo = new WeaponAmmoLedger(weaponSettings);
             WeaponRule = new WeaponUseRule(WeaponAmmo, Restraints, weaponSettings);

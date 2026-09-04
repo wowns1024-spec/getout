@@ -55,11 +55,15 @@ namespace GetOut.Interaction.Tests
         }
 
         [Test]
-        public void 근접_무기는_탄약이_없고_재사용_시간만_있다()
+        public void 근접_무기는_탄약이_없고_재사용_시간만_있다_프라이팬이_방망이보다_빠르다()
         {
             Assert.That(_rule.TryBeginUse(Actor(1, PlayerRole.Homeowner), Pan, now: 0f).Allowed, Is.True);
             Assert.That(_rule.TryBeginUse(Actor(1, PlayerRole.Homeowner), Pan, now: 0.1f).Reason, Is.EqualTo(WeaponUseDenyReason.Cooldown));
-            Assert.That(_rule.TryBeginUse(Actor(1, PlayerRole.Homeowner), Pan, now: 5f).Allowed, Is.True);
+            Assert.That(_rule.TryBeginUse(Actor(1, PlayerRole.Homeowner), Pan, now: 0.4f).Allowed, Is.True, "프라이팬 0.35초");
+            EquipmentItem bat = new EquipmentItem(7, EquipmentKind.BaseballBat, false);
+            Assert.That(_rule.TryBeginUse(Actor(2, PlayerRole.Homeowner), bat, now: 0f).Allowed, Is.True);
+            Assert.That(_rule.TryBeginUse(Actor(2, PlayerRole.Homeowner), bat, now: 0.5f).Reason, Is.EqualTo(WeaponUseDenyReason.Cooldown), "방망이 0.8초");
+            Assert.That(_rule.TryBeginUse(Actor(2, PlayerRole.Homeowner), bat, now: 0.9f).Allowed, Is.True);
         }
 
         [Test]
