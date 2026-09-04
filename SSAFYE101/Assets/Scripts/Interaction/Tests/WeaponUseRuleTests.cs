@@ -125,10 +125,10 @@ namespace GetOut.Interaction.Tests
         }
 
         [Test]
-        public void 근접은_도둑끼리_무효이고_집주인이_치면_피해와_넉백이다()
+        public void 근접은_도둑끼리도_유효하고_집주인이_치면_피해와_넉백이다()
         {
-            Assert.That(_rule.ResolveHit(EquipmentKind.BaseballBat, PlayerRole.Thief, 6, PlayerRole.Thief, IncapacitationKind.None, false).BlockReason,
-                Is.EqualTo(WeaponHitBlockReason.FriendlyMelee));
+            Assert.That(_rule.ResolveHit(EquipmentKind.BaseballBat, PlayerRole.Thief, 6, PlayerRole.Thief, IncapacitationKind.None, false).Applies,
+                Is.True, "도둑 간 근접 유효(사용자 확정 09-04)");
             WeaponHitEffect e = _rule.ResolveHit(EquipmentKind.BaseballBat, PlayerRole.Homeowner, 6, PlayerRole.Thief, IncapacitationKind.None, false);
             Assert.That(e.Applies, Is.True);
             Assert.That(e.Damage, Is.EqualTo(WeaponSettings.Default.BaseballBatDamage));

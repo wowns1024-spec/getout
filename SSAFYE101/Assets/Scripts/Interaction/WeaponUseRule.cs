@@ -40,7 +40,7 @@ namespace GetOut.Interaction
     {
         None = 0,
         VictimRestrained,     // 234행: 묶인 도둑은 추가 피해·넉백·행동 불가·수면에 면역
-        FriendlyMelee,        // 383행: 프라이팬·야구방망이의 도둑 간 적중은 무효
+        FriendlyMelee,        // (미사용) 도둑 간 근접 무효 — 09-04 사용자 결정으로 유효 처리. 값은 append 규칙으로 보존
         UndecidedRule,        // 384행: 맵 마취총이 집주인에게 적중했을 때의 규칙은 미정 — 임의 확정 금지
     }
 
@@ -153,11 +153,7 @@ namespace GetOut.Interaction
                     return WeaponHitEffect.Status(IncapacitationKind.Asleep, _settings.SleepSeconds, MoneyBagDropCause.Asleep);
                 case EquipmentKind.FryingPan:
                 case EquipmentKind.BaseballBat:
-                    // 383행: 프라이팬·야구방망이의 도둑 간 적중은 무효.
-                    if (attackerRole == PlayerRole.Thief && victimRole == PlayerRole.Thief)
-                    {
-                        return WeaponHitEffect.Blocked(WeaponHitBlockReason.FriendlyMelee);
-                    }
+                    // 도둑 간 근접 적중도 유효(사용자 확정 2026-09-04 — GAME_RULES 383행 "도둑 간 적중은 무효"는 개정 대상).
                     float damage = weapon == EquipmentKind.FryingPan ? _settings.FryingPanDamage : _settings.BaseballBatDamage;
                     // 372행: 수면 중 근접 피격은 피해만, 넉백 없음. 169행: 탑승 중엔 좌석에서 밀리지 않는다.
                     bool noKnockback = victimState == IncapacitationKind.Asleep || victimAboardCar;
