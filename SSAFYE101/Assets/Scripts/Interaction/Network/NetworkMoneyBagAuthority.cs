@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using Fusion;
+using GetOut.Core;
 using UnityEngine;
 
 namespace GetOut.Interaction.Network
@@ -18,6 +20,15 @@ namespace GetOut.Interaction.Network
         [SerializeField] private InteractionLedgerContext _context;
         [SerializeField] private LayerMask _sightBlockingLayers;
         [SerializeField] private float _sightProbeHeight = 1f;
+        // "돈보따리를 든 캐릭터는 이동속도 10% 감소"(GAME_RULES 131행). Player의 배율 슬롯은 하나뿐이라
+        // (마지막 값이 덮는다) 무기한으로 한 번 보내지 않고 Host 틱마다 짧은 창으로 갱신한다 —
+        // 놓으면 창이 끝나 저절로 회복되고, 중립값 1을 보내 다른 둔화를 지울 일이 없다.
+        [SerializeField] private float _carrySpeedMultiplier = 0.9f;
+        [SerializeField] private float _carrySpeedRefreshSeconds = 0.25f;
+
+        // 운반자에게 우리보다 센 둔화(함정)가 걸려 있는 동안은 갱신을 멈춘다 — 갱신하면 0.9가
+        // 함정의 0.5를 덮어 운반자만 함정이 안 먹는다. 함정 어댑터가 적용 직후 알려 준다.
+        private readonly Dictionary<int, float> _strongerSlowUntil = new Dictionary<int, float>();
 
         // 복제 상태 — 클라이언트 표시용. 확정은 Host의 장부가 한다.
         [Networked] public byte LocationState { get; private set; }   // MoneyBagLocation
@@ -50,6 +61,48 @@ namespace GetOut.Interaction.Network
             // 함정 발동 등 다른 어댑터가 강제 드롭 후 실물 동기화를 부를 수 있게 자기 등록.
             _context.MoneyBagAuthority = this;
             SyncReplicatedState();
+        }
+
+        public override void FixedUpdateNetwork()
+        {
+            if (!HasStateAuthority || _context == null || _carrySpeedMultiplier >= 1f
+                || _context.MoneyBag.Location != MoneyBagLocation.Carried)
+            {
+                return;
+            }
+            int carrierId = _context.MoneyBag.CarrierId;
+            if (_strongerSlowUntil.TryGetValue(carrierId, out float until))
+            {
+                if (Runner.SimulationTime < until)
+                {
+                    return;
+                }
+                _strongerSlowUntil.Remove(carrierId);
+            }
+            if (!Runner.TryGetPlayerObject(PlayerRef.FromRaw(carrierId), out NetworkObject avatar) || avatar == null)
+            {
+                return;
+            }
+            IDamageable damageable = avatar.GetComponent<IDamageable>();
+            if (damageable != null)
+            {
+                damageable.ApplyMoveSpeedModifier(_carrySpeedMultiplier, _carrySpeedRefreshSeconds);
+            }
+        }
+
+        // 함정 어댑터가 둔화를 적용한 직후 부른다 — 우리 배수보다 센 것만 기억한다(약한 것은 어차피
+        // 우리가 덮어도 손해가 없다). 운반자가 아니어도 기록해 둔다 — 둔화 중에 주울 수 있다.
+        public void HostNoteExternalSlow(int actorId, float multiplier, float seconds)
+        {
+            if (!HasStateAuthority || multiplier >= _carrySpeedMultiplier || seconds <= 0f)
+            {
+                return;
+            }
+            float until = Runner.SimulationTime + seconds;
+            if (!_strongerSlowUntil.TryGetValue(actorId, out float existing) || existing < until)
+            {
+                _strongerSlowUntil[actorId] = until;
+            }
         }
 
         public override void Despawned(NetworkRunner runner, bool hasState)
