@@ -21,5 +21,6 @@ namespace GetOut.Interaction
         SafeOperation,         // SafeOperationDenyReason
         TrapPlacement,         // 설치 시작 거부 — HoldDenyReason
         TrapPlacementCanceled, // 설치 진행 중 취소 — HoldCancelReason
+        WeaponUse,             // 무기 사용(공격) 시작 거부 — WeaponUseDenyReason
     }
 }

@@ -1,0 +1,147 @@
+using System;
+using System.Collections.Generic;
+
+namespace GetOut.Interaction
+{
+    // 무기 설정값 — 원문이 고정한 것(수면 5초·행동 불가 3초·마취총 6발·테이저 3발)과
+    // "설정값으로 분리"하라고 한 것(사거리·재사용 시간·근접 피해)을 한 자리에 둔다.
+    // 근접 피해량은 원문에 수치가 없어 플레이테스트 전 임시값이다.
+    public readonly struct WeaponSettings
+    {
+        public readonly int TranquilizerAmmo;      // 366행: 경기 전체 6발
+        public readonly int TaserAmmo;             // 388행: 3발
+        public readonly float SleepSeconds;        // 367행: 정확히 5초
+        public readonly float DisableSeconds;      // 385행: 정확히 3초
+        public readonly float TranquilizerRange;   // 설정값
+        public readonly float TaserRange;          // 설정값
+        public readonly float RangedReuseSeconds;  // 설정값
+        public readonly float MeleeRange;          // 설정값 — 정면 부채꼴 반경
+        public readonly float MeleeArcDegrees;     // 설정값 — 정면 좌우 합계 각
+        public readonly float FryingPanReuseSeconds;   // 설정값 — 가볍고 빠르다
+        public readonly float BaseballBatReuseSeconds; // 설정값 — 무겁고 느리다(피해는 더 큼)
+        public readonly float FryingPanDamage;     // 임시값
+        public readonly float BaseballBatDamage;   // 임시값
+        public readonly float MeleeKnockbackMeters; // 설정값 — 수면·탑승 중엔 0(372·169행)
+
+        public WeaponSettings(
+            int tranquilizerAmmo, int taserAmmo, float sleepSeconds, float disableSeconds,
+            float tranquilizerRange, float taserRange, float rangedReuseSeconds,
+            float meleeRange, float meleeArcDegrees, float fryingPanReuseSeconds, float baseballBatReuseSeconds,
+            float fryingPanDamage, float baseballBatDamage, float meleeKnockbackMeters)
+        {
+            if (tranquilizerAmmo < 0) throw new ArgumentOutOfRangeException(nameof(tranquilizerAmmo));
+            if (taserAmmo < 0) throw new ArgumentOutOfRangeException(nameof(taserAmmo));
+            if (sleepSeconds <= 0f) throw new ArgumentOutOfRangeException(nameof(sleepSeconds));
+            if (disableSeconds <= 0f) throw new ArgumentOutOfRangeException(nameof(disableSeconds));
+            if (meleeRange <= 0f) throw new ArgumentOutOfRangeException(nameof(meleeRange));
+            TranquilizerAmmo = tranquilizerAmmo;
+            TaserAmmo = taserAmmo;
+            SleepSeconds = sleepSeconds;
+            DisableSeconds = disableSeconds;
+            TranquilizerRange = tranquilizerRange;
+            TaserRange = taserRange;
+            RangedReuseSeconds = rangedReuseSeconds;
+            MeleeRange = meleeRange;
+            MeleeArcDegrees = meleeArcDegrees;
+            FryingPanReuseSeconds = fryingPanReuseSeconds;
+            BaseballBatReuseSeconds = baseballBatReuseSeconds;
+            FryingPanDamage = fryingPanDamage;
+            BaseballBatDamage = baseballBatDamage;
+            MeleeKnockbackMeters = meleeKnockbackMeters;
+        }
+
+        public static WeaponSettings Default => new WeaponSettings(
+            tranquilizerAmmo: 6, taserAmmo: 3, sleepSeconds: 5f, disableSeconds: 3f,
+            tranquilizerRange: 25f, taserRange: 15f, rangedReuseSeconds: 0.6f,
+            meleeRange: 2.0f, meleeArcDegrees: 100f, fryingPanReuseSeconds: 0.35f, baseballBatReuseSeconds: 0.8f,
+            fryingPanDamage: 25f, baseballBatDamage: 35f, meleeKnockbackMeters: 1.5f);
+
+        public int AmmoFor(EquipmentKind kind)
+        {
+            switch (kind)
+            {
+                case EquipmentKind.TranquilizerGun: return TranquilizerAmmo;
+                case EquipmentKind.TaserGun: return TaserAmmo;
+                default: return 0;
+            }
+        }
+
+        public float RangeFor(EquipmentKind kind)
+        {
+            switch (kind)
+            {
+                case EquipmentKind.TranquilizerGun: return TranquilizerRange;
+                case EquipmentKind.TaserGun: return TaserRange;
+                default: return MeleeRange;
+            }
+        }
+
+        public float ReuseSecondsFor(EquipmentKind kind)
+        {
+            switch (kind)
+            {
+                case EquipmentKind.FryingPan: return FryingPanReuseSeconds;
+                case EquipmentKind.BaseballBat: return BaseballBatReuseSeconds;
+                default: return RangedReuseSeconds;
+            }
+        }
+    }
+
+    // 탄약 장부 — 무기 인스턴스(ItemId)마다 남은 발 수. "해당 무기 인스턴스는 경기 전체에서
+    // 총 6발"이라 종류가 아니라 인스턴스에 붙는다. 처음 보는 인스턴스는 종류 기본값으로 시작한다
+    // (기본 지급·맵 획득 모두 같은 값 — 맵 마취총의 탄 수는 원문에 없어 같은 값을 쓴다).
+    // 재사용 시간도 여기서 센다(배우별 마지막 사용 시각).
+    public sealed class WeaponAmmoLedger
+    {
+        private readonly Dictionary<int, int> _ammo = new Dictionary<int, int>();
+        private readonly Dictionary<int, float> _lastUseSeconds = new Dictionary<int, float>();
+        private readonly WeaponSettings _settings;
+
+        public WeaponAmmoLedger(in WeaponSettings settings)
+        {
+            _settings = settings;
+        }
+
+        public int Remaining(in EquipmentItem weapon)
+        {
+            if (!WeaponUseRule.IsRanged(weapon.Kind))
+            {
+                return int.MaxValue;
+            }
+            if (!_ammo.TryGetValue(weapon.ItemId, out int remaining))
+            {
+                remaining = _settings.AmmoFor(weapon.Kind);
+                _ammo[weapon.ItemId] = remaining;
+            }
+            return remaining;
+        }
+
+        // "Host가 유효한 발사 요청을 승인하여 투사체를 생성하는 순간 탄약을 1발 소모한다.
+        //  이후 빗나가거나 환경 물체에 맞아도 탄약을 돌려주지 않는다."(392행)
+        public bool TryConsume(in EquipmentItem weapon)
+        {
+            if (!WeaponUseRule.IsRanged(weapon.Kind))
+            {
+                return true;
+            }
+            int remaining = Remaining(in weapon);
+            if (remaining <= 0)
+            {
+                return false;
+            }
+            _ammo[weapon.ItemId] = remaining - 1;
+            return true;
+        }
+
+        public bool IsOnCooldown(int actorId, EquipmentKind kind, float now)
+        {
+            return _lastUseSeconds.TryGetValue(actorId, out float last)
+                && now - last < _settings.ReuseSecondsFor(kind);
+        }
+
+        public void MarkUsed(int actorId, float now)
+        {
+            _lastUseSeconds[actorId] = now;
+        }
+    }
+}
