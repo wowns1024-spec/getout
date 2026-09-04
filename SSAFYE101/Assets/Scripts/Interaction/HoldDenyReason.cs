@@ -32,5 +32,6 @@ namespace GetOut.Interaction
         NotTrapOwner,            // 설치자가 아닌 배우의 회수 시도
         NotSafeOperator,         // 현재 금고 조작 권한자가 아님 (권한자만 빠루를 쓸 수 있다)
         SafeAlreadyOpened,       // 금고가 이미 열려 생략할 단계가 없음
+        TargetBusy,              // 다른 배우가 이미 이 대상을 잡고 있음 (대상당 홀드 하나)
     }
 }

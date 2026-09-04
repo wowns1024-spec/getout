@@ -16,8 +16,6 @@ namespace GetOut.Interaction.Network
         [SerializeField] private NetworkGroundItemAuthority _groundItemPrefab;
         [SerializeField] private LayerMask _sightBlockingLayers;
         [SerializeField] private float _sightProbeHeight = 1f;
-        // [테스트전용] 경기 타이머 주인이 정해지면 실측으로 교체.
-        [SerializeField] private float _matchElapsedSecondsStub = 330f;
 
         private readonly Dictionary<int, NetworkGroundItemAuthority> _groundItems =
             new Dictionary<int, NetworkGroundItemAuthority>();
@@ -80,6 +78,7 @@ namespace GetOut.Interaction.Network
             EquipmentDropResult result = _context.Equipment.TryDrop(in snapshot, kind, hasValidGroundSpot);
             if (!result.Allowed)
             {
+                _context.NotifyDenied(requester, InteractionDenial.EquipmentDrop(result.Reason));
                 return false;
             }
             if (_context.Equipment.TryGetGroundItem(result.DroppedItemId, out EquipmentItem dropped))
@@ -182,8 +181,8 @@ namespace GetOut.Interaction.Network
 
         private bool TryBuildSnapshot(PlayerRef player, Vector3 targetPosition, out ActorSnapshot snapshot)
         {
-            return ActorSnapshotProbe.TryBuild(Runner, _context, player, targetPosition,
-                _sightBlockingLayers, _sightProbeHeight, _matchElapsedSecondsStub, out snapshot);
+            return ActorSnapshotProbe.TryBuild(Runner, _context, player, targetPosition, null,
+                InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _context.MatchElapsedSeconds, out snapshot);
         }
     }
 }

@@ -1,9 +1,13 @@
+using Fusion;
 using GetOut.Network;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace GetOut.Interaction.Network
 {
-    // 역할 공급 설치 — 씬의 장부 컨텍스트에 RoleSnapshotSource를 꽂는다.
+    // 세션 실물 공급 설치 — 씬의 장부 컨텍스트에 역할(RoleSnapshotSource)과 상태이상
+    // (IncapacitationQuerySource) 공급자를 꽂는다. 둘 다 세션이 있어야 값이 있는 공급자라
+    // 설치 지점을 하나로 둔다(프리팹에 붙는 컴포넌트를 늘리지 않는다).
     // NetworkServices는 씬을 넘어 사는 오브젝트(DontDestroyOnLoad)라 인스펙터로
     // 참조할 수 없어 Instance로 찾는다.
     //
@@ -22,9 +26,17 @@ namespace GetOut.Interaction.Network
             }
             if (_context == null)
             {
-                Debug.LogWarning("[RoleSourceInstaller] 장부 컨텍스트가 씬에 없다 — 역할 공급이 배선되지 않는다");
+                Debug.LogWarning("[RoleSourceInstaller] 장부 컨텍스트가 씬에 없다 — 역할·상태이상 공급이 배선되지 않는다");
                 return;
             }
+
+            // 상태이상 — 러너는 씬마다 다르므로(멀티피어 모드) 조회 시점마다 이 씬의 러너를
+            // 찾는다. 세션 없는 단독 검증에서는 러너가 없어 "상태 없음"으로 답한다(스텁과 같은 값).
+            Scene scene = gameObject.scene;
+            var incapacitation = new IncapacitationQuerySource(() => NetworkRunner.GetRunnerForScene(scene));
+            _context.KnockoutSource = incapacitation;
+            _context.IncapacitationSource = incapacitation;
+
             NetworkServices services = NetworkServices.Instance;
             if (services == null)
             {

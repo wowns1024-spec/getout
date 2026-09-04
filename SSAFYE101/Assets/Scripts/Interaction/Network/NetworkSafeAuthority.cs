@@ -11,7 +11,9 @@ namespace GetOut.Interaction.Network
     //   ② 빠루(3초 홀드, 베이스 재사용): "현재 금고 조작 권한을 가진 도둑만" — 같은 E를
     //      권한자+빠루 보유일 때만 홀드로 분기한다(자동차의 탑승/출발과 같은 문법).
     //   ③ 개방 연쇄: 조작 완료든 빠루의 마지막 단계 생략이든, 열리는 순간 돈보따리가
-    //      금고 앞 바닥으로 해방된다(NetworkMoneyBagAuthority — 씬 배선 참조).
+    //      금고 앞 바닥으로 해방된다. 돈보따리는 장부 컨텍스트에 스스로 등록하므로
+    //      (NetworkMoneyBagAuthority.Spawned) 인스펙터 참조 없이 Context에서 읽는다 —
+    //      금고와 돈보따리가 둘 다 스폰형이라 프리팹에 서로를 담을 수도 없다.
     //
     // 미니게임 입력(다이얼 추측·자물쇠 시도·연타)의 Host 입구는 권한자 검증을 붙여 열어둔다.
     // 클라이언트에서의 운반은 RPC 수신이 가능해진 뒤 후속 — 지연 도착으로 단계가 이미
@@ -28,9 +30,8 @@ namespace GetOut.Interaction.Network
         // [테스트전용] 실값 미정 — 조작 유효 거리 / 빠루 "3초 홀드".
         [SerializeField] private float _maxInteractDistance = 3f;
         [SerializeField] private float _crowbarHoldSeconds = 3f;
-        // 개방 시 돈보따리가 나올 자리(금고 앞) — 씬 배선. 비우면 금고 위치.
+        // 개방 시 돈보따리가 나올 자리(금고 앞) — 프리팹 안의 자식. 비우면 금고 위치.
         [SerializeField] private Transform _moneyBagDropPoint;
-        [SerializeField] private NetworkMoneyBagAuthority _moneyBag;
 
         // 복제 상태 — 클라이언트 표시용. 확정은 Host의 진행도가 한다.
         [Networked] public byte StageState { get; private set; }          // SafeStage
@@ -92,8 +93,9 @@ namespace GetOut.Interaction.Network
             {
                 _operatorRef = requester;
                 SyncReplicatedState();
+                return;
             }
-            // 거부는 무응답 — 사유 통지(UI 문구)는 RPC 수신 가능해진 뒤 후속.
+            Context.NotifyDenied(requester, InteractionDenial.SafeOperation(result.Reason));
         }
 
         // 조작 모드 이탈 — 이탈 입력(우클릭 등)은 미배정이라 입구만 선개방. 피격·넉백
@@ -224,13 +226,14 @@ namespace GetOut.Interaction.Network
         // "금고가 한 번 열리면 다시 잠기지 않으며" — 개방의 연쇄는 돈보따리 해방 하나다.
         private void OnSafeOpened()
         {
-            if (_moneyBag == null)
+            NetworkMoneyBagAuthority moneyBag = Context != null ? Context.MoneyBagAuthority : null;
+            if (moneyBag == null)
             {
-                Debug.LogWarning("[NetworkSafeAuthority] 돈보따리 참조가 비어 있다 — 해방 배선 필요");
+                Debug.LogWarning("[NetworkSafeAuthority] 컨텍스트에 등록된 돈보따리가 없다 — 돈보따리가 스폰되지 않았다");
                 return;
             }
             Vector3 dropPoint = _moneyBagDropPoint != null ? _moneyBagDropPoint.position : transform.position;
-            _moneyBag.HostReleaseFromSafe(dropPoint);
+            moneyBag.HostReleaseFromSafe(dropPoint);
         }
 
         private void SyncReplicatedState()

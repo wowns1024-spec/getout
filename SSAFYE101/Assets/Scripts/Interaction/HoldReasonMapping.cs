@@ -1,3 +1,5 @@
+using GetOut.Core;
+
 namespace GetOut.Interaction
 {
     // 거부 사유(왜 안 되나) → 취소 사유(왜 끊겼나) 변환. 홀드형 기믹 공통의 유일한 변환 지점.

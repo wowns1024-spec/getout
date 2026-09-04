@@ -93,6 +93,12 @@ namespace GetOut.Interaction
             {
                 return DoorOperationResult.Deny(DoorOperationDenyReason.AboardCar);
             }
+            // 준비 시간에는 도둑이 문을 못 연다 — 준비 구역에서 침입 경로를 고르는 시간이지 침입
+            // 시간이 아니다(사용자 확정 2026-09-04). 집주인은 준비 시간에 집 안을 오가며 파밍하므로 예외.
+            if (actor.Role == PlayerRole.Thief && actor.MatchElapsedSeconds < 0f)
+            {
+                return DoorOperationResult.Deny(DoorOperationDenyReason.PreparationLocked);
+            }
             if (actor.DistanceToTarget > _settings.MaxInteractDistance)
             {
                 return DoorOperationResult.Deny(DoorOperationDenyReason.TooFar);

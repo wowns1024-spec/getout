@@ -12,11 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f444646cb373c7a4c8619f6aba39c7d8, type: 3}
   m_Name: PlayerMovementSettings
   m_EditorClassIdentifier: GetOut.Core::GetOut.Core.PlayerMovementSettings
-  walkSpeed: 4
+  walkSpeed: 6
   gravity: -9.81
   groundedSnap: -2
-  runSpeed: 12
-  jumpImpulse: 7
+  runSpeed: 10
+  jumpImpulse: 4.5
   maxStamina: 100
   staminaDrainPerSecond: 5
   jumpStaminaCost: 0

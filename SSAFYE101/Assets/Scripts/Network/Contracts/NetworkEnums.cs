@@ -161,4 +161,36 @@ namespace GetOut.Network
         NotHost,
         ConditionNotMet
     }
+
+    /// <summary>
+    /// 경기 국면. GAME_RULES 82행이 MVP 우선순위 3번으로 요구하는 네 단계다.
+    ///
+    /// <para>
+    /// <b>전이 순서의 정본은 이 숫자가 아니라 <c>MatchPhaseRules.NextOf</c> 다.</b>
+    /// 값끼리 크기를 비교해 국면을 판정하지 않는다 — 여기 순서는 읽기 쉬우라고
+    /// 진행 순서대로 둔 것뿐이다. 국면을 늘리면 <c>MatchPhaseRules</c> 를 같이 고쳐야
+    /// 하고, 안 고치면 그쪽이 던진다.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>탈출은 플래그가 아니라 국면이다.</b> "5분 탈출 단계가 시작되면 자동차와
+    /// 하수구를 사용할 수 있다는 사실을 자막과 시스템 공지로 모든 플레이어에게
+    /// 알린다"(GAME_RULES 154행) — 진입 순간에 방송할 것이 있으므로 관측 가능한
+    /// 상태여야 한다.
+    /// </para>
+    /// </summary>
+    public enum MatchPhase
+    {
+        /// <summary>준비 60초. 이 동안의 시간은 본게임 경과에 들어가지 않는다.</summary>
+        Preparation = 0,
+
+        /// <summary>침입. <b>여기 진입이 본게임 경과 시간 0 이다.</b></summary>
+        Intrusion,
+
+        /// <summary>탈출. 본게임 5분부터. 자동차와 하수구가 열린다.</summary>
+        Escape,
+
+        /// <summary>종료. 경찰 도착 또는 조기 종료. 여기서 나가는 전이는 없다.</summary>
+        Ended
+    }
 }
