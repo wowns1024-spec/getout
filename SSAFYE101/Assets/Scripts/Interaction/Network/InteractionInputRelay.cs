@@ -36,6 +36,11 @@ namespace GetOut.Interaction.Network
         // 조준 원뿔(도). 아바타 정면 기준 이 각도 안의 대상만 후보다 — "보고 있는 것"만 집는다
         // (사용자 확정 2026-09-04: 금고를 안 보고 열리면 안 된다). 정면에 가장 가까운 것을 고른다.
         [SerializeField] private float _aimConeDegrees = 45f;
+        // 후보 높이 차 한도(m). 탐색 반경은 수평으로 재므로 다른 층의 대상이 같은 x·z 근처에 있으면
+        // 후보로 잡힌다(통합 실험 2차: 지하 Door_021 위 1층 Door_011, 지하 Door_013 위 현관 L). 층 간격이
+        // 3.6~4.6m이고 아바타 위치는 캡슐 중심(바닥 +1.0)이라 지하→1층 문 루트는 2.6, 같은 층 바닥 대상은 1.0이다.
+        // 2.0이면 같은 층(발밑·탁자 위·계단 중간)은 남고 다른 층은 0.6 여유로 걸러진다.
+        [SerializeField] private float _candidateMaxHeightDifference = 2f;
         // 눈 = 아바타의 카메라. 피치까지 본다 — 발밑 장비는 내려다봐야 잡힌다(사용자 확정 2026-09-04).
         // Host는 다른 피어의 카메라 자세도 안다: Player의 Pitch·Yaw가 [Networked]라 Render가 매 프레임 적용한다.
         private Transform _eye;
@@ -365,6 +370,10 @@ namespace GetOut.Interaction.Network
                     continue;
                 }
                 Vector3 to = candidate.transform.position - transform.position;
+                if (Mathf.Abs(to.y) > _candidateMaxHeightDifference)
+                {
+                    continue;
+                }
                 to.y = 0f;
                 if (to.sqrMagnitude > radiusSqr)
                 {
