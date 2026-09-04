@@ -171,6 +171,8 @@ GameObject:
   - component: {fileID: 7017733066403343876}
   - component: {fileID: 3417807691162000540}
   - component: {fileID: 6965445679563530799}
+  - component: {fileID: 8974329336110491407}
+  - component: {fileID: 3318755471519319639}
   m_Layer: 0
   m_Name: EscapeCar
   m_TagString: Untagged
@@ -210,10 +212,12 @@ MonoBehaviour:
   SortKey: 2813966968
   SendPriority: 1
   EnableInterpolation: 1
-  Flags: 262146
+  Flags: 262402
   NestedObjects: []
   NetworkedBehaviours:
+  - {fileID: 8974329336110491407}
   - {fileID: 3417807691162000540}
+  - {fileID: 3318755471519319639}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &3417807691162000540
 MonoBehaviour:
@@ -232,12 +236,17 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 0
   _sightProbeHeight: 1
-  _matchElapsedSecondsStub: 330
   _ReplicatedElapsedSeconds: 0
   _escapeOpensAtSeconds: 300
   _escapeClosesAtSeconds: 360
+  _seatAnchors:
+  - {fileID: 2120262781357461701}
+  - {fileID: 1449192558164272846}
+  - {fileID: 4602341134018969283}
+  - {fileID: 7784600457369860091}
   _HasDeparted:
     RawValue: 0
+  _DepartedTick: 0
   _OccupantCount: 0
 --- !u!65 &6965445679563530799
 BoxCollider:
@@ -260,6 +269,61 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 2.8, y: 1.9, z: 6.4}
   m_Center: {x: 0, y: 1.18, z: -0.17}
+--- !u!114 &8974329336110491407
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8395747447488527249}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  ConfigFlags: 0
+  PhysicsSettings:
+    ForecastEnabled: 1
+    DebugPhysics: 0
+    GravityForecast: 2
+    MaxExtrapolationTime: 0.15
+    MinLinearDetectedError: 0.02
+    MinAngularDetectedError: 3
+    MaxLinearError: 0
+    MaxAngularError: 0
+    LowCorrectionProgressThreshold: 0.015
+    HighErrorSimilarityThreshold: 1
+    MaxErrorTotalTime: 0.5
+    MaxRemoteSleepIgnoreTime: 0.5
+    ErrorCorrectionType: 0
+    LinearVelCorrectionMul: 1
+    AngularVelCorrectionMul: 1
+    PositionCorrectionLerp: 0.15
+    RotationCorrectionLerp: 0.15
+    Spring: 75
+    Damper: 2
+    MinImpactfulCollisionAlignment: 0.3
+    ImpactStartCorrectionTime: 0.1
+    ImpactCorrectionTimeComplete: 0.3
+--- !u!114 &3318755471519319639
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8395747447488527249}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 04bd38383bbe4314093e4eaeef23331b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.EscapeCarDepartureView
+  _departSpeedMetersPerSecond: 6
+  _departSeconds: 1
+  _renderers: []
 --- !u!1001 &4348233846344947602
 PrefabInstance:
   m_ObjectHideFlags: 0

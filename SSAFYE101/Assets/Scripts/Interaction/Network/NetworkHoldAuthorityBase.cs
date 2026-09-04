@@ -16,8 +16,6 @@ namespace GetOut.Interaction.Network
         [SerializeField] private InteractionLedgerContext _context;
         [SerializeField] private LayerMask _sightBlockingLayers;
         [SerializeField] private float _sightProbeHeight = 1f;
-        // [테스트전용] 경기 타이머의 주인이 아직 없다 — 창 안의 고정값으로 대체 공급.
-        [SerializeField] private float _matchElapsedSecondsStub = 330f;
 
         // 복제 상태 — 클라이언트 표시용. 확정은 Host만 한다.
         [Networked] public PlayerRef Holder { get; private set; }
@@ -92,18 +90,22 @@ namespace GetOut.Interaction.Network
 
         // Host 전용 진입점. 클라이언트의 홀드 의사는 RPC가 아니라 Fusion 입력으로 전달되고
         // (InteractionInputRelay), Host 측에서 입력 틱마다 이 메서드가 불리는 구조다.
-        // (현재 이 프로젝트에서는 위빙된 RPC 호출이 즉시 MethodAccessException으로 죽는다 —
-        //  조치는 Network/dev에 있고 전체 main 수신 전까지 RPC 금지 유지.)
-        // 거부는 무응답이다 — 거부 사유 전달(UI 문구)은 RPC 수신 후 후속으로 정한다.
+        // 거부 사유는 요청자에게 되돌아간다(컨텍스트 NotifyDenied → 릴레이 RPC) — 판정은
+        // 여기서 끝나고, 문구로 바꾸는 것은 UI 몫이다.
         public void HostRequestBeginHold(PlayerRef requester)
         {
-            // 선점 규칙: 먼저 유효하게 시작한 한 명만 예약을 가진다.
-            if (!HasStateAuthority || _tracker == null || _tracker.State == HoldState.Holding)
+            if (!HasStateAuthority || _tracker == null)
             {
                 return;
             }
+            // 선점 규칙: 먼저 유효하게 시작한 한 명만 예약을 가진다.
+            if (_tracker.State == HoldState.Holding)
+            {
+                _context.NotifyDenied(requester, InteractionDenial.HoldBegin(HoldDenyReason.TargetBusy));
+                return;
+            }
 
-            // 스냅샷 구성 실패 = 역할 미확정·명부 부재 — 요청 거부(무응답).
+            // 스냅샷 구성 실패 = 역할 미확정·명부 부재 — 요청 거부(무응답: 알릴 사유가 규칙 밖이다).
             if (!TryBuildSnapshot(requester, out ActorSnapshot snapshot))
             {
                 return;
@@ -113,13 +115,16 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            if (!rule.CanBegin(in snapshot).Allowed)
+            HoldRuleVerdict verdict = rule.CanBegin(in snapshot);
+            if (!verdict.Allowed)
             {
+                _context.NotifyDenied(requester, InteractionDenial.HoldBegin(verdict.Reason));
                 return;
             }
 
             if (!_tracker.TryStart(new HoldRequest(ActorIds.From(requester), TargetId), rule.HoldSeconds))
             {
+                _context.NotifyDenied(requester, InteractionDenial.HoldBegin(HoldDenyReason.TargetBusy));
                 return;
             }
 
@@ -184,6 +189,12 @@ namespace GetOut.Interaction.Network
         protected void CancelHold(HoldCancelReason reason)
         {
             _tracker.Cancel(reason);
+            // 취소 사유도 되돌린다 — 키를 뗀 것(InputReleased)까지 포함해 전부 보낸다. 무엇을
+            // 보여줄지는 UI가 고른다(진행 게이지를 지우는 신호로도 쓸 수 있다).
+            if (_context != null && Holder != PlayerRef.None)
+            {
+                _context.NotifyDenied(Holder, InteractionDenial.HoldCanceled(reason));
+            }
             ClearHolder();
         }
 
@@ -197,8 +208,8 @@ namespace GetOut.Interaction.Network
         // 거짓 반환 = 역할 미확정·명부 부재. 구성은 어댑터 공통 프로브 한 곳을 지난다.
         protected bool TryBuildSnapshot(PlayerRef player, out ActorSnapshot snapshot)
         {
-            return ActorSnapshotProbe.TryBuild(Runner, _context, player, transform.position,
-                _sightBlockingLayers, _sightProbeHeight, _matchElapsedSecondsStub, out snapshot);
+            return ActorSnapshotProbe.TryBuild(Runner, _context, player, transform.position, transform,
+                InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _context.MatchElapsedSeconds, out snapshot);
         }
     }
 }

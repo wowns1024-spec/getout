@@ -1,5 +1,6 @@
 using System;
 using NUnit.Framework;
+using GetOut.Core;
 
 namespace GetOut.Interaction.Tests
 {

@@ -1,4 +1,5 @@
 using Fusion;
+using GetOut.Core;
 using UnityEngine;
 
 namespace GetOut.Interaction.Network
@@ -10,7 +11,8 @@ namespace GetOut.Interaction.Network
     // 다음 물리 스텝의 Stay가 발동시킨다). 발동 판정 자체는 코어(TrapActivationRule)가
     // 하고, 여기는 보고와 실물 정리만 한다 — 감지와 판정의 분리.
     //
-    // 발동 효과(둔화·경보음)의 적용은 Player·Sound 층 몫 — 통보 경로는 RPC 수신 후 후속.
+    // 발동 효과의 실체는 Player 층 몫이다 — 여기는 정의값(TrapEffect)을 피해자 아바타의
+    // IDamageable로 전달만 한다. 경보음(비명)은 Sound 층 몫으로 남아 있다.
     public sealed class NetworkPlacedTrapAuthority : NetworkHoldAuthorityBase
     {
         // 복제 상태 — 클라이언트 표시용(외형·준비 상태). 확정은 Host의 장부가 한다.
@@ -107,9 +109,65 @@ namespace GetOut.Interaction.Network
                 Context.MoneyBagAuthority.transform.position = transform.position;
                 Context.MoneyBagAuthority.HostSyncReplicatedState();
             }
+            HostApplyEffect(victim, in result.Effect);
             if (result.Effect.ConsumedOnTrigger)
             {
                 Runner.Despawn(Object);
+            }
+        }
+
+        // 발동 효과 전달 — 이동·행동·피해 축을 피해자 아바타의 IDamageable(Player 계약)로 넘긴다.
+        // 배율 갱신·중첩 금지·기절 타이머·체력은 전부 Player가 관리하고 우리는 정의값만 준다.
+        // 체류형(슬라임)은 겹쳐 있는 동안 매 틱 다시 들어오므로 지속시간 갱신이 여기서 성립한다.
+        // 아바타가 없으면(판정과 디스폰 사이) 건너뛴다 — 바깥 사건이 원인이면 건너뛴다.
+        // 피해자의 이동 방향 반대편 1m 지점. 서 있으면 바라보는 방향의 반대편.
+        private static Vector3 KnockbackOrigin(Transform victim)
+        {
+            CharacterController controller = victim.GetComponent<CharacterController>();
+            Vector3 move = controller != null ? controller.velocity : Vector3.zero;
+            move.y = 0f;
+            if (move.sqrMagnitude < 0.01f)
+            {
+                move = victim.forward;
+                move.y = 0f;
+            }
+            return victim.position - move.normalized;
+        }
+
+        private void HostApplyEffect(PlayerRef victim, in TrapEffect effect)
+        {
+            if (!Runner.TryGetPlayerObject(victim, out NetworkObject avatar) || avatar == null)
+            {
+                return;
+            }
+            IDamageable damageable = avatar.GetComponent<IDamageable>();
+            if (damageable == null)
+            {
+                // 아바타 프리팹에 Player의 체력 컴포넌트가 아직 안 붙었다 — 부착은 Player 파트 몫.
+                Debug.LogWarning("[NetworkPlacedTrapAuthority] 아바타에 IDamageable이 없다 — 함정 효과가 적용되지 않는다");
+                return;
+            }
+            // 이동 축. 중립 배수 1은 보내지 않는다 — 보내면 진행 중인 다른 둔화를 1로 덮어 지운다.
+            if (effect.MoveSpeedMultiplier < 1f && effect.EffectSeconds > 0f)
+            {
+                damageable.ApplyMoveSpeedModifier(effect.MoveSpeedMultiplier, effect.EffectSeconds);
+            }
+            // 행동 축. 지속시간은 이동 축과 같은 값을 쓴다 — 정의가 축마다 따로 두지 않았다.
+            if (effect.IncapacitationOnTrigger != IncapacitationKind.None)
+            {
+                damageable.ApplyIncapacitation(effect.IncapacitationOnTrigger, effect.EffectSeconds, DamageSourceKind.Trap);
+            }
+            // 피해·넉백 축. 둘 다 0이면 요청을 보내지 않는다 — 체력이 0인 대상에게 0 피해를 보내면
+            // Player 계산기가 기절을 새로 걸어 타이머가 되돌아간다. 넉백 세기는 Player가 초기 속도로
+            // 읽으므로 정의의 거리(m)를 여기서 속도로 바꿔 보낸다(계수는 컨텍스트, 감쇠 설정의 사본).
+            if (effect.Damage > 0f || effect.KnockbackDistanceMeters > 0f)
+            {
+                float knockbackPower = effect.KnockbackDistanceMeters * Context.KnockbackSpeedPerMeter;
+                // 넉백 원점 = 피해자 뒤쪽(진행 방향의 반대). 함정 중심을 원점으로 쓰면 감지 반경
+                // 가장자리에서 발동하는 순간 피해자가 다가온 쪽에 있어 왔던 길로 되밀린다 —
+                // 바나나는 "밟고 앞으로 미끄러진다"가 맞다(사용자 확정 2026-09-04).
+                damageable.ApplyDamage(new DamageRequest(
+                    effect.Damage, KnockbackOrigin(avatar.transform), DamageSourceKind.Trap, knockbackPower));
             }
         }
 

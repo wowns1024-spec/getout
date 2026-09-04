@@ -1,0 +1,251 @@
+﻿using GetOut.Core;
+using NUnit.Framework;
+using UnityEngine;
+
+// HealthCalculator 시나리오 16종 (2026-09-02 설계 세션에서 도출)
+// 원칙: 누적이 필요한 상태는 직접 조립해 넣는다 (누적 자체는 별도 테스트가 증명)
+public class HealthCalculatorTests
+{
+    private HealthSettings settings;
+
+    private HealthState NormalState(float health = 70f) => new HealthState
+    {
+        health = health,
+        kind = IncapacitationKind.None,
+        speedMultiplier = 1f    // 스폰 초기화 규칙(ⓐ)과 동일한 조립
+    };
+
+    [SetUp]
+    public void SetUp()
+    {
+        settings = ScriptableObject.CreateInstance<HealthSettings>();
+    }
+
+    // ───────── Tick — 축 1 (행동불능) ─────────
+
+    [Test] // 버그 "조건 뒤집기(== None일 때 타이머 돎)"의 전담 테스트
+    public void None상태에서_Tick을_돌려도_아무것도_변하지_않는다()
+    {
+        HealthState next = HealthCalculator.Tick(NormalState(), settings, 0.02f);
+
+        Assert.AreEqual(70f, next.health, 0.001f);
+        Assert.AreEqual(IncapacitationKind.None, next.kind);
+        Assert.AreEqual(0f, next.timeSinceCc, 0.001f);
+        Assert.AreEqual(1f, next.speedMultiplier, 0.001f);
+    }
+
+    [Test]
+    public void 기절_지속시간_전에는_풀리지_않는다()
+    {
+        HealthState state = NormalState();
+        state.kind = IncapacitationKind.Asleep;
+        state.ccDuration = 3f;
+        state.timeSinceCc = 0f;
+
+        HealthState next = HealthCalculator.Tick(state, settings, 2f); // 2초 경과
+
+        Assert.AreEqual(IncapacitationKind.Asleep, next.kind);
+        Assert.AreEqual(2f, next.timeSinceCc, 0.001f);   // 누적도 겸사 검증
+    }
+
+    [Test] // >= 경계 — 정확히 duration 시점에 풀린다
+    public void 경과가_정확히_duration이면_풀린다()
+    {
+        HealthState state = NormalState();
+        state.kind = IncapacitationKind.Asleep;
+        state.ccDuration = 3f;
+        state.timeSinceCc = 2f;
+
+        HealthState next = HealthCalculator.Tick(state, settings, 1f); // 정확히 3.0
+
+        Assert.AreEqual(IncapacitationKind.None, next.kind);
+        Assert.AreEqual(0f, next.ccDuration, 0.001f);
+        Assert.AreEqual(0f, next.timeSinceCc, 0.001f);
+    }
+
+    [Test] // 버그 "무한 비교 누락"의 전담 테스트
+    public void 무한_duration은_아무리_Tick해도_풀리지_않는다()
+    {
+        HealthState state = NormalState();
+        state.kind = IncapacitationKind.Asleep;
+        state.ccDuration = HealthRules.InfiniteDuration;
+
+        HealthState next = HealthCalculator.Tick(state, settings, 999f); // 순수 함수라 큰 dt 한 방이면 충분
+
+        Assert.AreEqual(IncapacitationKind.Asleep, next.kind);
+    }
+
+    [Test] // 부활 경로 — KnockedOut 만료 시 반피
+    public void 기절_만료시_체력이_부활_비율만큼_회복된다()
+    {
+        HealthState state = NormalState(health: 0f);
+        state.kind = IncapacitationKind.KnockedOut;
+        state.ccDuration = settings.KnockoutDuration;
+        state.timeSinceCc = settings.KnockoutDuration;   // 만료 시점 직접 조립
+
+        HealthState next = HealthCalculator.Tick(state, settings, 0.02f);
+
+        Assert.AreEqual(IncapacitationKind.None, next.kind);
+        Assert.AreEqual(settings.MaxHealth * settings.ReviveHealthRatio,
+                        next.health, 0.001f);
+    }
+
+    [Test] // 부활은 KnockedOut 전용 — wasKnockedOut 분기의 반대쪽
+    public void 수면_만료시_체력은_변하지_않는다()
+    {
+        HealthState state = NormalState(health: 40f);
+        state.kind = IncapacitationKind.Asleep;
+        state.ccDuration = 3f;
+        state.timeSinceCc = 3f;
+
+        HealthState next = HealthCalculator.Tick(state, settings, 0.02f);
+
+        Assert.AreEqual(IncapacitationKind.None, next.kind);
+        Assert.AreEqual(40f, next.health, 0.001f);
+    }
+
+    // ───────── Tick — 축 2 (배율) + 축 독립성 ─────────
+
+    [Test] // 버그 "자기비교(즉시 만료)"의 전담 테스트
+    public void 둔화_지속시간_전에는_배율이_유지된다()
+    {
+        HealthState state = NormalState();
+        state.speedMultiplier = 0.5f;
+        state.modifierDuration = 10f;
+        state.timeSinceModifier = 0f;
+
+        HealthState next = HealthCalculator.Tick(state, settings, 0.02f);
+
+        Assert.AreEqual(0.5f, next.speedMultiplier, 0.001f); // 자기비교 버그였다면 여기서 1f
+    }
+
+    [Test] // ⓒ 경로 — 만료 시 정확히 1f 복귀
+    public void 둔화_만료시_배율이_1로_복귀한다()
+    {
+        HealthState state = NormalState();
+        state.speedMultiplier = 0.5f;
+        state.modifierDuration = 5f;
+        state.timeSinceModifier = 5f;
+
+        HealthState next = HealthCalculator.Tick(state, settings, 0.02f);
+
+        Assert.AreEqual(1f, next.speedMultiplier, 0.001f);
+        Assert.AreEqual(0f, next.timeSinceModifier, 0.001f);
+    }
+
+    [Test] // 버그 "타이머 오집기(기절이 축 2 리셋)"의 전담 테스트 — 축 독립성
+    public void 기절이_걸려도_진행중인_둔화_타이머는_영향받지_않는다()
+    {
+        HealthState state = NormalState(health: 10f);
+        state.speedMultiplier = 0.5f;
+        state.modifierDuration = 10f;
+        state.timeSinceModifier = 4f;    // 둔화 진행 중
+
+        var lethal = new DamageRequest(10f, Vector3.zero, DamageSourceKind.Trap, 0f);
+        HealthState next = HealthCalculator.ApplyDamage(state, in lethal, settings);
+
+        Assert.AreEqual(IncapacitationKind.KnockedOut, next.kind); // 기절은 걸리고
+        Assert.AreEqual(4f, next.timeSinceModifier, 0.001f);       // 축 2는 그대로
+        Assert.AreEqual(0.5f, next.speedMultiplier, 0.001f);
+    }
+
+    // ───────── ApplyDamage ─────────
+
+    [Test]
+    public void 데미지로_체력이_줄고_0_밑으로_내려가지_않는다()
+    {
+        var request = new DamageRequest(9999f, Vector3.zero, DamageSourceKind.OwnerAttack, 0f);
+
+        HealthState next = HealthCalculator.ApplyDamage(NormalState(), in request, settings);
+
+        Assert.AreEqual(0f, next.health, 0.001f);
+        Assert.GreaterOrEqual(next.health, 0f);
+    }
+
+    [Test] // 손잡이 2: 기절 분기의 거짓 쪽
+    public void 체력이_남으면_kind는_None_그대로다()
+    {
+        var request = new DamageRequest(30f, Vector3.zero, DamageSourceKind.Trap, 0f);
+
+        HealthState next = HealthCalculator.ApplyDamage(NormalState(), in request, settings);
+
+        Assert.AreEqual(40f, next.health, 0.001f);
+        Assert.AreEqual(IncapacitationKind.None, next.kind);
+    }
+
+    [Test] // <= 0 경계 + duration/타이머 세팅까지 (버그 "타이머 오집기"의 축 1 쪽 검증)
+    public void 체력이_정확히_0이면_기절하고_기절시간이_세팅된다()
+    {
+        var request = new DamageRequest(70f, Vector3.zero, DamageSourceKind.Trap, 0f);
+
+        HealthState next = HealthCalculator.ApplyDamage(NormalState(), in request, settings);
+
+        Assert.AreEqual(IncapacitationKind.KnockedOut, next.kind);
+        Assert.AreEqual(settings.KnockoutDuration, next.ccDuration, 0.001f);
+        Assert.AreEqual(0f, next.timeSinceCc, 0.001f);
+    }
+
+    // ───────── ApplyIncapacitation — 우선순위 가드 3방향 ─────────
+
+    [Test]
+    public void 상위_상태이상이_하위를_덮는다()
+    {
+        HealthState state = NormalState();
+        state.kind = IncapacitationKind.Asleep;
+        state.ccDuration = 5f;
+        state.timeSinceCc = 2f;
+
+        HealthState next = HealthCalculator.ApplyIncapacitation(
+            state, IncapacitationKind.KnockedOut, 15f);
+
+        Assert.AreEqual(IncapacitationKind.KnockedOut, next.kind);
+        Assert.AreEqual(15f, next.ccDuration, 0.001f);
+        Assert.AreEqual(0f, next.timeSinceCc, 0.001f);
+    }
+
+    [Test]
+    public void 하위_상태이상은_상위를_덮지_못한다()
+    {
+        HealthState state = NormalState();
+        state.kind = IncapacitationKind.KnockedOut;
+        state.ccDuration = 15f;
+        state.timeSinceCc = 7f;
+
+        HealthState next = HealthCalculator.ApplyIncapacitation(
+            state, IncapacitationKind.Asleep, 5f);
+
+        Assert.AreEqual(IncapacitationKind.KnockedOut, next.kind); // 그대로
+        Assert.AreEqual(7f, next.timeSinceCc, 0.001f);             // 타이머도 그대로
+    }
+
+    [Test]
+    public void 동급_상태이상은_타이머를_리셋한다()
+    {
+        HealthState state = NormalState();
+        state.kind = IncapacitationKind.Asleep;
+        state.ccDuration = 5f;
+        state.timeSinceCc = 4f;   // 거의 다 깬 상태에서
+
+        HealthState next = HealthCalculator.ApplyIncapacitation(
+            state, IncapacitationKind.Asleep, 5f);   // 또 맞음
+
+        Assert.AreEqual(0f, next.timeSinceCc, 0.001f); // 처음부터 다시
+    }
+
+    // ───────── ApplyMoveSpeedModifier ─────────
+
+    [Test] // J3 합의: 최신 우선 — 배율·타이머 둘 다 덮인다
+    public void 둔화_중_새_둔화가_오면_최신_것으로_덮인다()
+    {
+        HealthState state = NormalState();
+        state.speedMultiplier = 0.7f;
+        state.modifierDuration = 10f;
+        state.timeSinceModifier = 8f;
+
+        HealthState next = HealthCalculator.ApplyMoveSpeedModifier(state, 0.3f, 2f);
+
+        Assert.AreEqual(0.3f, next.speedMultiplier, 0.001f);
+        Assert.AreEqual(2f, next.modifierDuration, 0.001f);
+        Assert.AreEqual(0f, next.timeSinceModifier, 0.001f);
+    }
+}
