@@ -50,6 +50,9 @@ namespace GetOut.Interaction.Network
             // 종료 판정 미배선(단독 검증 씬)에서는 기존 동작 그대로다.
             _sewerRule.MarkUsed();
             IsUsed = true;
+            // "사용 후에는 충돌과 상호작용 판정을 제거해 이동을 방해하지 않는다"(GAME_RULES 185행).
+            // 등록을 풀어 릴레이 후보에서 빠진다. 콜라이더는 전 피어 공통이라 뷰(SewerLidView)가 IsUsed를 보고 끈다.
+            Context?.UnregisterInteractable(this);
         }
     }
 }
