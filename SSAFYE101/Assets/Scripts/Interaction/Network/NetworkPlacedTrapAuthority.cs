@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Fusion;
 using GetOut.Core;
 using UnityEngine;
@@ -19,11 +20,16 @@ namespace GetOut.Interaction.Network
         [Networked] public int PlacementId { get; private set; }
         [Networked] public byte KindState { get; private set; }
         [Networked] public NetworkBool IsArmed { get; private set; }
+        // 한 번이라도 발동했는가 — 은닉 뷰가 읽는다. 팀 결정(2026-09-04): 발동해도 함정은 남고
+        // 은닉만 풀린다(도둑에게도 다시 보인다). 한 방향 래치.
+        [Networked] public NetworkBool IsRevealed { get; private set; }
 
         public TrapKind Kind => (TrapKind)KindState;
 
         private TrapRetrieveRule _retrieveRule;
         private float _armingRemaining = -1f;
+        // 남는 함정의 경계 발동용 — 감지 범위 안에서 이미 터뜨린 도둑. 나가면 지운다(OnTriggerExit).
+        private readonly HashSet<PlayerRef> _triggeredInside = new HashSet<PlayerRef>();
 
         // 회수 규칙은 여기서 만들지 않는다 — placementId가 HostInitialize로 온다.
         protected override IHoldInteractionRule CreateRule() => null;
@@ -88,9 +94,29 @@ namespace GetOut.Interaction.Network
             HostReportOverlap(overlapped.InputAuthority);
         }
 
+        private void OnTriggerExit(Collider other)
+        {
+            if (!HasStateAuthority || _triggeredInside.Count == 0)
+            {
+                return;
+            }
+            NetworkObject left = other.GetComponentInParent<NetworkObject>();
+            if (left != null && left.InputAuthority != PlayerRef.None)
+            {
+                _triggeredInside.Remove(left.InputAuthority);
+            }
+        }
+
         public void HostReportOverlap(PlayerRef victim)
         {
             if (!HasStateAuthority || Context == null || !IsArmed)
+            {
+                return;
+            }
+            // 남는 함정은 나갔다 들어와야 다시 터진다 — 체류형(슬라임)만 매 틱 재적용.
+            if (_triggeredInside.Contains(victim)
+                && Context.TrapCatalog.TryGet(Kind, out TrapDefinition definition)
+                && !definition.Effect.RepeatsWhileOverlapping)
             {
                 return;
             }
@@ -103,7 +129,10 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            // 발동 — 장부는 코어가 지웠다(소모형). 돈보따리가 떨어졌으면 실물을 함정 자리로.
+            // 발동 — 은닉이 풀리고(전원 표시) 이 도둑은 나갈 때까지 다시 세지 않는다.
+            IsRevealed = true;
+            _triggeredInside.Add(victim);
+            // 돈보따리가 떨어졌으면 실물을 함정 자리로. 소모형이면 장부는 코어가 지웠다.
             if (result.MoneyBagDropped && Context.MoneyBagAuthority != null)
             {
                 Context.MoneyBagAuthority.transform.position = transform.position;
