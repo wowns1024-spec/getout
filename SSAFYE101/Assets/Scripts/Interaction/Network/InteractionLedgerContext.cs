@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Fusion;
 using UnityEngine;
@@ -167,6 +168,12 @@ namespace GetOut.Interaction.Network
                 _relays.Remove(player);
             }
         }
+
+        // 관전 대상 집합(미확정·비속박 도둑)이 바뀌었을 수 있다 — 모든 피어에서, 복제 변경 감지가 낸다.
+        // Network 표면(NotifySpectatorTargetsChanged)으로 넘기는 것은 설치 컴포넌트 한 곳뿐이다.
+        public event Action SpectatorTargetsChanged;
+
+        public void NotifySpectatorTargetsChanged() => SpectatorTargetsChanged?.Invoke();
 
         public void NotifyDenied(PlayerRef player, in InteractionDenial denial)
         {
