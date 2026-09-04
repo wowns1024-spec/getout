@@ -115,10 +115,15 @@ namespace GetOut.Player
             state.knockbackVelocity = KnockbackVelocity;
              
             float speedMultiplier = health != null ? health.CurrentSpeedMultiplier : 1f;
+            // 행동불능 판정 — -92의 조회 계약을 자가 소비. health 없는 프리팹에서도 이동은 살아야 하므로 null이면 false
+            bool movementBlocked = health != null
+                && health.TryGetIncapacitation(out IncapacitationKind kind)
+                && HealthRules.BlocksMovement(kind);
+
             // Calculator 호출
             //         Time.fixedDeltaTime → Runner.DeltaTime
-            state = PlayerMovementCalculator.Calculate(state, intent, settings, Runner.DeltaTime,speedMultiplier, out Vector3 displacement);
-            // 결과를 [Networked] 에 되돌려 담기
+            state = PlayerMovementCalculator.Calculate(state, intent, settings, Runner.DeltaTime,
+                                                       speedMultiplier, movementBlocked, out Vector3 displacement);            // 결과를 [Networked] 에 되돌려 담기
             //         Stamina, VerticalVelocity
             Stamina = state.stamina;
             VerticalVelocity = state.verticalVelocity;
