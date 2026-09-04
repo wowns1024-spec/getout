@@ -6,12 +6,13 @@ namespace GetOut.Interaction
     // 맵 장비 배치 구성 — "맵 장비와 추가 함정은 지정된 생성 지점에서 설정된 후보 목록 중
     // 무작위로 등장한다"의 '설정된 후보 목록'과 보장 수량이 사는 자리.
     //
-    // 보장 수량은 셋이다. "케이블타이는 맵에 기본 4개를 배치"(원문) · 빠루 1~3개 무작위
-    // (팀 확정) · 근접 무기 최소 1개(프라이팬·방망이가 0개인 판에는 집주인 승리 루트가
-    // 없다). 나머지 지점은 후보 목록에서 무작위다.
+    // 보장 수량은 넷이다. "케이블타이는 맵에 기본 4개를 배치"(원문) · "가위는 경기당 2개"(원문 403행)
+    // · 빠루 1~3개 무작위(팀 확정) · 근접 무기 최소 1개(프라이팬·방망이가 0개인 판에는 집주인
+    // 승리 루트가 없다). 나머지 지점은 후보 목록에서 무작위다.
     public readonly struct MapEquipmentSpawnSettings
     {
         public readonly int CableTieCount;
+        public readonly int ScissorsCount;
         public readonly int CrowbarMin;
         public readonly int CrowbarMax;
         public readonly int MeleeMinimum;
@@ -19,10 +20,11 @@ namespace GetOut.Interaction
         public readonly IReadOnlyList<EquipmentKind> FreeCandidates;
 
         public MapEquipmentSpawnSettings(
-            int cableTieCount, int crowbarMin, int crowbarMax, int meleeMinimum,
+            int cableTieCount, int scissorsCount, int crowbarMin, int crowbarMax, int meleeMinimum,
             IReadOnlyList<EquipmentKind> freeCandidates)
         {
             if (cableTieCount < 0) throw new ArgumentOutOfRangeException(nameof(cableTieCount));
+            if (scissorsCount < 0) throw new ArgumentOutOfRangeException(nameof(scissorsCount));
             if (crowbarMin < 0) throw new ArgumentOutOfRangeException(nameof(crowbarMin));
             if (crowbarMax < crowbarMin) throw new ArgumentOutOfRangeException(nameof(crowbarMax), "빠루 최대는 최소보다 작을 수 없다.");
             if (meleeMinimum < 0) throw new ArgumentOutOfRangeException(nameof(meleeMinimum));
@@ -39,8 +41,14 @@ namespace GetOut.Interaction
                 {
                     throw new ArgumentException("케이블타이 수량은 CableTieCount가 정한다 — 후보 목록에 넣지 않는다.", nameof(freeCandidates));
                 }
+                // 가위도 "경기당 2개"가 정확한 수량이다(원문 403행).
+                if (freeCandidates[i] == EquipmentKind.Scissors)
+                {
+                    throw new ArgumentException("가위 수량은 ScissorsCount가 정한다 — 후보 목록에 넣지 않는다.", nameof(freeCandidates));
+                }
             }
             CableTieCount = cableTieCount;
+            ScissorsCount = scissorsCount;
             CrowbarMin = crowbarMin;
             CrowbarMax = crowbarMax;
             MeleeMinimum = meleeMinimum;
@@ -79,6 +87,7 @@ namespace GetOut.Interaction
 
         public IReadOnlyList<MapEquipmentAssignment> Assignments => _assignments;
         public int CableTiesPlaced { get; }
+        public int ScissorsPlaced { get; }
         public int CrowbarsPlaced { get; }
         public int MeleePlaced { get; }
         public int CrowbarsWanted { get; }
@@ -86,10 +95,11 @@ namespace GetOut.Interaction
 
         private MapEquipmentSpawnPlan(
             List<MapEquipmentAssignment> assignments,
-            int cableTies, int crowbars, int melee, int crowbarsWanted, bool isShort)
+            int cableTies, int scissors, int crowbars, int melee, int crowbarsWanted, bool isShort)
         {
             _assignments = assignments;
             CableTiesPlaced = cableTies;
+            ScissorsPlaced = scissors;
             CrowbarsPlaced = crowbars;
             MeleePlaced = melee;
             CrowbarsWanted = crowbarsWanted;
@@ -103,17 +113,18 @@ namespace GetOut.Interaction
 
             int crowbarsWanted = settings.CrowbarMin + rng.Next(settings.CrowbarMax - settings.CrowbarMin + 1);
 
-            // 보장 목록 — 우선순위 순. 지점이 모자라면 뒤부터 잘린다.
+            // 보장 목록 — 우선순위 순(원문 > 팀 확정 > 제안). 지점이 모자라면 뒤부터 잘린다.
             List<EquipmentKind> guaranteed = new List<EquipmentKind>(
-                settings.CableTieCount + crowbarsWanted + settings.MeleeMinimum);
+                settings.CableTieCount + settings.ScissorsCount + crowbarsWanted + settings.MeleeMinimum);
             for (int i = 0; i < settings.CableTieCount; i++) guaranteed.Add(EquipmentKind.CableTie);
+            for (int i = 0; i < settings.ScissorsCount; i++) guaranteed.Add(EquipmentKind.Scissors);
             for (int i = 0; i < settings.CrowbarMin; i++) guaranteed.Add(EquipmentKind.Crowbar);
             for (int i = 0; i < settings.MeleeMinimum; i++) guaranteed.Add(MeleeKinds[rng.Next(MeleeKinds.Length)]);
             for (int i = settings.CrowbarMin; i < crowbarsWanted; i++) guaranteed.Add(EquipmentKind.Crowbar);
 
             int[] order = ShuffledIndices(pointCount, rng);
             List<MapEquipmentAssignment> assignments = new List<MapEquipmentAssignment>(pointCount);
-            int cableTies = 0, crowbars = 0, melee = 0;
+            int cableTies = 0, scissors = 0, crowbars = 0, melee = 0;
             for (int i = 0; i < order.Length; i++)
             {
                 EquipmentKind kind;
@@ -134,6 +145,7 @@ namespace GetOut.Interaction
                 switch (kind)
                 {
                     case EquipmentKind.CableTie: cableTies++; break;
+                    case EquipmentKind.Scissors: scissors++; break;
                     case EquipmentKind.Crowbar: crowbars++; break;
                     case EquipmentKind.FryingPan:
                     case EquipmentKind.BaseballBat: melee++; break;
@@ -141,9 +153,10 @@ namespace GetOut.Interaction
             }
 
             bool isShort = cableTies < settings.CableTieCount
+                || scissors < settings.ScissorsCount
                 || crowbars < settings.CrowbarMin
                 || melee < settings.MeleeMinimum;
-            return new MapEquipmentSpawnPlan(assignments, cableTies, crowbars, melee, crowbarsWanted, isShort);
+            return new MapEquipmentSpawnPlan(assignments, cableTies, scissors, crowbars, melee, crowbarsWanted, isShort);
         }
 
         private static int[] ShuffledIndices(int count, Random rng)
