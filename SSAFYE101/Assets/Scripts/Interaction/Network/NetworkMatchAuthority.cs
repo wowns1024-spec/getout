@@ -14,6 +14,7 @@ namespace GetOut.Interaction.Network
     public sealed class NetworkMatchAuthority : NetworkBehaviour
     {
         [SerializeField] private InteractionLedgerContext _context;
+        private ChangeDetector _changeDetector;
 
         // 복제 상태 — 클라이언트 표시용(종료 연출·정산 진입).
         [Networked] public byte EndReasonState { get; private set; }
@@ -95,12 +96,10 @@ namespace GetOut.Interaction.Network
         // 기존 동작을 유지한다.
         public bool IsMatchReady => _context != null && _context.Match != null;
 
+        // 모든 피어가 컨텍스트에 자기를 등록한다 — 관전 술어(클라이언트 UI가 부른다)가 복제된
+        // 개인 결과를 여기서 읽기 때문. Host 전용 입구는 각 메서드가 HasStateAuthority로 거른다.
         public override void Spawned()
         {
-            if (!HasStateAuthority)
-            {
-                return;
-            }
             if (_context == null)
             {
                 _context = InteractionLedgerContext.FindInScene(gameObject.scene);
@@ -111,6 +110,25 @@ namespace GetOut.Interaction.Network
                 return;
             }
             _context.MatchAuthority = this;
+            _changeDetector = GetChangeDetector(ChangeDetector.Source.SimulationState);
+        }
+
+        // 개인 결과 복제가 바뀌면(탈출·체포·이탈·명부 도착) 관전 대상 집합이 달라졌을 수 있다 —
+        // 누가 바뀌었는지는 싣지 않는다(받는 쪽이 명부를 다시 거른다 — Network 216 계약).
+        public override void Render()
+        {
+            if (_changeDetector == null || _context == null)
+            {
+                return;
+            }
+            foreach (string change in _changeDetector.DetectChanges(this))
+            {
+                if (change == nameof(OutcomeStates) || change == nameof(ThiefCountState) || change == nameof(ThiefActorIds))
+                {
+                    _context.NotifySpectatorTargetsChanged();
+                    return;
+                }
+            }
         }
 
         // 경기 시작 입구 — 국면 전환(본게임 개시) 배선이 도둑 명부와 함께 부른다.

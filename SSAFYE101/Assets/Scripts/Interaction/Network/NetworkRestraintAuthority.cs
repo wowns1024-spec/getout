@@ -24,9 +24,36 @@ namespace GetOut.Interaction.Network
         [Networked] public NetworkBool IsRestrained { get; private set; }
 
         private ScissorsRescueRule _rescueRule;
+        // 전 피어 — 속박 복제 변경을 관전 대상 변경으로 알리기 위한 것(기본 클래스의 Context는 Host 전용).
+        private ChangeDetector _changeDetector;
+        private InteractionLedgerContext _sceneContext;
         private CableTieRestrainRule _restrainRule;
 
         private int TargetActorId => ActorIds.From(Object.InputAuthority);
+
+        public override void Spawned()
+        {
+            base.Spawned();
+            _sceneContext = InteractionLedgerContext.FindInScene(gameObject.scene);
+            _changeDetector = GetChangeDetector(ChangeDetector.Source.SimulationState);
+        }
+
+        // 속박·해제 복제가 바뀌면 관전 대상 집합이 달라진다(속박된 도둑은 대상이 아니다 — Network 216 계약).
+        public override void Render()
+        {
+            if (_changeDetector == null || _sceneContext == null)
+            {
+                return;
+            }
+            foreach (string change in _changeDetector.DetectChanges(this))
+            {
+                if (change == nameof(IsRestrained))
+                {
+                    _sceneContext.NotifySpectatorTargetsChanged();
+                    return;
+                }
+            }
+        }
 
         protected override IHoldInteractionRule CreateRule()
         {
