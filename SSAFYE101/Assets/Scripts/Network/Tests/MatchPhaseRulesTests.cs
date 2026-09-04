@@ -307,5 +307,93 @@ namespace GetOut.Network.Tests
                 MatchPhaseRules.ResolveByTime(Prep, Session(60f), startBlocked: false),
                 Is.EqualTo(Intru));
         }
+
+        // ─── 남은 시간. 화면에 뜨는 숫자다 ──────────────────────────
+
+        /// <summary>
+        /// <b>준비는 60 에서 줄어든다.</b> 이 구간은 세션 경과가 곧 남은 시간의 원본이다.
+        /// </summary>
+        [Test]
+        public void 준비_남은시간은_60에서_줄어든다()
+        {
+            Assert.That(MatchPhaseRules.RemainingSecondsIn(Prep, Session(0f)), Is.EqualTo(60f));
+            Assert.That(MatchPhaseRules.RemainingSecondsIn(Prep, Session(1f)), Is.EqualTo(59f));
+            Assert.That(MatchPhaseRules.RemainingSecondsIn(Prep, Session(59.5f)), Is.EqualTo(0.5f).Within(0.001f));
+        }
+
+        /// <summary>
+        /// <b>침입과 탈출의 카운트다운이 이어진다.</b> 둘 다 경찰 도착 하나를 기다린다.
+        ///
+        /// <para>
+        /// 국면마다 따로 세면 5분에 「60초 남음」이 「360초 남음」으로 튄다 —
+        /// 탈출 진입에서 숫자가 커지는 화면은 사용자가 버그로 읽는다.
+        /// </para>
+        /// </summary>
+        [Test]
+        public void 침입과_탈출은_같은_360_카운트다운을_쓴다()
+        {
+            Assert.That(MatchPhaseRules.RemainingSecondsIn(Intru, Match(0f)), Is.EqualTo(360f));
+            Assert.That(MatchPhaseRules.RemainingSecondsIn(Intru, Match(299f)), Is.EqualTo(61f));
+
+            // 탈출 진입 경계. 침입의 마지막 값과 탈출의 첫 값이 같아야 이어진다.
+            Assert.That(
+                MatchPhaseRules.RemainingSecondsIn(Esc, Match(300f)),
+                Is.EqualTo(MatchPhaseRules.RemainingSecondsIn(Intru, Match(300f))),
+                "탈출로 넘어가는 순간 남은 시간이 튄다");
+
+            Assert.That(MatchPhaseRules.RemainingSecondsIn(Esc, Match(359f)), Is.EqualTo(1f));
+        }
+
+        /// <summary>
+        /// <b>정각 360.0 은 0 이다.</b> 아직 종료 전이가 나기 전인데(초과 &gt; 라서),
+        /// 남은 시간은 이미 0 이어야 한다. 0.0 을 지나 음수로 가면 화면이 「-3초」를 그린다.
+        /// </summary>
+        [Test]
+        public void 남은시간은_0에서_멈춘다()
+        {
+            Assert.That(MatchPhaseRules.RemainingSecondsIn(Esc, Match(360f)), Is.EqualTo(0f));
+            Assert.That(MatchPhaseRules.RemainingSecondsIn(Esc, Match(400f)), Is.EqualTo(0f));
+
+            // 준비도 같다. 시작 조건이 막히면 준비에 머무르면서 시간은 계속 흐른다.
+            Assert.That(MatchPhaseRules.RemainingSecondsIn(Prep, Session(60f)), Is.EqualTo(0f));
+            Assert.That(MatchPhaseRules.RemainingSecondsIn(Prep, Session(120f)), Is.EqualTo(0f));
+        }
+
+        /// <summary>종료는 시간을 보지 않는다. 언제 물어도 0 이다.</summary>
+        [Test]
+        public void 종료는_언제_물어도_0이다()
+        {
+            Assert.That(MatchPhaseRules.RemainingSecondsIn(End, Session(0f)), Is.EqualTo(0f));
+            Assert.That(MatchPhaseRules.RemainingSecondsIn(End, Match(100f)), Is.EqualTo(0f));
+        }
+
+        /// <summary>
+        /// <b>모르는 국면이면 던진다.</b> 조용히 0 을 내면 새 국면에서 화면이 「0초」로
+        /// 굳는데, 그때 깨지는 테스트가 하나도 없다 — 전이표와 같은 이유로 시끄럽게 실패시킨다.
+        /// </summary>
+        [Test]
+        public void 모르는_국면의_남은시간은_던진다()
+        {
+            Assert.That(
+                () => MatchPhaseRules.RemainingSecondsIn(Unknown, Session(10f)),
+                Throws.TypeOf<ArgumentOutOfRangeException>());
+        }
+
+        /// <summary>
+        /// <b>국면과 남은 시간이 같은 원본에서 나온다.</b> 전이가 일어나는 시각에
+        /// 남은 시간이 0 이 아니면, 화면은 「10초 남음」인데 판은 끝나 있다.
+        /// </summary>
+        [Test]
+        public void 종료로_전이하는_시각에는_남은시간이_0이다()
+        {
+            const float justPastPolice = 360.01f;
+
+            Assert.That(
+                MatchPhaseRules.ResolveByTime(Esc, Match(justPastPolice)),
+                Is.EqualTo(End),
+                "이 시각에 종료로 가지 않으면 이 테스트의 전제가 틀렸다");
+
+            Assert.That(MatchPhaseRules.RemainingSecondsIn(Esc, Match(justPastPolice)), Is.EqualTo(0f));
+        }
     }
 }

@@ -50,6 +50,58 @@ namespace GetOut.Network
             => sessionElapsedSeconds - PreparationSeconds;
 
         /// <summary>
+        /// 지금 국면이 끝날 때까지 남은 초. <b>0 아래로 내려가지 않는다.</b>
+        ///
+        /// <para>
+        /// <b>이 뺄셈이 여기 있는 이유.</b> UI 는 남은 시간을 그리는데 Network 가 내는
+        /// 것은 경과다. 뺄셈을 UI 가 하면 「준비는 60에서, 침입·탈출은 360에서 뺀다」는
+        /// GAME_RULES 지식이 UI 로 넘어간다 — 규칙이 바뀔 때 고칠 곳이 두 곳이 되고,
+        /// 둘이 갈리면 화면과 판정이 어긋난다. <see cref="ToMatchElapsedSeconds"/> 를
+        /// 여기 둔 것과 같은 이유다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>침입과 탈출은 카운트다운이 이어진다.</b> 둘 다 경찰 도착 하나를 같이
+        /// 기다리므로 탈출 진입에서 숫자가 다시 커지지 않는다. 국면마다 따로 세면
+        /// 5분에 「60초 남음」이 「360초 남음」으로 튄다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>0 에서 멈춘다.</b> 음수를 내면 UI 가 「-3초」를 그리거나 부호를 지우면서
+        /// 3초로 되읽는다. 종료 전이는 한 틱 뒤에 오므로 그 사이가 실제로 존재한다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>모르는 국면이면 던진다.</b> 새 국면을 끼우고 여기를 잊으면 화면에 0 이
+        /// 조용히 뜬다 — <see cref="TryAdvance"/> 와 같은 이유로 시끄럽게 실패시킨다.
+        /// </para>
+        /// </summary>
+        /// <param name="sessionElapsedSeconds">세션 경과. 준비 60초를 포함한 값이다.</param>
+        public static float RemainingSecondsIn(MatchPhase phase, float sessionElapsedSeconds)
+        {
+            switch (phase)
+            {
+                case MatchPhase.Preparation:
+                    return AtLeastZero(PreparationSeconds - sessionElapsedSeconds);
+
+                case MatchPhase.Intrusion:
+                case MatchPhase.Escape:
+                    return AtLeastZero(
+                        PoliceArrivesAtSeconds - ToMatchElapsedSeconds(sessionElapsedSeconds));
+
+                case MatchPhase.Ended:
+                    return 0f;
+
+                default:
+                    throw new ArgumentOutOfRangeException(
+                        nameof(phase), phase, "남은 시간 표가 모르는 국면이다 — RemainingSecondsIn 을 같이 고쳐야 한다.");
+            }
+        }
+
+        /// <summary>음수를 0 으로 눌러 준다. <c>Mathf</c> 를 쓰지 않는 것은 이 파일이 순수 계산이라서다.</summary>
+        private static float AtLeastZero(float seconds) => seconds < 0f ? 0f : seconds;
+
+        /// <summary>
         /// 시간만으로 갈 수 있는 다음 국면. 갈 곳이 없으면 <paramref name="current"/> 그대로다.
         ///
         /// <para>
