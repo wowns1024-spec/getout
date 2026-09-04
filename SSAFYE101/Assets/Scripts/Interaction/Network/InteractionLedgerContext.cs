@@ -303,7 +303,7 @@ namespace GetOut.Interaction.Network
                     incapacitationOnTrigger: IncapacitationKind.None,
                     damage: 0f,
                     dropsMoneyBag: true,
-                    consumedOnTrigger: true)));
+                    consumedOnTrigger: false)));
             // 바나나 — 넉백 축의 첫 인스턴스. 둔화·피해 없이 밀어내기만 한다.
             TrapCatalog.Register(new TrapDefinition(
                 TrapKind.Banana,
@@ -317,9 +317,9 @@ namespace GetOut.Interaction.Network
                     incapacitationOnTrigger: IncapacitationKind.None,
                     damage: 0f,
                     dropsMoneyBag: true,
-                    consumedOnTrigger: true,
+                    consumedOnTrigger: false,
                     knockbackDistanceMeters: _bananaKnockbackMeters)));
-            // 슬라임 — 첫 재사용형(consumedOnTrigger 거짓). 겹침 보고가 매 틱 들어오고
+            // 슬라임 — 체류형(repeatsWhileOverlapping 참). 겹침 보고가 매 틱 들어오고
             // 소모되지 않으므로 "위에 있는 동안 둔화"가 지속시간 갱신으로 성립한다.
             // 돈보따리를 떨어뜨리지 않는 이유: 남아 있는 함정이라 매 틱 떨어뜨리면
             // 그 자리가 돈보따리 영구 봉쇄 구역이 된다. 원문의 강제 드롭 문장도
@@ -336,7 +336,8 @@ namespace GetOut.Interaction.Network
                     incapacitationOnTrigger: IncapacitationKind.None,
                     damage: 0f,
                     dropsMoneyBag: false,
-                    consumedOnTrigger: false)));
+                    consumedOnTrigger: false,
+                    repeatsWhileOverlapping: true)));
             TrapActivation = new TrapActivationRule(TrapPlacements, TrapCatalog, MoneyBag);
         }
 
