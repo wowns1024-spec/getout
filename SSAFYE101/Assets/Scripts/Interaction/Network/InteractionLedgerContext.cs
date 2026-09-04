@@ -52,7 +52,21 @@ namespace GetOut.Interaction.Network
         // 길게 잡으면 "위에 있는 동안"이 아니라 "밟으면 오래 느려짐"이 된다.
         [SerializeField] private float _slimeEffectSeconds = 1.5f;
 
+        // 무기 — 원문 고정값(수면 5초·행동 불가 3초·마취총 6발·테이저 3발)과 설정값(사거리·재사용·근접 피해).
+        // 근접 피해량은 원문에 수치가 없어 임시값이다(HealthSettings 최대 체력 100 기준).
+        [SerializeField] private float _tranquilizerRange = 25f;
+        [SerializeField] private float _taserRange = 15f;
+        [SerializeField] private float _rangedReuseSeconds = 0.6f;
+        [SerializeField] private float _meleeRange = 2f;
+        [SerializeField] private float _meleeArcDegrees = 100f;
+        [SerializeField] private float _meleeReuseSeconds = 0.6f;
+        [SerializeField] private float _fryingPanDamage = 25f;
+        [SerializeField] private float _baseballBatDamage = 35f;
+        [SerializeField] private float _meleeKnockbackMeters = 1.5f;
+
         public float KnockbackSpeedPerMeter => _knockbackSpeedPerMeter;
+        public WeaponAmmoLedger WeaponAmmo { get; private set; }
+        public WeaponUseRule WeaponRule { get; private set; }
 
         public RestraintLedger Restraints { get; private set; }
         public CarSeats CarSeats { get; private set; }
@@ -252,6 +266,13 @@ namespace GetOut.Interaction.Network
         private void Awake()
         {
             Restraints = new RestraintLedger();
+            WeaponSettings weaponSettings = new WeaponSettings(
+                tranquilizerAmmo: 6, taserAmmo: 3, sleepSeconds: 5f, disableSeconds: 3f,
+                _tranquilizerRange, _taserRange, _rangedReuseSeconds,
+                _meleeRange, _meleeArcDegrees, _meleeReuseSeconds,
+                _fryingPanDamage, _baseballBatDamage, _meleeKnockbackMeters);
+            WeaponAmmo = new WeaponAmmoLedger(weaponSettings);
+            WeaponRule = new WeaponUseRule(WeaponAmmo, Restraints, weaponSettings);
             CarSeats = new CarSeats(new CarEscapeSettings(_carDepartureHoldSeconds, _maxInteractDistance, _carSeatCount));
             MoneyBag = new MoneyBagLedger(Restraints, new MoneyBagSettings(_repickupBlockSeconds, _maxInteractDistance));
             Equipment = new EquipmentInventory(Restraints, MoneyBag, CarSeats,

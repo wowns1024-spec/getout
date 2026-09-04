@@ -1,0 +1,170 @@
+using GetOut.Core;
+
+namespace GetOut.Interaction
+{
+    // 명중이 피해자에게 일으키는 것. Applies가 거짓이면 아무 효과도 없다(면역·무효 적중).
+    // 실제 적용(체력·상태이상)은 Player의 IDamageable이 하고, 여기서는 "무엇을 얼마나"만 정한다.
+    public readonly struct WeaponHitEffect
+    {
+        public readonly bool Applies;
+        public readonly WeaponHitBlockReason BlockReason;
+        public readonly float Damage;
+        public readonly float KnockbackMeters;
+        public readonly IncapacitationKind Incapacitation;
+        public readonly float IncapacitationSeconds;
+        public readonly MoneyBagDropCause? MoneyBagDrop; // 값이 있으면 운반 중이던 돈보따리를 즉시 떨어뜨린다
+
+        private WeaponHitEffect(bool applies, WeaponHitBlockReason blockReason, float damage, float knockbackMeters,
+            IncapacitationKind incapacitation, float incapacitationSeconds, MoneyBagDropCause? moneyBagDrop)
+        {
+            Applies = applies;
+            BlockReason = blockReason;
+            Damage = damage;
+            KnockbackMeters = knockbackMeters;
+            Incapacitation = incapacitation;
+            IncapacitationSeconds = incapacitationSeconds;
+            MoneyBagDrop = moneyBagDrop;
+        }
+
+        public static WeaponHitEffect Blocked(WeaponHitBlockReason reason) =>
+            new WeaponHitEffect(false, reason, 0f, 0f, IncapacitationKind.None, 0f, null);
+
+        public static WeaponHitEffect Melee(float damage, float knockbackMeters) =>
+            new WeaponHitEffect(true, WeaponHitBlockReason.None, damage, knockbackMeters, IncapacitationKind.None, 0f, null);
+
+        public static WeaponHitEffect Status(IncapacitationKind kind, float seconds, MoneyBagDropCause drop) =>
+            new WeaponHitEffect(true, WeaponHitBlockReason.None, 0f, 0f, kind, seconds, drop);
+    }
+
+    public enum WeaponHitBlockReason
+    {
+        None = 0,
+        VictimRestrained,     // 234행: 묶인 도둑은 추가 피해·넉백·행동 불가·수면에 면역
+        FriendlyMelee,        // 383행: 프라이팬·야구방망이의 도둑 간 적중은 무효
+        UndecidedRule,        // 384행: 맵 마취총이 집주인에게 적중했을 때의 규칙은 미정 — 임의 확정 금지
+    }
+
+    public readonly struct WeaponUseVerdict
+    {
+        public readonly bool Allowed;
+        public readonly WeaponUseDenyReason Reason;
+
+        private WeaponUseVerdict(bool allowed, WeaponUseDenyReason reason)
+        {
+            Allowed = allowed;
+            Reason = reason;
+        }
+
+        public static WeaponUseVerdict Allow() => new WeaponUseVerdict(true, WeaponUseDenyReason.None);
+        public static WeaponUseVerdict Deny(WeaponUseDenyReason reason) => new WeaponUseVerdict(false, reason);
+    }
+
+    // 무기 사용 규칙 — 발사·휘두르기의 시작 허가와 명중 효과. 명중 판정(광선·부채꼴)은 어댑터가
+    // 물리로 하고, 이 클래스는 "쏴도 되는가"와 "맞으면 무엇이 일어나는가"만 답한다.
+    //
+    // 담당 공백을 Interaction이 맡기로 함(사용자 결정 2026-09-04). 투사체를 눈으로 보이게 하라는
+    // 391행은 어댑터의 즉발 광선으로 시작하고(MVP), 실물 투사체는 후속이다.
+    public sealed class WeaponUseRule
+    {
+        private readonly WeaponAmmoLedger _ammo;
+        private readonly RestraintLedger _restraints;
+        private readonly WeaponSettings _settings;
+
+        public WeaponUseRule(WeaponAmmoLedger ammo, RestraintLedger restraints, in WeaponSettings settings)
+        {
+            _ammo = ammo ?? throw new System.ArgumentNullException(nameof(ammo));
+            _restraints = restraints ?? throw new System.ArgumentNullException(nameof(restraints));
+            _settings = settings;
+        }
+
+        public WeaponSettings Settings => _settings;
+
+        public static bool IsWeapon(EquipmentKind kind)
+        {
+            switch (kind)
+            {
+                case EquipmentKind.TranquilizerGun:
+                case EquipmentKind.TaserGun:
+                case EquipmentKind.FryingPan:
+                case EquipmentKind.BaseballBat:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        public static bool IsRanged(EquipmentKind kind) =>
+            kind == EquipmentKind.TranquilizerGun || kind == EquipmentKind.TaserGun;
+
+        // 시작 허가. 허가되면 탄약을 그 자리에서 소모하고 재사용 시각을 찍는다(392행) —
+        // 빗나가도 돌려주지 않으므로 어댑터는 이 뒤에 명중 판정만 한다.
+        public WeaponUseVerdict TryBeginUse(in ActorSnapshot attacker, in EquipmentItem weapon, float now)
+        {
+            if (!IsWeapon(weapon.Kind))
+            {
+                return WeaponUseVerdict.Deny(WeaponUseDenyReason.NoWeapon);
+            }
+            // "준비 시간에는 양측의 공격과 피해 판정을 비활성화한다" — 본게임 경과가 음수면 준비 시간.
+            if (attacker.MatchElapsedSeconds < 0f)
+            {
+                return WeaponUseVerdict.Deny(WeaponUseDenyReason.PreparationLocked);
+            }
+            if (attacker.IsIncapacitated)
+            {
+                return WeaponUseVerdict.Deny(WeaponUseDenyReason.ActorIncapacitated);
+            }
+            if (_restraints.IsRestrained(attacker.ActorId))
+            {
+                return WeaponUseVerdict.Deny(WeaponUseDenyReason.ActorRestrained);
+            }
+            if (_ammo.IsOnCooldown(attacker.ActorId, weapon.Kind, now))
+            {
+                return WeaponUseVerdict.Deny(WeaponUseDenyReason.Cooldown);
+            }
+            if (!_ammo.TryConsume(in weapon))
+            {
+                return WeaponUseVerdict.Deny(WeaponUseDenyReason.NoAmmo);
+            }
+            _ammo.MarkUsed(attacker.ActorId, now);
+            return WeaponUseVerdict.Allow();
+        }
+
+        // 명중 효과. 피해자 사실(역할·상태·속박·탑승)은 어댑터가 장부에서 읽어 넘긴다.
+        public WeaponHitEffect ResolveHit(
+            EquipmentKind weapon, PlayerRole attackerRole, int victimActorId, PlayerRole victimRole,
+            IncapacitationKind victimState, bool victimAboardCar)
+        {
+            // "케이블타이에 묶인 도둑은 추가 피해, 넉백, 테이저건 행동 불가, 마취총 수면 효과에 면역이다."
+            if (_restraints.IsRestrained(victimActorId))
+            {
+                return WeaponHitEffect.Blocked(WeaponHitBlockReason.VictimRestrained);
+            }
+            switch (weapon)
+            {
+                case EquipmentKind.TaserGun:
+                    // 379행: 집주인뿐 아니라 다른 도둑에게도 적중. 138행: 맞으면 돈보따리 즉시 드롭.
+                    return WeaponHitEffect.Status(IncapacitationKind.Disabled, _settings.DisableSeconds, MoneyBagDropCause.Tasered);
+                case EquipmentKind.TranquilizerGun:
+                    // 384행: 마취총이 집주인에게 적중했을 때의 규칙은 미정 — 임의 확정 금지. 탄약은 이미 소모됐다.
+                    if (victimRole == PlayerRole.Homeowner)
+                    {
+                        return WeaponHitEffect.Blocked(WeaponHitBlockReason.UndecidedRule);
+                    }
+                    return WeaponHitEffect.Status(IncapacitationKind.Asleep, _settings.SleepSeconds, MoneyBagDropCause.Asleep);
+                case EquipmentKind.FryingPan:
+                case EquipmentKind.BaseballBat:
+                    // 383행: 프라이팬·야구방망이의 도둑 간 적중은 무효.
+                    if (attackerRole == PlayerRole.Thief && victimRole == PlayerRole.Thief)
+                    {
+                        return WeaponHitEffect.Blocked(WeaponHitBlockReason.FriendlyMelee);
+                    }
+                    float damage = weapon == EquipmentKind.FryingPan ? _settings.FryingPanDamage : _settings.BaseballBatDamage;
+                    // 372행: 수면 중 근접 피격은 피해만, 넉백 없음. 169행: 탑승 중엔 좌석에서 밀리지 않는다.
+                    bool noKnockback = victimState == IncapacitationKind.Asleep || victimAboardCar;
+                    return WeaponHitEffect.Melee(damage, noKnockback ? 0f : _settings.MeleeKnockbackMeters);
+                default:
+                    return WeaponHitEffect.Blocked(WeaponHitBlockReason.None);
+            }
+        }
+    }
+}

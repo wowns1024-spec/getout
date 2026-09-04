@@ -29,6 +29,7 @@ namespace GetOut.Interaction
         public static InteractionDenial SafeOperation(SafeOperationDenyReason reason) => new InteractionDenial(InteractionDenialKind.SafeOperation, (byte)reason);
         public static InteractionDenial TrapPlacement(HoldDenyReason reason) => new InteractionDenial(InteractionDenialKind.TrapPlacement, (byte)reason);
         public static InteractionDenial TrapPlacementCanceled(HoldCancelReason reason) => new InteractionDenial(InteractionDenialKind.TrapPlacementCanceled, (byte)reason);
+        public static InteractionDenial WeaponUse(WeaponUseDenyReason reason) => new InteractionDenial(InteractionDenialKind.WeaponUse, (byte)reason);
 
         // Kind에 맞는 사유 enum으로 되돌린다. 짝은 InteractionDenialKind 주석이 정한다.
         public T ReasonAs<T>() where T : struct, Enum => (T)Enum.ToObject(typeof(T), Code);

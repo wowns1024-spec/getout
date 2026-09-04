@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using Fusion;
+using GetOut.Core;
 using GetOut.Network;
 using UnityEngine;
 
@@ -117,7 +119,8 @@ namespace GetOut.Interaction.Network
             }
             if (pressed.IsSet((int)PlayerInputButton.Fire))
             {
-                HandlePlaceTrap();
+                // 좌클릭 = 든 것에 따라 갈린다. 무기를 들었으면 공격, 아니면 함정 설치(집주인 함정 소지 시).
+                HandleFire();
             }
             if (pressed.IsSet((int)PlayerInputButton.AltFire))
             {
@@ -192,6 +195,181 @@ namespace GetOut.Interaction.Network
         // 종류는 보유 중인 첫 종류다(선택 UI 없음). 포즈는 [테스트전용] 전방 바닥 지점 —
         // 시선 방향 공개(Player 몫)와 조준 공급자(ITrapSiteSource 실물)가 착륙하면 그쪽으로.
         // 설치 시작 판정 자체는 어댑터·코어가 지점 사실로 다시 한다 — 여기는 배달만.
+        // --- 공격(무기 사용) ---
+        //
+        // 담당 공백을 Interaction이 맡았다(2026-09-04). 허가·탄약·효과는 코어 WeaponUseRule, 명중 판정은
+        // 여기서 물리로: 원거리는 눈(카메라) 위치·방향으로 즉발 광선(391행의 실물 투사체는 후속), 근접은
+        // 정면 부채꼴 안 가장 가까운 아바타. 적용은 피해자 아바타의 IDamageable(Player 계약)로 넘긴다.
+        private static readonly RaycastHit[] ShotHits = new RaycastHit[16];
+
+        private void HandleFire()
+        {
+            if (_context == null)
+            {
+                WarnNoContext();
+                return;
+            }
+            int actorId = ActorIds.From(Object.InputAuthority);
+            if (_context.Equipment.TryGetActiveWeapon(actorId, out EquipmentItem weapon))
+            {
+                HandleAttack(actorId, in weapon);
+                return;
+            }
+            HandlePlaceTrap();
+        }
+
+        private void HandleAttack(int actorId, in EquipmentItem weapon)
+        {
+            if (!ActorSnapshotProbe.TryBuild(Runner, _context, Object.InputAuthority, transform.position, transform,
+                    InteractionLayers.Resolve(default), 1f, _context.MatchElapsedSeconds, out ActorSnapshot attacker))
+            {
+                return;
+            }
+            WeaponUseVerdict verdict = _context.WeaponRule.TryBeginUse(in attacker, in weapon, Runner.SimulationTime);
+            if (!verdict.Allowed)
+            {
+                HostNotifyDenied(InteractionDenial.WeaponUse(verdict.Reason));
+                return;
+            }
+            if (_eye == null)
+            {
+                Camera cam = GetComponentInChildren<Camera>(true);
+                _eye = cam != null ? cam.transform : transform;
+            }
+            NetworkObject victim = WeaponUseRule.IsRanged(weapon.Kind)
+                ? FindRangedVictim(_context.WeaponRule.Settings.RangeFor(weapon.Kind))
+                : FindMeleeVictim(_context.WeaponRule.Settings.MeleeRange, _context.WeaponRule.Settings.MeleeArcDegrees);
+            if (victim == null)
+            {
+                return; // 빗나감 — 탄약은 이미 소모됐다(392행)
+            }
+            ApplyHit(actorId, attacker.Role, in weapon, victim);
+        }
+
+        // 눈에서 시선 방향으로 광선. 첫 충돌이 아바타면 명중, 환경이면 빗나감 — 관통하지 않는다(393행).
+        // 발사자 자신의 콜라이더는 무시한다(394행).
+        private NetworkObject FindRangedVictim(float range)
+        {
+            int count = Runner.GetPhysicsScene().Raycast(_eye.position, _eye.forward, ShotHits, range, ~0, QueryTriggerInteraction.Ignore);
+            float best = float.MaxValue;
+            NetworkObject victim = null;
+            bool blocked = false;
+            float blockDistance = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                Transform hit = ShotHits[i].transform;
+                if (hit.IsChildOf(transform))
+                {
+                    continue;
+                }
+                NetworkObject avatar = hit.GetComponentInParent<NetworkObject>();
+                bool isAvatar = avatar != null && avatar.GetComponent<IDamageable>() != null;
+                if (isAvatar)
+                {
+                    if (ShotHits[i].distance < best)
+                    {
+                        best = ShotHits[i].distance;
+                        victim = avatar;
+                    }
+                }
+                else if (ShotHits[i].distance < blockDistance)
+                {
+                    blocked = true;
+                    blockDistance = ShotHits[i].distance;
+                }
+            }
+            return victim != null && (!blocked || best < blockDistance) ? victim : null;
+        }
+
+        // 정면 부채꼴(반경·좌우 합계 각) 안에서 가장 가까운 다른 아바타.
+        private NetworkObject FindMeleeVictim(float range, float arcDegrees)
+        {
+            Vector3 origin = transform.position;
+            Vector3 forward = _eye.forward;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 1e-4f)
+            {
+                forward = transform.forward;
+            }
+            float halfArc = arcDegrees * 0.5f;
+            float best = range * range;
+            NetworkObject victim = null;
+            foreach (PlayerRef player in Runner.ActivePlayers)
+            {
+                if (player == Object.InputAuthority || !Runner.TryGetPlayerObject(player, out NetworkObject avatar) || avatar == null)
+                {
+                    continue;
+                }
+                Vector3 to = avatar.transform.position - origin;
+                to.y = 0f;
+                if (to.sqrMagnitude > best || Vector3.Angle(forward, to) > halfArc)
+                {
+                    continue;
+                }
+                best = to.sqrMagnitude;
+                victim = avatar;
+            }
+            return victim;
+        }
+
+        private void ApplyHit(int attackerId, PlayerRole attackerRole, in EquipmentItem weapon, NetworkObject victim)
+        {
+            int victimId = ActorIds.From(victim.InputAuthority);
+            if (!_context.TryGetRole(victimId, out PlayerRole victimRole))
+            {
+                return;
+            }
+            _context.IncapacitationSource.TryGetIncapacitation(victimId, out IncapacitationKind victimState);
+            WeaponHitEffect effect = _context.WeaponRule.ResolveHit(
+                weapon.Kind, attackerRole, victimId, victimRole, victimState, _context.CarSeats.IsAboard(victimId));
+            if (!effect.Applies)
+            {
+                return;
+            }
+            IDamageable damageable = victim.GetComponent<IDamageable>();
+            if (damageable == null)
+            {
+                Debug.LogWarning("[InteractionInputRelay] 피해자 아바타에 IDamageable이 없다 — 공격 효과가 적용되지 않는다", this);
+                return;
+            }
+            HoldCancelReason cancelReason = HoldCancelReason.Damaged;
+            if (effect.Incapacitation != IncapacitationKind.None)
+            {
+                damageable.ApplyIncapacitation(effect.Incapacitation, effect.IncapacitationSeconds, DamageSourceKind.OwnerAttack);
+                cancelReason = effect.Incapacitation == IncapacitationKind.Asleep ? HoldCancelReason.Sleep : HoldCancelReason.Incapacitated;
+            }
+            if (effect.Damage > 0f || effect.KnockbackMeters > 0f)
+            {
+                float knockbackPower = effect.KnockbackMeters * _context.KnockbackSpeedPerMeter;
+                damageable.ApplyDamage(new DamageRequest(effect.Damage, transform.position, DamageSourceKind.OwnerAttack, knockbackPower));
+                if (effect.KnockbackMeters > 0f)
+                {
+                    cancelReason = HoldCancelReason.Knockback;
+                }
+            }
+            // 피격·넉백·상태이상은 순간 사건이라 진행 중이던 홀드를 지금 끊는다(164·184·298·322행).
+            IReadOnlyList<IHostInteractable> interactables = _context.Interactables;
+            for (int i = 0; i < interactables.Count; i++)
+            {
+                if (interactables[i] is NetworkHoldAuthorityBase hold && hold.HasHolder && hold.Holder == victim.InputAuthority)
+                {
+                    hold.HostRequestCancelHold(victim.InputAuthority, cancelReason);
+                }
+            }
+            // "테이저건에 맞으면 … 돈보따리를 즉시 떨어뜨린다"(138행) / "마취총에 맞아 수면 상태가 되면 즉시 떨어뜨린다".
+            if (effect.MoneyBagDrop.HasValue && _context.MoneyBag.CarrierId == victimId)
+            {
+                for (int i = 0; i < interactables.Count; i++)
+                {
+                    if (interactables[i] is NetworkMoneyBagAuthority bag)
+                    {
+                        bag.HostForceDrop(victimId, effect.MoneyBagDrop.Value, victim.transform.position);
+                        break;
+                    }
+                }
+            }
+        }
+
         private void HandlePlaceTrap()
         {
             if (_trapPlacement == null || _context == null)

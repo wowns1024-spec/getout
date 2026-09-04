@@ -467,6 +467,36 @@ namespace GetOut.Interaction
         // 하나뿐이라 후보는 최대 하나다("기본 무기가 일반 장비 슬롯 한 칸을 고정으로
         // 차지하므로 … 자유롭게 획득·교환할 수 있는 일반 장비 공간은 한 칸이다").
         // 입력 해석이 종류를 고르지 않고 이걸로 묻는다 — 종류 선택 UI 없이 Q 한 번이면 된다.
+        // 기본 지급 무기(마취총·테이저건). 지급 전·이탈 뒤면 거짓.
+        public bool TryGetBasicWeapon(int actorId, out EquipmentItem item)
+        {
+            if (_carried.TryGetValue(actorId, out List<EquipmentItem> carried))
+            {
+                for (int i = 0; i < carried.Count; i++)
+                {
+                    if (carried[i].IsBasicIssue)
+                    {
+                        item = carried[i];
+                        return true;
+                    }
+                }
+            }
+            item = default;
+            return false;
+        }
+
+        // 공격 키가 쓸 무기 — 자유 칸에 무기(맵 마취총·테이저·프라이팬·방망이)가 있으면 그것, 없으면 기본 무기.
+        // 슬롯 선택 UI가 없는 구조라(자유 칸 하나) "든 것"이 곧 활성 무기다. 자유 칸이 빠루·가위면 기본 무기다.
+        public bool TryGetActiveWeapon(int actorId, out EquipmentItem item)
+        {
+            if (TryGetDroppableItem(actorId, out EquipmentItem free) && WeaponUseRule.IsWeapon(free.Kind))
+            {
+                item = free;
+                return true;
+            }
+            return TryGetBasicWeapon(actorId, out item);
+        }
+
         public bool TryGetDroppableItem(int actorId, out EquipmentItem item)
         {
             if (_carried.TryGetValue(actorId, out List<EquipmentItem> carried))
