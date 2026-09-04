@@ -29,8 +29,22 @@ namespace GetOut.Interaction.Network
         private int _tickStateSeenAt = -1;
         private bool _tickStartOpen;
 
+        // 판정 기준점 — 문짝(렌더러) 중심의 x·z에 루트 높이. 루트는 경첩 자리라 벽 두께 안에
+        // 있어 시야 광선이 벽 콜라이더(Environment)에 막혔다(통합 실험 2차 실측). 거리도 문짝
+        // 기준이 자연스럽다. 문짝이 없으면 루트로 되돌아간다.
+        private Vector3 _interactionPoint;
+        private bool _hasInteractionPoint;
+        private Vector3 InteractionPoint => _hasInteractionPoint ? _interactionPoint : transform.position;
+
         public override void Spawned()
         {
+            Renderer leaf = GetComponentInChildren<Renderer>();
+            if (leaf != null)
+            {
+                Vector3 center = leaf.bounds.center;
+                _interactionPoint = new Vector3(center.x, transform.position.y, center.z);
+                _hasInteractionPoint = true;
+            }
             if (!HasStateAuthority)
             {
                 return;
@@ -72,7 +86,7 @@ namespace GetOut.Interaction.Network
             bool wantOpen = !_tickStartOpen;
 
             // 스냅샷 구성 실패 = 역할 미확정 — 요청 거부(무응답).
-            if (!ActorSnapshotProbe.TryBuild(Runner, _context, requester, transform.position, transform,
+            if (!ActorSnapshotProbe.TryBuild(Runner, _context, requester, InteractionPoint, transform,
                     InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _context.MatchElapsedSeconds, out ActorSnapshot snapshot))
             {
                 return;
