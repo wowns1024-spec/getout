@@ -151,6 +151,11 @@ namespace GetOut.Interaction.Network
             if (effect.MoveSpeedMultiplier < 1f && effect.EffectSeconds > 0f)
             {
                 damageable.ApplyMoveSpeedModifier(effect.MoveSpeedMultiplier, effect.EffectSeconds);
+                // 돈보따리 운반 둔화(10%)가 이 값을 덮지 않게 알린다 — 운반자만 함정이 안 먹는 구멍 방지.
+                if (Context.MoneyBagAuthority != null)
+                {
+                    Context.MoneyBagAuthority.HostNoteExternalSlow(ActorIds.From(victim), effect.MoveSpeedMultiplier, effect.EffectSeconds);
+                }
             }
             // 행동 축. 지속시간은 이동 축과 같은 값을 쓴다 — 정의가 축마다 따로 두지 않았다.
             if (effect.IncapacitationOnTrigger != IncapacitationKind.None)
