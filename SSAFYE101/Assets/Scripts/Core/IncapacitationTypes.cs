@@ -1,8 +1,9 @@
 ﻿namespace GetOut.Core
 {
-    // TODO: HealthTypes.cs에서 IncapacitationKind enum 이동 (순서 = 심각도, 변경 금지 주석 유지)
-    //선언 순서 = 심각도 = 우선순위 (2026-09-02 J3 합의: 수면<테이저<기절). 비교 연산에 사용 — 순서 변경 금지
-    public enum IncapacitationKind { None, Asleep, Disabled, KnockedOut }
+    // 선언 순서 = 심각도 = 우선순위. GAME_RULES 기준: 기절 > 수면 > 테이저 > 정상
+    // (속박은 이 축이 아님 — J3 RestraintLedger)
+    // 순서 변경 금지 — 비교 연산(덮어쓰기 규칙)이 이 순서에 의존한다. 변경 시 -212 참조
+    public enum IncapacitationKind { None, Disabled, Asleep,  KnockedOut }
     // TODO: DamageSourceKind enum 이동 (맨 뒤 append 규칙 주석 유지)
     //추가는 맨 뒤 append, 기존 순서 보존
     public enum DamageSourceKind { Trap, OwnerAttack, Fall }

@@ -248,4 +248,40 @@ public class HealthCalculatorTests
         Assert.AreEqual(2f, next.modifierDuration, 0.001f);
         Assert.AreEqual(0f, next.timeSinceModifier, 0.001f);
     }
+    //-------------------
+    [Test] // GAME_RULES: 마취총 수면은 테이저건 행동 불가보다 우선 (-212)
+    public void 테이저_중_마취총에_맞으면_수면으로_전환된다()
+    {
+
+        HealthState state = NormalState();
+        state.kind = IncapacitationKind.Disabled;
+        state.ccDuration = 3f;
+        state.timeSinceCc = 1f;
+
+
+        HealthState next = HealthCalculator.ApplyIncapacitation(state, IncapacitationKind.Asleep, 5f);
+
+
+        Assert.AreEqual(IncapacitationKind.Asleep, next.kind);
+        Assert.AreEqual(5f, next.ccDuration, 0.001f);
+        Assert.AreEqual(0f, next.timeSinceCc, 0.001f);
+    }
+
+    [Test]// GAME_RULES: 수면 중 테이저건은 추가·예약하지 않는다 (-212)
+    public void 수면_중_테이저에_맞아도_무시된다()
+    {
+
+        HealthState state = NormalState();
+        state.kind = IncapacitationKind.Asleep;
+        state.ccDuration = 5f;
+        state.timeSinceCc = 1f;
+
+
+        HealthState next = HealthCalculator.ApplyIncapacitation(state, IncapacitationKind.Disabled, 3f);
+
+
+        Assert.AreEqual(IncapacitationKind.Asleep, next.kind);
+        Assert.AreEqual(5f, next.ccDuration, 0.001f);
+        Assert.AreEqual(1f, next.timeSinceCc, 0.001f);
+    }
 }
