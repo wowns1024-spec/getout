@@ -1029,14 +1029,19 @@ namespace GetOut.Network
             //                    명부를 읽는데 아직 비어 있으면 안 된다
             //   뒤로 미룬 것       BeginLookingForMatchBackend — 이 줄은 try 로 감싸여
             //                    있지 않아서, 여기서 예외가 나면 탐색까지 같이 죽는다
+            var hadParticipants = _participants.Count > 0;
             _participants = MatchRosterRules.Build(_lobby?.Players);
 
-            // 명부가 차는 것도 CanSpectate 의 답을 바꾼다 — 그 전에는 전부 거짓이었다.
+            // 명부가 바뀌면 CanSpectate 의 답도 바뀐다 — 명부에 없으면 거짓이기 때문이다.
             // 로비에서 미리 구독한 화면은 이 알림이 없으면 명부가 빈 채로 굳는다.
+            //
+            // 「새 명부가 비었나」가 아니라 「둘 중 하나라도 있었나」로 본다.
+            // 새 것만 보면 5명 → 0명이 조용히 지나간다 — 그때가 답이 제일 크게
+            // 바뀌는 순간이다. 아래 ReleaseSpawnState 도 옛 상태를 본다.
             //
             // 여기 둬도 위 표의 「뒤로 미룬 것」에 안 걸린다 — 이 알림은 안에서
             // 예외를 막으므로 아래 탐색·알림을 죽이지 않는다.
-            if (_participants.Count > 0) { RaiseSpectatorTargetsChanged(); }
+            if (hadParticipants || _participants.Count > 0) { RaiseSpectatorTargetsChanged(); }
 
             // 알림이 먼저 나가면 UI 가 로딩을 지우는데 아직 아무도 안 서 있다.
             // 구독자에서 난 예외가 스폰까지 되돌리면 안 되므로 여기서 막는다.
@@ -1179,7 +1184,13 @@ namespace GetOut.Network
         /// <para>
         /// <b>1번을 이 클래스가 하는 것은 UI 요청이다</b> (2026-09-04) — 공개 표면의
         /// 약속이 술어 구현과 무관해야 한다. 명부를 이미 들고 있고 정원이
-        /// <see cref="LobbyRules.RequiredPlayerCount"/> 명이라 비용도 없다.
+        /// <see cref="LobbyRules.RequiredPlayerCount"/> 명이라 훑는 비용은 없다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>다만 호출마다 클로저가 하나 생긴다</b> — 아래 예외 로그가 <c>id</c> 를
+        /// 캡처하기 때문이고, 술어가 던지지 않아도 만들어진다. 알림을 받았을 때만
+        /// 도는 경로라 전이 1회당 정원만큼이다. 프레임마다 부르면 그 가정이 깨진다.
         /// </para>
         ///
         /// <para>
@@ -1236,6 +1247,12 @@ namespace GetOut.Network
         /// <para>
         /// <b>같은 값으로 다시 등록하면 내지 않는다.</b> 답이 안 바뀌었는데 알리면
         /// 받는 쪽이 명부를 헛되이 다시 훑는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>방이 끝날 때는 두 번 날 수 있다.</b> 술어와 명부를 각각 놓기 때문이다
+        /// (<c>AbandonLobbyBackend</c>). 두 번 다 답은 「전부 거짓」이라 받는 쪽은
+        /// 그냥 다시 거르면 된다 — 지우려면 두 정리 함수가 서로를 알아야 해서 두지 않았다.
         /// </para>
         /// </summary>
         public event Action SpectatorTargetsChanged;
@@ -1693,10 +1710,14 @@ namespace GetOut.Network
             // 있어서(러너 종료) ReleaseMatchBackend 의 알림에 기댈 수 없다.
             var hadParticipants = _participants.Count > 0;
             _participants = System.Array.Empty<MatchParticipant>();
-            if (hadParticipants) { RaiseSpectatorTargetsChanged(); }
 
             // 게임 씬으로 옮겨간 값을 되돌린다. 이게 없으면 다음 방이 게임 씬에서 열린다.
             RestorePreGameScene();
+
+            // 알림은 정리가 다 끝난 뒤에 낸다. 중간에 내면 구독자가 되물었을 때
+            // 반쯤 정리된 상태 — 아직 게임 씬으로 남아 있는 값 — 을 본다.
+            // ReleaseMatchBackend 도 같은 이유로 맨 뒤에서 낸다.
+            if (hadParticipants) { RaiseSpectatorTargetsChanged(); }
         }
 
         // ────────────────────────────────────────────────────────────
