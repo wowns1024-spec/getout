@@ -84,10 +84,10 @@ MonoBehaviour:
   _trapPlaceHoldSeconds: 2
   _trapRetrieveHoldSeconds: 1
   _trapMinPlayerDistance: 1
-  _trapMinTrapSpacing: 1
+  _trapMinTrapSpacing: 0.5
   _legoDetectionRadius: 0.5
   _legoArmingSeconds: 1
-  _legoMoveSpeedMultiplier: 0.5
+  _legoMoveSpeedMultiplier: 0.7
   _legoEffectSeconds: 3
   _bananaDetectionRadius: 0.5
   _bananaArmingSeconds: 1

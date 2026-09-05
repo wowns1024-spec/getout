@@ -22,6 +22,8 @@ namespace GetOut.Interaction.Network
 
         public PlayerRef InputAuthority => Object != null ? Object.InputAuthority : PlayerRef.None;
 
+        public bool IsCandidateFor(PlayerRef requester) => true;
+
         public override void Spawned()
         {
             if (!HasStateAuthority)

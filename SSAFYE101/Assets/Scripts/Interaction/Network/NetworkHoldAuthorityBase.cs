@@ -25,6 +25,9 @@ namespace GetOut.Interaction.Network
 
         public PlayerRef InputAuthority => Object != null ? Object.InputAuthority : PlayerRef.None;
 
+        // 기본은 언제나 후보다. 대상이 사람인 어댑터(속박)가 "지금 성립하는 행위가 있는가"로 재정의한다.
+        public virtual bool IsCandidateFor(PlayerRef requester) => true;
+
         // Host 전용 코어. 클라이언트에서는 만들지 않는다 — 판정 코드가 두 곳에서 도는 것을 막는다.
         private LocalHoldAuthority _reservations;
         private HoldInteractionTracker _tracker;

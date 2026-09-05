@@ -20,6 +20,11 @@ namespace GetOut.Interaction.Network
         // 붙은 대상"을 후보에서 제외하는 데 쓴다(자기 자신이 항상 최근접이 되는 문제).
         PlayerRef InputAuthority { get; }
 
+        // 지금 이 요청자의 후보가 될 수 있는가 — 릴레이의 최근접 경쟁에 들어갈 자격이다. 판정이
+        // 아니라 탐색 컷: "지금은 어떤 행위도 성립하지 않는 대상"(묶이지도 기절하지도 않은 아바타)이
+        // 문·금고 앞에서 E를 가로채는 것을 막는다. 거리·시야·자격의 실제 판정은 여전히 심판이 한다.
+        bool IsCandidateFor(PlayerRef requester);
+
         void HostInteractPressed(PlayerRef requester);
         void HostInteractReleased(PlayerRef requester);
     }

@@ -203,6 +203,26 @@ namespace GetOut.Interaction.Network
                 damageable.ApplyDamage(new DamageRequest(
                     effect.Damage, KnockbackOrigin(avatar.transform), DamageSourceKind.Trap, knockbackPower));
             }
+            // 순간 사건(피해·넉백·상태이상)은 진행 중이던 행위(홀드·금고 조작·설치)를 끊는다 — 매 틱
+            // 재검증이 못 잡는 축이다(GAME_RULES 298행, 금고 절). 둔화만 있는 함정(슬라임)은 끊지 않는다 —
+            // 취소 사유 목록에 둔화는 없다.
+            HoldCancelReason cancel = HoldCancelReason.None;
+            if (effect.IncapacitationOnTrigger != IncapacitationKind.None)
+            {
+                cancel = HoldReasonMapping.ToCancelReason(HoldDenyReason.ActorIncapacitated, effect.IncapacitationOnTrigger);
+            }
+            else if (effect.KnockbackDistanceMeters > 0f)
+            {
+                cancel = HoldCancelReason.Knockback;
+            }
+            else if (effect.Damage > 0f)
+            {
+                cancel = HoldCancelReason.Damaged;
+            }
+            if (cancel != HoldCancelReason.None)
+            {
+                Context.HostCancelActorActions(victim, cancel);
+            }
         }
 
         protected override void OnHoldCompleted(in ActorSnapshot snapshot)

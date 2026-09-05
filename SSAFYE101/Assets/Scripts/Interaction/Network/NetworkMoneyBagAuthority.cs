@@ -42,6 +42,8 @@ namespace GetOut.Interaction.Network
 
         public PlayerRef InputAuthority => Object != null ? Object.InputAuthority : PlayerRef.None;
 
+        public bool IsCandidateFor(PlayerRef requester) => true;
+
         public override void Spawned()
         {
             if (!HasStateAuthority)
@@ -65,12 +67,47 @@ namespace GetOut.Interaction.Network
 
         public override void FixedUpdateNetwork()
         {
-            if (!HasStateAuthority || _context == null || _carrySpeedMultiplier >= 1f
-                || _context.MoneyBag.Location != MoneyBagLocation.Carried)
+            if (!HasStateAuthority || _context == null || _context.MoneyBag.Location != MoneyBagLocation.Carried)
             {
                 return;
             }
             int carrierId = _context.MoneyBag.CarrierId;
+            if (!Runner.TryGetPlayerObject(PlayerRef.FromRaw(carrierId), out NetworkObject avatar) || avatar == null)
+            {
+                return;
+            }
+            // "운반자가 기절하면 돈보따리를 즉시 바닥에 떨어뜨린다" — 수면·행동 불가도 같은 문장이다.
+            // 무기 명중·함정 발동은 각자 떨어뜨리지만, 근접 피해가 쌓여 체력 0으로 쓰러지는 경로는
+            // Player 안에서 일어나 아무도 알려 주지 않는다. 그래서 운반 중에는 매 틱 상태를 읽는다 —
+            // 떨어뜨리지 않으면 기절한 채 묶인 운반자가 보따리를 영영 쥐고 있게 된다.
+            if (_context.IncapacitationSource.TryGetIncapacitation(carrierId, out IncapacitationKind kind)
+                && kind != IncapacitationKind.None)
+            {
+                HostForceDrop(carrierId, ToDropCause(kind), FloorBelow(avatar.transform.position));
+                return;
+            }
+            HostRefreshCarrySlow(carrierId, avatar);
+        }
+
+        private static MoneyBagDropCause ToDropCause(IncapacitationKind kind)
+        {
+            switch (kind)
+            {
+                case IncapacitationKind.KnockedOut:
+                    return MoneyBagDropCause.KnockedOut;
+                case IncapacitationKind.Asleep:
+                    return MoneyBagDropCause.Asleep;
+                default:
+                    return MoneyBagDropCause.Tasered;
+            }
+        }
+
+        private void HostRefreshCarrySlow(int carrierId, NetworkObject avatar)
+        {
+            if (_carrySpeedMultiplier >= 1f)
+            {
+                return;
+            }
             if (_strongerSlowUntil.TryGetValue(carrierId, out float until))
             {
                 if (Runner.SimulationTime < until)
@@ -79,15 +116,31 @@ namespace GetOut.Interaction.Network
                 }
                 _strongerSlowUntil.Remove(carrierId);
             }
-            if (!Runner.TryGetPlayerObject(PlayerRef.FromRaw(carrierId), out NetworkObject avatar) || avatar == null)
-            {
-                return;
-            }
             IDamageable damageable = avatar.GetComponent<IDamageable>();
             if (damageable != null)
             {
                 damageable.ApplyMoveSpeedModifier(_carrySpeedMultiplier, _carrySpeedRefreshSeconds);
             }
+        }
+
+        private static readonly RaycastHit[] FloorHits = new RaycastHit[8];
+
+        // 아바타 원점은 캡슐 중심이라 그 자리에 놓으면 허공에 뜬다 — 바로 아래 바닥으로 내린다. 광선이
+        // 캡슐 안에서 출발하므로 아바타 자신은 맞지 않는다. 바닥이 없으면(허공) 원점 그대로.
+        private Vector3 FloorBelow(Vector3 position)
+        {
+            int count = Runner.GetPhysicsScene().Raycast(position, Vector3.down, FloorHits, 3f, ~0, QueryTriggerInteraction.Ignore);
+            float best = float.MaxValue;
+            Vector3 floor = position;
+            for (int i = 0; i < count; i++)
+            {
+                if (FloorHits[i].distance < best)
+                {
+                    best = FloorHits[i].distance;
+                    floor = FloorHits[i].point;
+                }
+            }
+            return floor;
         }
 
         // 함정 어댑터가 둔화를 적용한 직후 부른다 — 우리 배수보다 센 것만 기억한다(약한 것은 어차피

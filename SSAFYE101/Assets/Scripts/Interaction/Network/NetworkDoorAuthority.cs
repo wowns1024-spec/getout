@@ -21,6 +21,8 @@ namespace GetOut.Interaction.Network
 
         public PlayerRef InputAuthority => Object != null ? Object.InputAuthority : PlayerRef.None;
 
+        public bool IsCandidateFor(PlayerRef requester) => true;
+
         private int DoorId => unchecked((int)Object.Id.Raw);
 
         // 같은 틱의 두 번째 요청이 첫 요청의 결과를 뒤집지 않게, 목표 상태는 "이 틱 시작

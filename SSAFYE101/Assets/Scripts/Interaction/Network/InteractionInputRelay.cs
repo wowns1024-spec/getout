@@ -23,7 +23,9 @@ namespace GetOut.Interaction.Network
     //   Interact(E)  가장 가까운 대상에게 눌림·뗌 배달. 탑승 중이면 자동차가 출발 홀드로 분기.
     //   Drop(Q)      문맥 분기 — 탑승 중이면 하차, 돈보따리 운반 중이면 내려놓기,
     //                아니면 자유 칸의 일반 장비 드롭. 셋 다 즉시형이라 상승 에지 한 번.
-    //   Fire(좌클릭)  함정 설치 확정(배치 시작). AltFire(우클릭) 설치 취소.
+    //   Fire(좌클릭)  설치 모드면 함정 설치 확정(배치 시작), 아니면 든 무기로 공격.
+    //   AltFire(우클릭) 설치 진행 중이면 취소, 아니면 설치 모드 켜기 → 종류 순환 → 끄기
+    //                (2026-09-06 확정 — 기본 무기가 전원 지급이라 "무기 없으면 설치"로는 설치에 닿지 못했다).
     //   가위 전달은 기능이 없다 — Q로 떨구고 상대가 E로 줍는다.
     //
     // 대상 식별은 후보 탐색까지만 한다: 컨텍스트 레지스트리에서 가장 가까운 상호작용
@@ -119,12 +121,13 @@ namespace GetOut.Interaction.Network
             }
             if (pressed.IsSet((int)PlayerInputButton.Fire))
             {
-                // 좌클릭 = 든 것에 따라 갈린다. 무기를 들었으면 공격, 아니면 함정 설치(집주인 함정 소지 시).
+                // 좌클릭 = 설치 모드면 함정 설치, 아니면 든 무기로 공격.
                 HandleFire();
             }
             if (pressed.IsSet((int)PlayerInputButton.AltFire))
             {
-                _trapPlacement?.HostAbandonPlacement();
+                // 우클릭 = 설치 취소 / 설치 모드 켜기·종류 순환·끄기 — 순서는 설치 어댑터가 정한다.
+                _trapPlacement?.HostCycleTrapMode();
             }
         }
 
@@ -147,6 +150,13 @@ namespace GetOut.Interaction.Network
         {
             if (_target == null)
             {
+                return;
+            }
+            // 누르고 있는 사이 대상이 사라졌을 수 있다 — 회수 완료로 디스폰된 함정, 주운 바닥 장비.
+            // 파괴된 컴포넌트에 뗌을 배달하면 Object가 없는 NetworkBehaviour를 건드린다.
+            if (_target is Component component && component == null)
+            {
+                _target = null;
                 return;
             }
             // 완료 후의 해제, 시작 거부 후의 해제는 심판이 무시한다(멱등). 즉시형은 뗌이 사건이 아니다.
@@ -190,10 +200,11 @@ namespace GetOut.Interaction.Network
             HostNotifyDenied(InteractionDenial.Input(InputDenyReason.NothingToDrop));
         }
 
-        // --- Fire(좌클릭) — 함정 설치 확정 ---
+        // --- Fire(좌클릭) — 설치 모드면 함정 설치, 아니면 공격 ---
 
-        // 종류는 보유 중인 첫 종류다(선택 UI 없음). 포즈는 [테스트전용] 전방 바닥 지점 —
-        // 시선 방향 공개(Player 몫)와 조준 공급자(ITrapSiteSource 실물)가 착륙하면 그쪽으로.
+        // 설치 모드는 설치 어댑터가 든다(우클릭이 켜고 끈다). 모드가 켜져 있으면 무기를 들었어도 설치다 —
+        // 기본 무기가 전원에게 있어 "무기 없으면 설치"로는 설치가 영영 안 됐다. 종류는 어댑터의 선택 종류,
+        // 포즈는 [테스트전용] 전방 바닥 지점(조준 공급자 ITrapSiteSource 실물이 착륙하면 그쪽으로).
         // 설치 시작 판정 자체는 어댑터·코어가 지점 사실로 다시 한다 — 여기는 배달만.
         // --- 공격(무기 사용) ---
         //
@@ -209,13 +220,18 @@ namespace GetOut.Interaction.Network
                 WarnNoContext();
                 return;
             }
+            if (_trapPlacement != null && _trapPlacement.IsTrapModeActive)
+            {
+                HandlePlaceTrap();
+                return;
+            }
             int actorId = ActorIds.From(Object.InputAuthority);
             if (_context.Equipment.TryGetActiveWeapon(actorId, out EquipmentItem weapon))
             {
                 HandleAttack(actorId, in weapon);
                 return;
             }
-            HandlePlaceTrap();
+            HostNotifyDenied(InteractionDenial.WeaponUse(WeaponUseDenyReason.NoWeapon));
         }
 
         private void HandleAttack(int actorId, in EquipmentItem weapon)
@@ -347,27 +363,20 @@ namespace GetOut.Interaction.Network
                     cancelReason = HoldCancelReason.Knockback;
                 }
             }
-            // 피격·넉백·상태이상은 순간 사건이라 진행 중이던 홀드를 지금 끊는다(164·184·298·322행).
-            IReadOnlyList<IHostInteractable> interactables = _context.Interactables;
-            for (int i = 0; i < interactables.Count; i++)
-            {
-                if (interactables[i] is NetworkHoldAuthorityBase hold && hold.HasHolder && hold.Holder == victim.InputAuthority)
-                {
-                    hold.HostRequestCancelHold(victim.InputAuthority, cancelReason);
-                }
-            }
+            // 피격·넉백·상태이상은 순간 사건이라 진행 중이던 홀드·금고 조작·설치를 지금 끊는다
+            // (164·184·298·322행, 금고 절) — 컨텍스트 공용 입구 한 곳.
+            _context.HostCancelActorActions(victim.InputAuthority, cancelReason);
             // "테이저건에 맞으면 … 돈보따리를 즉시 떨어뜨린다"(138행) / "마취총에 맞아 수면 상태가 되면 즉시 떨어뜨린다".
-            if (effect.MoneyBagDrop.HasValue && _context.MoneyBag.CarrierId == victimId)
+            if (effect.MoneyBagDrop.HasValue && _context.MoneyBag.CarrierId == victimId && _context.MoneyBagAuthority != null)
             {
-                for (int i = 0; i < interactables.Count; i++)
-                {
-                    if (interactables[i] is NetworkMoneyBagAuthority bag)
-                    {
-                        bag.HostForceDrop(victimId, effect.MoneyBagDrop.Value, victim.transform.position);
-                        break;
-                    }
-                }
+                _context.MoneyBagAuthority.HostForceDrop(victimId, effect.MoneyBagDrop.Value, victim.transform.position);
             }
+        }
+
+        // 컨텍스트의 행위 취소 입구가 부른다 — 설치 어댑터는 이 아바타에만 붙어 있어 릴레이가 길을 안다.
+        public void HostCancelPlacement(HoldCancelReason reason)
+        {
+            _trapPlacement?.HostAbandonPlacement(reason);
         }
 
         private void HandlePlaceTrap()
@@ -376,8 +385,7 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            int actorId = ActorIds.From(Object.InputAuthority);
-            if (!TryGetCarriedTrapKind(actorId, out TrapKind kind))
+            if (!_trapPlacement.TryGetKindToPlace(out TrapKind kind))
             {
                 HostNotifyDenied(InteractionDenial.Input(InputDenyReason.NoTrapCarried));
                 return;
@@ -430,20 +438,6 @@ namespace GetOut.Interaction.Network
                 Debug.LogException(exception);
         }
 
-        private bool TryGetCarriedTrapKind(int actorId, out TrapKind kind)
-        {
-            foreach (TrapKind candidate in Enum.GetValues(typeof(TrapKind)))
-            {
-                if (candidate != TrapKind.None && _context.TrapInventory.CountOf(actorId, candidate) > 0)
-                {
-                    kind = candidate;
-                    return true;
-                }
-            }
-            kind = TrapKind.None;
-            return false;
-        }
-
         // --- 바닥 측정 ---
 
         // 전방 우선, 막히면 발밑. 둘 다 없으면 거짓 — 코어가 NoValidGround로 거부한다
@@ -458,11 +452,36 @@ namespace GetOut.Interaction.Network
             {
                 mask = ~0;
             }
-            if (TryRaycastDown(forward, mask, out point))
+            if (TryRaycastDown(forward, mask, out point) && IsReachable(point))
             {
                 return true;
             }
             return TryRaycastDown(transform.position, mask, out point);
+        }
+
+        private static readonly RaycastHit[] ReachHits = new RaycastHit[8];
+
+        // 전방 지점이 벽 안이면 하향 광선이 벽 콜라이더 안에서 출발해 벽을 뚫고 그 아래 바닥에 닿는다 —
+        // 실물이 벽 속에 떨어진다("벽·가구 내부 … 놓을 수 없다", GAME_RULES 142행). 아바타에서 지점까지
+        // 무엇이 막지 않는지 한 번 더 본다(전 레이어, 트리거 제외, 자기 콜라이더 무시). 막히면 발밑 폴백.
+        private bool IsReachable(Vector3 point)
+        {
+            Vector3 from = transform.position;
+            Vector3 delta = point + Vector3.up * 0.25f - from;
+            float length = delta.magnitude;
+            if (length <= 0.001f)
+            {
+                return true;
+            }
+            int count = Runner.GetPhysicsScene().Raycast(from, delta / length, ReachHits, length, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                if (!ReachHits[i].transform.IsChildOf(transform))
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private static readonly RaycastHit[] GroundHits = new RaycastHit[8];
@@ -544,6 +563,12 @@ namespace GetOut.Interaction.Network
                 // 요청자 자신에게 붙은 대상(자기 아바타의 속박 어댑터)은 제외 — 거리 0이라
                 // 항상 최근접이 되어 다른 모든 대상을 가려버린다. 씬 오브젝트는 None이라 통과.
                 if (candidate.InputAuthority == Object.InputAuthority)
+                {
+                    continue;
+                }
+                // 지금 아무 행위도 성립하지 않는 대상(묶이지도 기절하지도 않은 동료 아바타)은 최근접
+                // 경쟁에서 뺀다 — 안 빼면 금고·문 앞에 선 동료가 E를 가로챈다.
+                if (!candidate.IsCandidateFor(Object.InputAuthority))
                 {
                     continue;
                 }

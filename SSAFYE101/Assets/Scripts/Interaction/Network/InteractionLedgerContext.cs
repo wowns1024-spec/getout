@@ -32,7 +32,8 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _trapPlaceHoldSeconds = 2f;
         [SerializeField] private float _trapRetrieveHoldSeconds = 1f;
         [SerializeField] private float _trapMinPlayerDistance = 1f;
-        [SerializeField] private float _trapMinTrapSpacing = 1f;
+        // "서로 다른 함정의 트리거 경계 사이에는 최소 0.5m 간격을 둔다" — 원문 값.
+        [SerializeField] private float _trapMinTrapSpacing = 0.5f;
         [SerializeField] private float _legoDetectionRadius = 0.5f;
         [SerializeField] private float _legoArmingSeconds = 1f;
         // GAME_RULES: "이동속도를 3초 동안 30% 감소" — 배수 0.7이 그 문장이다.
@@ -108,16 +109,21 @@ namespace GetOut.Interaction.Network
         // 한 곳으로 모았다. 탈출 창(300~360) 안의 값이라 검증 씬에서 탈출이 열려 있다.
         [SerializeField] private float _matchElapsedSecondsStub = 330f;
 
-        // 본게임 경과 초 — 스냅샷이 실어 규칙(EscapeTimeWindow·재획득 금지)이 읽는다.
-        // 브리지가 있고 시계가 돌면 그 값, 아니면 스텁. 국면을 올리는 시계와 같은 값이라
-        // "국면은 탈출인데 홀드는 거절"이 생기지 않는다.
+        // 브리지는 있는데 시계가 아직 없는 한 박자(경기 백엔드 스폰 전)의 값 — "경기 전"이다. 준비 시간처럼
+        // 음수라 탈출 창은 닫히고 도둑 문 잠금·공격 금지가 걸린다. 여기서 스텁(330)을 돌려주면 그 한 박자
+        // 동안 탈출 창이 열리고 준비 잠금이 풀리는 fail-open이 된다.
+        public const float BeforeMatchElapsedSeconds = -1f;
+
+        // 본게임 경과 초 — 스냅샷이 실어 규칙(EscapeTimeWindow·재획득 금지·준비 잠금)이 읽는다.
+        // 브리지가 있으면 그 시계(없으면 경기 전), 브리지가 없으면(단독 검증 씬) 스텁. 국면을 올리는
+        // 시계와 같은 값이라 "국면은 탈출인데 홀드는 거절"이 생기지 않는다.
         public float MatchElapsedSeconds
         {
             get
             {
-                if (MatchPhaseBridge != null && MatchPhaseBridge.TryGetMatchElapsedSeconds(out float seconds))
+                if (MatchPhaseBridge != null)
                 {
-                    return seconds;
+                    return MatchPhaseBridge.TryGetMatchElapsedSeconds(out float seconds) ? seconds : BeforeMatchElapsedSeconds;
                 }
                 return _matchElapsedSecondsStub;
             }
@@ -180,6 +186,30 @@ namespace GetOut.Interaction.Network
             if (_relays.TryGetValue(player, out InteractionInputRelay relay) && relay != null)
             {
                 relay.HostNotifyDenied(in denial);
+            }
+        }
+
+        // 피격·넉백·상태이상 같은 순간 사건이 진행 중이던 행위를 끊는 공용 입구 — 홀드(하수구·자동차·속박·
+        // 회수·빠루), 금고 조작 모드, 함정 설치. 매 틱 재검증은 상태만 보므로 순간 사건은 그 사건을 낸
+        // 어댑터(무기 명중·함정 발동)가 여기로 밀어 넣는다(GAME_RULES 164·184·298·322행, 금고 절).
+        // 어느 하나도 진행 중이 아니면 아무 일도 없다(멱등).
+        public void HostCancelActorActions(PlayerRef victim, HoldCancelReason reason)
+        {
+            for (int i = _interactables.Count - 1; i >= 0; i--)
+            {
+                IHostInteractable candidate = _interactables[i];
+                if (candidate is NetworkHoldAuthorityBase hold && hold.HasHolder && hold.Holder == victim)
+                {
+                    hold.HostRequestCancelHold(victim, reason);
+                }
+                if (candidate is NetworkSafeAuthority safe)
+                {
+                    safe.HostRequestReleaseOperation(victim);
+                }
+            }
+            if (_relays.TryGetValue(victim, out InteractionInputRelay relay) && relay != null)
+            {
+                relay.HostCancelPlacement(reason);
             }
         }
 

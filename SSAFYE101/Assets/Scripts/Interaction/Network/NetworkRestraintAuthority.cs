@@ -62,31 +62,60 @@ namespace GetOut.Interaction.Network
                 Debug.LogWarning("[NetworkRestraintAuthority] 장부 컨텍스트가 씬에 없다 — 속박이 배선되지 않는다");
                 return null;
             }
-            int targetId = TargetActorId;
-            // 대상 역할은 세션 중 불변 전제 — 생성 시점 1회 조회. 미확정이면 어댑터 침묵
-            // (역할이 확정된 판에서만 속박이 의미 있다).
-            if (!Context.TryGetRole(targetId, out PlayerRole targetRole))
-            {
-                return null;
-            }
-            // "케이블타이는 기절 중인 도둑에게만" / 구조 대상도 묶인 도둑 — 집주인 아바타의
-            // 이 컴포넌트는 규칙 없이 침묵한다(집주인은 속박 대상이 아니다).
-            if (targetRole != PlayerRole.Thief)
-            {
-                return null;
-            }
+            // 역할 공급자가 아직 안 꽂혔을 수 있다 — 아바타 스폰(씬 로드 콜백)이 RoleSourceInstaller.Start보다
+            // 먼저 도는 프레임이 있다. 지금 못 만들면 첫 요청 때 다시 시도한다(ResolveRule·IsCandidateFor).
+            // 한 번 침묵하면 그 아바타는 판 끝까지 묶이지 않던 구멍.
+            TryCreateRules();
+            return _rescueRule; // 기본값 자리 — 실제 선택은 ResolveRule이 한다.
+        }
 
+        // 대상 역할은 세션 중 불변 전제 — 확인되는 첫 순간에 1회만 만든다. 미확정이면 거짓(어댑터 침묵).
+        // "케이블타이는 기절 중인 도둑에게만" / 구조 대상도 묶인 도둑 — 집주인 아바타의 이 컴포넌트는
+        // 규칙 없이 침묵한다(집주인은 속박 대상이 아니다).
+        private bool TryCreateRules()
+        {
+            if (_restrainRule != null)
+            {
+                return true;
+            }
+            if (Context == null)
+            {
+                return false;
+            }
+            int targetId = TargetActorId;
+            if (!Context.TryGetRole(targetId, out PlayerRole targetRole) || targetRole != PlayerRole.Thief)
+            {
+                return false;
+            }
             _rescueRule = new ScissorsRescueRule(
                 Context.Restraints, targetId,
                 new ScissorsRescueSettings(_rescueHoldSeconds, _maxInteractDistance));
             _restrainRule = new CableTieRestrainRule(
                 Context.Restraints, Context.KnockoutSource, targetId, PlayerRole.Thief,
                 new CableTieSettings(_restrainHoldSeconds, _maxInteractDistance));
-            return _rescueRule; // 기본값 자리 — 실제 선택은 ResolveRule이 한다.
+            return true;
+        }
+
+        // 묶였거나 기절 중인 도둑만 후보다 — 그 밖의 아바타에게는 어떤 행위도 성립하지 않으므로 최근접
+        // 경쟁에서 뺀다(동료가 금고 앞에 서 있으면 E가 동료에게 가서 TargetNotRestrained만 돌아오던 구멍).
+        // 역할 미확정(규칙 없음)이나 집주인 아바타도 후보가 아니다.
+        public override bool IsCandidateFor(PlayerRef requester)
+        {
+            if (!TryCreateRules())
+            {
+                return false;
+            }
+            int targetId = TargetActorId;
+            return Context.Restraints.IsRestrained(targetId)
+                || Context.KnockoutSource.TryGetKnockoutRemaining(targetId, out _);
         }
 
         protected override IHoldInteractionRule ResolveRule(in ActorSnapshot requesterSnapshot)
         {
+            if (!TryCreateRules())
+            {
+                return null;
+            }
             // 요청자 역할이 행위를 가른다. 역할별 자격(가위 보유·케이블타이 보유 등)은
             // 각 규칙의 CanBegin이 판정한다 — 여기는 어느 심판에게 보낼지만 고른다.
             return requesterSnapshot.Role == PlayerRole.Homeowner
