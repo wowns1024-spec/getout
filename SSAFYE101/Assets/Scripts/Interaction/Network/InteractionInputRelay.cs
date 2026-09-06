@@ -84,25 +84,13 @@ namespace GetOut.Interaction.Network
         //
         // 착륙 전에는 이 비트를 읽지 않는다. NetworkButtons는 32비트 묶음이고 enum 값은 비트의 "자리 번호"라,
         // Network가 6번을 Slot1이 아닌 다른 버튼(앉기 등)으로 먼저 append하면 그 키가 조용히 손을 1번으로 바꾼다 —
-        // 컴파일도 되고 경고도 없다. 그래서 값이 아니라 **이름**으로 착륙을 확인한다: enum의 6번 자리 이름이
-        // "Slot1"일 때만 그 비트를 읽는다(DetectSlotButtons, 도메인 로드 때 한 번). Network가 요청대로 append하면
+        // 컴파일도 되고 경고도 없다. 그래서 값이 아니라 **이름**으로 착륙을 확인한다(SlotButtonContract — 순수 규칙,
+        // EditMode 고정): enum의 6번 자리 이름이 "Slot1"일 때만 그 비트를 읽는다. Network가 요청대로 append하면
         // 코드 수정 없이 켜지고, 다른 뜻으로 쓰면 꺼진 채로 남는다. 착륙 전 숫자키는 RequestHoldSlot(RPC)로 온다.
         private const int Slot1Button = 6;
         private const int SlotButtonCount = 4;
-        private static readonly int SlotButtonMask = DetectSlotButtons();
-
-        private static int DetectSlotButtons()
-        {
-            int mask = 0;
-            for (int i = 0; i < SlotButtonCount; i++)
-            {
-                if (Enum.GetName(typeof(PlayerInputButton), Slot1Button + i) == "Slot" + (i + 1))
-                {
-                    mask |= 1 << i;
-                }
-            }
-            return mask;
-        }
+        private static readonly int SlotButtonMask =
+            SlotButtonContract.DetectMask(typeof(PlayerInputButton), Slot1Button, SlotButtonCount);
 
         // 손 — 좌클릭의 뜻. 기본값 0 = 기본 무기(경기 시작에 전원 지급). 함정일 때만 종류가 있다.
         [Networked] public byte HeldSlotState { get; private set; }
@@ -169,7 +157,7 @@ namespace GetOut.Interaction.Network
             // 숫자키 — 같은 틱에 둘이 오면 작은 번호가 이긴다(한 틱에 한 손). 착륙한 비트만 읽는다.
             for (int i = 0; i < SlotButtonCount; i++)
             {
-                if ((SlotButtonMask & (1 << i)) != 0 && pressed.IsSet(Slot1Button + i))
+                if (SlotButtonContract.IsLanded(SlotButtonMask, i) && pressed.IsSet(Slot1Button + i))
                 {
                     HostHoldSlot(i + 1);
                     break;

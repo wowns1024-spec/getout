@@ -133,10 +133,13 @@ namespace GetOut.Interaction.Tests
             Assert.That(HandSelection.TryGetHeldWeapon(_inventory, Thief, HandSlot.FreeSlot, out _), Is.False);
         }
 
+        // 자유 칸이 차 있어도 3·4는 예약이다 — "빈 자유 칸"과 구분해야 3번이 자유 칸으로 새는 회귀를 잡는다(변이 검사 2026-09-06).
         [Test]
         public void 숫자3_4_예약칸은_EmptySlot()
         {
             _inventory.GrantBasicWeapon(Homeowner, EquipmentKind.TranquilizerGun);
+            PickUp(Homeowner, PlayerRole.Homeowner, EquipmentKind.FryingPan);
+            Assert.That(HandSelection.TrySelectSlot(_inventory, Homeowner, 2, out _, out _), Is.True, "자유 칸은 찼다");
 
             Assert.That(HandSelection.TrySelectSlot(_inventory, Homeowner, 3, out _, out InputDenyReason r3), Is.False);
             Assert.That(HandSelection.TrySelectSlot(_inventory, Homeowner, 4, out _, out InputDenyReason r4), Is.False);
