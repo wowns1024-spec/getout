@@ -14,7 +14,7 @@
 
 **결정 안건(새로, 9/7 새벽)**
 1. 근접 손맛 — 실측상 두께 0.5는 몸 거리 1.5m에서 옆으로 ±1.3m까지, 몸 원점 3.1m까지 맞는다(관대함). 좁히려면 `MeleeCastRadius`(컨텍스트 `_meleeCastRadius`)와 `MeleeRange`를 줄인다. 하네스 B2~B4가 숫자를 다시 준다.
-2. 금고 2단계 자물쇠의 hit 판정은 클라이언트가 한다(존 폭·바 속도가 뷰 값) — Host 판정으로 옮길지(바의 위상을 Host 틱에 묶어야 한다).
+2. ~~금고 2단계 자물쇠의 hit 판정은 클라이언트가 한다 — Host 판정으로 옮길지~~ → **사용자 확정(9/7): Host 판정.** 반영 커밋 `3e9fe6c6e` — 2·3단계는 스페이스바(Jump 비트) 입력, 바는 Host 틱에 묶인 삼각파(`SafeLockBar`). 아래 "금고 미니게임 RPC 세션" 절.
 3. 이 PC의 에디터 설정 `ScriptCompilationDuringPlay`를 1(Recompile After Finished Playing)로 바꿔 두었다 — 플레이 중 재컴파일이 Fusion 러너를 전부 죽인다. 되돌리려면 Preferences → General → Script Changes While Playing.
 
 미결(논의만): 준비 시간에 집주인이 연 문으로 도둑 진입(준비 구역 물리 분리는 Level). 제외 확정: 문 종속 함정.
@@ -53,15 +53,19 @@ Host(집주인) + 순수 Fusion 클라이언트 러너 2개(도둑 C1·C2)를 �
 | G 금고 RPC(4단계) | E → 조작 권한, 우클릭 → 이탈, 재진입. 비권한자 추측·형식 불량 추측 무시(기록 0). 오답 → 기록 복제(3921 0S4B), 한 프레임 3건 → 1건(틱당 1건). 3미스 → BeepCount 1. 정답 → Lock. 자물쇠 미스 → Beep +1·연속 0, 4연속 → Open. 프레임마다 12탭 → 게이지 0.58(간격 6틱 규칙), 8틱 간격 3탭 → Opened, 돈보따리 OnGround, 권한 해제 |
 | F 자동차 | 본게임 305초 점프 → 자동차 스폰. C1 E 탑승(조수석), C2 탑승. C2 출발 홀드 → NoDepartureAuthority. C1 출발 홀드 2초(클라 입력) → 출발, 경기 종료 AllOutcomesSettled, 둘 다 Escaped |
 
-## 금고 미니게임 RPC 세션 (9/7 새벽, 4단계 — 커밋 `4628c1cf3`)
+## 금고 미니게임 RPC 세션 (9/7 새벽, 4단계 — 커밋 `4628c1cf3` + Host 판정 `3e9fe6c6e`)
+
+조작 방식(사용자 9/7): 1단계 다이얼 = 숫자야구(UI 문자열 입력), 2단계 자물쇠 = **스타포스형 타이밍 바**, 3단계 = **스페이스바 연타**. 판정은 전부 Host.
 
 | 조각 | 내용 |
 | --- | --- |
-| 릴레이 RPC 3종 | `RequestSafeDialGuess(string)`·`RequestSafeLockAttempt(bool)`·`RequestSafeOpenTap()`(입력 권한자 공개 입구) → `[Rpc(InputAuthority→StateAuthority)]` `RpcSafeDialGuess(NetworkString<_16>)`·`RpcSafeLockAttempt(NetworkBool)`·`RpcSafeOpenTap()`. Host는 `TryGetOperatedSafe`(컨텍스트 `Interactables`에서 `OperatorActorId == 배우`)로 금고를 찾아 `HostSubmitDialGuess/HostApplyLockAttempt/HostTapOpen`으로 넘긴다. 손 요청과 같은 틱당 1건(`TryTakeMinigameRequestSlot`). 우클릭(`HandleAltFire`) = 조작 중이면 `HostRequestReleaseOperation`(설치 취소 다음, 함정 집어넣기 앞). |
-| 금고 어댑터 | 형식 가드 `SafeCrackingProgress.IsValidCode`(던지지 않는 판 — `ClassifyCode`를 `ValidateCode`와 공유). 연타 `HostTapOpen`: 양 `_openTapAmount` 0.25(12탭 = 게이지 3.0), 간격 `_openTapMinIntervalTicks` 6(≈ 초당 10회) — `SafeOpenTapRule.CanTap`. 복제: `DialHistoryState`(`NetworkArray<long>` 32, 넘치면 오래된 것 버림)·`DialRecordCount`·`DialTotalGuessCount`·`LockStreakState`·`BeepCount`(다이얼 3미스마다·자물쇠 미스마다 +1). 읽기 `TryGetDialRecord(i)`. |
-| 코어 | `SafeDialHistoryCodec.Pack/Unpack` — [숫자열][자릿수 4비트][S 4비트][B 4비트], 앞자리 0 보존. `SafeOpenTapRule`. EditMode `SafeMinigameInputTests` 25건(형식 7·일치 3·코덱 7·간격 8) → **898/898**. |
+| 1단계 다이얼(RPC) | `InteractionInputRelay.RequestSafeDialGuess(string)`(입력 권한자) → `[Rpc(InputAuthority→StateAuthority)] RpcSafeDialGuess(NetworkString<_16>)` → Host가 `TryGetOperatedSafe`(컨텍스트 `Interactables`에서 `OperatorActorId == 배우`)로 금고를 찾아 `HostSubmitDialGuess`. 틱당 1건(`TryTakeMinigameRequestSlot`). 형식 가드 `SafeCrackingProgress.IsValidCode`(던지지 않는 판 — `ClassifyCode`를 `ValidateCode`와 공유). S/B는 Host가 정답과 비교. |
+| 2·3단계(스페이스바 = Jump 비트) | 릴레이가 Jump 상승 에지를 **입력 틱과 함께** `NetworkSafeAuthority.HostPressMinigameKey(requester, tick)`로 배달(조작 중일 때만 — 아니면 점프는 Player 몫). 2단계: `SafeLockBar.Judge(pressTick, LockBarStartTick, TickRate, 설정, LockZoneCenter01)` — 바는 Host 틱에 묶인 삼각파(0→1→0, 주기 `_lockBarPeriodSeconds` 1.6s), 존 반폭 `_lockZoneHalfWidth01` 0.08, 허용 오차 `_lockPressToleranceTicks` 2. 시도마다(성공·실수·교대·재진입) 바 재출발 + 존 중심 새로 뽑음(스타포스). 3단계: `HostTapOpen` — 양 `_openTapAmount` 0.25(12탭 = 게이지 3.0), 간격 `_openTapMinIntervalTicks` 6(≈ 초당 10회, `SafeOpenTapRule`). 클라이언트가 보낸 판정 결과를 믿는 길은 없다. |
+| 복제(전 피어) | `DialHistoryState`(`NetworkArray<long>` 32, `SafeDialHistoryCodec`으로 접음, 넘치면 오래된 것 버림)·`DialRecordCount`·`DialTotalGuessCount`·`DialMissCount`·`LockStreakState`·`BeepCount`(다이얼 3미스마다·자물쇠 미스마다 +1)·**`LockBarStartTick`·`LockZoneCenter01`**(+ 게터 `LockBarPeriodSeconds`·`LockZoneHalfWidth01`·`LockBarPosition01`). 읽기 `TryGetDialRecord(i)`. |
+| 우클릭 | 조작 중이면 `HostRequestReleaseOperation`(설치 취소 다음, 함정 집어넣기 앞). |
+| 코어 | `SafeLockBar`(Position01 삼각파·IsInZone 경계 포함·Judge 허용 오차·RandomZoneCenter), `SafeDialHistoryCodec`, `SafeOpenTapRule`, `SafeCrackingProgress.IsValidCode`. EditMode `SafeMinigameInputTests` 25 + `SafeLockBarTests` 11 → **909/909**. |
 
-신뢰 경계: 자물쇠(2단계) hit 판정은 클라이언트(뷰 값: 존 폭·바 속도)가 한다 — 클라가 hit만 보내면 2단계를 통과할 수 있다. Host 판정으로 옮기려면 바의 위상을 Host 틱에 묶어야 한다(결정 대기). 다이얼·연타는 Host가 판정·제한한다. 권한자 아닌 요청·형식 불량은 통지 없이 버린다(UI가 먼저 막는다).
+UI가 바를 그리는 법: 매 프레임 `SafeLockBar.Position01(Runner.Tick, safe.LockBarStartTick, Runner.TickRate, safe.LockBarPeriodSeconds)`(또는 `safe.LockBarPosition01`)로 마커 위치, 존은 `LockZoneCenter01 ± LockZoneHalfWidth01`. 입력은 스페이스바 그대로(Player 인풋의 Jump) — UI가 보낼 것은 없다. 권한자 아닌 입력·형식 불량 추측은 통지 없이 버린다(UI가 먼저 막는다).
 
 하네스 실측(G, 도둑 C2 조작): 다중 아바타 하네스 절의 "실측 결과" 표 G행.
 
@@ -273,7 +277,8 @@ Host(집주인) + 순수 Fusion 클라이언트 러너 2개(도둑 C1·C2)를 �
 | UI | 로비의 `Overlay_TrapRadialWheel`(G 홀드, 뗌 확정)을 인게임 HUD로 이식. 뗌 순간 `InteractionInputRelay.RequestHoldTrap(kind)` 호출. 손 표시는 `HeldSlot`·`HeldTrapKind` | `LobbyUiViewFactory.BuildRadialWheel` |
 | Network | 216(Network/dev)을 Network/main → main으로 승격 | Interaction/dev가 220으로 216에 의존. 승격 전엔 dev가 컴파일 안 됨 |
 | Level | Game Main의 집 바닥·벽 묶음에 `TrapSurface`(Floor·Wall·Stairs…) 부착 — 지금은 분류된 프리팹 28개 중 1개만 씬에 쓰인다. `PlayerSpawnPoint`(Network 마커) 배치 0개 | 사이트 소스가 붙어도 설치할 표면이 없음. 문은 종속 함정 제외 결정이라 대상 아님 |
-| UI | 금고 미니게임 화면: 입력은 조작자 아바타의 `InteractionInputRelay.RequestSafeDialGuess(문자열)`·`RequestSafeLockAttempt(hit)`·`RequestSafeOpenTap()`. 표시는 `NetworkSafeAuthority`의 `Stage`·`OperatorActorId`·`TryGetDialRecord(i)`/`DialRecordCount`(추측 기록)·`DialMissCount`·`LockStreakState`·`OpenProgress01`. 조작 이탈은 우클릭(릴레이가 처리, UI 호출 없음) | 4단계 RPC 3종 `4628c1cf3` |
+| UI | 금고 미니게임 화면: 1단계 입력은 조작자 아바타의 `InteractionInputRelay.RequestSafeDialGuess(문자열)`, 2·3단계는 스페이스바(UI가 보낼 것 없음). 표시는 `NetworkSafeAuthority`의 `Stage`·`OperatorActorId`·`TryGetDialRecord(i)`/`DialRecordCount`(추측 기록)·`DialMissCount`·2단계 바 `LockBarStartTick`/`LockZoneCenter01`/`LockBarPeriodSeconds`/`LockZoneHalfWidth01`(`SafeLockBar.Position01`로 마커)·`LockStreakState`·3단계 `OpenProgress01`. 조작 이탈은 우클릭(릴레이가 처리) | 4단계 `4628c1cf3` + Host 판정 `3e9fe6c6e` |
+| Player(J2) | 금고 조작 중(`NetworkSafeAuthority.OperatorActorId == 내 ActorId`)에는 스페이스바를 점프로 쓰지 않는다(이동·점프 차단) — 지금은 연타할 때마다 아바타가 뛴다 | 2·3단계 입력이 Jump 비트 |
 | Sound | `NetworkSafeAuthority.BeepCount`가 바뀌면 금고 위치에서 실패음 1회 — 미니게임 안 실수(다이얼 3미스마다·자물쇠 미스마다)에만 는다 | GAME_RULES 금고 절 "미니게임 자체에 실패했을 때만 … 큰 공간 음향" |
 | UI | 십자선 `AimState.TargetDistance`는 이제 표면까지의 거리다(두께 캐스트도) | 가림 수정 `7add493a1` |
 
