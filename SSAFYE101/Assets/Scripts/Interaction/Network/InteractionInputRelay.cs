@@ -19,12 +19,26 @@ namespace GetOut.Interaction.Network
     // 릴레이가 그 클라이언트 한 명에게 RPC로 사유를 보낸다(HostNotifyDenied). 이 컴포넌트가
     // 통로인 이유는 입력 권한자 = 요청자라 RpcTargets.InputAuthority가 곧 수신자이기 때문이다.
     //
-    // 버튼 넷의 해석(키 배정 확정 2026-09-02):
-    //   Interact(E)  가장 가까운 대상에게 눌림·뗌 배달. 탑승 중이면 자동차가 출발 홀드로 분기.
+    // 버튼 해석(키 배정 확정 2026-09-02, 손 선택 A안 확정 2026-09-06):
+    //   Interact(E)  내 역할로 성립하는 대상 중 가장 가까운 것에 눌림·뗌 배달(역할 분리 2026-09-06 —
+    //                IHostInteractable.IsCandidateFor). 탑승 중이면 자동차가 출발 홀드로 분기.
     //   Drop(Q)      문맥 분기 — 탑승 중이면 하차, 돈보따리 운반 중이면 내려놓기,
     //                아니면 자유 칸의 일반 장비 드롭. 셋 다 즉시형이라 상승 에지 한 번.
-    //   Fire(좌클릭)  함정 설치 확정(배치 시작). AltFire(우클릭) 설치 취소.
+    //   Slot1~4(숫자키) 손에 들 무기 칸 — 1 기본 무기, 2 자유 칸, 3·4 예약(빈 칸 = EmptySlot).
+    //                함정을 들고 있었으면 집어넣는다. 도구(빠루·가위·락픽)도 들 수는 있지만 좌클릭은 무응답.
+    //   함정 휠(G)   종류 선택은 UI가 휠을 그리고 뗌 순간의 결과만 RPC로 보낸다(RequestHoldTrap).
+    //                꺼내는 순간이 곧 설치 미리보기(설치 모드)다 — E 진입 단계가 없다(A안).
+    //   Fire(좌클릭)  손에 함정이면 설치 확정(배치 시작), 무기면 공격, 도구·빈손이면 NoWeapon.
+    //   AltFire(우클릭) 설치 진행 중이면 취소(미리보기는 남는다), 아니면 함정을 집어넣는다(기본 무기로).
     //   가위 전달은 기능이 없다 — Q로 떨구고 상대가 E로 줍는다.
+    //   손 바꾸기(숫자키·휠·집어넣기)는 수면·행동 불가·기절·속박 중엔 막힌다(HandSelection.CanChangeHand) — "장비 사용"이다.
+    //   돈보따리 운반 중엔 함정을 들 수 없고 들고 있던 함정 손은 기본 무기로 돌아간다(함정 슬롯 잠금, 사용자 확정 2026-09-06).
+    //
+    // 손(HeldSlot·HeldTrapKind)은 여기 복제된다 — HUD가 "든 것"을 읽는 자리. 확정은 Host. 재고가 바뀌면
+    // (드롭·자동 교환·설치 완료·이탈) 매 틱 재검증으로 손을 되돌린다(HandSelection.Revalidate).
+    // 숫자키 비트는 계약 v1.2 요청분(Slot1~4 = 6~9, Network가 append)이다. 착륙 전에는 그 비트를 읽지 않는다 —
+    // 이름으로 착륙을 확인한다(SlotButtonMask). 그동안은 RequestHoldSlot(RPC)이 숫자키의 길이다. 휠 홀드 비트(G)는
+    // UI만 읽으니 여기서는 쓰지 않는다.
     //
     // 대상 식별은 후보 탐색까지만 한다: 컨텍스트 레지스트리에서 가장 가까운 상호작용
     // 대상(IHostInteractable — 홀드형·즉시형 공통 창구)을 고르되, 유효 거리·시야 판정은
@@ -61,6 +75,28 @@ namespace GetOut.Interaction.Network
         private NetworkTrapPlacementAuthority _trapPlacement;
         private NetworkButtons _previousButtons;
         private bool _contextWarned;
+        // RPC로 온 손 요청(숫자키·휠)은 틱당 1건만 받는다 — 숫자키 비트의 "한 틱에 한 손"과 같은 규칙.
+        // 초과분은 통지 없이 버린다: 거부마다 RpcDenied를 되돌리면 쏟아내는 클라이언트(버그·변조)에 Host가
+        // 같은 양을 되쏘는 증폭이 생긴다. 사람 손은 한 틱(≈16ms)에 두 번 못 누르므로 정상 입력은 안 잘린다.
+        private int _lastHandRequestTick = -1;
+
+        // 계약 v1.2 요청분 — PlayerInputButton에 append될 자리(Slot1 = 6, Slot2 = 7, Slot3 = 8, Slot4 = 9).
+        //
+        // 착륙 전에는 이 비트를 읽지 않는다. NetworkButtons는 32비트 묶음이고 enum 값은 비트의 "자리 번호"라,
+        // Network가 6번을 Slot1이 아닌 다른 버튼(앉기 등)으로 먼저 append하면 그 키가 조용히 손을 1번으로 바꾼다 —
+        // 컴파일도 되고 경고도 없다. 그래서 값이 아니라 **이름**으로 착륙을 확인한다(SlotButtonContract — 순수 규칙,
+        // EditMode 고정): enum의 6번 자리 이름이 "Slot1"일 때만 그 비트를 읽는다. Network가 요청대로 append하면
+        // 코드 수정 없이 켜지고, 다른 뜻으로 쓰면 꺼진 채로 남는다. 착륙 전 숫자키는 RequestHoldSlot(RPC)로 온다.
+        private const int Slot1Button = 6;
+        private const int SlotButtonCount = 4;
+        private static readonly int SlotButtonMask =
+            SlotButtonContract.DetectMask(typeof(PlayerInputButton), Slot1Button, SlotButtonCount);
+
+        // 손 — 좌클릭의 뜻. 기본값 0 = 기본 무기(경기 시작에 전원 지급). 함정일 때만 종류가 있다.
+        [Networked] public byte HeldSlotState { get; private set; }
+        [Networked] public byte HeldTrapKindState { get; private set; }
+        public HandSlot HeldSlot => (HandSlot)HeldSlotState;
+        public TrapKind HeldTrapKind => (TrapKind)HeldTrapKindState;
 
         public override void Spawned()
         {
@@ -88,14 +124,15 @@ namespace GetOut.Interaction.Network
 
         public override void FixedUpdateNetwork()
         {
-            // 입력 권한자의 입력만 도착한다. 프록시(다른 플레이어의 복제본)는 여기서 끝.
-            if (!GetInput(out PlayerInputData input))
+            // 판정 진입은 Host에서만 — 클라이언트 예측 틱에서 심판을 부르면 판정이 두 곳에서 돈다.
+            if (!HasStateAuthority)
             {
                 return;
             }
-            // 판정 진입은 Host에서만 — 클라이언트 예측 틱에서 심판을 부르면 판정이
-            // 두 곳에서 돈다.
-            if (!HasStateAuthority)
+            // 재고 변화(드롭·자동 교환·설치 완료·이탈)는 입력과 무관한 사건이라 입력 도착 전에 손부터 맞춘다.
+            RevalidateHand();
+            // 입력 권한자의 입력만 도착한다(Host는 전원 것을 받는다). 이 틱에 없으면 끝.
+            if (!GetInput(out PlayerInputData input))
             {
                 return;
             }
@@ -117,14 +154,24 @@ namespace GetOut.Interaction.Network
             {
                 HandleDrop();
             }
+            // 숫자키 — 같은 틱에 둘이 오면 작은 번호가 이긴다(한 틱에 한 손). 착륙한 비트만 읽는다.
+            for (int i = 0; i < SlotButtonCount; i++)
+            {
+                if (SlotButtonContract.IsLanded(SlotButtonMask, i) && pressed.IsSet(Slot1Button + i))
+                {
+                    HostHoldSlot(i + 1);
+                    break;
+                }
+            }
             if (pressed.IsSet((int)PlayerInputButton.Fire))
             {
-                // 좌클릭 = 든 것에 따라 갈린다. 무기를 들었으면 공격, 아니면 함정 설치(집주인 함정 소지 시).
+                // 좌클릭 = 손에 함정이면 설치 확정, 아니면 든 무기로 공격.
                 HandleFire();
             }
             if (pressed.IsSet((int)PlayerInputButton.AltFire))
             {
-                _trapPlacement?.HostAbandonPlacement();
+                // 우클릭 = 설치 진행 중이면 취소, 아니면 함정 집어넣기.
+                HandleAltFire();
             }
         }
 
@@ -132,12 +179,22 @@ namespace GetOut.Interaction.Network
 
         private void BeginInteract()
         {
-            _target = FindNearestInteractable();
+            if (_context == null)
+            {
+                WarnNoContext();
+                return;
+            }
+            // 역할이 후보를 가른다(역할 분리 2026-09-06). 미확정이면 심판들이 스냅샷 실패로 무시하는 것과 같은 길 — 무응답.
+            if (!_context.TryGetRole(ActorIds.From(Object.InputAuthority), out PlayerRole role))
+            {
+                return;
+            }
+            _target = FindNearestInteractable(role);
             if (_target != null)
             {
                 _target.HostInteractPressed(Object.InputAuthority);
             }
-            else if (_context != null)
+            else
             {
                 HostNotifyDenied(InteractionDenial.Input(InputDenyReason.NoTarget));
             }
@@ -147,6 +204,13 @@ namespace GetOut.Interaction.Network
         {
             if (_target == null)
             {
+                return;
+            }
+            // 누르고 있는 사이 대상이 사라졌을 수 있다 — 회수 완료로 디스폰된 함정, 주운 바닥 장비.
+            // 파괴된 컴포넌트에 뗌을 배달하면 Object가 없는 NetworkBehaviour를 건드린다.
+            if (_target is Component component && component == null)
+            {
+                _target = null;
                 return;
             }
             // 완료 후의 해제, 시작 거부 후의 해제는 심판이 무시한다(멱등). 즉시형은 뗌이 사건이 아니다.
@@ -190,11 +254,11 @@ namespace GetOut.Interaction.Network
             HostNotifyDenied(InteractionDenial.Input(InputDenyReason.NothingToDrop));
         }
 
-        // --- Fire(좌클릭) — 함정 설치 확정 ---
+        // --- Fire(좌클릭) — 손에 함정이면 설치, 무기면 공격 ---
 
-        // 종류는 보유 중인 첫 종류다(선택 UI 없음). 포즈는 [테스트전용] 전방 바닥 지점 —
-        // 시선 방향 공개(Player 몫)와 조준 공급자(ITrapSiteSource 실물)가 착륙하면 그쪽으로.
-        // 설치 시작 판정 자체는 어댑터·코어가 지점 사실로 다시 한다 — 여기는 배달만.
+        // 손(HeldSlot)이 뜻을 가른다. 함정을 꺼내는 순간이 설치 미리보기라 별도 모드 토글이 없다(A안 2026-09-06).
+        // 종류는 손의 HeldTrapKind, 포즈는 [테스트전용] 전방 바닥 지점(조준 공급자 ITrapSiteSource 실물이
+        // 착륙하면 그쪽으로). 설치 시작 판정 자체는 어댑터·코어가 지점 사실로 다시 한다 — 여기는 배달만.
         // --- 공격(무기 사용) ---
         //
         // 담당 공백을 Interaction이 맡았다(2026-09-04). 허가·탄약·효과는 코어 WeaponUseRule, 명중 판정은
@@ -209,13 +273,18 @@ namespace GetOut.Interaction.Network
                 WarnNoContext();
                 return;
             }
+            if (HeldSlot == HandSlot.Trap)
+            {
+                HandlePlaceTrap();
+                return;
+            }
             int actorId = ActorIds.From(Object.InputAuthority);
-            if (_context.Equipment.TryGetActiveWeapon(actorId, out EquipmentItem weapon))
+            if (HandSelection.TryGetHeldWeapon(_context.Equipment, actorId, HeldSlot, out EquipmentItem weapon))
             {
                 HandleAttack(actorId, in weapon);
                 return;
             }
-            HandlePlaceTrap();
+            HostNotifyDenied(InteractionDenial.WeaponUse(WeaponUseDenyReason.NoWeapon));
         }
 
         private void HandleAttack(int actorId, in EquipmentItem weapon)
@@ -238,16 +307,18 @@ namespace GetOut.Interaction.Network
             }
             NetworkObject victim = WeaponUseRule.IsRanged(weapon.Kind)
                 ? FindRangedVictim(_context.WeaponRule.Settings.RangeFor(weapon.Kind))
-                : FindMeleeVictim(_context.WeaponRule.Settings.MeleeRange, _context.WeaponRule.Settings.MeleeArcDegrees);
+                : FindMeleeVictim(_context.WeaponRule.Settings.MeleeRange, _context.WeaponRule.Settings.MeleeArcDegrees,
+                    attacker.Role, in weapon);
             if (victim == null)
             {
                 return; // 빗나감 — 탄약은 이미 소모됐다(392행)
             }
-            ApplyHit(actorId, attacker.Role, in weapon, victim);
+            ApplyHit(attacker.Role, in weapon, victim);
         }
 
         // 눈에서 시선 방향으로 광선. 첫 충돌이 아바타면 명중, 환경이면 빗나감 — 관통하지 않는다(393행).
-        // 발사자 자신의 콜라이더는 무시한다(394행).
+        // 발사자 자신의 콜라이더는 무시한다(394행). 첫 몸이 면역(속박)이어도 거기서 멈춘다 — "속박된 면역 대상을
+        // 향해 발사해 적중하더라도 탄약은 정상적으로 소비한다"(240행)라 투사체는 몸을 고르지 않는다.
         private NetworkObject FindRangedVictim(float range)
         {
             int count = Runner.GetPhysicsScene().Raycast(_eye.position, _eye.forward, ShotHits, range, ~0, QueryTriggerInteraction.Ignore);
@@ -281,8 +352,11 @@ namespace GetOut.Interaction.Network
             return victim != null && (!blocked || best < blockDistance) ? victim : null;
         }
 
-        // 정면 부채꼴(반경·좌우 합계 각) 안에서 가장 가까운 다른 아바타.
-        private NetworkObject FindMeleeVictim(float range, float arcDegrees)
+        // 정면 부채꼴(반경·좌우 합계 각) 안에서 가장 가까운 "유효" 아바타 — "한 번 휘둘렀을 때 판정 순서상 가장 먼저
+        // 맞은 유효 대상 한 명"(402행). 유효 = 눈에서 몸까지 환경이 막지 않고(Environment 레이어 — 벽·바닥과, 문
+        // 프리팹의 콜라이더도 이 레이어에 둔다 2026-09-06), 명중 효과가 성립한다(속박 면역·규칙 미정 제외).
+        // 최근접이 면역이면 그 뒤의 유효 대상을 친다 — 휘두름을 낭비하지 않는다.
+        private NetworkObject FindMeleeVictim(float range, float arcDegrees, PlayerRole attackerRole, in EquipmentItem weapon)
         {
             Vector3 origin = transform.position;
             Vector3 forward = _eye.forward;
@@ -293,6 +367,7 @@ namespace GetOut.Interaction.Network
             }
             float halfArc = arcDegrees * 0.5f;
             float best = range * range;
+            LayerMask sightMask = InteractionLayers.Resolve(default);
             NetworkObject victim = null;
             foreach (PlayerRef player in Runner.ActivePlayers)
             {
@@ -306,23 +381,40 @@ namespace GetOut.Interaction.Network
                 {
                     continue;
                 }
+                // 시야 — 스냅샷과 같은 기준(플레이어 몸 제외, 환경 장애물). 눈에서 상대 몸통(캡슐 중심)까지.
+                if (!ActorSnapshotProbe.HasLineOfSight(Runner, _eye.position, avatar.transform.position, avatar.transform, transform, sightMask))
+                {
+                    continue;
+                }
+                if (!TryResolveHit(attackerRole, in weapon, avatar, out _, out _))
+                {
+                    continue;
+                }
                 best = to.sqrMagnitude;
                 victim = avatar;
             }
             return victim;
         }
 
-        private void ApplyHit(int attackerId, PlayerRole attackerRole, in EquipmentItem weapon, NetworkObject victim)
+        // 피해자 사실(역할·상태·속박·탑승)을 장부에서 읽어 명중 효과를 정한다. 거짓 = 역할 미확정·면역·무효 적중.
+        private bool TryResolveHit(PlayerRole attackerRole, in EquipmentItem weapon, NetworkObject victim,
+            out int victimId, out WeaponHitEffect effect)
         {
-            int victimId = ActorIds.From(victim.InputAuthority);
+            victimId = ActorIds.From(victim.InputAuthority);
             if (!_context.TryGetRole(victimId, out PlayerRole victimRole))
             {
-                return;
+                effect = default;
+                return false;
             }
             _context.IncapacitationSource.TryGetIncapacitation(victimId, out IncapacitationKind victimState);
-            WeaponHitEffect effect = _context.WeaponRule.ResolveHit(
+            effect = _context.WeaponRule.ResolveHit(
                 weapon.Kind, attackerRole, victimId, victimRole, victimState, _context.CarSeats.IsAboard(victimId));
-            if (!effect.Applies)
+            return effect.Applies;
+        }
+
+        private void ApplyHit(PlayerRole attackerRole, in EquipmentItem weapon, NetworkObject victim)
+        {
+            if (!TryResolveHit(attackerRole, in weapon, victim, out int victimId, out WeaponHitEffect effect))
             {
                 return;
             }
@@ -347,27 +439,20 @@ namespace GetOut.Interaction.Network
                     cancelReason = HoldCancelReason.Knockback;
                 }
             }
-            // 피격·넉백·상태이상은 순간 사건이라 진행 중이던 홀드를 지금 끊는다(164·184·298·322행).
-            IReadOnlyList<IHostInteractable> interactables = _context.Interactables;
-            for (int i = 0; i < interactables.Count; i++)
-            {
-                if (interactables[i] is NetworkHoldAuthorityBase hold && hold.HasHolder && hold.Holder == victim.InputAuthority)
-                {
-                    hold.HostRequestCancelHold(victim.InputAuthority, cancelReason);
-                }
-            }
+            // 피격·넉백·상태이상은 순간 사건이라 진행 중이던 홀드·금고 조작·설치를 지금 끊는다
+            // (164·184·298·322행, 금고 절) — 컨텍스트 공용 입구 한 곳.
+            _context.HostCancelActorActions(victim.InputAuthority, cancelReason);
             // "테이저건에 맞으면 … 돈보따리를 즉시 떨어뜨린다"(138행) / "마취총에 맞아 수면 상태가 되면 즉시 떨어뜨린다".
-            if (effect.MoneyBagDrop.HasValue && _context.MoneyBag.CarrierId == victimId)
+            if (effect.MoneyBagDrop.HasValue && _context.MoneyBag.CarrierId == victimId && _context.MoneyBagAuthority != null)
             {
-                for (int i = 0; i < interactables.Count; i++)
-                {
-                    if (interactables[i] is NetworkMoneyBagAuthority bag)
-                    {
-                        bag.HostForceDrop(victimId, effect.MoneyBagDrop.Value, victim.transform.position);
-                        break;
-                    }
-                }
+                _context.MoneyBagAuthority.HostForceDrop(victimId, effect.MoneyBagDrop.Value, victim.transform.position);
             }
+        }
+
+        // 컨텍스트의 행위 취소 입구가 부른다 — 설치 어댑터는 이 아바타에만 붙어 있어 릴레이가 길을 안다.
+        public void HostCancelPlacement(HoldCancelReason reason)
+        {
+            _trapPlacement?.HostAbandonPlacement(reason);
         }
 
         private void HandlePlaceTrap()
@@ -376,10 +461,11 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            int actorId = ActorIds.From(Object.InputAuthority);
-            if (!TryGetCarriedTrapKind(actorId, out TrapKind kind))
+            TrapKind kind = HeldTrapKind;
+            if (!HandSelection.CanHoldTrap(_context.TrapInventory, _context.MoneyBag, ActorIds.From(Object.InputAuthority), kind,
+                    out InputDenyReason reason))
             {
-                HostNotifyDenied(InteractionDenial.Input(InputDenyReason.NoTrapCarried));
+                HostNotifyDenied(InteractionDenial.Input(reason));
                 return;
             }
             if (!TryProbeGround(out Vector3 point))
@@ -389,6 +475,163 @@ namespace GetOut.Interaction.Network
             }
             Quaternion facing = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
             _trapPlacement.HostBeginPlacement(kind, point, facing);
+        }
+
+        // --- AltFire(우클릭) — 설치 취소 / 함정 집어넣기 ---
+
+        // 진행 중(확정 뒤 2초 자동 진행)이면 취소만 하고 미리보기는 남긴다 — 다시 좌클릭하면 된다. 취소는 상태와
+        // 무관하게 받는다(행위가 아니라 접는 것이다). 진행 중이 아니면 함정을 집어넣는다(기본 무기로) — 이건 손
+        // 바꾸기라 상태 문을 지난다. 무기를 들었을 때 우클릭은 아무 뜻이 없다.
+        private void HandleAltFire()
+        {
+            if (_trapPlacement != null && _trapPlacement.IsPlacing)
+            {
+                _trapPlacement.HostAbandonPlacement(HoldCancelReason.Abandoned);
+                return;
+            }
+            if (HeldSlot != HandSlot.Trap || _context == null)
+            {
+                return;
+            }
+            if (!HandSelection.CanChangeHand(_context.IncapacitationSource, _context.Restraints, ActorIds.From(Object.InputAuthority),
+                    out InputDenyReason locked))
+            {
+                HostNotifyDenied(InteractionDenial.Input(locked));
+                return;
+            }
+            SetHand(HandSlot.BasicWeapon, TrapKind.None);
+        }
+
+        // --- 손 선택 (Host 확정) ---
+
+        // 숫자키. 빈 칸이면 손은 그대로고 EmptySlot을 알린다 — "눌렀는데 아무 일도 없다"를 통지로.
+        private void HostHoldSlot(int slotNumber)
+        {
+            if (_context == null)
+            {
+                WarnNoContext();
+                return;
+            }
+            int actorId = ActorIds.From(Object.InputAuthority);
+            if (!HandSelection.CanChangeHand(_context.IncapacitationSource, _context.Restraints, actorId, out InputDenyReason locked))
+            {
+                HostNotifyDenied(InteractionDenial.Input(locked));
+                return;
+            }
+            if (!HandSelection.TrySelectSlot(_context.Equipment, actorId, slotNumber, out HandSlot slot, out InputDenyReason reason))
+            {
+                HostNotifyDenied(InteractionDenial.Input(reason));
+                return;
+            }
+            SetHand(slot, TrapKind.None);
+        }
+
+        // 함정 휠의 결과. 보유 0이면(도둑·빈손 집주인) NoTrapCarried — 역할 검사가 따로 없어도 도둑은 여기서 막힌다.
+        // 돈보따리 운반 중이면 CarryingMoneyBag(함정 슬롯 잠금).
+        private void HostHoldTrap(TrapKind kind)
+        {
+            if (_context == null)
+            {
+                WarnNoContext();
+                return;
+            }
+            int actorId = ActorIds.From(Object.InputAuthority);
+            if (!HandSelection.CanChangeHand(_context.IncapacitationSource, _context.Restraints, actorId, out InputDenyReason locked))
+            {
+                HostNotifyDenied(InteractionDenial.Input(locked));
+                return;
+            }
+            if (!HandSelection.CanHoldTrap(_context.TrapInventory, _context.MoneyBag, actorId, kind, out InputDenyReason reason))
+            {
+                HostNotifyDenied(InteractionDenial.Input(reason));
+                return;
+            }
+            SetHand(HandSlot.Trap, kind);
+        }
+
+        // 손이 함정에서 떠나거나 종류가 바뀌면 진행 중이던 설치는 끊는다 — 미리보기가 사라지는데 타이머만 돌 수 없다.
+        private void SetHand(HandSlot slot, TrapKind kind)
+        {
+            TrapKind next = slot == HandSlot.Trap ? kind : TrapKind.None;
+            if (_trapPlacement != null && _trapPlacement.IsPlacing && (slot != HandSlot.Trap || next != HeldTrapKind))
+            {
+                _trapPlacement.HostAbandonPlacement(HoldCancelReason.Abandoned);
+            }
+            HeldSlotState = (byte)slot;
+            HeldTrapKindState = (byte)next;
+        }
+
+        // 재고·상태가 바뀐 뒤 손이 아직 성립하는지 — 자유 칸이 비면 기본 무기로, 돈보따리를 들면 함정 손은 기본
+        // 무기로(함정 슬롯 잠금), 든 함정 종류가 떨어지면 다음 보유 종류로(설치 완료 직후 미리보기가 자연스럽게
+        // 다음 종류로 넘어간다), 어느 종류도 없으면 기본 무기로.
+        private void RevalidateHand()
+        {
+            if (_context == null || HeldSlot == HandSlot.BasicWeapon)
+            {
+                return;
+            }
+            int actorId = ActorIds.From(Object.InputAuthority);
+            TrapKind kind = HeldTrapKind;
+            HandSlot slot = HandSelection.Revalidate(_context.Equipment, _context.TrapInventory, _context.MoneyBag, actorId, HeldSlot, ref kind);
+            if (slot != HeldSlot || kind != HeldTrapKind)
+            {
+                SetHand(slot, kind);
+            }
+        }
+
+        // --- 손 선택 요청 (요청자 → Host) ---
+
+        // 함정 휠(UI)이 G를 뗀 순간 고른 종류를 보낸다. 숫자키도 Player 비트가 착륙하기 전까지는 이 길로 검증한다.
+        // 입력 권한자만 부를 수 있다 — 남의 손을 바꾸는 요청은 Fusion이 소스에서 거른다. Host 본인의 아바타면
+        // RPC가 로컬로 바로 실행된다.
+        public void RequestHoldTrap(TrapKind kind)
+        {
+            if (Object == null || !Object.HasInputAuthority)
+            {
+                return;
+            }
+            RpcHoldTrap((byte)kind);
+        }
+
+        public void RequestHoldSlot(int slotNumber)
+        {
+            if (Object == null || !Object.HasInputAuthority)
+            {
+                return;
+            }
+            RpcHoldSlot((byte)slotNumber);
+        }
+
+        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
+        private void RpcHoldTrap(byte kind)
+        {
+            if (!TryTakeHandRequestSlot())
+            {
+                return;
+            }
+            HostHoldTrap((TrapKind)kind);
+        }
+
+        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
+        private void RpcHoldSlot(byte slotNumber)
+        {
+            if (!TryTakeHandRequestSlot())
+            {
+                return;
+            }
+            HostHoldSlot(slotNumber);
+        }
+
+        // 이 틱의 손 요청 자리 하나를 가져간다. 두 번째부터는 거짓 — 호출자는 조용히 버린다.
+        private bool TryTakeHandRequestSlot()
+        {
+            int tick = Runner.Tick;
+            if (tick == _lastHandRequestTick)
+            {
+                return false;
+            }
+            _lastHandRequestTick = tick;
+            return true;
         }
 
         // --- 거부·취소 통지 (Host → 요청자 한 명) ---
@@ -430,20 +673,6 @@ namespace GetOut.Interaction.Network
                 Debug.LogException(exception);
         }
 
-        private bool TryGetCarriedTrapKind(int actorId, out TrapKind kind)
-        {
-            foreach (TrapKind candidate in Enum.GetValues(typeof(TrapKind)))
-            {
-                if (candidate != TrapKind.None && _context.TrapInventory.CountOf(actorId, candidate) > 0)
-                {
-                    kind = candidate;
-                    return true;
-                }
-            }
-            kind = TrapKind.None;
-            return false;
-        }
-
         // --- 바닥 측정 ---
 
         // 전방 우선, 막히면 발밑. 둘 다 없으면 거짓 — 코어가 NoValidGround로 거부한다
@@ -458,11 +687,36 @@ namespace GetOut.Interaction.Network
             {
                 mask = ~0;
             }
-            if (TryRaycastDown(forward, mask, out point))
+            if (TryRaycastDown(forward, mask, out point) && IsReachable(point))
             {
                 return true;
             }
             return TryRaycastDown(transform.position, mask, out point);
+        }
+
+        private static readonly RaycastHit[] ReachHits = new RaycastHit[8];
+
+        // 전방 지점이 벽 안이면 하향 광선이 벽 콜라이더 안에서 출발해 벽을 뚫고 그 아래 바닥에 닿는다 —
+        // 실물이 벽 속에 떨어진다("벽·가구 내부 … 놓을 수 없다", GAME_RULES 142행). 아바타에서 지점까지
+        // 무엇이 막지 않는지 한 번 더 본다(전 레이어, 트리거 제외, 자기 콜라이더 무시). 막히면 발밑 폴백.
+        private bool IsReachable(Vector3 point)
+        {
+            Vector3 from = transform.position;
+            Vector3 delta = point + Vector3.up * 0.25f - from;
+            float length = delta.magnitude;
+            if (length <= 0.001f)
+            {
+                return true;
+            }
+            int count = Runner.GetPhysicsScene().Raycast(from, delta / length, ReachHits, length, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                if (!ReachHits[i].transform.IsChildOf(transform))
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private static readonly RaycastHit[] GroundHits = new RaycastHit[8];
@@ -512,14 +766,8 @@ namespace GetOut.Interaction.Network
             return best <= _aimConeDegrees;
         }
 
-        private IHostInteractable FindNearestInteractable()
+        private IHostInteractable FindNearestInteractable(PlayerRole role)
         {
-            if (_context == null)
-            {
-                WarnNoContext();
-                return null;
-            }
-
             IHostInteractable nearest = null;
             float radiusSqr = _candidateRadius * _candidateRadius;
             if (_eye == null)
@@ -544,6 +792,13 @@ namespace GetOut.Interaction.Network
                 // 요청자 자신에게 붙은 대상(자기 아바타의 속박 어댑터)은 제외 — 거리 0이라
                 // 항상 최근접이 되어 다른 모든 대상을 가려버린다. 씬 오브젝트는 None이라 통과.
                 if (candidate.InputAuthority == Object.InputAuthority)
+                {
+                    continue;
+                }
+                // 내 역할로 지금 아무 행위도 성립하지 않는 대상(집주인에게 금고, 도둑에게 은닉 함정, 묶이지도
+                // 기절하지도 않은 동료 아바타)은 최근접 경쟁에서 뺀다 — 안 빼면 그 대상이 문·금고 앞에서 E를
+                // 가로채고, 은닉 함정은 거부 사유로 존재가 샌다(역할 분리 2026-09-06).
+                if (!candidate.IsCandidateFor(Object.InputAuthority, role))
                 {
                     continue;
                 }

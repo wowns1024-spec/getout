@@ -147,8 +147,10 @@ namespace GetOut.Interaction.Network
         // 호출한 어댑터는 하수구를 소모하지 않는다.
         public EscapeResolution HostResolveSewerEscape(int escapedActorId)
         {
-            if (!HasStateAuthority || !IsMatchReady)
+            if (!HasStateAuthority || !IsMatchReady || _context.Match.IsEnded)
             {
+                // 종료 뒤의 완료 통보(같은 틱 경쟁·시계 되감기)는 코어가 순서 위반으로 던진다 — 어댑터가 거른다.
+                // FixedUpdateNetwork 안에서 던지면 홀드 어댑터가 Completed 상태로 굳어 다시는 안 풀린다(플레이 실측 2026-09-06).
                 return default;
             }
             EscapeResolution resolution = _context.Match.ResolveSewerEscape(escapedActorId);
@@ -160,9 +162,9 @@ namespace GetOut.Interaction.Network
         // 코어 한 호출 안이다. "출발은 되돌릴 수 없다".
         public EscapeResolution HostResolveCarDeparture(IReadOnlyList<int> departedOccupants)
         {
-            if (!HasStateAuthority || !IsMatchReady)
+            if (!HasStateAuthority || !IsMatchReady || _context.Match.IsEnded)
             {
-                return default;
+                return default; // 위와 같은 이유 — 종료 뒤 출발 완료는 거른다
             }
             EscapeResolution resolution = _context.Match.ResolveCarDeparture(departedOccupants);
             AfterResolution();

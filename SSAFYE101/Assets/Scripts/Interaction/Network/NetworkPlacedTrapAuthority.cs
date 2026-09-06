@@ -34,6 +34,17 @@ namespace GetOut.Interaction.Network
         // 회수 규칙은 여기서 만들지 않는다 — placementId가 HostInitialize로 온다.
         protected override IHoldInteractionRule CreateRule() => null;
 
+        // 설치자만 후보다(역할 분리 2026-09-06). 도둑에게 후보였다면 은닉된 함정이 문·돈보따리보다 가까울 때
+        // E를 가로채고(문이 안 열린다) 회수 거부 사유로 "여기 함정이 있다"가 새어 나갔다. 회수는 어차피
+        // 설치자만 할 수 있다(NotTrapOwner)라 잃는 판정이 없다.
+        public override bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole)
+        {
+            return requesterRole == PlayerRole.Homeowner
+                && Context != null
+                && Context.TrapPlacements.TryGet(PlacementId, out TrapPlacement placement)
+                && placement.OwnerId == ActorIds.From(requester);
+        }
+
         protected override IHoldInteractionRule ResolveRule(in ActorSnapshot requesterSnapshot) => _retrieveRule;
 
         // 설치 완료 흐름이 스폰 직후 부른다 — 장부 기록과 실물을 잇는 끈.
@@ -202,6 +213,26 @@ namespace GetOut.Interaction.Network
                 // 바나나는 "밟고 앞으로 미끄러진다"가 맞다(사용자 확정 2026-09-04).
                 damageable.ApplyDamage(new DamageRequest(
                     effect.Damage, KnockbackOrigin(avatar.transform), DamageSourceKind.Trap, knockbackPower));
+            }
+            // 순간 사건(피해·넉백·상태이상)은 진행 중이던 행위(홀드·금고 조작·설치)를 끊는다 — 매 틱
+            // 재검증이 못 잡는 축이다(GAME_RULES 298행, 금고 절). 둔화만 있는 함정(슬라임)은 끊지 않는다 —
+            // 취소 사유 목록에 둔화는 없다.
+            HoldCancelReason cancel = HoldCancelReason.None;
+            if (effect.IncapacitationOnTrigger != IncapacitationKind.None)
+            {
+                cancel = HoldReasonMapping.ToCancelReason(HoldDenyReason.ActorIncapacitated, effect.IncapacitationOnTrigger);
+            }
+            else if (effect.KnockbackDistanceMeters > 0f)
+            {
+                cancel = HoldCancelReason.Knockback;
+            }
+            else if (effect.Damage > 0f)
+            {
+                cancel = HoldCancelReason.Damaged;
+            }
+            if (cancel != HoldCancelReason.None)
+            {
+                Context.HostCancelActorActions(victim, cancel);
             }
         }
 

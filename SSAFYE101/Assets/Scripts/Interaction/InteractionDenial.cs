@@ -21,6 +21,7 @@ namespace GetOut.Interaction
         public static InteractionDenial HoldBegin(HoldDenyReason reason) => new InteractionDenial(InteractionDenialKind.HoldBegin, (byte)reason);
         public static InteractionDenial HoldCanceled(HoldCancelReason reason) => new InteractionDenial(InteractionDenialKind.HoldCanceled, (byte)reason);
         public static InteractionDenial CarBoarding(CarBoardingDenyReason reason) => new InteractionDenial(InteractionDenialKind.CarBoarding, (byte)reason);
+        public static InteractionDenial CarDisembark(CarBoardingDenyReason reason) => new InteractionDenial(InteractionDenialKind.CarDisembark, (byte)reason);
         public static InteractionDenial DoorOperation(DoorOperationDenyReason reason) => new InteractionDenial(InteractionDenialKind.DoorOperation, (byte)reason);
         public static InteractionDenial EquipmentPickup(EquipmentPickupDenyReason reason) => new InteractionDenial(InteractionDenialKind.EquipmentPickup, (byte)reason);
         public static InteractionDenial EquipmentDrop(EquipmentDropDenyReason reason) => new InteractionDenial(InteractionDenialKind.EquipmentDrop, (byte)reason);

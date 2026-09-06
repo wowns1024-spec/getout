@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Fusion;
+using GetOut.Core;
 using UnityEngine;
 
 namespace GetOut.Interaction.Network
@@ -20,6 +21,11 @@ namespace GetOut.Interaction.Network
         // Player 파트가 아바타 부착·카메라 기준으로 읽는다. 자세는 앵커의 Transform 그대로.
         [SerializeField] private Transform[] _seatAnchors;
 
+        // 좌석 끈(m) — 탑승 중인 아바타가 차에서 이보다 멀어지면 강제 하차. Player의 좌석 부착이 없어도
+        // "타고 나서 집으로 걸어가 싸우다 조수석이 출발하면 탈출"이 성립하지 않게 한다. 유효 거리(3)보다
+        // 넉넉히 잡는다 — 아바타 원점이 캡슐 중심이라 차 옆에 서도 1m 남짓 차이가 난다.
+        [SerializeField] private float _seatLeashMeters = 4f;
+
         // 복제 상태 — 클라이언트 표시용. 확정은 Host의 좌석 장부(CarSeats)가 한다.
         [Networked] public NetworkBool HasDeparted { get; private set; }
         // 출발 확정 틱 — 출발 연출이 전 피어에서 같은 시점을 계산하는 기준.
@@ -39,6 +45,9 @@ namespace GetOut.Interaction.Network
 
         private CarDepartureRule _departureRule;
         private bool _seatCountWarned;
+
+        // "정원은 도둑 전원인 최대 4명" — 집주인에게는 후보가 아니다(역할 분리 2026-09-06).
+        public override bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole) => requesterRole == PlayerRole.Thief;
 
         public override void Spawned()
         {
@@ -158,19 +167,70 @@ namespace GetOut.Interaction.Network
             base.HostInteractReleased(requester);
         }
 
-        // 하차 — 입력 키 미배정이라 입구만 선개방(버튼 착륙 시 릴레이/입력 해석이 연결).
+        // 자발 하차(Q, 릴레이가 부른다). 수면·행동 불가 중엔 막힌다 — 상호작용 차단이고, 좌석을 유지한 채 회복을
+        // 기다리는 것이 원문(승계 없음)이다. 강제 하차(기절·끈 밖·이탈)는 좌석 장부의 Disembark를 직접 쓴다.
         public bool HostRequestDisembark(PlayerRef requester)
         {
             if (!HasStateAuthority || Context == null)
             {
                 return false;
             }
-            bool left = Context.CarSeats.Disembark(ActorIds.From(requester));
-            if (left)
+            if (!TryBuildSnapshot(requester, out ActorSnapshot snapshot))
+            {
+                return false;
+            }
+            if (!Context.CarSeats.TryDisembark(in snapshot, out CarBoardingDenyReason reason))
+            {
+                Context.NotifyDenied(requester, InteractionDenial.CarDisembark(reason));
+                return false;
+            }
+            SyncSeatState();
+            return true;
+        }
+
+        public override void FixedUpdateNetwork()
+        {
+            base.FixedUpdateNetwork(); // 출발 홀드 생명주기
+            HostTickOccupants();
+        }
+
+        // 탑승자 매 틱 검사 — 기절은 강제 하차(코어 ApplyIncapacitation: 기절만 하차, 수면·행동 불가는
+        // 좌석 유지·승계 없음), 끈 밖은 하차. 둘 다 좌석 장부를 직접 바꾸므로 복제를 다시 맞춘다.
+        // 기절 하차는 원문("체력 소진 기절로 강제 하차하면" 승계)인데 부르는 곳이 없었다.
+        private void HostTickOccupants()
+        {
+            if (!HasStateAuthority || Context == null)
+            {
+                return;
+            }
+            CarSeats seats = Context.CarSeats;
+            if (seats.HasDeparted || seats.OccupantCount == 0)
+            {
+                return;
+            }
+            bool changed = false;
+            IReadOnlyList<int> occupants = seats.Occupants;
+            // 하차가 목록을 줄이므로 뒤에서 앞으로 돈다.
+            for (int i = occupants.Count - 1; i >= 0; i--)
+            {
+                int actorId = occupants[i];
+                if (Context.IncapacitationSource.TryGetIncapacitation(actorId, out IncapacitationKind kind)
+                    && seats.ApplyIncapacitation(actorId, kind))
+                {
+                    changed = true;
+                    continue;
+                }
+                if (Runner.TryGetPlayerObject(PlayerRef.FromRaw(actorId), out NetworkObject avatar) && avatar != null
+                    && Vector3.Distance(avatar.transform.position, transform.position) > _seatLeashMeters
+                    && seats.Disembark(actorId))
+                {
+                    changed = true;
+                }
+            }
+            if (changed)
             {
                 SyncSeatState();
             }
-            return left;
         }
 
         protected override void OnHoldCompleted(in ActorSnapshot snapshot)

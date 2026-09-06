@@ -41,6 +41,10 @@ namespace GetOut.Interaction.Network
 
         public SafeStage Stage => (SafeStage)StageState;
 
+        // "집주인은 금고 미니게임을 조작하거나 금고를 직접 열 수 없다" — 집주인에게는 후보가 아니다(역할 분리 2026-09-06).
+        // 안 빼면 금고 옆 문을 열려는 집주인의 E를 금고가 가로챈다.
+        public override bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole) => requesterRole == PlayerRole.Thief;
+
         private SafeCrackingProgress _progress;
         private SafeOperationRule _operationRule;
         private CrowbarUseRule _crowbarRule;
@@ -98,8 +102,9 @@ namespace GetOut.Interaction.Network
             Context.NotifyDenied(requester, InteractionDenial.SafeOperation(result.Reason));
         }
 
-        // 조작 모드 이탈 — 이탈 입력(우클릭 등)은 미배정이라 입구만 선개방. 피격·넉백
-        // 사건(J2 이벤트)도 같은 입구를 쓴다(원문이 두 경우에 같은 처리를 요구).
+        // 조작 모드 이탈 — 이탈 입력(우클릭 등)은 미배정이라 입구만 선개방. 피격·넉백 사건도
+        // 같은 입구를 쓴다(원문이 두 경우에 같은 처리를 요구) — 컨텍스트의 HostCancelActorActions가
+        // 무기 명중·함정 발동 직후 부른다. 조작자가 아니면 멱등 무시.
         public bool HostRequestReleaseOperation(PlayerRef requester)
         {
             if (!HasStateAuthority || _operationRule == null)
@@ -164,9 +169,13 @@ namespace GetOut.Interaction.Network
                 {
                     Debug.LogWarning("[NetworkSafeAuthority] 빠루 소모 실패 — 보유 배선이 어긋났다");
                 }
-                // 마지막 단계를 생략했다면 그 자리에서 개방이다.
+                // 마지막 단계를 생략했다면 그 자리에서 개방이다. 권한도 여기서 놓는다 — 놓지 않으면
+                // 다음 틱 TickOperator가 Completed로 개방 연쇄를 한 번 더 부른다(멱등이라 무해하지만
+                // 두 번 부를 이유가 없다).
                 if (_progress.IsOpened)
                 {
+                    _operationRule.ReleaseOperation(snapshot.ActorId);
+                    _operatorRef = PlayerRef.None;
                     OnSafeOpened();
                 }
                 SyncReplicatedState();
