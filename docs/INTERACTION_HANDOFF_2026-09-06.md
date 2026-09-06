@@ -7,7 +7,7 @@
 - Interaction/dev(9/4, 220까지)에서 분기한 브랜치에 **리뷰 반영 13건**(`067e852ee`)과 **손 선택(숫자키·함정 휠, A안)**(`9632c41ce`)이 로컬 커밋으로 올라가 있다. push 전이다.
 - 컴파일 선행 조건으로 `origin/Network/dev`(216·202)를 이 브랜치에 병합했다(`9f381b9f7`). 그 전에는 Interaction/dev 자체도 Safe Mode(에러 15건)였다.
 - 작업 트리에 Unity가 만든 미커밋 변경이 남아 있다: `Packages/manifest.json`·`packages-lock.json`(MCP for Unity 패키지 추가), `ProjectSettings/ProjectSettings.asset`, `ShaderGraphSettings.asset`, ProBuilder `Settings.json`. MCP 패키지를 팀에 공유할지는 결정이 필요하고, 나머지는 줄바꿈·설정 잡음이라 커밋하지 않았다.
-- 병합 후 트리(리뷰 커밋 포함)는 Unity가 Safe Mode를 벗어나며 **컴파일 통과**했다(14:06, Editor.log 에러 0). 손 선택 커밋도 **컴파일 통과**했다(15:06 재컴파일, 에러·경고 0, `GetOut.Interaction*.dll`에 `HandSelection`·`HeldSlotState`·`RpcHoldTrap`·`HandSelectionTests` 포함 확인). EditMode 테스트(기존 790 + 신규 14)는 아직 돌리지 않았다.
+- 병합 후 트리(리뷰 커밋 포함)는 Unity가 Safe Mode를 벗어나며 **컴파일 통과**했다(14:06, Editor.log 에러 0). 손 선택 커밋도 **컴파일 통과**했다(15:06 재컴파일, 에러·경고 0, `GetOut.Interaction*.dll`에 `HandSelection`·`HeldSlotState`·`RpcHoldTrap`·`HandSelectionTests` 포함 확인). **EditMode 820/820 통과**(15:09, 기존 790 + Network/dev 16 + 신규 14, 실패 0). 결과 파일 `%LOCALAPPDATA%Low\DefaultCompany\SSAFYE101\TestResults.xml`.
 - 티켓 번호가 없어 브랜치·커밋에 `TBD` 자리표시가 들어 있다. Jira Task를 만든 뒤 이름을 고쳐 push하고 Interaction/dev로 MR을 올린다.
 
 ## 이 세션에서 한 일 (시간순)
