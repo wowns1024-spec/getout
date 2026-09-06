@@ -276,6 +276,46 @@ namespace GetOut.Interaction.Tests
             Assert.AreEqual(0, _placements.Count);
         }
 
+        // 미리보기 파티 — 클라이언트가 장부 없이 돌리는 정적 JudgeSite는 규칙 인스턴스의 지점 판정과 같은 답을 낸다
+        // ("설치 미리보기와 Host의 최종 검증은 동일한 판정 로직을 사용한다").
+        [Test]
+        public void JudgeSite_Static_MatchesInstanceVerdict()
+        {
+            TrapPlacementSite[] sites =
+            {
+                TrapSiteSourceStub.ValidSite(),
+                TrapSiteSourceStub.ValidSite(surface: TrapSurfaceKind.None),
+                TrapSiteSourceStub.ValidSite(inBlockedZone: true),
+                TrapSiteSourceStub.ValidSite(detectionObstructed: true),
+                TrapSiteSourceStub.ValidSite(distanceToNearestTrapBoundary: MinTrapSpacing - 0.01f),
+                TrapSiteSourceStub.ValidSite(distanceToNearestTrapBoundary: MinTrapSpacing),
+                TrapSiteSourceStub.ValidSite(distanceToNearestOtherPlayer: MinPlayerDistance),
+                TrapSiteSourceStub.ValidSite(distanceToNearestOtherPlayer: MinPlayerDistance + 0.01f),
+            };
+            ActorSnapshot[] actors = { Owner(), Owner(distance: MaxDist + 0.01f), Owner(incapacitation: IncapacitationKind.Asleep) };
+            foreach (TrapPlacementSite site in sites)
+            {
+                foreach (ActorSnapshot actor in actors)
+                {
+                    _sites.SetSite(Homeowner, site);
+                    HoldRuleVerdict expected = _rule.CanContinue(in actor);
+                    HoldRuleVerdict preview = TrapPlacementRule.JudgeSite(LegoDefinition(), Settings(), in actor, in site);
+                    Assert.AreEqual(expected.Allowed, preview.Allowed);
+                    Assert.AreEqual(expected.Reason, preview.Reason);
+                }
+            }
+        }
+
+        // 정적 판정은 배우 쪽 조건(역할·재고·운반·한도)을 모른다 — 지점 사유만 답한다.
+        [Test]
+        public void JudgeSite_Static_IgnoresActorSideConditions()
+        {
+            TrapPlacementSite site = TrapSiteSourceStub.ValidSite();
+            Assert.IsTrue(TrapPlacementRule.JudgeSite(LegoDefinition(), Settings(), Owner(role: PlayerRole.Thief), in site).Allowed);
+            Assert.AreEqual(HoldDenyReason.InvalidTrapSurface,
+                TrapPlacementRule.JudgeSite(LegoDefinition(TrapSurfaceKind.Wall), Settings(), Owner(), in site).Reason);
+        }
+
         // 종속 설치 — "문이나 움직일 수 있는 가구에 설치한 함정은 해당 오브젝트에 종속된다"
         [Test]
         public void TryCompletePlacement_OnParentObject_RecordsParent()

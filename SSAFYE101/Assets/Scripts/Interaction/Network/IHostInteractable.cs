@@ -26,6 +26,8 @@ namespace GetOut.Interaction.Network
         // 함정·케이블타이, 누구에게나 "묶이지도 기절하지도 않은 동료 아바타". 안 빼면 그 대상이 문·금고
         // 앞에서 E를 가로채고(무응답), 은닉 함정은 거부 사유로 존재가 새어 나간다.
         // 거리·시야·자격의 실제 판정은 여전히 심판이 한다.
+        // **모든 피어에서 답해야 한다**(십자선 상태 2026-09-07): 입력 권한자 클라이언트가 같은 질문으로 "E가 먹는 대상이
+        // 있는가"를 매 프레임 계산한다. Host 장부만으로 답하던 구현은 복제 상태(설치자·속박·기절)로도 같은 답을 내야 한다.
         bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole);
 
         void HostInteractPressed(PlayerRef requester);

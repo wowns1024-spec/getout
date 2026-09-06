@@ -1,23 +1,59 @@
 using System;
 using System.Collections.Generic;
 using Fusion;
+using GetOut.Core;
 using UnityEngine;
 
 namespace GetOut.Interaction.Network
 {
+    // 설치 미리보기 상태 — 입력 권한자 클라이언트가 매 프레임 계산해 UI(고스트·감지 반경·색)가 읽는다.
+    // 판정·위치는 Interaction, 색·아이콘 에셋은 UI(사용자 확정 2026-09-06).
+    public readonly struct TrapPlacementPreview
+    {
+        public readonly bool IsShown;          // 손에 함정이 있고 아바타가 내 것일 때만
+        public readonly bool IsValid;          // 초록/빨강
+        public readonly bool IsLocked;         // 확정 뒤 2초 진행 중 — 잠긴 자리를 그린다
+        public readonly HoldDenyReason Reason; // 빨강의 이유(초록이면 None)
+        public readonly TrapKind Kind;
+        public readonly Vector3 Position;
+        public readonly Quaternion Rotation;
+        public readonly float DetectionRadius; // "설치 미리보기에는 함정 외형과 실제 도둑 감지 범위를 함께 표시한다"
+
+        public TrapPlacementPreview(bool isShown, bool isValid, bool isLocked, HoldDenyReason reason, TrapKind kind,
+            Vector3 position, Quaternion rotation, float detectionRadius)
+        {
+            IsShown = isShown;
+            IsValid = isValid;
+            IsLocked = isLocked;
+            Reason = reason;
+            Kind = kind;
+            Position = position;
+            Rotation = rotation;
+            DetectionRadius = detectionRadius;
+        }
+
+        public static TrapPlacementPreview Hidden => default;
+    }
+
     // 함정 설치(배치 모드) 어댑터 — 플레이어 아바타 프리팹에 붙는다.
     //
-    // 배치 모드는 릴레이의 "가장 가까운 대상" 라우팅 밖이다 — 대상이 오브젝트가 아니라
+    // 배치 모드는 릴레이의 "조준한 대상" 라우팅 밖이다 — 대상이 오브젝트가 아니라
     // 조준 지점이고, 입력도 E가 아니라 배치 전용이다: 손에 함정을 들면(숫자키·함정 휠 → 릴레이의
     // HeldSlot) 그 순간이 설치 미리보기이고, 좌클릭이 설치 확정(배치 시작), 진행 중 우클릭이 취소,
     // 진행 중이 아닐 때 우클릭·숫자키는 집어넣기다(A안 확정 2026-09-06 — E 진입 단계를 두지 않는다).
-    // 어떤 종류를 들었는지는 릴레이가 복제하고(HeldTrapKind), 여기는 배치 판정과 2초 타이머만 맡는다.
-    // 지점 실측(ITrapSiteSource)은 아직 스텁이라 배선 전에는 시작이 전부 거부된다.
+    // 어떤 종류를 들었는지는 릴레이가 복제하고(HeldTrapKind), 여기는 지점 실측·배치 판정·2초 타이머를 맡는다.
+    //
+    // 지점 실측(ITrapSiteSource 실물)도 여기다 — 눈(AimProbe)과 물리 씬이 아바타에 있으니 자기 배우의 지점은
+    // 자기가 잰다. 컨텍스트에 배우별로 등록하고, 규칙은 컨텍스트의 전달자를 통해 여기로 온다. 잠기는 것은
+    // 자리(좌표·표면)이고 사실(플레이어·함정 거리·관통·금지 영역)은 매 틱 다시 잰다.
+    //
+    // 클라이언트 몫도 하나 있다: 입력 권한자 피어가 같은 측정·같은 판정(TrapPlacementRule.JudgeSite 정적)을
+    // 매 프레임 돌려 미리보기 상태(Preview)를 낸다 — "설치 미리보기와 Host의 최종 검증은 동일한 판정 로직".
     //
     // 홀드 엔진 대신 자체 2초 타이머를 쓴다 — 원문의 "좌클릭 1회 → 2초 자동 진행"은
     // 키를 누르고 있는 홀드가 아니라 확정 후 자동 진행이고, 취소 입력이 기믹별이라
     // 뗌=취소 문법도 맞지 않는다(안건: 취소 입력은 기믹별로 정의).
-    public sealed class NetworkTrapPlacementAuthority : NetworkBehaviour
+    public sealed class NetworkTrapPlacementAuthority : NetworkBehaviour, ITrapSiteSource
     {
         [SerializeField] private InteractionLedgerContext _context;
         [SerializeField] private LayerMask _sightBlockingLayers;
@@ -32,36 +68,106 @@ namespace GetOut.Interaction.Network
         }
 
         [SerializeField] private KindPrefab[] _placedTrapPrefabs;
+        // 임시 고스트(원반) — UI의 실물 고스트가 착륙하기 전 미리보기를 눈으로 보기 위한 자리표시.
+        // 입력 권한자 피어에서 뷰가 없으면 붙인다. UI가 자기 뷰를 붙이면 이 값을 끈다.
+        [SerializeField] private bool _attachPlaceholderPreview = true;
 
-        // 복제 상태 — 설치 진행 게이지 표시용.
+        // 복제 상태 — 설치 진행 게이지·잠긴 자리 표시용.
         [Networked] public NetworkBool IsPlacing { get; private set; }
         [Networked] public float PlacementElapsed { get; private set; }
+        [Networked] public Vector3 LockedPosition { get; private set; }
+        [Networked] public Quaternion LockedRotation { get; private set; }
+
+        // 미리보기 상태 — 입력 권한자 피어에서만 채워진다(다른 피어에서는 Hidden).
+        public TrapPlacementPreview Preview { get; private set; }
 
         private readonly Dictionary<TrapKind, TrapPlacementRule> _rules = new Dictionary<TrapKind, TrapPlacementRule>();
         private TrapPlacementRule _activeRule;
         private TrapKind _activeKind;
         private float _elapsed;
-        private Vector3 _lockedPosition;
-        private Quaternion _lockedRotation;
+        private InteractionInputRelay _relay;
+        private AimProbe _aim;
+
+        // 지점 측정 캐시 — 같은 틱 안의 여러 질문(스냅샷 거리·규칙 판정·잠금)이 한 측정을 본다("두 측정이 되지 않게").
+        private TrapSiteMeasurement _aimed;
+        private int _aimedTick = -1;
+        private TrapKind _aimedKind;
+        // 잠긴 자리 — 확정 순간의 측정. 좌표·표면은 여기 고정, 사실은 매 틱 MeasureFacts로 다시 잰다.
+        private bool _locked;
+        private TrapSiteMeasurement _lockedSite;
+        private TrapKind _lockedKind;
 
         private int PlacerActorId => ActorIds.From(Object.InputAuthority);
 
+        // 감지 반경의 진실은 실물 프리팹의 감지 트리거다(사용자 결정 2026-09-07: 정의값 안 씀, 프리팹값으로 간다).
+        // 미리보기 원반·다른 함정과의 간격·관통 검사가 이 값을 쓴다. 프리팹이나 트리거가 없으면 정의값으로 물러나고
+        // 한 번 경고한다 — 그 종류는 어차피 스폰도 안 된다(배선 필요).
+        private readonly Dictionary<TrapKind, float> _triggerRadii = new Dictionary<TrapKind, float>();
+
+        private float DetectionRadiusFor(TrapKind kind, in TrapDefinition definition)
+        {
+            if (_triggerRadii.TryGetValue(kind, out float cached))
+            {
+                return cached;
+            }
+            float radius = definition.DetectionRadius;
+            NetworkPlacedTrapAuthority prefab = FindPrefab(kind);
+            SphereCollider trigger = null;
+            if (prefab != null)
+            {
+                foreach (SphereCollider candidate in prefab.GetComponentsInChildren<SphereCollider>(true))
+                {
+                    if (candidate.isTrigger)
+                    {
+                        trigger = candidate;
+                        break;
+                    }
+                }
+            }
+            if (trigger != null)
+            {
+                Vector3 scale = trigger.transform.lossyScale;
+                radius = trigger.radius * Mathf.Max(scale.x, Mathf.Max(scale.y, scale.z));
+            }
+            else
+            {
+                Debug.LogWarning($"[NetworkTrapPlacementAuthority] {kind} 실물 프리팹의 감지 트리거(SphereCollider)를 못 찾았다 — 정의값 {radius}로 잰다(배선 필요)", this);
+            }
+            _triggerRadii[kind] = radius;
+            return radius;
+        }
+
         public override void Spawned()
         {
-            if (!HasStateAuthority)
-            {
-                return;
-            }
+            // 컨텍스트는 모든 피어가 필요하다 — Host는 판정, 입력 권한자는 미리보기(카탈로그·설정·역할).
             if (_context == null)
             {
                 _context = InteractionLedgerContext.FindInScene(gameObject.scene);
             }
+            _relay = GetComponent<InteractionInputRelay>();
+            _aim = AimProbe.GetOrAttach(gameObject);
+            if (Object.HasInputAuthority && _attachPlaceholderPreview && GetComponent<TrapPlacementPreviewView>() == null)
+            {
+                gameObject.AddComponent<TrapPlacementPreviewView>();
+            }
+            if (!HasStateAuthority || _context == null)
+            {
+                return;
+            }
+            _context.RegisterTrapSiteSource(PlacerActorId, this);
         }
 
-        // 설치 확정(좌클릭) — 좌표는 이 순간 잠긴다(ITrapSiteSource.TryLockSite). 실물이
-        // 놓일 월드 포즈는 실측자(배치 입력 해석)가 함께 전달한다 — 코어 지점(TrapPlacementSite)은
-        // 판정 사실만 담고 좌표를 모르기 때문이다.
-        public bool HostBeginPlacement(TrapKind kind, Vector3 worldPosition, Quaternion worldRotation)
+        public override void Despawned(NetworkRunner runner, bool hasState)
+        {
+            if (_context != null && Object != null)
+            {
+                _context.UnregisterTrapSiteSource(PlacerActorId, this);
+            }
+        }
+
+        // 설치 확정(좌클릭) — 지점은 시선 광선으로 지금 재고(ITrapSiteSource 실물 = 이 컴포넌트), 판정을 통과하면
+        // 이 순간의 좌표가 잠긴다(TryLockSite). 실물이 놓일 월드 포즈도 같은 측정에서 나온다.
+        public bool HostBeginPlacement(TrapKind kind)
         {
             if (!HasStateAuthority || _context == null)
             {
@@ -78,21 +184,28 @@ namespace GetOut.Interaction.Network
             {
                 return false;
             }
-            if (!TryBuildSnapshot(worldPosition, out ActorSnapshot snapshot))
+            // 지점이 없으면(허공·플레이어 몸) 스냅샷을 만들 대상점이 없다 — 규칙과 같은 사유로 여기서 거부한다.
+            if (!TryMeasureAimed(kind, out TrapSiteMeasurement measurement) || !measurement.HasSite)
+            {
+                _context.NotifyDenied(Object.InputAuthority, InteractionDenial.TrapPlacement(HoldDenyReason.NoPlacementSite));
+                return false;
+            }
+            if (!TryBuildSnapshot(measurement.Point, out ActorSnapshot snapshot))
             {
                 return false;
             }
+            // 규칙이 TryGetPlacementSite·TryLockSite로 되물으면 같은 틱의 캐시(위 측정)를 그대로 본다.
+            _lockedKind = kind;
             HoldRuleVerdict verdict = rule.TryBeginPlacement(in snapshot);
             if (!verdict.Allowed)
             {
+                _lockedKind = TrapKind.None;
                 _context.NotifyDenied(Object.InputAuthority, InteractionDenial.TrapPlacement(verdict.Reason));
                 return false;
             }
             _activeRule = rule;
             _activeKind = kind;
             _elapsed = 0f;
-            _lockedPosition = worldPosition;
-            _lockedRotation = worldRotation;
             IsPlacing = true;
             PlacementElapsed = 0f;
             return true;
@@ -122,7 +235,7 @@ namespace GetOut.Interaction.Network
             }
             // 진행 중 매 틱 재검증 — 거리 이탈·피격·지점 사실 변화(다가온 플레이어 등)가 취소를 만든다.
             // 스냅샷 실패(역할 소실·명부 부재)는 홀드 베이스와 같은 자격 상실 취소다 — 통지 없이 게이지만 사라지지 않게.
-            if (!TryBuildSnapshot(_lockedPosition, out ActorSnapshot snapshot))
+            if (!TryBuildSnapshot(LockedPosition, out ActorSnapshot snapshot))
             {
                 HostAbandonPlacement(HoldCancelReason.EligibilityLost);
                 return;
@@ -146,14 +259,171 @@ namespace GetOut.Interaction.Network
 
             // "Host는 2초 설치 완료 시점에 ... 다시 검증한다" — 완료 재검증·수량 소모·장부
             // 등록·잠금 해제까지 코어가 한다. 성공하면 실물을 잠긴 포즈에 스폰한다.
+            Vector3 position = LockedPosition;
+            Quaternion rotation = LockedRotation;
             if (_activeRule.TryCompletePlacement(in snapshot, out int placementId))
             {
-                SpawnPlacedTrap(_activeKind, placementId);
+                SpawnPlacedTrap(_activeKind, placementId, position, rotation);
             }
             ClearPlacement();
         }
 
-        private void SpawnPlacedTrap(TrapKind kind, int placementId)
+        // --- 미리보기 (입력 권한자 피어, 매 프레임) ---
+
+        public override void Render()
+        {
+            if (Object == null || !Object.HasInputAuthority)
+            {
+                return;
+            }
+            Preview = ComputePreview();
+        }
+
+        // Host와 같은 측정(TrapSiteProbe)·같은 지점 판정(JudgeSite 정적)을 클라이언트 물리로 돌린다.
+        // 배우 쪽 조건(재고·한도·운반)은 장부가 Host에만 있어 여기 없다 — 손에 함정이 있다는 사실(릴레이 복제,
+        // Host가 매 틱 재검증)이 재고·운반은 이미 답한다. 진행 중이면 잠긴 자리(복제)를 그리고 사실만 다시 잰다.
+        private TrapPlacementPreview ComputePreview()
+        {
+            if (_context == null || _relay == null || _aim == null || _relay.HeldSlot != HandSlot.Trap)
+            {
+                return TrapPlacementPreview.Hidden;
+            }
+            TrapKind kind = _relay.HeldTrapKind;
+            if (!_context.TrapCatalog.TryGet(kind, out TrapDefinition definition))
+            {
+                return TrapPlacementPreview.Hidden;
+            }
+            TrapSiteProbeSettings probeSettings = _context.TrapSiteProbeSettings;
+            float radius = DetectionRadiusFor(kind, in definition);
+            bool locked = IsPlacing;
+            Vector3 position;
+            Quaternion rotation;
+            TrapPlacementSite facts;
+            if (locked)
+            {
+                position = LockedPosition;
+                rotation = LockedRotation;
+                if (!_aim.TryGetPhysicsScene(out PhysicsScene physics))
+                {
+                    return new TrapPlacementPreview(true, true, true, HoldDenyReason.None, kind, position, rotation, radius);
+                }
+                // 잠긴 표면(콜라이더·분류)은 복제되지 않는다 — 잠기기 직전 프레임에 이 피어가 조준하던 표면을 쓴다.
+                // 잠긴 뒤 표면 분류가 바뀌는 일은 없고(고정 지형), 지연으로 한 프레임 어긋나도 같은 바닥이다.
+                facts = TrapSiteProbe.MeasureFacts(position, rotation * Vector3.up, _lastPreviewSurface, transform, radius, in probeSettings, physics);
+                facts = new TrapPlacementSite(_lastPreviewSurfaceKind, facts.IsInBlockedZone, facts.DistanceToNearestTrapBoundary,
+                    facts.DistanceToNearestOtherPlayer, facts.DetectionIntersectsBlockingGeometry, facts.ParentObjectId);
+            }
+            else
+            {
+                TrapSiteMeasurement measurement = TrapSiteProbe.Measure(_aim, transform, radius, in probeSettings);
+                position = measurement.Point;
+                rotation = measurement.Rotation;
+                if (!measurement.HasSite)
+                {
+                    return new TrapPlacementPreview(true, false, false, HoldDenyReason.NoPlacementSite, kind, position, rotation, radius);
+                }
+                facts = measurement.Facts;
+                _lastPreviewSurface = measurement.Surface;
+                _lastPreviewSurfaceKind = facts.Surface;
+            }
+            int actorId = ActorIds.From(Object.InputAuthority);
+            if (!_context.TryGetRole(actorId, out PlayerRole role))
+            {
+                role = PlayerRole.Homeowner;
+            }
+            _context.IncapacitationSource.TryGetIncapacitation(actorId, out IncapacitationKind incapacitation);
+            ActorSnapshot actor = new ActorSnapshot(actorId, role, Vector3.Distance(transform.position, position), true,
+                incapacitation, _context.MatchElapsedSeconds);
+            HoldRuleVerdict verdict = TrapPlacementRule.JudgeSite(in definition, _context.TrapPlacementSettings, in actor, in facts);
+            return new TrapPlacementPreview(true, verdict.Allowed, locked, verdict.Reason, kind, position, rotation, radius);
+        }
+
+        // 잠금 직전 프레임의 표면(콜라이더·분류) — 잠긴 동안의 미리보기가 쓴다(위 주석).
+        private Collider _lastPreviewSurface;
+        private TrapSurfaceKind _lastPreviewSurfaceKind;
+
+        // --- ITrapSiteSource (Host, 자기 배우 전용) ---
+
+        bool ITrapSiteSource.TryGetPlacementSite(int actorId, out TrapPlacementSite site)
+        {
+            if (!IsMine(actorId))
+            {
+                site = default;
+                return false;
+            }
+            if (_locked)
+            {
+                // 자리는 잠겼고 사실만 다시 잰다 — 다가온 플레이어, 새로 깔린 함정이 완료 재검증에 보여야 한다.
+                if (!_context.TrapCatalog.TryGet(_lockedKind, out TrapDefinition definition)
+                    || !_aim.TryGetPhysicsScene(out PhysicsScene physics))
+                {
+                    site = default;
+                    return false;
+                }
+                TrapPlacementSite facts = TrapSiteProbe.MeasureFacts(_lockedSite.Point, _lockedSite.Normal, _lockedSite.Surface,
+                    transform, DetectionRadiusFor(_lockedKind, in definition), _context.TrapSiteProbeSettings, physics);
+                // 표면 분류는 잠금 시점 값 — 잠긴 뒤 콜라이더가 사라졌어도(디스폰) 분류는 그대로다.
+                site = new TrapPlacementSite(_lockedSite.Facts.Surface, facts.IsInBlockedZone, facts.DistanceToNearestTrapBoundary,
+                    facts.DistanceToNearestOtherPlayer, facts.DetectionIntersectsBlockingGeometry, facts.ParentObjectId);
+                return true;
+            }
+            if (!TryMeasureAimed(CurrentKind, out TrapSiteMeasurement measurement) || !measurement.HasSite)
+            {
+                site = default;
+                return false;
+            }
+            site = measurement.Facts;
+            return true;
+        }
+
+        bool ITrapSiteSource.TryLockSite(int actorId)
+        {
+            if (!IsMine(actorId) || !TryMeasureAimed(CurrentKind, out TrapSiteMeasurement measurement) || !measurement.HasSite)
+            {
+                return false;
+            }
+            _locked = true;
+            _lockedSite = measurement;
+            _lockedKind = CurrentKind;
+            LockedPosition = measurement.Point;
+            LockedRotation = measurement.Rotation;
+            return true;
+        }
+
+        void ITrapSiteSource.ReleaseSite(int actorId)
+        {
+            if (IsMine(actorId))
+            {
+                _locked = false;
+            }
+        }
+
+        private bool IsMine(int actorId) => Object != null && actorId == PlacerActorId;
+
+        // 지금 재야 할 종류 — 확정 요청 중이면 그 종류, 아니면 손에 든 종류.
+        private TrapKind CurrentKind => _lockedKind != TrapKind.None ? _lockedKind : (_relay != null ? _relay.HeldTrapKind : TrapKind.None);
+
+        // 같은 틱·같은 종류의 측정은 한 번만 — 스냅샷 대상점, 규칙의 지점 질문, 잠금이 전부 이 하나를 본다.
+        private bool TryMeasureAimed(TrapKind kind, out TrapSiteMeasurement measurement)
+        {
+            if (_aimedTick == Runner.Tick && _aimedKind == kind)
+            {
+                measurement = _aimed;
+                return true;
+            }
+            if (_aim == null || _context == null || !_context.TrapCatalog.TryGet(kind, out TrapDefinition definition))
+            {
+                measurement = default;
+                return false;
+            }
+            _aimed = TrapSiteProbe.Measure(_aim, transform, DetectionRadiusFor(kind, in definition), _context.TrapSiteProbeSettings);
+            _aimedTick = Runner.Tick;
+            _aimedKind = kind;
+            measurement = _aimed;
+            return true;
+        }
+
+        private void SpawnPlacedTrap(TrapKind kind, int placementId, Vector3 position, Quaternion rotation)
         {
             NetworkPlacedTrapAuthority prefab = FindPrefab(kind);
             if (prefab == null)
@@ -161,7 +431,7 @@ namespace GetOut.Interaction.Network
                 Debug.LogWarning($"[NetworkTrapPlacementAuthority] {kind} 실물 프리팹이 비어 있다 — 장부에만 기록됐다(배선 필요)");
                 return;
             }
-            NetworkObject spawned = Runner.Spawn(prefab.GetComponent<NetworkObject>(), _lockedPosition, _lockedRotation);
+            NetworkObject spawned = Runner.Spawn(prefab.GetComponent<NetworkObject>(), position, rotation);
             spawned.GetComponent<NetworkPlacedTrapAuthority>().HostInitialize(placementId);
         }
 
@@ -185,7 +455,11 @@ namespace GetOut.Interaction.Network
         {
             _activeRule = null;
             _activeKind = TrapKind.None;
+            _lockedKind = TrapKind.None;
             _elapsed = 0f;
+            // 잠금은 규칙·취소 경로가 이미 풀었다(ReleaseSite). 여기서 한 번 더 내리는 것은 낡은 자리를 다음
+            // 미리보기가 가리키는 사고를 막는 안전판이다.
+            _locked = false;
             IsPlacing = false;
             PlacementElapsed = 0f;
         }

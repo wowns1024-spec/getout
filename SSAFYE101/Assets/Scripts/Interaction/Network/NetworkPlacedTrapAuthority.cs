@@ -23,6 +23,8 @@ namespace GetOut.Interaction.Network
         // 한 번이라도 발동했는가 — 은닉 뷰가 읽는다. 팀 결정(2026-09-04): 발동해도 함정은 남고
         // 은닉만 풀린다(도둑에게도 다시 보인다). 한 방향 래치.
         [Networked] public NetworkBool IsRevealed { get; private set; }
+        // 설치자 — 후보 자격(설치자만 회수)이 모든 피어에서 같은 답을 내야 해서 복제한다(십자선 2026-09-07). 0 = 미초기화.
+        [Networked] public int OwnerActorId { get; private set; }
 
         public TrapKind Kind => (TrapKind)KindState;
 
@@ -36,13 +38,13 @@ namespace GetOut.Interaction.Network
 
         // 설치자만 후보다(역할 분리 2026-09-06). 도둑에게 후보였다면 은닉된 함정이 문·돈보따리보다 가까울 때
         // E를 가로채고(문이 안 열린다) 회수 거부 사유로 "여기 함정이 있다"가 새어 나갔다. 회수는 어차피
-        // 설치자만 할 수 있다(NotTrapOwner)라 잃는 판정이 없다.
+        // 설치자만 할 수 있다(NotTrapOwner)라 잃는 판정이 없다. 장부가 아니라 복제된 설치자로 답한다 — 클라이언트
+        // 십자선이 같은 질문을 하기 때문이고, Host의 값도 장부에서 온 것이라 답이 같다.
         public override bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole)
         {
             return requesterRole == PlayerRole.Homeowner
-                && Context != null
-                && Context.TrapPlacements.TryGet(PlacementId, out TrapPlacement placement)
-                && placement.OwnerId == ActorIds.From(requester);
+                && OwnerActorId != 0
+                && OwnerActorId == ActorIds.From(requester);
         }
 
         protected override IHoldInteractionRule ResolveRule(in ActorSnapshot requesterSnapshot) => _retrieveRule;
@@ -61,6 +63,7 @@ namespace GetOut.Interaction.Network
             }
             PlacementId = placementId;
             KindState = (byte)placement.Kind;
+            OwnerActorId = placement.OwnerId;
             _retrieveRule = new TrapRetrieveRule(
                 Context.TrapPlacements, Context.TrapInventory, placementId, Context.TrapPlacementSettings);
             // "설치가 완료된 함정은 1초 동안 작동 준비 상태를 거친 뒤 활성화된다."

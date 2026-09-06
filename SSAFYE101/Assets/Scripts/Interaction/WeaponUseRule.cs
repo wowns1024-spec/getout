@@ -143,13 +143,23 @@ namespace GetOut.Interaction
             return WeaponUseVerdict.Allow();
         }
 
-        // 명중 효과. 피해자 사실(역할·상태·속박·탑승)은 어댑터가 장부에서 읽어 넘긴다.
+        // 명중 효과. 피해자 사실(역할·상태·탑승)은 어댑터가 장부에서 읽어 넘기고, 속박은 여기서 장부를 본다.
         public WeaponHitEffect ResolveHit(
             EquipmentKind weapon, PlayerRole attackerRole, int victimActorId, PlayerRole victimRole,
             IncapacitationKind victimState, bool victimAboardCar)
         {
+            return ResolveHit(in _settings, weapon, attackerRole, victimRole, victimState, victimAboardCar,
+                _restraints.IsRestrained(victimActorId));
+        }
+
+        // 명중 효과의 순수 형태 — 장부 없이 사실만 받는다. 클라이언트 십자선(AimState)이 복제 상태로 같은 판정을
+        // 돌리는 입구다(설치 미리보기의 JudgeSite 정적화와 같은 문법). Host 인스턴스 판정은 이것에 위임한다.
+        public static WeaponHitEffect ResolveHit(
+            in WeaponSettings settings, EquipmentKind weapon, PlayerRole attackerRole, PlayerRole victimRole,
+            IncapacitationKind victimState, bool victimAboardCar, bool victimRestrained)
+        {
             // "케이블타이에 묶인 도둑은 추가 피해, 넉백, 테이저건 행동 불가, 마취총 수면 효과에 면역이다."
-            if (_restraints.IsRestrained(victimActorId))
+            if (victimRestrained)
             {
                 return WeaponHitEffect.Blocked(WeaponHitBlockReason.VictimRestrained);
             }
@@ -157,21 +167,21 @@ namespace GetOut.Interaction
             {
                 case EquipmentKind.TaserGun:
                     // 379행: 집주인뿐 아니라 다른 도둑에게도 적중. 138행: 맞으면 돈보따리 즉시 드롭.
-                    return WeaponHitEffect.Status(IncapacitationKind.Disabled, _settings.DisableSeconds, MoneyBagDropCause.Tasered);
+                    return WeaponHitEffect.Status(IncapacitationKind.Disabled, settings.DisableSeconds, MoneyBagDropCause.Tasered);
                 case EquipmentKind.TranquilizerGun:
                     // 384행: 마취총이 집주인에게 적중했을 때의 규칙은 미정 — 임의 확정 금지. 탄약은 이미 소모됐다.
                     if (victimRole == PlayerRole.Homeowner)
                     {
                         return WeaponHitEffect.Blocked(WeaponHitBlockReason.UndecidedRule);
                     }
-                    return WeaponHitEffect.Status(IncapacitationKind.Asleep, _settings.SleepSeconds, MoneyBagDropCause.Asleep);
+                    return WeaponHitEffect.Status(IncapacitationKind.Asleep, settings.SleepSeconds, MoneyBagDropCause.Asleep);
                 case EquipmentKind.FryingPan:
                 case EquipmentKind.BaseballBat:
                     // 도둑 간 근접 적중도 유효(사용자 확정 2026-09-04 — GAME_RULES 383행 "도둑 간 적중은 무효"는 개정 대상).
-                    float damage = weapon == EquipmentKind.FryingPan ? _settings.FryingPanDamage : _settings.BaseballBatDamage;
+                    float damage = weapon == EquipmentKind.FryingPan ? settings.FryingPanDamage : settings.BaseballBatDamage;
                     // 372행: 수면 중 근접 피격은 피해만, 넉백 없음. 169행: 탑승 중엔 좌석에서 밀리지 않는다.
                     bool noKnockback = victimState == IncapacitationKind.Asleep || victimAboardCar;
-                    return WeaponHitEffect.Melee(damage, noKnockback ? 0f : _settings.MeleeKnockbackMeters);
+                    return WeaponHitEffect.Melee(damage, noKnockback ? 0f : settings.MeleeKnockbackMeters);
                 default:
                     return WeaponHitEffect.Blocked(WeaponHitBlockReason.None);
             }

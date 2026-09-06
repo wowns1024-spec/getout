@@ -102,15 +102,29 @@ namespace GetOut.Interaction.Network
         // 돌아오던 구멍). 역할 미확정(규칙 없음)이나 집주인 아바타도 후보가 아니다.
         public override bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole)
         {
-            if (!TryCreateRules())
+            int targetId = TargetActorId;
+            if (HasStateAuthority)
+            {
+                if (!TryCreateRules())
+                {
+                    return false;
+                }
+                bool restrained = Context.Restraints.IsRestrained(targetId);
+                return requesterRole == PlayerRole.Homeowner
+                    ? !restrained && Context.KnockoutSource.TryGetKnockoutRemaining(targetId, out _)
+                    : restrained;
+            }
+            // 클라이언트(십자선 2026-09-07) — 장부 대신 복제 상태와 전 피어 공급자로 같은 답: 대상 역할은 씬 컨텍스트
+            // (명부 폴백), 속박은 이 어댑터의 복제값, 기절 잔여는 Player 복제 상태를 읽는 공급자.
+            if (_sceneContext == null
+                || !_sceneContext.TryGetRole(targetId, out PlayerRole targetRole) || targetRole != PlayerRole.Thief)
             {
                 return false;
             }
-            int targetId = TargetActorId;
-            bool restrained = Context.Restraints.IsRestrained(targetId);
+            bool replicatedRestrained = IsRestrained;
             return requesterRole == PlayerRole.Homeowner
-                ? !restrained && Context.KnockoutSource.TryGetKnockoutRemaining(targetId, out _)
-                : restrained;
+                ? !replicatedRestrained && _sceneContext.KnockoutSource.TryGetKnockoutRemaining(targetId, out _)
+                : replicatedRestrained;
         }
 
         protected override IHoldInteractionRule ResolveRule(in ActorSnapshot requesterSnapshot)

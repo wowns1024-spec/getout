@@ -182,10 +182,18 @@ namespace GetOut.Interaction
         }
 
         // 지점 쪽 조건 — 한 번 읽은 지점 하나에 대해 전부 판정한다.
-        private HoldRuleVerdict JudgeSite(in ActorSnapshot actor, in TrapPlacementSite site)
+        private HoldRuleVerdict JudgeSite(in ActorSnapshot actor, in TrapPlacementSite site) =>
+            JudgeSite(in _definition, in _settings, in actor, in site);
+
+        // 지점 판정의 순수 형태 — 클라이언트 미리보기(초록/빨강 고스트)가 Host 장부 없이 같은 판정을 돌리는
+        // 입구다: "설치 미리보기와 Host의 최종 검증은 동일한 판정 로직을 사용한다." 배우 쪽 조건(역할·재고·
+        // 운반·한도)은 장부가 필요해 여기 없다 — 미리보기가 초록인데 Host가 그 사유로 거부할 수는 있어도,
+        // 지점 사유로 색과 판정이 갈리는 일은 없다.
+        public static HoldRuleVerdict JudgeSite(
+            in TrapDefinition definition, in TrapPlacementSettings settings, in ActorSnapshot actor, in TrapPlacementSite site)
         {
             // 분류가 없는 표면(운반 가능한 작은 물체 등)은 여기서 함께 걸린다.
-            if (!_definition.Allows(site.Surface))
+            if (!definition.Allows(site.Surface))
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.InvalidTrapSurface);
             }
@@ -202,19 +210,19 @@ namespace GetOut.Interaction
             }
             // "서로 다른 함정의 트리거 경계 사이에는 최소 0.5m 간격을 둔다" —
             // 정확히 최소 간격은 간격을 둔 것이므로 허용하고, 미만만 거부한다.
-            if (site.DistanceToNearestTrapBoundary < _settings.MinTrapSpacing)
+            if (site.DistanceToNearestTrapBoundary < settings.MinTrapSpacing)
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.TrapTooClose);
             }
             // "다른 플레이어와 1m 이내이거나 플레이어의 충돌 영역과 겹치는 위치에는 함정을
             //  설치할 수 없다" — 이쪽은 이내라서 경계값도 거부다. 함정 간격과 경계 해석이
             //  반대인 것은 원문 문장이 다르기 때문이다.
-            if (site.DistanceToNearestOtherPlayer <= _settings.MinPlayerDistance)
+            if (site.DistanceToNearestOtherPlayer <= settings.MinPlayerDistance)
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.PlayerTooClose);
             }
             // 설치 지점까지의 거리와 설치자의 상태이상 (공통 검사)
-            HoldDenyReason commonDeny = CommonHoldChecks.Check(in actor, _settings.MaxInteractDistance);
+            HoldDenyReason commonDeny = CommonHoldChecks.Check(in actor, settings.MaxInteractDistance);
             if (commonDeny != HoldDenyReason.None)
             {
                 return HoldRuleVerdict.Deny(commonDeny);

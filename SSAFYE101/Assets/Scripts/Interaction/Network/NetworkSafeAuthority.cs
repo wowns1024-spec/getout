@@ -18,8 +18,13 @@ namespace GetOut.Interaction.Network
     // 미니게임 입력(다이얼 추측·자물쇠 시도·연타)의 Host 입구는 권한자 검증을 붙여 열어둔다.
     // 클라이언트에서의 운반은 RPC 수신이 가능해진 뒤 후속 — 지연 도착으로 단계가 이미
     // 지난 요청은 바깥 사건이 원인이므로 던지지 않고 건너뛴다(코어는 순서 위반으로 던진다).
-    public sealed class NetworkSafeAuthority : NetworkHoldAuthorityBase
+    public sealed class NetworkSafeAuthority : NetworkHoldAuthorityBase, ITrapExclusionZone
     {
+        // 설치 금지 영역 — 금고 콜라이더 표면에서 이 여유 안쪽에는 함정을 놓을 수 없다(사용자 확정 2026-09-06 밤).
+        [SerializeField] private float _trapExclusionMargin = 0.5f;
+
+        public float TrapExclusionMargin => _trapExclusionMargin;
+
         // [테스트전용] 금고 미니게임 확정 수치(기획 08-24) — 실값 확정 시 설정 자산으로 이동.
         [SerializeField] private int _dialDigitCount = 4;
         [SerializeField] private int _dialPoolMin = 1;

@@ -11,8 +11,13 @@ namespace GetOut.Interaction.Network
     // 그래서 공통 창구를 재정의해 분기한다 — 릴레이는 여전히 종류를 모른다.
     // 판정은 전부 코어(CarSeats·CarDepartureRule)가 한다: 좌석 유무·역할·거리·시야·
     // 운전석 자격·시간 창 전부.
-    public sealed class NetworkCarAuthority : NetworkHoldAuthorityBase
+    public sealed class NetworkCarAuthority : NetworkHoldAuthorityBase, ITrapExclusionZone
     {
+        // 설치 금지 영역 — 차체 콜라이더 표면에서 이 여유 안쪽에는 함정을 놓을 수 없다(사용자 확정 2026-09-06 밤).
+        [SerializeField] private float _trapExclusionMargin = 0.5f;
+
+        public float TrapExclusionMargin => _trapExclusionMargin;
+
         // GAME_RULES: 본게임 5분(300초) 개방 · 6분(360초) 경찰 도착.
         [SerializeField] private float _escapeOpensAtSeconds = 300f;
         [SerializeField] private float _escapeClosesAtSeconds = 360f;
