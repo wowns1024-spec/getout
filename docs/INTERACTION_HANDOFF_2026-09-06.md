@@ -13,9 +13,11 @@
 남은 것(순서 밖 — 사용자 결정 뒤): 이 네 커밋을 정식 브랜치(`fix/S15P21E101-225-…` 또는 MR !174 병합 후 Interaction/dev)로 옮기기(체리픽; 하네스 커밋은 에디터 전용 어셈블리라 함께 가도 빌드 무관), MR !174 병합·Task 완료 전환, 타 파트 요청 표(UI·Sound 행 추가됨), GAME_RULES 개정, 준비 구역 논의.
 
 **결정 안건(새로, 9/7 새벽)**
-1. 근접 손맛 — 실측상 두께 0.5는 몸 거리 1.5m에서 옆으로 ±1.3m까지, 몸 원점 3.1m까지 맞는다 — 판정 폭이 이만큼 넓다는 실측 사실이고, 좁힐지는 결정 대기. 좁히려면 `MeleeCastRadius`(컨텍스트 `_meleeCastRadius`)와 `MeleeRange`를 줄인다. 하네스 B2~B4가 숫자를 다시 준다.
+1. ~~근접 손맛 — 좁힐지 결정 대기~~ → **사용자 확정(9/7): 총 사거리 2m 정도, 야구방망이는 더 길게.** 반영 커밋 `c59639cdf`: 근접 사거리를 **공격자 원점 → 상대 원점 거리**로 재정의(다른 규칙의 유효 거리와 같은 잣대)하고 무기별로 나눴다 — `WeaponSettings.FryingPanReach` 2.0 / `BaseballBatReach` 2.6(임시, 컨텍스트 `_fryingPanReach`·`_baseballBatReach`). 사거리 밖의 몸은 근접 목록에서 빠진다(십자선 중립). 두께 0.5(옆 ±1.0m)는 그대로. 하네스 B4가 두 무기 사거리를 실측한다.
 2. ~~금고 2단계 자물쇠의 hit 판정은 클라이언트가 한다 — Host 판정으로 옮길지~~ → **사용자 확정(9/7): Host 판정.** 반영 커밋 `3e9fe6c6e` — 2·3단계는 스페이스바(Jump 비트) 입력, 바는 Host 틱에 묶인 삼각파(`SafeLockBar`). 아래 "금고 미니게임 RPC 세션" 절.
-3. 이 PC의 에디터 설정 `ScriptCompilationDuringPlay`를 1(Recompile After Finished Playing)로 바꿔 두었다 — 플레이 중 재컴파일이 Fusion 러너를 전부 죽인다. 되돌리려면 Preferences → General → Script Changes While Playing.
+3. 이 PC의 에디터 설정 `ScriptCompilationDuringPlay`를 1(Recompile After Finished Playing)로 바꿔 두었다 — 플레이 중 재컴파일이 Fusion 러너를 전부 죽인다. **사용자 9/7: 그대로 둔다.** 되돌리려면 Edit → Preferences → General → Script Changes While Playing.
+4. **숫자야구(1단계) 입력은 UI 버튼(키패드)** — 사용자 확정 9/7. 숫자키 1~4는 손 선택과 겹치므로 쓰지 않는다. Interaction 변경 없음(`RequestSafeDialGuess(문자열)` 그대로).
+5. **함정은 준비 시간(본게임 시작 전 60초)에 발동하지 않는다** — 사용자 확정 9/7, 도둑 문 잠금과 같은 맥락("준비 시간에는 양측의 공격과 피해 판정을 비활성화한다"). `TrapActivationRule`이 본게임 경과 음수면 `TrapActivationDenyReason.PreparationLocked`로 거부하고 소모하지 않는다(본게임이 시작되면 그대로 터진다). 반영 커밋 `c59639cdf`, EditMode 2건 추가 → 911/911.
 
 미결(논의만): 준비 시간에 집주인이 연 문으로 도둑 진입(준비 구역 물리 분리는 Level). 제외 확정: 문 종속 함정.
 
@@ -46,7 +48,7 @@ Host(집주인) + 순수 Fusion 클라이언트 러너 2개(도둑 C1·C2)를 �
 | 항목 | 결과 |
 | --- | --- |
 | A 원거리 | 집주인 마취총 십자선 6m 도둑 Valid → 발사 → C1 Asleep(전이 기록). 도둑 테이저 십자선(클라 사본) 집주인 Valid → 발사(클라 입력) → Host Disabled 3초. 사이에 선 C2가 첫 몸(가림). 사거리 25: 24m Valid / 27m None |
-| B 근접(프라이팬, 두께 0.5, 사거리 2.0) | 1.5m 정면 Valid. **손맛 실측** — 몸 거리 1.5m에서 상대 몸 중심의 옆으로 1.3m 비껴 봐도 Valid, 1.6m부터 None(중심선에서 약 ±1.0m = 캡슐 0.5 + 두께 0.5); 위/아래 ±2.0m까지 Valid(+2.5 None). 몸 원점 거리 3.1m까지 Valid, 3.4m None(구 이동 2.0 + 반경 0.5 + 캡슐 0.5 + 눈 앞 0.25 ≈ 3.25). 휘두름 → 체력 100→75, 넉백 1.2~1.3m. 도둑 간 근접 Valid |
+| B 근접(두께 0.5) | 1.5m 정면 Valid. **두께 실측** — 몸 거리 1.5m에서 상대 몸 중심의 옆으로 1.3m 비껴 봐도 Valid, 1.6m부터 None(중심선에서 약 ±1.0m = 캡슐 0.5 + 두께 0.5); 위/아래 ±2.0m까지 Valid(+2.5 None). **사거리(원점 간, 무기별 — 9/7 확정)**: 프라이팬 2.0 → 1.9m Valid · 2.1m None / 야구방망이 2.6 → 2.5m Valid · 2.7m None. (재정의 전 눈→구 중심 2.0m 기준으로는 몸 원점 3.1m까지 닿았다.) 휘두름 → 체력 −25(팬)/−35(방망이), 넉백 1.2~1.3m. 도둑 간 근접 Valid |
 | C 닫힌 문 | **버그 발견·수정**: 문 0.9m 앞에서 근접 십자선 Valid·명중(체력 −25)이 났다 — 구 캐스트 `hit.distance`(구 중심 이동)와 중심 광선 거리를 그대로 비교해 문 뒤 0.5m 이내 몸이 문보다 가깝게 읽힘. `AimProbe.SurfaceDistance`(접점의 시선 투영)로 고친 뒤 0.9m·1.4m 모두 None·피해 없음. 집주인 E → 문 열림 → 열린 뒤 십자선은 문짝 위치에 따라 |
 | D 케이블타이 | 기절 아닌 도둑에 집주인 E → NoTarget(후보 컷), 안 묶인 도둑에 도둑 E → NoTarget. 기절(ForceIncapacitation) → IsCandidateFor 참 → E 홀드 3초 → IsRestrained, 진행 복제(1.5초 시점 ≈1.6~1.7s), 케이블타이 1개 소모. 묶인 도둑에 마취총·테이저 십자선 Ineffective(클라는 복제 IsRestrained). 이미 묶인 도둑에 집주인 E → NoTarget |
 | E 가위 구조 | 가위 없음 → HoldBegin:MissingEquipment. 가위 지급 → E 홀드 3초(클라 입력) → 해제, 가위 비소모 |
