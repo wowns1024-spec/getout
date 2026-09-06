@@ -1,4 +1,5 @@
 using System;
+using GetOut.Core;
 
 namespace GetOut.Interaction
 {
@@ -7,6 +8,34 @@ namespace GetOut.Interaction
     // 순수 계산이라 EditMode로 고정한다.
     public static class HandSelection
     {
+        // 손을 바꿀 수 있는 상태인가 — 숫자키·함정 휠·집어넣기가 공통으로 지나는 문. 수면·행동 불가·기절·속박은
+        // 원문이 "장비 사용"을 막으므로 손도 그대로 둔다(자는 집주인의 HUD에 설치 미리보기가 뜨지 않는다).
+        // 재고 변화에 따른 자동 복귀(Revalidate)는 이 문을 지나지 않는다 — 그건 행위가 아니라 사실 정정이다.
+        public static bool CanChangeHand(IIncapacitationSource incapacitation, RestraintLedger restraints, int actorId,
+            out InputDenyReason reason)
+        {
+            if (incapacitation == null)
+            {
+                throw new ArgumentNullException(nameof(incapacitation));
+            }
+            if (restraints == null)
+            {
+                throw new ArgumentNullException(nameof(restraints));
+            }
+            if (incapacitation.TryGetIncapacitation(actorId, out IncapacitationKind kind) && kind != IncapacitationKind.None)
+            {
+                reason = InputDenyReason.ActorIncapacitated;
+                return false;
+            }
+            if (restraints.IsRestrained(actorId))
+            {
+                reason = InputDenyReason.ActorRestrained;
+                return false;
+            }
+            reason = InputDenyReason.None;
+            return true;
+        }
+
         // 숫자키 n(1부터)이 가리키는 칸. 1 = 기본 무기, 2 = 자유 칸, 3 이상 = 예약(칸이 늘면 그때 배정).
         // 칸이 비어 있으면 거짓 + EmptySlot — 손은 그대로 두고 "눌렀는데 아무 일도 없다"를 통지로 알린다.
         // 도구(빠루·락픽·가위)도 자유 칸에 있으면 들 수 있다 — 무기인지는 좌클릭 때 TryGetHeldWeapon이 가른다.
@@ -41,22 +70,41 @@ namespace GetOut.Interaction
             return false;
         }
 
-        // 함정 휠이 고른 종류를 손에 들 수 있는가. 보유 0이면 거짓 — 도둑·빈손 집주인·None이 전부 여기서
-        // 걸리므로 역할 검사가 따로 필요 없다(호출자가 NoTrapCarried를 알린다).
-        public static bool CanHoldTrap(TrapInventory traps, int actorId, TrapKind kind)
+        // 함정 휠이 고른 종류를 손에 들 수 있는가(설치 확정도 같은 문을 지난다). 보유 0이면 NoTrapCarried —
+        // 도둑·빈손 집주인·None이 전부 여기서 걸리므로 역할 검사가 따로 필요 없다. 보유해도 돈보따리 운반 중이면
+        // CarryingMoneyBag — "돈보따리를 든 캐릭터는 … 일반 장비를 사용할 수 없다"(131행)를 함정 슬롯까지 넓혔다
+        // (사용자 확정 2026-09-06). 설치 규칙(TrapPlacementRule)도 같은 조건을 다시 본다 — 여기는 손, 거기는 확정.
+        public static bool CanHoldTrap(TrapInventory traps, MoneyBagLedger moneyBag, int actorId, TrapKind kind,
+            out InputDenyReason reason)
         {
             if (traps == null)
             {
                 throw new ArgumentNullException(nameof(traps));
             }
-            return kind != TrapKind.None && traps.CountOf(actorId, kind) > 0;
+            if (moneyBag == null)
+            {
+                throw new ArgumentNullException(nameof(moneyBag));
+            }
+            if (kind == TrapKind.None || traps.CountOf(actorId, kind) <= 0)
+            {
+                reason = InputDenyReason.NoTrapCarried;
+                return false;
+            }
+            if (moneyBag.CarrierId == actorId)
+            {
+                reason = InputDenyReason.CarryingMoneyBag;
+                return false;
+            }
+            reason = InputDenyReason.None;
+            return true;
         }
 
-        // 재고가 바뀐 뒤(드롭·자동 교환·설치 완료·이탈) 손이 아직 성립하는지. 자유 칸이 비면 기본 무기로,
-        // 든 함정 종류가 떨어지면 다음 보유 종류로(뒤가 없으면 앞에서부터), 어느 종류도 없으면 기본 무기로.
-        // heldKind는 결과 손이 함정일 때만 값이 남고 아니면 None이 된다. 매 틱 불러도 싸다(사전 조회 두 번).
-        public static HandSlot Revalidate(EquipmentInventory inventory, TrapInventory traps, int actorId,
-            HandSlot held, ref TrapKind heldKind)
+        // 재고·상태가 바뀐 뒤(드롭·자동 교환·설치 완료·이탈·돈보따리 획득) 손이 아직 성립하는지. 자유 칸이 비면
+        // 기본 무기로, 돈보따리를 들면 함정 손은 기본 무기로(함정 슬롯 잠금), 든 함정 종류가 떨어지면 다음 보유
+        // 종류로(뒤가 없으면 앞에서부터), 어느 종류도 없으면 기본 무기로.
+        // heldKind는 결과 손이 함정일 때만 값이 남고 아니면 None이 된다. 매 틱 불러도 싸다(사전 조회 두어 번).
+        public static HandSlot Revalidate(EquipmentInventory inventory, TrapInventory traps, MoneyBagLedger moneyBag,
+            int actorId, HandSlot held, ref TrapKind heldKind)
         {
             if (inventory == null)
             {
@@ -66,12 +114,21 @@ namespace GetOut.Interaction
             {
                 throw new ArgumentNullException(nameof(traps));
             }
+            if (moneyBag == null)
+            {
+                throw new ArgumentNullException(nameof(moneyBag));
+            }
             switch (held)
             {
                 case HandSlot.FreeSlot:
                     heldKind = TrapKind.None;
                     return inventory.TryGetDroppableItem(actorId, out _) ? HandSlot.FreeSlot : HandSlot.BasicWeapon;
                 case HandSlot.Trap:
+                    if (moneyBag.CarrierId == actorId)
+                    {
+                        heldKind = TrapKind.None;
+                        return HandSlot.BasicWeapon;
+                    }
                     if (heldKind != TrapKind.None && traps.CountOf(actorId, heldKind) > 0)
                     {
                         return HandSlot.Trap;

@@ -22,6 +22,7 @@ namespace GetOut.Interaction
         private readonly TrapPlacementLedger _placements;
         private readonly TrapInventory _inventory;
         private readonly ITrapSiteSource _sites;
+        private readonly MoneyBagLedger _moneyBag;
         private readonly TrapDefinition _definition;
         private readonly TrapPlacementSettings _settings;
 
@@ -33,6 +34,7 @@ namespace GetOut.Interaction
             TrapPlacementLedger placements,
             TrapInventory inventory,
             ITrapSiteSource sites,
+            MoneyBagLedger moneyBag,
             TrapDefinition definition,
             TrapPlacementSettings settings)
         {
@@ -48,11 +50,16 @@ namespace GetOut.Interaction
             {
                 throw new ArgumentNullException(nameof(sites));
             }
+            if (moneyBag == null)
+            {
+                throw new ArgumentNullException(nameof(moneyBag));
+            }
             SettingsGuard.ThrowIfDefault(in definition, nameof(definition));
             SettingsGuard.ThrowIfDefault(in settings, nameof(settings));
             _placements = placements;
             _inventory = inventory;
             _sites = sites;
+            _moneyBag = moneyBag;
             _definition = definition;
             _settings = settings;
         }
@@ -154,6 +161,12 @@ namespace GetOut.Interaction
             if (actor.Role != PlayerRole.Homeowner)
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.WrongRole);
+            }
+            // "돈보따리를 든 캐릭터는 … 무기로 공격하거나 일반 장비를 사용할 수 없다"(131행) — 함정 슬롯도 같이
+            // 잠근다(사용자 확정 2026-09-06). 진행 중 획득하면 매 틱 재검증이 여기서 끊는다(EligibilityLost).
+            if (_moneyBag.CarrierId == actor.ActorId)
+            {
+                return HoldRuleVerdict.Deny(HoldDenyReason.CarryingMoneyBag);
             }
             // 보유 수량 0이면 놓을 것이 없다. 소모는 완료 확정 시점에만 일어난다.
             if (_inventory.CountOf(actor.ActorId, _definition.Kind) <= 0)

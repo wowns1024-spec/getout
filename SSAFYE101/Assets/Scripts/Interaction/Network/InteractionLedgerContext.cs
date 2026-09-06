@@ -295,9 +295,32 @@ namespace GetOut.Interaction.Network
         private static readonly ITrapSiteSource _noSites = new NoSites();
         private ITrapSiteSource _trapSiteSource;
 
+        // 읽는 쪽에는 언제나 같은 전달자를 준다 — 규칙(TrapPlacementRule)이 생성 시점의 공급자를 붙잡아 두는
+        // 구조라, 실물이 설치자(Start)보다 늦게 꽂히거나 교체되면 그 규칙은 판 끝까지 스텁("지점 없음")에
+        // 묶였다. 전달자는 호출 시점의 실물(없으면 스텁)로 넘긴다.
+        private sealed class LiveSites : ITrapSiteSource
+        {
+            private readonly InteractionLedgerContext _owner;
+
+            public LiveSites(InteractionLedgerContext owner)
+            {
+                _owner = owner;
+            }
+
+            private ITrapSiteSource Current => _owner._trapSiteSource ?? _noSites;
+
+            public bool TryGetPlacementSite(int actorId, out TrapPlacementSite site) => Current.TryGetPlacementSite(actorId, out site);
+
+            public bool TryLockSite(int actorId) => Current.TryLockSite(actorId);
+
+            public void ReleaseSite(int actorId) => Current.ReleaseSite(actorId);
+        }
+
+        private LiveSites _liveSites;
+
         public ITrapSiteSource TrapSiteSource
         {
-            get => _trapSiteSource ?? _noSites;
+            get => _liveSites ??= new LiveSites(this);
             set => _trapSiteSource = value;
         }
 

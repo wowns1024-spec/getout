@@ -4,25 +4,42 @@ using GetOut.Core;
 
 namespace GetOut.Interaction.Tests
 {
-    // 손 선택 규칙(숫자키 무기 칸·함정 휠·재고 변화 뒤 재검증)의 단위 검증 — 키 배정 A안(2026-09-06).
+    // 손 선택 규칙(숫자키 무기 칸·함정 휠·재고 변화 뒤 재검증·손 잠금)의 단위 검증 — 키 배정 A안(2026-09-06).
     public class HandSelectionTests
     {
         private const int Homeowner = 1;
         private const int Thief = 2;
         private const float MaxDist = 3f;
 
+        // IIncapacitationSource 스텁 — 배우 하나의 상태만 흉내 낸다.
+        private sealed class IncapacitationStub : IIncapacitationSource
+        {
+            public int ActorId;
+            public IncapacitationKind Kind = IncapacitationKind.None;
+
+            public bool TryGetIncapacitation(int actorId, out IncapacitationKind kind)
+            {
+                kind = actorId == ActorId ? Kind : IncapacitationKind.None;
+                return kind != IncapacitationKind.None;
+            }
+        }
+
+        private RestraintLedger _restraints;
+        private MoneyBagLedger _moneyBag;
         private EquipmentInventory _inventory;
         private TrapInventory _traps;
+        private IncapacitationStub _incapacitation;
 
         [SetUp]
         public void SetUp()
         {
-            var restraints = new RestraintLedger();
-            var moneyBag = new MoneyBagLedger(restraints, new MoneyBagSettings(0.5f, MaxDist));
+            _restraints = new RestraintLedger();
+            _moneyBag = new MoneyBagLedger(_restraints, new MoneyBagSettings(0.5f, MaxDist));
             var carSeats = new CarSeats(new CarEscapeSettings(2f, MaxDist, 4));
-            _inventory = new EquipmentInventory(restraints, moneyBag, carSeats,
+            _inventory = new EquipmentInventory(_restraints, _moneyBag, carSeats,
                 new EquipmentInventorySettings(2, 0.5f, MaxDist, 4));
             _traps = new TrapInventory(28);
+            _incapacitation = new IncapacitationStub { ActorId = Homeowner };
         }
 
         private static ActorSnapshot Actor(int id, PlayerRole role)
@@ -32,6 +49,43 @@ namespace GetOut.Interaction.Tests
         {
             EquipmentItem item = _inventory.CreateGroundItem(kind);
             Assert.That(_inventory.TryPickUp(Actor(actorId, role), item.ItemId, false).Allowed, Is.True, $"{kind} 획득 전제");
+        }
+
+        private void CarryMoneyBag(int actorId, PlayerRole role)
+        {
+            Assert.That(_moneyBag.ReleaseFromSafe(), Is.True, "금고 개방 전제");
+            Assert.That(_moneyBag.TryPickUp(Actor(actorId, role)).Allowed, Is.True, "돈보따리 획득 전제");
+        }
+
+        // --- 손 잠금 ---
+
+        [Test]
+        public void 손바꾸기_정상이면_허용()
+        {
+            Assert.That(HandSelection.CanChangeHand(_incapacitation, _restraints, Homeowner, out InputDenyReason reason), Is.True);
+            Assert.That(reason, Is.EqualTo(InputDenyReason.None));
+        }
+
+        [Test]
+        public void 손바꾸기_수면_행동불가_기절_중엔_ActorIncapacitated()
+        {
+            foreach (IncapacitationKind kind in new[] { IncapacitationKind.Asleep, IncapacitationKind.Disabled, IncapacitationKind.KnockedOut })
+            {
+                _incapacitation.Kind = kind;
+                Assert.That(HandSelection.CanChangeHand(_incapacitation, _restraints, Homeowner, out InputDenyReason reason), Is.False, kind.ToString());
+                Assert.That(reason, Is.EqualTo(InputDenyReason.ActorIncapacitated), kind.ToString());
+            }
+        }
+
+        [Test]
+        public void 손바꾸기_속박_중엔_ActorRestrained()
+        {
+            _restraints.Restrain(Thief);
+
+            Assert.That(HandSelection.CanChangeHand(_incapacitation, _restraints, Thief, out InputDenyReason reason), Is.False);
+            Assert.That(reason, Is.EqualTo(InputDenyReason.ActorRestrained));
+            // 다른 배우의 상태는 내 손과 무관하다.
+            Assert.That(HandSelection.CanChangeHand(_incapacitation, _restraints, Homeowner, out _), Is.True);
         }
 
         // --- 숫자키 ---
@@ -93,16 +147,39 @@ namespace GetOut.Interaction.Tests
         // --- 함정 휠 ---
 
         [Test]
-        public void 함정_보유_0이면_못_들고_있으면_든다()
+        public void 함정_보유_0이면_NoTrapCarried_있으면_든다()
         {
-            Assert.That(HandSelection.CanHoldTrap(_traps, Homeowner, TrapKind.Lego), Is.False);
-            Assert.That(HandSelection.CanHoldTrap(_traps, Homeowner, TrapKind.None), Is.False);
+            Assert.That(HandSelection.CanHoldTrap(_traps, _moneyBag, Homeowner, TrapKind.Lego, out InputDenyReason none), Is.False);
+            Assert.That(none, Is.EqualTo(InputDenyReason.NoTrapCarried));
+            Assert.That(HandSelection.CanHoldTrap(_traps, _moneyBag, Homeowner, TrapKind.None, out _), Is.False);
 
             _traps.Grant(Homeowner, TrapKind.Lego, 1);
 
-            Assert.That(HandSelection.CanHoldTrap(_traps, Homeowner, TrapKind.Lego), Is.True);
-            Assert.That(HandSelection.CanHoldTrap(_traps, Homeowner, TrapKind.Banana), Is.False);
-            Assert.That(HandSelection.CanHoldTrap(_traps, Thief, TrapKind.Lego), Is.False);
+            Assert.That(HandSelection.CanHoldTrap(_traps, _moneyBag, Homeowner, TrapKind.Lego, out InputDenyReason ok), Is.True);
+            Assert.That(ok, Is.EqualTo(InputDenyReason.None));
+            Assert.That(HandSelection.CanHoldTrap(_traps, _moneyBag, Homeowner, TrapKind.Banana, out _), Is.False);
+            Assert.That(HandSelection.CanHoldTrap(_traps, _moneyBag, Thief, TrapKind.Lego, out _), Is.False);
+        }
+
+        // "돈보따리를 든 캐릭터는 … 일반 장비를 사용할 수 없다" — 함정 슬롯도 잠긴다(사용자 확정 2026-09-06).
+        [Test]
+        public void 함정_돈보따리_운반_중엔_CarryingMoneyBag()
+        {
+            _traps.Grant(Homeowner, TrapKind.Lego, 1);
+            CarryMoneyBag(Homeowner, PlayerRole.Homeowner);
+
+            Assert.That(HandSelection.CanHoldTrap(_traps, _moneyBag, Homeowner, TrapKind.Lego, out InputDenyReason reason), Is.False);
+            Assert.That(reason, Is.EqualTo(InputDenyReason.CarryingMoneyBag));
+        }
+
+        // 보유 0이 운반보다 먼저다 — 함정 없는 도둑이 돈보따리를 들고 휠을 열어도 "운반 중"이 아니라 "함정 없음".
+        [Test]
+        public void 함정_보유_0이_운반보다_먼저_걸린다()
+        {
+            CarryMoneyBag(Thief, PlayerRole.Thief);
+
+            Assert.That(HandSelection.CanHoldTrap(_traps, _moneyBag, Thief, TrapKind.Lego, out InputDenyReason reason), Is.False);
+            Assert.That(reason, Is.EqualTo(InputDenyReason.NoTrapCarried));
         }
 
         // --- 재검증 ---
@@ -113,13 +190,13 @@ namespace GetOut.Interaction.Tests
             _inventory.GrantBasicWeapon(Homeowner, EquipmentKind.TranquilizerGun);
             PickUp(Homeowner, PlayerRole.Homeowner, EquipmentKind.FryingPan);
             TrapKind kind = TrapKind.None;
-            Assert.That(HandSelection.Revalidate(_inventory, _traps, Homeowner, HandSlot.FreeSlot, ref kind),
+            Assert.That(HandSelection.Revalidate(_inventory, _traps, _moneyBag, Homeowner, HandSlot.FreeSlot, ref kind),
                 Is.EqualTo(HandSlot.FreeSlot));
 
             _inventory.TryDrop(Actor(Homeowner, PlayerRole.Homeowner), EquipmentKind.FryingPan, true);
             Assert.That(_inventory.TryGetDroppableItem(Homeowner, out _), Is.False, "드롭 전제");
 
-            Assert.That(HandSelection.Revalidate(_inventory, _traps, Homeowner, HandSlot.FreeSlot, ref kind),
+            Assert.That(HandSelection.Revalidate(_inventory, _traps, _moneyBag, Homeowner, HandSlot.FreeSlot, ref kind),
                 Is.EqualTo(HandSlot.BasicWeapon));
         }
 
@@ -129,12 +206,12 @@ namespace GetOut.Interaction.Tests
             _traps.Grant(Homeowner, TrapKind.Lego, 1);
             _traps.Grant(Homeowner, TrapKind.Slime, 2);
             TrapKind kind = TrapKind.Lego;
-            Assert.That(HandSelection.Revalidate(_inventory, _traps, Homeowner, HandSlot.Trap, ref kind), Is.EqualTo(HandSlot.Trap));
+            Assert.That(HandSelection.Revalidate(_inventory, _traps, _moneyBag, Homeowner, HandSlot.Trap, ref kind), Is.EqualTo(HandSlot.Trap));
             Assert.That(kind, Is.EqualTo(TrapKind.Lego));
 
             _traps.TryConsume(Homeowner, TrapKind.Lego);
 
-            Assert.That(HandSelection.Revalidate(_inventory, _traps, Homeowner, HandSlot.Trap, ref kind), Is.EqualTo(HandSlot.Trap));
+            Assert.That(HandSelection.Revalidate(_inventory, _traps, _moneyBag, Homeowner, HandSlot.Trap, ref kind), Is.EqualTo(HandSlot.Trap));
             Assert.That(kind, Is.EqualTo(TrapKind.Slime));
         }
 
@@ -146,7 +223,7 @@ namespace GetOut.Interaction.Tests
             TrapKind kind = TrapKind.Slime;
             _traps.TryConsume(Homeowner, TrapKind.Slime);
 
-            Assert.That(HandSelection.Revalidate(_inventory, _traps, Homeowner, HandSlot.Trap, ref kind), Is.EqualTo(HandSlot.Trap));
+            Assert.That(HandSelection.Revalidate(_inventory, _traps, _moneyBag, Homeowner, HandSlot.Trap, ref kind), Is.EqualTo(HandSlot.Trap));
             Assert.That(kind, Is.EqualTo(TrapKind.Lego));
         }
 
@@ -157,8 +234,23 @@ namespace GetOut.Interaction.Tests
             TrapKind kind = TrapKind.Banana;
             _traps.TryConsume(Homeowner, TrapKind.Banana);
 
-            Assert.That(HandSelection.Revalidate(_inventory, _traps, Homeowner, HandSlot.Trap, ref kind), Is.EqualTo(HandSlot.BasicWeapon));
+            Assert.That(HandSelection.Revalidate(_inventory, _traps, _moneyBag, Homeowner, HandSlot.Trap, ref kind), Is.EqualTo(HandSlot.BasicWeapon));
             Assert.That(kind, Is.EqualTo(TrapKind.None));
+        }
+
+        // 함정을 든 채 돈보따리를 주우면 손이 기본 무기로 돌아간다 — 함정 슬롯 잠금의 재검증 쪽.
+        [Test]
+        public void 재검증_돈보따리를_들면_함정_손이_기본무기로_돌아간다()
+        {
+            _traps.Grant(Homeowner, TrapKind.Lego, 4);
+            TrapKind kind = TrapKind.Lego;
+            Assert.That(HandSelection.Revalidate(_inventory, _traps, _moneyBag, Homeowner, HandSlot.Trap, ref kind), Is.EqualTo(HandSlot.Trap));
+
+            CarryMoneyBag(Homeowner, PlayerRole.Homeowner);
+
+            Assert.That(HandSelection.Revalidate(_inventory, _traps, _moneyBag, Homeowner, HandSlot.Trap, ref kind), Is.EqualTo(HandSlot.BasicWeapon));
+            Assert.That(kind, Is.EqualTo(TrapKind.None));
+            Assert.That(_traps.CountOf(Homeowner, TrapKind.Lego), Is.EqualTo(4), "재고는 그대로다 — 손만 돌아간다");
         }
 
         [Test]
@@ -166,7 +258,7 @@ namespace GetOut.Interaction.Tests
         {
             TrapKind kind = TrapKind.Lego;
 
-            Assert.That(HandSelection.Revalidate(_inventory, _traps, Homeowner, HandSlot.BasicWeapon, ref kind), Is.EqualTo(HandSlot.BasicWeapon));
+            Assert.That(HandSelection.Revalidate(_inventory, _traps, _moneyBag, Homeowner, HandSlot.BasicWeapon, ref kind), Is.EqualTo(HandSlot.BasicWeapon));
             Assert.That(kind, Is.EqualTo(TrapKind.None));
         }
 
@@ -195,12 +287,16 @@ namespace GetOut.Interaction.Tests
         [Test]
         public void null_장부는_거부한다()
         {
+            Assert.Throws<ArgumentNullException>(() => HandSelection.CanChangeHand(null, _restraints, Homeowner, out _));
+            Assert.Throws<ArgumentNullException>(() => HandSelection.CanChangeHand(_incapacitation, null, Homeowner, out _));
             Assert.Throws<ArgumentNullException>(() => HandSelection.TrySelectSlot(null, Homeowner, 1, out _, out _));
-            Assert.Throws<ArgumentNullException>(() => HandSelection.CanHoldTrap(null, Homeowner, TrapKind.Lego));
+            Assert.Throws<ArgumentNullException>(() => HandSelection.CanHoldTrap(null, _moneyBag, Homeowner, TrapKind.Lego, out _));
+            Assert.Throws<ArgumentNullException>(() => HandSelection.CanHoldTrap(_traps, null, Homeowner, TrapKind.Lego, out _));
             Assert.Throws<ArgumentNullException>(() => HandSelection.TryGetHeldWeapon(null, Homeowner, HandSlot.BasicWeapon, out _));
             TrapKind kind = TrapKind.None;
-            Assert.Throws<ArgumentNullException>(() => HandSelection.Revalidate(null, _traps, Homeowner, HandSlot.FreeSlot, ref kind));
-            Assert.Throws<ArgumentNullException>(() => HandSelection.Revalidate(_inventory, null, Homeowner, HandSlot.Trap, ref kind));
+            Assert.Throws<ArgumentNullException>(() => HandSelection.Revalidate(null, _traps, _moneyBag, Homeowner, HandSlot.FreeSlot, ref kind));
+            Assert.Throws<ArgumentNullException>(() => HandSelection.Revalidate(_inventory, null, _moneyBag, Homeowner, HandSlot.Trap, ref kind));
+            Assert.Throws<ArgumentNullException>(() => HandSelection.Revalidate(_inventory, _traps, null, Homeowner, HandSlot.Trap, ref kind));
         }
     }
 }

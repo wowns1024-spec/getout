@@ -34,6 +34,17 @@ namespace GetOut.Interaction.Network
         // 회수 규칙은 여기서 만들지 않는다 — placementId가 HostInitialize로 온다.
         protected override IHoldInteractionRule CreateRule() => null;
 
+        // 설치자만 후보다(역할 분리 2026-09-06). 도둑에게 후보였다면 은닉된 함정이 문·돈보따리보다 가까울 때
+        // E를 가로채고(문이 안 열린다) 회수 거부 사유로 "여기 함정이 있다"가 새어 나갔다. 회수는 어차피
+        // 설치자만 할 수 있다(NotTrapOwner)라 잃는 판정이 없다.
+        public override bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole)
+        {
+            return requesterRole == PlayerRole.Homeowner
+                && Context != null
+                && Context.TrapPlacements.TryGet(PlacementId, out TrapPlacement placement)
+                && placement.OwnerId == ActorIds.From(requester);
+        }
+
         protected override IHoldInteractionRule ResolveRule(in ActorSnapshot requesterSnapshot) => _retrieveRule;
 
         // 설치 완료 흐름이 스폰 직후 부른다 — 장부 기록과 실물을 잇는 끈.

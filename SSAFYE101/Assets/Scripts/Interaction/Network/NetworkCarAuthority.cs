@@ -46,6 +46,9 @@ namespace GetOut.Interaction.Network
         private CarDepartureRule _departureRule;
         private bool _seatCountWarned;
 
+        // "정원은 도둑 전원인 최대 4명" — 집주인에게는 후보가 아니다(역할 분리 2026-09-06).
+        public override bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole) => requesterRole == PlayerRole.Thief;
+
         public override void Spawned()
         {
             base.Spawned();
@@ -164,19 +167,25 @@ namespace GetOut.Interaction.Network
             base.HostInteractReleased(requester);
         }
 
-        // 하차 — 입력 키 미배정이라 입구만 선개방(버튼 착륙 시 릴레이/입력 해석이 연결).
+        // 자발 하차(Q, 릴레이가 부른다). 수면·행동 불가 중엔 막힌다 — 상호작용 차단이고, 좌석을 유지한 채 회복을
+        // 기다리는 것이 원문(승계 없음)이다. 강제 하차(기절·끈 밖·이탈)는 좌석 장부의 Disembark를 직접 쓴다.
         public bool HostRequestDisembark(PlayerRef requester)
         {
             if (!HasStateAuthority || Context == null)
             {
                 return false;
             }
-            bool left = Context.CarSeats.Disembark(ActorIds.From(requester));
-            if (left)
+            if (!TryBuildSnapshot(requester, out ActorSnapshot snapshot))
             {
-                SyncSeatState();
+                return false;
             }
-            return left;
+            if (!Context.CarSeats.TryDisembark(in snapshot, out CarBoardingDenyReason reason))
+            {
+                Context.NotifyDenied(requester, InteractionDenial.CarDisembark(reason));
+                return false;
+            }
+            SyncSeatState();
+            return true;
         }
 
         public override void FixedUpdateNetwork()

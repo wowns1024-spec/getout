@@ -75,7 +75,9 @@ namespace GetOut.Interaction.Network
 
         private static readonly RaycastHit[] SightHits = new RaycastHit[16];
 
-        private static bool HasLineOfSight(
+        // 시야 기준 한 곳 — 스냅샷과 근접 명중(릴레이)이 같은 기준을 쓴다: 플레이어 몸(ignoreRoot·actorRoot) 제외,
+        // 마스크 레이어(기본 Environment)의 장애물만 막는다.
+        public static bool HasLineOfSight(
             NetworkRunner runner, Vector3 eye, Vector3 target, Transform ignoreRoot, Transform actorRoot, LayerMask mask)
         {
             Vector3 toTarget = target - eye;

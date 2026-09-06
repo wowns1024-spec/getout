@@ -503,7 +503,8 @@ namespace GetOut.Interaction
             return false;
         }
 
-        private static bool IsRoleAllowed(EquipmentKind kind, PlayerRole role)
+        // 역할 전용 표 — 획득 판정과 릴레이 후보 컷(NetworkGroundItemAuthority.IsCandidateFor)이 같은 표를 본다.
+        public static bool IsRoleAllowed(EquipmentKind kind, PlayerRole role)
         {
             switch (kind)
             {

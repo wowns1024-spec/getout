@@ -41,6 +41,10 @@ namespace GetOut.Interaction.Network
 
         public SafeStage Stage => (SafeStage)StageState;
 
+        // "집주인은 금고 미니게임을 조작하거나 금고를 직접 열 수 없다" — 집주인에게는 후보가 아니다(역할 분리 2026-09-06).
+        // 안 빼면 금고 옆 문을 열려는 집주인의 E를 금고가 가로챈다.
+        public override bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole) => requesterRole == PlayerRole.Thief;
+
         private SafeCrackingProgress _progress;
         private SafeOperationRule _operationRule;
         private CrowbarUseRule _crowbarRule;

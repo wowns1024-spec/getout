@@ -21,7 +21,8 @@ namespace GetOut.Interaction.Network
 
         public PlayerRef InputAuthority => Object != null ? Object.InputAuthority : PlayerRef.None;
 
-        public bool IsCandidateFor(PlayerRef requester) => true;
+        // 문은 역할 제한 없음(도둑의 준비 시간 잠금은 시작 판정의 사유다 — 후보 컷이 아니다).
+        public bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole) => true;
 
         private int DoorId => unchecked((int)Object.Id.Raw);
 

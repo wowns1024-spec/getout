@@ -42,7 +42,8 @@ namespace GetOut.Interaction.Network
 
         public PlayerRef InputAuthority => Object != null ? Object.InputAuthority : PlayerRef.None;
 
-        public bool IsCandidateFor(PlayerRef requester) => true;
+        // "금고가 열린 뒤에는 집주인과 도둑 모두 돈보따리를 획득할 수 있다" — 역할 제한 없음.
+        public bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole) => true;
 
         public override void Spawned()
         {

@@ -96,18 +96,21 @@ namespace GetOut.Interaction.Network
             return true;
         }
 
-        // 묶였거나 기절 중인 도둑만 후보다 — 그 밖의 아바타에게는 어떤 행위도 성립하지 않으므로 최근접
-        // 경쟁에서 뺀다(동료가 금고 앞에 서 있으면 E가 동료에게 가서 TargetNotRestrained만 돌아오던 구멍).
-        // 역할 미확정(규칙 없음)이나 집주인 아바타도 후보가 아니다.
-        public override bool IsCandidateFor(PlayerRef requester)
+        // 요청자 역할로 성립하는 행위가 있는 대상만 후보다(역할 분리 2026-09-06) — 집주인에게는 "묶이지 않은
+        // 기절 도둑"(케이블타이), 도둑에게는 "묶인 도둑"(가위 구조). 그 밖의 아바타에게는 어떤 행위도 성립하지
+        // 않으므로 최근접 경쟁에서 뺀다(동료가 금고 앞에 서 있으면 E가 동료에게 가서 TargetNotRestrained만
+        // 돌아오던 구멍). 역할 미확정(규칙 없음)이나 집주인 아바타도 후보가 아니다.
+        public override bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole)
         {
             if (!TryCreateRules())
             {
                 return false;
             }
             int targetId = TargetActorId;
-            return Context.Restraints.IsRestrained(targetId)
-                || Context.KnockoutSource.TryGetKnockoutRemaining(targetId, out _);
+            bool restrained = Context.Restraints.IsRestrained(targetId);
+            return requesterRole == PlayerRole.Homeowner
+                ? !restrained && Context.KnockoutSource.TryGetKnockoutRemaining(targetId, out _)
+                : restrained;
         }
 
         protected override IHoldInteractionRule ResolveRule(in ActorSnapshot requesterSnapshot)
