@@ -86,10 +86,11 @@ namespace GetOut.Interaction.Network
                 {
                     continue;
                 }
+                float distance = SurfaceDistance(in hit, radius, origin, direction);
                 if (count == results.Length)
                 {
                     // 버퍼가 차면 가장 먼 것을 밀어낸다 — 가까운 쪽이 판정에 중요하다.
-                    if (hit.distance >= results[count - 1].Distance)
+                    if (distance >= results[count - 1].Distance)
                     {
                         continue;
                     }
@@ -97,15 +98,32 @@ namespace GetOut.Interaction.Network
                 }
                 // 삽입 정렬 — 물리 버퍼는 순서가 없고 개수는 작다.
                 int slot = count;
-                while (slot > 0 && results[slot - 1].Distance > hit.distance)
+                while (slot > 0 && results[slot - 1].Distance > distance)
                 {
                     results[slot] = results[slot - 1];
                     slot--;
                 }
-                results[slot] = new AimHit(hit.collider, hit.point, hit.normal, hit.distance);
+                results[slot] = new AimHit(hit.collider, hit.point, hit.normal, distance);
                 count++;
             }
             return count;
+        }
+
+        // 히트까지의 거리 — 광선(반경 0)은 hit.distance 그대로, 두께 캐스트는 접점을 시선에 투영한 값(표면까지의 거리).
+        //
+        // SphereCast의 hit.distance는 "구 중심이 나아간 거리"라 표면까지의 거리보다 반경만큼 짧다. 그 값을 중심 광선의
+        // 가림 거리(AimSelection.OcclusionDistance)와 그대로 비교하면 얇은 문·벽 바로 뒤(반경 이내)의 몸이 문보다 가까운
+        // 것으로 읽혀 가림을 통과한다 — 다중 아바타 실측 2026-09-07: 닫힌 문 0.9m 앞에서 프라이팬(두께 0.5)이 문 너머의
+        // 집주인을 쳤다(중심 광선은 문짝을 0.57m에서 맞혔고 몸의 구 이동 거리는 0.56m). 1.4m 앞에서는 정상이었다.
+        // 접점 투영은 몸 정면 표면이면 이동 거리 + 반경, 스친 경우엔 이동 거리에 가깝다 — 어느 쪽이든 중심 광선 거리와
+        // 같은 잣대(시선상의 위치)가 된다. 시작 시 겹친 콜라이더(distance 0, point 0)는 0으로 둔다.
+        private static float SurfaceDistance(in RaycastHit hit, float radius, Vector3 origin, Vector3 direction)
+        {
+            if (radius <= 0f || hit.distance <= 0f)
+            {
+                return Mathf.Max(0f, hit.distance);
+            }
+            return Mathf.Max(hit.distance, Vector3.Dot(hit.point - origin, direction));
         }
 
         // 조회 시점마다 러너를 찾는다 — 씬 핸들을 붙잡아 두면 멀티피어에서 죽는다(2026-09-06 실측).
