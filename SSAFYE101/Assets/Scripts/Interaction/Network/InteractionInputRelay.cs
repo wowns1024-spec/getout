@@ -31,6 +31,9 @@ namespace GetOut.Interaction.Network
     //   Fire(좌클릭)  손에 함정이면 설치 확정(배치 시작), 무기면 공격, 도구·빈손이면 NoWeapon.
     //   AltFire(우클릭) 설치 진행 중이면 취소(미리보기는 남는다), 아니면 함정을 집어넣는다(기본 무기로).
     //   가위 전달은 기능이 없다 — Q로 떨구고 상대가 E로 줍는다.
+    //   금고 미니게임(다이얼 추측·자물쇠 시도·연타 탭)은 조작 권한자 클라이언트의 UI가 RequestSafe*로 보낸다 — RPC 3종
+    //                (입력 권한자 → Host, 틱당 1건). Host는 그 배우가 조작 중인 금고를 찾아 권한자 검증이 붙은 입구
+    //                (HostSubmitDialGuess·HostApplyLockAttempt·HostTapOpen)로 넘긴다. 우클릭은 조작 중이면 조작 모드 이탈.
     //   손 바꾸기(숫자키·휠·집어넣기)는 수면·행동 불가·기절·속박 중엔 막힌다(HandSelection.CanChangeHand) — "장비 사용"이다.
     //   돈보따리 운반 중엔 함정을 들 수 없고 들고 있던 함정 손은 기본 무기로 돌아간다(함정 슬롯 잠금, 사용자 확정 2026-09-06).
     //
@@ -490,6 +493,12 @@ namespace GetOut.Interaction.Network
                 _trapPlacement.HostAbandonPlacement(HoldCancelReason.Abandoned);
                 return;
             }
+            // 금고 조작 중이면 우클릭 = 조작 모드 이탈 — 취소와 같이 상태와 무관하게 받는다(행위가 아니라 접는 것).
+            if (_context != null && TryGetOperatedSafe(out NetworkSafeAuthority operatedSafe))
+            {
+                operatedSafe.HostRequestReleaseOperation(Object.InputAuthority);
+                return;
+            }
             if (HeldSlot != HandSlot.Trap || _context == null)
             {
                 return;
@@ -633,6 +642,104 @@ namespace GetOut.Interaction.Network
             }
             _lastHandRequestTick = tick;
             return true;
+        }
+
+        // --- 금고 미니게임 입력 (요청자 → Host, RPC 3종) ---
+
+        // 조작 권한자 클라이언트의 UI가 부른다. 입력 권한자만 부를 수 있고(남의 손으로 못 보낸다), Host 본인이면 로컬 실행.
+        // 다이얼 추측은 자릿수 문자열(형식은 Host가 다시 검사한다). 자물쇠 시도는 존 판정 결과 — 존 폭·바 속도는 뷰 값이라
+        // 클라이언트가 판정한다(신뢰 경계: 클라이언트가 hit만 보내면 2단계를 그냥 통과할 수 있다. Host 판정으로 옮기려면
+        // 바의 위상을 Host 틱에 묶어야 한다 — 결정 대기). 연타는 "탭했다"만 — 양·간격은 금고 어댑터 설정이 정한다.
+        public void RequestSafeDialGuess(string guess)
+        {
+            if (Object == null || !Object.HasInputAuthority || string.IsNullOrEmpty(guess) || guess.Length > SafeGuessMaxLength)
+            {
+                return;
+            }
+            RpcSafeDialGuess(guess);
+        }
+
+        public void RequestSafeLockAttempt(bool hit)
+        {
+            if (Object == null || !Object.HasInputAuthority)
+            {
+                return;
+            }
+            RpcSafeLockAttempt(hit);
+        }
+
+        public void RequestSafeOpenTap()
+        {
+            if (Object == null || !Object.HasInputAuthority)
+            {
+                return;
+            }
+            RpcSafeOpenTap();
+        }
+
+        private const int SafeGuessMaxLength = 16;
+
+        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
+        private void RpcSafeDialGuess(NetworkString<_16> guess)
+        {
+            if (TryTakeMinigameRequestSlot() && TryGetOperatedSafe(out NetworkSafeAuthority safe))
+            {
+                safe.HostSubmitDialGuess(Object.InputAuthority, guess.ToString());
+            }
+        }
+
+        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
+        private void RpcSafeLockAttempt(NetworkBool hit)
+        {
+            if (TryTakeMinigameRequestSlot() && TryGetOperatedSafe(out NetworkSafeAuthority safe))
+            {
+                safe.HostApplyLockAttempt(Object.InputAuthority, hit);
+            }
+        }
+
+        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
+        private void RpcSafeOpenTap()
+        {
+            // 탭 간격은 금고 쪽 규칙(SafeOpenTapRule)이 따로 거른다 — 여기 틱당 1건은 되쏘기·큐 증폭 방지.
+            if (TryTakeMinigameRequestSlot() && TryGetOperatedSafe(out NetworkSafeAuthority safe))
+            {
+                safe.HostTapOpen(Object.InputAuthority);
+            }
+        }
+
+        // 손 요청과 같은 규칙 — 틱당 1건, 초과분은 통지 없이 버린다.
+        private int _lastMinigameRequestTick = -1;
+
+        private bool TryTakeMinigameRequestSlot()
+        {
+            int tick = Runner.Tick;
+            if (tick == _lastMinigameRequestTick)
+            {
+                return false;
+            }
+            _lastMinigameRequestTick = tick;
+            return true;
+        }
+
+        // 이 배우가 조작 권한을 가진 금고 — 없으면 거짓. 권한자 아닌 요청은 여기서 끝난다(금고 쪽 검증과 이중).
+        private bool TryGetOperatedSafe(out NetworkSafeAuthority safe)
+        {
+            safe = null;
+            if (_context == null)
+            {
+                return false;
+            }
+            int actorId = ActorIds.From(Object.InputAuthority);
+            IReadOnlyList<IHostInteractable> interactables = _context.Interactables;
+            for (int i = 0; i < interactables.Count; i++)
+            {
+                if (interactables[i] is NetworkSafeAuthority candidate && candidate.OperatorActorId == actorId)
+                {
+                    safe = candidate;
+                    return true;
+                }
+            }
+            return false;
         }
 
         // --- 거부·취소 통지 (Host → 요청자 한 명) ---

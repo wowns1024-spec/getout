@@ -15,9 +15,11 @@ namespace GetOut.Interaction.Network
     //      (NetworkMoneyBagAuthority.Spawned) 인스펙터 참조 없이 Context에서 읽는다 —
     //      금고와 돈보따리가 둘 다 스폰형이라 프리팹에 서로를 담을 수도 없다.
     //
-    // 미니게임 입력(다이얼 추측·자물쇠 시도·연타)의 Host 입구는 권한자 검증을 붙여 열어둔다.
-    // 클라이언트에서의 운반은 RPC 수신이 가능해진 뒤 후속 — 지연 도착으로 단계가 이미
-    // 지난 요청은 바깥 사건이 원인이므로 던지지 않고 건너뛴다(코어는 순서 위반으로 던진다).
+    // 미니게임 입력(다이얼 추측·자물쇠 시도·연타 탭)의 Host 입구는 권한자 검증을 붙여 열어둔다. 클라이언트에서의
+    // 운반은 조작자 아바타의 릴레이 RPC 3종(InteractionInputRelay.RequestSafe*)이고, Host는 그 배우가 조작 중인 금고를
+    // 찾아 여기로 넘긴다. 지연 도착으로 단계가 이미 지난 요청은 바깥 사건이 원인이므로 던지지 않고 건너뛴다(코어는
+    // 순서 위반으로 던진다). 클라이언트가 만든 추측 문자열은 형식을 다시 검사하고, 연타는 양·간격을 Host가 정한다.
+    // 결과(추측 기록·연속 카운트·실패음 신호)는 [Networked]로 전 피어에 복제된다 — UI·Sound가 읽는다.
     public sealed class NetworkSafeAuthority : NetworkHoldAuthorityBase, ITrapExclusionZone
     {
         // 설치 금지 영역 — 금고 콜라이더 표면에서 이 여유 안쪽에는 함정을 놓을 수 없다(사용자 확정 2026-09-06 밤).
@@ -35,6 +37,10 @@ namespace GetOut.Interaction.Network
         // [테스트전용] 실값 미정 — 조작 유효 거리 / 빠루 "3초 홀드".
         [SerializeField] private float _maxInteractDistance = 3f;
         [SerializeField] private float _crowbarHoldSeconds = 3f;
+        // [테스트전용] 3단계 연타 — 탭 1회의 게이지 증가량(게이지 3.0 = 12회)과 탭 최소 간격(틱; 64틱 기준 6 ≈ 초당 10회 상한).
+        // 양은 Host가 정한다 — 클라이언트는 "탭했다"만 보낸다. 스크립트 스팸이 한 틱에 게이지를 채우지 못하게(SafeOpenTapRule).
+        [SerializeField] private float _openTapAmount = 0.25f;
+        [SerializeField] private int _openTapMinIntervalTicks = 6;
         // 개방 시 돈보따리가 나올 자리(금고 앞) — 프리팹 안의 자식. 비우면 금고 위치.
         [SerializeField] private Transform _moneyBagDropPoint;
 
@@ -43,14 +49,40 @@ namespace GetOut.Interaction.Network
         [Networked] public int OperatorActorId { get; private set; }      // 0 = 권한자 없음
         [Networked] public float OpenProgress01 { get; private set; }
         [Networked] public byte DialMissCount { get; private set; }
+        // 다이얼 추측 기록(최근 DialHistoryCapacity개, SafeDialHistoryCodec으로 접음) — "추측 기록 UI 필수". 교대한 다음
+        // 조작자가 이어받는 도둑팀 공유 상태라 전 피어가 읽는다. 넘치면 오래된 것부터 버린다(DialTotalGuessCount는 계속 센다).
+        public const int DialHistoryCapacity = 32;
+        [Networked, Capacity(DialHistoryCapacity)] private NetworkArray<long> DialHistoryState { get; }
+        [Networked] public byte DialRecordCount { get; private set; }
+        [Networked] public byte DialTotalGuessCount { get; private set; }
+        // 2단계 연속 성공 카운트(조작 일시 상태 — 취소·교대 시 0) — 게이지 UI용.
+        [Networked] public byte LockStreakState { get; private set; }
+        // 실패음 신호 — 미니게임 안 실수(다이얼 누적 미스 3회마다·자물쇠 미스마다)에만 1씩 는다. 값이 바뀔 때 한 번 재생한다
+        // (Sound, 금고 위치의 큰 공간 음향). 취소·거리 이탈·피격은 세지 않는다("키 해제, 피격, 거리 이탈 등으로 조작이
+        // 취소된 경우에는 실패음을 재생하지 않는다").
+        [Networked] public byte BeepCount { get; private set; }
 
         public SafeStage Stage => (SafeStage)StageState;
+
+        // 복제된 추측 기록 한 줄(0 = 가장 오래된 것). UI가 목록을 그린다.
+        public bool TryGetDialRecord(int index, out SafeDialGuessRecord record)
+        {
+            if (index < 0 || index >= DialRecordCount)
+            {
+                record = default;
+                return false;
+            }
+            record = SafeDialHistoryCodec.Unpack(DialHistoryState[index]);
+            return true;
+        }
 
         // "집주인은 금고 미니게임을 조작하거나 금고를 직접 열 수 없다" — 집주인에게는 후보가 아니다(역할 분리 2026-09-06).
         // 안 빼면 금고 옆 문을 열려는 집주인의 E를 금고가 가로챈다.
         public override bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole) => requesterRole == PlayerRole.Thief;
 
         private SafeCrackingProgress _progress;
+        private SafeCrackingSettings _crackingSettings;
+        private int _lastOpenTapTick = -1;
         private SafeOperationRule _operationRule;
         private CrowbarUseRule _crowbarRule;
         private PlayerRef _operatorRef = PlayerRef.None;
@@ -65,6 +97,7 @@ namespace GetOut.Interaction.Network
             SafeCrackingSettings crackingSettings = new SafeCrackingSettings(
                 _dialDigitCount, _dialPoolMin, _dialPoolMax,
                 _dialMissesPerBeep, _lockRequiredStreak, _openGaugeAmount);
+            _crackingSettings = crackingSettings;
             // 문제(정답 코드)는 Host가 만들고 팀 공유로 지속된다 — 조작자가 바뀌어도 유지.
             _progress = new SafeCrackingProgress(
                 crackingSettings, SafeCrackingProgress.CreateSecret(crackingSettings, new System.Random()));
@@ -187,10 +220,10 @@ namespace GetOut.Interaction.Network
             }
         }
 
-        // --- 미니게임 입력의 Host 입구 (클라 운반은 RPC 수신 후 연결) ---
+        // --- 미니게임 입력의 Host 입구 (릴레이 RPC 3종이 배달한다) ---
         // 권한자 검증 + 단계 확인을 어댑터가 한다: 지연 도착으로 단계가 지난 요청은 바깥
         // 사건이 원인이므로 건너뛴다. 코어의 RequireStage는 순서 위반으로 던지는 계약이라
-        // 여기서 걸러야 한다.
+        // 여기서 걸러야 한다. 거부 통지는 없다 — 권한자가 아닌 요청은 UI가 먼저 막고, 나쁜 형식도 UI가 먼저 거른다.
 
         public void HostSubmitDialGuess(PlayerRef requester, string guess)
         {
@@ -198,7 +231,17 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            _progress.SubmitDialGuess(guess);
+            // 클라이언트가 만든 문자열은 믿지 않는다 — 코어는 나쁜 형식에 던지므로 여기서 걸러 버린다.
+            if (!SafeCrackingProgress.IsValidCode(in _crackingSettings, guess))
+            {
+                return;
+            }
+            SafeDialResult result = _progress.SubmitDialGuess(guess);
+            AppendDialRecord(_progress.DialHistory[_progress.DialHistory.Count - 1]);
+            if (result.BeepEmitted)
+            {
+                BeepCount++;
+            }
             SyncReplicatedState();
         }
 
@@ -208,8 +251,44 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            _progress.ApplyLockAttempt(hit);
+            SafeLockResult result = _progress.ApplyLockAttempt(hit);
+            if (result.BeepEmitted)
+            {
+                BeepCount++;
+            }
             SyncReplicatedState();
+        }
+
+        // 3단계 연타 한 번 — 양(_openTapAmount)·간격(_openTapMinIntervalTicks)은 Host 설정이 정한다. 간격 미만의 탭은 버린다.
+        public void HostTapOpen(PlayerRef requester)
+        {
+            if (!IsOperatorRequest(requester) || _progress.Stage != SafeStage.Open)
+            {
+                return;
+            }
+            int tick = Runner.Tick;
+            if (!SafeOpenTapRule.CanTap(_lastOpenTapTick, tick, _openTapMinIntervalTicks))
+            {
+                return;
+            }
+            _lastOpenTapTick = tick;
+            HostAddOpenProgress(requester, _openTapAmount);
+        }
+
+        private void AppendDialRecord(in SafeDialGuessRecord record)
+        {
+            long packed = SafeDialHistoryCodec.Pack(in record);
+            if (DialRecordCount >= DialHistoryCapacity)
+            {
+                for (int i = 1; i < DialHistoryCapacity; i++)
+                {
+                    DialHistoryState.Set(i - 1, DialHistoryState[i]);
+                }
+                DialHistoryState.Set(DialHistoryCapacity - 1, packed);
+                return;
+            }
+            DialHistoryState.Set(DialRecordCount, packed);
+            DialRecordCount++;
         }
 
         public void HostAddOpenProgress(PlayerRef requester, float amount)
@@ -256,6 +335,8 @@ namespace GetOut.Interaction.Network
             OperatorActorId = _operationRule.TryGetOperator(out int operatorId) ? operatorId : 0;
             OpenProgress01 = _progress.OpenProgress01;
             DialMissCount = (byte)Mathf.Min(_progress.DialMissCount, byte.MaxValue);
+            DialTotalGuessCount = (byte)Mathf.Min(_progress.DialHistory.Count, byte.MaxValue);
+            LockStreakState = (byte)Mathf.Min(_progress.LockStreak, byte.MaxValue);
         }
     }
 }
