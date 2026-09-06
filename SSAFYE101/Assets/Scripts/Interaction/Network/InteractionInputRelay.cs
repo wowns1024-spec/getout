@@ -31,9 +31,10 @@ namespace GetOut.Interaction.Network
     //   Fire(좌클릭)  손에 함정이면 설치 확정(배치 시작), 무기면 공격, 도구·빈손이면 NoWeapon.
     //   AltFire(우클릭) 설치 진행 중이면 취소(미리보기는 남는다), 아니면 함정을 집어넣는다(기본 무기로).
     //   가위 전달은 기능이 없다 — Q로 떨구고 상대가 E로 줍는다.
-    //   금고 미니게임(다이얼 추측·자물쇠 시도·연타 탭)은 조작 권한자 클라이언트의 UI가 RequestSafe*로 보낸다 — RPC 3종
-    //                (입력 권한자 → Host, 틱당 1건). Host는 그 배우가 조작 중인 금고를 찾아 권한자 검증이 붙은 입구
-    //                (HostSubmitDialGuess·HostApplyLockAttempt·HostTapOpen)로 넘긴다. 우클릭은 조작 중이면 조작 모드 이탈.
+    //   금고 미니게임(조작 권한자만): 1단계 다이얼 추측은 UI가 RequestSafeDialGuess(문자열)로 보낸다 — RPC(입력 권한자 → Host,
+    //                틱당 1건). 2단계 자물쇠(타이밍 바)·3단계 연타는 스페이스바(Jump 비트)의 상승 에지를 입력 틱과 함께 금고에
+    //                배달한다(HostPressMinigameKey) — 판정은 Host(사용자 확정 2026-09-07). 우클릭은 조작 중이면 조작 모드 이탈.
+    //                Jump 비트는 조작 중이 아니면 여기서 읽지 않는다(점프는 Player 몫).
     //   손 바꾸기(숫자키·휠·집어넣기)는 수면·행동 불가·기절·속박 중엔 막힌다(HandSelection.CanChangeHand) — "장비 사용"이다.
     //   돈보따리 운반 중엔 함정을 들 수 없고 들고 있던 함정 손은 기본 무기로 돌아간다(함정 슬롯 잠금, 사용자 확정 2026-09-06).
     //
@@ -160,6 +161,11 @@ namespace GetOut.Interaction.Network
             if (pressed.IsSet((int)PlayerInputButton.Drop))
             {
                 HandleDrop();
+            }
+            if (pressed.IsSet((int)PlayerInputButton.Jump))
+            {
+                // 스페이스바 = 금고 미니게임 키(조작 중일 때만). 입력 틱을 함께 넘긴다 — 2단계 바 판정의 기준 시각.
+                HandleMinigameKey();
             }
             // 숫자키 — 같은 틱에 둘이 오면 작은 번호가 이긴다(한 틱에 한 손). 착륙한 비트만 읽는다.
             for (int i = 0; i < SlotButtonCount; i++)
@@ -644,12 +650,10 @@ namespace GetOut.Interaction.Network
             return true;
         }
 
-        // --- 금고 미니게임 입력 (요청자 → Host, RPC 3종) ---
+        // --- 금고 미니게임 입력 ---
 
-        // 조작 권한자 클라이언트의 UI가 부른다. 입력 권한자만 부를 수 있고(남의 손으로 못 보낸다), Host 본인이면 로컬 실행.
-        // 다이얼 추측은 자릿수 문자열(형식은 Host가 다시 검사한다). 자물쇠 시도는 존 판정 결과 — 존 폭·바 속도는 뷰 값이라
-        // 클라이언트가 판정한다(신뢰 경계: 클라이언트가 hit만 보내면 2단계를 그냥 통과할 수 있다. Host 판정으로 옮기려면
-        // 바의 위상을 Host 틱에 묶어야 한다 — 결정 대기). 연타는 "탭했다"만 — 양·간격은 금고 어댑터 설정이 정한다.
+        // 1단계 다이얼 추측(문자열) — 조작 권한자 클라이언트의 UI가 부른다. 입력 권한자만 부를 수 있고(남의 손으로 못 보낸다),
+        // Host 본인이면 로컬 실행. 형식은 Host가 다시 검사한다. 2·3단계는 RPC가 아니라 스페이스바 입력 비트다(HandleMinigameKey).
         public void RequestSafeDialGuess(string guess)
         {
             if (Object == null || !Object.HasInputAuthority || string.IsNullOrEmpty(guess) || guess.Length > SafeGuessMaxLength)
@@ -657,24 +661,6 @@ namespace GetOut.Interaction.Network
                 return;
             }
             RpcSafeDialGuess(guess);
-        }
-
-        public void RequestSafeLockAttempt(bool hit)
-        {
-            if (Object == null || !Object.HasInputAuthority)
-            {
-                return;
-            }
-            RpcSafeLockAttempt(hit);
-        }
-
-        public void RequestSafeOpenTap()
-        {
-            if (Object == null || !Object.HasInputAuthority)
-            {
-                return;
-            }
-            RpcSafeOpenTap();
         }
 
         private const int SafeGuessMaxLength = 16;
@@ -688,22 +674,13 @@ namespace GetOut.Interaction.Network
             }
         }
 
-        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
-        private void RpcSafeLockAttempt(NetworkBool hit)
+        // 스페이스바(Jump) 상승 에지 — 조작 중인 금고가 있으면 이 입력 틱과 함께 배달한다. 2단계는 Host가 그 틱의 바 위치로
+        // 판정하고(SafeLockBar), 3단계는 연타 탭(양·간격은 금고 설정). 조작 중이 아니면 아무 일도 없다 — 점프는 Player 몫.
+        private void HandleMinigameKey()
         {
-            if (TryTakeMinigameRequestSlot() && TryGetOperatedSafe(out NetworkSafeAuthority safe))
+            if (_context != null && TryGetOperatedSafe(out NetworkSafeAuthority safe))
             {
-                safe.HostApplyLockAttempt(Object.InputAuthority, hit);
-            }
-        }
-
-        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
-        private void RpcSafeOpenTap()
-        {
-            // 탭 간격은 금고 쪽 규칙(SafeOpenTapRule)이 따로 거른다 — 여기 틱당 1건은 되쏘기·큐 증폭 방지.
-            if (TryTakeMinigameRequestSlot() && TryGetOperatedSafe(out NetworkSafeAuthority safe))
-            {
-                safe.HostTapOpen(Object.InputAuthority);
+                safe.HostPressMinigameKey(Object.InputAuthority, Runner.Tick);
             }
         }
 
