@@ -13,7 +13,7 @@
 남은 것(순서 밖 — 사용자 결정 뒤): 이 네 커밋을 정식 브랜치(`fix/S15P21E101-225-…` 또는 MR !174 병합 후 Interaction/dev)로 옮기기(체리픽; 하네스 커밋은 에디터 전용 어셈블리라 함께 가도 빌드 무관), MR !174 병합·Task 완료 전환, 타 파트 요청 표(UI·Sound 행 추가됨), GAME_RULES 개정, 준비 구역 논의.
 
 **결정 안건(새로, 9/7 새벽)**
-1. 근접 손맛 — 실측상 두께 0.5는 몸 거리 1.5m에서 옆으로 ±1.3m까지, 몸 원점 3.1m까지 맞는다(관대함). 좁히려면 `MeleeCastRadius`(컨텍스트 `_meleeCastRadius`)와 `MeleeRange`를 줄인다. 하네스 B2~B4가 숫자를 다시 준다.
+1. 근접 손맛 — 실측상 두께 0.5는 몸 거리 1.5m에서 옆으로 ±1.3m까지, 몸 원점 3.1m까지 맞는다 — 판정 폭이 이만큼 넓다는 실측 사실이고, 좁힐지는 결정 대기. 좁히려면 `MeleeCastRadius`(컨텍스트 `_meleeCastRadius`)와 `MeleeRange`를 줄인다. 하네스 B2~B4가 숫자를 다시 준다.
 2. ~~금고 2단계 자물쇠의 hit 판정은 클라이언트가 한다 — Host 판정으로 옮길지~~ → **사용자 확정(9/7): Host 판정.** 반영 커밋 `3e9fe6c6e` — 2·3단계는 스페이스바(Jump 비트) 입력, 바는 Host 틱에 묶인 삼각파(`SafeLockBar`). 아래 "금고 미니게임 RPC 세션" 절.
 3. 이 PC의 에디터 설정 `ScriptCompilationDuringPlay`를 1(Recompile After Finished Playing)로 바꿔 두었다 — 플레이 중 재컴파일이 Fusion 러너를 전부 죽인다. 되돌리려면 Preferences → General → Script Changes While Playing.
 
