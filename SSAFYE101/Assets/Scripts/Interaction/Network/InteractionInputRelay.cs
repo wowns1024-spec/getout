@@ -19,14 +19,23 @@ namespace GetOut.Interaction.Network
     // 릴레이가 그 클라이언트 한 명에게 RPC로 사유를 보낸다(HostNotifyDenied). 이 컴포넌트가
     // 통로인 이유는 입력 권한자 = 요청자라 RpcTargets.InputAuthority가 곧 수신자이기 때문이다.
     //
-    // 버튼 넷의 해석(키 배정 확정 2026-09-02):
+    // 버튼 해석(키 배정 확정 2026-09-02, 손 선택 A안 확정 2026-09-06):
     //   Interact(E)  가장 가까운 대상에게 눌림·뗌 배달. 탑승 중이면 자동차가 출발 홀드로 분기.
     //   Drop(Q)      문맥 분기 — 탑승 중이면 하차, 돈보따리 운반 중이면 내려놓기,
     //                아니면 자유 칸의 일반 장비 드롭. 셋 다 즉시형이라 상승 에지 한 번.
-    //   Fire(좌클릭)  설치 모드면 함정 설치 확정(배치 시작), 아니면 든 무기로 공격.
-    //   AltFire(우클릭) 설치 진행 중이면 취소, 아니면 설치 모드 켜기 → 종류 순환 → 끄기
-    //                (2026-09-06 확정 — 기본 무기가 전원 지급이라 "무기 없으면 설치"로는 설치에 닿지 못했다).
+    //   Slot1~4(숫자키) 손에 들 무기 칸 — 1 기본 무기, 2 자유 칸, 3·4 예약(빈 칸 = EmptySlot).
+    //                함정을 들고 있었으면 집어넣는다. 도구(빠루·가위·락픽)도 들 수는 있지만 좌클릭은 무응답.
+    //   함정 휠(G)   종류 선택은 UI가 휠을 그리고 뗌 순간의 결과만 RPC로 보낸다(RequestHoldTrap).
+    //                꺼내는 순간이 곧 설치 미리보기(설치 모드)다 — E 진입 단계가 없다(A안).
+    //   Fire(좌클릭)  손에 함정이면 설치 확정(배치 시작), 무기면 공격, 도구·빈손이면 NoWeapon.
+    //   AltFire(우클릭) 설치 진행 중이면 취소(미리보기는 남는다), 아니면 함정을 집어넣는다(기본 무기로).
     //   가위 전달은 기능이 없다 — Q로 떨구고 상대가 E로 줍는다.
+    //
+    // 손(HeldSlot·HeldTrapKind)은 여기 복제된다 — HUD가 "든 것"을 읽는 자리. 확정은 Host. 재고가 바뀌면
+    // (드롭·자동 교환·설치 완료·이탈) 매 틱 재검증으로 손을 되돌린다(HandSelection.Revalidate).
+    // 숫자키 비트는 계약 v1.2 요청분(Slot1~4 = 6~9, Network가 append)이라 착륙 전까지 로컬 상수로 읽는다 —
+    // Player 어댑터가 아직 안 보내니 항상 0이고, 그동안은 RequestHoldSlot(RPC)로 검증한다. 휠 홀드 비트(G)는
+    // UI만 읽으니 여기서는 쓰지 않는다.
     //
     // 대상 식별은 후보 탐색까지만 한다: 컨텍스트 레지스트리에서 가장 가까운 상호작용
     // 대상(IHostInteractable — 홀드형·즉시형 공통 창구)을 고르되, 유효 거리·시야 판정은
@@ -64,6 +73,17 @@ namespace GetOut.Interaction.Network
         private NetworkButtons _previousButtons;
         private bool _contextWarned;
 
+        // 계약 v1.2 요청분 — PlayerInputButton에 append될 자리(Slot1 = 6, Slot2 = 7, Slot3 = 8, Slot4 = 9).
+        // Network가 번호를 확정하면 여기만 enum으로 바꾼다.
+        private const int Slot1Button = 6;
+        private const int SlotButtonCount = 4;
+
+        // 손 — 좌클릭의 뜻. 기본값 0 = 기본 무기(경기 시작에 전원 지급). 함정일 때만 종류가 있다.
+        [Networked] public byte HeldSlotState { get; private set; }
+        [Networked] public byte HeldTrapKindState { get; private set; }
+        public HandSlot HeldSlot => (HandSlot)HeldSlotState;
+        public TrapKind HeldTrapKind => (TrapKind)HeldTrapKindState;
+
         public override void Spawned()
         {
             if (!HasStateAuthority)
@@ -90,14 +110,15 @@ namespace GetOut.Interaction.Network
 
         public override void FixedUpdateNetwork()
         {
-            // 입력 권한자의 입력만 도착한다. 프록시(다른 플레이어의 복제본)는 여기서 끝.
-            if (!GetInput(out PlayerInputData input))
+            // 판정 진입은 Host에서만 — 클라이언트 예측 틱에서 심판을 부르면 판정이 두 곳에서 돈다.
+            if (!HasStateAuthority)
             {
                 return;
             }
-            // 판정 진입은 Host에서만 — 클라이언트 예측 틱에서 심판을 부르면 판정이
-            // 두 곳에서 돈다.
-            if (!HasStateAuthority)
+            // 재고 변화(드롭·자동 교환·설치 완료·이탈)는 입력과 무관한 사건이라 입력 도착 전에 손부터 맞춘다.
+            RevalidateHand();
+            // 입력 권한자의 입력만 도착한다(Host는 전원 것을 받는다). 이 틱에 없으면 끝.
+            if (!GetInput(out PlayerInputData input))
             {
                 return;
             }
@@ -119,15 +140,24 @@ namespace GetOut.Interaction.Network
             {
                 HandleDrop();
             }
+            // 숫자키 — 같은 틱에 둘이 오면 작은 번호가 이긴다(한 틱에 한 손).
+            for (int i = 0; i < SlotButtonCount; i++)
+            {
+                if (pressed.IsSet(Slot1Button + i))
+                {
+                    HostHoldSlot(i + 1);
+                    break;
+                }
+            }
             if (pressed.IsSet((int)PlayerInputButton.Fire))
             {
-                // 좌클릭 = 설치 모드면 함정 설치, 아니면 든 무기로 공격.
+                // 좌클릭 = 손에 함정이면 설치 확정, 아니면 든 무기로 공격.
                 HandleFire();
             }
             if (pressed.IsSet((int)PlayerInputButton.AltFire))
             {
-                // 우클릭 = 설치 취소 / 설치 모드 켜기·종류 순환·끄기 — 순서는 설치 어댑터가 정한다.
-                _trapPlacement?.HostCycleTrapMode();
+                // 우클릭 = 설치 진행 중이면 취소, 아니면 함정 집어넣기.
+                HandleAltFire();
             }
         }
 
@@ -200,12 +230,11 @@ namespace GetOut.Interaction.Network
             HostNotifyDenied(InteractionDenial.Input(InputDenyReason.NothingToDrop));
         }
 
-        // --- Fire(좌클릭) — 설치 모드면 함정 설치, 아니면 공격 ---
+        // --- Fire(좌클릭) — 손에 함정이면 설치, 무기면 공격 ---
 
-        // 설치 모드는 설치 어댑터가 든다(우클릭이 켜고 끈다). 모드가 켜져 있으면 무기를 들었어도 설치다 —
-        // 기본 무기가 전원에게 있어 "무기 없으면 설치"로는 설치가 영영 안 됐다. 종류는 어댑터의 선택 종류,
-        // 포즈는 [테스트전용] 전방 바닥 지점(조준 공급자 ITrapSiteSource 실물이 착륙하면 그쪽으로).
-        // 설치 시작 판정 자체는 어댑터·코어가 지점 사실로 다시 한다 — 여기는 배달만.
+        // 손(HeldSlot)이 뜻을 가른다. 함정을 꺼내는 순간이 설치 미리보기라 별도 모드 토글이 없다(A안 2026-09-06).
+        // 종류는 손의 HeldTrapKind, 포즈는 [테스트전용] 전방 바닥 지점(조준 공급자 ITrapSiteSource 실물이
+        // 착륙하면 그쪽으로). 설치 시작 판정 자체는 어댑터·코어가 지점 사실로 다시 한다 — 여기는 배달만.
         // --- 공격(무기 사용) ---
         //
         // 담당 공백을 Interaction이 맡았다(2026-09-04). 허가·탄약·효과는 코어 WeaponUseRule, 명중 판정은
@@ -220,13 +249,13 @@ namespace GetOut.Interaction.Network
                 WarnNoContext();
                 return;
             }
-            if (_trapPlacement != null && _trapPlacement.IsTrapModeActive)
+            if (HeldSlot == HandSlot.Trap)
             {
                 HandlePlaceTrap();
                 return;
             }
             int actorId = ActorIds.From(Object.InputAuthority);
-            if (_context.Equipment.TryGetActiveWeapon(actorId, out EquipmentItem weapon))
+            if (HandSelection.TryGetHeldWeapon(_context.Equipment, actorId, HeldSlot, out EquipmentItem weapon))
             {
                 HandleAttack(actorId, in weapon);
                 return;
@@ -385,7 +414,8 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            if (!_trapPlacement.TryGetKindToPlace(out TrapKind kind))
+            TrapKind kind = HeldTrapKind;
+            if (!HandSelection.CanHoldTrap(_context.TrapInventory, ActorIds.From(Object.InputAuthority), kind))
             {
                 HostNotifyDenied(InteractionDenial.Input(InputDenyReason.NoTrapCarried));
                 return;
@@ -397,6 +427,123 @@ namespace GetOut.Interaction.Network
             }
             Quaternion facing = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
             _trapPlacement.HostBeginPlacement(kind, point, facing);
+        }
+
+        // --- AltFire(우클릭) — 설치 취소 / 함정 집어넣기 ---
+
+        // 진행 중(확정 뒤 2초 자동 진행)이면 취소만 하고 미리보기는 남긴다 — 다시 좌클릭하면 된다.
+        // 진행 중이 아니면 함정을 집어넣는다(기본 무기로). 무기를 들었을 때 우클릭은 아무 뜻이 없다.
+        private void HandleAltFire()
+        {
+            if (_trapPlacement != null && _trapPlacement.IsPlacing)
+            {
+                _trapPlacement.HostAbandonPlacement();
+                return;
+            }
+            if (HeldSlot == HandSlot.Trap)
+            {
+                SetHand(HandSlot.BasicWeapon, TrapKind.None);
+            }
+        }
+
+        // --- 손 선택 (Host 확정) ---
+
+        // 숫자키. 빈 칸이면 손은 그대로고 EmptySlot을 알린다 — "눌렀는데 아무 일도 없다"를 통지로.
+        private void HostHoldSlot(int slotNumber)
+        {
+            if (_context == null)
+            {
+                WarnNoContext();
+                return;
+            }
+            int actorId = ActorIds.From(Object.InputAuthority);
+            if (!HandSelection.TrySelectSlot(_context.Equipment, actorId, slotNumber, out HandSlot slot, out InputDenyReason reason))
+            {
+                HostNotifyDenied(InteractionDenial.Input(reason));
+                return;
+            }
+            SetHand(slot, TrapKind.None);
+        }
+
+        // 함정 휠의 결과. 보유 0이면(도둑·빈손 집주인) NoTrapCarried — 역할 검사가 따로 없어도 도둑은 여기서 막힌다.
+        private void HostHoldTrap(TrapKind kind)
+        {
+            if (_context == null)
+            {
+                WarnNoContext();
+                return;
+            }
+            int actorId = ActorIds.From(Object.InputAuthority);
+            if (!HandSelection.CanHoldTrap(_context.TrapInventory, actorId, kind))
+            {
+                HostNotifyDenied(InteractionDenial.Input(InputDenyReason.NoTrapCarried));
+                return;
+            }
+            SetHand(HandSlot.Trap, kind);
+        }
+
+        // 손이 함정에서 떠나거나 종류가 바뀌면 진행 중이던 설치는 끊는다 — 미리보기가 사라지는데 타이머만 돌 수 없다.
+        private void SetHand(HandSlot slot, TrapKind kind)
+        {
+            TrapKind next = slot == HandSlot.Trap ? kind : TrapKind.None;
+            if (_trapPlacement != null && _trapPlacement.IsPlacing && (slot != HandSlot.Trap || next != HeldTrapKind))
+            {
+                _trapPlacement.HostAbandonPlacement();
+            }
+            HeldSlotState = (byte)slot;
+            HeldTrapKindState = (byte)next;
+        }
+
+        // 재고가 바뀐 뒤 손이 아직 성립하는지 — 자유 칸이 비면 기본 무기로, 든 함정 종류가 떨어지면 다음 보유
+        // 종류로(설치 완료 직후 미리보기가 자연스럽게 다음 종류로 넘어간다), 어느 종류도 없으면 기본 무기로.
+        private void RevalidateHand()
+        {
+            if (_context == null || HeldSlot == HandSlot.BasicWeapon)
+            {
+                return;
+            }
+            int actorId = ActorIds.From(Object.InputAuthority);
+            TrapKind kind = HeldTrapKind;
+            HandSlot slot = HandSelection.Revalidate(_context.Equipment, _context.TrapInventory, actorId, HeldSlot, ref kind);
+            if (slot != HeldSlot || kind != HeldTrapKind)
+            {
+                SetHand(slot, kind);
+            }
+        }
+
+        // --- 손 선택 요청 (요청자 → Host) ---
+
+        // 함정 휠(UI)이 G를 뗀 순간 고른 종류를 보낸다. 숫자키도 Player 비트가 착륙하기 전까지는 이 길로 검증한다.
+        // 입력 권한자만 부를 수 있다 — 남의 손을 바꾸는 요청은 Fusion이 소스에서 거른다. Host 본인의 아바타면
+        // RPC가 로컬로 바로 실행된다.
+        public void RequestHoldTrap(TrapKind kind)
+        {
+            if (Object == null || !Object.HasInputAuthority)
+            {
+                return;
+            }
+            RpcHoldTrap((byte)kind);
+        }
+
+        public void RequestHoldSlot(int slotNumber)
+        {
+            if (Object == null || !Object.HasInputAuthority)
+            {
+                return;
+            }
+            RpcHoldSlot((byte)slotNumber);
+        }
+
+        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
+        private void RpcHoldTrap(byte kind)
+        {
+            HostHoldTrap((TrapKind)kind);
+        }
+
+        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
+        private void RpcHoldSlot(byte slotNumber)
+        {
+            HostHoldSlot(slotNumber);
         }
 
         // --- 거부·취소 통지 (Host → 요청자 한 명) ---

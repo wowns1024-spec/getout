@@ -485,18 +485,7 @@ namespace GetOut.Interaction
             return false;
         }
 
-        // 공격 키가 쓸 무기 — 자유 칸에 무기(맵 마취총·테이저·프라이팬·방망이)가 있으면 그것, 없으면 기본 무기.
-        // 슬롯 선택 UI가 없는 구조라(자유 칸 하나) "든 것"이 곧 활성 무기다. 자유 칸이 빠루·가위면 기본 무기다.
-        public bool TryGetActiveWeapon(int actorId, out EquipmentItem item)
-        {
-            if (TryGetDroppableItem(actorId, out EquipmentItem free) && WeaponUseRule.IsWeapon(free.Kind))
-            {
-                item = free;
-                return true;
-            }
-            return TryGetBasicWeapon(actorId, out item);
-        }
-
+        // 자유 칸의 것(기본 무기 제외). 좌클릭이 쓸 무기는 손(HandSlot) 기준으로 HandSelection이 고른다.
         public bool TryGetDroppableItem(int actorId, out EquipmentItem item)
         {
             if (_carried.TryGetValue(actorId, out List<EquipmentItem> carried))

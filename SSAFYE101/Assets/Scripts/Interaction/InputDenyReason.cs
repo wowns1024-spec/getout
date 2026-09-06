@@ -10,5 +10,6 @@ namespace GetOut.Interaction
         NothingToDrop,  // 내려놓을 것이 없음(탑승도 운반도 아니고 자유 칸 장비도 없음)
         NoTrapCarried,  // 설치할 함정을 보유하지 않음
         NoValidGround,  // 전방·발밑 어디에도 바닥이 없음
+        EmptySlot,      // 숫자키가 가리키는 칸이 비어 있음(자유 칸 비었거나 예약 칸 3·4, 기본 무기 지급 전)
     }
 }

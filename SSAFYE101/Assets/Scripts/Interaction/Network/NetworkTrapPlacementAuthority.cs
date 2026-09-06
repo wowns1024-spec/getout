@@ -8,11 +8,11 @@ namespace GetOut.Interaction.Network
     // 함정 설치(배치 모드) 어댑터 — 플레이어 아바타 프리팹에 붙는다.
     //
     // 배치 모드는 릴레이의 "가장 가까운 대상" 라우팅 밖이다 — 대상이 오브젝트가 아니라
-    // 조준 지점이고, 입력도 E가 아니라 배치 전용이다: 우클릭이 설치 모드를 켜고 종류를 돌리고
-    // 끈다, 좌클릭이 설치 확정(배치 시작), 진행 중 우클릭이 취소(2026-09-06 확정). 설치 모드가
-    // 따로 있는 이유: 기본 무기가 전원에게 지급되는 판에서 "든 것이 무기면 공격"만으로는 집주인의
-    // 좌클릭이 언제나 마취총 발사가 되어 설치에 닿을 길이 없었다. 지점 실측(ITrapSiteSource)은
-    // 아직 스텁이라 배선 전에는 시작이 전부 거부된다.
+    // 조준 지점이고, 입력도 E가 아니라 배치 전용이다: 손에 함정을 들면(숫자키·함정 휠 → 릴레이의
+    // HeldSlot) 그 순간이 설치 미리보기이고, 좌클릭이 설치 확정(배치 시작), 진행 중 우클릭이 취소,
+    // 진행 중이 아닐 때 우클릭·숫자키는 집어넣기다(A안 확정 2026-09-06 — E 진입 단계를 두지 않는다).
+    // 어떤 종류를 들었는지는 릴레이가 복제하고(HeldTrapKind), 여기는 배치 판정과 2초 타이머만 맡는다.
+    // 지점 실측(ITrapSiteSource)은 아직 스텁이라 배선 전에는 시작이 전부 거부된다.
     //
     // 홀드 엔진 대신 자체 2초 타이머를 쓴다 — 원문의 "좌클릭 1회 → 2초 자동 진행"은
     // 키를 누르고 있는 홀드가 아니라 확정 후 자동 진행이고, 취소 입력이 기믹별이라
@@ -36,11 +36,6 @@ namespace GetOut.Interaction.Network
         // 복제 상태 — 설치 진행 게이지 표시용.
         [Networked] public NetworkBool IsPlacing { get; private set; }
         [Networked] public float PlacementElapsed { get; private set; }
-        // 설치 모드와 선택 종류 — HUD가 읽는다("선택된 함정" 표시). 확정은 Host가 한다.
-        [Networked] public NetworkBool IsTrapModeActive { get; private set; }
-        [Networked] public byte SelectedKindState { get; private set; }
-
-        public TrapKind SelectedKind => (TrapKind)SelectedKindState;
 
         private readonly Dictionary<TrapKind, TrapPlacementRule> _rules = new Dictionary<TrapKind, TrapPlacementRule>();
         private TrapPlacementRule _activeRule;
@@ -97,8 +92,8 @@ namespace GetOut.Interaction.Network
             return true;
         }
 
-        // 배치 취소(우클릭)·피격 사건 공용 입구. "유효하지 않으면 설치를 취소하고 수량을
-        // 소모하지 않는다" — 취소 경로는 소모가 없다. 사유는 호출자가 안다(우클릭=InputReleased,
+        // 배치 취소(우클릭·손 바꿈)·피격 사건 공용 입구. "유효하지 않으면 설치를 취소하고 수량을
+        // 소모하지 않는다" — 취소 경로는 소모가 없다. 사유는 호출자가 안다(우클릭·손 바꿈=InputReleased,
         // 피격=Damaged 등) — 통지에 그대로 실린다.
         public void HostAbandonPlacement(HoldCancelReason reason = HoldCancelReason.InputReleased)
         {
@@ -110,71 +105,6 @@ namespace GetOut.Interaction.Network
             _context.TrapSiteSource.ReleaseSite(PlacerActorId);
             _context.NotifyDenied(Object.InputAuthority, InteractionDenial.TrapPlacementCanceled(reason));
             ClearPlacement();
-        }
-
-        // 우클릭 한 번의 뜻(순서가 문법이다): 설치 진행 중이면 취소 → 모드 꺼짐이면 첫 보유 종류로 켜기 →
-        // 켜져 있으면 다음 보유 종류 → 마지막 종류 다음은 모드 끄기. 보유 종류가 없으면 켜지지 않는다
-        // (도둑·빈손 집주인 — NoTrapCarried 통지). 종류 선택 UI 없이 버튼 하나로 3종을 고르는 길이다.
-        public void HostCycleTrapMode()
-        {
-            if (!HasStateAuthority || _context == null)
-            {
-                return;
-            }
-            if (_activeRule != null)
-            {
-                HostAbandonPlacement();
-                return;
-            }
-            int actorId = PlacerActorId;
-            TrapKind next = TrapSelection.NextCarriedKind(
-                _context.TrapInventory, actorId, IsTrapModeActive ? SelectedKind : TrapKind.None);
-            if (next == TrapKind.None)
-            {
-                if (!IsTrapModeActive)
-                {
-                    _context.NotifyDenied(Object.InputAuthority, InteractionDenial.Input(InputDenyReason.NoTrapCarried));
-                }
-                ExitTrapMode();
-                return;
-            }
-            IsTrapModeActive = true;
-            SelectedKindState = (byte)next;
-        }
-
-        // 좌클릭이 놓을 종류. 모드가 꺼져 있으면 거짓(좌클릭은 공격). 선택 종류가 다 떨어졌으면 다음 보유
-        // 종류로 넘어가고, 어느 종류도 없으면 모드를 끄고 거짓 — 호출자가 NoTrapCarried를 알린다.
-        public bool TryGetKindToPlace(out TrapKind kind)
-        {
-            kind = TrapKind.None;
-            if (!HasStateAuthority || _context == null || !IsTrapModeActive)
-            {
-                return false;
-            }
-            int actorId = PlacerActorId;
-            if (_context.TrapInventory.CountOf(actorId, SelectedKind) > 0)
-            {
-                kind = SelectedKind;
-                return true;
-            }
-            kind = TrapSelection.NextCarriedKind(_context.TrapInventory, actorId, SelectedKind);
-            if (kind == TrapKind.None)
-            {
-                kind = TrapSelection.NextCarriedKind(_context.TrapInventory, actorId, TrapKind.None);
-            }
-            if (kind == TrapKind.None)
-            {
-                ExitTrapMode();
-                return false;
-            }
-            SelectedKindState = (byte)kind;
-            return true;
-        }
-
-        private void ExitTrapMode()
-        {
-            IsTrapModeActive = false;
-            SelectedKindState = (byte)TrapKind.None;
         }
 
         public override void FixedUpdateNetwork()

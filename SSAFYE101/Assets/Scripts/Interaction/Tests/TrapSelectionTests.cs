@@ -3,7 +3,7 @@ using NUnit.Framework;
 
 namespace GetOut.Interaction.Tests
 {
-    // 설치 모드의 종류 순환(우클릭 한 번 = 다음 보유 종류) 단위 검증.
+    // 재고 소진 뒤 손이 넘어갈 "다음 보유 종류"(TrapSelection) 단위 검증.
     public class TrapSelectionTests
     {
         private const int Homeowner = 1;
