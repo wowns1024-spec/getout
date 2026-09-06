@@ -60,7 +60,9 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _tranquilizerRange = 25f;
         [SerializeField] private float _taserRange = 15f;
         [SerializeField] private float _rangedReuseSeconds = 0.6f;
-        [SerializeField] private float _meleeRange = 2f;
+        // 근접 사거리 = 공격자 원점 → 상대 원점 거리(무기별). 사용자 확정 2026-09-07: 프라이팬 2.0, 야구방망이는 더 길게(2.6 임시).
+        [SerializeField] private float _fryingPanReach = 2f;
+        [SerializeField] private float _baseballBatReach = 2.6f;
         // 근접 조준 두께(눈→시선 구 캐스트 반경). 부채꼴 각을 대체(조준층 통일 2026-09-06 밤) — 손맛은 하네스에서 조정.
         [SerializeField] private float _meleeCastRadius = 0.5f;
         [SerializeField] private float _fryingPanReuseSeconds = 0.35f;
@@ -367,7 +369,7 @@ namespace GetOut.Interaction.Network
             WeaponSettings weaponSettings = new WeaponSettings(
                 tranquilizerAmmo: 6, taserAmmo: 3, sleepSeconds: 5f, disableSeconds: 3f,
                 _tranquilizerRange, _taserRange, _rangedReuseSeconds,
-                _meleeRange, _meleeCastRadius, _fryingPanReuseSeconds, _baseballBatReuseSeconds,
+                _fryingPanReach, _baseballBatReach, _meleeCastRadius, _fryingPanReuseSeconds, _baseballBatReuseSeconds,
                 _fryingPanDamage, _baseballBatDamage, _meleeKnockbackMeters);
             WeaponAmmo = new WeaponAmmoLedger(weaponSettings);
             WeaponRule = new WeaponUseRule(WeaponAmmo, Restraints, MoneyBag, CarSeats, weaponSettings);

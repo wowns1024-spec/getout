@@ -321,7 +321,7 @@ namespace GetOut.Interaction.Network
             }
             NetworkObject victim = WeaponUseRule.IsRanged(weapon.Kind)
                 ? FindRangedVictim(_context.WeaponRule.Settings.RangeFor(weapon.Kind))
-                : FindMeleeVictim(_context.WeaponRule.Settings.MeleeRange, _context.WeaponRule.Settings.MeleeCastRadius,
+                : FindMeleeVictim(_context.WeaponRule.Settings.RangeFor(weapon.Kind), _context.WeaponRule.Settings.MeleeCastRadius,
                     attacker.Role, weapon.Kind);
             if (victim == null)
             {
@@ -351,37 +351,50 @@ namespace GetOut.Interaction.Network
             return AimSelection.SelectFirst(AimKinds, count);
         }
 
-        // 눈에서 시선 방향으로 구 캐스트(두께 MeleeCastRadius, 사거리 MeleeRange) — "한 번 휘둘렀을 때 판정 순서상
+        // 눈에서 시선 방향으로 구 캐스트(두께 MeleeCastRadius, 사거리 = 무기별 원점 간 거리) — "한 번 휘둘렀을 때 판정 순서상
         // 가장 먼저 맞은 유효 대상 한 명"(402행). 유효 = 명중 효과가 성립한다(속박 면역·규칙 미정·역할 미확정 제외).
         // 무효한 몸은 건너뛰고 그 뒤의 유효한 몸을 친다 — 휘두름을 낭비하지 않는다. 환경(Environment — 벽·바닥과 문
         // 프리팹의 콜라이더 2026-09-06)이 중심 광선을 먼저 막으면 없음 — 시야 검사를 캐스트가 대체한다(AimClassification.Melee).
         // 가림은 중심 광선이 정하고 두께는 고르는 여유만 준다(문틀 스침 문제 — AimSelection 주석).
-        private NetworkObject FindMeleeVictim(float range, float castRadius, PlayerRole attackerRole, EquipmentKind weaponKind)
+        // reach = 사거리(공격자 원점 → 상대 원점, 무기별 — WeaponSettings.RangeFor). 캐스트는 그 길이만큼 쏘고(눈이 원점보다 앞이고
+        // 접점이 원점보다 앞이라 이 길이면 사거리 안의 몸을 다 본다), 원점 거리가 사거리 밖인 몸은 목록에서 뺀다.
+        private NetworkObject FindMeleeVictim(float reach, float castRadius, PlayerRole attackerRole, EquipmentKind weaponKind)
         {
-            int pick = MeleePick(range, castRadius, attackerRole, weaponKind, out _, out _);
+            int pick = MeleePick(reach, castRadius, attackerRole, weaponKind, out _, out _);
             return pick >= 0 ? AvatarOf(AimHits[pick].Collider) : null;
         }
 
         // 근접 구 캐스트의 선택 — 중심 광선으로 가림 거리를 재고, 두께 목록(버퍼에 남는다)에서 가려지지 않은 첫 유효한 몸.
-        private int MeleePick(float range, float castRadius, PlayerRole attackerRole, EquipmentKind weaponKind, out float occlusion, out int count)
+        private int MeleePick(float reach, float castRadius, PlayerRole attackerRole, EquipmentKind weaponKind, out float occlusion, out int count)
         {
-            int center = ClassifyMelee(_aim.CastAll(0f, range, ~0, QueryTriggerInteraction.Ignore, AimHits), attackerRole, weaponKind);
+            int center = ClassifyMelee(_aim.CastAll(0f, reach, ~0, QueryTriggerInteraction.Ignore, AimHits), attackerRole, weaponKind, reach);
             occlusion = AimSelection.OcclusionDistance(AimKinds, AimDistances, center);
-            count = ClassifyMelee(_aim.CastAll(castRadius, range, ~0, QueryTriggerInteraction.Ignore, AimHits), attackerRole, weaponKind);
+            count = ClassifyMelee(_aim.CastAll(castRadius, reach, ~0, QueryTriggerInteraction.Ignore, AimHits), attackerRole, weaponKind, reach);
             return AimSelection.SelectFirst(AimKinds, AimDistances, count, occlusion);
         }
 
-        private int ClassifyMelee(int count, PlayerRole attackerRole, EquipmentKind weaponKind)
+        // 근접 목록 분류 — 몸은 유효성으로, 환경은 막힘으로. 사거리는 공격자 원점에서 상대 원점까지의 거리로 잰다(다른 규칙의 유효
+        // 거리와 같은 잣대; 사용자 확정 2026-09-07 — 프라이팬 2.0, 야구방망이는 더 길게). 사거리 밖의 몸은 목록에서 뺀다 — 대상도,
+        // 십자선의 "면역(빨강)" 표시도 아니다(그냥 안 닿는 것 = 중립). 실측(두께 0.5): 두께·캡슐 반경이 더해져 이전 눈→구 중심 2.0m가
+        // 몸 원점 3.25m까지 닿았던 것을 이 잣대로 바꿨다.
+        private int ClassifyMelee(int count, PlayerRole attackerRole, EquipmentKind weaponKind, float reach)
         {
+            int kept = 0;
             for (int i = 0; i < count; i++)
             {
                 NetworkObject avatar = AvatarOf(AimHits[i].Collider);
                 bool isBody = avatar != null;
+                if (isBody && Vector3.Distance(transform.position, avatar.transform.position) > reach)
+                {
+                    continue;
+                }
                 bool valid = isBody && TryResolveHit(attackerRole, weaponKind, avatar, out _, out _);
-                AimKinds[i] = AimClassification.Melee(isBody, valid);
-                AimDistances[i] = AimHits[i].Distance;
+                AimHits[kept] = AimHits[i];
+                AimKinds[kept] = AimClassification.Melee(isBody, valid);
+                AimDistances[kept] = AimHits[i].Distance;
+                kept++;
             }
-            return count;
+            return kept;
         }
 
         // 히트한 콜라이더가 속한 아바타 — 피해를 받을 수 있는(IDamageable, Player 계약) 네트워크 오브젝트만 몸이다.
@@ -874,13 +887,13 @@ namespace GetOut.Interaction.Network
                 }
                 else
                 {
-                    pick = MeleePick(settings.MeleeRange, settings.MeleeCastRadius, role, weapon, out occlusion, out count);
+                    pick = MeleePick(settings.RangeFor(weapon), settings.MeleeCastRadius, role, weapon, out occlusion, out count);
                     effective = pick >= 0; // 근접 선택은 유효한 몸만 고른다
                     if (pick >= 0)
                     {
                         targetId = ActorIds.From(AvatarOf(AimHits[pick].Collider).InputAuthority);
                     }
-                    aimPoint = _aim.Origin + _aim.Direction * settings.MeleeRange;
+                    aimPoint = _aim.Origin + _aim.Direction * settings.RangeFor(weapon);
                 }
                 target = AimCrosshair.Resolve(pick, effective, AimKinds, AimDistances, count, occlusion);
                 if (pick >= 0)
