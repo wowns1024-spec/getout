@@ -1,35 +1,97 @@
+using Fusion;
+using GetOut.Core;
+using GetOut.Network;
+using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace GetOut.Player
 {
-    public class PlayerLookController : MonoBehaviour
+    // MonoBehaviour → NetworkBehaviour
+    // NetworkBehaviour는 MonoBehaviour를 상속하므로
+    // 기존 SerializeField와 Awake 등은 그대로 쓸 수 있다.
+    public class PlayerLookController : NetworkBehaviour
     {
-        [SerializeField] private InputActionReference lookAction;
-        [SerializeField] private UnityEngine.Transform cameraTransform;
-        [SerializeField] private float sensitivity = 0.1f;   // 임시값
-        [SerializeField] private float pitchLimit = 85f;     // 상하 각도 제한
+        [SerializeField] private Transform cameraTransform;
+        [SerializeField] private PlayerLookSettings settings;
+        // lookAction 필드 삭제 — 입력은 PlayerInputAdapter로 이동
 
-        private float pitch;
+        //[Networked] 프로퍼티 두 개
+        //         형태: [Networked] private float Pitch { get; set; }
+        //         필드가 아니라 프로퍼티, { get; set; } 형태여야 한다
+        [Networked] private float Pitch { get; set; }
+        [Networked] private float Yaw { get; set; }
+        // 기존 private LookState lookState; 는 삭제
+        // Start() 도 삭제 — 커서 잠금은 Spawned()로 이동
+        private PlayerHealthController health;
 
-        private void OnEnable() => lookAction.action.Enable();
-        private void OnDisable() => lookAction.action.Disable();
-
-        private void Start()
+        public override void Spawned()
         {
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
+
+            health = GetComponent<PlayerHealthController>();// 가드 밖 — 모든 아바타에서
+            // 내 아바타인지 판정
+            //         Object.HasInputAuthority 를 bool 변수에 담는다
+            //         (Object 는 NetworkBehaviour가 제공하는 NetworkObject 참조)
+            bool isMyAvatar = Object.HasInputAuthority;
+            // 카메라를 내 것일 때만 켠다
+            //         cameraTransform.gameObject.SetActive(...)
+            cameraTransform.gameObject.SetActive(isMyAvatar);
+            // 내 것일 때만 커서 잠금
+            //         Cursor.lockState, Cursor.visible
+            if (isMyAvatar)
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+            }
         }
 
         private void Update()
         {
-            Vector2 look = lookAction.action.ReadValue<Vector2>();
+            if (Object == null || !Object.HasInputAuthority) return;
 
-            transform.Rotate(0f, look.x * sensitivity, 0f);// 1. 좌우: 몸통(this.transform)을 Y축으로 회전
+            if (Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
 
-            pitch -= look.y * sensitivity;
-            pitch = Mathf.Clamp(pitch, -pitchLimit, pitchLimit);
-            cameraTransform.localRotation = Quaternion.Euler(pitch, 0f, 0f);// 2. 상하: pitch에 누적하고 범위 제한, 카메라에 적용
+            if (Mouse.current.leftButton.wasPressedThisFrame)
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+            }
+
+        }
+        public override void FixedUpdateNetwork()
+        {
+            // 입력이 있을 때만 계산
+            //         if (GetInput(out PlayerInputData data))
+            //         {
+            //             LookIntent 조립 — data.LookDelta 의 x, y 사용
+            //             현재 상태 조립 — new LookState(Pitch, Yaw)
+            //             PlayerLookCalculator.Apply() 호출
+            //             결과를 Pitch, Yaw 에 대입
+            //         }
+            if (GetInput(out PlayerInputData data)) 
+            {
+                //수면 중 시점도 고정 (GAME_RULES: 테이저는 회전 허용) — 조회 계약 자가 소비
+                bool lookBlocked = health != null && health.TryGetIncapacitation(out IncapacitationKind kind) && HealthRules.BlocksLook(kind);
+
+                LookIntent intent = new LookIntent(data.LookDelta.x, data.LookDelta.y);
+                LookState state = new LookState(Pitch, Yaw);
+                LookState next = PlayerLookCalculator.Apply(state, intent, 1f, settings.MinPitch, settings.MaxPitch,lookBlocked);
+                
+                Pitch = next.Pitch;
+                Yaw = next.Yaw;
+
+            }
+            // if 블록 밖에서 트랜스폼 적용
+            //         transform.localRotation      ← Yaw
+            //         cameraTransform.localRotation ← Pitch
+            //         어제 쓴 Quaternion.Euler 형태 그대로
+            transform.localRotation = Quaternion.Euler(0f,Yaw, 0f);
+            cameraTransform.localRotation = Quaternion.Euler(Pitch, 0f, 0f);
         }
     }
+
 }

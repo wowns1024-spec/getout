@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 7363458468772821695}
   - component: {fileID: 5881588840946513178}
   - component: {fileID: 8537539196671508944}
+  - component: {fileID: 4430447829429931283}
   m_Layer: 0
   m_Name: MiniTree_A
   m_TagString: Untagged
@@ -79,3 +80,24 @@ MeshRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
+--- !u!65 &4430447829429931283
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7889060638733623301}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.8189, y: 1.2532, z: 0.9338}
+  m_Center: {x: -0.0566, y: 0.6277, z: 0.0075}

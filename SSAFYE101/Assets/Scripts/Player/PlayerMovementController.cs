@@ -1,35 +1,153 @@
-using UnityEngine;
+using Fusion;
 using GetOut.Core;
+using GetOut.Network;
+
+using UnityEngine;
 
 namespace GetOut.Player
 {
     [RequireComponent(typeof(CharacterController))]
-    public class PlayerMovementController : MonoBehaviour
+    [RequireComponent(typeof(PlayerInputAdapter))]  //GameObject에 PlayerInputAdapter가 없을시 자동으로 붙여줌+adapter만 벗겨내는것도 막아줌
+                                                    //->Spawned()의 GetComponent<PlayerInputAdapter>()가 null을 반환할 경로가 에디터 수준에서 차단
+
+    public class PlayerMovementController : NetworkBehaviour
     {
         [SerializeField] private PlayerMovementSettings settings;
-        [SerializeField] private PlayerInputAdapter inputAdapter;
-        [SerializeField] private MoveState state;
+        // inputAdapter 필드 삭제 — 입력은 GetInput 으로 받는다
+        // [SerializeField] MoveState state 삭제 — 아래 [Networked] 로 분해
+
+        //[Networked] 프로퍼티 두 개
+        //         Stamina, VerticalVelocity
+        //         isGrounded 는 매 틱 재조회하므로 제외
+        [Networked] private float Stamina { get; set; }
+        [Networked] private float VerticalVelocity { get; set; }
+        [Networked] private float TimeSinceRun { get; set; }
+        [Networked] private NetworkButtons PreviousButtons { get; set; }
+
+        [Networked] private Vector3 KnockbackVelocity { get; set; }   // 신규 — 틱을 넘는 속도이므로 필수
+
+        // FUN: state 조립에 knockbackVelocity = KnockbackVelocity 추가, 계산 후 되담기
+
         private CharacterController controller;
-        
+        private PlayerHealthController health;   // 필드로 — 같은 어셈블리라 구체 타입 OK (아까 답)
+
 
         private void Awake()
         {
+            // controller 캐싱은 여기 남겨도 된다.
+            // 네트워크와 무관한 로컬 컴포넌트 참조이기 때문.
             controller = GetComponent<CharacterController>();
-            state.stamina = settings.MaxStamina;
         }
 
-        private void FixedUpdate()
+        public override void Spawned()
         {
-            MoveIntent intent = inputAdapter.ReadIntent();// 1. 어댑터에서 intent 읽기
-            state.isGrounded = controller.isGrounded;// 2. state.isGrounded를 controller.isGrounded로 갱신
-            state = PlayerMovementCalculator.Calculate(state,intent,settings,Time.fixedDeltaTime,out Vector3 displacement);// 3. 계산기 호출 → 새 state와 displacement
-            controller.Move(transform.TransformDirection(displacement)); ;// 4. controller.Move(displacement)
+            health = GetComponent<PlayerHealthController>();
+
+            if (HasStateAuthority)
+                Stamina = settings.MaxStamina;
+
+            //내 아바타일 때만 입력 제공자로 등록
+            //         Object.HasInputAuthority 검사 필수
+            //         GetComponent<PlayerInputAdapter>() 로 어댑터를 찾고
+            //         NetworkServices.Instance.SetInputProvider(adapter.CollectInput)
+            if (Object.HasInputAuthority)
+            {
+                var adapter = GetComponent<PlayerInputAdapter>();
+                NetworkServices.Instance.SetInputProvider(adapter.CollectInput);
+              
+            }
         }
+
+        //Despawned 추가
+        //         public override void Despawned(NetworkRunner runner, bool hasState)
+        //         내 아바타였다면 SetInputProvider(null) 로 해제
+        public override void Despawned(NetworkRunner runner, bool hasState)
+        {
+                if (Object.HasInputAuthority)
+                    NetworkServices.Instance?.SetInputProvider(null);
+        }
+        public void ApplyKnockback(Vector3 sourcePosition, float power)
+        {
+            if (!Object.HasStateAuthority) return;   // 쓰기 — 가드 (오늘의 그 비대칭)
+            Vector3 dir = transform.position - sourcePosition;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.0001f) return;  // TODO: 같은 위치 폭발 — 방향 불능. 무시할지 임의 방향일지 결정·주석
+            KnockbackVelocity += dir.normalized * power;   // += : 연속 피격 누적 (점프와 동일 선택)
+        }
+        public override void FixedUpdateNetwork()
+        {
+            // 입력 수신
+            //         if (GetInput(out PlayerInputData data)) { ... }
+            //         실패하면 입력 없이 진행 — 아래 참고
+            MoveIntent intent = default; // 먼저 선언, 입력 없으면 전부 0/false
+
+            if(GetInput(out PlayerInputData data))
+            {
+                NetworkButtons pressed = data.Buttons.GetPressed(PreviousButtons);
+
+                // MoveIntent 조립 (입력이 있을 때만)
+                //         data.MoveDirection.x  → moveX
+                //         data.MoveDirection.y  → moveZ   (2D y = 3D z)
+                //         data.Buttons.IsSet((int)PlayerInputButton.Sprint) → sprintHeld
+                //         점프는 아래 참고
+                intent.moveX = data.MoveDirection.x;
+                intent.moveZ = data.MoveDirection.y;
+                // 점프 판정
+                //         data.Buttons.GetPressed(previousButtons) 로
+                //         "이번에 새로 눌린 것" 만 골라낸다
+                //         previousButtons 를 어디에 보관할지 생각해볼 것
+                intent.sprintHeld = data.Buttons.IsSet((int)PlayerInputButton.Sprint);
+                intent.jumpPressed = pressed.IsSet((int)PlayerInputButton.Jump);
+                // 다음 틱 비교용으로 저장
+                PreviousButtons = data.Buttons;
+
+            }
+
+            // MoveState 조립
+            //         new MoveState(...) — 필드 순서 확인 필요
+            //         isGrounded 는 controller.isGrounded 를 그대로
+            MoveState state = default;
+
+            state.stamina = Stamina;
+            state.verticalVelocity = VerticalVelocity;
+            state.isGrounded = controller.isGrounded;
+            state.timeSinceRun = TimeSinceRun;
+            state.knockbackVelocity = KnockbackVelocity;
+             
+            float speedMultiplier = health != null ? health.CurrentSpeedMultiplier : 1f;
+            // 행동불능 판정 — -92의 조회 계약을 자가 소비. health 없는 프리팹에서도 이동은 살아야 하므로 null이면 false
+            bool movementBlocked = health != null
+                && health.TryGetIncapacitation(out IncapacitationKind kind)
+                && HealthRules.BlocksMovement(kind);
+
+            // Calculator 호출
+            //         Time.fixedDeltaTime → Runner.DeltaTime
+            state = PlayerMovementCalculator.Calculate(state, intent, settings, Runner.DeltaTime,
+                                                       speedMultiplier, movementBlocked, out Vector3 displacement);            // 결과를 [Networked] 에 되돌려 담기
+            //         Stamina, VerticalVelocity
+            Stamina = state.stamina;
+            VerticalVelocity = state.verticalVelocity;
+            TimeSinceRun = state.timeSinceRun;
+            KnockbackVelocity = state.knockbackVelocity;
+
+
+            controller.Move(transform.TransformDirection(displacement)
+                + state.knockbackVelocity * Runner.DeltaTime);
+        }
+
+
+
         private void OnGUI()
         {
-            GUI.Label(new Rect(10, 10, 300, 20), $"스태미나: {state.stamina:F1}");
-            GUI.Label(new Rect(10, 30, 300, 20), $"접지: {state.isGrounded}");
-            GUI.Label(new Rect(10, 50, 300, 20), $"수직속도: {state.verticalVelocity:F2}");
+            // 내 아바타일 때만 표시
+            //          Object.HasInputAuthority 체크
+            //          Object 가 null 일 수 있으니 주의 (스폰 전)
+            if (Object == null || !Object.HasInputAuthority)
+                return;
+
+            GUI.Label(new Rect(10, 10, 300, 20), $"스태미나: {Stamina:F1}");
+            GUI.Label(new Rect(10, 30, 300, 20), $"접지: {controller.isGrounded}");
+            GUI.Label(new Rect(10, 50, 300, 20), $"수직속도: {VerticalVelocity:F2}");
         }
     }
 }
