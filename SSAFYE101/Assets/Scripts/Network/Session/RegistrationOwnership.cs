@@ -11,9 +11,18 @@ namespace GetOut.Network
     /// </para>
     ///
     /// <para>
-    /// <b><see cref="NetworkServices"/> 안에 있으면 EditMode 가 한 줄도 안 덮는다</b> —
-    /// 그쪽은 <c>MonoBehaviour</c> 라 필드를 밖에서 볼 수 없다. 판정만 빼내면
-    /// 표가 그대로 테스트가 된다.
+    /// <b>판정을 빼면 표가 그대로 테스트가 된다.</b> 갈래가 다섯인데
+    /// (다른 메서드 · 다른 인스턴스 · registered 가 null · 람다 · 메서드 그룹)
+    /// 그 표를 <c>NetworkServices</c> 안에서 그리려면 매번 오브젝트를 세워야 한다.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>「EditMode 가 못 덮는다」가 이유는 아니다.</b> 실제로는 덮인다 —
+    /// EditMode 의 <c>AddComponent</c> 는 <c>Awake</c> 를 부르지 않으므로
+    /// <c>NetworkServices</c> 를 세워 공개 메서드를 부를 수 있다
+    /// (<c>NetworkServicesUnregisterWiringTests</c> 가 그렇게 배선을 잰다).
+    /// <b>못 하는 것은 private 필드를 보는 것</b>이고, 그래서 그쪽에서는
+    /// 알림 횟수 같은 간접 관측만 남는다.
     /// </para>
     /// </summary>
     public static class RegistrationOwnership

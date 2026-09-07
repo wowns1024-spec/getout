@@ -7,7 +7,10 @@ namespace GetOut.Network.Tests
     /// 등록 해제 소유자 판정 (S15P21E101-227).
     ///
     /// <para>
-    /// <b>이 판정이 <c>NetworkServices</c> 안에 있으면 EditMode 가 한 줄도 안 덮는다.</b>
+    /// <b>이 판정을 <c>NetworkServices</c> 안에 두면 표를 그릴 수 없다.</b>
+    /// 세울 수는 있다 — EditMode 의 <c>AddComponent</c> 는 <c>Awake</c> 를 부르지
+    /// 않으므로 공개 메서드는 부를 수 있다. 못 하는 것은 <b>private 필드를 보는 것</b>이라,
+    /// 갈래마다 상태를 넣고 답을 읽는 표가 안 만들어진다.
     /// 훅이 둘(경기 시작 검사·관전 대상 술어)이라 판정을 함수로 모았고, 그래서
     /// 여기서 표를 그릴 수 있다.
     /// </para>
