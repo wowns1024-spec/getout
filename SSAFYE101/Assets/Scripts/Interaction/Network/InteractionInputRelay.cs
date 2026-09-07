@@ -50,7 +50,7 @@ namespace GetOut.Interaction.Network
     // 집합으로 남고 "무엇을 고르나"만 원뿔 최근접에서 십자선 아래 첫 히트로 바뀌었다 — 손맛이 나쁘면 E만 원뿔로
     // 되돌릴 여지를 둔다. 유효 거리·시야 판정은 여전히 각 심판의 규칙 객체가 스냅샷으로 다시 검증한다
     // (클라이언트 조준을 믿지 않는 Host 재검증 문법).
-    public sealed class InteractionInputRelay : NetworkBehaviour
+    public sealed class InteractionInputRelay : NetworkBehaviour, IInteractionStateQuery
     {
         // E 조준의 두께(구 캐스트 반경, m)와 사거리(m). 사거리는 심판 유효 거리(3m, 아바타 원점↔대상 원점)보다
         // 넉넉하게 — 여기서 잘리면 무응답(NoTarget)이고, 심판에서 잘리면 "거리 밖" 사유가 나온다. 손맛(두께)은
@@ -101,6 +101,10 @@ namespace GetOut.Interaction.Network
         [Networked] public byte HeldWeaponKindState { get; private set; }
         public bool HasHeldWeapon => HeldWeaponKindState != 0;
         public EquipmentKind HeldWeaponKind => (EquipmentKind)(HeldWeaponKindState - 1);
+        // 금고 조작 중인가 — Player가 점프(스페이스바)를 무시할지 묻는 조회(IInteractionStateQuery, Core). 금고 장부는 Host 것이라
+        // Host가 매 틱 다시 계산해 복제한다(SyncOperatingSafe) — 클라이언트의 자기 아바타에서도 읽힌다.
+        [Networked] public NetworkBool OperatingSafeState { get; private set; }
+        public bool IsOperatingSafe => OperatingSafeState;
 
         public override void Spawned()
         {
@@ -139,6 +143,7 @@ namespace GetOut.Interaction.Network
             // 재고 변화(드롭·자동 교환·설치 완료·이탈)는 입력과 무관한 사건이라 입력 도착 전에 손부터 맞춘다.
             RevalidateHand();
             SyncHeldWeaponKind();
+            SyncOperatingSafe();
             // 입력 권한자의 입력만 도착한다(Host는 전원 것을 받는다). 이 틱에 없으면 끝.
             if (!GetInput(out PlayerInputData input))
             {
@@ -921,6 +926,16 @@ namespace GetOut.Interaction.Network
             if (HeldWeaponKindState != state)
             {
                 HeldWeaponKindState = state;
+            }
+        }
+
+        // 금고 조작 여부 복제(Host, 매 틱) — 바뀔 때만 쓴다.
+        private void SyncOperatingSafe()
+        {
+            bool operating = _context != null && TryGetOperatedSafe(out _);
+            if (OperatingSafeState != operating)
+            {
+                OperatingSafeState = operating;
             }
         }
 
