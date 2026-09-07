@@ -43,7 +43,11 @@ namespace GetOut.Network
         {
             if (candidate == null) { return false; }
 
-            // Equals 가 대상·메서드를 본다. ReferenceEquals 로 바꾸면 메서드 그룹이 안 풀린다.
+            // Equals 가 대상·메서드를 본다.
+            //
+            // 이 줄을 candidate == registered 로 바꾸지 않는다. T 가 타입 매개변수라
+            // == 는 Delegate 의 연산자를 타지 않고 참조 비교가 된다 — 컴파일도 되고
+            // 경고도 없이, 이 함수가 막으려던 조용한 실패가 그대로 되살아난다.
             return candidate.Equals(registered);
         }
     }

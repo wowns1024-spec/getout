@@ -1458,7 +1458,9 @@ namespace GetOut.Network
         /// </para>
         ///
         /// <para>
-        /// <b>참조가 아니라 델리게이트 값으로 비교한다</b> (<c>==</c>).
+        /// <b>참조가 아니라 델리게이트 값으로 비교한다</b>
+        /// (<see cref="Delegate.Equals(object)"/>. <c>==</c> 가 아니다 —
+        /// 타입 매개변수에서는 그것이 참조 비교가 된다).
         /// <c>event -=</c> 와 같은 규약이다. 참조로 비교하면
         /// <c>Register(CheckMatchStart)</c> 와 <c>Unregister(CheckMatchStart)</c> 가
         /// <b>서로 다른 델리게이트가 되어 영원히 해제되지 않는다</b> — 메서드 그룹은
@@ -1469,6 +1471,21 @@ namespace GetOut.Network
         /// <para>
         /// <b>내 것이 아니면 아무 일도 하지 않는다.</b> <c>null</c> 을 넘겨도
         /// 그렇다 — 해제할 대상을 말하지 않은 것이므로 지울 근거가 없다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>검사가 이미 돈 뒤에는 차단이 풀리지 않는다.</b> 시작 검사는
+        /// 준비 → 침입 경계에서 <b>한 번만</b> 돈다
+        /// (<c>FusionMatchBackend.HostRunStartCheckIfDue</c> 의 <c>_startCheckDone</c>).
+        /// 그 시점이 지난 뒤 해제하면 <c>_matchStartCheck</c> 와 백엔드의 검사는
+        /// 비워지지만 <b>복제된 차단 상태와 사유는 그대로 남는다.</b>
+        /// 되돌리는 자리는 백엔드 재설정 하나뿐이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>그래서 해제로 「경기를 시작시킬」 수는 없다.</b> 차단된 뒤에 새 검사를
+        /// 등록해도 다시 돌지 않아, 통과하는 검사를 넣어도 준비 단계에 머문다.
+        /// <b>이 표면이 고치는 것은 「남의 검사를 지우는 것」 하나다.</b>
         /// </para>
         /// </summary>
         public void UnregisterMatchStartCheck(Func<string> check)
@@ -1523,7 +1540,9 @@ namespace GetOut.Network
         /// </para>
         ///
         /// <para>
-        /// <b>참조가 아니라 델리게이트 값으로 비교한다</b> (<c>==</c>).
+        /// <b>참조가 아니라 델리게이트 값으로 비교한다</b>
+        /// (<see cref="Delegate.Equals(object)"/>. <c>==</c> 가 아니다 —
+        /// 타입 매개변수에서는 그것이 참조 비교가 된다).
         /// <c>event -=</c> 와 같은 규약이라 호출자가 델리게이트를 필드에 담아
         /// 두지 않아도 된다. <see cref="UnregisterMatchStartCheck"/> 와 같은 이유다.
         /// </para>
