@@ -7,7 +7,10 @@ namespace GetOut.Network.Tests
     /// 로비 명부를 본게임 명부로 옮기는 규칙 테스트.
     ///
     /// <para>
-    /// <b>이 판정이 <c>NetworkServices</c> 안에 있으면 EditMode 가 한 줄도 안 덮는다.</b>
+    /// <b>이 판정을 <c>NetworkServices</c> 안에 두면 표를 그릴 수 없다.</b>
+    /// 세울 수는 있다 — EditMode 의 <c>AddComponent</c> 는 <c>Awake</c> 를 부르지
+    /// 않으므로 공개 메서드는 부를 수 있다. 못 하는 것은 <b>private 필드를 보는 것</b>이라,
+    /// 갈래마다 상태를 넣고 답을 읽는 표가 안 만들어진다.
     /// 순서와 포함 여부는 조용히 틀리는 종류라 — 화면에 사람이 하나 빠져도 예외가 안 난다 —
     /// 순수 함수로 빼서 여기서 잡는다.
     /// </para>
