@@ -17,7 +17,11 @@ namespace GetOut.Core
         [SerializeField] private float jumpStaminaCost = 0;        // 점프 1회 소모
         [SerializeField] private float staminaRecoverPerSecond = 5f; // 초당 회복
         [SerializeField] private float staminaRecoverDelay = 3f;     // 회복 시작까지 대기(초)
+        // [주의] Interaction의 InteractionLedgerContext.KnockbackSpeedPerMeter(= ln(1/damping) ≈ 6.91)가
+        // 이 값에서 유도된 사본이다. 변경 시 J3 통보 필요 (S15P21E101-205).
+        [SerializeField] private float knockbackDamping=0.001f;
 
+        [SerializeField] private float knockbackStopThreshold=0.1f;
 
         public float WalkSpeed => walkSpeed;
         public float Gravity => gravity;
@@ -30,5 +34,7 @@ namespace GetOut.Core
         public float JumpStaminaCost => jumpStaminaCost;
         public float StaminaRecoverPerSecond => staminaRecoverPerSecond;
         public float StaminaRecoverDelay => staminaRecoverDelay;
+        public float KnockbackDamping => knockbackDamping;
+        public float KnockbackStopThreshold => knockbackStopThreshold;
     }
 }
