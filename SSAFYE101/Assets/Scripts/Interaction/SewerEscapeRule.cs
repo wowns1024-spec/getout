@@ -8,6 +8,7 @@ namespace GetOut.Interaction
     public sealed class SewerEscapeRule : IHoldInteractionRule
     {
         private readonly SewerEscapeSettings _settings;
+        private readonly EscapeTimeWindow _window;
 
         // "하수구는 한 판에 한 번, 도둑 한 명만 사용할 수 있다."
         // 사용 확정은 Host 판정 사항이므로(GAME_RULES 198행) 탈출 완료 시 MarkUsed()로 확정한다.
@@ -15,15 +16,13 @@ namespace GetOut.Interaction
 
         public float HoldSeconds => _settings.HoldSeconds;
 
-        public SewerEscapeRule(SewerEscapeSettings settings)
+        public SewerEscapeRule(SewerEscapeSettings settings, EscapeTimeWindow window)
         {
-            // struct는 default 생성으로 Settings 생성자 검증을 우회할 수 있다.
-            // 정상 생성이면 홀드 시간 > 0이 보장되므로 이 한 가지로 default를 잡는다.
-            if (settings.HoldSeconds <= 0f)
-            {
-                throw new ArgumentException("초기화되지 않은 설정(default)이다. 생성자로 만든 설정을 넘겨야 한다.", nameof(settings));
-            }
+            // default 우회 방어 — 무엇이 초기화됨인지는 각 설정 struct가 답한다 (SettingsGuard)
+            SettingsGuard.ThrowIfDefault(in settings, nameof(settings));
+            SettingsGuard.ThrowIfDefault(in window, nameof(window));
             _settings = settings;
+            _window = window;
         }
 
         public HoldRuleVerdict CanBegin(in ActorSnapshot actor)
@@ -37,10 +36,11 @@ namespace GetOut.Interaction
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.WrongRole);
             }
-            // "몸으로 막더라도 유효 거리와 ... 시야 조건을 만족하면 시작할 수 있다"
-            if (!actor.HasLineOfSight)
+            // 시야는 시작 전용 공통 검사 (CommonBeginChecks — 기준 해석도 그쪽 한 곳)
+            HoldDenyReason sightDeny = CommonBeginChecks.CheckLineOfSight(in actor);
+            if (sightDeny != HoldDenyReason.None)
             {
-                return HoldRuleVerdict.Deny(HoldDenyReason.NoLineOfSight);
+                return HoldRuleVerdict.Deny(sightDeny);
             }
             return CanContinue(actor);
         }
@@ -51,15 +51,18 @@ namespace GetOut.Interaction
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.TargetAlreadyUsed);
             }
-            // "유효 거리를 벗어나거나" → 취소
-            if (actor.DistanceToTarget > _settings.MaxInteractDistance)
+            // "본게임 5분부터 사용 가능" / "완료 시각이 6분과 같거나 빠를 때만 성공" —
+            // 시작·지속·완료 재검증이 전부 이 판정을 지나므로 마감을 넘긴 홀드는 다음 판정에서 취소된다.
+            HoldDenyReason windowDeny = _window.JudgeAt(actor.MatchElapsedSeconds);
+            if (windowDeny != HoldDenyReason.None)
             {
-                return HoldRuleVerdict.Deny(HoldDenyReason.TooFar);
+                return HoldRuleVerdict.Deny(windowDeny);
             }
-            // "피해, 넉백, 마취총 수면, 테이저건 행동 불가, 체력 소진 기절" → 취소
-            if (actor.IsIncapacitated)
+            // 거리·상태이상은 홀드형 공통 검사 (CommonHoldChecks — 경계 해석도 그쪽 한 곳)
+            HoldDenyReason commonDeny = CommonHoldChecks.Check(in actor, _settings.MaxInteractDistance);
+            if (commonDeny != HoldDenyReason.None)
             {
-                return HoldRuleVerdict.Deny(HoldDenyReason.ActorIncapacitated);
+                return HoldRuleVerdict.Deny(commonDeny);
             }
             return HoldRuleVerdict.Allow();
         }

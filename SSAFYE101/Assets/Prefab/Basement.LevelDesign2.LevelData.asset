@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 670ad16e6abf4aa4b9b9c6bb5ea81170, type: 3}
+  m_Name: Basement.LevelDesign2.LevelData
+  m_EditorClassIdentifier: LevelDesigner.Editor::GistLevelDesigner.LevelData_SO
+  levelData:
+    prefabGUID: 71a636a5f182bab47bd102e499a3ff33
+    mainSet: {fileID: 11400000, guid: 5c68f49ae842d3c44841737380909fb8, type: 2}
+    objectsSet: {fileID: 11400000, guid: 338340c5f485df24cb45c8831b969b62, type: 2}
+    optionsSettings:
+      moveSnap: 1
+      rotationSnap: 22.5
+      wallsManipulatorsHeight: 1
+      hoverResponsiveHandles: 1
+    visibilitySettings:
+      movement: 1
+      rotation: 1
+      walls: 1
+      wallsMovement: 1
+      wallsRotation: 1
+      wings: 1
+      wingsGrowth: 1
+      wingsLines: 1
+      objects: 1
+      floors: 1
+      hidden: 0
+    wallsData: []
+    simpleObjectsData: []
+    floorsData:
+    - simpleObjectData:
+        fileID: 2176634706271863802
+      prefabGUID: dfecbe8d28f74375b9c026f5c524e9aa
+      size: 4
+      tilesFileIDsWidth: 7
+      startingRow: 1
+      startingCol: 3
+      tilesFileIDs: 12b78ba0b4edd8243aafb582d649c27d48394e4ee84b383926f6992411a4d8246f6ce94ae97ff05a694ee46ab050852e0ef76e98549a473624a5c7095f024a7392c459e7c4f1f4262e504f06b02c5275e2d6040e9eefa05aa93c066df270290954954bb23713723569a2e27edcd59f197a51883d5abde46fe2a9ef55daa2ff06f63f97d7f5e961519fa6da2e135ff0297431fbb44f2d5f75ed5f9ace80092d1a3549133164e38871f9887e80d115061b6ddb69859bc7d64784ebd4c1f6420f721515e15185e73a35b4a948959214045ce29ceb84e89359725d4e889741aab053

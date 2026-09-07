@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Fusion;
 using UnityEngine;
@@ -25,6 +26,10 @@ namespace GetOut.Network
         private NetworkObject lobbyBackendPrefab;
 
         [SerializeField]
+        [Tooltip("경기 국면을 실어 나르는 네트워크 오브젝트. 본게임 씬을 다 읽은 뒤 Host 가 스폰한다.")]
+        private NetworkObject matchBackendPrefab;
+
+        [SerializeField]
         [Tooltip("스폰할 플레이어 프리팹. 어떤 프리팹을 쓸지는 Player 담당이 정한다. " +
                  "비워두면 스폰을 건너뛰고 경고만 남긴다.")]
         private NetworkObject playerPrefab;
@@ -32,19 +37,162 @@ namespace GetOut.Network
         /// <summary>백엔드를 기다리는 한도. 넘으면 포기하고 이유를 남긴다.</summary>
         private const double LobbyBackendTimeoutSeconds = 10d;
 
+        /// <summary>
+        /// 경기 백엔드를 찾는 한도.
+        ///
+        /// <para>
+        /// 로비 값을 같이 쓰지 않는다. 로비 진입이 느리다고 그 값을 줄이면 경기 국면까지
+        /// 같이 줄어드는데, 이름이 로비라 고치는 사람이 연관을 못 찾는다.
+        /// </para>
+        /// </summary>
+        private const double MatchBackendTimeoutSeconds = 10d;
+
         private static NetworkServices _instance;
 
         private FusionSessionBackend _sessionBackend;
         private SessionCoordinator _session;
         private LobbyCoordinator _lobby;
 
+        // 로비 연습 장비. Lobby 보다 먼저 죽는다 — 본게임 씬이 열리면 null 이다.
+        private LobbyLoadoutCatalog _lobbyLoadout;
+
         private RunnerCallbackRelay _relay;
+
+        /// <summary>
+        /// 다음 세션이 쓸 네트워크 씬. <see cref="SetNetworkScene"/> 로만 바꾼다.
+        ///
+        /// <b>활성 씬을 그때그때 읽지 않는 이유가 있다.</b> 세션을 한 번 끊으면 활성 씬이
+        /// Fusion 의 임시 씬으로 바뀌어, 두 번째 방부터 빌드 목록에 없는 씬을 가리킨다
+        /// (2026-08-27 관측). 그래서 우리가 일부러 넣은 값만 들고 있는다.
+        /// </summary>
+        private SceneRef _networkScene;
+
+        /// <summary>
+        /// 지금 씬에서 플레이어를 세울지 여부.
+        ///
+        /// <para>
+        /// <b>씬 로드 시점만 보는 값이 아니다.</b> 사람이 들어올 때와 로비 백엔드가
+        /// 붙을 때도 이 값을 본다. 스폰 경로 세 곳이 모두 여기를 지난다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>Host 와 Client 에서 값이 다르다.</b> <see cref="LoadNetworkScene"/> 은
+        /// Host 가 아니면 대입 전에 돌아가므로, 클라이언트 쪽 값은 로비 값에 머문다.
+        /// 지금은 <see cref="PlayerSpawner"/> 가 <c>IsServer</c> 로 걸러 무해하지만,
+        /// 스폰이 shared 나 client-authority 로 바뀌면 이 차이가 문제가 된다.
+        /// 그때는 이 값을 러너 상태에서 끌어오도록 바꿔야 한다.
+        /// </para>
+        ///
+        /// 로비는 아직 바닥이 없어 기본으로 꺼둔다. 켜면 로비에서도 사람이 선다
+        /// — 3D 파티 로비의 최종 모습이 그것이다 (2026-08-31 UI 와 확정).
+        /// </summary>
+        private bool _spawnPlayers = true;
+
+        /// <summary>
+        /// 게임 씬으로 가기 직전의 씬. <see cref="RestorePreGameScene"/> 이 이 값으로 되돌린다.
+        ///
+        /// <para>
+        /// <b>"로비 값" 이 아니라 "가기 전 값" 이다.</b> 로비 값을 따로 기억하면
+        /// 그 값이 안 잡히는 경로가 생긴다 — 로비 씬 번호가 빌드 목록 범위 밖이면
+        /// <see cref="BootstrapSceneLoader"/> 가 <see cref="SetNetworkScene"/> 을 부르기
+        /// 전에 반환하는데, 게임 씬 번호는 따로 검증하므로 전환은 성공한다
+        /// (Task 107 MR 리뷰 지적, 2026-08-31).
+        /// </para>
+        ///
+        /// <see cref="LoadNetworkScene"/> 이 덮어쓰기 직전에 찍는다.
+        /// 정상 흐름에서는 이 값이 곧 로비다.
+        /// </summary>
+        private SceneRef _preGameScene;
+
+        /// <summary>게임 씬으로 가기 직전의 스폰 여부. <see cref="_preGameScene"/> 과 짝이다.</summary>
+        private bool _spawnBeforeGame;
 
         /// <summary>플레이어 스폰 담당. 프리팹이 비어 있으면 null 이다.</summary>
         private PlayerSpawner _spawner;
 
+        /// <summary>
+        /// 게임 씬으로 가기 직전에 찍어둔 확정 역할. <see cref="_preGameScene"/> 과 같은 자리에서 찍는다.
+        ///
+        /// <para>
+        /// <b>역할은 로비 백엔드에만 있고, 그 오브젝트는 로비 씬과 함께 사라진다.</b>
+        /// <c>FinalRole</c> 은 <c>LobbyPlayerNetState</c> 에 <c>[Networked]</c> 로 들어 있는데,
+        /// 이것을 든 <see cref="FusionLobbyBackend"/> 가 로비 씬 소속이다. 게임 씬이 열리면
+        /// 함께 없어져, 정작 스폰할 때는 누가 집주인인지 알 수 없다 (2026-08-31 확인).
+        /// </para>
+        ///
+        /// <para>
+        /// 그래서 <b>아직 로비가 살아 있는 동안</b> 여기에 옮겨 담는다.
+        /// <see cref="NetworkServices"/> 는 <c>DontDestroyOnLoad</c> 라 씬을 넘어 산다.
+        /// </para>
+        ///
+        /// <para>
+        /// Task 126 에서 로비 백엔드를 씬 너머로 살리는 안을 택하면 이 스냅샷은 없어도 된다.
+        /// 그래도 이쪽을 먼저 두는 이유는 <b>게임 씬이 로비 백엔드에 의존하지 않는 편이 낫고</b>,
+        /// 126 의 큰 결정에 스폰을 묶고 싶지 않기 때문이다.
+        /// </para>
+        /// </summary>
+        private readonly Dictionary<PlayerId, FinalRole> _roleSnapshot = new Dictionary<PlayerId, FinalRole>(ExpectedPlayerCount);
+
+        /// <summary>
+        /// 본게임 참가자 명부. <b>씬이 바뀔 때 한 번 찍고 그대로 둔다.</b>
+        ///
+        /// <para>
+        /// 로비 백엔드가 게임 씬 로드에서 디스폰돼 이름을 물어볼 곳이 없어지므로,
+        /// 그 전에 <see cref="LobbyCoordinator"/> 의 목록에서 베껴 둔다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>비어 있는 것이 정상인 때가 있다</b> — 로비를 안 지나고 씬을 직접 연
+        /// 단독 검증. 그래서 null 이 아니라 빈 목록으로 둔다.
+        /// </para>
+        /// </summary>
+        private IReadOnlyList<MatchParticipant> _participants = System.Array.Empty<MatchParticipant>();
+
+        /// <summary>집주인 1 + 도둑 4. 스냅샷 사전의 초기 크기로만 쓴다.</summary>
+        private const int ExpectedPlayerCount = 5;
+
         /// <summary>스폰된 백엔드를 찾을 때 재사용하는 버퍼. 매 프레임 새 리스트를 만들지 않기 위한 것이다.</summary>
         private readonly List<FusionLobbyBackend> _foundBackends = new List<FusionLobbyBackend>(1);
+
+        /// <summary>경기 백엔드를 찾을 때 쓰는 임시 목록. 로비와 같은 이유로 매번 비운다.</summary>
+        private readonly List<FusionMatchBackend> _foundMatchBackends = new List<FusionMatchBackend>(1);
+
+        /// <summary>본게임 씬으로 전환했는가. 경기 백엔드를 스폰할지 가르는 값이다.</summary>
+        private bool _matchSceneActive;
+
+        /// <summary>경기 백엔드를 기다리는 중인가.</summary>
+        private bool _awaitingMatchBackend;
+
+        /// <summary>Host 가 경기 백엔드 스폰을 이미 요청했는가.</summary>
+        private bool _matchBackendSpawnRequested;
+
+        /// <summary>경기 백엔드 대기 시한.</summary>
+        private double _matchBackendDeadline;
+
+        /// <summary>찾아서 붙인 경기 백엔드. 아직 없으면 null 이다.</summary>
+        private FusionMatchBackend _matchBackend;
+
+        /// <summary>
+        /// 등록된 경기 시작 조건 검사. 백엔드가 뜨기 전에 등록될 수 있어 여기서 들고 있다가
+        /// 붙는 순간 넘긴다.
+        /// </summary>
+        private Func<string> _matchStartCheck;
+
+        /// <summary>
+        /// 등록된 관전 대상 판정. Interaction 이 개인 결과·속박을 읽어 넣는다.
+        ///
+        /// <para>
+        /// <b>백엔드와 무관하다.</b> <see cref="_matchStartCheck"/> 는 붙는 순간 백엔드로
+        /// 넘겨야 하지만 이것은 <see cref="CanSpectate"/> 가 직접 부르므로 들고만 있는다.
+        /// </para>
+        /// </summary>
+        private Func<PlayerId, bool> _spectatorTargetCheck;
+
+        /// <summary>
+        /// 차단 사유를 문자열로 만든 것을 담아 둔다. 경기당 한 번만 만든다.
+        /// 경기 백엔드를 놓을 때 같이 비운다 — 안 비우면 다음 경기에 지난 사유가 나온다.
+        /// </summary>
+        private string _cachedBlockReason = string.Empty;
 
         /// <summary>로비에 들어왔지만 아직 백엔드를 찾지 못한 상태.</summary>
         private bool _awaitingLobbyBackend;
@@ -81,6 +229,28 @@ namespace GetOut.Network
         public ILobbyService Lobby => _lobby;
 
         /// <summary>
+        /// UI 가 참조하는 로비 연습 장비. <b>로비 씬에서만 산다.</b>
+        ///
+        /// <para>
+        /// 읽어도 되는 시점은 <see cref="LobbyAvailable"/> 이고,
+        /// <b>본게임 씬이 열리는 순간 null 이 된다.</b> 방이 끝날 때도 null 이 된다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b><see cref="Lobby"/> 보다 먼저 죽는다.</b> `Lobby` 는 본게임 중에도 null 이
+        /// 아닌데(로비를 끝내는 것은 SelfLeft·HostLeft·NetworkError 뿐이고 정상적인
+        /// 경기 시작은 거기 없다), 이 값은 게임 씬 로드에서 끊는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>본게임 장비가 아니기 때문이다.</b> 본게임 장비는 Scene 진입 시 역할별로
+        /// 새로 초기화되며 이 값과 무관하다. 살려두면 UI 가 본게임 HUD 를 여기에 붙여
+        /// 로비 연습 수량을 본게임에 표시할 수 있다 — <b>null 로 끊어 그것을 막는다.</b>
+        /// </para>
+        /// </summary>
+        public ILobbyLoadoutService LobbyLoadout => _lobbyLoadout;
+
+        /// <summary>
         /// <see cref="Lobby"/> 를 이제 읽어도 된다.
         ///
         /// <b>UI 는 이 알림을 기다려야 한다.</b> 방마다 한 번씩 나간다.
@@ -109,6 +279,45 @@ namespace GetOut.Network
         /// </para>
         /// </summary>
         public event System.Action NetworkSceneLoaded;
+
+        /// <summary>
+        /// 누가 세션에서 나갔다. <b>몸을 치우기 전에</b> 발행한다.
+        ///
+        /// <para>
+        /// Interaction 이 이걸 받아 좌석·함정 지점 잠금·장비를 정리하고, 도둑이 전원
+        /// 나갔으면 경기를 끝낸다. 판정은 그쪽에 이미 있고 <b>안 불려서 안 돌던 것</b>이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>경기 밖에서도 불린다.</b> 이 콜백은 세션이 열릴 때 한 번 걸어두므로 로비
+        /// 이탈에도 발행된다 — 그래서 이름이 Match 가 아니라 Session 이다. 로비에는
+        /// 구독자가 없어 지금은 아무 일도 안 일어나고, 받는 쪽
+        /// <c>HostHandlePlayerLeft</c> 도 <c>_context == null</c> 이면 그냥 돌아선다.
+        /// 경기 중만 보고 싶은 구독자는 <see cref="CurrentMatchPhase"/> 를 스스로 봐야
+        /// 한다. 여기서 국면으로 거르지 않는 이유는 씬 진입 시점을 아는 값이 Host 에만
+        /// 있어서다 — 그걸로 거르면 클라이언트가 통째로 빠진다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>위치를 넘기지 않는다.</b> 받는 쪽이 <c>Runner.TryGetPlayerObject</c> 로
+        /// 직접 읽는다. 넘기면 못 읽는 경우에 <c>Vector3.zero</c> 를 보내게 되고
+        /// 그러면 맵 밖 원점에 장비가 쌓인다 — 읽는 쪽이 갈라 쓰는 편이 그 경로를 없앤다.
+        /// 그래서 <b>디스폰 전에 발행하는 순서가 계약이다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// <b>Host 만 발행하지 않는다.</b> Fusion 의 <c>OnPlayerLeft</c> 는 클라이언트에도
+        /// 오고, 받는 쪽 <c>HostHandlePlayerLeft</c> 안에 StateAuthority 가드가 있다.
+        /// 여기서 한 번 더 거르면 가드가 두 군데가 된다 (J3 확인, 2026-09-02).
+        /// </para>
+        ///
+        /// <para>
+        /// 구독자는 씬 오브젝트다. 이 클래스는 <c>DontDestroyOnLoad</c> 라 씬을 넘어 사니
+        /// <b>구독을 푸는 것은 구독자 책임</b>이다. 안 풀린 핸들러가 던져도 몸 치우기는
+        /// 계속되도록 발행을 감싼다.
+        /// </para>
+        /// </summary>
+        public event System.Action<PlayerRef> PlayerLeftSession;
 
         /// <summary>
         /// 살아 있는 하나뿐인 인스턴스. 아직 <c>Awake</c> 전이면 null 이다.
@@ -151,6 +360,232 @@ namespace GetOut.Network
             _relay.ProvideInput = provider;
         }
 
+        /// <summary>
+        /// 다음 세션이 쓸 네트워크 씬을 지정한다. <b>세션을 열기 전에</b> 불러야 한다.
+        ///
+        /// <para>
+        /// Bootstrap 에서 초기화하고 Lobby 에서 방을 여는 흐름이라, 초기화 시점의 씬을
+        /// 그대로 쓰면 Bootstrap 이 네트워크 씬으로 박힌다. 2026-08-29 실측에서
+        /// 로비에 있는데도 플레이어가 Bootstrap 에 스폰됐고, 바닥이 없어 Y 가 -1642 까지
+        /// 떨어졌다. Bootstrap 카메라도 내려가지 않아 오디오 리스너가 둘이 됐다.
+        /// </para>
+        ///
+        /// <see cref="BootstrapSceneLoader"/> 가 로비를 열면서 부른다.
+        /// </summary>
+        /// <param name="buildIndex">빌드 목록 번호. 범위 밖이면 아무것도 하지 않는다.</param>
+        /// <param name="spawnPlayers">
+        /// 이 씬에서 플레이어를 세울지. 로비는 아직 바닥이 없어 <c>false</c> 로 부른다.
+        /// 로비 공간이 들어오면 <c>true</c> 로 바꾸면 된다.
+        /// </param>
+        public void SetNetworkScene(int buildIndex, bool spawnPlayers)
+        {
+            if (buildIndex < 0 || buildIndex >= SceneManager.sceneCountInBuildSettings)
+            {
+                Debug.LogError(
+                    $"네트워크 씬 번호 {buildIndex} 가 빌드 목록 범위 밖입니다. " +
+                    $"지금 목록에 {SceneManager.sceneCountInBuildSettings}개가 있습니다.",
+                    this);
+
+                return;
+            }
+
+            _networkScene = SceneRef.FromIndex(buildIndex);
+            _spawnPlayers = spawnPlayers;
+        }
+
+        /// <summary>
+        /// 방이 끝났으니 게임 씬으로 가기 전 상태로 되돌린다.
+        ///
+        /// <para>
+        /// <b>이게 없으면 두 번째 방이 게임 씬에서 열린다.</b>
+        /// <see cref="LoadNetworkScene"/> 이 게임 씬으로 바꿔놓은 값을 아무도 되돌리지 않아,
+        /// 방 생성 → 게임 씬 → 나가기 → 다시 방 생성 순서에서 로비 시점에 또 스폰된다
+        /// (Task 89 MR 리뷰 지적, 2026-08-31).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>되돌릴 기준은 "갈 때 찍은 값" 이다.</b> 예전에는 로비 값을 따로 기억했는데
+        /// 그 값이 안 잡히는 경로가 있어 결함이 재현됐다 (Task 107 MR 리뷰 지적).
+        /// 지금은 <see cref="LoadNetworkScene"/> 이 덮어쓰기 직전에 찍는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>찍은 값이 없으면 아무것도 하지 않는다.</b> 게임 씬에 간 적이 없거나
+        /// 클라이언트로 참가한 피어는 스냅샷이 없다. 그대로 덮으면 씬이 무효가 되고
+        /// 스폰이 꺼진 채 굳는다 (Task 116 MR 리뷰 지적). 메서드 안 주석에 자세히 적었다.
+        /// </para>
+        ///
+        /// 2026-08-27 에 잡은 "두 번째 방부터 활성 씬이 Fusion 임시 씬을 가리킨다" 와
+        /// 같은 부류다. <b>이 프로젝트에서 두 번째 세션은 반복해서 문제가 난다.</b>
+        /// </summary>
+        private void RestorePreGameScene()
+        {
+            // 갈 때 안 찍었으면 되돌릴 것도 없다.
+            //
+            // <b>이 가드를 지우면 게임 씬에 간 적 없는 경로가 깨진다.</b>
+            // 스냅샷은 LoadNetworkScene 안에서, 그것도 IsServer 검사 뒤에만 찍힌다.
+            // 그래서 아래 둘은 스냅샷이 없는 상태로 여기 온다.
+            //
+            //   방 만들기 → 로비 나가기 → 다시 방 만들기   (게임 씬에 간 적 없음)
+            //   클라이언트로 참가한 피어                    (IsServer 가 false)
+            //
+            // 그대로 덮으면 _networkScene 이 무효가 되고 _spawnPlayers 가 false 로
+            // 굳는다. SetNetworkScene 은 BootstrapSceneLoader.Start 에서 한 번만
+            // 불리는데 그 오브젝트는 DontDestroyOnLoad 라 Start 가 다시 돌지 않는다.
+            // 복구 경로가 없다 (Task 116 MR 리뷰 지적, 2026-08-31).
+            //
+            // 가드와 스냅샷은 배타적이지 않다. 기준을 _lobbyScene 에서 _preGameScene 으로
+            // 옮긴 것이 107 의 수정이고, 가드 자체는 그대로 필요하다.
+            if (_preGameScene.IsValid == false) { return; }
+
+            _networkScene = _preGameScene;
+            _spawnPlayers = _spawnBeforeGame;
+            _matchSceneActive = false;
+            ReleaseMatchBackend();
+        }
+
+        /// <summary>
+        /// 네트워크 씬을 연다. <b>Host 만 의미가 있고, 나머지 피어는 Fusion 이 따라오게 한다.</b>
+        ///
+        /// <para>
+        /// 각 피어가 <c>SceneManager.LoadScene</c> 을 따로 부르면 안 된다.
+        /// 5명이 서로 다른 순간에 서로 다른 씬으로 가서 세션이 깨진다.
+        /// </para>
+        ///
+        /// 러너를 밖으로 내보내지 않고 이 통로만 연다.
+        /// 러너를 꺼내 쓰기 시작하면 수명주기를 이 클래스가 더는 책임질 수 없다.
+        /// </summary>
+        /// <returns>전환을 시작했으면 true. Host 가 아니거나 러너가 없으면 false.</returns>
+        public bool LoadNetworkScene(int buildIndex)
+        {
+            if (buildIndex < 0 || buildIndex >= SceneManager.sceneCountInBuildSettings)
+            {
+                Debug.LogError(
+                    $"씬 번호 {buildIndex} 가 빌드 목록 범위 밖입니다. " +
+                    $"지금 목록에 {SceneManager.sceneCountInBuildSettings}개가 있습니다.",
+                    this);
+
+                return false;
+            }
+
+            var runner = _sessionBackend?.ActiveRunner;
+
+            if (runner == null) { return false; }
+
+            // Host 가 아니면 부를 필요가 없다. 오류는 아니다 — 따라오는 쪽이다.
+            if (runner.IsServer == false) { return false; }
+
+            // 덮어쓰기 직전에 지금 값을 찍어둔다. 방을 나가면 여기로 되돌아간다.
+            //
+            // 로비 값을 따로 기억하는 방식은 쓰지 않는다. 그 값이 안 잡히는 경로가 있다 —
+            // 로비 씬 번호가 빌드 목록 범위 밖이면 BootstrapSceneLoader 가
+            // SetNetworkScene 을 부르기 전에 반환하는데, 게임 씬 번호는 따로 검증하므로
+            // 게임 씬 전환은 성공한다. 그러면 되돌릴 기준이 없어진다
+            // (Task 107 MR 리뷰 지적, 2026-08-31).
+            //
+            // 여기서 찍으면 앞이 로비든 Bootstrap 이든 "가기 전 상태" 로 정확히 돌아간다.
+            // 이 메서드를 부르기 전에 SetNetworkScene 이 불려야 한다는 전제도 사라진다.
+            _preGameScene = _networkScene;
+            _spawnBeforeGame = _spawnPlayers;
+
+            // 씬 상태와 같은 자리에서 역할도 찍는다. 지금은 로비가 아직 살아 있다 —
+            // 게임 씬이 열리면 로비 백엔드가 사라져 물어볼 곳이 없어진다.
+            CaptureRoles();
+
+            // 본게임 씬에서는 항상 세운다. 스폰은 Host 에서만 일어나므로
+            // 이 플래그도 Host 것만 의미가 있다 (PlayerSpawner 가 IsServer 로 거른다).
+            _networkScene = SceneRef.FromIndex(buildIndex);
+            _spawnPlayers = true;
+            _matchSceneActive = true;
+
+            runner.LoadScene(SceneRef.FromIndex(buildIndex));
+
+            return true;
+        }
+
+        /// <summary>
+        /// 로비 참가자의 확정 역할을 <see cref="_roleSnapshot"/> 에 옮겨 담는다.
+        /// 반드시 로비가 살아 있을 때 불러야 한다.
+        /// </summary>
+        /// <remarks>
+        /// <b><c>Unassigned</c> 는 담지 않는다.</b> 카운트다운 전에는 전원이 그 값이라,
+        /// 담아두면 "역할이 있는데 Unassigned" 와 "아예 못 찍었다" 가 구분되지 않는다.
+        /// 없는 사람은 조회에서 <c>Unassigned</c> 로 나오므로 결과는 같고, 뜻만 분명해진다.
+        /// </remarks>
+        private void CaptureRoles()
+        {
+            _roleSnapshot.Clear();
+
+            var players = _lobby?.Players;
+
+            if (players == null) { return; }
+
+            for (var i = 0; i < players.Count; i++)
+            {
+                var info = players[i];
+
+                if (info.FinalRole == FinalRole.Unassigned) { continue; }
+
+                _roleSnapshot[info.Id] = info.FinalRole;
+            }
+        }
+
+        /// <summary>
+        /// 찍어둔 확정 역할을 돌려준다. 모르면 <see cref="FinalRole.Unassigned"/>.
+        /// <see cref="PlayerSpawner"/> 가 자리를 고를 때 쓴다.
+        /// </summary>
+        /// <remarks>
+        /// <b>모른다고 스폰을 막지 않는다.</b> 역할 없이도 사람은 서야 한다.
+        /// 스포너가 <c>Unassigned</c> 를 "아무 자리나" 로 다룬다.
+        /// </remarks>
+        /// <summary>
+        /// 그 사람의 확정 역할을 찾는다. 없으면 <c>false</c>.
+        ///
+        /// <para>
+        /// <b>Host 에서만 값이 있다.</b> 스냅샷을 찍는 <see cref="CaptureRoles"/> 가
+        /// <see cref="LoadNetworkScene"/> 안, 그것도 <c>IsServer</c> 검사 뒤에 있다.
+        /// <b>클라이언트에서 부르면 언제나 <c>false</c> 다</b> — 컴파일도 되고 예외도 안 난다.
+        /// </para>
+        ///
+        /// <code>
+        /// 찍힘    LoadNetworkScene   게임 씬으로 넘어가기 직전
+        /// 지워짐  ReleaseSpawnState  방이 끝날 때
+        /// </code>
+        ///
+        /// <para>
+        /// <b><c>false</c> 는 세 가지를 뭉뚱그린다.</b> Host 가 아니거나, 아직 게임 씬에
+        /// 안 들어갔거나, 그 사람이 로비 명부에 없거나(중도 참가).
+        ///
+        /// <b>나누지 않는 근거는 소비자 쪽에 있다.</b> Interaction 의 처리 문법이
+        /// "역할 없음 = 요청 무시" 하나뿐이라, 셋을 갈라 받아도 다르게 행동할 방법이 없다
+        /// (2026-09-01 확인). <see cref="FinalRole.Unassigned"/> 까지 네 경우가
+        /// 같은 곳으로 수렴한다. <b>지금 없어서가 아니라 앞으로도 필요 없다.</b>
+        /// 다르게 행동해야 하는 소비자가 생기면 그때 나눈다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>못 찾으면 <paramref name="role"/> 은 <see cref="FinalRole.Unassigned"/> 다.</b>
+        /// 돌려주는 값을 무시하고 <paramref name="role"/> 만 써도 안전하다 —
+        /// 우연이 아니라 보장이다.
+        /// </para>
+        ///
+        /// <para>
+        /// Interaction 담당 요청으로 열었다 (2026-09-01). 그쪽 어댑터가 경계에서
+        /// <see cref="PlayerRef"/> 를 받으므로 이 모양이 맞다.
+        /// <see cref="FusionLobbyBackend.ToPlayerId"/> 가 <c>internal</c> 이라
+        /// 바깥에서는 직접 변환할 수 없다.
+        /// </para>
+        /// </summary>
+        public bool TryResolveRole(PlayerRef player, out FinalRole role)
+            => _roleSnapshot.TryGetValue(FusionLobbyBackend.ToPlayerId(player), out role);
+
+        /// <summary>
+        /// 스포너에게 넘길 역할. 모르면 <see cref="FinalRole.Unassigned"/>.
+        /// 조회는 <see cref="TryResolveRole"/> 하나만 쓴다 — 두 벌이 되면 갈라진다.
+        /// </summary>
+        private FinalRole ResolveRole(PlayerRef player)
+            => TryResolveRole(player, out var role) ? role : FinalRole.Unassigned;
+
         private void Awake()
         {
             // 씬을 넘어 살아남는 객체라 중복 생성이 조용한 버그가 된다 (GIT_RULES 164행).
@@ -172,10 +607,14 @@ namespace GetOut.Network
             _instance = this;
             DontDestroyOnLoad(gameObject);
 
-            // 씬을 지금 붙잡아 둔다.
-            // 세션을 한 번 끊으면 활성 씬이 Fusion 의 임시 씬으로 바뀌어,
-            // 그때 읽으면 두 번째 방부터 빌드 목록에 없는 씬을 가리키게 된다.
-            _sessionBackend = new FusionSessionBackend(CreateRunner, ResolveSessionScene());
+            // 지금 씬을 기본값으로 잡아둔다. Bootstrap 에서 초기화하면 Bootstrap 이 들어간다.
+            // 로비로 넘어갈 때 SetNetworkScene 으로 바뀐다.
+            //
+            // 활성 씬을 늦게 읽지 않는 이유는 FusionSessionBackend 생성자 주석에 있다.
+            // 세션을 한 번 끊으면 활성 씬이 Fusion 의 임시 씬으로 바뀐다.
+            _networkScene = ResolveSessionScene();
+
+            _sessionBackend = new FusionSessionBackend(CreateRunner, () => _networkScene);
 
             _session = new SessionCoordinator(
                 _sessionBackend,
@@ -197,7 +636,10 @@ namespace GetOut.Network
             // 여기서 막지 않으면 사람이 들어올 때마다 같은 오류가 반복해서 나온다.
             if (playerPrefab != null)
             {
-                _spawner = new PlayerSpawner(playerPrefab);
+                // 역할은 함수로 넘긴다. 스냅샷을 통째로 주면 스포너가 사전 수명까지
+                // 신경 써야 하고, 여기서 값을 갱신해도 스포너가 옛 사본을 들게 된다.
+                // FusionSessionBackend 가 씬을 Func 로 받는 것과 같은 이유다.
+                _spawner = new PlayerSpawner(playerPrefab, ResolveRole);
             }
             else
             {
@@ -404,7 +846,7 @@ namespace GetOut.Network
             // 2026-08-27 에 실제로 그 상태를 봤다.
             var lobby = new LobbyCoordinator(
                 backend,
-                new PreferenceRandomRoleAssignment(count => Random.Range(0, count)),
+                new PreferenceRandomRoleAssignment(count => UnityEngine.Random.Range(0, count)),
                 () => Time.unscaledTimeAsDouble,
 
                 // 로비를 벗어났음을 세션에 알리는 통로.
@@ -437,14 +879,22 @@ namespace GetOut.Network
             // 스폰도 같은 이유로 여기서 한 번 훑는다.
             // 방을 연 사람 자신은 러너 콜백이 이 시점보다 먼저 지나가 있다.
             //
-            // 게임 씬이 생기면 이 호출이 "씬을 다 읽었다" 시점으로 옮겨간다.
-            // 옮겨도 PlayerSpawner 안쪽은 바뀌지 않는다.
-            _spawner?.SpawnAll(runner);
+            // 로비에서는 세우지 않는다. 아직 바닥이 없어 그대로 떨어진다
+            // (2026-08-31 실측: 이 줄을 막지 않아 로비에서 수직속도 -266 이 나왔다).
+            //
+            // 게임 씬은 "씬을 다 읽었다" 시점의 SpawnAll 이 맡는다.
+            // 옛 주석이 예고한 이동이 그것이고, 이 줄은 로비 전용으로 남는다.
+            if (_spawnPlayers) { _spawner?.SpawnAll(runner); }
 
             // 전부 성공했다. 이제 밖에 내놓는다.
             lobby.LobbyExited += HandleLobbyExited;
 
             _lobby = lobby;
+
+            // 알리기 전에 세운다. LobbyAvailable 을 받은 UI 가 그 자리에서
+            // LobbyLoadout 을 읽는데 아직 null 이면 안 된다.
+            _lobbyLoadout = new LobbyLoadoutCatalog();
+
             _awaitingLobbyBackend = false;
 
             // 대입한 다음에 알린다. 먼저 알리면 구독자가 읽는 순간 아직 null 이다.
@@ -469,7 +919,8 @@ namespace GetOut.Network
         {
             NotifyPlayerJoined(_lobby, player);
 
-            _spawner?.Spawn(_sessionBackend.ActiveRunner, player);
+            // 로비에 있는 동안은 세우지 않는다. 본게임 씬을 읽을 때 SpawnAll 이 전원을 세운다.
+            if (_spawnPlayers) { _spawner?.Spawn(_sessionBackend.ActiveRunner, player); }
         }
 
         /// <summary>
@@ -493,6 +944,28 @@ namespace GetOut.Network
         {
             _lobby?.NotifyPlayerLeft(FusionLobbyBackend.ToPlayerId(player));
 
+            // 몸을 치우기 전에 알린다. 받는 쪽이 Runner.TryGetPlayerObject 로 마지막
+            // 위치를 읽어 장비를 떨어뜨리는데, 디스폰 뒤에는 그 오브젝트가 없다.
+            //
+            // 구독자에서 난 예외가 몸 치우기를 막으면 나간 사람이 그 자리에 그대로
+            // 서 있는다. 구독자는 씬 오브젝트라 구독을 안 풀고 사라질 수 있어
+            // 실제로 던질 수 있다 — NetworkSceneLoaded 와 같은 이유로 감싼다.
+            try
+            {
+                PlayerLeftSession?.Invoke(player);
+            }
+            catch (System.Exception exception)
+            {
+                // 예외만 찍으면 읽는 사람이 「무엇이 안 끝났는가」를 모른다.
+                // 이 구독자가 좌석·함정 지점·장비를 걷고 이탈 판정을 내는 쪽이라,
+                // 중간에 끊기면 마지막 도둑이 나가도 경기가 끝나지 않는다 —
+                // 시간이 다 차기를 기다려야 끝난다. 그게 어디서 왔는지 알려준다.
+                Debug.LogError(
+                    $"이탈 통보 구독자가 던졌습니다. player={player} — 좌석·함정 지점·장비 정리와 "
+                    + "이탈 판정이 중간에 끊겼을 수 있습니다. 아래 예외를 보세요.", this);
+                Debug.LogException(exception, this);
+            }
+
             _spawner?.Despawn(_sessionBackend.ActiveRunner, player);
         }
 
@@ -514,8 +987,61 @@ namespace GetOut.Network
             if (_spawner != null)
             {
                 _spawner.NotifySceneChanged();
-                _spawner.SpawnAll(_sessionBackend.ActiveRunner);
+
+                // 로비에서는 세우지 않는다. 아직 바닥이 없어 그대로 떨어진다.
+                if (_spawnPlayers) { _spawner.SpawnAll(_sessionBackend.ActiveRunner); }
             }
+
+            // 로비 연습 장비는 씬이 바뀌면 끝난다. 본게임 장비는 Scene 진입 시 역할별로
+            // 새로 초기화되며 이 값과 무관하다 — 살려두면 UI 가 본게임 HUD 를 여기에
+            // 붙여 로비 연습 수량을 본게임에 표시할 수 있다.
+            //
+            // 여기여야 한다 — 처음에 씬을 로드하는 자리에 뒀는데 그건 Host 전용이라
+            // 클라이언트에서는 안 지워졌다 (실측으로 잡았다). UI 는 전 피어에서 도는데
+            // 정작 클라에 값이 남아 있었다 — 바로 아래 주석이 말하는 그 함정이다.
+            //
+            // 조건 없이 지우는 근거는 "세션의 첫 씬 로드가 로비"라는 것 하나다.
+            // 그때는 아직 로비 백엔드를 못 찾았으므로 없는 것을 지운다.
+            //
+            // ⚠️ 다시 세우는 곳은 로비 백엔드를 처음 찾은 자리 한 군데뿐이고,
+            //    그 경로는 _awaitingLobbyBackend 가 false 가 된 뒤로는 안 돈다.
+            //    그래서 "경기 후 로비 복귀" 처럼 로비 씬을 다시 로드하는 경로가
+            //    생기면 여기서 지운 값이 영영 안 돌아온다. 그때는 지우는 조건을
+            //    "본게임 씬인가" 로 좁히거나, 로비 백엔드 탐색을 다시 열어야 한다.
+            //    지금은 LoadNetworkScene 호출자가 게임 씬 하나뿐이라 안 걸린다.
+            _lobbyLoadout = null;
+
+            // 전 피어가 찾아본다. Host 만 스폰하지만, 클라이언트도 스스로 찾지 않으면
+            // 국면을 영원히 못 본다 — 씬 전환은 Host 만 시작하기 때문이다.
+            BeginLookingForMatchBackend();
+
+            // 명부를 여기서 찍는다. 이름은 로비 백엔드가 실어 오는데 게임 씬이 열리면
+            // 그 백엔드가 디스폰돼 물어볼 곳이 없어진다. 코디네이터(_lobby)는 씬을 넘어
+            // 살아남아 마지막으로 받은 목록을 들고 있다 — 그것을 베낀다.
+            //
+            // 이 함수여야 한다 — CaptureRoles 는 LoadNetworkScene 안이고 그 함수는
+            // Host 전용(IsServer 검사)이라 클라이언트는 아예 안 돈다. 클라이언트가
+            // 끼어들 수 있는 자리는 「씬을 다 읽었다」 하나다. 티켓-184 에서 같은
+            // 함정을 실측으로 잡았다.
+            //
+            // 함수 안에서의 자리는 두 조건 사이다.
+            //   앞이어야 하는 것   NetworkSceneLoaded 알림 — 받은 UI 가 그 자리에서
+            //                    명부를 읽는데 아직 비어 있으면 안 된다
+            //   뒤로 미룬 것       BeginLookingForMatchBackend — 이 줄은 try 로 감싸여
+            //                    있지 않아서, 여기서 예외가 나면 탐색까지 같이 죽는다
+            var hadParticipants = _participants.Count > 0;
+            _participants = MatchRosterRules.Build(_lobby?.Players);
+
+            // 명부가 바뀌면 CanSpectate 의 답도 바뀐다 — 명부에 없으면 거짓이기 때문이다.
+            // 로비에서 미리 구독한 화면은 이 알림이 없으면 명부가 빈 채로 굳는다.
+            //
+            // 「새 명부가 비었나」가 아니라 「둘 중 하나라도 있었나」로 본다.
+            // 새 것만 보면 5명 → 0명이 조용히 지나간다 — 그때가 답이 제일 크게
+            // 바뀌는 순간이다. 아래 ReleaseSpawnState 도 옛 상태를 본다.
+            //
+            // 여기 둬도 위 표의 「뒤로 미룬 것」에 안 걸린다 — 이 알림은 안에서
+            // 예외를 막으므로 아래 탐색·알림을 죽이지 않는다.
+            if (hadParticipants || _participants.Count > 0) { RaiseSpectatorTargetsChanged(); }
 
             // 알림이 먼저 나가면 UI 가 로딩을 지우는데 아직 아무도 안 서 있다.
             // 구독자에서 난 예외가 스폰까지 되돌리면 안 되므로 여기서 막는다.
@@ -527,6 +1053,603 @@ namespace GetOut.Network
             {
                 Debug.LogException(exception, this);
             }
+        }
+
+
+        // ────────────────────────────────────────────────────────────
+        //  경기 백엔드 — 로비 백엔드와 같은 스폰·발견 방식이다
+        // ────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// 지금 국면. 백엔드가 아직 없으면 <see cref="MatchPhase.Preparation"/> 이다.
+        ///
+        /// <para>
+        /// 준비를 기본값으로 두는 이유는 그것이 유일하게 안전한 오답이기 때문이다 —
+        /// 늦게 받은 피어가 잠깐 준비로 보이면 다음 복제에 따라잡지만, 종료로 보이면
+        /// 그 사이에 종료 연출이 뜬다.
+        /// </para>
+        /// </summary>
+        public MatchPhase CurrentMatchPhase
+            => _matchBackend == null ? MatchPhase.Preparation : _matchBackend.Phase;
+
+        /// <summary>경기 백엔드가 서서 국면을 물어볼 수 있는가.</summary>
+        public bool IsMatchPhaseReady => _matchBackend != null && _matchBackend.IsReady;
+
+        /// <summary>
+        /// 국면 · 시계 유무 · 남은 시간을 <b>한 번에</b> 읽는다. UI 가 HUD 에 쓰는 값이다.
+        ///
+        /// <para>
+        /// <b>따로 읽지 말라는 뜻이다.</b> <see cref="CurrentMatchPhase"/> ·
+        /// <see cref="IsMatchPhaseReady"/> · <see cref="TryGetMatchElapsedSeconds"/> 를
+        /// 차례로 부르면 그 사이에 값이 바뀌어 「국면은 침입인데 시계는 아직 없음」 같은
+        /// <b>찢어진 조합</b>이 나온다. 화면에 그리면 사용자가 모순된 HUD 를 본다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>기존 조회는 그대로 둔다.</b> Interaction 어댑터가
+        /// <see cref="TryGetMatchElapsedSeconds"/> 로 본게임 경과를 받아
+        /// <c>EscapeTimeWindow.JudgeAt</c> 에 넘기는데, 그 쪽이 필요한 것은 남은 시간이
+        /// 아니라 경과다. 화면용 값과 판정용 값을 한 표면으로 합치면 둘 중 하나가
+        /// 상대에게 맞지 않는 모양이 된다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>타이머는 이 값을 주기적으로 다시 읽어 그린다.</b> 카운트다운은 초마다
+        /// 바뀌는 값이라 이벤트로 밀 수 없다 — 계약 v1 불변조건 6(폴링 금지)의
+        /// 예외이고, 그 근거는 계약 근거 문서에 적었다. 국면 전환처럼
+        /// <b>순간</b>이 필요한 것은 <see cref="MatchPhaseChanged"/> 를 쓴다.
+        /// </para>
+        ///
+        /// <para>백엔드가 아직 없으면 준비 · 시계 없음 · 0 이다.</para>
+        /// </summary>
+        public MatchPhaseSnapshot CurrentMatchSnapshot
+            => _matchBackend == null
+                ? MatchPhaseSnapshot.NotReady
+                : _matchBackend.Snapshot;
+
+        /// <summary>
+        /// 본게임 참가자 명부 — 이름과 확정 역할. <b>Host·Client 양쪽에서 읽힌다.</b>
+        ///
+        /// <para>
+        /// <c>UI_UX</c> 8.5 가 「도둑팀 상태 — 이름과 상태 아이콘」을 요구한다.
+        /// <b>상태 아이콘은 여기 없다</b> — 속박·수면·기절은 Interaction·Player 것이다.
+        /// 여기 담으면 같은 값이 두 경로로 흐르고 어느 쪽이 최신인지가 갈린다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>⚠️ 다만 UI 가 그 상태를 물을 경로가 아직 없다.</b> 조회 인터페이스
+        /// <c>IIncapacitationQuery</c> 는 <c>GetOut.Core</c> 에, 유일한 구현
+        /// <c>PlayerHealthController</c> 는 <c>GetOut.Player</c> 에 있는데
+        /// <c>GetOut.UI</c> 는 둘 다 참조하지 않는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>이 목록은 이름과 역할까지만 준다.</b> 상태를 붙이는 경로는 별도 계약이
+        /// 필요하고, 경기 결과 읽기 계약과 같은 종류의 문제다 — 값은 있는데 UI 가
+        /// 닿을 어셈블리가 없다. <b>이 목록을 쓰는 쪽이 그것까지 된다고 가정하지 않게
+        /// 여기 적어 둔다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// <b><see cref="TryResolveRole"/> 과 다른 값이다.</b> 저쪽은 <b>Host 전용</b>
+        /// 스폰용 스냅샷이라 클라이언트에서는 언제나 <c>false</c> 다. 이 목록은 전 피어가
+        /// 읽는 표시용이다. 둘이 같은 원천(<see cref="Lobby"/> 의 참가자 목록)을 보지만
+        /// 찍는 시점이 다르다 — 저쪽은 씬 로드 <b>전</b>(스폰이 바로 필요해서),
+        /// 이쪽은 씬 로드 <b>완료 후</b>(클라이언트가 그때만 끼어들 수 있어서)다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>경기 중 바뀌지 않는다.</b> 경기 중 입장이 없고, 이탈해도 항목을 지우지
+        /// 않는다 — UI 가 「이탈」로 표시할 대상이 남아 있어야 한다. 그래서 변경
+        /// 이벤트가 없고, <b>UI 는 매핑을 한 번 만들어 끝까지 쓸 수 있다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// <b>순서가 전 피어에서 같다.</b> <c>StableOrder</c> 로 정렬한다 —
+        /// 피어마다 순서가 다르면 같은 화면이 서로 다르게 그려진다.
+        /// </para>
+        ///
+        /// <para>비어 있으면 아직 본게임 씬을 안 읽었거나 로비를 안 지난 판이다.</para>
+        ///
+        /// <para>
+        /// <b>⚠️ 역할로 거를 때 <c>Unassigned</c> 를 같이 버리지 않는다.</b>
+        /// 도둑팀 HUD 를 그리려고 <c>Role == Thief</c> 로 필터하면, 어떤 이유로 역할이
+        /// <c>Unassigned</c> 로 남은 사람이 <b>화면에서 사라진다</b> — 이 목록이 그를
+        /// 일부러 담고 있는 이유가 바로 그걸 막으려는 것인데, 거르는 쪽에서 되살아난다.
+        /// </para>
+        ///
+        /// <para>
+        /// <c>Unassigned</c> 는 <b>「도둑이 아니다」가 아니라 「모른다」</b>다.
+        /// 카운트다운이 끝나면 전원 확정되므로 정상 흐름에는 없지만, 나왔을 때
+        /// <b>역할 없이 보이는 편이 사라지는 것보다 낫다.</b>
+        /// </para>
+        /// </summary>
+        public IReadOnlyList<MatchParticipant> MatchParticipants => _participants;
+
+        /// <summary>
+        /// <b>지금 이 사람을 관전해도 되는가.</b> 모르면 언제나 거짓이다.
+        ///
+        /// <para>
+        /// 판정은 Interaction 이 한다 — 개인 결과가 미확정이고 속박이 아닌 도둑이다.
+        /// 이 클래스는 <b>부르기 전후로 지키는 약속</b>만 담당한다.
+        /// </para>
+        ///
+        /// <code>
+        /// 1  명부에 없는 id 면        거짓
+        /// 2  술어가 없으면            거짓
+        /// 3  술어를 부른다
+        /// 4  술어가 던지면            거짓 (예외는 밖으로 안 나간다)
+        /// </code>
+        ///
+        /// <para>
+        /// <b>1번을 이 클래스가 하는 것은 UI 요청이다</b> (2026-09-04) — 공개 표면의
+        /// 약속이 술어 구현과 무관해야 한다. 명부를 이미 들고 있고 정원이
+        /// <see cref="LobbyRules.RequiredPlayerCount"/> 명이라 훑는 비용은 없다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>다만 호출마다 클로저가 하나 생긴다</b> — 아래 예외 로그가 <c>id</c> 를
+        /// 캡처하기 때문이고, 술어가 던지지 않아도 만들어진다. 알림을 받았을 때만
+        /// 도는 경로라 전이 1회당 정원만큼이다. 프레임마다 부르면 그 가정이 깨진다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>명부가 비어 있는 구간은 전부 거짓이다.</b> 로비와 씬 로드 이전이 그렇고,
+        /// 그때는 관전할 대상 자체가 없으므로 맞는 답이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>목록으로 내지 않는다.</b> 부를 때마다 새 목록을 만들면 프레임마다
+        /// 쓰레기가 쌓인다. 정원이 5명이라 UI 가
+        /// <see cref="MatchParticipants"/> 를 이 술어로 거르는 편이 싸다 (UI 동의).
+        /// </para>
+        /// </summary>
+        public bool CanSpectate(PlayerId id)
+            => SpectatorTargetRules.CanSpectate(
+                _participants,
+                _spectatorTargetCheck,
+                id,
+                exception =>
+                {
+                    // 무엇이 안 됐는지 적는다. 예외만 찍으면 읽는 사람이 관전 문제인지 모른다.
+                    Debug.LogError(
+                        $"관전 대상 판정이 던졌습니다. id={id} — 그 사람이 관전 대상에서 "
+                        + "빠졌을 수 있습니다. 아래 예외를 보세요.", this);
+                    Debug.LogException(exception, this);
+                });
+
+        /// <summary>
+        /// 관전 가능한 대상 집합이 바뀐 순간. <b>누가 바뀌었는지는 싣지 않는다.</b>
+        ///
+        /// <para>
+        /// 받은 쪽은 <see cref="MatchParticipants"/> 를 <see cref="CanSpectate"/> 로
+        /// 다시 거르면 된다. 「누가」를 실어도 결국 전체를 다시 훑게 되므로 싣지 않는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>이게 없으면 UI 가 매 프레임 물어야 한다</b> — 그게 폴링이고 계약 v1
+        /// 불변조건 6 이 금지한다. <see cref="MatchPhaseChanged"/> 와 같은 이유·같은 모양이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>답이 달라지는 모든 자리에서 낸다.</b> Interaction 이 내는 것은 하나이고
+        /// 나머지 넷은 이 클래스가 낸다.
+        /// </para>
+        ///
+        /// <code>
+        /// Interaction   탈출·속박·속박 해제·이탈로 집합이 달라질 때
+        /// 이 클래스     술어가 등록·교체·해제될 때
+        ///               명부가 찰 때     (씬 로드 완료)
+        ///               명부가 비워질 때  (방 종료)
+        ///               술어를 놓을 때    (경기 백엔드 정리)
+        /// </code>
+        ///
+        /// <para>
+        /// <b>같은 값으로 다시 등록하면 내지 않는다.</b> 답이 안 바뀌었는데 알리면
+        /// 받는 쪽이 명부를 헛되이 다시 훑는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>방이 끝날 때는 두 번 날 수 있다.</b> 술어와 명부를 각각 놓기 때문이다
+        /// (<c>AbandonLobbyBackend</c>). 두 번 다 답은 「전부 거짓」이라 받는 쪽은
+        /// 그냥 다시 거르면 된다 — 지우려면 두 정리 함수가 서로를 알아야 해서 두지 않았다.
+        /// </para>
+        /// </summary>
+        public event Action SpectatorTargetsChanged;
+
+        /// <summary>
+        /// <b>Interaction 이 부른다.</b> 유효 대상 집합이 달라졌음을 알린다.
+        ///
+        /// <para>
+        /// 집합이 실제로 달라지지 않았으면 부르지 않아도 된다 — 이미 속박된 대상에
+        /// 속박이 또 적용되는 경우 같은 것 (2026-09-04 UI 합의).
+        /// </para>
+        /// </summary>
+        public void NotifySpectatorTargetsChanged() => RaiseSpectatorTargetsChanged();
+
+        /// <summary>
+        /// 구독자에서 난 예외를 여기서 막는다. 안 막으면 부른 쪽으로 올라가는데,
+        /// 그 쪽은 Interaction 의 상태 전이 코드다 —
+        /// <see cref="HandleMatchPhaseChanged"/> 와 같은 이유다.
+        /// </summary>
+        private void RaiseSpectatorTargetsChanged()
+        {
+            try
+            {
+                SpectatorTargetsChanged?.Invoke();
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogError(
+                    "관전 대상 변경 구독자가 던졌습니다 — 관전 화면이 옛 대상을 "
+                    + "들고 있을 수 있습니다. 아래 예외를 보세요.", this);
+                Debug.LogException(exception, this);
+            }
+        }
+
+        /// <summary>
+        /// 국면이 바뀐 순간. <b>새 국면</b>을 넘긴다. <b>Host·Client 양쪽에서 발생한다.</b>
+        ///
+        /// <para>
+        /// <c>UI_UX</c> 8.5 가 「단계 전환 시 짧은 공지」와 「본게임 5분에 자동차·하수구
+        /// 활성화 자막」을 요구한다. <b>공지는 「바뀐 순간」이 있어야 띄운다.</b>
+        /// 조회만 있으면 UI 가 직전 값을 들고 매 프레임 비교해야 하는데, 그게 폴링이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>구독을 유지해도 된다.</b> 경기 백엔드는 판마다 교체되지만 이 이벤트는
+        /// 이 클래스의 것이고, 이 클래스는 <c>DontDestroyOnLoad</c> 로 세션을 넘어 산다.
+        /// 붙고 놓는 것은 안에서 한다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>늦게 들어온 피어는 못 받는다.</b> 이미 지나간 전이는 그 피어에게 일어난
+        /// 적이 없다. 현재 값은 <see cref="CurrentMatchSnapshot"/> 으로 얻는다 —
+        /// <see cref="NetworkSceneLoaded"/> 와 조회 표면이 같이 있는 것과 같은 구조다.
+        /// </para>
+        /// </summary>
+        public event Action<MatchPhase> MatchPhaseChanged;
+
+        /// <summary>
+        /// 백엔드의 전이를 받아 밖으로 넘긴다.
+        ///
+        /// <para>
+        /// 구독자에서 난 예외를 여기서 막는다. 여기를 지나면 백엔드의
+        /// <c>Render</c> 로 올라가 그 프레임의 다른 렌더가 끊긴다 —
+        /// <see cref="NetworkSceneLoaded"/> · <see cref="PlayerLeftSession"/> 과 같은 이유다.
+        /// </para>
+        /// </summary>
+        private void HandleMatchPhaseChanged(MatchPhase phase)
+        {
+            try
+            {
+                MatchPhaseChanged?.Invoke(phase);
+            }
+            catch (System.Exception exception)
+            {
+                // 무엇이 안 됐는지 적는다. 예외만 찍으면 읽는 사람이 화면 문제인지
+                // 모른다 — 이 구독자는 전환 공지·자막을 띄우는 쪽이다.
+                Debug.LogError(
+                    $"국면 변경 구독자가 던졌습니다. phase={phase} — 전환 공지나 자막이 "
+                    + "안 떴을 수 있습니다. 아래 예외를 보세요.", this);
+                Debug.LogException(exception, this);
+            }
+        }
+
+        /// <summary>
+        /// 경기 시작이 막힌 사유. 막히지 않았으면 빈 문자열이다.
+        ///
+        /// <para>
+        /// 백엔드가 <c>[Networked]</c> 로 복제하므로 <b>클라이언트에서도 읽힌다.</b>
+        /// 문구는 등록된 검사가 만든 것을 그대로 낸다 — Network 는 문구를 만들지 않는다.
+        /// </para>
+        /// </summary>
+        public string MatchStartBlockReason
+        {
+            get
+            {
+                if (IsMatchStartBlocked == false) { return string.Empty; }
+
+                // 한 번만 문자열로 만든다. 사유는 경기당 한 번 정해지는데, 이 속성은
+                // UI 가 매 프레임 폴링하는 자리다 — 부를 때마다 만들면 버려지는
+                // 문자열이 프레임마다 쌓인다. IsMatchStartBlocked 를 NetworkBool 로
+                // 따로 둔 이유와 같다.
+                if (_cachedBlockReason.Length == 0)
+                {
+                    _cachedBlockReason = _matchBackend.MatchStartBlockReason.ToString();
+                }
+
+                return _cachedBlockReason;
+            }
+        }
+
+        /// <summary>경기 시작이 막혔는가.</summary>
+        public bool IsMatchStartBlocked => _matchBackend != null && _matchBackend.IsMatchStartBlocked;
+
+        /// <summary>
+        /// 조기 종료를 반영한다. <b>Host 에서만 실제로 바뀐다.</b>
+        /// 탈출로 소진·전원 속박·전원 결과 확정을 통보받은 쪽이 부른다.
+        /// </summary>
+        /// <returns>국면이 바뀌었으면 true. 이미 종료였으면 false 다.</returns>
+        public bool TryEndMatch() => _matchBackend != null && _matchBackend.HostEndMatch();
+
+        /// <summary>
+        /// 본게임 경과 초. <b>준비 60초는 빼고 센다.</b>
+        ///
+        /// <para>
+        /// Interaction 어댑터가 이 값을 스냅샷에 실어 보내고, 규칙(<c>CarDepartureRule</c> ·
+        /// <c>SewerEscapeRule</c>)이 <c>EscapeTimeWindow.JudgeAt</c> 을 부른다.
+        /// Network 는 <c>JudgeAt</c> 을 직접 부르지 않는다 (계약 합의 2026-09-02).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>국면도 같은 값에서 나온다.</b> 그래서 "국면은 탈출인데 홀드는 거절" 이
+        /// 생길 수 없다.
+        /// </para>
+        /// </summary>
+        /// <param name="seconds">시계가 없으면 0 이다.</param>
+        /// <returns>시계가 돌고 있으면 true.</returns>
+        public bool TryGetMatchElapsedSeconds(out float seconds)
+        {
+            if (_matchBackend == null || _matchBackend.HasClock == false)
+            {
+                seconds = 0f;
+
+                return false;
+            }
+
+            seconds = _matchBackend.MatchElapsedSeconds;
+
+            return true;
+        }
+
+        /// <summary>
+        /// 경기 시작 조건 검사를 등록한다. <b>null 이면 통과다.</b>
+        ///
+        /// <para>
+        /// 검사는 문자열을 돌려준다 — 비었으면 통과, 있으면 그 사유로 시작을 막는다.
+        /// "유효 후보가 없으면 오류를 표시하고 경기를 시작하지 않는다"(GAME_RULES)를
+        /// Network 가 혼자 판단할 수 없어(금고·하수구는 Interaction 것) 등록 지점만 낸다.
+        /// <c>TryResolveRole</c> 을 Interaction 설치 컴포넌트가 가져다 쓰는 것과 같은 방향이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>막히면 「준비」에 머무른다.</b> 침입·탈출·종료로 가지 않는 것이
+        /// "경기를 시작하지 않는다" 다. 시계는 계속 돈다 — 멈추면 원인 파악이 어려워진다.
+        /// 사유는 <c>FusionMatchBackend.MatchStartBlockReason</c> 으로 복제되니 UI 가 읽는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>백엔드가 뜨기 전에 불러도 된다.</b> 들고 있다가 붙는 순간 넘긴다 —
+        /// Interaction 설치 컴포넌트가 <c>Start()</c> 에서 등록하는데 그때 백엔드가
+        /// 아직 없을 수 있다.
+        /// </para>
+        /// </summary>
+        public void RegisterMatchStartCheck(Func<string> check)
+        {
+            _matchStartCheck = check;
+
+            _matchBackend?.SetStartCheck(check);
+        }
+
+        /// <summary>
+        /// 관전 대상 판정을 등록한다. <b>Interaction 설치 컴포넌트가 부른다.</b>
+        ///
+        /// <para>
+        /// 술어는 「이 사람을 관전해도 되는가」다 — 개인 결과가 미확정이고 속박이
+        /// 아닌 도둑. <b>수면·기절은 조건이 아니다</b> (스스로 풀리므로 자유 도둑이다).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>언제 불러도 된다.</b> 경기 백엔드와 무관하고, 등록 전에 물어보면
+        /// <see cref="CanSpectate"/> 가 거짓을 낸다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>등록·교체·해제 모두 <see cref="SpectatorTargetsChanged"/> 를 낸다.</b>
+        /// 등록 순간에 답이 달라지기 때문이다 — 그 전에는 전부 거짓이었다.
+        /// <c>null</c> 을 넘기면 해제다. <b>같은 것을 다시 넣으면 내지 않는다.</b>
+        /// </para>
+        /// </summary>
+        public void RegisterSpectatorTargetCheck(Func<PlayerId, bool> check)
+        {
+            // 같은 것을 다시 넣으면 답이 안 바뀐다. 그때는 알리지 않는다.
+            if (ReferenceEquals(_spectatorTargetCheck, check)) { return; }
+
+            _spectatorTargetCheck = check;
+
+            RaiseSpectatorTargetsChanged();
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>
+        /// <b>S15P21E101-170 검증 전용.</b> 씬 전환 없이 경기 백엔드를 세운다.
+        ///
+        /// <para>
+        /// 경기 백엔드는 본게임 씬을 다 읽은 뒤에 뜨는데, Network/dev 에는 게임 씬이 없어
+        /// 그 경로를 탈 수 없다. 복제와 권한을 확인하려면 입구가 하나 필요하다.
+        /// </para>
+        ///
+        /// <para>
+        /// 클라이언트에서 누르면 <b>다시 찾기 시작</b>이라는 뜻이다 — 스폰은 어차피
+        /// <c>runner.IsServer</c> 가 거른다. 테스트 씬에서는 Host 가 버튼을 늦게 누르므로
+        /// 클라이언트의 첫 찾기가 이미 시한을 넘겼을 수 있다.
+        /// </para>
+        ///
+        /// <para>실제 시계가 붙는 Task 171 에서 이 메서드와 MatchPhaseProbe 를 같이 지운다.</para>
+        /// </summary>
+        public void DebugBeginMatchBackend()
+        {
+            _matchSceneActive = true;
+
+            BeginLookingForMatchBackend();
+        }
+#endif
+
+        /// <summary>
+        /// 씬을 다 읽었다. <b>전 피어가</b> 경기 백엔드를 찾기 시작한다.
+        ///
+        /// <para>
+        /// <b>Host 만 스폰하지만 찾는 것은 전원이 한다.</b> 씬 전환은 Host 만 시작하므로
+        /// (<see cref="LoadNetworkScene"/> 이 <c>IsServer</c> 로 거른다) "본게임 씬인가" 를
+        /// 아는 것도 Host 뿐이다. 클라이언트가 그 판단을 기다리면 국면을 영영 못 본다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>못 찾는 것이 정상인 경우가 있다.</b> 로비 씬 로드에는 경기 백엔드가 없다.
+        /// 그래서 시한이 지나도 조용히 멈추고, 오류로 남기는 것은 <b>Host 가 스폰을
+        /// 요청했는데도 못 찾은 경우</b>뿐이다.
+        /// </para>
+        ///
+        /// <para>이미 붙어 있으면 아무것도 하지 않는다.</para>
+        /// </summary>
+        private void BeginLookingForMatchBackend()
+        {
+            if (_matchBackend != null) { return; }
+            if (_awaitingMatchBackend) { return; }
+
+            _awaitingMatchBackend = true;
+            _matchBackendSpawnRequested = false;
+            _matchBackendDeadline = Time.unscaledTimeAsDouble + MatchBackendTimeoutSeconds;
+        }
+
+        /// <summary>
+        /// 경기 백엔드를 찾는다. Host 는 본게임 씬일 때 스폰까지 한다.
+        ///
+        /// <para>
+        /// <b>실패해도 세션을 닫지 않는다.</b> 로비 백엔드가 없으면 사용자가 아무것도 못 하는
+        /// 상태에 갇히지만, 국면이 없으면 국면 표시와 종료가 안 될 뿐 이동과 상호작용은 돈다.
+        /// 방을 닫아버리면 그 편이 더 나쁘다.
+        /// </para>
+        /// </summary>
+        private void PumpMatchBackend()
+        {
+            var runner = _sessionBackend.ActiveRunner;
+
+            if (runner == null)
+            {
+                // 세션이 없으면 찾을 것도 없다. 로비 백엔드와 달리 오류가 아니다.
+                StopLookingForMatchBackend();
+                return;
+            }
+
+            // 스폰은 Host 가 본게임 씬으로 넘어갔을 때만 한다.
+            // 클라이언트와 로비 씬은 이 블록을 통째로 건너뛴다.
+            if (_matchSceneActive && runner.IsServer && _matchBackendSpawnRequested == false)
+            {
+                if (matchBackendPrefab == null)
+                {
+                    AbandonMatchBackend(
+                        $"{nameof(matchBackendPrefab)} 이 비어 있습니다. " +
+                        "NetworkServices 의 인스펙터에 Match Backend Prefab 을 지정하세요.");
+
+                    return;
+                }
+
+                // 로비 백엔드와 같은 이유로 SpawnAsync 다.
+                // 동기 Spawn 은 프리팹이 아직 메모리에 없으면 예외를 던진다.
+                runner.SpawnAsync(matchBackendPrefab);
+                _matchBackendSpawnRequested = true;
+            }
+
+            // GetAllBehaviours 는 리스트를 비우지 않고 덧붙인다. 반드시 먼저 비운다.
+            _foundMatchBackends.Clear();
+
+            runner.GetAllBehaviours(_foundMatchBackends);
+
+            if (_foundMatchBackends.Count > 0)
+            {
+                var backend = _foundMatchBackends[0];
+
+                // 러너는 Spawned() 전에도 컴포넌트를 목록에 넣어준다.
+                // 그 사이에 [Networked] 속성을 읽으면 예외가 난다.
+                if (backend.IsReady)
+                {
+                    _matchBackend = backend;
+                    _awaitingMatchBackend = false;
+
+                    // 등록이 백엔드보다 먼저 올 수 있다. 들고 있던 검사를 여기서 넘긴다.
+                    _matchBackend.SetStartCheck(_matchStartCheck);
+
+                    // 국면 전이를 밖으로 이어 낸다. 백엔드는 경기마다 교체되는
+                    // 오브젝트라 UI 가 직접 구독하면 판마다 다시 붙어야 한다 —
+                    // 여기서 한 번 받아 이 클래스의 이벤트로 넘긴다.
+                    _matchBackend.PhaseChanged += HandleMatchPhaseChanged;
+
+                    // 붙은 순간을 남긴다. 이 줄이 없으면 "국면이 안 바뀐다" 는 신고가 들어와도
+                    // 백엔드를 못 찾은 것인지 전이가 안 된 것인지 로그로 못 가른다.
+                    // 클라이언트에도 찍혀야 한다 — 스폰은 Host 만 하지만 찾기는 전원이 한다.
+                    Debug.Log($"경기 국면 백엔드에 붙었습니다. Host={runner.IsServer}", this);
+
+                    return;
+                }
+            }
+
+            if (Time.unscaledTimeAsDouble < _matchBackendDeadline) { return; }
+
+            // 여기부터는 시한이 지났다.
+            // Host 가 스폰을 요청했는데도 못 찾았다면 진짜 고장이다.
+            if (_matchBackendSpawnRequested)
+            {
+                AbandonMatchBackend(
+                    $"{MatchBackendTimeoutSeconds}초를 넘겼습니다. 찾은 개수={_foundMatchBackends.Count}. " +
+                    "0 이면 스폰이 안 된 것이고, 1 이상이면 Spawned() 가 불리지 않은 것입니다.");
+
+                return;
+            }
+
+            // 스폰을 요청한 적이 없으면 이 씬에 경기 백엔드가 없는 것이다 — 로비 씬이 그렇다.
+            StopLookingForMatchBackend();
+        }
+
+        /// <summary>
+        /// 경기 백엔드를 세우지 못했다. 기다림만 멈추고 세션은 그대로 둔다.
+        /// 이유를 남기지 않으면 국면이 안 바뀌는 이유를 아무도 못 찾는다.
+        /// </summary>
+        private void AbandonMatchBackend(string reason)
+        {
+            StopLookingForMatchBackend();
+
+            Debug.LogError($"경기 국면 백엔드를 세우지 못했습니다. {reason}", this);
+        }
+
+        /// <summary>찾기를 멈춘다. 없는 것이 정상인 경우라 로그를 남기지 않는다.</summary>
+        private void StopLookingForMatchBackend()
+        {
+            _awaitingMatchBackend = false;
+            _matchBackendSpawnRequested = false;
+        }
+
+        /// <summary>
+        /// 붙여둔 경기 백엔드를 놓는다. 다음 경기에서 새로 찾게 하려는 것이다.
+        /// 들고 있으면 지난 경기의 디스폰된 백엔드에 국면을 물어보게 된다.
+        /// </summary>
+        private void ReleaseMatchBackend()
+        {
+            // 구독을 먼저 끊는다. 참조를 버린 뒤에는 끊을 대상이 없다.
+            //
+            // 디스폰된 백엔드가 Despawned 에서 자기 이벤트를 비우지만, 그 순서를
+            // 여기서 기대하지 않는다 — 백엔드를 못 찾아 놓는 경로도 있다.
+            if (_matchBackend != null) { _matchBackend.PhaseChanged -= HandleMatchPhaseChanged; }
+
+            _matchBackend = null;
+
+            // 검사 둘을 같이 놓는다. 등록한 것은 게임 씬의 설치 컴포넌트인데 이 클래스는
+            // DontDestroyOnLoad 라 씬을 넘어 산다. 안 놓으면 파괴된 오브젝트를 가리키는
+            // 델리게이트가 남아, 다음 경기에서 그걸 부르게 된다.
+            //
+            // 관전 판정은 놓는 것 자체가 답을 바꾼다 — 놓은 뒤에는 CanSpectate 가
+            // 전부 거짓이다. 그래서 알림을 같이 낸다.
+            _matchStartCheck = null;
+            var hadSpectatorCheck = _spectatorTargetCheck != null;
+            _spectatorTargetCheck = null;
+            _cachedBlockReason = string.Empty;
+
+            StopLookingForMatchBackend();
+
+            // 알림은 정리가 다 끝난 뒤에 낸다. 중간에 내면 구독자가 되물었을 때
+            // 반쯤 정리된 상태를 본다.
+            if (hadSpectatorCheck) { RaiseSpectatorTargetsChanged(); }
         }
 
         private void HandleHostLost() => _lobby?.NotifyHostLeft();
@@ -552,7 +1675,10 @@ namespace GetOut.Network
             _relayRegistered = false;
             _lobbyBackendSpawnRequested = false;
             _lobby = null;
+            _lobbyLoadout = null;
             _awaitingLobbyBackend = false;
+            _matchSceneActive = false;
+            ReleaseMatchBackend();
 
             ReleaseSpawnState();
         }
@@ -569,6 +1695,29 @@ namespace GetOut.Network
             _spawner?.Reset();
 
             if (_relay != null) { _relay.ProvideInput = null; }
+
+            // 찍어둔 역할도 버린다. 남겨두면 지난 판의 집주인이
+            // 다음 방에서도 집주인 자리에 선다. 역할은 방마다 새로 정한다.
+            _roleSnapshot.Clear();
+
+            // 명부도 같이 버린다. 남겨두면 다음 방의 HUD 에 지난 판의 이름이 뜬다.
+            //
+            // null 이 아니라 빈 목록으로 되돌린다 — 읽는 쪽이 null 검사를 하지 않아도
+            // 되게 한 것이 이 표면의 약속이다.
+            //
+            // 비우는 것 자체가 CanSpectate 의 답을 바꾼다 — 명부에 없으면 거짓이다.
+            // 그래서 담고 있던 것이 있었으면 알림을 낸다. 이 함수만 도는 경로가
+            // 있어서(러너 종료) ReleaseMatchBackend 의 알림에 기댈 수 없다.
+            var hadParticipants = _participants.Count > 0;
+            _participants = System.Array.Empty<MatchParticipant>();
+
+            // 게임 씬으로 옮겨간 값을 되돌린다. 이게 없으면 다음 방이 게임 씬에서 열린다.
+            RestorePreGameScene();
+
+            // 알림은 정리가 다 끝난 뒤에 낸다. 중간에 내면 구독자가 되물었을 때
+            // 반쯤 정리된 상태 — 아직 게임 씬으로 남아 있는 값 — 을 본다.
+            // ReleaseMatchBackend 도 같은 이유로 맨 뒤에서 낸다.
+            if (hadParticipants) { RaiseSpectatorTargetsChanged(); }
         }
 
         // ────────────────────────────────────────────────────────────
@@ -587,6 +1736,8 @@ namespace GetOut.Network
             _lobby?.Tick();
 
             if (_awaitingLobbyBackend) { PumpLobbyBackend(); }
+
+            if (_awaitingMatchBackend) { PumpMatchBackend(); }
         }
 
         private void OnDestroy()
