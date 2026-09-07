@@ -10,7 +10,7 @@
 
 **9/6 밤 확정 순서 1~4가 전부 끝났다(9/7 새벽, `test/integration-0906`에 커밋 4개).** 1·2 조준층·십자선 `81facad0c`, 두께 캐스트 가림 수정 `7add493a1`, 4 금고 RPC 3종 `4628c1cf3`, 3 다중 아바타 하네스 `832150306`. EditMode **898/898**, 하네스 시나리오 A~G **45/45 PASS**. 아래 "다중 아바타 하네스 세션"·"금고 미니게임 RPC 세션" 절 참조.
 
-남은 것(순서 밖): **정식 브랜치 반영 진행 중(9/7 오전)** — MR !174는 Interaction/dev에 병합됐고(a0bf3a944), 사용자 결정대로 origin/Interaction/dev에서 `feat/S15P21E101-TBD-aim-layer-safe-minigame`을 파서 이 문서의 Interaction 커밋 13개(`81facad0c`~`63c1ffd18`)를 체리픽했다(충돌 0, worktree `C:/Users/User/Desktop/S15P21E101-wt`; Unity가 여는 작업 트리는 여전히 `test/integration-0906`). push 전이다 — 커밋의 `TBD`를 Jira Task 번호로 바꿔야 한다(JIRA_RULES). 그 뒤 MR → Interaction/dev, Task 완료 전환, 타 파트 요청 표 전달(UI·Sound·Player 행), GAME_RULES 개정, 준비 구역 논의.
+남은 것(순서 밖): **정식 반영 완료(9/7 오전)** — MR !174가 Interaction/dev에 병합된 뒤(a0bf3a944) origin/Interaction/dev에서 `feat/S15P21E101-230-aim-layer-safe-minigame`을 파서 이 문서의 Interaction 커밋 14개를 체리픽(충돌 0)하고, Jira Task **230**(조준층·십자선·가림 수정) **231**(다중 아바타 하네스) **232**(금고 미니게임 Host 판정·조회) **233**(근접 사거리·함정 준비 잠금)을 만들어 커밋의 TBD를 교체해 push했다. **MR !185 → Interaction/dev**(https://lab.ssafy.com/s15-metaverse-game-sub1/S15P21E101/-/merge_requests/185). 병합 뒤 Task 230~233을 완료로 전환. worktree `C:/Users/User/Desktop/S15P21E101-wt`(이 브랜치), Unity 작업 트리는 `test/integration-0906`(TBD 메시지 그대로, 실험용). 남은 것: 타 파트 요청 표 전달(UI·Sound·Player·Network·Level), GAME_RULES 개정, 준비 구역 논의.
 
 **결정 안건(새로, 9/7 새벽)**
 1. ~~근접 손맛 — 좁힐지 결정 대기~~ → **사용자 확정(9/7): 총 사거리 2m 정도, 야구방망이는 더 길게.** 반영 커밋 `c59639cdf`: 근접 사거리를 **공격자 원점 → 상대 원점 거리**로 재정의(다른 규칙의 유효 거리와 같은 잣대)하고 무기별로 나눴다 — `WeaponSettings.FryingPanReach` 2.0 / `BaseballBatReach` 2.6(임시, 컨텍스트 `_fryingPanReach`·`_baseballBatReach`). 사거리 밖의 몸은 근접 목록에서 빠진다(십자선 중립). 두께 0.5(옆 ±1.0m)는 그대로. 하네스 B4가 두 무기 사거리를 실측한다.
