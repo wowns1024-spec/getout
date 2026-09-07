@@ -189,28 +189,51 @@ namespace GetOut.Interaction
             }
         }
 
-        // 정답·추측 공통 형식 검증: 자릿수 일치, 풀 범위 내 숫자, 중복 없음.
-        private static void ValidateCode(in SafeCrackingSettings settings, string code, string paramName)
+        // 정답·추측 공통 형식 검증: 자릿수 일치, 풀 범위 내 숫자, 중복 없음. 판정은 ClassifyCode 한 곳이고, 던지는 판
+        // (ValidateCode — 코어 호출자의 순서·형식 위반)과 던지지 않는 판(IsValidCode — 클라이언트 RPC 입구가 나쁜 입력을
+        // 조용히 버릴 때)이 같은 판정을 쓴다.
+        private enum CodeFault { None, Null, Length, Range, Duplicate }
+
+        public static bool IsValidCode(in SafeCrackingSettings settings, string code) =>
+            ClassifyCode(in settings, code) == CodeFault.None;
+
+        private static CodeFault ClassifyCode(in SafeCrackingSettings settings, string code)
         {
             if (code == null)
             {
-                throw new ArgumentNullException(paramName);
+                return CodeFault.Null;
             }
             if (code.Length != settings.DialDigitCount)
             {
-                throw new ArgumentException($"코드는 {settings.DialDigitCount}자리여야 한다.", paramName);
+                return CodeFault.Length;
             }
             for (int i = 0; i < code.Length; i++)
             {
                 int digit = code[i] - '0';
                 if (digit < settings.DialPoolMin || digit > settings.DialPoolMax)
                 {
-                    throw new ArgumentException($"코드 숫자는 {settings.DialPoolMin}~{settings.DialPoolMax} 범위여야 한다.", paramName);
+                    return CodeFault.Range;
                 }
                 if (code.IndexOf(code[i]) != i)
                 {
-                    throw new ArgumentException("코드 숫자는 중복될 수 없다.", paramName);
+                    return CodeFault.Duplicate;
                 }
+            }
+            return CodeFault.None;
+        }
+
+        private static void ValidateCode(in SafeCrackingSettings settings, string code, string paramName)
+        {
+            switch (ClassifyCode(in settings, code))
+            {
+                case CodeFault.Null:
+                    throw new ArgumentNullException(paramName);
+                case CodeFault.Length:
+                    throw new ArgumentException($"코드는 {settings.DialDigitCount}자리여야 한다.", paramName);
+                case CodeFault.Range:
+                    throw new ArgumentException($"코드 숫자는 {settings.DialPoolMin}~{settings.DialPoolMax} 범위여야 한다.", paramName);
+                case CodeFault.Duplicate:
+                    throw new ArgumentException("코드 숫자는 중복될 수 없다.", paramName);
             }
         }
     }

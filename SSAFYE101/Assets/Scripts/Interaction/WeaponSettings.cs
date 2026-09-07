@@ -15,8 +15,14 @@ namespace GetOut.Interaction
         public readonly float TranquilizerRange;   // 설정값
         public readonly float TaserRange;          // 설정값
         public readonly float RangedReuseSeconds;  // 설정값
-        public readonly float MeleeRange;          // 설정값 — 정면 부채꼴 반경
-        public readonly float MeleeArcDegrees;     // 설정값 — 정면 좌우 합계 각
+        // 설정값 — 근접 사거리는 공격자 원점에서 상대 원점까지의 거리(다른 규칙의 유효 거리와 같은 잣대). 무기별이다 —
+        // "총 사거리 2m 정도, 야구방망이는 더 길게"(사용자 확정 2026-09-07; 방망이 값은 임시). 눈→구 중심 이동 거리로 재던
+        // 이전 값(2.0)은 실측상 몸 원점 3.25m까지 닿았다(눈 앞 0.25 + 두께 0.5 + 캡슐 0.5가 더해져서).
+        public readonly float FryingPanReach;
+        public readonly float BaseballBatReach;
+        // 설정값 — 근접 조준의 두께(눈→시선 구 캐스트 반경, m). 부채꼴(좌우 합계 각)을 대체한다(조준층 통일
+        // 2026-09-06 밤). "손맛"은 이 숫자로 맞춘다 — 다중 아바타 하네스에서 조정.
+        public readonly float MeleeCastRadius;
         public readonly float FryingPanReuseSeconds;   // 설정값 — 가볍고 빠르다
         public readonly float BaseballBatReuseSeconds; // 설정값 — 무겁고 느리다(피해는 더 큼)
         public readonly float FryingPanDamage;     // 임시값
@@ -26,14 +32,16 @@ namespace GetOut.Interaction
         public WeaponSettings(
             int tranquilizerAmmo, int taserAmmo, float sleepSeconds, float disableSeconds,
             float tranquilizerRange, float taserRange, float rangedReuseSeconds,
-            float meleeRange, float meleeArcDegrees, float fryingPanReuseSeconds, float baseballBatReuseSeconds,
+            float fryingPanReach, float baseballBatReach, float meleeCastRadius, float fryingPanReuseSeconds, float baseballBatReuseSeconds,
             float fryingPanDamage, float baseballBatDamage, float meleeKnockbackMeters)
         {
             if (tranquilizerAmmo < 0) throw new ArgumentOutOfRangeException(nameof(tranquilizerAmmo));
             if (taserAmmo < 0) throw new ArgumentOutOfRangeException(nameof(taserAmmo));
             if (sleepSeconds <= 0f) throw new ArgumentOutOfRangeException(nameof(sleepSeconds));
             if (disableSeconds <= 0f) throw new ArgumentOutOfRangeException(nameof(disableSeconds));
-            if (meleeRange <= 0f) throw new ArgumentOutOfRangeException(nameof(meleeRange));
+            if (fryingPanReach <= 0f) throw new ArgumentOutOfRangeException(nameof(fryingPanReach));
+            if (baseballBatReach <= 0f) throw new ArgumentOutOfRangeException(nameof(baseballBatReach));
+            if (meleeCastRadius < 0f) throw new ArgumentOutOfRangeException(nameof(meleeCastRadius));
             TranquilizerAmmo = tranquilizerAmmo;
             TaserAmmo = taserAmmo;
             SleepSeconds = sleepSeconds;
@@ -41,8 +49,9 @@ namespace GetOut.Interaction
             TranquilizerRange = tranquilizerRange;
             TaserRange = taserRange;
             RangedReuseSeconds = rangedReuseSeconds;
-            MeleeRange = meleeRange;
-            MeleeArcDegrees = meleeArcDegrees;
+            FryingPanReach = fryingPanReach;
+            BaseballBatReach = baseballBatReach;
+            MeleeCastRadius = meleeCastRadius;
             FryingPanReuseSeconds = fryingPanReuseSeconds;
             BaseballBatReuseSeconds = baseballBatReuseSeconds;
             FryingPanDamage = fryingPanDamage;
@@ -53,7 +62,7 @@ namespace GetOut.Interaction
         public static WeaponSettings Default => new WeaponSettings(
             tranquilizerAmmo: 6, taserAmmo: 3, sleepSeconds: 5f, disableSeconds: 3f,
             tranquilizerRange: 25f, taserRange: 15f, rangedReuseSeconds: 0.6f,
-            meleeRange: 2.0f, meleeArcDegrees: 100f, fryingPanReuseSeconds: 0.35f, baseballBatReuseSeconds: 0.8f,
+            fryingPanReach: 2.0f, baseballBatReach: 2.6f, meleeCastRadius: 0.5f, fryingPanReuseSeconds: 0.35f, baseballBatReuseSeconds: 0.8f,
             fryingPanDamage: 25f, baseballBatDamage: 35f, meleeKnockbackMeters: 1.5f);
 
         public int AmmoFor(EquipmentKind kind)
@@ -72,7 +81,8 @@ namespace GetOut.Interaction
             {
                 case EquipmentKind.TranquilizerGun: return TranquilizerRange;
                 case EquipmentKind.TaserGun: return TaserRange;
-                default: return MeleeRange;
+                case EquipmentKind.BaseballBat: return BaseballBatReach;
+                default: return FryingPanReach;
             }
         }
 

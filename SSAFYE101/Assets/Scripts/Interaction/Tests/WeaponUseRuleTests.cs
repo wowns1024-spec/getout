@@ -165,5 +165,46 @@ namespace GetOut.Interaction.Tests
         {
             Assert.That(_rule.ResolveHit(EquipmentKind.FryingPan, PlayerRole.Thief, 1, PlayerRole.Homeowner, IncapacitationKind.None, false).Applies, Is.True);
         }
+
+        // 정적 명중 효과(클라이언트 십자선이 장부 없이 돌리는 형태)는 인스턴스 판정과 같은 답을 낸다.
+        [Test]
+        public void ResolveHit_Static_MatchesInstance()
+        {
+            const int victim = 7;
+            WeaponSettings settings = WeaponSettings.Default;
+            EquipmentKind[] weapons = { EquipmentKind.TaserGun, EquipmentKind.TranquilizerGun, EquipmentKind.FryingPan, EquipmentKind.BaseballBat, EquipmentKind.Crowbar };
+            PlayerRole[] roles = { PlayerRole.Thief, PlayerRole.Homeowner };
+            IncapacitationKind[] states = { IncapacitationKind.None, IncapacitationKind.Asleep };
+            foreach (bool restrained in new[] { false, true })
+            {
+                if (restrained) { _restraints.Restrain(victim, 1); } else { _restraints.Release(victim); }
+                foreach (EquipmentKind weapon in weapons)
+                foreach (PlayerRole attacker in roles)
+                foreach (PlayerRole victimRole in roles)
+                foreach (IncapacitationKind state in states)
+                foreach (bool aboard in new[] { false, true })
+                {
+                    WeaponHitEffect expected = _rule.ResolveHit(weapon, attacker, victim, victimRole, state, aboard);
+                    WeaponHitEffect actual = WeaponUseRule.ResolveHit(in settings, weapon, attacker, victimRole, state, aboard, restrained);
+                    Assert.AreEqual(expected.Applies, actual.Applies, $"{weapon}/{attacker}->{victimRole}/{state}/aboard={aboard}/restrained={restrained}");
+                    Assert.AreEqual(expected.BlockReason, actual.BlockReason);
+                    Assert.AreEqual(expected.Damage, actual.Damage);
+                    Assert.AreEqual(expected.KnockbackMeters, actual.KnockbackMeters);
+                    Assert.AreEqual(expected.Incapacitation, actual.Incapacitation);
+                }
+            }
+        }
+
+        // 십자선 규칙: 속박된 도둑은 몸에 닿아도 효과가 없다(빨강), 테이저는 누구나, 마취총은 도둑만.
+        [Test]
+        public void ResolveHit_Static_CrosshairRules()
+        {
+            WeaponSettings settings = WeaponSettings.Default;
+            Assert.IsFalse(WeaponUseRule.ResolveHit(in settings, EquipmentKind.TaserGun, PlayerRole.Thief, PlayerRole.Thief, IncapacitationKind.None, false, victimRestrained: true).Applies);
+            Assert.IsTrue(WeaponUseRule.ResolveHit(in settings, EquipmentKind.TaserGun, PlayerRole.Thief, PlayerRole.Homeowner, IncapacitationKind.None, false, false).Applies);
+            Assert.IsTrue(WeaponUseRule.ResolveHit(in settings, EquipmentKind.TaserGun, PlayerRole.Thief, PlayerRole.Thief, IncapacitationKind.None, false, false).Applies);
+            Assert.IsTrue(WeaponUseRule.ResolveHit(in settings, EquipmentKind.TranquilizerGun, PlayerRole.Homeowner, PlayerRole.Thief, IncapacitationKind.None, false, false).Applies);
+            Assert.IsFalse(WeaponUseRule.ResolveHit(in settings, EquipmentKind.TranquilizerGun, PlayerRole.Thief, PlayerRole.Homeowner, IncapacitationKind.None, false, false).Applies);
+        }
     }
 }

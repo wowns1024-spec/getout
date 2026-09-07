@@ -8,8 +8,14 @@ namespace GetOut.Interaction.Network
     //
     // 클래스 이름을 하수구 전용으로 바꾸지 않는 이유: 기존 씬·프리팹 참조와 검증 절차가
     // 이 이름을 가리킨다 — 이름 정리는 전 기믹 횡전개가 끝난 뒤 한 번에.
-    public sealed class NetworkHoldAuthority : NetworkHoldAuthorityBase
+    public sealed class NetworkHoldAuthority : NetworkHoldAuthorityBase, ITrapExclusionZone
     {
+        // "하수구의 사용 위치에는 함정을 직접 겹쳐 설치할 수 없는 최소 설치 금지 영역을 둔다" —
+        // 하수구 콜라이더 표면에서 이 여유 안쪽이 금지 영역이다.
+        [SerializeField] private float _trapExclusionMargin = 0.5f;
+
+        public float TrapExclusionMargin => _trapExclusionMargin;
+
         // [테스트전용] 실값 미정. GAME_RULES: "정확히 2초" / 유효 거리.
         // 규칙 코드가 아니라 설정 공급 지점이므로 인스펙터 기본값으로 둔다.
         [SerializeField] private float _holdSeconds = 2f;

@@ -20,8 +20,8 @@ namespace GetOut.Interaction.Network
     // 통로인 이유는 입력 권한자 = 요청자라 RpcTargets.InputAuthority가 곧 수신자이기 때문이다.
     //
     // 버튼 해석(키 배정 확정 2026-09-02, 손 선택 A안 확정 2026-09-06):
-    //   Interact(E)  내 역할로 성립하는 대상 중 가장 가까운 것에 눌림·뗌 배달(역할 분리 2026-09-06 —
-    //                IHostInteractable.IsCandidateFor). 탑승 중이면 자동차가 출발 홀드로 분기.
+    //   Interact(E)  십자선 아래(눈→시선 구 캐스트) 첫 번째 "내 역할로 성립하는 대상"에 눌림·뗌 배달
+    //                (역할 분리 2026-09-06 — IHostInteractable.IsCandidateFor). 탑승 중이면 자동차가 출발 홀드로 분기.
     //   Drop(Q)      문맥 분기 — 탑승 중이면 하차, 돈보따리 운반 중이면 내려놓기,
     //                아니면 자유 칸의 일반 장비 드롭. 셋 다 즉시형이라 상승 에지 한 번.
     //   Slot1~4(숫자키) 손에 들 무기 칸 — 1 기본 무기, 2 자유 칸, 3·4 예약(빈 칸 = EmptySlot).
@@ -31,6 +31,10 @@ namespace GetOut.Interaction.Network
     //   Fire(좌클릭)  손에 함정이면 설치 확정(배치 시작), 무기면 공격, 도구·빈손이면 NoWeapon.
     //   AltFire(우클릭) 설치 진행 중이면 취소(미리보기는 남는다), 아니면 함정을 집어넣는다(기본 무기로).
     //   가위 전달은 기능이 없다 — Q로 떨구고 상대가 E로 줍는다.
+    //   금고 미니게임(조작 권한자만): 1단계 다이얼 추측은 UI가 RequestSafeDialGuess(문자열)로 보낸다 — RPC(입력 권한자 → Host,
+    //                틱당 1건). 2단계 자물쇠(타이밍 바)·3단계 연타는 스페이스바(Jump 비트)의 상승 에지를 입력 틱과 함께 금고에
+    //                배달한다(HostPressMinigameKey) — 판정은 Host(사용자 확정 2026-09-07). 우클릭은 조작 중이면 조작 모드 이탈.
+    //                Jump 비트는 조작 중이 아니면 여기서 읽지 않는다(점프는 Player 몫).
     //   손 바꾸기(숫자키·휠·집어넣기)는 수면·행동 불가·기절·속박 중엔 막힌다(HandSelection.CanChangeHand) — "장비 사용"이다.
     //   돈보따리 운반 중엔 함정을 들 수 없고 들고 있던 함정 손은 기본 무기로 돌아간다(함정 슬롯 잠금, 사용자 확정 2026-09-06).
     //
@@ -40,31 +44,25 @@ namespace GetOut.Interaction.Network
     // 이름으로 착륙을 확인한다(SlotButtonMask). 그동안은 RequestHoldSlot(RPC)이 숫자키의 길이다. 휠 홀드 비트(G)는
     // UI만 읽으니 여기서는 쓰지 않는다.
     //
-    // 대상 식별은 후보 탐색까지만 한다: 컨텍스트 레지스트리에서 가장 가까운 상호작용
-    // 대상(IHostInteractable — 홀드형·즉시형 공통 창구)을 고르되, 유효 거리·시야 판정은
-    // 각 심판의 규칙 객체가 스냅샷으로 다시 검증한다(클라이언트 조준을 믿지 않는
-    // Host 재검증 문법). 시선 조준 방식은 시선 방향 공개(Player 몫)가 착륙하면 재론.
-    public sealed class InteractionInputRelay : NetworkBehaviour
+    // 대상 식별은 조준층(AimProbe — 눈→시선 구 캐스트, 거리순 히트) 한 프리미티브로 한다(조준층 통일, 사용자 확정
+    // 2026-09-06 밤): 원거리는 두께 0·사거리, 근접은 두께 0.5·2m, E는 두께 0.35·4m. 히트의 분류(대상/통과/막힘)와
+    // 고르는 규칙은 코어(AimClassification·AimSelection)에 있고 EditMode가 고정한다. 레지스트리(컨텍스트)는 후보
+    // 집합으로 남고 "무엇을 고르나"만 원뿔 최근접에서 십자선 아래 첫 히트로 바뀌었다 — 손맛이 나쁘면 E만 원뿔로
+    // 되돌릴 여지를 둔다. 유효 거리·시야 판정은 여전히 각 심판의 규칙 객체가 스냅샷으로 다시 검증한다
+    // (클라이언트 조준을 믿지 않는 Host 재검증 문법).
+    public sealed class InteractionInputRelay : NetworkBehaviour, IInteractionStateQuery
     {
-        // 후보 탐색 반경 — 판정 기준이 아니라 탐색 컷이다. 심판 유효 거리보다 넉넉하게
-        // 잡아야 "거리 밖" 거부 사유가 심판에서 나온다(여기서 잘리면 무응답이 된다).
-        [SerializeField] private float _candidateRadius = 6f;
-        // 조준 원뿔(도). 아바타 정면 기준 이 각도 안의 대상만 후보다 — "보고 있는 것"만 집는다
-        // (사용자 확정 2026-09-04: 금고를 안 보고 열리면 안 된다). 정면에 가장 가까운 것을 고른다.
-        [SerializeField] private float _aimConeDegrees = 45f;
-        // 후보 높이 차 한도(m). 탐색 반경은 수평으로 재므로 다른 층의 대상이 같은 x·z 근처에 있으면
-        // 후보로 잡힌다(통합 실험 2차: 지하 Door_021 위 1층 Door_011, 지하 Door_013 위 현관 L). 층 간격이
-        // 3.6~4.6m이고 아바타 위치는 캡슐 중심(바닥 +1.0)이라 지하→1층 문 루트는 2.6, 같은 층 바닥 대상은 1.0이다.
-        // 2.0이면 같은 층(발밑·탁자 위·계단 중간)은 남고 다른 층은 0.6 여유로 걸러진다.
-        [SerializeField] private float _candidateMaxHeightDifference = 2f;
-        // 눈 = 아바타의 카메라. 피치까지 본다 — 발밑 장비는 내려다봐야 잡힌다(사용자 확정 2026-09-04).
+        // E 조준의 두께(구 캐스트 반경, m)와 사거리(m). 사거리는 심판 유효 거리(3m, 아바타 원점↔대상 원점)보다
+        // 넉넉하게 — 여기서 잘리면 무응답(NoTarget)이고, 심판에서 잘리면 "거리 밖" 사유가 나온다. 손맛(두께)은
+        // 다중 아바타 하네스에서 조정한다.
+        [SerializeField] private float _interactCastRadius = 0.35f;
+        [SerializeField] private float _interactCastRange = 4f;
+        // 눈 = 아바타의 카메라(AimProbe). 피치까지 본다 — 발밑 장비는 내려다봐야 잡힌다(사용자 확정 2026-09-04).
         // Host는 다른 피어의 카메라 자세도 안다: Player의 Pitch·Yaw가 [Networked]라 Render가 매 프레임 적용한다.
-        private Transform _eye;
-        // 대상 오브젝트의 원점은 바닥이다. 바닥~이 높이 사이 어느 점이든 원뿔에 들어오면 조준한 것으로 본다.
-        private const float AimTargetHeight = 1.5f;
+        private AimProbe _aim;
         [SerializeField] private InteractionLedgerContext _context;
 
-        // 바닥 유효 위치 측정("전방 우선, 막히면 발밑 폴백") — 드롭 자리와 임시 설치 자리.
+        // 바닥 유효 위치 측정("전방 우선, 막히면 발밑 폴백") — 드롭 자리(Q). 설치 자리는 조준층이 잰다.
         // 비워두면 Environment 레이어(InteractionLayers). 그마저 없으면 측정 없이 전방 지점을 유효로 본다.
         [SerializeField] private LayerMask _groundLayers;
         [SerializeField] private float _forwardDropDistance = 1f;
@@ -97,19 +95,32 @@ namespace GetOut.Interaction.Network
         [Networked] public byte HeldTrapKindState { get; private set; }
         public HandSlot HeldSlot => (HandSlot)HeldSlotState;
         public TrapKind HeldTrapKind => (TrapKind)HeldTrapKindState;
+        // 손의 무기 종류 — 클라이언트 십자선이 "좌클릭이 무엇을 쏘는가"를 알아야 하는데 인벤토리는 Host 장부라 복제한다.
+        // EquipmentKind에 None이 없어(0 = 마취총) 종류+1을 싣고 0을 "무기 아님"(함정·도구·빈손)으로 쓴다.
+        // Host가 매 틱 손·재고에서 다시 계산한다(SyncHeldWeaponKind).
+        [Networked] public byte HeldWeaponKindState { get; private set; }
+        public bool HasHeldWeapon => HeldWeaponKindState != 0;
+        public EquipmentKind HeldWeaponKind => (EquipmentKind)(HeldWeaponKindState - 1);
+        // 금고 조작 중인가 — Player가 점프(스페이스바)를 무시할지 묻는 조회(IInteractionStateQuery, Core). 금고 장부는 Host 것이라
+        // Host가 매 틱 다시 계산해 복제한다(SyncOperatingSafe) — 클라이언트의 자기 아바타에서도 읽힌다.
+        [Networked] public NetworkBool OperatingSafeState { get; private set; }
+        public bool IsOperatingSafe => OperatingSafeState;
 
         public override void Spawned()
         {
-            if (!HasStateAuthority)
-            {
-                return;
-            }
+            // 컨텍스트·조준층·설치 어댑터는 모든 피어가 쓴다 — Host는 판정에, 입력 권한자는 십자선 상태(Aim)에.
             if (_context == null)
             {
                 _context = InteractionLedgerContext.FindInScene(gameObject.scene);
             }
             // 함정 설치 어댑터는 같은 아바타에 붙는다(배선 대장 — 아바타 부착 3종).
             _trapPlacement = GetComponent<NetworkTrapPlacementAuthority>();
+            // 조준층 — 프리팹에 없으면 붙인다(눈 찾기뿐이라 자동 부착이 안전하다).
+            _aim = AimProbe.GetOrAttach(gameObject);
+            if (!HasStateAuthority)
+            {
+                return;
+            }
             _context?.RegisterRelay(Object.InputAuthority, this);
             HookFeedFailureLog();
         }
@@ -131,6 +142,8 @@ namespace GetOut.Interaction.Network
             }
             // 재고 변화(드롭·자동 교환·설치 완료·이탈)는 입력과 무관한 사건이라 입력 도착 전에 손부터 맞춘다.
             RevalidateHand();
+            SyncHeldWeaponKind();
+            SyncOperatingSafe();
             // 입력 권한자의 입력만 도착한다(Host는 전원 것을 받는다). 이 틱에 없으면 끝.
             if (!GetInput(out PlayerInputData input))
             {
@@ -153,6 +166,11 @@ namespace GetOut.Interaction.Network
             if (pressed.IsSet((int)PlayerInputButton.Drop))
             {
                 HandleDrop();
+            }
+            if (pressed.IsSet((int)PlayerInputButton.Jump))
+            {
+                // 스페이스바 = 금고 미니게임 키(조작 중일 때만). 입력 틱을 함께 넘긴다 — 2단계 바 판정의 기준 시각.
+                HandleMinigameKey();
             }
             // 숫자키 — 같은 틱에 둘이 오면 작은 번호가 이긴다(한 틱에 한 손). 착륙한 비트만 읽는다.
             for (int i = 0; i < SlotButtonCount; i++)
@@ -189,7 +207,7 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            _target = FindNearestInteractable(role);
+            _target = FindAimedInteractable(role);
             if (_target != null)
             {
                 _target.HostInteractPressed(Object.InputAuthority);
@@ -257,14 +275,16 @@ namespace GetOut.Interaction.Network
         // --- Fire(좌클릭) — 손에 함정이면 설치, 무기면 공격 ---
 
         // 손(HeldSlot)이 뜻을 가른다. 함정을 꺼내는 순간이 설치 미리보기라 별도 모드 토글이 없다(A안 2026-09-06).
-        // 종류는 손의 HeldTrapKind, 포즈는 [테스트전용] 전방 바닥 지점(조준 공급자 ITrapSiteSource 실물이
-        // 착륙하면 그쪽으로). 설치 시작 판정 자체는 어댑터·코어가 지점 사실로 다시 한다 — 여기는 배달만.
+        // 종류는 손의 HeldTrapKind, 지점은 설치 어댑터가 조준층으로 잰다(ITrapSiteSource 실물 = 어댑터 자신).
+        // 설치 시작 판정 자체는 어댑터·코어가 지점 사실로 한다 — 여기는 배달만.
         // --- 공격(무기 사용) ---
         //
         // 담당 공백을 Interaction이 맡았다(2026-09-04). 허가·탄약·효과는 코어 WeaponUseRule, 명중 판정은
-        // 여기서 물리로: 원거리는 눈(카메라) 위치·방향으로 즉발 광선(391행의 실물 투사체는 후속), 근접은
-        // 정면 부채꼴 안 가장 가까운 아바타. 적용은 피해자 아바타의 IDamageable(Player 계약)로 넘긴다.
-        private static readonly RaycastHit[] ShotHits = new RaycastHit[16];
+        // 여기서 조준층으로: 원거리는 눈→시선 광선(두께 0, 391행의 실물 투사체는 후속 — 발사 원점·방향은 이 층),
+        // 근접은 눈→시선 구 캐스트(두께 MeleeCastRadius) 안 첫 유효 몸. 적용은 피해자 아바타의 IDamageable(Player 계약)로.
+        private static readonly AimHit[] AimHits = new AimHit[32];
+        private static readonly AimHitKind[] AimKinds = new AimHitKind[32];
+        private static readonly float[] AimDistances = new float[32];
 
         private void HandleFire()
         {
@@ -300,15 +320,14 @@ namespace GetOut.Interaction.Network
                 HostNotifyDenied(InteractionDenial.WeaponUse(verdict.Reason));
                 return;
             }
-            if (_eye == null)
+            if (_aim == null)
             {
-                Camera cam = GetComponentInChildren<Camera>(true);
-                _eye = cam != null ? cam.transform : transform;
+                _aim = AimProbe.GetOrAttach(gameObject);
             }
             NetworkObject victim = WeaponUseRule.IsRanged(weapon.Kind)
                 ? FindRangedVictim(_context.WeaponRule.Settings.RangeFor(weapon.Kind))
-                : FindMeleeVictim(_context.WeaponRule.Settings.MeleeRange, _context.WeaponRule.Settings.MeleeArcDegrees,
-                    attacker.Role, in weapon);
+                : FindMeleeVictim(_context.WeaponRule.Settings.RangeFor(weapon.Kind), _context.WeaponRule.Settings.MeleeCastRadius,
+                    attacker.Role, weapon.Kind);
             if (victim == null)
             {
                 return; // 빗나감 — 탄약은 이미 소모됐다(392행)
@@ -316,88 +335,115 @@ namespace GetOut.Interaction.Network
             ApplyHit(attacker.Role, in weapon, victim);
         }
 
-        // 눈에서 시선 방향으로 광선. 첫 충돌이 아바타면 명중, 환경이면 빗나감 — 관통하지 않는다(393행).
-        // 발사자 자신의 콜라이더는 무시한다(394행). 첫 몸이 면역(속박)이어도 거기서 멈춘다 — "속박된 면역 대상을
-        // 향해 발사해 적중하더라도 탄약은 정상적으로 소비한다"(240행)라 투사체는 몸을 고르지 않는다.
+        // 눈에서 시선 방향으로 광선(두께 0). 첫 히트가 몸이면 명중, 환경이면 빗나감 — 관통하지 않는다(393행).
+        // 발사자 자신의 콜라이더는 조준층이 뺀다(394행). 첫 몸이 면역(속박)이어도 거기서 멈춘다 — "속박된 면역 대상을
+        // 향해 발사해 적중하더라도 탄약은 정상적으로 소비한다"(240행)라 투사체는 몸을 고르지 않는다(AimClassification.Ranged).
         private NetworkObject FindRangedVictim(float range)
         {
-            int count = Runner.GetPhysicsScene().Raycast(_eye.position, _eye.forward, ShotHits, range, ~0, QueryTriggerInteraction.Ignore);
-            float best = float.MaxValue;
-            NetworkObject victim = null;
-            bool blocked = false;
-            float blockDistance = float.MaxValue;
+            int pick = RangedPick(range, out _);
+            return pick >= 0 ? AvatarOf(AimHits[pick].Collider) : null;
+        }
+
+        // 원거리 광선의 선택 — 버퍼(AimHits·AimKinds·AimDistances)를 채우고 고른 히트의 색인(없으면 -1)을 돌려준다.
+        private int RangedPick(float range, out int count)
+        {
+            int raw = _aim.CastAll(0f, range, ~0, QueryTriggerInteraction.Ignore, AimHits);
+            int kept = 0;
+            for (int i = 0; i < raw; i++)
+            {
+                NetworkObject avatar = AvatarOf(AimHits[i].Collider);
+                if (avatar != null && IsOutOfMatch(avatar.InputAuthority))
+                {
+                    continue; // 경기에서 빠진 몸은 대상도 가림도 아니다 — 총알이 지나간다
+                }
+                AimHits[kept] = AimHits[i];
+                AimKinds[kept] = AimClassification.Ranged(avatar != null);
+                AimDistances[kept] = AimHits[i].Distance;
+                kept++;
+            }
+            count = kept;
+            return AimSelection.SelectFirst(AimKinds, count);
+        }
+
+        // 눈에서 시선 방향으로 구 캐스트(두께 MeleeCastRadius, 사거리 = 무기별 원점 간 거리) — "한 번 휘둘렀을 때 판정 순서상
+        // 가장 먼저 맞은 유효 대상 한 명"(402행). 유효 = 명중 효과가 성립한다(속박 면역·규칙 미정·역할 미확정 제외).
+        // 무효한 몸은 건너뛰고 그 뒤의 유효한 몸을 친다 — 휘두름을 낭비하지 않는다. 환경(Environment — 벽·바닥과 문
+        // 프리팹의 콜라이더 2026-09-06)이 중심 광선을 먼저 막으면 없음 — 시야 검사를 캐스트가 대체한다(AimClassification.Melee).
+        // 가림은 중심 광선이 정하고 두께는 고르는 여유만 준다(문틀 스침 문제 — AimSelection 주석).
+        // reach = 사거리(공격자 원점 → 상대 원점, 무기별 — WeaponSettings.RangeFor). 캐스트는 그 길이만큼 쏘고(눈이 원점보다 앞이고
+        // 접점이 원점보다 앞이라 이 길이면 사거리 안의 몸을 다 본다), 원점 거리가 사거리 밖인 몸은 목록에서 뺀다.
+        private NetworkObject FindMeleeVictim(float reach, float castRadius, PlayerRole attackerRole, EquipmentKind weaponKind)
+        {
+            int pick = MeleePick(reach, castRadius, attackerRole, weaponKind, out _, out _);
+            return pick >= 0 ? AvatarOf(AimHits[pick].Collider) : null;
+        }
+
+        // 근접 구 캐스트의 선택 — 중심 광선으로 가림 거리를 재고, 두께 목록(버퍼에 남는다)에서 가려지지 않은 첫 유효한 몸.
+        private int MeleePick(float reach, float castRadius, PlayerRole attackerRole, EquipmentKind weaponKind, out float occlusion, out int count)
+        {
+            int center = ClassifyMelee(_aim.CastAll(0f, reach, ~0, QueryTriggerInteraction.Ignore, AimHits), attackerRole, weaponKind, reach);
+            occlusion = AimSelection.OcclusionDistance(AimKinds, AimDistances, center);
+            count = ClassifyMelee(_aim.CastAll(castRadius, reach, ~0, QueryTriggerInteraction.Ignore, AimHits), attackerRole, weaponKind, reach);
+            return AimSelection.SelectFirst(AimKinds, AimDistances, count, occlusion);
+        }
+
+        // 근접 목록 분류 — 몸은 유효성으로, 환경은 막힘으로. 사거리는 공격자 원점에서 상대 원점까지의 거리로 잰다(다른 규칙의 유효
+        // 거리와 같은 잣대; 사용자 확정 2026-09-07 — 프라이팬 2.0, 야구방망이는 더 길게). 사거리 밖의 몸은 목록에서 뺀다 — 대상도,
+        // 십자선의 "면역(빨강)" 표시도 아니다(그냥 안 닿는 것 = 중립). 실측(두께 0.5): 두께·캡슐 반경이 더해져 이전 눈→구 중심 2.0m가
+        // 몸 원점 3.25m까지 닿았던 것을 이 잣대로 바꿨다.
+        private int ClassifyMelee(int count, PlayerRole attackerRole, EquipmentKind weaponKind, float reach)
+        {
+            int kept = 0;
             for (int i = 0; i < count; i++)
             {
-                Transform hit = ShotHits[i].transform;
-                if (hit.IsChildOf(transform))
+                NetworkObject avatar = AvatarOf(AimHits[i].Collider);
+                bool isBody = avatar != null;
+                if (isBody && (IsOutOfMatch(avatar.InputAuthority)
+                        || Vector3.Distance(transform.position, avatar.transform.position) > reach))
                 {
-                    continue;
+                    continue; // 경기에서 빠진 몸(탈출자)과 사거리 밖의 몸은 뺀다 — 대상도 가림도 아니다
                 }
-                NetworkObject avatar = hit.GetComponentInParent<NetworkObject>();
-                bool isAvatar = avatar != null && avatar.GetComponent<IDamageable>() != null;
-                if (isAvatar)
-                {
-                    if (ShotHits[i].distance < best)
-                    {
-                        best = ShotHits[i].distance;
-                        victim = avatar;
-                    }
-                }
-                else if (ShotHits[i].distance < blockDistance)
-                {
-                    blocked = true;
-                    blockDistance = ShotHits[i].distance;
-                }
+                bool valid = isBody && TryResolveHit(attackerRole, weaponKind, avatar, out _, out _);
+                AimHits[kept] = AimHits[i];
+                AimKinds[kept] = AimClassification.Melee(isBody, valid);
+                AimDistances[kept] = AimHits[i].Distance;
+                kept++;
             }
-            return victim != null && (!blocked || best < blockDistance) ? victim : null;
+            return kept;
         }
 
-        // 정면 부채꼴(반경·좌우 합계 각) 안에서 가장 가까운 "유효" 아바타 — "한 번 휘둘렀을 때 판정 순서상 가장 먼저
-        // 맞은 유효 대상 한 명"(402행). 유효 = 눈에서 몸까지 환경이 막지 않고(Environment 레이어 — 벽·바닥과, 문
-        // 프리팹의 콜라이더도 이 레이어에 둔다 2026-09-06), 명중 효과가 성립한다(속박 면역·규칙 미정 제외).
-        // 최근접이 면역이면 그 뒤의 유효 대상을 친다 — 휘두름을 낭비하지 않는다.
-        private NetworkObject FindMeleeVictim(float range, float arcDegrees, PlayerRole attackerRole, in EquipmentItem weapon)
+        // 경기에서 빠진 배우인가 — 개인 결과가 확정된 사람(탈출·체포·이탈). "탈출 완료 즉시 해당 캐릭터를 게임 공간의
+        // 충돌·전투·상호작용 판정에서 제외한다"(GAME_RULES 186행).
+        //
+        // <b>자동차 탈출자는 몸이 잠시 남는다</b> — 주행 연출이 끝나야 아바타를 내리므로(NetworkMatchAuthority) 그 사이
+        // 떠나는 차를 쏴서 맞힐 수 있었다(사용자 지적 2026-09-07). 출발 순간 좌석 목록이 비워져 "탑승 중"도 아니라
+        // 넉백까지 들어갔다. 결과는 이미 확정돼 승패가 바뀌지는 않지만 판정에 남아 있는 것 자체가 규칙 위반이다.
+        //
+        // 복제된 개인 결과를 읽으므로 Host(명중)와 클라이언트(십자선)가 같은 답을 낸다.
+        private bool IsOutOfMatch(PlayerRef player)
         {
-            Vector3 origin = transform.position;
-            Vector3 forward = _eye.forward;
-            forward.y = 0f;
-            if (forward.sqrMagnitude < 1e-4f)
-            {
-                forward = transform.forward;
-            }
-            float halfArc = arcDegrees * 0.5f;
-            float best = range * range;
-            LayerMask sightMask = InteractionLayers.Resolve(default);
-            NetworkObject victim = null;
-            foreach (PlayerRef player in Runner.ActivePlayers)
-            {
-                if (player == Object.InputAuthority || !Runner.TryGetPlayerObject(player, out NetworkObject avatar) || avatar == null)
-                {
-                    continue;
-                }
-                Vector3 to = avatar.transform.position - origin;
-                to.y = 0f;
-                if (to.sqrMagnitude > best || Vector3.Angle(forward, to) > halfArc)
-                {
-                    continue;
-                }
-                // 시야 — 스냅샷과 같은 기준(플레이어 몸 제외, 환경 장애물). 눈에서 상대 몸통(캡슐 중심)까지.
-                if (!ActorSnapshotProbe.HasLineOfSight(Runner, _eye.position, avatar.transform.position, avatar.transform, transform, sightMask))
-                {
-                    continue;
-                }
-                if (!TryResolveHit(attackerRole, in weapon, avatar, out _, out _))
-                {
-                    continue;
-                }
-                best = to.sqrMagnitude;
-                victim = avatar;
-            }
-            return victim;
+            NetworkMatchAuthority match = _context != null ? _context.MatchAuthority : null;
+            return match != null
+                && match.TryGetOutcome(ActorIds.From(player), out PersonalOutcome outcome)
+                && outcome != PersonalOutcome.Undetermined;
         }
 
-        // 피해자 사실(역할·상태·속박·탑승)을 장부에서 읽어 명중 효과를 정한다. 거짓 = 역할 미확정·면역·무효 적중.
-        private bool TryResolveHit(PlayerRole attackerRole, in EquipmentItem weapon, NetworkObject victim,
+        // 히트한 콜라이더가 속한 아바타 — 피해를 받을 수 있는(IDamageable, Player 계약) 네트워크 오브젝트만 몸이다.
+        private static NetworkObject AvatarOf(Collider collider)
+        {
+            if (collider == null)
+            {
+                return null;
+            }
+            NetworkObject networkObject = collider.GetComponentInParent<NetworkObject>();
+            return networkObject != null && networkObject.GetComponent<IDamageable>() != null ? networkObject : null;
+        }
+
+        // 피해자 사실(역할·상태·속박·탑승)을 읽어 명중 효과를 정한다. 거짓 = 역할 미확정·면역·무효 적중.
+        // Host는 장부(진실)를, 입력 권한자 클라이언트(십자선)는 복제 상태를 읽는다 — 역할은 컨텍스트가 명부 폴백으로 전
+        // 피어에서 답하고, 상태이상은 Player 복제 상태, 속박은 피해자 아바타의 속박 어댑터 복제값. 탑승은 클라이언트가
+        // 모르지만 넉백 유무에만 쓰여 유효성(Applies)에는 영향이 없다.
+        private bool TryResolveHit(PlayerRole attackerRole, EquipmentKind weaponKind, NetworkObject victim,
             out int victimId, out WeaponHitEffect effect)
         {
             victimId = ActorIds.From(victim.InputAuthority);
@@ -407,14 +453,27 @@ namespace GetOut.Interaction.Network
                 return false;
             }
             _context.IncapacitationSource.TryGetIncapacitation(victimId, out IncapacitationKind victimState);
-            effect = _context.WeaponRule.ResolveHit(
-                weapon.Kind, attackerRole, victimId, victimRole, victimState, _context.CarSeats.IsAboard(victimId));
+            bool restrained;
+            bool aboard;
+            if (HasStateAuthority)
+            {
+                restrained = _context.Restraints.IsRestrained(victimId);
+                aboard = _context.CarSeats.IsAboard(victimId);
+            }
+            else
+            {
+                NetworkRestraintAuthority restraint = victim.GetComponent<NetworkRestraintAuthority>();
+                restrained = restraint != null && restraint.IsRestrained;
+                aboard = false;
+            }
+            WeaponSettings settings = _context.WeaponRule.Settings;
+            effect = WeaponUseRule.ResolveHit(in settings, weaponKind, attackerRole, victimRole, victimState, aboard, restrained);
             return effect.Applies;
         }
 
         private void ApplyHit(PlayerRole attackerRole, in EquipmentItem weapon, NetworkObject victim)
         {
-            if (!TryResolveHit(attackerRole, in weapon, victim, out int victimId, out WeaponHitEffect effect))
+            if (!TryResolveHit(attackerRole, weapon.Kind, victim, out int victimId, out WeaponHitEffect effect))
             {
                 return;
             }
@@ -468,13 +527,8 @@ namespace GetOut.Interaction.Network
                 HostNotifyDenied(InteractionDenial.Input(reason));
                 return;
             }
-            if (!TryProbeGround(out Vector3 point))
-            {
-                HostNotifyDenied(InteractionDenial.Input(InputDenyReason.NoValidGround));
-                return;
-            }
-            Quaternion facing = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
-            _trapPlacement.HostBeginPlacement(kind, point, facing);
+            // 지점(시선 광선·표면·포즈)은 설치 어댑터가 재고 잠근다 — 여기서 따로 재면 두 측정이 된다.
+            _trapPlacement.HostBeginPlacement(kind);
         }
 
         // --- AltFire(우클릭) — 설치 취소 / 함정 집어넣기 ---
@@ -487,6 +541,12 @@ namespace GetOut.Interaction.Network
             if (_trapPlacement != null && _trapPlacement.IsPlacing)
             {
                 _trapPlacement.HostAbandonPlacement(HoldCancelReason.Abandoned);
+                return;
+            }
+            // 금고 조작 중이면 우클릭 = 조작 모드 이탈 — 취소와 같이 상태와 무관하게 받는다(행위가 아니라 접는 것).
+            if (_context != null && TryGetOperatedSafe(out NetworkSafeAuthority operatedSafe))
+            {
+                operatedSafe.HostRequestReleaseOperation(Object.InputAuthority);
                 return;
             }
             if (HeldSlot != HandSlot.Trap || _context == null)
@@ -634,6 +694,75 @@ namespace GetOut.Interaction.Network
             return true;
         }
 
+        // --- 금고 미니게임 입력 ---
+
+        // 1단계 다이얼 추측(문자열) — 조작 권한자 클라이언트의 UI가 부른다. 입력 권한자만 부를 수 있고(남의 손으로 못 보낸다),
+        // Host 본인이면 로컬 실행. 형식은 Host가 다시 검사한다. 2·3단계는 RPC가 아니라 스페이스바 입력 비트다(HandleMinigameKey).
+        public void RequestSafeDialGuess(string guess)
+        {
+            if (Object == null || !Object.HasInputAuthority || string.IsNullOrEmpty(guess) || guess.Length > SafeGuessMaxLength)
+            {
+                return;
+            }
+            RpcSafeDialGuess(guess);
+        }
+
+        private const int SafeGuessMaxLength = 16;
+
+        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
+        private void RpcSafeDialGuess(NetworkString<_16> guess)
+        {
+            if (TryTakeMinigameRequestSlot() && TryGetOperatedSafe(out NetworkSafeAuthority safe))
+            {
+                safe.HostSubmitDialGuess(Object.InputAuthority, guess.ToString());
+            }
+        }
+
+        // 스페이스바(Jump) 상승 에지 — 조작 중인 금고가 있으면 이 입력 틱과 함께 배달한다. 2단계는 Host가 그 틱의 바 위치로
+        // 판정하고(SafeLockBar), 3단계는 연타 탭(양·간격은 금고 설정). 조작 중이 아니면 아무 일도 없다 — 점프는 Player 몫.
+        private void HandleMinigameKey()
+        {
+            if (_context != null && TryGetOperatedSafe(out NetworkSafeAuthority safe))
+            {
+                safe.HostPressMinigameKey(Object.InputAuthority, Runner.Tick);
+            }
+        }
+
+        // 손 요청과 같은 규칙 — 틱당 1건, 초과분은 통지 없이 버린다.
+        private int _lastMinigameRequestTick = -1;
+
+        private bool TryTakeMinigameRequestSlot()
+        {
+            int tick = Runner.Tick;
+            if (tick == _lastMinigameRequestTick)
+            {
+                return false;
+            }
+            _lastMinigameRequestTick = tick;
+            return true;
+        }
+
+        // 이 배우가 조작 권한을 가진 금고 — 없으면 거짓. 권한자 아닌 요청은 여기서 끝난다(금고 쪽 검증과 이중).
+        private bool TryGetOperatedSafe(out NetworkSafeAuthority safe)
+        {
+            safe = null;
+            if (_context == null)
+            {
+                return false;
+            }
+            int actorId = ActorIds.From(Object.InputAuthority);
+            IReadOnlyList<IHostInteractable> interactables = _context.Interactables;
+            for (int i = 0; i < interactables.Count; i++)
+            {
+                if (interactables[i] is NetworkSafeAuthority candidate && candidate.OperatorActorId == actorId)
+                {
+                    safe = candidate;
+                    return true;
+                }
+            }
+            return false;
+        }
+
         // --- 거부·취소 통지 (Host → 요청자 한 명) ---
 
         // Host가 부른다. 요청자가 Host 본인이면 네트워크를 타지 않고 바로 피드에 올린다 —
@@ -744,85 +873,158 @@ namespace GetOut.Interaction.Network
             return best < float.MaxValue;
         }
 
-        // --- 후보 탐색 ---
+        // --- 십자선 상태 (입력 권한자 피어, 매 프레임) ---
 
-        // 시작 시점에 가장 가까운 상호작용 대상 하나 — 컨텍스트 레지스트리에서 고른다
-        // (어댑터들이 Spawned에서 스스로 등록, 매 눌림 씬 검색 없음). 배우당 동시 홀드
-        // 하나 원칙(소모형 장비 이중 소모 방지)이 눌림 1회=대상 1개 구조로 자연 성립한다.
-        // 바닥 원점에서 AimTargetHeight까지의 수직 구간 중 시선에 가장 가까운 점이 원뿔 안이면 조준.
-        // 문(경첩 바닥점)·금고(밑면)·바닥 장비(바닥)가 원점 높이가 달라도 한 기준으로 통한다.
-        private bool IsAimedAt(Vector3 eyePos, Vector3 aim, Vector3 targetFloor)
+        // UI가 읽는다: 십자선 아래 E 대상이 있는가, 손의 무기로 지금 쏘면/휘두르면 맞는가(초록/빨강/중립). Host의 E 후보
+        // 탐색·명중 판정과 같은 조준층·분류표·명중 효과 규칙을 클라이언트 물리와 복제 상태로 돌린다 — 지연 말고는 Host와
+        // 어긋나지 않게. 함정 손은 설치 어댑터의 Preview가 맡는다. 다른 피어에서는 Hidden.
+        public AimState Aim { get; private set; }
+
+        public override void Render()
         {
-            float best = float.MaxValue;
-            for (float h = 0f; h <= AimTargetHeight + 0.01f; h += 0.25f)
+            if (Object == null || !Object.HasInputAuthority)
             {
-                Vector3 to = targetFloor + Vector3.up * h - eyePos;
-                if (to.sqrMagnitude < 1e-4f)
-                {
-                    return true;
-                }
-                best = Mathf.Min(best, Vector3.Angle(aim, to));
+                return;
             }
-            return best <= _aimConeDegrees;
+            Aim = ComputeAimState();
         }
 
-        private IHostInteractable FindNearestInteractable(PlayerRole role)
+        private AimState ComputeAimState()
         {
-            IHostInteractable nearest = null;
-            float radiusSqr = _candidateRadius * _candidateRadius;
-            if (_eye == null)
+            if (_context == null || _aim == null || !_context.TryGetRole(ActorIds.From(Object.InputAuthority), out PlayerRole role))
             {
-                Camera cam = GetComponentInChildren<Camera>(true);
-                _eye = cam != null ? cam.transform : transform;
+                return AimState.Hidden;
             }
-            Vector3 eyePos = _eye.position;
-            Vector3 aim = _eye.forward;
-            // 원뿔 안에서는 가까운 것 우선 — 각도 우선이면 금고 옆에서 서쪽을 보다가 4m 뒤 하수구가
-            // 잡혀 거리 초과가 난다(실측 2026-09-04).
-            float bestSqr = float.MaxValue;
-            var candidates = _context.Interactables;
-            for (int i = 0; i < candidates.Count; i++)
+            bool interactable = FindAimedInteractable(role) != null;
+            bool hasWeapon = HeldSlot != HandSlot.Trap && HasHeldWeapon && WeaponUseRule.IsWeapon(HeldWeaponKind);
+            EquipmentKind weapon = hasWeapon ? HeldWeaponKind : default;
+            AimWeaponTarget target = AimWeaponTarget.None;
+            float distance = float.PositiveInfinity;
+            int targetId = 0;
+            Vector3 aimPoint = _aim.Origin + _aim.Direction * _interactCastRange;
+            if (hasWeapon)
             {
-                IHostInteractable candidate = candidates[i];
-                // 멀티 피어 에디터 검증에서는 다른 피어의 등록이 섞일 수 있다 — 내 러너 것만.
-                if (candidate.Runner != Runner)
+                WeaponSettings settings = _context.WeaponRule.Settings;
+                int pick;
+                int count;
+                float occlusion;
+                bool effective;
+                if (WeaponUseRule.IsRanged(weapon))
                 {
-                    continue;
+                    pick = RangedPick(settings.RangeFor(weapon), out count);
+                    occlusion = float.PositiveInfinity;
+                    effective = pick >= 0 && TryResolveHit(role, weapon, AvatarOf(AimHits[pick].Collider), out targetId, out _);
+                    aimPoint = _aim.Origin + _aim.Direction * settings.RangeFor(weapon);
                 }
-                // 요청자 자신에게 붙은 대상(자기 아바타의 속박 어댑터)은 제외 — 거리 0이라
-                // 항상 최근접이 되어 다른 모든 대상을 가려버린다. 씬 오브젝트는 None이라 통과.
-                if (candidate.InputAuthority == Object.InputAuthority)
+                else
                 {
-                    continue;
+                    pick = MeleePick(settings.RangeFor(weapon), settings.MeleeCastRadius, role, weapon, out occlusion, out count);
+                    effective = pick >= 0; // 근접 선택은 유효한 몸만 고른다
+                    if (pick >= 0)
+                    {
+                        targetId = ActorIds.From(AvatarOf(AimHits[pick].Collider).InputAuthority);
+                    }
+                    aimPoint = _aim.Origin + _aim.Direction * settings.RangeFor(weapon);
                 }
-                // 내 역할로 지금 아무 행위도 성립하지 않는 대상(집주인에게 금고, 도둑에게 은닉 함정, 묶이지도
-                // 기절하지도 않은 동료 아바타)은 최근접 경쟁에서 뺀다 — 안 빼면 그 대상이 문·금고 앞에서 E를
-                // 가로채고, 은닉 함정은 거부 사유로 존재가 샌다(역할 분리 2026-09-06).
-                if (!candidate.IsCandidateFor(Object.InputAuthority, role))
+                target = AimCrosshair.Resolve(pick, effective, AimKinds, AimDistances, count, occlusion);
+                if (pick >= 0)
                 {
-                    continue;
+                    distance = AimHits[pick].Distance;
+                    aimPoint = AimHits[pick].Point;
                 }
-                Vector3 to = candidate.transform.position - transform.position;
-                if (Mathf.Abs(to.y) > _candidateMaxHeightDifference)
+                else if (count > 0 && AimHits[0].Distance <= occlusion)
                 {
-                    continue;
-                }
-                to.y = 0f;
-                if (to.sqrMagnitude > radiusSqr)
-                {
-                    continue;
-                }
-                if (!IsAimedAt(eyePos, aim, candidate.transform.position))
-                {
-                    continue;
-                }
-                if (to.sqrMagnitude < bestSqr)
-                {
-                    bestSqr = to.sqrMagnitude;
-                    nearest = candidate;
+                    aimPoint = AimHits[0].Point;
                 }
             }
-            return nearest;
+            return new AimState(true, interactable, hasWeapon, weapon, target, distance, targetId, aimPoint);
+        }
+
+        // 손의 무기 종류 복제(Host, 매 틱) — 손이 바뀌거나 재고가 바뀌면 값이 따라간다. 바뀔 때만 쓴다.
+        private void SyncHeldWeaponKind()
+        {
+            byte state = 0;
+            if (_context != null && HeldSlot != HandSlot.Trap
+                && HandSelection.TryGetHeldWeapon(_context.Equipment, ActorIds.From(Object.InputAuthority), HeldSlot, out EquipmentItem weapon))
+            {
+                state = (byte)((int)weapon.Kind + 1);
+            }
+            if (HeldWeaponKindState != state)
+            {
+                HeldWeaponKindState = state;
+            }
+        }
+
+        // 금고 조작 여부 복제(Host, 매 틱) — 바뀔 때만 쓴다.
+        private void SyncOperatingSafe()
+        {
+            bool operating = _context != null && TryGetOperatedSafe(out _);
+            if (OperatingSafeState != operating)
+            {
+                OperatingSafeState = operating;
+            }
+        }
+
+        // --- 후보 탐색 ---
+
+        // 시작 시점의 상호작용 대상 하나 — 십자선 아래(눈→시선 구 캐스트, 두께 _interactCastRadius) 첫 번째 후보.
+        // 배우당 동시 홀드 하나 원칙(소모형 장비 이중 소모 방지)이 눌림 1회=대상 1개 구조로 자연 성립한다.
+        //
+        // 히트마다 뿌리의 IHostInteractable을 찾아 분류한다(AimClassification.Interact):
+        //   후보(내 역할로 성립 — IsCandidateFor)면 대상. 안 빼면 그 대상이 문·금고 앞에서 E를 가로채고, 은닉 함정은
+        //   거부 사유로 존재가 샌다(역할 분리 2026-09-06).
+        //   다른 플레이어의 몸은 통과("몸으로 막기 무효" — 문 앞에 선 동료 너머로 문이 열린다).
+        //   트리거(함정 감지 구·줍기 구)는 통과 — 후보가 아닌 트리거가 뒤를 가리면 안 된다. 트리거를 캐스트에 넣는 이유는
+        //   설치된 함정·바닥 장비·돈보따리의 콜라이더가 트리거뿐이기 때문이다(E로 회수·줍기).
+        //   그 밖의 고정 콜라이더(벽·바닥·문짝(Environment)·후보 아닌 물체)는 막는다 — 시야 검사를 캐스트가 대체한다.
+        //   단 가림은 중심 광선(두께 0)이 정하고 두께는 고르는 여유만 준다 — 구의 가장자리가 문 옆 벽을 스친 것을
+        //   가림으로 보면 문 앞에서 E가 죽는다(실측 2026-09-06, AimSelection 주석).
+        // 다른 층의 대상이 x·z만 겹쳐 잡히던 문제(원뿔 시절의 높이 차 한도)는 광선이 바닥·천장에 막히는 것으로 해소된다.
+        private IHostInteractable FindAimedInteractable(PlayerRole role)
+        {
+            if (_aim == null)
+            {
+                _aim = AimProbe.GetOrAttach(gameObject);
+            }
+            int center = ClassifyInteract(_aim.CastAll(0f, _interactCastRange, ~0, QueryTriggerInteraction.Collide, AimHits), role);
+            float occlusion = AimSelection.OcclusionDistance(AimKinds, AimDistances, center);
+            int count = ClassifyInteract(_aim.CastAll(_interactCastRadius, _interactCastRange, ~0, QueryTriggerInteraction.Collide, AimHits), role);
+            int pick = AimSelection.SelectFirst(AimKinds, AimDistances, count, occlusion);
+            return pick >= 0 ? CandidateOf(AimHits[pick].Collider, role) : null;
+        }
+
+        private int ClassifyInteract(int count, PlayerRole role)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                Collider collider = AimHits[i].Collider;
+                IHostInteractable candidate = CandidateOf(collider, role);
+                AimKinds[i] = AimClassification.Interact(candidate != null, TrapSiteProbe.IsPlayerBody(collider), collider.isTrigger);
+                AimDistances[i] = AimHits[i].Distance;
+            }
+            return count;
+        }
+
+        // 히트한 콜라이더가 속한 "내 역할의 후보" — 없으면 null.
+        private IHostInteractable CandidateOf(Collider collider, PlayerRole role)
+        {
+            IHostInteractable candidate = collider.GetComponentInParent<IHostInteractable>();
+            if (candidate == null)
+            {
+                return null;
+            }
+            // 멀티 피어 에디터 검증에서는 다른 피어의 오브젝트가 섞일 수 있다 — 내 러너 것만. 요청자 자신에게 붙은
+            // 대상(자기 아바타의 속박 어댑터)은 조준층이 자기 콜라이더를 빼므로 오지 않지만, 규칙으로도 막아 둔다.
+            if (candidate.Runner != Runner || candidate.InputAuthority == Object.InputAuthority)
+            {
+                return null;
+            }
+            // 경기에서 빠진 사람에게 붙은 대상(탈출자의 속박 어댑터)은 후보가 아니다 — 상호작용 판정에서도 제외한다.
+            if (candidate.InputAuthority != PlayerRef.None && IsOutOfMatch(candidate.InputAuthority))
+            {
+                return null;
+            }
+            return candidate.IsCandidateFor(Object.InputAuthority, role) ? candidate : null;
         }
 
         private void WarnNoContext()

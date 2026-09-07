@@ -34,6 +34,7 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _trapMinPlayerDistance = 1f;
         // "서로 다른 함정의 트리거 경계 사이에는 최소 0.5m 간격을 둔다" — 원문 값.
         [SerializeField] private float _trapMinTrapSpacing = 0.5f;
+        // 감지 반경 셋은 측정에 쓰이지 않는다 — 진실은 실물 프리팹의 감지 트리거(사용자 결정 2026-09-07). 프리팹 미배선 시 후퇴값.
         [SerializeField] private float _legoDetectionRadius = 0.5f;
         [SerializeField] private float _legoArmingSeconds = 1f;
         // GAME_RULES: "이동속도를 3초 동안 30% 감소" — 배수 0.7이 그 문장이다.
@@ -59,15 +60,26 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _tranquilizerRange = 25f;
         [SerializeField] private float _taserRange = 15f;
         [SerializeField] private float _rangedReuseSeconds = 0.6f;
-        [SerializeField] private float _meleeRange = 2f;
-        [SerializeField] private float _meleeArcDegrees = 100f;
+        // 근접 사거리 = 공격자 원점 → 상대 원점 거리(무기별). 사용자 확정 2026-09-07: 프라이팬 2.0, 야구방망이는 더 길게(2.6 임시).
+        [SerializeField] private float _fryingPanReach = 2f;
+        [SerializeField] private float _baseballBatReach = 2.6f;
+        // 근접 조준 두께(눈→시선 구 캐스트 반경). 부채꼴 각을 대체(조준층 통일 2026-09-06 밤) — 손맛은 하네스에서 조정.
+        [SerializeField] private float _meleeCastRadius = 0.5f;
         [SerializeField] private float _fryingPanReuseSeconds = 0.35f;
         [SerializeField] private float _baseballBatReuseSeconds = 0.8f;
         [SerializeField] private float _fryingPanDamage = 25f;
         [SerializeField] private float _baseballBatDamage = 35f;
         [SerializeField] private float _meleeKnockbackMeters = 1.5f;
 
+        // 설치 지점 측정 조정값 — 시선 사거리·주변 탐색 반경·관통 검사 여유. 규칙 값이 아니라 "어떻게 재는가"라
+        // TrapPlacementSettings와 따로 둔다. Host 사이트 소스와 클라이언트 미리보기가 같은 값을 읽는다.
+        [SerializeField] private float _trapAimRange = 4f;
+        [SerializeField] private float _trapSiteSearchRadius = 3f;
+        [SerializeField] private float _trapObstructionClearance = 0.05f;
+
         public float KnockbackSpeedPerMeter => _knockbackSpeedPerMeter;
+        public TrapSiteProbeSettings TrapSiteProbeSettings =>
+            new TrapSiteProbeSettings(_trapAimRange, _trapSiteSearchRadius, _trapObstructionClearance);
         public WeaponAmmoLedger WeaponAmmo { get; private set; }
         public WeaponUseRule WeaponRule { get; private set; }
 
@@ -295,9 +307,27 @@ namespace GetOut.Interaction.Network
         private static readonly ITrapSiteSource _noSites = new NoSites();
         private ITrapSiteSource _trapSiteSource;
 
+        // 배우별 실물 — 아바타의 설치 어댑터(NetworkTrapPlacementAuthority)가 자기 배우의 지점을 시선 광선으로
+        // 재고 잠근다(Spawned에서 등록). 눈·물리 씬이 아바타에 있으니 측정도 아바타 쪽이 맡는 것이 맞다.
+        // 위의 단일 공급자(setter)는 검증·교체용 덮어쓰기로 남긴다 — 꽂혀 있으면 배우별 실물보다 우선한다.
+        private readonly Dictionary<int, ITrapSiteSource> _actorSites = new Dictionary<int, ITrapSiteSource>();
+
+        public void RegisterTrapSiteSource(int actorId, ITrapSiteSource source)
+        {
+            _actorSites[actorId] = source;
+        }
+
+        public void UnregisterTrapSiteSource(int actorId, ITrapSiteSource source)
+        {
+            if (_actorSites.TryGetValue(actorId, out ITrapSiteSource current) && current == source)
+            {
+                _actorSites.Remove(actorId);
+            }
+        }
+
         // 읽는 쪽에는 언제나 같은 전달자를 준다 — 규칙(TrapPlacementRule)이 생성 시점의 공급자를 붙잡아 두는
         // 구조라, 실물이 설치자(Start)보다 늦게 꽂히거나 교체되면 그 규칙은 판 끝까지 스텁("지점 없음")에
-        // 묶였다. 전달자는 호출 시점의 실물(없으면 스텁)로 넘긴다.
+        // 묶였다. 전달자는 호출 시점의 실물(덮어쓰기 → 배우별 실물 → 없으면 스텁)로 넘긴다.
         private sealed class LiveSites : ITrapSiteSource
         {
             private readonly InteractionLedgerContext _owner;
@@ -307,13 +337,20 @@ namespace GetOut.Interaction.Network
                 _owner = owner;
             }
 
-            private ITrapSiteSource Current => _owner._trapSiteSource ?? _noSites;
+            private ITrapSiteSource Current(int actorId)
+            {
+                if (_owner._trapSiteSource != null)
+                {
+                    return _owner._trapSiteSource;
+                }
+                return _owner._actorSites.TryGetValue(actorId, out ITrapSiteSource source) ? source : _noSites;
+            }
 
-            public bool TryGetPlacementSite(int actorId, out TrapPlacementSite site) => Current.TryGetPlacementSite(actorId, out site);
+            public bool TryGetPlacementSite(int actorId, out TrapPlacementSite site) => Current(actorId).TryGetPlacementSite(actorId, out site);
 
-            public bool TryLockSite(int actorId) => Current.TryLockSite(actorId);
+            public bool TryLockSite(int actorId) => Current(actorId).TryLockSite(actorId);
 
-            public void ReleaseSite(int actorId) => Current.ReleaseSite(actorId);
+            public void ReleaseSite(int actorId) => Current(actorId).ReleaseSite(actorId);
         }
 
         private LiveSites _liveSites;
@@ -332,7 +369,7 @@ namespace GetOut.Interaction.Network
             WeaponSettings weaponSettings = new WeaponSettings(
                 tranquilizerAmmo: 6, taserAmmo: 3, sleepSeconds: 5f, disableSeconds: 3f,
                 _tranquilizerRange, _taserRange, _rangedReuseSeconds,
-                _meleeRange, _meleeArcDegrees, _fryingPanReuseSeconds, _baseballBatReuseSeconds,
+                _fryingPanReach, _baseballBatReach, _meleeCastRadius, _fryingPanReuseSeconds, _baseballBatReuseSeconds,
                 _fryingPanDamage, _baseballBatDamage, _meleeKnockbackMeters);
             WeaponAmmo = new WeaponAmmoLedger(weaponSettings);
             WeaponRule = new WeaponUseRule(WeaponAmmo, Restraints, MoneyBag, CarSeats, weaponSettings);
