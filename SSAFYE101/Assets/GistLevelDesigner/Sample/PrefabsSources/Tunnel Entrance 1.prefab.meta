@@ -1,0 +1,22 @@
+fileFormatVersion: 2
+guid: fadddd3d452cdd9409a960f0f42060db
+labels:
+- street
+- road
+- freeway
+- low-poly
+- lowpoly
+- tunnel
+timeCreated: 1468486760
+licenseType: Store
+NativeFormatImporter:
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 67288
+  packageName: Low Poly Road Pack
+  packageVersion: 1.3
+  assetPath: Assets/BrokenVector/LowPolyRoadPack/Prefabs/Tunnel Entrance 1.prefab
+  uploadId: 253916

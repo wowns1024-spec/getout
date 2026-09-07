@@ -1,0 +1,195 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &5483791396739437484
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2302306767908005601}
+  - component: {fileID: 4008000717692796934}
+  - component: {fileID: 6457749986392275417}
+  - component: {fileID: 3375543315346416687}
+  - component: {fileID: 7373106783117724588}
+  - component: {fileID: 2142935796895106355}
+  - component: {fileID: 8578498688651347119}
+  - component: {fileID: 1224157265409711326}
+  m_Layer: 0
+  m_Name: InteractionSystems
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2302306767908005601
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5483791396739437484}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &4008000717692796934
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5483791396739437484}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: -1552182283, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkObject
+  SortKey: 1075712231
+  SendPriority: 1
+  EnableInterpolation: 1
+  Flags: 262146
+  NestedObjects: []
+  NetworkedBehaviours:
+  - {fileID: 3375543315346416687}
+  - {fileID: 7373106783117724588}
+  - {fileID: 8578498688651347119}
+  ForceRemoteRenderTimeframe: 0
+--- !u!114 &6457749986392275417
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5483791396739437484}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b117d494f96f49719e3e4c1a79add3a6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.InteractionLedgerContext
+  _maxInteractDistance: 3
+  _repickupBlockSeconds: 0.5
+  _generalSlots: 2
+  _cableTieMaxStack: 4
+  _carDepartureHoldSeconds: 2
+  _carSeatCount: 4
+  _trapMaxCarried: 28
+  _trapMaxActivePlacements: 6
+  _trapPlaceHoldSeconds: 2
+  _trapRetrieveHoldSeconds: 1
+  _trapMinPlayerDistance: 1
+  _trapMinTrapSpacing: 1
+  _legoDetectionRadius: 0.5
+  _legoArmingSeconds: 1
+  _legoMoveSpeedMultiplier: 0.5
+  _legoEffectSeconds: 3
+  _bananaDetectionRadius: 0.5
+  _bananaArmingSeconds: 1
+  _bananaKnockbackMeters: 6
+  _knockbackSpeedPerMeter: 6.91
+  _slimeDetectionRadius: 0.5
+  _slimeArmingSeconds: 1
+  _slimeMoveSpeedMultiplier: 0.5
+  _slimeEffectSeconds: 1.5
+  _matchElapsedSecondsStub: 330
+--- !u!114 &3375543315346416687
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5483791396739437484}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 06e512c128174bb58306e66809142f98, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.NetworkEquipmentManager
+  _context: {fileID: 6457749986392275417}
+  _groundItemPrefab: {fileID: 1277091829325545132, guid: 29d77273371904d479340c39cbde09a1, type: 3}
+  _sightBlockingLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  _sightProbeHeight: 1
+--- !u!114 &7373106783117724588
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5483791396739437484}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b33a3bc6371f4eedb025f35426b95c30, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.NetworkMatchAuthority
+  _context: {fileID: 6457749986392275417}
+  _EndReasonState: 0
+  _HomeownerWins:
+    RawValue: 0
+  _HomeownerRestrainCount: 0
+--- !u!114 &2142935796895106355
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5483791396739437484}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3cae1c094cc443448f0c8451d1fca266, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.RoleSourceInstaller
+  _context: {fileID: 6457749986392275417}
+--- !u!114 &8578498688651347119
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5483791396739437484}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b7e1decec5d24e14cb3c06a5d3fd1cac, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.NetworkMatchSpawner
+  _context: {fileID: 6457749986392275417}
+  _safePrefab: {fileID: 5719511469555620006, guid: 5e164af2924554a4f83346c33beb5f59, type: 3}
+  _moneyBagPrefab: {fileID: 7241700005285208970, guid: 35cfa3e335dac924f993210505e6e6a5, type: 3}
+  _sewerPrefab: {fileID: 3207520197537206477, guid: 145c913c672385c46a888de698a00b38, type: 3}
+  _escapeCarPrefab: {fileID: 3417807691162000540, guid: 684cf44783c5186468312101e48a7b72, type: 3}
+  _candidateBlockingLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  _candidateClearRadius: 0.75
+  _cableTieCount: 4
+  _crowbarMin: 1
+  _crowbarMax: 3
+  _meleeMinimum: 1
+  _freeCandidates: 020000000500000006000000
+  _initialTrapCountPerKind: 4
+  _debugTimelineWhenUnbridged: 1
+  _debugPreparationSeconds: 60
+  _debugEscapeOpensAtSeconds: 300
+  _debugPoliceArrivesAtSeconds: 360
+  _PreparationSpawned:
+    RawValue: 0
+  _EscapeCarSpawned:
+    RawValue: 0
+--- !u!114 &1224157265409711326
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5483791396739437484}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2cdf585bc2b73e640be9155cc63abb56, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.MatchBridgeInstaller
+  _context: {fileID: 6457749986392275417}

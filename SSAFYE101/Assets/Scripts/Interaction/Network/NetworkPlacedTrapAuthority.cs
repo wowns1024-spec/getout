@@ -1,0 +1,184 @@
+using Fusion;
+using GetOut.Core;
+using UnityEngine;
+
+namespace GetOut.Interaction.Network
+{
+    // 설치된 함정 실물의 어댑터 — 설치 완료 시 스폰되는 프리팹에 붙는다.
+    //
+    // 세 가지를 맡는다: 작동 준비 1초 타이머(끝나면 MarkArmed), 집주인의 회수 E 홀드
+    // (베이스 재사용), 그리고 도둑 겹침의 감지·보고(체류 감지 — 활성화 순간 겹쳐 있으면
+    // 다음 물리 스텝의 Stay가 발동시킨다). 발동 판정 자체는 코어(TrapActivationRule)가
+    // 하고, 여기는 보고와 실물 정리만 한다 — 감지와 판정의 분리.
+    //
+    // 발동 효과의 실체는 Player 층 몫이다 — 여기는 정의값(TrapEffect)을 피해자 아바타의
+    // IDamageable로 전달만 한다. 경보음(비명)은 Sound 층 몫으로 남아 있다.
+    public sealed class NetworkPlacedTrapAuthority : NetworkHoldAuthorityBase
+    {
+        // 복제 상태 — 클라이언트 표시용(외형·준비 상태). 확정은 Host의 장부가 한다.
+        [Networked] public int PlacementId { get; private set; }
+        [Networked] public byte KindState { get; private set; }
+        [Networked] public NetworkBool IsArmed { get; private set; }
+
+        public TrapKind Kind => (TrapKind)KindState;
+
+        private TrapRetrieveRule _retrieveRule;
+        private float _armingRemaining = -1f;
+
+        // 회수 규칙은 여기서 만들지 않는다 — placementId가 HostInitialize로 온다.
+        protected override IHoldInteractionRule CreateRule() => null;
+
+        protected override IHoldInteractionRule ResolveRule(in ActorSnapshot requesterSnapshot) => _retrieveRule;
+
+        // 설치 완료 흐름이 스폰 직후 부른다 — 장부 기록과 실물을 잇는 끈.
+        public void HostInitialize(int placementId)
+        {
+            if (!HasStateAuthority || Context == null)
+            {
+                return;
+            }
+            if (!Context.TrapPlacements.TryGet(placementId, out TrapPlacement placement))
+            {
+                Debug.LogWarning("[NetworkPlacedTrapAuthority] 장부에 없는 설치 기록 — 스폰 배선이 어긋났다");
+                return;
+            }
+            PlacementId = placementId;
+            KindState = (byte)placement.Kind;
+            _retrieveRule = new TrapRetrieveRule(
+                Context.TrapPlacements, Context.TrapInventory, placementId, Context.TrapPlacementSettings);
+            // "설치가 완료된 함정은 1초 동안 작동 준비 상태를 거친 뒤 활성화된다."
+            _armingRemaining = Context.TrapCatalog.Get(placement.Kind).ArmingSeconds;
+        }
+
+        public override void FixedUpdateNetwork()
+        {
+            base.FixedUpdateNetwork(); // 회수 홀드 생명주기
+            TickArming();
+        }
+
+        private void TickArming()
+        {
+            if (!HasStateAuthority || IsArmed || _armingRemaining < 0f || Context == null)
+            {
+                return;
+            }
+            _armingRemaining -= Runner.DeltaTime;
+            if (_armingRemaining <= 0f)
+            {
+                Context.TrapPlacements.MarkArmed(PlacementId);
+                IsArmed = true;
+            }
+        }
+
+        // 감지 층 — 트리거 콜라이더의 체류 겹침을 actorId로 해석해 보고한다.
+        // 도둑인지·활성인지·이미 소모됐는지는 코어가 재검증한다(마지막 방어선).
+        private void OnTriggerStay(Collider other)
+        {
+            if (!HasStateAuthority || !IsArmed || Context == null)
+            {
+                return;
+            }
+            NetworkObject overlapped = other.GetComponentInParent<NetworkObject>();
+            if (overlapped == null || overlapped.InputAuthority == PlayerRef.None)
+            {
+                // "떨어진 일반 장비, 돈보따리, 물리 오브젝트로는 발동하지 않으며" —
+                // 입력 권한자가 없는 오브젝트는 플레이어 캐릭터가 아니다.
+                return;
+            }
+            HostReportOverlap(overlapped.InputAuthority);
+        }
+
+        public void HostReportOverlap(PlayerRef victim)
+        {
+            if (!HasStateAuthority || Context == null || !IsArmed)
+            {
+                return;
+            }
+            if (!TryBuildSnapshot(victim, out ActorSnapshot snapshot))
+            {
+                return;
+            }
+            TrapActivationResult result = Context.TrapActivation.TryTrigger(PlacementId, in snapshot);
+            if (!result.Triggered)
+            {
+                return;
+            }
+            // 발동 — 장부는 코어가 지웠다(소모형). 돈보따리가 떨어졌으면 실물을 함정 자리로.
+            if (result.MoneyBagDropped && Context.MoneyBagAuthority != null)
+            {
+                Context.MoneyBagAuthority.transform.position = transform.position;
+                Context.MoneyBagAuthority.HostSyncReplicatedState();
+            }
+            HostApplyEffect(victim, in result.Effect);
+            if (result.Effect.ConsumedOnTrigger)
+            {
+                Runner.Despawn(Object);
+            }
+        }
+
+        // 발동 효과 전달 — 이동·행동·피해 축을 피해자 아바타의 IDamageable(Player 계약)로 넘긴다.
+        // 배율 갱신·중첩 금지·기절 타이머·체력은 전부 Player가 관리하고 우리는 정의값만 준다.
+        // 체류형(슬라임)은 겹쳐 있는 동안 매 틱 다시 들어오므로 지속시간 갱신이 여기서 성립한다.
+        // 아바타가 없으면(판정과 디스폰 사이) 건너뛴다 — 바깥 사건이 원인이면 건너뛴다.
+        // 피해자의 이동 방향 반대편 1m 지점. 서 있으면 바라보는 방향의 반대편.
+        private static Vector3 KnockbackOrigin(Transform victim)
+        {
+            CharacterController controller = victim.GetComponent<CharacterController>();
+            Vector3 move = controller != null ? controller.velocity : Vector3.zero;
+            move.y = 0f;
+            if (move.sqrMagnitude < 0.01f)
+            {
+                move = victim.forward;
+                move.y = 0f;
+            }
+            return victim.position - move.normalized;
+        }
+
+        private void HostApplyEffect(PlayerRef victim, in TrapEffect effect)
+        {
+            if (!Runner.TryGetPlayerObject(victim, out NetworkObject avatar) || avatar == null)
+            {
+                return;
+            }
+            IDamageable damageable = avatar.GetComponent<IDamageable>();
+            if (damageable == null)
+            {
+                // 아바타 프리팹에 Player의 체력 컴포넌트가 아직 안 붙었다 — 부착은 Player 파트 몫.
+                Debug.LogWarning("[NetworkPlacedTrapAuthority] 아바타에 IDamageable이 없다 — 함정 효과가 적용되지 않는다");
+                return;
+            }
+            // 이동 축. 중립 배수 1은 보내지 않는다 — 보내면 진행 중인 다른 둔화를 1로 덮어 지운다.
+            if (effect.MoveSpeedMultiplier < 1f && effect.EffectSeconds > 0f)
+            {
+                damageable.ApplyMoveSpeedModifier(effect.MoveSpeedMultiplier, effect.EffectSeconds);
+            }
+            // 행동 축. 지속시간은 이동 축과 같은 값을 쓴다 — 정의가 축마다 따로 두지 않았다.
+            if (effect.IncapacitationOnTrigger != IncapacitationKind.None)
+            {
+                damageable.ApplyIncapacitation(effect.IncapacitationOnTrigger, effect.EffectSeconds, DamageSourceKind.Trap);
+            }
+            // 피해·넉백 축. 둘 다 0이면 요청을 보내지 않는다 — 체력이 0인 대상에게 0 피해를 보내면
+            // Player 계산기가 기절을 새로 걸어 타이머가 되돌아간다. 넉백 세기는 Player가 초기 속도로
+            // 읽으므로 정의의 거리(m)를 여기서 속도로 바꿔 보낸다(계수는 컨텍스트, 감쇠 설정의 사본).
+            if (effect.Damage > 0f || effect.KnockbackDistanceMeters > 0f)
+            {
+                float knockbackPower = effect.KnockbackDistanceMeters * Context.KnockbackSpeedPerMeter;
+                // 넉백 원점 = 피해자 뒤쪽(진행 방향의 반대). 함정 중심을 원점으로 쓰면 감지 반경
+                // 가장자리에서 발동하는 순간 피해자가 다가온 쪽에 있어 왔던 길로 되밀린다 —
+                // 바나나는 "밟고 앞으로 미끄러진다"가 맞다(사용자 확정 2026-09-04).
+                damageable.ApplyDamage(new DamageRequest(
+                    effect.Damage, KnockbackOrigin(avatar.transform), DamageSourceKind.Trap, knockbackPower));
+            }
+        }
+
+        protected override void OnHoldCompleted(in ActorSnapshot snapshot)
+        {
+            // 회수 완료 커밋 — 인벤토리 복귀는 규칙이 한다("회수한 함정은 보유 수량으로
+            // 되돌아간다"). 실물은 기록과 함께 사라진다.
+            if (_retrieveRule.TryCompleteRetrieve(in snapshot))
+            {
+                Runner.Despawn(Object);
+            }
+        }
+    }
+}
