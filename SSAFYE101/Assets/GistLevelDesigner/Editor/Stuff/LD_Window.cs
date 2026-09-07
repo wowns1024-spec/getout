@@ -32,6 +32,8 @@ namespace GistLevelDesigner {
         private DateTime             nullIconsPreviewsLastAttemptTime;
         private GUIContent[]         wallsGUIcontents;
         private WallGridEntry[]      actualWallEntries;
+        private GUIContent[]         wallShapeGUIcontents;
+        private ObjectsSetEntry[]    actualWallShapeEntries;
         private GUIContent[]         objectsGUIcontents;
         private ObjectsSetEntry[]    actualObjectsEntries;
         private GUIContent[]         floorsGUIcontents;
@@ -151,6 +153,7 @@ namespace GistLevelDesigner {
                 if (updated_SO == window.levelData.mainSet) {
                     window.floorsGUIcontents = null;
                     window.wallsGUIcontents = null;
+                    window.wallShapeGUIcontents = null;
                     window.Repaint();
                 } else if (updated_SO == window.levelData.objectsSet) {
                     window.objectsGUIcontents = null;
@@ -186,16 +189,30 @@ namespace GistLevelDesigner {
             } else if (scrollPos != Vector2.zero) scrollPos = Vector2.zero;
 
             // WALLS
-            if (levelData.mainSet != null && levelData.mainSet.wallVariants != null && levelData.mainSet.wallVariants.Length > 0) {
+            bool hasWallVariants = levelData.mainSet != null && levelData.mainSet.wallVariants != null && levelData.mainSet.wallVariants.Length > 0;
+            bool hasWallShapes = levelData.mainSet != null && levelData.mainSet.wallShapeEntries != null && levelData.mainSet.wallShapeEntries.Length > 0;
+            if (hasWallVariants || hasWallShapes) {
                 if (Foldout(ref Prefs.Foldouts.walls)) {
-                    var wallGridSource = BuildWallGridSource(levelData.mainSet.wallVariants);
-                    FillGUIcontents(ref wallsGUIcontents, wallGridSource, ref actualWallEntries,
-                        (ref WallGridEntry entry, out UnityEngine.Object prefab, out string name) => {
-                            prefab = entry.prefab;
-                            name = entry.displayName;
-                        }
-                    );
-                    if (GUIpreviewButtonsGrid(wallsGUIcontents, out int clicked)) AddWall(actualWallEntries[clicked]);
+                    if (hasWallVariants) {
+                        var wallGridSource = BuildWallGridSource(levelData.mainSet.wallVariants);
+                        FillGUIcontents(ref wallsGUIcontents, wallGridSource, ref actualWallEntries,
+                            (ref WallGridEntry entry, out UnityEngine.Object prefab, out string name) => {
+                                prefab = entry.prefab;
+                                name = entry.displayName;
+                            }
+                        );
+                        if (GUIpreviewButtonsGrid(wallsGUIcontents, out int clicked)) AddWall(actualWallEntries[clicked]);
+                    }
+                    if (hasWallShapes) {
+                        FillGUIcontents(ref wallShapeGUIcontents, levelData.mainSet.wallShapeEntries, ref actualWallShapeEntries,
+                            (ref ObjectsSetEntry entry, out UnityEngine.Object prefab, out string name) => {
+                                prefab = entry.prefab;
+                                var prefabName = entry.prefab == null ? null : prefab.name;
+                                name = string.IsNullOrEmpty(entry.name) ? prefabName : entry.name;
+                            }
+                        );
+                        if (GUIpreviewButtonsGrid(wallShapeGUIcontents, out int clickedShape)) AddSimpleObject(actualWallShapeEntries[clickedShape]);
+                    }
                 }
             }
             
@@ -882,22 +899,16 @@ namespace GistLevelDesigner {
             if ((GUIUtility.hotControl != 0 || cameraPosition == prevCameraPosition) && !forceSorting) return;
             prevCameraPosition = cameraPosition;
             
-            Vector3 farthest = Vector3.positiveInfinity;
-            int farthestI;
+            // Farthest-to-nearest relative to the camera. Previously an O(n^2) selection sort that ran every
+            // frame the Scene view camera moved (via OnSceneGUI -> SortObjects), causing the Scene view perspective
+            // camera to get progressively slower as more walls/floors/objects were placed in a level. Array.Sort
+            // gives the same farthest-first ordering in O(n log n).
+            System.Array.Sort(sortedObjects, (a, b) => {
+                float da = (cameraPosition - a.gameObject.transform.position).sqrMagnitude;
+                float db = (cameraPosition - b.gameObject.transform.position).sqrMagnitude;
+                return db.CompareTo(da);
+            });
             for (int i = 0; i < sortedObjects.Length; i++) {
-                farthestI = i;
-                for (int j = i; j < sortedObjects.Length; j++) {
-                    Vector3 camVector = cameraPosition - sortedObjects[j].gameObject.transform.position;
-                    if (j == i || camVector.sqrMagnitude > farthest.sqrMagnitude) {
-                        farthest = camVector;
-                        farthestI = j;
-                    }
-                }
-                if (farthestI > i) {
-                    SceneObject tempLevelObject = sortedObjects[i];
-                    sortedObjects[i] = sortedObjects[farthestI];
-                    sortedObjects[farthestI] = tempLevelObject;
-                }
                 sortedObjects[i].SortObjects();
             }
         }

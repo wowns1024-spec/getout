@@ -1,0 +1,215 @@
+using Fusion;
+using UnityEngine;
+
+namespace GetOut.Interaction.Network
+{
+    // 홀드형 어댑터 공통 생명주기 — 시작 판정 → 매 틱 재검증 → 진행도 복제 → 완료/취소.
+    // 하수구 수직 관통(티켓-62)으로 검증된 사슬을 그대로 들어올려, 기믹별 어댑터는
+    // 두 가지만 답하면 된다: 어떤 규칙으로 판정하는가(CreateRule), 완료 시 무엇을
+    // 커밋하는가(OnHoldCompleted).
+    //
+    // 완료 커밋을 추상 훅으로 강제하는 이유: 커밋 호출(TryMarkDeparted·TryCompleteRestrain
+    // 등)은 관례 의존이라, 어댑터가 Completed만 보고 커밋을 빼먹으면 유령 방지가
+    // 우회된다 — 빼먹을 수 없는 자리를 구조로 만든다.
+    public abstract class NetworkHoldAuthorityBase : NetworkBehaviour, IHostInteractable
+    {
+        [SerializeField] private InteractionLedgerContext _context;
+        [SerializeField] private LayerMask _sightBlockingLayers;
+        [SerializeField] private float _sightProbeHeight = 1f;
+
+        // 복제 상태 — 클라이언트 표시용. 확정은 Host만 한다.
+        [Networked] public PlayerRef Holder { get; private set; }
+        [Networked] public float ReplicatedElapsedSeconds { get; private set; }
+
+        public bool HasHolder => Holder != PlayerRef.None;
+
+        public PlayerRef InputAuthority => Object != null ? Object.InputAuthority : PlayerRef.None;
+
+        // Host 전용 코어. 클라이언트에서는 만들지 않는다 — 판정 코드가 두 곳에서 도는 것을 막는다.
+        private LocalHoldAuthority _reservations;
+        private HoldInteractionTracker _tracker;
+        private IHoldInteractionRule _rule;
+
+        // 진행 중 홀드가 쓰는 규칙 — 시작 시점에 ResolveRule이 고른 것. 완료 커밋이
+        // 규칙별로 갈리는 어댑터(속박: 가위/케이블타이)가 이걸 보고 분기한다.
+        protected IHoldInteractionRule ActiveRule { get; private set; }
+
+        protected InteractionLedgerContext Context => _context;
+        protected int TargetId => unchecked((int)Object.Id.Raw);
+
+        public override void Spawned()
+        {
+            if (!HasStateAuthority)
+            {
+                return;
+            }
+            if (_context == null)
+            {
+                _context = InteractionLedgerContext.FindInScene(gameObject.scene);
+            }
+            if (_context != null)
+            {
+                _context.RegisterInteractable(this);
+            }
+            _reservations = new LocalHoldAuthority();
+            _tracker = new HoldInteractionTracker(_reservations);
+            _rule = CreateRule();
+        }
+
+        public override void Despawned(NetworkRunner runner, bool hasState)
+        {
+            if (_context != null)
+            {
+                _context.UnregisterInteractable(this);
+            }
+        }
+
+        // 기믹별 규칙 생성. Spawned(Host, 컨텍스트 확보 후)에서 한 번 불린다.
+        // 컨텍스트가 필요한 규칙(공유 장부 참조)은 null 반환으로 미배선을 알린다 —
+        // 규칙 없는 어댑터는 모든 요청을 무시한다.
+        protected abstract IHoldInteractionRule CreateRule();
+
+        // 완료 커밋 — 이 틱의 스냅샷과 함께 불린다. 소진 마킹·장부 확정이 여기 들어간다.
+        protected abstract void OnHoldCompleted(in ActorSnapshot snapshot);
+
+        // 시작 시점 규칙 선택 — 기본은 CreateRule이 만든 규칙 하나. 요청자에 따라 행위가
+        // 갈리는 어댑터(속박: 집주인=케이블타이·도둑=가위 구조)가 재정의한다.
+        protected virtual IHoldInteractionRule ResolveRule(in ActorSnapshot requesterSnapshot) => _rule;
+
+        // 릴레이 공통 창구 — 홀드형 기본: 누름=시작, 뗌=취소. 즉시형이 섞인 어댑터(자동차
+        // 탑승 등)는 재정의로 분기한다.
+        public virtual void HostInteractPressed(PlayerRef requester)
+        {
+            HostRequestBeginHold(requester);
+        }
+
+        public virtual void HostInteractReleased(PlayerRef requester)
+        {
+            HostRequestCancelHold(requester);
+        }
+
+        // Host 전용 진입점. 클라이언트의 홀드 의사는 RPC가 아니라 Fusion 입력으로 전달되고
+        // (InteractionInputRelay), Host 측에서 입력 틱마다 이 메서드가 불리는 구조다.
+        // 거부 사유는 요청자에게 되돌아간다(컨텍스트 NotifyDenied → 릴레이 RPC) — 판정은
+        // 여기서 끝나고, 문구로 바꾸는 것은 UI 몫이다.
+        public void HostRequestBeginHold(PlayerRef requester)
+        {
+            if (!HasStateAuthority || _tracker == null)
+            {
+                return;
+            }
+            // 선점 규칙: 먼저 유효하게 시작한 한 명만 예약을 가진다.
+            if (_tracker.State == HoldState.Holding)
+            {
+                _context.NotifyDenied(requester, InteractionDenial.HoldBegin(HoldDenyReason.TargetBusy));
+                return;
+            }
+
+            // 스냅샷 구성 실패 = 역할 미확정·명부 부재 — 요청 거부(무응답: 알릴 사유가 규칙 밖이다).
+            if (!TryBuildSnapshot(requester, out ActorSnapshot snapshot))
+            {
+                return;
+            }
+            IHoldInteractionRule rule = ResolveRule(in snapshot);
+            if (rule == null)
+            {
+                return;
+            }
+            HoldRuleVerdict verdict = rule.CanBegin(in snapshot);
+            if (!verdict.Allowed)
+            {
+                _context.NotifyDenied(requester, InteractionDenial.HoldBegin(verdict.Reason));
+                return;
+            }
+
+            if (!_tracker.TryStart(new HoldRequest(ActorIds.From(requester), TargetId), rule.HoldSeconds))
+            {
+                _context.NotifyDenied(requester, InteractionDenial.HoldBegin(HoldDenyReason.TargetBusy));
+                return;
+            }
+
+            ActiveRule = rule;
+            Holder = requester;
+            ReplicatedElapsedSeconds = 0f;
+        }
+
+        // 바깥 사건에 의한 취소. 예약자가 아닌 요청은 무시한다 (멱등).
+        //
+        // 사유를 받는 이유: 상태이상 셋(수면·행동 불가·기절)은 매 틱 스냅샷 재검증이
+        // 걸러내지만 피해·넉백은 순간 사건이라 다음 틱에는 이미 지나간 일이다 —
+        // "피해, 넉백, ... 중 하나가 발생하면 취소한다"(GAME_RULES 자동차·하수구 절)를
+        // 지키려면 밀어 넣는 입구가 사유까지 실어야 한다. 사유를 고정하면 피격 취소가
+        // "키를 뗐다"로 통지된다.
+        //
+        // 기본값이 InputReleased인 것은 릴레이의 키 뗌이 가장 흔한 호출자이기 때문이다.
+        public void HostRequestCancelHold(PlayerRef requester, HoldCancelReason reason = HoldCancelReason.InputReleased)
+        {
+            if (!HasStateAuthority || _tracker == null || requester != Holder)
+            {
+                return;
+            }
+            CancelHold(reason);
+        }
+
+        public override void FixedUpdateNetwork()
+        {
+            if (!HasStateAuthority || _tracker == null || ActiveRule == null || _tracker.State != HoldState.Holding)
+            {
+                return;
+            }
+
+            // GAME_RULES: 시작 후에도 거리 이탈·상태이상이면 취소 — 매 틱 재검증.
+            // 역할은 세션 중 불변 전제라 여기서 실패할 일이 없지만, 생기면 자격 상실로 끊는다.
+            if (!TryBuildSnapshot(Holder, out ActorSnapshot snapshot))
+            {
+                CancelHold(HoldCancelReason.EligibilityLost);
+                return;
+            }
+            HoldRuleVerdict verdict = ActiveRule.CanContinue(in snapshot);
+            if (!verdict.Allowed)
+            {
+                CancelHold(HoldReasonMapping.ToCancelReason(verdict.Reason, snapshot.Incapacitation));
+                return;
+            }
+
+            HoldState state = _tracker.Tick(Runner.DeltaTime);
+            ReplicatedElapsedSeconds = _tracker.ElapsedSeconds;
+
+            if (state == HoldState.Completed)
+            {
+                OnHoldCompleted(in snapshot);
+                ClearHolder();
+            }
+            else if (state == HoldState.Canceled)
+            {
+                ClearHolder();
+            }
+        }
+
+        protected void CancelHold(HoldCancelReason reason)
+        {
+            _tracker.Cancel(reason);
+            // 취소 사유도 되돌린다 — 키를 뗀 것(InputReleased)까지 포함해 전부 보낸다. 무엇을
+            // 보여줄지는 UI가 고른다(진행 게이지를 지우는 신호로도 쓸 수 있다).
+            if (_context != null && Holder != PlayerRef.None)
+            {
+                _context.NotifyDenied(Holder, InteractionDenial.HoldCanceled(reason));
+            }
+            ClearHolder();
+        }
+
+        private void ClearHolder()
+        {
+            ActiveRule = null;
+            Holder = PlayerRef.None;
+            ReplicatedElapsedSeconds = 0f;
+        }
+
+        // 거짓 반환 = 역할 미확정·명부 부재. 구성은 어댑터 공통 프로브 한 곳을 지난다.
+        protected bool TryBuildSnapshot(PlayerRef player, out ActorSnapshot snapshot)
+        {
+            return ActorSnapshotProbe.TryBuild(Runner, _context, player, transform.position, transform,
+                InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _context.MatchElapsedSeconds, out snapshot);
+        }
+    }
+}

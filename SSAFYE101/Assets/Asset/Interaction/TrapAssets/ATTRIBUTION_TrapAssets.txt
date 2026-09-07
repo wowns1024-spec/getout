@@ -1,0 +1,16 @@
+PolyPizza 개별 모델 출처/라이선스 (CC0/Public Domain은 표기 불필요, CC-BY는 게임 크레딧에 표기 필수)
+
+lego_brick_2x4 — "LEGO brick 2x4, blue" by Zoe XR (CC-BY 3.0) — https://poly.pizza/m/6LkRqv2226Q
+lego_brick_2x2 — "LEGO brick 2x2, yellow" by Zoe XR (CC-BY 3.0) — https://poly.pizza/m/5Ora5e-KQQC
+toy_block_alphabet — "Toy Block" by GreatGavino (CC-BY 3.0) — https://poly.pizza/m/RtwMoLvuTl
+spike_trap_1 — "Hazard Spike Trap" by Quaternius (CC0) — https://poly.pizza/m/7eNPB3UYWV
+spike_trap_2 — "Spikes" by Quaternius (CC0) — https://poly.pizza/m/wGAKoYCOVK
+thumbtack_1 — "Thumbtack" by Kevin Lim (CC-BY 3.0) — https://poly.pizza/m/dZpKQs9NgKE
+thumbtack_2 — "Thumbtack" by Louis DeScioli (CC-BY 3.0) — https://poly.pizza/m/49wQ9jGtT0A
+banana_peeled — "Banana Peeled" by Sean Tarrant (CC-BY 3.0) — https://poly.pizza/m/39KBQGgbPw_
+floor_wood_tile — "Wood Floor" by Quaternius (CC0) — https://poly.pizza/m/Jw4zM0TcVo
+floor_broken_planks_1 — "Wood Planks" by Quaternius (CC0) — https://poly.pizza/m/hwQ1Fx5P8U
+floor_broken_planks_2 — "Planks" by Kay Lousberg (CC0) — https://poly.pizza/m/5m4LLpNl2M
+flour_sack — "Sack - Game Asset" by Don Carson (CC-BY 3.0) — https://poly.pizza/m/34cZWd7Lr5o
+paint_can — "Paint Can" by Jarlan Perez (CC-BY 3.0) — https://poly.pizza/m/9pyBQ8e4tSy
+paint_bucket — "Paint Bucket" by Don Carson (CC-BY 3.0) — https://poly.pizza/m/wOomnJNisB

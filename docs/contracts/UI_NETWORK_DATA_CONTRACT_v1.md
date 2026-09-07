@@ -1,14 +1,16 @@
-# GetOut UI–Network 데이터 계약 v1
+# GetOut UI–Network 데이터 계약 v1.1
 
 > 문서 상태: **Agreed**
-> 합의일: 2026-08-21
+> 최초 합의일: 2026-08-21
+> v1.1 합의일: 2026-08-25
 > UI 담당: E / UX·UI
 > Network 담당: J1 / Network
-> 관련 Jira: [S15P21E101-30](https://ssafy.atlassian.net/browse/S15P21E101-30)
+> 관련 Jira: [S15P21E101-30](https://ssafy.atlassian.net/browse/S15P21E101-30), [S15P21E101-53](https://ssafy.atlassian.net/browse/S15P21E101-53)
 > 관련 Story: [S15P21E101-17](https://ssafy.atlassian.net/browse/S15P21E101-17)
 > 관련 Epic: [S15P21E101-5](https://ssafy.atlassian.net/browse/S15P21E101-5)
 > 기준 UI 문서: `docs/UI_UX_STRATEGY.md`
 > 검토한 Network 계약: `Network 계약 코드 v4 — 최종본`
+> v1.1 변경 근거: [UI_NETWORK_DATA_CONTRACT_v1_1_PROPOSAL.md](./UI_NETWORK_DATA_CONTRACT_v1_1_PROPOSAL.md)
 
 ## 1. 목적
 
@@ -24,7 +26,7 @@ UI는 이 계약을 기준으로 바인딩 코드를 작성하고, Network는 �
 | Implemented | 미완료 | Network 정식 코드와 UI 바인딩 코드가 저장소에 반영됨 |
 | Verified | 미완료 | Host·Client 환경에서 성공, 거절, 오류와 연결 해제 흐름을 검증함 |
 
-`Agreed`는 구현 완료를 뜻하지 않는다. 현재 검토한 `.cs` 파일은 계약 검토용 최종본이며, 정식 코드의 기준은 추후 Network 브랜치에 반영되는 커밋이다.
+`Agreed`는 구현 완료를 뜻하지 않는다. v1 계약 코드는 `Network/dev`에 반영됐지만 v1.1의 `ServiceCapacityReached` 계약과 UI 바인딩은 아직 구현되지 않았다. Network와 UI는 각각 별도 Task와 기능 브랜치에서 구현한 뒤 이 문서의 통합 기록과 상태를 갱신한다.
 
 ### 합의 시 검토한 계약 파일
 
@@ -37,12 +39,25 @@ UI는 이 계약을 기준으로 바인딩 코드를 작성하고, Network는 �
 
 Network 전달본의 `README.md`는 변경 이력과 검토 상태를 설명하는 참고 자료이며 런타임 계약 파일에는 포함하지 않는다.
 
+### v1.1 합의 시 검토한 Network 구현
+
+- 기준 브랜치와 커밋: `origin/Network/dev` `fbbf18d3`
+- `Contracts/NetworkEnums.cs`
+- `Contracts/ISessionService.cs`
+- `Contracts/LobbyDataTypes.cs`
+- `Session/SessionStartOutcome.cs`
+- `Session/SessionCoordinator.cs`
+- `Session/FusionSessionBackend.cs`
+- `Session/SessionServiceDebugGUI.cs`
+- `Tests/SessionCoordinatorTests.cs`
+
 ### 통합 기록
 
 | 항목 | 링크 또는 값 |
 | --- | --- |
-| Network 정식 커밋 | 미반영 |
-| Network MR | 미생성 |
+| Network v1 구현 | `Network/dev` 반영 완료 |
+| Network v1.1 구현 | 미반영 — 별도 Network Task 필요 |
+| Network v1.1 MR | 미생성 |
 | UI 바인딩 커밋 | 미반영 |
 | UI MR | 미생성 |
 | 통합 검증 일자 | 미검증 |
@@ -96,6 +111,7 @@ Network 전달본의 `README.md`는 변경 이력과 검토 상태를 설명하�
 8. `LobbyPermissions.CanStartGame`이 게임 시작 가능 여부의 유일한 기준이다.
 9. `CanStartGame == true`이면 `StartBlockedReason == None`이어야 한다.
 10. `CanStartGame == false`이면 `StartBlockedReason`은 `None`이 아닌 구체적인 사유여야 한다.
+11. `CreateRoomState == Error`이면 `LastCreateRoomFailure`는 `None`이 아니어야 하며, 그 외 상태에서는 `None`이어야 한다.
 
 ## 5. 공통 타입
 
@@ -110,7 +126,8 @@ Network 전달본의 `README.md`는 변경 이력과 검토 상태를 설명하�
 | `FinalRole` | `Unassigned`, `Homeowner`, `Thief` | Host가 확정한 최종 역할 |
 | `ReadyState` | `Waiting`, `Ready` | 대기 중·준비 완료 |
 | `LobbyPhase` | `Waiting`, `Countdown`, `TransitionToGame` | 로비 진행 단계 |
-| `JoinRoomFailure` | `None`, `InvalidCode`, `NotFound`, `RoomFull`, `MatchInProgress`, `NetworkError` | 방 참가 결과와 실패 원인 |
+| `CreateRoomFailure` | `None`, `ServiceCapacityReached`, `NetworkError` | 방 생성 결과의 실패 원인 |
+| `JoinRoomFailure` | `None`, `InvalidCode`, `NotFound`, `RoomFull`, `MatchInProgress`, `NetworkError`, `ServiceCapacityReached` | 방 참가 결과와 실패 원인 |
 | `LobbyExitReason` | `SelfLeft`, `HostLeft`, `NetworkError` | 로비를 벗어난 이유 |
 | `StartBlockedReason` | `None`, `NotEnoughPlayers`, `PlayersNotReady`, `NotHost`, `PhaseNotAllowed` | 게임 시작 불가 사유 |
 | `LobbyRequestKind` | `ChangePreferredRole`, `SetReady`, `UnsetReady`, `StartGame`, `LeaveLobby` | 거절된 요청 종류 |
@@ -133,6 +150,7 @@ Network 전달본의 `README.md`는 변경 이력과 검토 상태를 설명하�
 | 속성 | `bool CanCreateRoom` | Network 관점에서 현재 방 생성 요청을 받을 수 있는지 |
 | 속성 | `bool CanRequestJoin` | Network 관점에서 현재 방 참가 요청을 받을 수 있는지 |
 | 속성 | `AsyncOperationState CreateRoomState` | 방 생성 처리 상태 |
+| 속성 | `CreateRoomFailure LastCreateRoomFailure` | 마지막 방 생성 실패 원인. 상태 이벤트를 받은 뒤 조회 |
 | 속성 | `AsyncOperationState JoinRoomState` | 방 참가 처리 상태 |
 | 이벤트 | `SessionAvailabilityChanged` | 두 가능 여부 중 하나 이상이 바뀌었음을 알림 |
 | 이벤트 | `CreateRoomStateChanged` | 방 생성 처리 상태 변경 |
@@ -144,12 +162,23 @@ Network 전달본의 `README.md`는 변경 이력과 검토 상태를 설명하�
 
 `CanCreateRoom`과 `CanRequestJoin`은 고정값이 아니다. 네트워크 초기화 전과 연결 해제 시 `false`, 초기화 또는 연결 복구 후 `true`로 바뀔 수 있다. UI는 `SessionAvailabilityChanged`를 받으면 두 속성을 함께 다시 읽는다. 개별 변경 이벤트로 나누지 않는다.
 
+`LastCreateRoomFailure`는 새 생성 요청 시작과 `NotifyLobbyExited()`에서 `None`으로 초기화한다. 실패 경로에서는 원인을 먼저 확정한 뒤 `CreateRoomStateChanged(Error)`를 발생시켜, UI가 이벤트 처리 중 확정된 값을 읽을 수 있게 한다. `CreateRoomAsync`의 예외 경로는 `NetworkError`로 확정한다.
+
 ### 6.2 UI 버튼 판정
 
 - 방 만들기 버튼 활성화: `CanCreateRoom == true`이고 `CreateRoomState != Loading`
 - 방 참가 버튼 활성화: `CanRequestJoin == true`이고 UI 방 코드 형식 검증을 통과했으며 `JoinRoomState != Loading`
 - `Loading` 중에는 코드 입력, 붙여넣기와 중복 참가 요청을 막는다.
 - 방 코드 형식 규칙은 기획 확정 전까지 UI에서 교체 가능한 검증 정책으로 유지한다.
+
+### 6.3 방 생성 실패 처리
+
+| 실패 | 사용자에게 전달할 의미 | 기본 다음 행동 |
+| --- | --- | --- |
+| `ServiceCapacityReached` | 서비스 전체의 동시 접속 수용량 초과 | 잠시 후 방 만들기 재시도 |
+| `NetworkError` | 일반 연결·인증·타임아웃 또는 그 밖의 생성 실패 | 네트워크 확인 후 재시도 |
+
+UI는 `CreateRoomStateChanged(Error)`에서 `LastCreateRoomFailure`를 읽는다. 생성 경로에는 자동 재시도와 추가 쿨다운을 적용하지 않으며, 버튼 활성화는 기존 `CanCreateRoom`과 `CreateRoomState` 기준을 유지한다.
 
 ## 7. 방 참가 결과 계약
 
@@ -174,8 +203,20 @@ UI는 `Failure`를 사용자 문구로 변환하고 `PreserveRoomCode`, `CanRetr
 | `RoomFull` | 방 정원이 가득 참 | 다른 방 코드 입력 |
 | `MatchInProgress` | 이미 경기가 진행 중 | 다른 방 코드 입력 |
 | `NetworkError` | 네트워크 문제로 참가 실패 | `CanRetry`가 참이면 재시도 |
+| `ServiceCapacityReached` | 서비스 전체의 동시 접속 수용량 초과 | 기존 1초 쿨다운 뒤 같은 코드로 재시도 |
 
 문구는 한국어와 영어 Localization 테이블에서 관리한다.
+
+`ServiceCapacityReached`는 `PreserveRoomCode == true`, `CanRetry == true`로 전달한다. 입력한 방 코드가 오류 원인이 아니므로 보존하고, Photon 전용 추가 쿨다운이나 자동 재시도는 적용하지 않는다. `RoomFull`은 특정 방의 5인 정원이 찬 상태이며 서비스 전체 수용량 초과와 합치지 않는다.
+
+### 7.3 수용량 초과 Localization
+
+| 키 | 한국어 | 영어 |
+| --- | --- | --- |
+| `ui.session.failure.service_capacity_reached` | 현재 서버 이용자가 많아 접속할 수 없습니다. 잠시 후 다시 시도해 주세요. | The server is currently at capacity. Please try again shortly. |
+| `ui.session.failure.network_error` | 연결에 실패했습니다. 네트워크 상태를 확인한 뒤 다시 시도해 주세요. | Connection failed. Check your network and try again. |
+
+`Photon`, `CCU`, `MaxCcuReached`와 요금제 정보는 사용자 문구에 노출하지 않는다.
 
 ## 8. 파티 로비 데이터 계약
 
@@ -405,13 +446,16 @@ UI는 처음 구독할 때 현재 속성을 한 번 읽어 화면을 초기화�
 
 ### Network 구현 확인
 
-- [ ] 합의된 6개 `.cs` 계약 파일이 Network 브랜치에 정식 커밋됐다.
+- [x] 합의된 v1의 6개 `.cs` 계약 파일이 `Network/dev`에 정식 커밋됐다.
 - [ ] `SessionAvailabilityChanged`가 초기화, 연결 해제와 복구 시 발생한다.
 - [ ] 플레이어 목록이 모든 클라이언트에서 같은 순서로 전달된다.
 - [ ] 요청 승인과 거절 경로가 모두 구현됐다.
 - [ ] `CanStartGame`과 `StartBlockedReason` 불변 조건이 유지된다.
 - [ ] 카운트다운 중 Host가 게임 플레이 요청을 거절한다.
 - [ ] 로비 장비 수량과 사용 가능 상태가 Host 기준으로 전달된다.
+- [ ] `ShutdownReason.MaxCcuReached`가 `ServiceCapacityReached`로 변환된다.
+- [ ] 매핑되지 않은 `ShutdownReason`이 `[Session]` 경고 로그로 기록된 뒤 `NetworkError`로 변환된다.
+- [ ] `SessionServiceDebugGUI`가 개발 빌드에서 `LastCreateRoomFailure`를 표시한다.
 
 ### UI 바인딩 확인
 
@@ -423,17 +467,22 @@ UI는 처음 구독할 때 현재 속성을 한 번 읽어 화면을 초기화�
 - [ ] 단축키를 Input System의 현재 바인딩에서 읽는다.
 - [ ] 요청 직후 화면 상태를 낙관적으로 확정하지 않는다.
 - [ ] Host 이탈, 네트워크 오류와 요청 거절 피드백을 표시한다.
+- [ ] 생성 오류에서 `LastCreateRoomFailure`를 읽어 수용량 초과와 일반 오류를 구분한다.
+- [ ] 참가 오류에서 `ServiceCapacityReached` 문구를 표시하고 방 코드를 유지한다.
 
 ### 통합 검증
 
 - [ ] 방 생성 성공과 실패 상태를 확인한다.
-- [ ] 방 참가 성공과 오류 5종을 확인한다.
+- [ ] 방 참가 성공과 오류 6종을 확인한다.
 - [ ] 5명의 목록 순서, 희망 역할과 준비 상태를 확인한다.
 - [ ] 집주인 희망 중복과 무작위 최종 배정을 확인한다.
 - [ ] 비방장, 인원 부족과 준비 미완료 시작 거절을 확인한다.
 - [ ] 카운트다운 5초와 전체 입력 잠금을 확인한다.
 - [ ] Host 이탈 시 남은 플레이어의 방 종료 안내를 확인한다.
 - [ ] 로비 장비 수량 소진과 본게임 진입 시 초기화를 확인한다.
+- [ ] 가짜 `ISessionBackend`로 생성·참가 `ServiceCapacityReached` 경로와 기존 1초 참가 쿨다운을 확인한다.
+
+Photon 100 CCU를 실제로 채운 검증은 수행되지 않았다. 실제 환경에서 `ShutdownReason.MaxCcuReached`가 아닌 다른 종료 사유가 관측되면 경고 로그를 근거로 Network 매핑과 이 계약을 다시 검토한다.
 
 ## 16. 변경 관리
 
@@ -452,3 +501,4 @@ UI는 처음 구독할 때 현재 속성을 한 번 읽어 화면을 초기화�
 | 버전 | 날짜 | 상태 | 변경 내용 |
 | --- | --- | --- | --- |
 | v1 | 2026-08-21 | Agreed | UI 연동 요구사항과 Network 계약 코드 v4의 최종 합의 내용 문서화 |
+| v1.1 | 2026-08-25 | Agreed | 서비스 전체 수용량 초과를 생성·참가에서 구분하고 디버그 표시·미매핑 종료 사유 경고 로그 범위 확정 |
