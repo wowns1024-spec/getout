@@ -1261,8 +1261,23 @@ namespace GetOut.Network
         ///
         /// <para>
         /// <b>이 값이 바뀌는 순간은 <see cref="SpectatorTargetsChanged"/> 가
-        /// 나는 순간이다.</b> 등록·교체·해제·정리 넷이 전부 그 알림을 내므로
+        /// 나는 순간이다.</b> 값이 바뀌는 자리가 셋이고 전부 그 알림을 내므로
         /// 알림을 새로 만들지 않는다. 받은 쪽은 알림에서 이 값을 다시 읽으면 된다.
+        /// </para>
+        ///
+        /// <code>
+        /// 등록·교체   RegisterSpectatorTargetCheck     테스트로 덮었다
+        /// 해제       UnregisterSpectatorTargetCheck   테스트로 덮었다
+        /// 정리       ReleaseMatchBackend              코드로만 확인했다  ⚠️
+        /// </code>
+        ///
+        /// <para>
+        /// <b>「정리」는 테스트가 없다.</b> 그 경로는 경기 백엔드가 있어야 돌아서,
+        /// <c>Awake</c> 를 안 태우는 배선 테스트로는 재지 못한다.
+        /// <b>그 자리의 <c>hadSpectatorCheck</c> 가드나 알림을 지우면 어떤 테스트도
+        /// 깨지지 않는다.</b> 실제로는 방이 끝날 때 UI 가 알림을 못 받아,
+        /// 준비되지 않은 상태를 준비된 것으로 보게 된다 — 이 표면이 없애려는
+        /// 혼동 그대로다. <b>그 자리를 고칠 때는 손으로 확인한다.</b>
         /// </para>
         ///
         /// <para>

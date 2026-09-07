@@ -20,7 +20,7 @@ namespace GetOut.Network
     /// <b>「EditMode 가 못 덮는다」가 이유는 아니다.</b> 실제로는 덮인다 —
     /// EditMode 의 <c>AddComponent</c> 는 <c>Awake</c> 를 부르지 않으므로
     /// <c>NetworkServices</c> 를 세워 공개 메서드를 부를 수 있다
-    /// (<c>NetworkServicesUnregisterWiringTests</c> 가 그렇게 배선을 잰다).
+    /// (<c>NetworkServicesWiringTests</c> 가 그렇게 배선을 잰다).
     /// <b>못 하는 것은 private 필드를 보는 것</b>이고, 그래서 그쪽에서는
     /// 알림 횟수 같은 간접 관측만 남는다.
     /// </para>
