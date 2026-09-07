@@ -1203,6 +1203,20 @@ namespace GetOut.Network
         /// 쓰레기가 쌓인다. 정원이 5명이라 UI 가
         /// <see cref="MatchParticipants"/> 를 이 술어로 거르는 편이 싸다 (UI 동의).
         /// </para>
+        ///
+        /// <para>
+        /// <b>술어 안에 계약에 없는 조건이 하나 더 있다 — 아바타 존재 확인.</b>
+        /// Interaction 이 <c>Runner.TryGetPlayerObject</c> 실패를 거짓으로 처리한다
+        /// (S15P21E101-220 에서 통보받음). <b>결과·팀·접속·속박 조건을 대신하는
+        /// 주 판정이 아니고, 실제로 관전 가능한 아바타가 존재하는지를 확인하는
+        /// 마지막 안전 조건이다</b> (UI 표현 그대로, 유지하기로 확정).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>「주 판정이 아니다」를 적어 두는 이유.</b> 그 말이 없으면 다음 사람이
+        /// 중복 검사로 보고 지운다. 계약 문서에 없고 코드에만 있는 조건은
+        /// 그렇게 사라진다.
+        /// </para>
         /// </summary>
         public bool CanSpectate(PlayerId id)
             => SpectatorTargetRules.CanSpectate(
@@ -1433,6 +1447,58 @@ namespace GetOut.Network
         }
 
         /// <summary>
+        /// 경기 시작 조건 검사를 <b>내가 넣은 것일 때만</b> 해제한다.
+        ///
+        /// <para>
+        /// <b>왜 필요한가.</b> <see cref="RegisterMatchStartCheck"/> 는 덮어쓰기라
+        /// <c>null</c> 을 넘기면 누구 것이든 지워진다. 씬이 겹치는 순간
+        /// (다음 씬 설치 → 이전 씬 파괴)에 내려가는 컴포넌트가 <b>뒤에 등록된
+        /// 검사를 지운다.</b> 그러면 경기 시작 차단 사유가 조용히 사라진다 —
+        /// 예외도 경고도 남지 않는다 (S15P21E101-220 에서 J3 가 지적).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>참조가 아니라 델리게이트 값으로 비교한다</b>
+        /// (<see cref="Delegate.Equals(object)"/>. <c>==</c> 가 아니다 —
+        /// 타입 매개변수에서는 그것이 참조 비교가 된다).
+        /// <c>event -=</c> 와 같은 규약이다. 참조로 비교하면
+        /// <c>Register(CheckMatchStart)</c> 와 <c>Unregister(CheckMatchStart)</c> 가
+        /// <b>서로 다른 델리게이트가 되어 영원히 해제되지 않는다</b> — 메서드 그룹은
+        /// 호출 지점마다 새로 만들어진다. 호출자가 필드에 담아 두어야만 동작하는
+        /// 표면은 계약이 아니다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>내 것이 아니면 아무 일도 하지 않는다.</b> <c>null</c> 을 넘겨도
+        /// 그렇다 — 해제할 대상을 말하지 않은 것이므로 지울 근거가 없다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>검사가 이미 돈 뒤에는 차단이 풀리지 않는다.</b> 시작 검사는
+        /// 준비 → 침입 경계에서 <b>한 번만</b> 돈다
+        /// (<c>FusionMatchBackend.HostRunStartCheckIfDue</c> 의 <c>_startCheckDone</c>).
+        /// 그 시점이 지난 뒤 해제하면 <c>_matchStartCheck</c> 와 백엔드의 검사는
+        /// 비워지지만 <b>복제된 차단 상태와 사유는 그대로 남는다.</b>
+        /// 되돌리는 자리는 백엔드 재설정 하나뿐이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>그래서 해제로 「경기를 시작시킬」 수는 없다.</b> 차단된 뒤에 새 검사를
+        /// 등록해도 다시 돌지 않아, 통과하는 검사를 넣어도 준비 단계에 머문다.
+        /// <b>이 표면이 고치는 것은 「남의 검사를 지우는 것」 하나다.</b>
+        /// </para>
+        /// </summary>
+        public void UnregisterMatchStartCheck(Func<string> check)
+        {
+            // 내 것이 아니면(null 후보 포함) 아무 일도 하지 않는다.
+            if (RegistrationOwnership.CanRelease(_matchStartCheck, check) == false) { return; }
+
+            _matchStartCheck = null;
+
+            _matchBackend?.SetStartCheck(null);
+        }
+
+        /// <summary>
         /// 관전 대상 판정을 등록한다. <b>Interaction 설치 컴포넌트가 부른다.</b>
         ///
         /// <para>
@@ -1457,6 +1523,43 @@ namespace GetOut.Network
             if (ReferenceEquals(_spectatorTargetCheck, check)) { return; }
 
             _spectatorTargetCheck = check;
+
+            RaiseSpectatorTargetsChanged();
+        }
+
+        /// <summary>
+        /// 관전 대상 판정을 <b>내가 넣은 것일 때만</b> 해제한다.
+        ///
+        /// <para>
+        /// <b>왜 필요한가.</b> <see cref="RegisterSpectatorTargetCheck"/> 에
+        /// <c>null</c> 을 넘기면 누구 것이든 지워진다. 씬이 겹치는 순간
+        /// 내려가는 컴포넌트가 <b>뒤에 등록된 술어를 지우고</b>, 그러면 관전이
+        /// 통째로 꺼진다 — <see cref="CanSpectate"/> 가 전부 거짓을 낸다.
+        /// 예외도 경고도 남지 않아 원인이 보이지 않는다
+        /// (S15P21E101-220 에서 J3 가 지적).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>참조가 아니라 델리게이트 값으로 비교한다</b>
+        /// (<see cref="Delegate.Equals(object)"/>. <c>==</c> 가 아니다 —
+        /// 타입 매개변수에서는 그것이 참조 비교가 된다).
+        /// <c>event -=</c> 와 같은 규약이라 호출자가 델리게이트를 필드에 담아
+        /// 두지 않아도 된다. <see cref="UnregisterMatchStartCheck"/> 와 같은 이유다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>실제로 비웠을 때만 <see cref="SpectatorTargetsChanged"/> 를 낸다.</b>
+        /// 안 비웠으면 답이 안 바뀌었으니 알릴 것이 없다 —
+        /// <see cref="RegisterSpectatorTargetCheck"/> 의 규약과 같다.
+        /// </para>
+        /// </summary>
+        public void UnregisterSpectatorTargetCheck(Func<PlayerId, bool> check)
+        {
+            // 내 것이 아니면 아무 일도 하지 않는다. Register 쪽 ReferenceEquals 와 뜻이 다르다 —
+            // 저쪽은 「알릴 필요 없나」, 이쪽은 「내 것인가」를 본다. 통일하지 않는다.
+            if (RegistrationOwnership.CanRelease(_spectatorTargetCheck, check) == false) { return; }
+
+            _spectatorTargetCheck = null;
 
             RaiseSpectatorTargetsChanged();
         }
