@@ -14,6 +14,11 @@ namespace GetOut.Interaction.Network
     public sealed class NetworkMatchAuthority : NetworkBehaviour
     {
         [SerializeField] private InteractionLedgerContext _context;
+
+        // "탈출 완료 즉시 해당 캐릭터의 네트워크 월드 오브젝트를 제거한다"(GAME_RULES 222 개정 2026-09-07).
+        // 관전 카메라(UI·Player)가 아직 없으면 탈출한 본인 화면이 빈다 — 그때 임시로 끌 수 있는 문이다. 규칙값은 참.
+        [SerializeField] private bool _removeAvatarOnEscape = true;
+
         private ChangeDetector _changeDetector;
 
         // 복제 상태 — 클라이언트 표시용(종료 연출·정산 진입).
@@ -155,6 +160,7 @@ namespace GetOut.Interaction.Network
             }
             EscapeResolution resolution = _context.Match.ResolveSewerEscape(escapedActorId);
             AfterResolution();
+            HostRemoveEscapedAvatar(escapedActorId);
             return resolution;
         }
 
@@ -168,7 +174,44 @@ namespace GetOut.Interaction.Network
             }
             EscapeResolution resolution = _context.Match.ResolveCarDeparture(departedOccupants);
             AfterResolution();
+            // 출발한 좌석 전원이 같은 결과를 받는다 — 한 명씩 몸을 내린다.
+            for (int i = 0; i < departedOccupants.Count; i++)
+            {
+                HostRemoveEscapedAvatar(departedOccupants[i]);
+            }
             return resolution;
+        }
+
+        // 탈출자의 몸을 내린다 — "탈출 완료 즉시 해당 캐릭터의 네트워크 월드 오브젝트를 제거하여 게임 공간의
+        // 시각·충돌·전투·상호작용 대상에서 제외한다"(GAME_RULES 222 개정 2026-09-07). 접속·PlayerRef·참가자 명부·
+        // 개인 결과·경기 통계는 그대로다 — 탈출자는 아바타 없는 관전자로 남는다.
+        //
+        // <b>Network의 PlayerSpawner.Despawn이 아니라 Runner.Despawn을 부른다.</b> 스포너의 것은 자리 배정과
+        // "이미 세웠다" 표시까지 지워서 같은 판에 다시 스폰될 길을 연다 — 규칙은 반대다("같은 경기 안에서 다시
+        // 스폰하지 않는다"). 표시를 남긴 채 몸만 내리면 스포너의 재스폰 경로(입장·씬 로드 완료)가 스스로 건너뛰고,
+        // 다음 경기에서 씬이 다시 열릴 때는 스포너가 표시를 비우므로 정상 생성된다.
+        //
+        // 결과가 탈출(Victory·Escaped)인 배우만 내린다 — 체포·이탈은 몸을 내리는 사건이 아니다(체포된 도둑은
+        // 맵에 남고, 이탈자는 이미 스포너가 걷었다). 명부 밖(집주인)은 TryGetOutcome이 거짓으로 막는다.
+        private void HostRemoveEscapedAvatar(int actorId)
+        {
+            if (!_removeAvatarOnEscape || Runner == null)
+            {
+                return;
+            }
+            if (!TryGetOutcome(actorId, out PersonalOutcome outcome)
+                || (outcome != PersonalOutcome.Escaped && outcome != PersonalOutcome.Victory))
+            {
+                return;
+            }
+            if (!Runner.TryGetPlayerObject(PlayerRef.FromRaw(actorId), out NetworkObject avatar) || avatar == null)
+            {
+                return; // 이미 없다 — 이탈·중복 통보
+            }
+            Runner.Despawn(avatar);
+            // 관전 대상 집합이 달라졌다. 개인 결과 복제 변경으로도 알리지만(Render), 몸이 사라진 것 자체는
+            // 이 어댑터의 복제값이 아니라 알림이 안 나간다 — 여기서 한 번 더 민다(받는 쪽이 다시 거른다).
+            _context.NotifySpectatorTargetsChanged();
         }
 
         // 속박 적용·해제 직후 합류 — "남은 도둑 전원이 속박되면 즉시 종료".

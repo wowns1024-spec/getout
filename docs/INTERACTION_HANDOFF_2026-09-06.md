@@ -55,6 +55,21 @@ Host(집주인) + 순수 Fusion 클라이언트 러너 2개(도둑 C1·C2)를 �
 | G 금고 RPC(4단계) | E → 조작 권한, 우클릭 → 이탈, 재진입. 비권한자 추측·형식 불량 추측 무시(기록 0). 오답 → 기록 복제(3921 0S4B), 한 프레임 3건 → 1건(틱당 1건). 3미스 → BeepCount 1. 정답 → Lock. 자물쇠 미스 → Beep +1·연속 0, 4연속 → Open. 프레임마다 12탭 → 게이지 0.58(간격 6틱 규칙), 8틱 간격 3탭 → Opened, 돈보따리 OnGround, 권한 해제 |
 | F 자동차 | 본게임 305초 점프 → 자동차 스폰. C1 E 탑승(조수석), C2 탑승. C2 출발 홀드 → NoDepartureAuthority. C1 출발 홀드 2초(클라 입력) → 출발, 경기 종료 AllOutcomesSettled, 둘 다 Escaped |
 
+## 탈출 아바타 제거 (9/7 오후, GAME_RULES 222 개정 반영)
+
+MR !176이 "탈출 완료 즉시 해당 캐릭터의 네트워크 월드 오브젝트를 제거한다 / 접속·`PlayerRef`·명부·개인 결과·통계는 유지 / 같은 경기 재스폰 차단"을 명시했다. **Network에 부를 API를 기다리지 않고 Interaction이 직접 구현했다** — 탈출 확정이 Interaction 몫이고, 이미 Host에서 `Runner.Despawn`을 쓰고 있다.
+
+| 조각 | 내용 |
+| --- | --- |
+| `NetworkMatchAuthority.HostRemoveEscapedAvatar(actorId)` | 하수구(`HostResolveSewerEscape`)·자동차(`HostResolveCarDeparture`, 좌석 전원) 확정 **뒤**에 부른다. 결과가 탈출(`Escaped`·`Victory`)인 배우만, 몸이 있으면 `Runner.Despawn`. 명부 밖(집주인)은 `TryGetOutcome`이 막고, 체포·이탈은 대상이 아니다(체포된 도둑은 맵에 남고 이탈자는 스포너가 이미 걷었다). |
+| 재스폰 차단 | **Network의 `PlayerSpawner.Despawn`을 부르지 않는다** — 그것은 자리 배정과 "이미 세웠다" 표시까지 지워 같은 판에 다시 스폰될 길을 연다. `Runner.Despawn`으로 몸만 내리면 스포너의 재스폰 경로(입장·씬 로드 완료)가 표시를 보고 스스로 건너뛰고, 다음 경기에서 씬이 다시 열릴 때는 표시가 비워져 정상 생성된다. |
+| 관전 | 술어(`SpectatorTargetInstaller.CanSpectate`)는 이미 아바타 존재를 마지막 조건으로 본다 — 개정문의 "실제 관전할 아바타가 존재해야 한다"가 그대로 성립. 몸이 사라진 것은 이 어댑터의 복제값 변화가 아니라 알림이 안 나가므로 제거 직후 `NotifySpectatorTargetsChanged`를 한 번 민다. |
+| 되돌리는 문 | `[SerializeField] _removeAvatarOnEscape`(기본 참). 관전 카메라(UI·Player)가 오기 전 탈출자 화면이 비는 것이 문제면 끈다. |
+
+부작용 확인: 돈보따리 뷰(`MoneyBagCarryView.TryGetCarrier`)는 운반자 부재를 이미 처리하고, 반출된 뒤에는 `Carried`가 아니라 보이지 않는다. 스냅샷 프로브·상태이상 공급자도 아바타 부재를 "거리 무한대·상태 없음"으로 답한다.
+
+실측(2피어 하네스, 9/7 오후): 도둑이 자동차 탑승 → 출발 홀드 2초 → 결과 `Escaped` → **아바타가 Host 사본·클라 사본 양쪽에서 사라졌고**, 접속은 유지(`IsRunning` 참), 2초 뒤에도 재스폰 없음, 경기 종료 `AllOutcomesSettled`. 하네스 F 시나리오에도 F4 검사를 넣었다(3피어 전체 실행은 이 PC 메모리(8GB, 여유 500MB)에서 클라 두 개가 씬 전환 중 타임아웃 나 2피어로 좁혀 확인했다). EditMode 911/911.
+
 ## 금고 미니게임 RPC 세션 (9/7 새벽, 4단계 — 커밋 `4628c1cf3` + Host 판정 `3e9fe6c6e`)
 
 조작 방식(사용자 9/7): 1단계 다이얼 = 숫자야구(UI 문자열 입력), 2단계 자물쇠 = **스타포스형 타이밍 바**, 3단계 = **스페이스바 연타**. 판정은 전부 Host.
@@ -280,7 +295,7 @@ UI가 바를 그리는 법: 매 프레임 `SafeLockBar.Position01(Runner.Tick, s
 | Network | 216(Network/dev)을 Network/main → main으로 승격 | Interaction/dev가 220으로 216에 의존. 승격 전엔 dev가 컴파일 안 됨 |
 | Level | Game Main의 집 바닥·벽 묶음에 `TrapSurface`(Floor·Wall·Stairs…) 부착 — 지금은 분류된 프리팹 28개 중 1개만 씬에 쓰인다. `PlayerSpawnPoint`(Network 마커) 배치 0개 | 사이트 소스가 붙어도 설치할 표면이 없음. 문은 종속 함정 제외 결정이라 대상 아님 |
 | Level(씬 병합 주의) | MR !181(로비 맵 스타디움 배치, Leveldesign/dev·main)이 그 브랜치의 Game Main에서 `InteractionSystems` 프리팹 인스턴스(컨텍스트·역할/경기 브리지·경기 스포너·장비 매니저·종료 판정·관전 술어 7종)를 뺐다. **내 작업 트리(test/integration-0906)의 Game Main에는 그대로 루트에 있다** — 내가 씬을 올리면 덮이므로 실무상 문제 없다. 다만 씬은 한 파일이라 두 브랜치가 같이 고치면 병합에서 한쪽이 지워진다 → **씬 병합 시 `InteractionSystems`가 루트에 살아 있는지 확인**. 스타디움 (1511, 0, 576)·로비 (1395, 0, 293)라 집·지형과는 안 겹친다 |
-| Network | 탈출 확정 시 부를 아바타 제거 API(예: `RemovePlayerAvatar(PlayerRef)`) — GAME_RULES 222 개정(MR !176)이 "탈출 완료 즉시 네트워크 월드 오브젝트 제거·같은 경기 재스폰 차단"을 요구. 현재 Network에는 `PlayerSpawner.Despawn`(내부)만 있다 | API가 오면 Interaction의 `NetworkMatchAuthority.HostResolveSewerEscape/HostResolveCarDeparture`에서 탈출자마다 호출(작은 변경) |
+| UI·Player | **탈출자 관전 카메라** — 탈출 즉시 아바타가 사라지므로(아래 구현) 탈출한 본인 화면이 빈다. 관전 대상은 `NetworkServices.CanSpectate`(Interaction 술어가 아바타 존재까지 본다). 카메라가 올 때까지는 `NetworkMatchAuthority._removeAvatarOnEscape`를 꺼서 예전 동작으로 되돌릴 수 있다 | GAME_RULES 222 개정 |
 | UI | 금고 미니게임 화면: 1단계 입력은 조작자 아바타의 `InteractionInputRelay.RequestSafeDialGuess(문자열)`, 2·3단계는 스페이스바(UI가 보낼 것 없음). 표시는 `NetworkSafeAuthority`의 `Stage`·`OperatorActorId`·`TryGetDialRecord(i)`/`DialRecordCount`(추측 기록)·`DialMissCount`·2단계 바 `LockBarStartTick`/`LockZoneCenter01`/`LockBarPeriodSeconds`/`LockZoneHalfWidth01`(`SafeLockBar.Position01`로 마커)·`LockStreakState`·3단계 `OpenProgress01`. 조작 이탈은 우클릭(릴레이가 처리) | 4단계 `4628c1cf3` + Host 판정 `3e9fe6c6e` |
 | Player(J2) | 금고 조작 중에는 스페이스바를 점프로 쓰지 않는다 — 지금은 연타할 때마다 아바타가 뛴다. 조회는 Core의 `IInteractionStateQuery.IsOperatingSafe`(아바타에서 `GetComponent<IInteractionStateQuery>()`, 릴레이가 구현, 복제값이라 클라 자기 아바타에서도 읽힌다) | 2·3단계 입력이 Jump 비트. 조회 커밋 `63c1ffd18` |
 | Sound | `NetworkSafeAuthority.BeepCount`가 바뀌면 금고 위치에서 실패음 1회 — 미니게임 안 실수(다이얼 3미스마다·자물쇠 미스마다)에만 는다 | GAME_RULES 금고 절 "미니게임 자체에 실패했을 때만 … 큰 공간 음향" |
