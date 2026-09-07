@@ -61,14 +61,17 @@ MR !176이 "탈출 완료 즉시 해당 캐릭터의 네트워크 월드 오브�
 
 | 조각 | 내용 |
 | --- | --- |
-| `NetworkMatchAuthority.HostRemoveEscapedAvatar(actorId)` | 하수구(`HostResolveSewerEscape`)·자동차(`HostResolveCarDeparture`, 좌석 전원) 확정 **뒤**에 부른다. 결과가 탈출(`Escaped`·`Victory`)인 배우만, 몸이 있으면 `Runner.Despawn`. 명부 밖(집주인)은 `TryGetOutcome`이 막고, 체포·이탈은 대상이 아니다(체포된 도둑은 맵에 남고 이탈자는 스포너가 이미 걷었다). |
+| `NetworkMatchAuthority.HostRemoveEscapedAvatar(actorId, delay)` | 하수구(`HostResolveSewerEscape`)·자동차(`HostResolveCarDeparture`, 좌석 전원) 확정 **뒤**에 부른다. 결과가 탈출(`Escaped`·`Victory`)인 배우만, 몸이 있으면 `Runner.Despawn`. 명부 밖(집주인)은 `TryGetOutcome`이 막고, 체포·이탈은 대상이 아니다(체포된 도둑은 맵에 남고 이탈자는 스포너가 이미 걷었다). |
+| **시점 — 자동차는 연출 뒤**(사용자 지적 9/7) | 하수구는 즉시(구멍으로 내려간 뒤 `SewerLidView`가 1.5초 뒤 뚜껑을 닫는다). 자동차는 **주행 연출이 끝난 뒤** — `EscapeCarDepartureView.DepartSeconds`(공개 게터 추가, 씬 값 1초·기본값 4초) 동안 Host가 차를 앞으로 보내고 좌석 앵커가 차 뿌리 아래라 탑승자도 함께 간다. 즉시 내리면 **빈 차가 떠나는 그림**이 된다. 미룬 제거는 `_pendingAvatarRemovals`(배우, 내릴 틱)에 담아 `FixedUpdateNetwork`가 처리하고, 연출 시간의 정본은 뷰 하나다(두 곳이면 차와 사람이 따로 사라진다). 판정은 이 지연과 무관하다 — 개인 결과는 출발 확정 순간 이미 확정됐고 좌석도 "떠난 탑승자"로 넘어갔다. |
 | 재스폰 차단 | **Network의 `PlayerSpawner.Despawn`을 부르지 않는다** — 그것은 자리 배정과 "이미 세웠다" 표시까지 지워 같은 판에 다시 스폰될 길을 연다. `Runner.Despawn`으로 몸만 내리면 스포너의 재스폰 경로(입장·씬 로드 완료)가 표시를 보고 스스로 건너뛰고, 다음 경기에서 씬이 다시 열릴 때는 표시가 비워져 정상 생성된다. |
 | 관전 | 술어(`SpectatorTargetInstaller.CanSpectate`)는 이미 아바타 존재를 마지막 조건으로 본다 — 개정문의 "실제 관전할 아바타가 존재해야 한다"가 그대로 성립. 몸이 사라진 것은 이 어댑터의 복제값 변화가 아니라 알림이 안 나가므로 제거 직후 `NotifySpectatorTargetsChanged`를 한 번 민다. |
 | 되돌리는 문 | `[SerializeField] _removeAvatarOnEscape`(기본 참). 관전 카메라(UI·Player)가 오기 전 탈출자 화면이 비는 것이 문제면 끈다. |
 
 부작용 확인: 돈보따리 뷰(`MoneyBagCarryView.TryGetCarrier`)는 운반자 부재를 이미 처리하고, 반출된 뒤에는 `Carried`가 아니라 보이지 않는다. 스냅샷 프로브·상태이상 공급자도 아바타 부재를 "거리 무한대·상태 없음"으로 답한다.
 
-실측(2피어 하네스, 9/7 오후): 도둑이 자동차 탑승 → 출발 홀드 2초 → 결과 `Escaped` → **아바타가 Host 사본·클라 사본 양쪽에서 사라졌고**, 접속은 유지(`IsRunning` 참), 2초 뒤에도 재스폰 없음, 경기 종료 `AllOutcomesSettled`. 하네스 F 시나리오에도 F4 검사를 넣었다(3피어 전체 실행은 이 PC 메모리(8GB, 여유 500MB)에서 클라 두 개가 씬 전환 중 타임아웃 나 2피어로 좁혀 확인했다). EditMode 911/911.
+실측(2피어 하네스, 9/7 오후): 도둑이 자동차 탑승 → 출발 홀드 2초 → 결과 `Escaped` → **출발 직후에는 아바타가 남아 있고(주행 연출 중)**, 연출이 끝나자 Host 사본·클라 사본 양쪽에서 사라졌다. 접속은 유지(`IsRunning` 참), 재스폰 없음, 경기 종료 `AllOutcomesSettled`. 하네스 F에 F4 검사(연출 중 남아 있음 → 연출 뒤 제거)를 넣었다. 3피어 전체 실행은 이 PC 메모리(8GB, 여유 500MB)에서 클라 두 개가 씬 전환 중 타임아웃 나 2피어로 좁혀 확인했다. EditMode 911/911.
+
+**남은 배선**: 좌석 앵커에 탑승자를 붙이는 것은 Player 몫이라(뷰 주석 "Player가 붙여 둔 탑승자") 지금은 탑승자가 차를 따라가지 않는다 — 실측에서도 차만 5.9m 갔고 아바타는 승차 지점에 서 있었다. 붙는 순간 이 지연이 의미를 갖는다.
 
 ## 금고 미니게임 RPC 세션 (9/7 새벽, 4단계 — 커밋 `4628c1cf3` + Host 판정 `3e9fe6c6e`)
 

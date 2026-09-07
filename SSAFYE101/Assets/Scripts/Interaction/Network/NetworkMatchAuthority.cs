@@ -160,7 +160,8 @@ namespace GetOut.Interaction.Network
             }
             EscapeResolution resolution = _context.Match.ResolveSewerEscape(escapedActorId);
             AfterResolution();
-            HostRemoveEscapedAvatar(escapedActorId);
+            // 하수구는 즉시 — 구멍으로 내려간 사람이 사라진 뒤에 뚜껑이 닫힌다(SewerLidView가 1.5초 뒤 닫는다).
+            HostRemoveEscapedAvatar(escapedActorId, 0f);
             return resolution;
         }
 
@@ -174,10 +175,12 @@ namespace GetOut.Interaction.Network
             }
             EscapeResolution resolution = _context.Match.ResolveCarDeparture(departedOccupants);
             AfterResolution();
-            // 출발한 좌석 전원이 같은 결과를 받는다 — 한 명씩 몸을 내린다.
+            // 출발한 좌석 전원이 같은 결과를 받는다 — 한 명씩, 다만 주행 연출이 끝난 뒤에 몸을 내린다.
+            // 좌석 앵커가 차 뿌리 아래라 탑승자는 차와 함께 떠나야 한다 — 즉시 내리면 빈 차가 떠난다.
+            float delay = DepartureViewSeconds();
             for (int i = 0; i < departedOccupants.Count; i++)
             {
-                HostRemoveEscapedAvatar(departedOccupants[i]);
+                HostRemoveEscapedAvatar(departedOccupants[i], delay);
             }
             return resolution;
         }
@@ -193,10 +196,20 @@ namespace GetOut.Interaction.Network
         //
         // 결과가 탈출(Victory·Escaped)인 배우만 내린다 — 체포·이탈은 몸을 내리는 사건이 아니다(체포된 도둑은
         // 맵에 남고, 이탈자는 이미 스포너가 걷었다). 명부 밖(집주인)은 TryGetOutcome이 거짓으로 막는다.
-        private void HostRemoveEscapedAvatar(int actorId)
+        //
+        // 시점: 하수구는 즉시, 자동차는 <b>주행 연출이 끝난 뒤</b>(EscapeCarDepartureView.DepartSeconds, 기본 4초).
+        // 탑승자는 좌석 앵커를 통해 차 뿌리 아래에 붙어 함께 떠나므로 즉시 내리면 빈 차가 떠나는 그림이 된다
+        // (사용자 지적 2026-09-07). 판정에서 빠지는 것은 이 지연과 무관하다 — 개인 결과는 출발 확정 순간
+        // 이미 확정됐고(미확정 집합에서 빠진다) 좌석도 "떠난 탑승자"로 넘어갔다. 그 사이 차는 30m 넘게 멀어진다.
+        private void HostRemoveEscapedAvatar(int actorId, float delaySeconds)
         {
             if (!_removeAvatarOnEscape || Runner == null)
             {
+                return;
+            }
+            if (delaySeconds > 0f)
+            {
+                SchedulePendingRemoval(actorId, Runner.Tick + Mathf.CeilToInt(delaySeconds / Runner.DeltaTime));
                 return;
             }
             if (!TryGetOutcome(actorId, out PersonalOutcome outcome)
@@ -212,6 +225,49 @@ namespace GetOut.Interaction.Network
             // 관전 대상 집합이 달라졌다. 개인 결과 복제 변경으로도 알리지만(Render), 몸이 사라진 것 자체는
             // 이 어댑터의 복제값이 아니라 알림이 안 나간다 — 여기서 한 번 더 민다(받는 쪽이 다시 거른다).
             _context.NotifySpectatorTargetsChanged();
+        }
+
+        // 미룬 제거 — (배우, 내릴 틱). Host 전용이라 복제하지 않는다. 연출 시간이 지나면 FixedUpdateNetwork가 내린다.
+        private readonly List<(int ActorId, int DueTick)> _pendingAvatarRemovals = new List<(int, int)>();
+
+        private void SchedulePendingRemoval(int actorId, int dueTick)
+        {
+            for (int i = 0; i < _pendingAvatarRemovals.Count; i++)
+            {
+                if (_pendingAvatarRemovals[i].ActorId == actorId)
+                {
+                    return; // 같은 배우의 중복 예약(같은 틱 경쟁) — 먼저 잡힌 시각을 쓴다
+                }
+            }
+            _pendingAvatarRemovals.Add((actorId, dueTick));
+        }
+
+        // 자동차 출발 연출 길이 — 뷰가 정본이다(값이 두 곳이면 차와 사람이 따로 사라진다). 뷰가 없으면 즉시.
+        private float DepartureViewSeconds()
+        {
+            NetworkCarAuthority car = _context != null ? _context.CarAuthority : null;
+            EscapeCarDepartureView view = car != null ? car.GetComponent<EscapeCarDepartureView>() : null;
+            return view != null ? view.DepartSeconds : 0f;
+        }
+
+        // 미룬 제거만 처리한다 — 판정은 전부 사건 입구(Resolve*)에서 끝나고 여기서는 시각 정리뿐이다.
+        // 경기가 끝난 뒤에도 남은 예약은 그대로 내린다(차는 이미 떠났고 몸만 남아 있으면 안 된다).
+        public override void FixedUpdateNetwork()
+        {
+            if (!HasStateAuthority || _pendingAvatarRemovals.Count == 0)
+            {
+                return;
+            }
+            for (int i = _pendingAvatarRemovals.Count - 1; i >= 0; i--)
+            {
+                if (Runner.Tick < _pendingAvatarRemovals[i].DueTick)
+                {
+                    continue;
+                }
+                int actorId = _pendingAvatarRemovals[i].ActorId;
+                _pendingAvatarRemovals.RemoveAt(i);
+                HostRemoveEscapedAvatar(actorId, 0f);
+            }
         }
 
         // 속박 적용·해제 직후 합류 — "남은 도둑 전원이 속박되면 즉시 종료".
