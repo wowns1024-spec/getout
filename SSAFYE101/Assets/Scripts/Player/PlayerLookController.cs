@@ -40,6 +40,8 @@ namespace GetOut.Player
             //         Cursor.lockState, Cursor.visible
             if (isMyAvatar)
             {
+                foreach (var r in GetComponentsInChildren<Renderer>())
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
                 Cursor.lockState = CursorLockMode.Locked;
                 Cursor.visible = false;
             }
