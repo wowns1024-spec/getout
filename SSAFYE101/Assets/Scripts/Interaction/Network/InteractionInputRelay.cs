@@ -347,12 +347,21 @@ namespace GetOut.Interaction.Network
         // 원거리 광선의 선택 — 버퍼(AimHits·AimKinds·AimDistances)를 채우고 고른 히트의 색인(없으면 -1)을 돌려준다.
         private int RangedPick(float range, out int count)
         {
-            count = _aim.CastAll(0f, range, ~0, QueryTriggerInteraction.Ignore, AimHits);
-            for (int i = 0; i < count; i++)
+            int raw = _aim.CastAll(0f, range, ~0, QueryTriggerInteraction.Ignore, AimHits);
+            int kept = 0;
+            for (int i = 0; i < raw; i++)
             {
-                AimKinds[i] = AimClassification.Ranged(AvatarOf(AimHits[i].Collider) != null);
-                AimDistances[i] = AimHits[i].Distance;
+                NetworkObject avatar = AvatarOf(AimHits[i].Collider);
+                if (avatar != null && IsOutOfMatch(avatar.InputAuthority))
+                {
+                    continue; // 경기에서 빠진 몸은 대상도 가림도 아니다 — 총알이 지나간다
+                }
+                AimHits[kept] = AimHits[i];
+                AimKinds[kept] = AimClassification.Ranged(avatar != null);
+                AimDistances[kept] = AimHits[i].Distance;
+                kept++;
             }
+            count = kept;
             return AimSelection.SelectFirst(AimKinds, count);
         }
 
@@ -389,9 +398,10 @@ namespace GetOut.Interaction.Network
             {
                 NetworkObject avatar = AvatarOf(AimHits[i].Collider);
                 bool isBody = avatar != null;
-                if (isBody && Vector3.Distance(transform.position, avatar.transform.position) > reach)
+                if (isBody && (IsOutOfMatch(avatar.InputAuthority)
+                        || Vector3.Distance(transform.position, avatar.transform.position) > reach))
                 {
-                    continue;
+                    continue; // 경기에서 빠진 몸(탈출자)과 사거리 밖의 몸은 뺀다 — 대상도 가림도 아니다
                 }
                 bool valid = isBody && TryResolveHit(attackerRole, weaponKind, avatar, out _, out _);
                 AimHits[kept] = AimHits[i];
@@ -400,6 +410,22 @@ namespace GetOut.Interaction.Network
                 kept++;
             }
             return kept;
+        }
+
+        // 경기에서 빠진 배우인가 — 개인 결과가 확정된 사람(탈출·체포·이탈). "탈출 완료 즉시 해당 캐릭터를 게임 공간의
+        // 충돌·전투·상호작용 판정에서 제외한다"(GAME_RULES 186행).
+        //
+        // <b>자동차 탈출자는 몸이 잠시 남는다</b> — 주행 연출이 끝나야 아바타를 내리므로(NetworkMatchAuthority) 그 사이
+        // 떠나는 차를 쏴서 맞힐 수 있었다(사용자 지적 2026-09-07). 출발 순간 좌석 목록이 비워져 "탑승 중"도 아니라
+        // 넉백까지 들어갔다. 결과는 이미 확정돼 승패가 바뀌지는 않지만 판정에 남아 있는 것 자체가 규칙 위반이다.
+        //
+        // 복제된 개인 결과를 읽으므로 Host(명중)와 클라이언트(십자선)가 같은 답을 낸다.
+        private bool IsOutOfMatch(PlayerRef player)
+        {
+            NetworkMatchAuthority match = _context != null ? _context.MatchAuthority : null;
+            return match != null
+                && match.TryGetOutcome(ActorIds.From(player), out PersonalOutcome outcome)
+                && outcome != PersonalOutcome.Undetermined;
         }
 
         // 히트한 콜라이더가 속한 아바타 — 피해를 받을 수 있는(IDamageable, Player 계약) 네트워크 오브젝트만 몸이다.
@@ -990,6 +1016,11 @@ namespace GetOut.Interaction.Network
             // 멀티 피어 에디터 검증에서는 다른 피어의 오브젝트가 섞일 수 있다 — 내 러너 것만. 요청자 자신에게 붙은
             // 대상(자기 아바타의 속박 어댑터)은 조준층이 자기 콜라이더를 빼므로 오지 않지만, 규칙으로도 막아 둔다.
             if (candidate.Runner != Runner || candidate.InputAuthority == Object.InputAuthority)
+            {
+                return null;
+            }
+            // 경기에서 빠진 사람에게 붙은 대상(탈출자의 속박 어댑터)은 후보가 아니다 — 상호작용 판정에서도 제외한다.
+            if (candidate.InputAuthority != PlayerRef.None && IsOutOfMatch(candidate.InputAuthority))
             {
                 return null;
             }
