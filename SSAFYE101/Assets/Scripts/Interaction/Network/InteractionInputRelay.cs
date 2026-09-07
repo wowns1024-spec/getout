@@ -55,6 +55,8 @@ namespace GetOut.Interaction.Network
         // E 조준의 두께(구 캐스트 반경, m)와 사거리(m). 사거리는 심판 유효 거리(3m, 아바타 원점↔대상 원점)보다
         // 넉넉하게 — 여기서 잘리면 무응답(NoTarget)이고, 심판에서 잘리면 "거리 밖" 사유가 나온다. 손맛(두께)은
         // 다중 아바타 하네스에서 조정한다.
+        // 임시 — 계약 v1.2(Slot1 = 6 … Slot4 = 9) 착륙 전까지 숫자키 1~4와 T를 여기서 직접 읽는다. ReadTemporaryHandKeys 참조.
+        [SerializeField] private bool _temporaryHandKeys = true;
         [SerializeField] private float _interactCastRadius = 0.35f;
         [SerializeField] private float _interactCastRange = 4f;
         // 눈 = 아바타의 카메라(AimProbe). 피치까지 본다 — 발밑 장비는 내려다봐야 잡힌다(사용자 확정 2026-09-04).
@@ -886,7 +888,52 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
+            ReadTemporaryHandKeys();
             Aim = ComputeAimState();
+        }
+
+        // 손 전환의 정식 경로는 매 틱 입력 비트다(Slot1 = 6 … Slot4 = 9 — Network에 요청한 계약 v1.2).
+        // 그 자리가 비어 있는 동안은 손을 바꿀 길이 RPC뿐이라 입력 권한자 피어에서 키보드를 직접 읽어
+        // RequestHoldSlot으로 보낸다. RPC는 틱에 실리지 않아 전환이 한 틱 늦거나 롤백 중 어긋날 수 있고
+        // 증폭 방지로 틱당 1건만 받는다 — 그래서 임시다.
+        //
+        // 비트가 착륙하면 SlotButtonMask가 켜지면서 이 블록은 스스로 꺼진다. 두 경로가 같이 도는 사고가
+        // 나지 않으므로 삭제는 정리 시점에 해도 된다.
+        //
+        // T의 종류 순환은 함정 휠(UI)이 오기 전의 임시다. 정식 키는 G 길게(휠, 떼면 확정)인데 인풋 에셋의
+        // Drop이 아직 G에 묶여 있어 겹친다 — Drop이 Q로 옮겨지면 그때 G로 바꾸거나 휠이 이 자리를 대신한다.
+        // RequestHoldTrap 자체는 임시가 아니다 — 비트는 "휠을 누르고 있다"만 담을 수 있고 어떤 종류를
+        // 골랐는지는 못 담아서 종류는 앞으로도 RPC로 온다.
+        private void ReadTemporaryHandKeys()
+        {
+            if (!_temporaryHandKeys || SlotButtonMask != 0)
+            {
+                return;
+            }
+            for (int i = 0; i < SlotButtonCount; i++)
+            {
+                if (Input.GetKeyDown(KeyCode.Alpha1 + i))
+                {
+                    RequestHoldSlot(i + 1);
+                    return;
+                }
+            }
+            if (Input.GetKeyDown(KeyCode.T))
+            {
+                // 재고 장부는 Host에만 있어 여기서는 보유 여부를 모른다 — 다음 종류를 그냥 보내고
+                // 안 가진 종류면 Host가 CanHoldTrap으로 거른다(거부 통지가 나간다).
+                RequestHoldTrap(NextTrapKind(HeldSlot == HandSlot.Trap ? HeldTrapKind : TrapKind.None));
+            }
+        }
+
+        private static TrapKind NextTrapKind(TrapKind kind)
+        {
+            switch (kind)
+            {
+                case TrapKind.Lego: return TrapKind.Banana;
+                case TrapKind.Banana: return TrapKind.Slime;
+                default: return TrapKind.Lego;
+            }
         }
 
         private AimState ComputeAimState()
