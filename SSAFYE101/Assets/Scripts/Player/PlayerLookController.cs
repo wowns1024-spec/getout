@@ -23,9 +23,12 @@ namespace GetOut.Player
         [Networked] private float Yaw { get; set; }
         // 기존 private LookState lookState; 는 삭제
         // Start() 도 삭제 — 커서 잠금은 Spawned()로 이동
+        private PlayerHealthController health;
 
         public override void Spawned()
         {
+
+            health = GetComponent<PlayerHealthController>();// 가드 밖 — 모든 아바타에서
             // 내 아바타인지 판정
             //         Object.HasInputAuthority 를 bool 변수에 담는다
             //         (Object 는 NetworkBehaviour가 제공하는 NetworkObject 참조)
@@ -71,9 +74,13 @@ namespace GetOut.Player
             //         }
             if (GetInput(out PlayerInputData data)) 
             {
+                //수면 중 시점도 고정 (GAME_RULES: 테이저는 회전 허용) — 조회 계약 자가 소비
+                bool lookBlocked = health != null && health.TryGetIncapacitation(out IncapacitationKind kind) && HealthRules.BlocksLook(kind);
+
                 LookIntent intent = new LookIntent(data.LookDelta.x, data.LookDelta.y);
                 LookState state = new LookState(Pitch, Yaw);
-                LookState next = PlayerLookCalculator.Apply(state, intent, 1f, settings.MinPitch, settings.MaxPitch);
+                LookState next = PlayerLookCalculator.Apply(state, intent, 1f, settings.MinPitch, settings.MaxPitch,lookBlocked);
+                
                 Pitch = next.Pitch;
                 Yaw = next.Yaw;
 
