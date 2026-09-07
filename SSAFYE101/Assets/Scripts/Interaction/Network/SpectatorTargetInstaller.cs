@@ -14,6 +14,11 @@ namespace GetOut.Interaction.Network
     // 집주인·확정자(탈출·체포·이탈)·속박자는 거짓. 수면·기절은 조건이 아니다(스스로 풀린다).
     // 명부에 없는 PlayerId는 Network 표면이 먼저 거짓으로 막으므로 여기서는 다루지 않는다.
     //
+    // 위 셋 말고 조건이 하나 더 있다 — 아바타가 존재하는가(CanSpectate의 TryGetPlayerObject).
+    // 결과·팀·접속·속박 조건을 대신하는 주 판정이 아니고, 실제로 관전 가능한 아바타가 존재하는지를
+    // 확인하는 마지막 안전 조건이다(Network와 합의, 2026-09-07). 탈출자의 몸을 디스폰하면서 생긴
+    // 구간이라 이 목록에 없으면 다음 사람이 중복 검사로 보고 지운다.
+    //
     // 클라이언트에서도 불린다(UI가 각 피어에서 CanSpectate를 부른다) — 그래서 Host 장부가 아니라
     // 복제된 값(NetworkMatchAuthority의 개인 결과, 아바타의 NetworkRestraintAuthority.IsRestrained)만 읽는다.
     [DisallowMultipleComponent]
@@ -52,7 +57,7 @@ namespace GetOut.Interaction.Network
             // 파괴된 컨텍스트를 읽는 술어가 남는다(Network가 예외를 거짓으로 막지만 로그가 남는다).
             if (_services != null)
             {
-                _services.RegisterSpectatorTargetCheck(null);
+                _services.UnregisterSpectatorTargetCheck(_check);
             }
             if (_context != null)
             {

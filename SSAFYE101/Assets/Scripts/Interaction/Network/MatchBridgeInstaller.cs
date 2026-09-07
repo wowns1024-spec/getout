@@ -52,7 +52,7 @@ namespace GetOut.Interaction.Network
             // 이탈 구독도 같이 푼다 — 안 풀면 파괴된 컴포넌트의 핸들러가 다음 이탈에 불린다.
             if (_services != null)
             {
-                _services.RegisterMatchStartCheck(null);
+                _services.UnregisterMatchStartCheck(CheckMatchStart);
                 _services.PlayerLeftSession -= HandleLeft;
             }
         }
