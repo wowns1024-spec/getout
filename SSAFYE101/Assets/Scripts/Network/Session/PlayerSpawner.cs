@@ -39,6 +39,9 @@ namespace GetOut.Network
 
         private readonly NetworkObject _prefab;
 
+        /// <summary>그 사람의 확정 역할을 묻는다. 자리를 고를 때만 쓴다.</summary>
+        private readonly Func<PlayerRef, FinalRole> _resolveRole;
+
         /// <summary>
         /// 자리 번호별 사용자. 비어 있으면 <see cref="PlayerRef.None"/> 이다.
         ///
@@ -63,12 +66,21 @@ namespace GetOut.Network
         private bool _transformWarned;
 
         /// <param name="prefab">Player 담당이 지정한 플레이어 프리팹.</param>
+        /// <param name="resolveRole">
+        /// 그 사람의 확정 역할을 돌려주는 함수. 모르면 <see cref="FinalRole.Unassigned"/> 다.
+        ///
+        /// <b>사전을 받지 않고 함수로 받는다.</b> 역할은 로비에서 정해져 게임 씬으로
+        /// 옮겨오는 값이라, 사본을 들면 옮겨온 뒤에도 옛 값을 보게 된다.
+        /// <see cref="FusionSessionBackend"/> 가 씬을 <c>Func</c> 로 받는 것과 같은 이유다.
+        /// </param>
         /// <exception cref="ArgumentNullException">프리팹이 없으면 스폰할 것이 없다.</exception>
-        public PlayerSpawner(NetworkObject prefab)
+        public PlayerSpawner(NetworkObject prefab, Func<PlayerRef, FinalRole> resolveRole)
         {
             _prefab = prefab != null
                 ? prefab
                 : throw new ArgumentNullException(nameof(prefab));
+
+            _resolveRole = resolveRole ?? throw new ArgumentNullException(nameof(resolveRole));
         }
 
         /// <summary>
@@ -111,19 +123,58 @@ namespace GetOut.Network
 
             var slot = TakeSlot(player);
 
-            ResolvePose(slot, out var position, out var rotation);
+            ResolvePose(player, slot, out var position, out var rotation);
 
             _requested.Add(player);
 
             // 동기 Spawn 이 아니라 SpawnAsync 를 쓴다.
             // 프리팹이 아직 메모리에 없으면 동기 쪽은 예외를 던진다.
             // 세션을 끊었다 다시 열면 실제로 그렇게 된다 (2026-08-27 로비 백엔드에서 관측).
+            //
+            // 자리는 인자로만 넘기면 안 되고 onBeforeSpawned 에서 다시 넣어야 한다.
+            // 아래 ApplySpawnPose 주석 참고 — 2피어로 확인한 것이다 (2026-08-28).
             runner.SpawnAsync(
                 _prefab,
                 position,
                 rotation,
                 player,
+                onBeforeSpawned: (spawnRunner, spawned) => ApplySpawnPose(spawned, position, rotation),
                 onCompleted: operation => HandleSpawnCompleted(operation, player));
+        }
+
+        /// <summary>
+        /// 스폰될 오브젝트를 실제로 그 자리에 놓는다. <b>스폰이 네트워크에 올라가기 직전에 불린다.</b>
+        ///
+        /// <para>
+        /// <b><see cref="NetworkRunner.SpawnAsync"/> 에 넘긴 position 인자만으로는 자리가 안 잡힌다.</b>
+        /// 2피어로 확인했다 (2026-08-28). 캡슐 둘이 프리팹에 저장된 자리
+        /// <c>(-3.5, 0, -10)</c> 에 겹쳐 나타났고, 서로 밀어내 1m 쯤 벌어진 채 서 있었다.
+        /// 내가 넘긴 원 둘레 좌표는 어디에도 반영되지 않았다.
+        /// </para>
+        ///
+        /// <para>
+        /// Fusion 문서가 "position·rotation 은 인스턴스를 만들 때 로컬에서만 쓰인다" 고 하는데,
+        /// <c>NetworkTransform</c> 이 네트워크에 실을 초기값을 읽는 시점이 그보다 뒤다.
+        /// 이 콜백이 그 사이에 있어서 여기서 넣은 값이 초기값이 된다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b><c>CharacterController</c> 는 잠시 꺼야 한다.</b> 켜져 있으면 자기가 위치를
+        /// 붙잡고 있어서 <c>transform</c> 에 직접 넣은 값을 되돌린다. 순간이동이
+        /// 무시되는 것은 이 컴포넌트의 알려진 성질이다.
+        /// </para>
+        /// </summary>
+        private static void ApplySpawnPose(NetworkObject spawned, Vector3 position, Quaternion rotation)
+        {
+            var controller = spawned.GetComponentInChildren<CharacterController>();
+
+            var wasEnabled = controller != null && controller.enabled;
+
+            if (wasEnabled) { controller.enabled = false; }
+
+            spawned.transform.SetPositionAndRotation(position, rotation);
+
+            if (wasEnabled) { controller.enabled = true; }
         }
 
         /// <summary>
@@ -230,7 +281,7 @@ namespace GetOut.Network
         /// 캐시하면 씬이 바뀌었을 때 파괴된 <c>Transform</c> 을 들고 있게 되고,
         /// 그 편이 훨씬 찾기 어려운 버그가 된다.
         /// </summary>
-        private void ResolvePose(int slot, out Vector3 position, out Quaternion rotation)
+        private void ResolvePose(PlayerRef player, int slot, out Vector3 position, out Quaternion rotation)
         {
             var points = UnityEngine.Object.FindObjectsByType<PlayerSpawnPoint>(FindObjectsSortMode.None);
 
@@ -238,7 +289,7 @@ namespace GetOut.Network
             {
                 Array.Sort(points, CompareSpawnPoints);
 
-                var point = points[slot % points.Length].transform;
+                var point = AssignPoint(points, slot);
 
                 position = point.position;
                 rotation = point.rotation;
@@ -247,6 +298,73 @@ namespace GetOut.Network
             }
 
             BuildFallbackPose(slot, out position, out rotation);
+        }
+
+        /// <summary>
+        /// 이 자리에 설 사람의 지점을 고른다.
+        ///
+        /// <para>
+        /// <b>세 단으로 물러선다.</b> 씬 배치는 레벨디자인 소관이라, 지점이 덜 놓인 동안에도
+        /// 게임이 돌아야 한다.
+        /// </para>
+        ///
+        /// <list type="number">
+        ///   <item>그 역할 전용 자리</item>
+        ///   <item><see cref="SpawnRole.Any"/> 자리 — 역할 자리가 없거나 다 찼을 때 메운다</item>
+        ///   <item>자리 번호로 되돌아가기 — 역할 개념이 아직 안 들어간 씬이 여기 해당한다</item>
+        /// </list>
+        ///
+        /// <para>
+        /// <b>혼자 계산하지 않고 앞 사람들부터 다시 배정한다.</b> 역할별로 따로 번호를 세면
+        /// 자기 역할 자리가 없을 때 서로 다른 역할이 같은 공용 자리로 내려온다.
+        /// 집주인의 "역할 내 0번" 과 도둑의 "역할 내 0번" 이 공용 자리에서 만나는 식이다.
+        /// </para>
+        ///
+        /// <code>
+        /// 지점 5개를 전부 Any 로 두면 (2026-09-01 발견)
+        ///   집주인  → 공용 0번
+        ///   도둑A   → 공용 0번    겹친다
+        ///   도둑B   → 공용 1번
+        ///                        공용 4번이 빈다
+        /// </code>
+        ///
+        /// <para>
+        /// 판정 자체는 <see cref="SpawnAssignment"/> 가 한다. 씬을 모르는 순수 함수라
+        /// 테스트가 붙어 있다. 여기서는 지점과 사람을 역할 목록으로 옮겨 넘기기만 한다.
+        /// </para>
+        ///
+        /// <para>
+        /// 사람이 다섯이라 매번 다시 계산해도 싸다.
+        /// <b>나간 사람의 자리는 건너뛴다.</b> 그래서 경기 도중 누가 나가면 그 뒤 사람들의
+        /// 배정이 한 칸씩 당겨진다 — 이미 서 있는 사람이 움직이지는 않지만,
+        /// 그 뒤에 들어온 사람이 남의 자리에 겹칠 수 있다. 자리를 기억해두면 막을 수 있는데,
+        /// 씬이 바뀌면 파괴된 <c>Transform</c> 을 들고 있게 되어 더 찾기 어려운 버그가 된다.
+        /// 5인 경기에서 중도 재입장은 드물어 여기까지 두었다.
+        /// </para>
+        /// </summary>
+        private Transform AssignPoint(PlayerSpawnPoint[] sorted, int slot)
+        {
+            var pointRoles = new SpawnRole[sorted.Length];
+
+            for (var i = 0; i < sorted.Length; i++) { pointRoles[i] = sorted[i].Role; }
+
+            var occupants = new FinalRole?[_slotOccupants.Count];
+
+            for (var i = 0; i < _slotOccupants.Count; i++)
+            {
+                var occupant = _slotOccupants[i];
+
+                occupants[i] = occupant == PlayerRef.None
+                    ? (FinalRole?)null
+                    : _resolveRole(occupant);
+            }
+
+            var assigned = SpawnAssignment.Assign(pointRoles, occupants);
+            var index = slot >= 0 && slot < assigned.Length ? assigned[slot] : -1;
+
+            // -1 은 빈 자리거나 지점이 없을 때다. 여기까지 왔다면 지점은 있으므로
+            // 앞자리로 세운다. 겹칠 수는 있어도 아무 데도 못 서는 것보다 낫다.
+            return index >= 0 ? sorted[index].transform : sorted[0].transform;
         }
 
         /// <summary>
@@ -279,20 +397,21 @@ namespace GetOut.Network
         }
 
         /// <summary>
-        /// <see cref="PlayerSpawnPoint.Order"/> 가 먼저, 같으면 이름 순.
+        /// 씬에서 찾은 지점을 늘 같은 순서로 세운다.
         ///
-        /// <c>FindObjectsByType</c> 이 돌려주는 순서는 보장되지 않는다.
-        /// 정렬하지 않으면 실행할 때마다 사람이 다른 자리에 서서,
-        /// 자리 문제를 재현하려 할 때 원인을 못 찾는다.
+        /// <para>
+        /// <c>FindObjectsByType</c> 이 돌려주는 순서는 보장되지 않는다. 정렬하지 않으면
+        /// 실행할 때마다 사람이 다른 자리에 서서, 자리 문제를 재현하려 할 때 원인을 못 찾는다.
+        /// </para>
+        ///
+        /// <b>판단은 <see cref="SpawnAssignment.ComparePoints"/> 가 한다.</b>
+        /// 왜 서로 다른 지점에 0 을 돌려주면 안 되는지도 거기 적혀 있고,
+        /// 순수 함수라 테스트가 붙어 있다.
         /// </summary>
         private static int CompareSpawnPoints(PlayerSpawnPoint left, PlayerSpawnPoint right)
-        {
-            var byOrder = left.Order.CompareTo(right.Order);
-
-            return byOrder != 0
-                ? byOrder
-                : string.CompareOrdinal(left.name, right.name);
-        }
+            => SpawnAssignment.ComparePoints(
+                left.Order, left.name, left.GetInstanceID(),
+                right.Order, right.name, right.GetInstanceID());
 
         // ────────────────────────────────────────────────────────────
         //  뒤처리와 경고

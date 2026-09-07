@@ -1,0 +1,48 @@
+namespace GetOut.Interaction
+{
+    // 설치 후보 지점의 "사실" 묶음 — ActorSnapshot과 같은 역할을 지점 쪽에서 한다.
+    //
+    // 표면 분류·겹침·관통을 누가 어떻게 재는지는 바깥(맵·물리 층) 책임이고, 규칙은 잰
+    // 결과를 받아 판단만 한다. 그래서 캐릭터·콜라이더 없이도 설치 판정이 검증된다.
+    public readonly struct TrapPlacementSite
+    {
+        // 맵 오브젝트가 스스로 밝힌 표면 분류. None이면 설치 불가 표면이다.
+        public readonly TrapSurfaceKind Surface;
+
+        // "하수구의 사용 위치에는 함정을 직접 겹쳐 설치할 수 없는 최소 설치 금지 영역을 둔다."
+        public readonly bool IsInBlockedZone;
+
+        // 가장 가까운 다른 함정의 트리거 경계까지 거리. 주변에 함정이 없으면 float.MaxValue.
+        public readonly float DistanceToNearestTrapBoundary;
+
+        // 가장 가까운 다른 플레이어까지 거리. 충돌 영역이 겹치면 0을 넣는다 —
+        // "다른 플레이어와 1m 이내이거나 플레이어의 충돌 영역과 겹치는 위치에는
+        //  함정을 설치할 수 없다"의 두 조건이 한 값으로 합쳐진다.
+        public readonly float DistanceToNearestOtherPlayer;
+
+        // "부착 대상 표면과 맞닿는 부분을 제외한 함정 감지 범위가 벽, 바닥, 천장 등
+        //  통과할 수 없는 고정 지형을 관통하면 설치할 수 없다."
+        public readonly bool DetectionIntersectsBlockingGeometry;
+
+        // 종속 설치의 부모 오브젝트 식별자. 0이면 종속 없음(고정 지형에 직접 설치).
+        // "문이나 움직일 수 있는 가구에 설치한 함정은 해당 오브젝트에 종속되어 위치와
+        //  회전을 함께 따른다."
+        public readonly int ParentObjectId;
+
+        public TrapPlacementSite(
+            TrapSurfaceKind surface,
+            bool isInBlockedZone,
+            float distanceToNearestTrapBoundary,
+            float distanceToNearestOtherPlayer,
+            bool detectionIntersectsBlockingGeometry,
+            int parentObjectId = 0)
+        {
+            Surface = surface;
+            IsInBlockedZone = isInBlockedZone;
+            DistanceToNearestTrapBoundary = distanceToNearestTrapBoundary;
+            DistanceToNearestOtherPlayer = distanceToNearestOtherPlayer;
+            DetectionIntersectsBlockingGeometry = detectionIntersectsBlockingGeometry;
+            ParentObjectId = parentObjectId;
+        }
+    }
+}
