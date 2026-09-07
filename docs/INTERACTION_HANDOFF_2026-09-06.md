@@ -10,7 +10,7 @@
 
 **9/6 밤 확정 순서 1~4가 전부 끝났다(9/7 새벽, `test/integration-0906`에 커밋 4개).** 1·2 조준층·십자선 `81facad0c`, 두께 캐스트 가림 수정 `7add493a1`, 4 금고 RPC 3종 `4628c1cf3`, 3 다중 아바타 하네스 `832150306`. EditMode **898/898**, 하네스 시나리오 A~G **45/45 PASS**. 아래 "다중 아바타 하네스 세션"·"금고 미니게임 RPC 세션" 절 참조.
 
-남은 것(순서 밖 — 사용자 결정 뒤): 이 네 커밋을 정식 브랜치(`fix/S15P21E101-225-…` 또는 MR !174 병합 후 Interaction/dev)로 옮기기(체리픽; 하네스 커밋은 에디터 전용 어셈블리라 함께 가도 빌드 무관), MR !174 병합·Task 완료 전환, 타 파트 요청 표(UI·Sound 행 추가됨), GAME_RULES 개정, 준비 구역 논의.
+남은 것(순서 밖): **정식 브랜치 반영 진행 중(9/7 오전)** — MR !174는 Interaction/dev에 병합됐고(a0bf3a944), 사용자 결정대로 origin/Interaction/dev에서 `feat/S15P21E101-TBD-aim-layer-safe-minigame`을 파서 이 문서의 Interaction 커밋 13개(`81facad0c`~`63c1ffd18`)를 체리픽했다(충돌 0, worktree `C:/Users/User/Desktop/S15P21E101-wt`; Unity가 여는 작업 트리는 여전히 `test/integration-0906`). push 전이다 — 커밋의 `TBD`를 Jira Task 번호로 바꿔야 한다(JIRA_RULES). 그 뒤 MR → Interaction/dev, Task 완료 전환, 타 파트 요청 표 전달(UI·Sound·Player 행), GAME_RULES 개정, 준비 구역 논의.
 
 **결정 안건(새로, 9/7 새벽)**
 1. ~~근접 손맛 — 좁힐지 결정 대기~~ → **사용자 확정(9/7): 총 사거리 2m 정도, 야구방망이는 더 길게.** 반영 커밋 `c59639cdf`: 근접 사거리를 **공격자 원점 → 상대 원점 거리**로 재정의(다른 규칙의 유효 거리와 같은 잣대)하고 무기별로 나눴다 — `WeaponSettings.FryingPanReach` 2.0 / `BaseballBatReach` 2.6(임시, 컨텍스트 `_fryingPanReach`·`_baseballBatReach`). 사거리 밖의 몸은 근접 목록에서 빠진다(십자선 중립). 두께 0.5(옆 ±1.0m)는 그대로. 하네스 B4가 두 무기 사거리를 실측한다.
@@ -280,7 +280,7 @@ UI가 바를 그리는 법: 매 프레임 `SafeLockBar.Position01(Runner.Tick, s
 | Network | 216(Network/dev)을 Network/main → main으로 승격 | Interaction/dev가 220으로 216에 의존. 승격 전엔 dev가 컴파일 안 됨 |
 | Level | Game Main의 집 바닥·벽 묶음에 `TrapSurface`(Floor·Wall·Stairs…) 부착 — 지금은 분류된 프리팹 28개 중 1개만 씬에 쓰인다. `PlayerSpawnPoint`(Network 마커) 배치 0개 | 사이트 소스가 붙어도 설치할 표면이 없음. 문은 종속 함정 제외 결정이라 대상 아님 |
 | UI | 금고 미니게임 화면: 1단계 입력은 조작자 아바타의 `InteractionInputRelay.RequestSafeDialGuess(문자열)`, 2·3단계는 스페이스바(UI가 보낼 것 없음). 표시는 `NetworkSafeAuthority`의 `Stage`·`OperatorActorId`·`TryGetDialRecord(i)`/`DialRecordCount`(추측 기록)·`DialMissCount`·2단계 바 `LockBarStartTick`/`LockZoneCenter01`/`LockBarPeriodSeconds`/`LockZoneHalfWidth01`(`SafeLockBar.Position01`로 마커)·`LockStreakState`·3단계 `OpenProgress01`. 조작 이탈은 우클릭(릴레이가 처리) | 4단계 `4628c1cf3` + Host 판정 `3e9fe6c6e` |
-| Player(J2) | 금고 조작 중(`NetworkSafeAuthority.OperatorActorId == 내 ActorId`)에는 스페이스바를 점프로 쓰지 않는다(이동·점프 차단) — 지금은 연타할 때마다 아바타가 뛴다 | 2·3단계 입력이 Jump 비트 |
+| Player(J2) | 금고 조작 중에는 스페이스바를 점프로 쓰지 않는다 — 지금은 연타할 때마다 아바타가 뛴다. 조회는 Core의 `IInteractionStateQuery.IsOperatingSafe`(아바타에서 `GetComponent<IInteractionStateQuery>()`, 릴레이가 구현, 복제값이라 클라 자기 아바타에서도 읽힌다) | 2·3단계 입력이 Jump 비트. 조회 커밋 `63c1ffd18` |
 | Sound | `NetworkSafeAuthority.BeepCount`가 바뀌면 금고 위치에서 실패음 1회 — 미니게임 안 실수(다이얼 3미스마다·자물쇠 미스마다)에만 는다 | GAME_RULES 금고 절 "미니게임 자체에 실패했을 때만 … 큰 공간 음향" |
 | UI | 십자선 `AimState.TargetDistance`는 이제 표면까지의 거리다(두께 캐스트도) | 가림 수정 `7add493a1` |
 
