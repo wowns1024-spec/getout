@@ -15,7 +15,7 @@ public class PlayerLookCalculatorTests
         float sensitivity = 1f;
 
         //실행
-        LookState Next=PlayerLookCalculator.Apply(current, intent, sensitivity, -90f, 90f);
+        LookState Next=PlayerLookCalculator.Apply(current, intent, sensitivity, -90f, 90f,false);
 
         //검증
         Assert.AreEqual(320f, Next.Yaw, 0.001f);
@@ -30,7 +30,7 @@ public class PlayerLookCalculatorTests
         float sensitivity = 1f;
 
         //실행
-        LookState Next = PlayerLookCalculator.Apply(current, intent, sensitivity, -90f, 90f);
+        LookState Next = PlayerLookCalculator.Apply(current, intent, sensitivity, -90f, 90f, false);
 
         //검증
         Assert.AreEqual(-90f, Next.Pitch, 0.001f);
@@ -45,7 +45,7 @@ public class PlayerLookCalculatorTests
         float sensitivity = 1f;
 
         //실행
-        LookState Next = PlayerLookCalculator.Apply(current, intent, sensitivity, -90f, 90f);
+        LookState Next = PlayerLookCalculator.Apply(current, intent, sensitivity, -90f, 90f, false);
 
         //검증
         Assert.AreEqual(90f, Next.Pitch, 0.001f);
@@ -60,7 +60,7 @@ public class PlayerLookCalculatorTests
         float sensitivity = 1f;
 
         //실행
-        LookState Next = PlayerLookCalculator.Apply(current, intent, sensitivity, -90f, 90f);
+        LookState Next = PlayerLookCalculator.Apply(current, intent, sensitivity, -90f, 90f, false);
 
         //검증
         Assert.AreEqual(-30f, Next.Pitch, 0.001f);
@@ -75,11 +75,27 @@ public class PlayerLookCalculatorTests
         float sensitivity = 2f;
 
         //실행
-        LookState Next = PlayerLookCalculator.Apply(current, intent, sensitivity, -90f, 90f);
+        LookState Next = PlayerLookCalculator.Apply(current, intent, sensitivity, -90f, 90f, false);
 
         //검증
         Assert.AreEqual(20f, Next.Yaw, 0.001f);
 
         Assert.AreEqual(-60f, Next.Pitch, 0.001f);
+    }
+
+    // TODO: 시점_차단시_회전이_적용되지_않는다
+    //   current = new LookState(10f, 90f), intent = new LookIntent(50f, 50f), lookBlocked = true
+    //   기대: Pitch 10, Yaw 90 그대로 (초기화되어 0이 되지 않는지도 함께 확인)
+    [Test]
+    public void 시점_차단시_회전이_적용되지_않는다()
+    {
+        LookState current = new LookState(10f, 90f);
+        LookIntent intent = new LookIntent(50f, 50f);
+        float sensitivity = 2f;
+
+        LookState next = PlayerLookCalculator.Apply(current, intent, sensitivity, -90f, 90f, true);
+
+        Assert.AreEqual(current.Pitch, next.Pitch);
+        Assert.AreEqual(current.Yaw, next.Yaw);
     }
 }
