@@ -498,9 +498,67 @@ namespace GetOut.Network
             _spawnPlayers = true;
             _matchSceneActive = true;
 
+            // 신규 접수를 먼저 닫는다. 씬 전파보다 앞이어야 한다.
+            // 뒤로 가면 씬을 읽는 동안 창이 열리고, 그 사이에 들어온 사람은
+            // 로비를 거치지 않아 역할이 없다 (UI 가 이 순서로 확정, 2026-09-07).
+            SetSessionOpen(false);
+
             runner.LoadScene(SceneRef.FromIndex(buildIndex));
 
             return true;
+        }
+
+        /// <summary>
+        /// 세션의 <b>신규 접수</b>를 열거나 닫는다. <b>Host 에서만 의미가 있다.</b>
+        ///
+        /// <para>
+        /// <b>기존 참가자는 건드리지 않는다.</b> 붙어 있는 연결과 Host 서버 역할에는
+        /// 영향이 없다 — 새로 들어오는 것만 막는다. 규칙이 정한 것이 그것이다
+        /// (<c>GAME_RULES</c>: "참가 차단은 세션의 신규 접수를 닫는 것이며 기존
+        /// 참가자의 접속이나 Host 서버 역할을 종료하는 것이 아니다").
+        /// </para>
+        ///
+        /// <para>
+        /// <b>왜 <c>IsOpen</c> 인가.</b> 셋 중에서 골랐다.
+        /// </para>
+        ///
+        /// <code>
+        /// IsOpen      신규 접수를 닫는다.  규칙이 말하는 것이 이것이다
+        /// IsVisible   목록에서 숨긴다.  방 코드를 아는 사람은 그대로 들어온다 — 부족하다
+        /// MaxPlayers  정원을 줄인다.  기존 참가자 수와 얽혀 경계가 지저분하다
+        /// </code>
+        ///
+        /// <para>
+        /// <b>여는 쪽은 아직 부르는 사람이 없다.</b> 경기가 끝나고 파티 로비로 돌아가는
+        /// 흐름이 그 자리인데 그 경로가 없다. <b>그래서 <c>private</c> 로 둔다</b> —
+        /// 호출자의 요구를 모르는 채 공개 시그니처를 굳히면, 실제로 부를 때
+        /// 멱등성·순서·판정 위치가 달라 계약을 다시 바꾸게 된다.
+        /// <c>RequestLeaveLobby</c> 가 그렇게 굳어서 게임 씬에서 던진다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>씬 전환 뒤에 이 값을 만지는 것이 안전한지는 아직 모른다.</b>
+        /// 지금은 씬 전파 직전에만 부르므로 세션이 확실히 살아 있다.
+        /// 여는 쪽을 붙일 때 그 시점을 실측해야 한다.
+        /// </para>
+        /// </summary>
+        private void SetSessionOpen(bool open)
+        {
+            var runner = _sessionBackend?.ActiveRunner;
+
+            if (runner == null) { return; }
+
+            // Host 만 방의 상태를 바꾼다. 클라이언트가 불러도 아무 일도 없어야 한다.
+            if (runner.IsServer == false) { return; }
+
+            runner.SessionInfo.IsOpen = open;
+
+            // 실측이 유일한 검증 수단이라 순간을 남긴다. 이 줄이 없으면 거절 사유만
+            // 보고 「닫혀서 그런가」를 추측하게 된다.
+            //
+            // 지금은 방마다 한 번 찍힌다 — 경기 시작 하나뿐이다. 여는 쪽에 부르는
+            // 사람이 생기면(파티 로비 복귀) 두 번이 된다.
+            Debug.Log($"세션 신규 접수를 {(open ? "열었습니다" : "닫았습니다")}. room={runner.SessionInfo.Name}", this);
         }
 
         /// <summary>
