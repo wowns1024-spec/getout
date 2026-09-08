@@ -1,7 +1,7 @@
 # GetOut UI/UX 톤앤매너
 
 > 상태: 1차 방향 합의 완료, 세부 디자인 시스템 수립 중  
-> 최종 업데이트: 2026-09-07<br>
+> 최종 업데이트: 2026-09-08<br>
 > 적용 범위: 메인 메뉴, 파티 로비, 인게임 HUD, 알림, 결과 화면과 공통 UI 컴포넌트  
 > 기준 문서: `UI_UX_STRATEGY.md`
 
@@ -457,13 +457,17 @@ MVP 커스텀 Filled Silhouette 1차 제작 범위:
 
 ### 8.11 Slider 기본 구조
 
+- 확정 산출물은 [Slider / Base v1 명세](ui_ux/GetOut_Slider_v1_spec.md)와 [한영 QA 기록](ui_ux/GetOut_Slider_v1_qa.md)을 따른다 (S253, 2026-09-08 사용자 디자인 승인). 디자인 승인과 Git 통합·Unity 구현 완료는 별개다.
 - Slider는 저채도 중립색 Track, Playful Yellow `#F1D66A` 진행 구간과 Ink Navy Handle을 사용한다.
+- Slider v1의 중립 Track은 Navy 24%를 사용한다. Yellow 진행선은 Ivory 배경에서 대비가 낮은 보조 표시이며, Navy Handle과 현재 숫자를 함께 유지한다. 이 디자인 승인을 고대비 Track 또는 제품 전체 접근성 검증 완료로 해석하지 않는다.
 - 역할색과 Semantic Color를 일반 Slider 진행 구간에 사용하지 않는다.
 - 현재 값은 Handle 위치와 함께 숫자 Label로 항상 표시하며 색상이나 위치만으로 값을 전달하지 않는다.
 - 음량은 `%`, 감도는 프로젝트에서 정의한 소수점 자릿수처럼 단위와 정밀도를 일관되게 표시한다.
 - 장식용 Gradient, Glow와 역할별 Track 변형을 사용하지 않는다.
 - Slider Label 전체와 현재 수치가 하나의 설정 Row로 읽히도록 정렬한다.
-- Slider의 시각 Track은 `320×8px`, Handle은 `24×24px`, 설정 Row 높이는 `64px`를 사용한다.
+- Slider의 시각 Track은 `320×8px`, Handle은 `24×24px`, 설정 Row의 기본·최소 높이는 `64px`를 사용한다.
+- 긴 한국어·영어 Label은 줄바꿈하고 Row 높이만 필요한 만큼 확장한다. Track·Handle·값 표시 영역의 폭은 줄이지 않으며 Focus Ring도 확장된 Row에 맞춘다.
+- Slider v1 기본 Row 폭은 `640px`로, Label `192px` + 간격 `16px` + 입력 영역 `348px` + 간격 `12px` + 값 표시 영역 `72px`로 구성한다. 입력 영역의 양끝 `14px` 여유로 최대 `28px` Handle의 잘림을 방지한다.
 - 마우스 클릭·드래그 영역은 시각 Track보다 넓은 최소 `40px` 높이로 확보하고 Handle 중심과 Track 중심을 맞춘다.
 - 값 Label과 Slider Track이 겹치지 않게 고정된 값 표시 영역을 두고 값 변경에 따라 Layout이 흔들리지 않게 한다.
 - 설정 목록 안에서 임의의 Compact·Wide Slider 크기를 추가하지 않는다.
@@ -1642,6 +1646,7 @@ Typography, 핵심 한·영 용어, 아이콘·Semantic Color Foundation과 MVP 
 
 | 날짜 | 변경 내용 |
 | --- | --- |
+| 2026-09-08 | S253 Slider / Base v1 사용자 디자인 승인: 21개 상태·한영 예시 8개, 최소 64px 행의 긴 라벨 높이 확장, 640px 기본 배치와 끝점 여유, 저대비 보조 진행선+Handle·숫자 병기 확정. Git 통합·Unity 실제 입력 검증은 별도 |
 | 2026-09-07 | S236 후속 회신: 기존 참가 거절 본문 유지와 제한된 실측 범위, 별도 복귀 완료 신호·새 로비 구독, 자동차 주행 연출 후 아바타 제거 예외 반영. UI 실행 목록은 `UI_ALPHA_RETURN_WORK_CHECKLIST.md`로 분리 |
 | 2026-09-07 | S236: 경기 씬 로드 전파 전 참가 차단, 같은 파티 복귀의 유지·초기화 항목, 경기 나가기 목적지와 퇴장/복귀 신호 경계, 관전 준비 상태 재조회 및 알파 완료 기준 반영. 미수령 보상 계약과 구현·실측 대기는 분리 유지 |
 | 2026-09-07 | S229: 알파 신규·재참가 차단과 연결 종료 안내 기준 명시. 재연결·자동 복구·유예 및 관련 UI는 알파 보류하고 기존 8.31 시안을 후속 참고 설계로 분리. 문서 반영은 런타임 구현·실측 완료와 별개 |
