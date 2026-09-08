@@ -134,6 +134,40 @@ namespace GetOut.Network
         private readonly Dictionary<PlayerId, FinalRole> _roleSnapshot = new Dictionary<PlayerId, FinalRole>(ExpectedPlayerCount);
 
         /// <summary>
+        /// 경기로 갈 때 찍어둔 <b>희망</b> 역할. 확정 역할과 달리 복귀할 때 되돌리려고 찍는다.
+        ///
+        /// <para>
+        /// <b>희망 역할은 로비 백엔드의 복제 배열에만 있다.</b> 게임 씬으로 가면 그 백엔드가
+        /// 씬과 함께 죽고, 복귀할 때 코디네이터를 새로 세우면
+        /// <c>LobbyPlayerState.Joined</c> 가 전원을 <c>RolePreference.Thief</c> 로 넣는다.
+        /// enum 의 기본값(<c>Homeowner = 0</c>)이 아니라 그 팩토리가 명시적으로 도둑을 넣는다 —
+        /// 그래서 찍어두지 않으면 <b>집주인을 희망했던 사람이 도둑으로 돌아온다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// <b>「유지」의 뜻은 「경기 시작 직전의 값」이다.</b> 경기 중에는 로비 화면이 없어
+        /// 바꿀 수 없으므로 그 사이의 변경은 존재하지 않는다 (UI 확정).
+        /// </para>
+        ///
+        /// 확정 역할(<see cref="_roleSnapshot"/>)과 같은 자리에서 같이 찍는다. 둘을 한
+        /// 함수에서 찍는 이유는 <b>물어볼 곳이 사라지는 시점이 하나</b>라서다.
+        /// </summary>
+        private readonly Dictionary<PlayerId, RolePreference> _preferredRoleSnapshot
+            = new Dictionary<PlayerId, RolePreference>(ExpectedPlayerCount);
+
+        /// <summary>
+        /// 지금 세우는 로비가 <b>경기에서 돌아온 것</b>인지. 방을 새로 연 것과 구분한다.
+        ///
+        /// <para>
+        /// <b>이 값이 알림을 가른다.</b> 방 입장 알림(<see cref="LobbyAvailable"/>)을 복귀에
+        /// 내면 UI 가 조용히 지나간다 — 받는 쪽 핸들러가 「이미 로비를 들고 있으면 반환」으로
+        /// 시작하고, 복귀하면 코디네이터가 새 객체인데 UI 는 옛 객체를 들고 있다.
+        /// 그래서 <see cref="LobbyRebuilt"/> 를 따로 낸다.
+        /// </para>
+        /// </summary>
+        private bool _returningToParty;
+
+        /// <summary>
         /// 본게임 참가자 명부. <b>씬이 바뀔 때 한 번 찍고 그대로 둔다.</b>
         ///
         /// <para>
@@ -260,6 +294,32 @@ namespace GetOut.Network
         /// 구독한 직후에 <see cref="Lobby"/> 가 이미 있는지도 한 번 확인하는 편이 안전하다.
         /// </summary>
         public event System.Action LobbyAvailable;
+
+        /// <summary>
+        /// 경기에서 돌아와 <b>로비를 다시 세웠다.</b> <see cref="Lobby"/> 가 <b>새 객체</b>다.
+        ///
+        /// <para>
+        /// <b><see cref="LobbyAvailable"/> 과 구분해서 낸다.</b> 그쪽을 복귀에 쓰면 UI 가
+        /// 조용히 지나간다 — 받는 쪽 핸들러가 「이미 로비를 들고 있으면 반환」으로 시작하고,
+        /// 복귀하면 코디네이터가 새 객체인데 UI 는 옛 객체를 들고 있다. 가드에 걸려
+        /// 새 객체의 목록·권한·카운트다운 알림에 구독하지 않고, <b>예외도 경고도 나지 않는다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// <b>UI 가 할 일은 「옛 로비 구독을 풀고 새 로비에 다시 붙이는 것」이다.</b>
+        /// 그래서 이름을 계기(복귀)가 아니라 사실(재생성)로 뒀다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>퇴장 알림을 쓰지 않는 이유도 같다.</b> 그 알림은 UI 에서 항상 메인 메뉴를
+        /// 띄우는데, 복귀는 세션이 유지되므로 파티 화면이 떠야 한다.
+        /// </para>
+        ///
+        /// 나가는 시점은 <see cref="LobbyAvailable"/> 과 같은 자리다 — 로비 상태를 다 세운 직후.
+        /// 방을 새로 열 때는 이 알림이 나가지 않고, 복귀할 때는 <see cref="LobbyAvailable"/> 이
+        /// 나가지 않는다. <b>둘 중 하나만 나간다.</b>
+        /// </summary>
+        public event System.Action LobbyRebuilt;
 
         /// <summary>
         /// 네트워크 씬을 다 읽었다. <b>로딩 화면을 지울 시점이다.</b>
@@ -573,6 +633,7 @@ namespace GetOut.Network
         private void CaptureRoles()
         {
             _roleSnapshot.Clear();
+            _preferredRoleSnapshot.Clear();
 
             var players = _lobby?.Players;
 
@@ -581,6 +642,11 @@ namespace GetOut.Network
             for (var i = 0; i < players.Count; i++)
             {
                 var info = players[i];
+
+                // 희망 역할은 전원 찍는다. 아래 continue 보다 앞이어야 한다 —
+                // 확정 역할이 없는 사람도 희망은 있고, 복귀할 때 그것을 되돌린다.
+                // 「모른다」를 뜻하는 값이 RolePreference 에는 없다.
+                _preferredRoleSnapshot[info.Id] = info.PreferredRole;
 
                 if (info.FinalRole == FinalRole.Unassigned) { continue; }
 
@@ -770,11 +836,111 @@ namespace GetOut.Network
         /// </summary>
         private void HandleLobbyEntered()
         {
+            // 방을 새로 여는 것은 복귀가 아니다. 앞선 복귀 시도가 실패해
+            // 표시가 남아 있을 수 있어 여기서도 내린다.
+            _returningToParty = false;
+
             _awaitingLobbyBackend = true;
             _lobbyBackendSpawnRequested = false;
             _relayRegistered = false;
             _lobbyBackendDeadline = Time.unscaledTimeAsDouble + LobbyBackendTimeoutSeconds;
         }
+
+        /// <summary>
+        /// 경기에서 돌아왔다. <b>로비를 다시 세운다.</b>
+        ///
+        /// <para>
+        /// <b>게임 씬으로 갈 때 로비 백엔드가 씬과 함께 죽는다.</b> <c>DontDestroyOnLoad</c> 가
+        /// 아니고, 그 뒤로 아무도 되돌리지 않아 다시 세울 길이 꺼진 채 남는다 — 살아 있는
+        /// 코디네이터가 죽은 백엔드를 가리키고, 조회는 실패하고, 경기 중 나가기는 예외가 난다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>여기서 하는 일은 「다시 세우게 하는 것」뿐이다.</b> 씬 전파와 세션 재개방은
+        /// 하지 않는다 — 전원 복귀 작업이 소유한다. 이 함수는 <b>러너가 살아 있고 세션이
+        /// 유지되는 상태</b>를 전제한다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>되돌리는 값은 둘이다. 셋이 아니다.</b>
+        /// <c>_relayRegistered</c> 는 되돌리지 않는다 — 러너가 그대로 살아 있어 옛 등록도
+        /// 유효하고, 되돌리면 펌프가 <c>AddCallbacks</c> 를 한 번 더 불러 <b>같은 relay 가
+        /// 두 번 등록된다.</b> 그 뒤 러너 콜백이 두 번씩 배달된다.
+        ///
+        /// 지금은 받는 쪽 가드들이 그것을 흡수한다 — 명부는 <c>IndexOf(id) >= 0</c>,
+        /// 스폰은 <c>_requested.Contains</c> 와 <c>TryGetPlayerObject</c>, 이탈은
+        /// <c>index &lt; 0</c>. <b>그래서 「깨진다」가 아니라 「그 가드들에 기대는 상태가
+        /// 된다」가 정확하다.</b> 가드가 하나 사라지는 날 조용히 어긋난다.
+        /// (Fusion 이 같은 객체의 중복 등록을 걸러내는지는 확인하지 않았다 — 안 걸러낸다는
+        /// 전제로 둔다.)
+        /// 방을 처음 열 때(<see cref="HandleLobbyEntered"/>)는 러너도 새것이라 셋을 다 세운다.
+        /// </para>
+        ///
+        /// <para>
+        /// 두 값을 되돌리면 <see cref="Update"/> 의 펌프가 처음부터 다시 돌아
+        /// <b>스폰 → 조회 → 준비 대기 → 로비 상태 구성</b>까지 기존 코드가 알아서 간다.
+        /// 새로 만드는 배선은 <see cref="LobbyRebuilt"/> 하나뿐이다.
+        /// </para>
+        /// </summary>
+        /// <returns>
+        /// 다시 세우기를 시작했으면 <c>true</c>.
+        /// 경기 씬이 아니거나 러너가 없거나 이미 세우는 중이면 <c>false</c>.
+        /// </returns>
+        public bool RebuildLobbyForReturn()
+        {
+            // 경기 씬에 있지 않으면 로비 백엔드가 죽지 않았다 — 되돌릴 것이 없다.
+            // _matchSceneActive 는 LoadNetworkScene 이 IsServer 검사 뒤에 세운다.
+            if (_matchSceneActive == false) { return false; }
+
+            var runner = _sessionBackend?.ActiveRunner;
+
+            if (runner == null) { return false; }
+
+            // 이미 세우는 중이면 두 번 켜지 않는다. 데드라인이 뒤로 밀려
+            // 「제 시간에 못 세웠다」 판정이 늦어진다.
+            if (_awaitingLobbyBackend) { return false; }
+
+            _returningToParty = true;
+
+            _awaitingLobbyBackend = true;
+            _lobbyBackendSpawnRequested = false;
+            _lobbyBackendDeadline = Time.unscaledTimeAsDouble + LobbyBackendTimeoutSeconds;
+
+            return true;
+        }
+
+        /// <summary>
+        /// 찍어둔 희망 역할을 새 로비에 되돌린다. <b>Host 에서만, 복귀할 때만 부른다.</b>
+        ///
+        /// <para>
+        /// <b>도둑은 건너뛴다.</b> <c>LobbyPlayerState.Joined</c> 가 이미 도둑을 넣으므로
+        /// 되돌릴 것이 없고, 요청 경로도 값이 같으면 아무 일도 하지 않는다.
+        /// 실제로 되돌아가는 것은 <b>집주인을 희망했던 사람</b>뿐이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>명부에 없는 사람은 건너뛴다.</b> 경기 중에 나간 사람의 id 가 스냅샷에 남아
+        /// 있는데, 그대로 요청하면 그 경로가 거절 알림을 낸다 — 받을 사람이 없는 거절이
+        /// UI 로 나간다.
+        /// </para>
+        /// </summary>
+        private void RestorePreferredRoles(LobbyCoordinator lobby)
+        {
+            if (_preferredRoleSnapshot.Count == 0) { return; }
+
+            var players = lobby.Players;
+
+            for (var i = 0; i < players.Count; i++)
+            {
+                var id = players[i].Id;
+
+                if (_preferredRoleSnapshot.TryGetValue(id, out var wish) == false) { continue; }
+                if (wish == RolePreference.Thief) { continue; }
+
+                lobby.HandleRequest(id, LobbyRequestKind.ChangePreferredRole, wish, ready: false);
+            }
+        }
+
 
         /// <summary>
         /// 러너 콜백 등록 · 백엔드 스폰 · 조회를 안전한 지점에서 한 단계씩 진행한다.
@@ -814,6 +980,11 @@ namespace GetOut.Network
             _awaitingLobbyBackend = false;
             _relayRegistered = false;
             _lobbyBackendSpawnRequested = false;
+
+            // 복귀 표시도 내린다. 이것이 남으면 다음에 방을 새로 열 때
+            // LobbyAvailable 대신 LobbyRebuilt 가 나가고, 낡은 스냅샷으로
+            // 희망 역할이 되돌려진다 — 새 방인데 지난 경기 값이 붙는다.
+            _returningToParty = false;
 
             var runner = _sessionBackend.ActiveRunner;
 
@@ -932,6 +1103,13 @@ namespace GetOut.Network
             if (backend.IsHost)
             {
                 foreach (var player in runner.ActivePlayers) { NotifyPlayerJoined(lobby, player); }
+
+                // 찍어둔 희망 역할을 되돌린다. 위 루프가 전원을 Thief 로 넣은 직후여야 한다 —
+                // 먼저 넣으면 그 사람이 명부에 아직 없어서 요청이 거절된다.
+                //
+                // 기존 요청 경로를 그대로 쓴다. 권한 검사(CanChangePreferredRole)와 전파가
+                // 그 안에 있어서, 되돌리기 전용 통로를 새로 뚫지 않는다.
+                if (_returningToParty) { RestorePreferredRoles(lobby); }
             }
 
             // 스폰도 같은 이유로 여기서 한 번 훑는다.
@@ -959,7 +1137,18 @@ namespace GetOut.Network
             // 구독자에서 난 예외가 여기까지 올라와 로비를 무너뜨리면 안 된다.
             try
             {
-                LobbyAvailable?.Invoke();
+                // 둘 중 하나만 낸다. 복귀에 방 입장 알림을 내면 UI 가 조용히 지나간다 —
+                // 받는 쪽이 「이미 로비를 들고 있으면 반환」으로 시작하고, 복귀하면
+                // 코디네이터가 새 객체인데 UI 는 옛 객체를 들고 있다.
+                if (_returningToParty)
+                {
+                    _returningToParty = false;
+                    LobbyRebuilt?.Invoke();
+                }
+                else
+                {
+                    LobbyAvailable?.Invoke();
+                }
             }
             catch (System.Exception exception)
             {
