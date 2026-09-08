@@ -36,7 +36,7 @@ namespace GetOut.Network
         ///
         /// <para>
         /// <b>이동 가능 여부 전체가 아니다.</b> 기절·속박은 Player 소유 상태이고 이 모듈은
-        /// 모른다. 로비 몫까지만 답하고 나머지는 소비자가 AND 한다 (S15P21E101-255).
+        /// 모른다. 로비 몫까지만 답하고 나머지는 소비자가 자기 차단 조건과 OR 한다 (S15P21E101-255).
         /// </para>
         /// </summary>
         public static bool BlocksMovement(bool lobbyIsCurrentContext, LobbyPermissions? permissions)
