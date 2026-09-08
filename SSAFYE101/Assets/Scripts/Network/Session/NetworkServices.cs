@@ -168,6 +168,28 @@ namespace GetOut.Network
         private bool _returningToParty;
 
         /// <summary>
+        /// <b>지금 씬에서 로비를 세웠나.</b> <see cref="RebuildLobbyForReturn"/> 의 가드다.
+        ///
+        /// <para>
+        /// <b>씬이 바뀌면 로비 백엔드는 무조건 죽는다</b> — 스폰된 오브젝트고
+        /// <c>DontDestroyOnLoad</c> 가 아니다. Host 든 클라이언트든 같다. 그래서
+        /// 「세운 뒤 씬이 한 번 바뀌었나」가 「다시 세워야 하나」와 같은 뜻이 된다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b><c>_matchSceneActive</c> 를 쓰지 않는 이유.</b> 그 값은
+        /// <see cref="LoadNetworkScene"/> 이 <c>IsServer</c> 검사를 지난 뒤에만 세우므로
+        /// <b>클라이언트에서는 영원히 거짓</b>이다. 그것으로 가드하면 클라이언트는 로비를
+        /// 다시 세우지 못하고, 죽은 백엔드를 가리키는 코디네이터를 그대로 들고 있게 된다 —
+        /// 이 작업이 고치려는 결함이 클라이언트에 그대로 남는다.
+        /// </para>
+        ///
+        /// 내리는 곳은 <see cref="HandleSceneLoadDone"/>(양쪽에서 돈다) 하나,
+        /// 올리는 곳은 로비 알림을 내는 두 갈래다.
+        /// </summary>
+        private bool _lobbyBuiltSinceSceneLoad;
+
+        /// <summary>
         /// 본게임 참가자 명부. <b>씬이 바뀔 때 한 번 찍고 그대로 둔다.</b>
         ///
         /// <para>
@@ -888,9 +910,15 @@ namespace GetOut.Network
         /// </returns>
         public bool RebuildLobbyForReturn()
         {
-            // 경기 씬에 있지 않으면 로비 백엔드가 죽지 않았다 — 되돌릴 것이 없다.
-            // _matchSceneActive 는 LoadNetworkScene 이 IsServer 검사 뒤에 세운다.
-            if (_matchSceneActive == false) { return false; }
+            // 로비를 가진 적이 없으면 다시 세울 것도 없다.
+            if (_lobby == null) { return false; }
+
+            // 지금 씬에서 이미 세웠으면 백엔드가 살아 있다 — 다시 세울 이유가 없다.
+            // 이것이 경기당 한 번을 보장한다: 복귀로 세운 뒤 또 불러도 여기서 막히고,
+            // 다음 씬 전환이 HandleSceneLoadDone 에서 내려 준다.
+            //
+            // _matchSceneActive 로 가드하지 않는다 — 그 값은 클라이언트에서 영원히 거짓이다.
+            if (_lobbyBuiltSinceSceneLoad) { return false; }
 
             var runner = _sessionBackend?.ActiveRunner;
 
@@ -1140,6 +1168,9 @@ namespace GetOut.Network
                 // 둘 중 하나만 낸다. 복귀에 방 입장 알림을 내면 UI 가 조용히 지나간다 —
                 // 받는 쪽이 「이미 로비를 들고 있으면 반환」으로 시작하고, 복귀하면
                 // 코디네이터가 새 객체인데 UI 는 옛 객체를 들고 있다.
+                // 어느 갈래로 갔든 이 씬에서 로비를 세운 것이다.
+                _lobbyBuiltSinceSceneLoad = true;
+
                 if (_returningToParty)
                 {
                     _returningToParty = false;
@@ -1231,6 +1262,11 @@ namespace GetOut.Network
         /// </summary>
         private void HandleSceneLoadDone()
         {
+            // 씬이 바뀌었으니 로비 백엔드는 죽었다. 스폰된 오브젝트고 DontDestroyOnLoad 가
+            // 아니다. 이 콜백은 relay 로 걸려 Host·클라이언트 양쪽에서 돈다 —
+            // 그래서 클라이언트도 다시 세울 수 있게 된다.
+            _lobbyBuiltSinceSceneLoad = false;
+
             if (_spawner != null)
             {
                 _spawner.NotifySceneChanged();
