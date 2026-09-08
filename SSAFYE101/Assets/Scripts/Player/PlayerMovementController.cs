@@ -25,8 +25,11 @@ namespace GetOut.Player
         [Networked] private NetworkButtons PreviousButtons { get; set; }
 
         [Networked] private Vector3 KnockbackVelocity { get; set; }   // 신규 — 틱을 넘는 속도이므로 필수
+  
+        private Vector3 LastGroundedPosition { get; set; }   // 낙하 복귀 지점. 접지 틱마다 갱신
+        private float GroundedStreak { get; set; }          // 연속 접지 시간
+        private Vector3 CandidateGroundPos { get; set; }    // 이번 접지 구간의 시작 위치
 
-        // FUN: state 조립에 knockbackVelocity = KnockbackVelocity 추가, 계산 후 되담기
 
         private CharacterController controller;
         private PlayerHealthController health;   // 필드로 — 같은 어셈블리라 구체 타입 OK (아까 답)
@@ -44,18 +47,22 @@ namespace GetOut.Player
             health = GetComponent<PlayerHealthController>();
 
             if (HasStateAuthority)
+            {
                 Stamina = settings.MaxStamina;
+                LastGroundedPosition = transform.position;
+            }
 
-            //내 아바타일 때만 입력 제공자로 등록
-            //         Object.HasInputAuthority 검사 필수
-            //         GetComponent<PlayerInputAdapter>() 로 어댑터를 찾고
-            //         NetworkServices.Instance.SetInputProvider(adapter.CollectInput)
-            if (Object.HasInputAuthority)
+                //내 아바타일 때만 입력 제공자로 등록
+                //         Object.HasInputAuthority 검사 필수
+                //         GetComponent<PlayerInputAdapter>() 로 어댑터를 찾고
+                //         NetworkServices.Instance.SetInputProvider(adapter.CollectInput)
+                if (Object.HasInputAuthority)
             {
                 var adapter = GetComponent<PlayerInputAdapter>();
                 NetworkServices.Instance.SetInputProvider(adapter.CollectInput);
-              
+               
             }
+
         }
 
         //Despawned 추가
@@ -76,6 +83,13 @@ namespace GetOut.Player
         }
         public override void FixedUpdateNetwork()
         {
+
+            // 낙하 복귀는 틱의 첫 행동 — 같은 틱에 Move를 돌리지 않는다 (텔레포트 위치를 스윕이 흔들지 않게)
+            if (HasStateAuthority && transform.position.y < settings.KillFloorY)
+            {
+                RecoverFromFall();
+                return;
+            }
             // 입력 수신
             //         if (GetInput(out PlayerInputData data)) { ... }
             //         실패하면 입력 없이 진행 — 아래 참고
@@ -133,9 +147,42 @@ namespace GetOut.Player
 
             controller.Move(transform.TransformDirection(displacement)
                 + state.knockbackVelocity * Runner.DeltaTime);
+
+            // FUN, Move 다음 — 기존 한 줄 교체
+            if (HasStateAuthority)
+            {
+                if (controller.isGrounded && IsCenterOverGround())
+                {
+                    if (GroundedStreak == 0f) CandidateGroundPos = transform.position;   // 구간 시작점 기록
+                    GroundedStreak += Runner.DeltaTime;
+                    if (GroundedStreak >= settings.SafeGroundConfirmSeconds)              // Settings에 1f 추가
+                    {
+                        LastGroundedPosition = CandidateGroundPos;   // "1초 전에 서 있던 곳"이 안전 지점
+                        GroundedStreak = 0f;                         // 다음 구간
+                    }
+                }
+                else GroundedStreak = 0f;                            // 공중·모서리면 구간 리셋
+            }
+
+
         }
-
-
+        private bool IsCenterOverGround()
+        {
+            Vector3 origin = transform.position + controller.center;
+            float length = controller.height * 0.5f + 0.3f;
+            // Multi-Peer: 아바타는 런너의 물리 씬에 있다. Physics.Raycast(기본 씬)는 아무것도 못 맞힘 (-55)
+            return Runner.GetPhysicsScene().Raycast(origin, Vector3.down, length, ~0, QueryTriggerInteraction.Ignore);
+        }
+        private void RecoverFromFall()
+        {
+            Vector3 target = LastGroundedPosition + Vector3.up * 0.5f;
+            Debug.LogWarning($"[Fall] Y {transform.position.y:F1} 추락 — {target}로 복귀. 씬에 바닥/스폰 포인트 확인 필요");
+            controller.enabled = false;
+            GetComponent<NetworkTransform>().Teleport(target);   // 보간 끊고 스냅 — transform 대입은 클라·렌더 보간이 되돌림
+            controller.enabled = true;
+            Physics.SyncTransforms();              // 텔레포트를 물리 엔진에 즉시 반영 — 다음 Move가 옛 위치로 스윕하는 것 방지
+            VerticalVelocity = 0f; KnockbackVelocity = Vector3.zero;
+        }
 
         private void OnGUI()
         {
@@ -148,6 +195,9 @@ namespace GetOut.Player
             GUI.Label(new Rect(10, 10, 300, 20), $"스태미나: {Stamina:F1}");
             GUI.Label(new Rect(10, 30, 300, 20), $"접지: {controller.isGrounded}");
             GUI.Label(new Rect(10, 50, 300, 20), $"수직속도: {VerticalVelocity:F2}");
+            GUI.Label(new Rect(10, 70, 400, 20), $"streak: {GroundedStreak:F2}  overGround: {IsCenterOverGround()}");
+            GUI.Label(new Rect(10, 90, 400, 20), $"safe: {LastGroundedPosition}");
+            GUI.Label(new Rect(10, 110, 400, 20), $"pos: {transform.position}");
         }
     }
 }
