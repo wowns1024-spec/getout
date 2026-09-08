@@ -17,13 +17,23 @@ namespace GetOut.Network.Tests
     /// </summary>
     public sealed class MatchRosterRulesTests
     {
-        /// <summary>테스트가 읽히게 만드는 도구. 이름·역할·순번만 보면 되므로 나머지는 고정한다.</summary>
-        private static LobbyPlayerInfo Player(int id, string name, FinalRole role, int stableOrder)
+        /// <summary>
+        /// 테스트가 읽히게 만드는 도구. 대부분은 이름·역할·순번만 보므로 나머지는 고정한다.
+        /// <b>방장·본인 여부만 선택 인자로 열어 뒀다</b> — 기본값이 거짓이라
+        /// 그 둘을 보지 않는 테스트는 이 인자가 있는지도 몰라도 된다.
+        /// </summary>
+        private static LobbyPlayerInfo Player(
+            int id,
+            string name,
+            FinalRole role,
+            int stableOrder,
+            bool isHost = false,
+            bool isSelf = false)
             => new LobbyPlayerInfo(
                 new PlayerId(id),
                 name,
-                isHost: false,
-                isSelf: false,
+                isHost: isHost,
+                isSelf: isSelf,
                 RolePreference.Thief,
                 ReadyState.Waiting,
                 role,
@@ -109,6 +119,101 @@ namespace GetOut.Network.Tests
             Assert.That(result[0].Id, Is.EqualTo(new PlayerId(7)));
             Assert.That(result[0].DisplayName, Is.EqualTo("Player 7"));
             Assert.That(result[0].Role, Is.EqualTo(FinalRole.Homeowner));
+        }
+
+        // ─── 방장·본인 여부 ─────────────────────────────────────────────
+
+        /// <summary>
+        /// <b>방장 여부를 그대로 옮긴다.</b> 본게임에는 이것을 물을 곳이 없어서
+        /// (로비 서비스가 닫힌다) 이 명부가 유일한 출처가 된다.
+        /// </summary>
+        [Test]
+        public void 방장_여부를_그대로_옮긴다()
+        {
+            var input = new[]
+            {
+                Player(1, "방장", FinalRole.Homeowner, stableOrder: 0, isHost: true),
+                Player(2, "손님", FinalRole.Thief, stableOrder: 1),
+            };
+
+            var result = MatchRosterRules.Build(input);
+
+            Assert.IsTrue(result[0].IsHost, "방장이 방장으로 옮겨져야 한다");
+            Assert.IsFalse(result[1].IsHost, "손님이 방장이 되면 안 된다");
+        }
+
+        /// <summary>
+        /// <b>본인 여부를 그대로 옮긴다.</b> 피어별 값이므로 이 함수는 판정하지 않고
+        /// 받은 값을 옮기기만 한다 — 판정은 로비가 보는 사람 기준으로 이미 끝냈다.
+        /// </summary>
+        [Test]
+        public void 본인_여부를_그대로_옮긴다()
+        {
+            var input = new[]
+            {
+                Player(1, "남", FinalRole.Homeowner, stableOrder: 0),
+                Player(2, "나", FinalRole.Thief, stableOrder: 1, isSelf: true),
+            };
+
+            var result = MatchRosterRules.Build(input);
+
+            Assert.IsFalse(result[0].IsSelf);
+            Assert.IsTrue(result[1].IsSelf);
+        }
+
+        /// <summary>
+        /// <b>정렬 뒤에도 값이 사람을 따라간다.</b> 이 함수는 옮기기 전에 정렬하는데,
+        /// 색인을 하나라도 헷갈리면 <b>남의 방장·본인 표시가 내게 붙는다.</b>
+        /// 예외도 로그도 나지 않고, 화면에서는 남의 결과가 자기 결과로 강조된다.
+        ///
+        /// <para>
+        /// 그래서 입력 순서를 정렬 결과와 <b>반대로</b> 준다. 정렬을 하지 않거나
+        /// 값을 원래 순서로 붙이면 두 단정이 동시에 뒤집힌다.
+        /// </para>
+        /// </summary>
+        [Test]
+        public void 정렬_뒤에도_값이_사람을_따라간다()
+        {
+            var input = new[]
+            {
+                Player(1, "나중", FinalRole.Homeowner, stableOrder: 9, isHost: true),
+                Player(2, "먼저", FinalRole.Thief, stableOrder: 1, isSelf: true),
+            };
+
+            var result = MatchRosterRules.Build(input);
+
+            Assert.That(result[0].DisplayName, Is.EqualTo("먼저"), "정렬이 먼저 일어나야 한다");
+            Assert.IsTrue(result[0].IsSelf, "본인 표시가 그 사람을 따라와야 한다");
+            Assert.IsFalse(result[0].IsHost, "방장 표시가 남에게 붙으면 안 된다");
+
+            Assert.That(result[1].DisplayName, Is.EqualTo("나중"));
+            Assert.IsTrue(result[1].IsHost);
+            Assert.IsFalse(result[1].IsSelf);
+        }
+
+        /// <summary>
+        /// <b>본인이 아무도 아니면 전원 거짓이다.</b> 명부에 없는 사람이 읽을 때가 있다.
+        ///
+        /// <para>
+        /// <b>없는데 하나 만들어내지 않는다.</b> 첫 항목이나 방장으로 대체하면
+        /// 「내가 명부에 없다」와 「내가 첫 번째다」가 구분되지 않는다.
+        /// 소비자도 대체하지 않기로 했으므로, 0개가 0개로 도착해야 그 약속이 성립한다.
+        /// </para>
+        /// </summary>
+        [Test]
+        public void 본인이_아무도_아니면_전원_거짓이다()
+        {
+            var input = new[]
+            {
+                Player(1, "가", FinalRole.Homeowner, stableOrder: 0, isHost: true),
+                Player(2, "나", FinalRole.Thief, stableOrder: 1),
+                Player(3, "다", FinalRole.Thief, stableOrder: 2),
+            };
+
+            var result = MatchRosterRules.Build(input);
+
+            Assert.That(result.Count(p => p.IsSelf), Is.EqualTo(0), "없으면 없는 대로 와야 한다");
+            Assert.That(result.Count(p => p.IsHost), Is.EqualTo(1), "방장은 그대로 하나다");
         }
 
         // ─── 없는 입력 ─────────────────────────────────────────────────
