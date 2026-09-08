@@ -956,7 +956,17 @@ namespace GetOut.Network
         {
             if (_preferredRoleSnapshot.Count == 0) { return; }
 
+            // 명부를 돌면서 고치지 않는다. 대상을 먼저 뜨고, 그 다음에 요청한다.
+            //
+            // LobbyCoordinator.Players 는 내부 리스트를 그대로 돌려준다(=> _playerInfos).
+            // 아래 HandleRequest 는 PublishAndRefresh 를 타면서 그 리스트를 Clear 하고
+            // 다시 채운다 — 즉 돌고 있는 리스트를 그 안에서 갈아끼운다.
+            //
+            // 한 번에 도는 방식도 지금은 맞게 동작한다. 희망 역할 변경이 사람을 더하지도
+            // 빼지도 정렬을 바꾸지도 않아 인덱스가 그대로 유효하기 때문이다. 그것이 조건이고,
+            // 깨지면 예외도 로그도 없이 일부만 복원된 채 남는다. 조건에 기대지 않는다.
             var players = lobby.Players;
+            var targets = new List<PlayerId>(players.Count);
 
             for (var i = 0; i < players.Count; i++)
             {
@@ -965,7 +975,18 @@ namespace GetOut.Network
                 if (_preferredRoleSnapshot.TryGetValue(id, out var wish) == false) { continue; }
                 if (wish == RolePreference.Thief) { continue; }
 
-                lobby.HandleRequest(id, LobbyRequestKind.ChangePreferredRole, wish, ready: false);
+                targets.Add(id);
+            }
+
+            for (var i = 0; i < targets.Count; i++)
+            {
+                var id = targets[i];
+
+                lobby.HandleRequest(
+                    id,
+                    LobbyRequestKind.ChangePreferredRole,
+                    _preferredRoleSnapshot[id],
+                    ready: false);
             }
         }
 
@@ -1147,7 +1168,16 @@ namespace GetOut.Network
             // (2026-08-31 실측: 이 줄을 막지 않아 로비에서 수직속도 -266 이 나왔다).
             //
             // 게임 씬은 "씬을 다 읽었다" 시점의 SpawnAll 이 맡는다.
-            // 옛 주석이 예고한 이동이 그것이고, 이 줄은 로비 전용으로 남는다.
+            // 옛 주석이 예고한 이동이 그것이다.
+            //
+            // 다만 이 줄이 로비 전용은 아니다. RebuildLobbyForReturn 이 이 함수를
+            // 게임 씬에서도 들어오게 만들었고(S15P21E101-238), 게임 씬에서 _spawnPlayers 는
+            // true 다 (LoadNetworkScene 이 그렇게 세운다). 2026-09-08 실측에서 실제로
+            // 이 줄을 게임 씬에서 통과했다.
+            //
+            // 그때 아무 일도 안 난 이유는 PlayerSpawner._requested 가 아직 그 사람들을
+            // 들고 있어서다 — 이 파일 밖의 가드다. NotifySceneChanged 가 그 집합을 비우므로,
+            // 씬 전환과 복귀 사이의 순서가 바뀌면 여기서 다시 세우게 된다.
             if (_spawnPlayers) { _spawner?.SpawnAll(runner); }
 
             // 전부 성공했다. 이제 밖에 내놓는다.
