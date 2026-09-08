@@ -440,6 +440,10 @@ MVP 커스텀 Filled Silhouette 1차 제작 범위:
 - Switch의 Focus 조합은 위 Overlay와 기존 Navy Focus Ring을 함께 표시하며, 상호작용 상태와 저장된 On·Off 값은 분리한다. 이 Overlay 수치는 Checkbox 등 다른 Component에 자동 적용하지 않는다.
 - 확정 산출물은 [Switch / Base v1 명세](ui_ux/GetOut_Switch_v1_spec.md)와 [한영 QA 기록](ui_ux/GetOut_Switch_v1_qa.md)을 따른다 (S251, 2026-09-08 사용자 디자인 승인). 디자인 승인과 Git 통합·Unity 구현 완료는 별개다.
 - Checkbox 시각 영역은 `28×28px`, Component와 Label 사이는 `12px`를 사용한다.
+- Checkbox / Base v1은 Checked·Unchecked와 Default·Hover·Pressed·Focus·HoverFocus·PressedFocus·Disabled를 분리한 총 14개 상태로 구성한다. 기존 `__Icon / Select Check v1` 20×20px 인스턴스를 재사용한다.
+- Checkbox v1의 기본 Row 폭은 `440px`, 좌우 Padding `12px`, 상하 Padding `8px`, Control 반경 `4px`·안쪽 테두리 `2px`, Row 반경 `8px`를 사용한다. 긴 Label은 줄바꿈하고 Row 높이를 최소 48px에서 늘리며 Control 크기와 수직 중심 정렬을 유지한다.
+- Checkbox의 Hover는 Row 배경에 Ink Navy `4%`, Pressed는 `8%` 강조를 표시한다. Focus 조합은 같은 강조와 외곽 Ring을 함께 표시한다. S256에서 별도로 검토·승인한 값이며 Switch 값을 자동 적용한 것이 아니다.
+- 확정 산출물은 [Checkbox / Base v1 명세](ui_ux/GetOut_Checkbox_v1_spec.md)와 [한영 QA 기록](ui_ux/GetOut_Checkbox_v1_qa.md)을 따른다 (S256, 2026-09-08 사용자 디자인 승인). 디자인 승인과 Git 통합·Unity 실제 입력 검증은 별개다.
 - Switch·Checkbox 설정 Row의 최소 높이는 `48px`로 하고 Label을 포함한 Row 전체를 클릭 가능한 입력 영역으로 유지한다.
 - 설정 목록 안에서는 Control과 Label의 수직 중심을 맞추고 Row 사이 높이를 임의로 줄이지 않는다.
 - Switch Knob의 On·Off 위치 이동은 `120ms`, Checkbox Check의 등장·퇴장은 `100ms` Fade로 처리한다.
@@ -1646,6 +1650,7 @@ Typography, 핵심 한·영 용어, 아이콘·Semantic Color Foundation과 MVP 
 
 | 날짜 | 변경 내용 |
 | --- | --- |
+| 2026-09-08 | S256 Checkbox / Base v1 사용자 디자인 승인: 14개 상태·한영 예시 8개, 기존 체크 아이콘 재사용, 440px 기본 Row와 긴 Label 높이 확장, Control 반경 4px·Row 반경 8px·Hover 4%·Pressed 8% 확정. Git 통합·Unity 실제 입력 검증은 별도 |
 | 2026-09-08 | S253 Slider / Base v1 사용자 디자인 승인: 21개 상태·한영 예시 8개, 최소 64px 행의 긴 라벨 높이 확장, 640px 기본 배치와 끝점 여유, 저대비 보조 진행선+Handle·숫자 병기 확정. Git 통합·Unity 실제 입력 검증은 별도 |
 | 2026-09-07 | S236 후속 회신: 기존 참가 거절 본문 유지와 제한된 실측 범위, 별도 복귀 완료 신호·새 로비 구독, 자동차 주행 연출 후 아바타 제거 예외 반영. UI 실행 목록은 `UI_ALPHA_RETURN_WORK_CHECKLIST.md`로 분리 |
 | 2026-09-07 | S236: 경기 씬 로드 전파 전 참가 차단, 같은 파티 복귀의 유지·초기화 항목, 경기 나가기 목적지와 퇴장/복귀 신호 경계, 관전 준비 상태 재조회 및 알파 완료 기준 반영. 미수령 보상 계약과 구현·실측 대기는 분리 유지 |
