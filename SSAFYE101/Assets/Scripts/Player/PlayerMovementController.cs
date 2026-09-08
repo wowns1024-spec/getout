@@ -152,13 +152,11 @@ namespace GetOut.Player
 
             controller.Move(transform.TransformDirection(displacement)
                 + state.knockbackVelocity * Runner.DeltaTime);
-
+            lastOverGround = controller.isGrounded && IsCenterOverGround();
             // FUN, Move 다음 — 기존 한 줄 교체
             if (HasStateAuthority)
             {
-                lastOverGround = controller.isGrounded && IsCenterOverGround();
-
-                if (controller.isGrounded && IsCenterOverGround())
+                if (lastOverGround)
                 {
                     if (GroundedStreak == 0f) CandidateGroundPos = transform.position;   // 구간 시작점 기록
                     GroundedStreak += Runner.DeltaTime;
@@ -182,6 +180,7 @@ namespace GetOut.Player
         }
         private void RecoverFromFall()
         {
+            if (networkTransform == null) return;   // Spawned에서 이미 에러 로그 — 여기서 매 틱 예외 방지
             Vector3 target = LastGroundedPosition + Vector3.up * 0.5f;
             Debug.LogWarning($"[Fall] Y {transform.position.y:F1} 추락 — {target}로 복귀. 씬에 바닥/스폰 포인트 확인 필요");
             controller.enabled = false;
