@@ -32,6 +32,8 @@ namespace GetOut.Player
 
 
         private CharacterController controller;
+        private NetworkTransform networkTransform;   // 낙하 복귀 텔레포트용 — Spawned에서 캐싱
+        private bool lastOverGround;                 // OnGUI 표시용 — FUN에서 갱신 (OnGUI는 프레임당 여러 번 돌아 레이캐스트 금지)
         private PlayerHealthController health;   // 필드로 — 같은 어셈블리라 구체 타입 OK (아까 답)
 
 
@@ -45,6 +47,9 @@ namespace GetOut.Player
         public override void Spawned()
         {
             health = GetComponent<PlayerHealthController>();
+            networkTransform = GetComponent<NetworkTransform>();
+            if (networkTransform == null)
+                Debug.LogError("[Fall] NetworkTransform 없음 — 낙하 복귀 텔레포트 불가", this);
 
             if (HasStateAuthority)
             {
@@ -151,6 +156,8 @@ namespace GetOut.Player
             // FUN, Move 다음 — 기존 한 줄 교체
             if (HasStateAuthority)
             {
+                lastOverGround = controller.isGrounded && IsCenterOverGround();
+
                 if (controller.isGrounded && IsCenterOverGround())
                 {
                     if (GroundedStreak == 0f) CandidateGroundPos = transform.position;   // 구간 시작점 기록
@@ -178,9 +185,8 @@ namespace GetOut.Player
             Vector3 target = LastGroundedPosition + Vector3.up * 0.5f;
             Debug.LogWarning($"[Fall] Y {transform.position.y:F1} 추락 — {target}로 복귀. 씬에 바닥/스폰 포인트 확인 필요");
             controller.enabled = false;
-            GetComponent<NetworkTransform>().Teleport(target);   // 보간 끊고 스냅 — transform 대입은 클라·렌더 보간이 되돌림
+            networkTransform.Teleport(target);   // 보간 끊고 스냅 — transform 대입은 클라·렌더 보간이 되돌림
             controller.enabled = true;
-            Physics.SyncTransforms();              // 텔레포트를 물리 엔진에 즉시 반영 — 다음 Move가 옛 위치로 스윕하는 것 방지
             VerticalVelocity = 0f; KnockbackVelocity = Vector3.zero;
         }
 
@@ -195,7 +201,7 @@ namespace GetOut.Player
             GUI.Label(new Rect(10, 10, 300, 20), $"스태미나: {Stamina:F1}");
             GUI.Label(new Rect(10, 30, 300, 20), $"접지: {controller.isGrounded}");
             GUI.Label(new Rect(10, 50, 300, 20), $"수직속도: {VerticalVelocity:F2}");
-            GUI.Label(new Rect(10, 70, 400, 20), $"streak: {GroundedStreak:F2}  overGround: {IsCenterOverGround()}");
+            GUI.Label(new Rect(10, 70, 400, 20), $"streak: {GroundedStreak:F2}  overGround: {lastOverGround}");
             GUI.Label(new Rect(10, 90, 400, 20), $"safe: {LastGroundedPosition}");
             GUI.Label(new Rect(10, 110, 400, 20), $"pos: {transform.position}");
         }
