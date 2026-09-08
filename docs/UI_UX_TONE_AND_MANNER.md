@@ -436,6 +436,9 @@ MVP 커스텀 Filled Silhouette 1차 제작 범위:
 - Off와 Unchecked는 Warm Ivory Fill과 Ink Navy Border로 표시해 선택 상태와 색상·형태를 함께 구분한다.
 - Homeowner Amber·Thief Teal과 Success Green은 Switch·Checkbox의 일반 선택 상태로 사용하지 않는다.
 - Switch Track은 `52×28px`, Knob은 `20×20px`를 사용한다.
+- Switch의 Hover는 Row 배경에 Ink Navy `4%`, Pressed는 `8%` Overlay를 표시한다. Track·Knob·Text의 불투명도를 함께 낮추거나 Row 크기·위치를 변경하지 않는다.
+- Switch의 Focus 조합은 위 Overlay와 기존 Navy Focus Ring을 함께 표시하며, 상호작용 상태와 저장된 On·Off 값은 분리한다. 이 Overlay 수치는 Checkbox 등 다른 Component에 자동 적용하지 않는다.
+- 확정 산출물은 [Switch / Base v1 명세](ui_ux/GetOut_Switch_v1_spec.md)와 [한영 QA 기록](ui_ux/GetOut_Switch_v1_qa.md)을 따른다 (S251, 2026-09-08 사용자 디자인 승인). 디자인 승인과 Git 통합·Unity 구현 완료는 별개다.
 - Checkbox 시각 영역은 `28×28px`, Component와 Label 사이는 `12px`를 사용한다.
 - Switch·Checkbox 설정 Row의 최소 높이는 `48px`로 하고 Label을 포함한 Row 전체를 클릭 가능한 입력 영역으로 유지한다.
 - 설정 목록 안에서는 Control과 Label의 수직 중심을 맞추고 Row 사이 높이를 임의로 줄이지 않는다.
