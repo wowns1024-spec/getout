@@ -98,5 +98,64 @@ namespace GetOut.Network
 
             return byOrder != 0 ? byOrder : left.Id.Value.CompareTo(right.Id.Value);
         }
+
+        /// <summary>
+        /// 방장으로 표시된 사람 수. <b>명부가 비어 있지 않으면 정확히 하나여야 한다.</b>
+        ///
+        /// <para>
+        /// <b>부르는 쪽이 그것을 확인할 수 있게 세어 주는 것이 전부다.</b> 여기서 고치지
+        /// 않는다 — 아무나 방장으로 세우면 「방장이 없다」와 「첫 번째가 방장이다」가
+        /// 구분되지 않고, 그러면 나가기 경고가 엉뚱한 사람에게 뜬다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>왜 셀 필요가 있나.</b> 경기 명부는 씬 로드 완료에서 <b>한 번만</b> 만들어지고
+        /// 경기 내내 그 값으로 남는다. 만드는 순간 그 피어의 방장 id 가 무효였으면
+        /// (복제가 아직 안 왔을 때) 전원이 거짓으로 굳고, 되살릴 경로가 없다.
+        /// 로비는 값이 바뀔 때마다 다시 내보내서 저절로 고쳐지는데 <b>여기는 안 그렇다.</b>
+        /// </para>
+        /// </summary>
+        public static int CountHosts(IReadOnlyList<MatchParticipant> roster)
+        {
+            if (roster == null) { return 0; }
+
+            var count = 0;
+
+            for (var i = 0; i < roster.Count; i++)
+            {
+                if (roster[i].IsHost) { count++; }
+            }
+
+            return count;
+        }
+
+        /// <summary>
+        /// 본인으로 표시된 사람 수. <b>이 명부를 읽는 피어 기준이다.</b>
+        ///
+        /// <para>
+        /// 명부가 비어 있지 않으면 정확히 하나여야 한다 — 그 피어가 로비를 지나
+        /// 들어왔기 때문이다. 0 이면 <b>복제된 목록에 자기가 아직 없을 때 명부를 찍은
+        /// 것</b>이고, 위와 같은 이유로 경기 내내 그대로 남는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <see cref="CountHosts"/> 와 따로 두는 이유는 <b>둘이 다른 원인을 가리키기</b>
+        /// 때문이다. 방장이 0 이면 방장 id 가 안 왔다는 뜻이고, 본인이 0 이면 명부에
+        /// 자기가 없다는 뜻이다. 하나로 합치면 어느 쪽인지 다시 도출해야 한다.
+        /// </para>
+        /// </summary>
+        public static int CountSelves(IReadOnlyList<MatchParticipant> roster)
+        {
+            if (roster == null) { return 0; }
+
+            var count = 0;
+
+            for (var i = 0; i < roster.Count; i++)
+            {
+                if (roster[i].IsSelf) { count++; }
+            }
+
+            return count;
+        }
     }
 }

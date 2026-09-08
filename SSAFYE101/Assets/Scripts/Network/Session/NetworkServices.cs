@@ -1477,6 +1477,31 @@ namespace GetOut.Network
             var hadParticipants = _participants.Count > 0;
             _participants = MatchRosterRules.Build(_lobby?.Players);
 
+            // 방장·본인 표시가 하나가 아니면 남긴다. 「고칠 수 있나」가 아니라
+            // 「조용히 틀렸는지」를 보는 줄이다.
+            //
+            // 이 목록을 만드는 곳이 위 한 줄뿐이라, 만드는 순간 표시가 틀리면
+            // 경기 내내 그대로 남는다. 로비는 값이 바뀔 때마다 다시 내보내서 저절로
+            // 고쳐지는데 여기는 그 경로가 없다.
+            //
+            // 두 숫자를 따로 찍는다. 방장이 0 이면 방장 id 가 아직 안 온 것이고,
+            // 본인이 0 이면 복제된 목록에 자기가 없는 것이다 — 원인이 다르다.
+            // 식별자는 찍지 않는다. 방 코드가 참가 자격이라 로그를 공유하면 그대로 들어온다.
+            if (_participants.Count > 0)
+            {
+                var hostCount = MatchRosterRules.CountHosts(_participants);
+                var selfCount = MatchRosterRules.CountSelves(_participants);
+
+                if (hostCount != 1 || selfCount != 1)
+                {
+                    Debug.LogWarning(
+                        $"경기 명부의 방장·본인 표시가 하나가 아닙니다. " +
+                        $"방장={hostCount}, 본인={selfCount}, 인원={_participants.Count}. " +
+                        $"이 목록은 씬 로드 완료에서 한 번만 만들어져 경기 내내 이 값으로 남습니다.",
+                        this);
+                }
+            }
+
             // 명부가 바뀌면 CanSpectate 의 답도 바뀐다 — 명부에 없으면 거짓이기 때문이다.
             // 로비에서 미리 구독한 화면은 이 알림이 없으면 명부가 빈 채로 굳는다.
             //

@@ -216,6 +216,54 @@ namespace GetOut.Network.Tests
             Assert.That(result.Count(p => p.IsHost), Is.EqualTo(1), "방장은 그대로 하나다");
         }
 
+        /// <summary>
+        /// <b>세는 함수가 정상 명부에서 각각 하나를 돌려준다.</b> 이 값으로 부르는 쪽이
+        /// 「조용히 틀렸는지」를 판정하므로, 정상에서 1 이 아니면 경고가 매 경기 뜬다.
+        /// </summary>
+        [Test]
+        public void 정상_명부에서는_방장도_본인도_하나다()
+        {
+            var input = new[]
+            {
+                Player(1, "방장", FinalRole.Homeowner, stableOrder: 0, isHost: true),
+                Player(2, "나", FinalRole.Thief, stableOrder: 1, isSelf: true),
+                Player(3, "남", FinalRole.Thief, stableOrder: 2),
+            };
+
+            var result = MatchRosterRules.Build(input);
+
+            Assert.That(MatchRosterRules.CountHosts(result), Is.EqualTo(1));
+            Assert.That(MatchRosterRules.CountSelves(result), Is.EqualTo(1));
+        }
+
+        /// <summary>
+        /// <b>표시가 없으면 0 이고, null 도 0 이다.</b> 부르는 쪽이 이 값을 「1 이 아니면
+        /// 경고」로 쓰므로 던지면 안 된다 — 씬 로드 완료 경로에서 예외가 나면
+        /// 뒤따르는 알림까지 죽는다.
+        ///
+        /// <para>
+        /// 방장 0 과 본인 0 은 <b>다른 원인</b>이라 따로 센다. 방장이 0 이면 방장 id 가
+        /// 아직 복제되지 않은 것이고, 본인이 0 이면 복제된 목록에 자기가 없는 것이다.
+        /// </para>
+        /// </summary>
+        [Test]
+        public void 표시가_없으면_0_이고_null_도_0_이다()
+        {
+            var input = new[]
+            {
+                Player(1, "가", FinalRole.Homeowner, stableOrder: 0),
+                Player(2, "나", FinalRole.Thief, stableOrder: 1),
+            };
+
+            var result = MatchRosterRules.Build(input);
+
+            Assert.That(MatchRosterRules.CountHosts(result), Is.EqualTo(0));
+            Assert.That(MatchRosterRules.CountSelves(result), Is.EqualTo(0));
+
+            Assert.That(MatchRosterRules.CountHosts(null), Is.EqualTo(0), "null 에 던지지 않는다");
+            Assert.That(MatchRosterRules.CountSelves(null), Is.EqualTo(0), "null 에 던지지 않는다");
+        }
+
         // ─── 없는 입력 ─────────────────────────────────────────────────
 
         /// <summary>
