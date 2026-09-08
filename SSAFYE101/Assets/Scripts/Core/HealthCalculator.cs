@@ -42,16 +42,21 @@ namespace GetOut.Core
         public static HealthState ApplyDamage(HealthState state, in DamageRequest request,
                                               HealthSettings settings)
         {
-            
-            state.health = Mathf.Clamp(state.health - request.Amount, 0, settings.MaxHealth);
 
-            if (state.health <= 0f)
-            {
-                state.kind = IncapacitationKind.KnockedOut;
-                state.ccDuration = settings.KnockoutDuration;
-                state.timeSinceCc = 0f;
+            // 기절 중에는 추가 피해를 받지 않는다 (GAME_RULES). 판정은 kind 기준 —
+            // health로 판정하면 ApplyIncapacitation으로 직접 걸린 기절(체력 남은 상태)을 놓친다.
+            if (state.kind != IncapacitationKind.KnockedOut)
+                if (state.kind != IncapacitationKind.KnockedOut) { 
+                state.health = Mathf.Clamp(state.health - request.Amount, 0, settings.MaxHealth);
 
+                if (state.health <= 0f)
+                {
+                    state.kind = IncapacitationKind.KnockedOut;
+                   state.ccDuration = settings.KnockoutDuration;
+                    state.timeSinceCc = 0f;
+                }
             }
+
             return state;
         }
 

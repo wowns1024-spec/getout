@@ -55,6 +55,8 @@ namespace GetOut.Interaction.Network
         // E 조준의 두께(구 캐스트 반경, m)와 사거리(m). 사거리는 심판 유효 거리(3m, 아바타 원점↔대상 원점)보다
         // 넉넉하게 — 여기서 잘리면 무응답(NoTarget)이고, 심판에서 잘리면 "거리 밖" 사유가 나온다. 손맛(두께)은
         // 다중 아바타 하네스에서 조정한다.
+        // 임시 — 계약 v1.2(Slot1 = 6 … Slot4 = 9) 착륙 전까지 숫자키 1~4와 T를 여기서 직접 읽는다. ReadTemporaryHandKeys 참조.
+        [SerializeField] private bool _temporaryHandKeys = true;
         [SerializeField] private float _interactCastRadius = 0.35f;
         [SerializeField] private float _interactCastRange = 4f;
         // 눈 = 아바타의 카메라(AimProbe). 피치까지 본다 — 발밑 장비는 내려다봐야 잡힌다(사용자 확정 2026-09-04).
@@ -412,8 +414,8 @@ namespace GetOut.Interaction.Network
             return kept;
         }
 
-        // 경기에서 빠진 배우인가 — 개인 결과가 확정된 사람(탈출·체포·이탈). "탈출 완료 즉시 해당 캐릭터를 게임 공간의
-        // 충돌·전투·상호작용 판정에서 제외한다"(GAME_RULES 186행).
+        // 경기에서 빠진 배우인가 — 개인 결과가 확정된 사람(탈출·체포·이탈). "주행 연출을 위해 아바타가
+        // 남아 있어도 탈출 결과 확정 이후에는 충돌·전투·상호작용 대상에서 제외한다"(GAME_RULES 194행).
         //
         // <b>자동차 탈출자는 몸이 잠시 남는다</b> — 주행 연출이 끝나야 아바타를 내리므로(NetworkMatchAuthority) 그 사이
         // 떠나는 차를 쏴서 맞힐 수 있었다(사용자 지적 2026-09-07). 출발 순간 좌석 목록이 비워져 "탑승 중"도 아니라
@@ -886,7 +888,57 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
+            ReadTemporaryHandKeys();
             Aim = ComputeAimState();
+        }
+
+        // 손 전환의 정식 경로는 매 틱 입력 비트다(Slot1 = 6 … Slot4 = 9 — Network에 요청한 계약 v1.2).
+        // 그 자리가 비어 있는 동안은 손을 바꿀 길이 RPC뿐이라 입력 권한자 피어에서 키보드를 직접 읽어
+        // RequestHoldSlot으로 보낸다. RPC는 틱에 실리지 않아 전환이 한 틱 늦거나 롤백 중 어긋날 수 있고
+        // 증폭 방지로 틱당 1건만 받는다 — 그래서 임시다.
+        //
+        // 비트가 착륙하면 SlotButtonMask가 켜지면서 <b>숫자키 쪽만</b> 스스로 꺼진다. 두 경로가 같이 도는
+        // 사고가 나지 않으므로 그 코드의 삭제는 정리 시점에 해도 된다.
+        //
+        // <b>두 임시의 끝나는 조건이 다르다</b> — 숫자키는 비트(계약 v1.2)가, T는 함정 휠(UI)이 대신한다.
+        // 한 조건으로 묶으면 비트가 휠보다 먼저 왔을 때 T까지 죽어 함정 종류를 고를 길이 사라진다.
+        //
+        // T의 종류 순환은 함정 휠(UI)이 오기 전의 임시다. 정식 키는 G 길게(휠, 떼면 확정)인데 인풋 에셋의
+        // Drop이 아직 G에 묶여 있어 겹친다 — Drop이 Q로 옮겨지면 그때 G로 바꾸거나 휠이 이 자리를 대신한다.
+        // RequestHoldTrap 자체는 임시가 아니다 — 비트는 "휠을 누르고 있다"만 담을 수 있고 어떤 종류를
+        // 골랐는지는 못 담아서 종류는 앞으로도 RPC로 온다.
+        private void ReadTemporaryHandKeys()
+        {
+            if (!_temporaryHandKeys)
+            {
+                return;
+            }
+            // 숫자키만 비트에 자리를 내준다. T는 함정 휠(UI)이 대신하는 것이라 여기서 죽으면
+            // 함정 종류를 고를 길이 통째로 사라진다 — 두 임시의 끝나는 조건이 다르다.
+            for (int i = 0; SlotButtonMask == 0 && i < SlotButtonCount; i++)
+            {
+                if (Input.GetKeyDown(KeyCode.Alpha1 + i))
+                {
+                    RequestHoldSlot(i + 1);
+                    return;
+                }
+            }
+            if (Input.GetKeyDown(KeyCode.T))
+            {
+                // 재고 장부는 Host에만 있어 여기서는 보유 여부를 모른다 — 다음 종류를 그냥 보내고
+                // 안 가진 종류면 Host가 CanHoldTrap으로 거른다(거부 통지가 나간다).
+                RequestHoldTrap(NextTrapKind(HeldSlot == HandSlot.Trap ? HeldTrapKind : TrapKind.None));
+            }
+        }
+
+        private static TrapKind NextTrapKind(TrapKind kind)
+        {
+            switch (kind)
+            {
+                case TrapKind.Lego: return TrapKind.Banana;
+                case TrapKind.Banana: return TrapKind.Slime;
+                default: return TrapKind.Lego;
+            }
         }
 
         private AimState ComputeAimState()
