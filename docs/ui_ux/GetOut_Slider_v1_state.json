@@ -1,0 +1,851 @@
+{
+  "task": "S15P21E101-253",
+  "recordType": "제작 전 조사 스냅샷. 아래 P0 상태는 당시 기록이며 최신 진행·승인 상태는 GetOut_Slider_v1_created.json 참고.",
+  "fileKey": "wVisIs5Xb5BGX0bP80dK7Z",
+  "phase": "P0",
+  "status": "scope_approval_pending",
+  "createdNodeIds": [],
+  "createdVariableIds": [],
+  "discovery": {
+    "pageId": "219:23",
+    "counts": {
+      "collections": 36,
+      "variables": 474,
+      "textStyles": 17
+    },
+    "styles": [
+      {
+        "id": "S:848ed175ac61a16cddbf21c0490f827fc36dea95,",
+        "name": "GetOut/Caption/S",
+        "font": {
+          "family": "Noto Sans KR",
+          "style": "Regular",
+          "variationSettings": {
+            "wght": 400
+          }
+        },
+        "size": 16,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 22
+        }
+      },
+      {
+        "id": "S:68ff9cf939ca64695bac42ef6cbd9120ce841577,",
+        "name": "GetOut/Body/M",
+        "font": {
+          "family": "Noto Sans KR",
+          "style": "Regular",
+          "variationSettings": {
+            "wght": 400
+          }
+        },
+        "size": 18,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 28
+        }
+      },
+      {
+        "id": "S:46058291e2843b64585bb3fa9581e9437342e0bf,",
+        "name": "GetOut/Heading/M",
+        "font": {
+          "family": "Noto Sans KR",
+          "style": "Bold",
+          "variationSettings": {
+            "wght": 700
+          }
+        },
+        "size": 32,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 40
+        }
+      },
+      {
+        "id": "S:39c49910a2d7d9d886b503d1b5e1d51475685f72,",
+        "name": "GetOut/Label/L",
+        "font": {
+          "family": "Noto Sans KR",
+          "style": "Medium",
+          "variationSettings": {
+            "wght": 500
+          }
+        },
+        "size": 22,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 28
+        }
+      },
+      {
+        "id": "S:25bb2be7b1346696133a184d8b692c0a44d73de8,",
+        "name": "GetOut/Display/L",
+        "font": {
+          "family": "Black Han Sans",
+          "style": "Regular"
+        },
+        "size": 44,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 52
+        }
+      },
+      {
+        "id": "S:79853dc93682d853d3c5d2e392ef2cad185c60a9,",
+        "name": "GetOut/Status/Label",
+        "font": {
+          "family": "Noto Sans KR",
+          "style": "Medium",
+          "variationSettings": {
+            "wght": 500
+          }
+        },
+        "size": 16,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 22
+        }
+      },
+      {
+        "id": "S:490cd0e3d837d04a41155791a6dd310e7fe1b38e,",
+        "name": "GetOut/HUD Number/L",
+        "font": {
+          "family": "Noto Sans KR",
+          "style": "Bold",
+          "variationSettings": {
+            "wght": 700
+          }
+        },
+        "size": 44,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 52
+        }
+      },
+      {
+        "id": "S:39b125dfad8a422c46a59b68bfd28b757c2bc435,",
+        "name": "GetOut/Display/XL",
+        "font": {
+          "family": "Black Han Sans",
+          "style": "Regular"
+        },
+        "size": 64,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 72
+        }
+      },
+      {
+        "id": "S:0e94e45053b7f938c44efe37a52218d3b31e90c1,",
+        "name": "GetOut/Heading/S",
+        "font": {
+          "family": "Noto Sans KR",
+          "style": "Bold",
+          "variationSettings": {
+            "wght": 700
+          }
+        },
+        "size": 22,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 28
+        }
+      },
+      {
+        "id": "S:467f74fb501b2b082fbe600843efc640bfda7b3e,",
+        "name": "GetOut/Body/S",
+        "font": {
+          "family": "Noto Sans KR",
+          "style": "Regular",
+          "variationSettings": {
+            "wght": 400
+          }
+        },
+        "size": 16,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 24
+        }
+      },
+      {
+        "id": "S:516337ef80043fa6d66216e5b5ca45c0e1bf44ab,",
+        "name": "GetOut/Badge/Count",
+        "font": {
+          "family": "Noto Sans KR",
+          "style": "Bold",
+          "variationSettings": {
+            "wght": 700
+          }
+        },
+        "size": 14,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 18
+        }
+      },
+      {
+        "id": "S:3b9af64f9cc1e0a020daa8a402a18c40189cb592,",
+        "name": "GetOut/Status Effect/Entry Label",
+        "font": {
+          "family": "Noto Sans KR",
+          "style": "Bold",
+          "variationSettings": {
+            "wght": 700
+          }
+        },
+        "size": 18,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 22
+        }
+      },
+      {
+        "id": "S:40714b0a5e60dbb4d9953f3f36a0e22b6f4ea8e4,",
+        "name": "GetOut/Status Effect/Entry Detail",
+        "font": {
+          "family": "Noto Sans KR",
+          "style": "Regular",
+          "variationSettings": {
+            "wght": 400
+          }
+        },
+        "size": 16,
+        "lineHeight": {
+          "unit": "PIXELS",
+          "value": 18
+        }
+      }
+    ],
+    "primitives": [
+      {
+        "id": "VariableID:218:25",
+        "name": "Color/Ink Navy",
+        "values": {
+          "218:0": {
+            "r": 0.10588235408067703,
+            "g": 0.13333334028720856,
+            "b": 0.1882352977991104,
+            "a": 1
+          }
+        }
+      },
+      {
+        "id": "VariableID:218:26",
+        "name": "Color/Warm Ivory",
+        "values": {
+          "218:0": {
+            "r": 0.95686274766922,
+            "g": 0.9372549057006836,
+            "b": 0.8901960849761963,
+            "a": 1
+          }
+        }
+      },
+      {
+        "id": "VariableID:218:27",
+        "name": "Color/Playful Yellow",
+        "values": {
+          "218:0": {
+            "r": 0.9450980424880981,
+            "g": 0.8392156958580017,
+            "b": 0.4156862795352936,
+            "a": 1
+          }
+        }
+      },
+      {
+        "id": "VariableID:229:65",
+        "name": "Color/Disabled Surface",
+        "values": {
+          "218:0": {
+            "r": 0.8235294222831726,
+            "g": 0.8078431487083435,
+            "b": 0.772549033164978,
+            "a": 1
+          }
+        }
+      },
+      {
+        "id": "VariableID:229:66",
+        "name": "Color/Disabled Border",
+        "values": {
+          "218:0": {
+            "r": 0.5215686559677124,
+            "g": 0.5254902243614197,
+            "b": 0.5411764979362488,
+            "a": 1
+          }
+        }
+      },
+      {
+        "id": "VariableID:229:67",
+        "name": "Color/Disabled Label",
+        "values": {
+          "218:0": {
+            "r": 0.2705882489681244,
+            "g": 0.29411765933036804,
+            "b": 0.3333333432674408,
+            "a": 1
+          }
+        }
+      },
+      {
+        "id": "VariableID:245:159",
+        "name": "Color/Error",
+        "values": {
+          "218:0": {
+            "r": 0.9019607901573181,
+            "g": 0.3764705955982208,
+            "b": 0.3137255012989044,
+            "a": 1
+          }
+        }
+      },
+      {
+        "id": "VariableID:330:1183",
+        "name": "Color/Homeowner Amber",
+        "values": {
+          "218:0": {
+            "r": 0.9098039269447327,
+            "g": 0.6078431606292725,
+            "b": 0.23529411852359772,
+            "a": 1
+          }
+        }
+      },
+      {
+        "id": "VariableID:330:1184",
+        "name": "Color/Thief Teal",
+        "values": {
+          "218:0": {
+            "r": 0.21176470816135406,
+            "g": 0.7176470756530762,
+            "b": 0.6901960968971252,
+            "a": 1
+          }
+        }
+      },
+      {
+        "id": "VariableID:344:1223",
+        "name": "Color/Success",
+        "values": {
+          "218:0": {
+            "r": 0.3490196168422699,
+            "g": 0.7450980544090271,
+            "b": 0.43921568989753723,
+            "a": 1
+          }
+        }
+      },
+      {
+        "id": "VariableID:344:1224",
+        "name": "Color/Ready Tint",
+        "values": {
+          "218:0": {
+            "r": 0.8352941274642944,
+            "g": 0.8980392217636108,
+            "b": 0.800000011920929,
+            "a": 1
+          }
+        }
+      },
+      {
+        "id": "VariableID:344:1225",
+        "name": "Spacing/6",
+        "values": {
+          "218:0": 6
+        }
+      },
+      {
+        "id": "VariableID:353:1312",
+        "name": "Color/Warning",
+        "values": {
+          "218:0": {
+            "r": 0.95686274766922,
+            "g": 0.7254902124404907,
+            "b": 0.25882354378700256,
+            "a": 1
+          }
+        }
+      },
+      {
+        "id": "VariableID:353:1313",
+        "name": "Spacing/20",
+        "values": {
+          "218:0": 20
+        }
+      },
+      {
+        "id": "VariableID:353:1314",
+        "name": "Dimension/4",
+        "values": {
+          "218:0": 4
+        }
+      },
+      {
+        "id": "VariableID:353:1315",
+        "name": "Dimension/320",
+        "values": {
+          "218:0": 320
+        }
+      },
+      {
+        "id": "VariableID:353:1316",
+        "name": "Dimension/400",
+        "values": {
+          "218:0": 400
+        }
+      },
+      {
+        "id": "VariableID:363:1469",
+        "name": "Dimension/640",
+        "values": {
+          "218:0": 640
+        }
+      },
+      {
+        "id": "VariableID:410:2396",
+        "name": "Color/Success Dark",
+        "values": {
+          "218:0": {
+            "r": 0.1411764770746231,
+            "g": 0.47843137383461,
+            "b": 0.22745098173618317,
+            "a": 1
+          }
+        }
+      },
+      {
+        "id": "VariableID:410:2397",
+        "name": "Color/Warning Dark",
+        "values": {
+          "218:0": {
+            "r": 0.5411764979362488,
+            "g": 0.3529411852359772,
+            "b": 0,
+            "a": 1
+          }
+        }
+      },
+      {
+        "id": "VariableID:410:2398",
+        "name": "Color/Error Dark",
+        "values": {
+          "218:0": {
+            "r": 0.7215686440467834,
+            "g": 0.21960784494876862,
+            "b": 0.16862745583057404,
+            "a": 1
+          }
+        }
+      },
+      {
+        "id": "VariableID:434:2548",
+        "name": "Color/Ink Navy 90",
+        "values": {
+          "218:0": {
+            "r": 0.10588235408067703,
+            "g": 0.13333334028720856,
+            "b": 0.1882352977991104,
+            "a": 0.8999999761581421
+          }
+        }
+      },
+      {
+        "id": "VariableID:434:2549",
+        "name": "Color/Warm Ivory 72",
+        "values": {
+          "218:0": {
+            "r": 0.95686274766922,
+            "g": 0.9372549057006836,
+            "b": 0.8901960849761963,
+            "a": 0.7200000286102295
+          }
+        }
+      },
+      {
+        "id": "VariableID:434:2550",
+        "name": "Spacing/12",
+        "values": {
+          "218:0": 12
+        }
+      },
+      {
+        "id": "VariableID:434:2551",
+        "name": "Spacing/16",
+        "values": {
+          "218:0": 16
+        }
+      },
+      {
+        "id": "VariableID:434:2552",
+        "name": "Spacing/24",
+        "values": {
+          "218:0": 24
+        }
+      },
+      {
+        "id": "VariableID:434:2553",
+        "name": "Radius/12",
+        "values": {
+          "218:0": 12
+        }
+      },
+      {
+        "id": "VariableID:434:2554",
+        "name": "Dimension/560",
+        "values": {
+          "218:0": 560
+        }
+      },
+      {
+        "id": "VariableID:434:2555",
+        "name": "Dimension/800",
+        "values": {
+          "218:0": 800
+        }
+      },
+      {
+        "id": "VariableID:451:23",
+        "name": "Color/Ink Navy 55",
+        "values": {
+          "218:0": {
+            "r": 0.10588235408067703,
+            "g": 0.13333334028720856,
+            "b": 0.1882352977991104,
+            "a": 0.550000011920929
+          }
+        }
+      },
+      {
+        "id": "VariableID:451:24",
+        "name": "Color/Warm Ivory 28",
+        "values": {
+          "218:0": {
+            "r": 0.95686274766922,
+            "g": 0.9372549057006836,
+            "b": 0.8901960849761963,
+            "a": 0.2800000011920929
+          }
+        }
+      },
+      {
+        "id": "VariableID:451:25",
+        "name": "Spacing/8",
+        "values": {
+          "218:0": 8
+        }
+      },
+      {
+        "id": "VariableID:451:26",
+        "name": "Spacing/32",
+        "values": {
+          "218:0": 32
+        }
+      },
+      {
+        "id": "VariableID:451:27",
+        "name": "Dimension/8",
+        "values": {
+          "218:0": 8
+        }
+      },
+      {
+        "id": "VariableID:451:28",
+        "name": "Dimension/176",
+        "values": {
+          "218:0": 176
+        }
+      },
+      {
+        "id": "VariableID:451:29",
+        "name": "Dimension/520",
+        "values": {
+          "218:0": 520
+        }
+      },
+      {
+        "id": "VariableID:464:23",
+        "name": "Color/Ink Navy 24",
+        "values": {
+          "218:0": {
+            "r": 0.10588235408067703,
+            "g": 0.13333334028720856,
+            "b": 0.1882352977991104,
+            "a": 0.23999999463558197
+          }
+        }
+      },
+      {
+        "id": "VariableID:464:24",
+        "name": "Color/Warm Ivory 32",
+        "values": {
+          "218:0": {
+            "r": 0.95686274766922,
+            "g": 0.9372549057006836,
+            "b": 0.8901960849761963,
+            "a": 0.3199999928474426
+          }
+        }
+      },
+      {
+        "id": "VariableID:464:25",
+        "name": "Color/Error 40",
+        "values": {
+          "218:0": {
+            "r": 0.9019607901573181,
+            "g": 0.3764705955982208,
+            "b": 0.3137255012989044,
+            "a": 0.4000000059604645
+          }
+        }
+      },
+      {
+        "id": "VariableID:464:26",
+        "name": "Dimension/12",
+        "values": {
+          "218:0": 12
+        }
+      },
+      {
+        "id": "VariableID:464:27",
+        "name": "Dimension/16",
+        "values": {
+          "218:0": 16
+        }
+      },
+      {
+        "id": "VariableID:464:28",
+        "name": "Dimension/160",
+        "values": {
+          "218:0": 160
+        }
+      },
+      {
+        "id": "VariableID:464:29",
+        "name": "Dimension/240",
+        "values": {
+          "218:0": 240
+        }
+      },
+      {
+        "id": "VariableID:474:23",
+        "name": "Dimension/3",
+        "values": {
+          "218:0": 3
+        }
+      },
+      {
+        "id": "VariableID:603:4308",
+        "name": "Color/Transparent",
+        "values": {
+          "218:0": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 0
+          }
+        }
+      },
+      {
+        "id": "VariableID:603:4309",
+        "name": "Color/Playful Yellow 18",
+        "values": {
+          "218:0": {
+            "r": 0.9450980424880981,
+            "g": 0.8392156958580017,
+            "b": 0.4156862795352936,
+            "a": 0.18000000715255737
+          }
+        }
+      },
+      {
+        "id": "VariableID:627:23",
+        "name": "Dimension/44",
+        "values": {
+          "218:0": 44
+        }
+      },
+      {
+        "id": "VariableID:627:24",
+        "name": "Dimension/64",
+        "values": {
+          "218:0": 64
+        }
+      },
+      {
+        "id": "VariableID:632:23",
+        "name": "Dimension/40",
+        "values": {
+          "218:0": 40
+        }
+      },
+      {
+        "id": "VariableID:632:24",
+        "name": "Radius/8",
+        "values": {
+          "218:0": 8
+        }
+      },
+      {
+        "id": "VariableID:644:4764",
+        "name": "Color/Critical",
+        "values": {
+          "218:0": {
+            "r": 0.7490196228027344,
+            "g": 0.21176470816135406,
+            "b": 0.3333333432674408,
+            "a": 1
+          }
+        }
+      },
+      {
+        "id": "VariableID:644:4765",
+        "name": "Color/Warning Tint",
+        "values": {
+          "218:0": {
+            "r": 0.95686274766922,
+            "g": 0.8941176533699036,
+            "b": 0.7647058963775635,
+            "a": 1
+          }
+        }
+      },
+      {
+        "id": "VariableID:644:4766",
+        "name": "Color/Critical Tint",
+        "values": {
+          "218:0": {
+            "r": 0.9137254953384399,
+            "g": 0.7921568751335144,
+            "b": 0.7803921699523926,
+            "a": 1
+          }
+        }
+      },
+      {
+        "id": "VariableID:644:4767",
+        "name": "Dimension/32",
+        "values": {
+          "218:0": 32
+        }
+      },
+      {
+        "id": "VariableID:647:6915",
+        "name": "Spacing/0",
+        "values": {
+          "218:0": 0
+        }
+      },
+      {
+        "id": "VariableID:661:4874",
+        "name": "Color/Ink Navy 85",
+        "values": {
+          "218:0": {
+            "r": 0.10588235408067703,
+            "g": 0.13333334028720856,
+            "b": 0.1882352977991104,
+            "a": 0.8500000238418579
+          }
+        }
+      },
+      {
+        "id": "VariableID:661:4875",
+        "name": "Dimension/24",
+        "values": {
+          "218:0": 24
+        }
+      },
+      {
+        "id": "VariableID:661:4876",
+        "name": "Dimension/56",
+        "values": {
+          "218:0": 56
+        }
+      }
+    ],
+    "switch": [
+      {
+        "id": "906:7280",
+        "properties": {
+          "Label#906:0": {
+            "type": "TEXT",
+            "defaultValue": "화면 흔들림"
+          },
+          "On Label#906:15": {
+            "type": "TEXT",
+            "defaultValue": "켬"
+          },
+          "Off Label#906:30": {
+            "type": "TEXT",
+            "defaultValue": "끔"
+          },
+          "Value": {
+            "type": "VARIANT",
+            "defaultValue": "Off",
+            "variantOptions": [
+              "Off",
+              "On"
+            ]
+          },
+          "State": {
+            "type": "VARIANT",
+            "defaultValue": "Default",
+            "variantOptions": [
+              "Default",
+              "Hover",
+              "Pressed",
+              "Focus",
+              "HoverFocus",
+              "PressedFocus",
+              "Disabled"
+            ]
+          }
+        }
+      }
+    ],
+    "bounds": [
+      {
+        "id": "891:7238",
+        "name": "S104 / Button QA / Menu Item",
+        "x": 137120,
+        "y": 0,
+        "width": 1080,
+        "height": 536
+      },
+      {
+        "id": "892:7262",
+        "name": "S104 / Button QA / Danger",
+        "x": 138360,
+        "y": 0,
+        "width": 1080,
+        "height": 512
+      },
+      {
+        "id": "903:7280",
+        "name": "Switch / Base v1 · Guide · S251",
+        "x": 139680,
+        "y": 0,
+        "width": 640,
+        "height": 820
+      },
+      {
+        "id": "903:7287",
+        "name": "Switch / Base v1 · States · S251",
+        "x": 140400,
+        "y": 0,
+        "width": 1200,
+        "height": 820
+      },
+      {
+        "id": "914:7280",
+        "name": "Switch / Base v1 · KO EN QA · S251",
+        "x": 140400,
+        "y": 940,
+        "width": 1200,
+        "height": 780
+      }
+    ]
+  }
+}
