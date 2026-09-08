@@ -56,6 +56,14 @@ namespace GetOut.Network
         // 로비 연습 장비. Lobby 보다 먼저 죽는다 — 본게임 씬이 열리면 null 이다.
         private LobbyLoadoutCatalog _lobbyLoadout;
 
+        // 로비가 지금 이 화면의 관할인가. 위 _lobbyLoadout 과 수명이 같다 —
+        // 세우는 자리도 끊는 자리도 같은 줄에 둔다. 이 값이 거짓이면 Lobby 를 내주지 않는다.
+        //
+        // 필드 _lobby 자체는 살려 둔다. 그것은 「다시 세울 대상이 있나」의 근거로도 쓰여서
+        // (RebuildLobbyForReturn) 비우면 파티 복귀가 시작조차 못 한다.
+        // 거짓을 말하는 것은 공개 접근자 쪽이므로 그쪽만 막는다.
+        private bool _lobbyIsCurrentContext;
+
         private RunnerCallbackRelay _relay;
 
         /// <summary>
@@ -225,8 +233,104 @@ namespace GetOut.Network
         /// </para>
         ///
         /// 읽어도 되는 시점은 <see cref="LobbyAvailable"/> 이다.
+        ///
+        /// <para>
+        /// <b>본게임 씬에서는 다시 null 이다.</b> 로비 백엔드는 씬과 함께 죽는데 코디네이터는
+        /// 남고, 그 남은 코디네이터의 국면은 「본게임으로 전환」에 멈춰 있다. 권한 계산이
+        /// 「대기 국면인가」로 시작하므로 <b>경기 내내 전부 차단이라고 답한다</b> —
+        /// 그 값으로 행동을 막는 소비자는 아무것도 못 한다. 예외도 로그도 나지 않는다.
+        /// 그래서 로비가 이 화면의 관할이 아닌 동안에는 내주지 않는다 (S15P21E101-255).
+        /// </para>
+        ///
+        /// <para>
+        /// <b><c>null</c> 로 이동 가능 여부를 판정하지 말 것.</b> 이 값은 「방을 열기 전」과
+        /// 「본게임 중」에 모두 null 인데, <b>본게임 쪽에만 강제가 있다</b> — 그때는 아바타가
+        /// 있고 움직여야 하므로 반드시 허용이다. 방 열기 전에는 막을 아바타가 없어 어느
+        /// 쪽이든 무해하다. 그래서 <c>null</c> 에 규칙을 걸면 <b>「차단」을 고르는 순간
+        /// 경기가 얼어붙는다</b> — 예외도 로그도 나지 않는다.
+        /// 이동을 물으려면 <see cref="LobbyBlocksMovement"/> 를 읽는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>세션을 떠나려면 <see cref="RequestLeaveSession"/> 을 쓴다.</b> 이탈은 이 값을
+        /// 거치지 않는다 — null 을 보고 「나갈 방법이 없다」로 읽으면 안 된다.
+        /// </para>
         /// </summary>
-        public ILobbyService Lobby => _lobby;
+        public ILobbyService Lobby => _lobbyIsCurrentContext ? _lobby : null;
+
+        /// <summary>
+        /// <b>로비 규칙이 지금 이동을 막고 있나.</b> 로비가 관할이 아니면 <c>false</c> 다.
+        ///
+        /// <code>
+        /// 관할 아님 (방 열기 전 · 나간 뒤 · 본게임)   false   막을 아바타가 아직/이미 없다
+        /// 대기 국면 · 명부에 있음                    false
+        /// 카운트다운                                true    되돌릴 수 없어 조작을 잠근다
+        /// </code>
+        ///
+        /// <para>
+        /// <b>세 경우가 같은 답을 내므로 소비자는 국면도 <c>null</c> 도 보지 않아도 된다.</b>
+        /// 「로비가 있나」로 이동을 판정하려 하면 답이 갈리지만, 「로비가 막나」로 물으면
+        /// 갈리지 않는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>이동 가능 여부 전체가 아니다.</b> 기절·속박은 Player 가 들고 있는 복제 상태이고
+        /// 이 모듈은 그것을 모른다. 여기서 「움직여도 되나」를 답하면 남의 상태를 남에게
+        /// 되돌려주는 모양이 되고 참조 방향과도 반대다. <b>로비 몫까지만 답하고 나머지는
+        /// 소비자가 OR 한다.</b> 이름이 그 경계를 말하고 있다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>합치는 연산은 OR 다.</b> 양쪽이 모두 「막나」를 답하므로 하나라도 참이면
+        /// 막는다. AND 로 합치면 자기 차단 조건이 참일 때만 로비 차단이 통해서
+        /// 「카운트다운이 아무도 못 막는다」가 된다 — 예외도 로그도 나지 않는다.
+        ///
+        /// <code>
+        /// var services = NetworkServices.Instance;
+        /// var blocked = 자기_차단_조건 || (services != null &amp;&amp; services.LobbyBlocksMovement);
+        /// </code>
+        ///
+        /// <see cref="Instance"/> 는 <c>Awake</c> 전에 null 이다. 없으면 막지 않는 쪽이
+        /// 맞다 — 로비가 아직 없다는 뜻이고, 그때는 막을 아바타도 없다.
+        /// </para>
+        ///
+        /// <para>
+        /// 로비에 막 붙은 직후 클라이언트에서는 잠깐 <c>true</c> 다 — 명부가 복제로 나중
+        /// 틱에 와서 그 사이에는 「명부에 없는 사람」이기 때문이다. 몇 틱이면 풀린다.
+        /// </para>
+        /// </summary>
+        /// <remarks>
+        /// 판정은 <see cref="LobbyRules.BlocksMovement"/> 에 있다 — 순수 함수라 표를
+        /// 테스트로 짚을 수 있고, 여기서는 값만 모아 넘긴다.
+        /// </remarks>
+        public bool LobbyBlocksMovement
+            => LobbyRules.BlocksMovement(_lobbyIsCurrentContext, _lobby?.Permissions);
+
+        /// <summary>
+        /// <b>세션을 떠난다.</b> 로비에서든 경기 중이든 같은 통로다.
+        ///
+        /// <para>
+        /// <b>왜 여기 있나.</b> 실제 구현은 <c>ILobbyService.RequestLeaveLobby</c> 이고
+        /// 그것이 <b>세션을 떠나는 유일한 통로</b>다 — <see cref="ISessionService"/> 에는
+        /// 떠나기가 없다. 그런데 <see cref="Lobby"/> 는 로비가 관할이 아닌 동안 null 이라,
+        /// 그 통로만 두면 <b>경기 중에는 나갈 방법이 없어진다.</b> 예외도 로그도 나지 않고
+        /// 앱을 다시 켜는 것 말고 복구가 없다 — 로비를 못 세운 경우에 대해
+        /// <see cref="AbandonLobbyBackend"/> 주석이 적어 둔 그 상태가 정상 경기에서 생긴다.
+        /// </para>
+        ///
+        /// <para>
+        /// 이탈은 <b>세션 범위</b>다. 로비 계약에 얹혀 있던 것이 원래 어긋난 것이고
+        /// (그래서 「게임 씬에서 던진다」는 주석이 붙어 있다), 관할과 무관한 이 자리가 맞다.
+        /// 규칙도 그렇게 갈라 놓았다 — 「경기 나가기」는 관전 중을 포함해 세션을 떠나는
+        /// 행동이고, 파티 로비 복귀와 다르다 (GAME_RULES).
+        /// </para>
+        ///
+        /// <para>
+        /// 로비를 가진 적이 없으면 아무 일도 하지 않는다. 연타는 코디네이터가 막는다 —
+        /// 두 번 부르면 이미 종료된 러너를 다시 건드린다.
+        /// </para>
+        /// </summary>
+        public void RequestLeaveSession() => _lobby?.RequestLeaveLobby();
 
         /// <summary>
         /// UI 가 참조하는 로비 연습 장비. <b>로비 씬에서만 산다.</b>
@@ -953,6 +1057,10 @@ namespace GetOut.Network
             // LobbyLoadout 을 읽는데 아직 null 이면 안 된다.
             _lobbyLoadout = new LobbyLoadoutCatalog();
 
+            // 같은 이유로 알리기 전에 켠다. 이 값이 거짓이면 Lobby 접근자가 null 을
+            // 돌려주므로, 알림을 받고 바로 읽는 구독자가 빈손으로 돌아간다.
+            _lobbyIsCurrentContext = true;
+
             _awaitingLobbyBackend = false;
 
             // 대입한 다음에 알린다. 먼저 알리면 구독자가 읽는 순간 아직 null 이다.
@@ -1061,13 +1169,25 @@ namespace GetOut.Network
             // 조건 없이 지우는 근거는 "세션의 첫 씬 로드가 로비"라는 것 하나다.
             // 그때는 아직 로비 백엔드를 못 찾았으므로 없는 것을 지운다.
             //
-            // ⚠️ 다시 세우는 곳은 로비 백엔드를 처음 찾은 자리 한 군데뿐이고,
-            //    그 경로는 _awaitingLobbyBackend 가 false 가 된 뒤로는 안 돈다.
-            //    그래서 "경기 후 로비 복귀" 처럼 로비 씬을 다시 로드하는 경로가
-            //    생기면 여기서 지운 값이 영영 안 돌아온다. 그때는 지우는 조건을
-            //    "본게임 씬인가" 로 좁히거나, 로비 백엔드 탐색을 다시 열어야 한다.
-            //    지금은 LoadNetworkScene 호출자가 게임 씬 하나뿐이라 안 걸린다.
+            // ⚠️ 였던 것 — 다시 세우는 곳이 로비 백엔드를 처음 찾은 자리 한 군데뿐이라,
+            //    "경기 후 로비 복귀" 처럼 로비 씬을 다시 로드하는 경로가 생기면 여기서
+            //    지운 값이 영영 안 돌아온다고 적어 뒀다.
+            //
+            //    해소됐다. 그 경로를 만든 티켓(S15P21E101-238)이 같이 풀었다 —
+            //    RebuildLobbyForReturn 이 _awaitingLobbyBackend 를 다시 켜서 그 자리를
+            //    다시 돌게 한다. 지우는 조건을 좁히지 않아도 된다.
             _lobbyLoadout = null;
+
+            // 씬이 바뀌었으니 로비는 이 화면의 관할이 아니다. 위 _lobbyLoadout 과 같은 이유·같은 수명.
+            //
+            // 로비 씬으로 들어오는 로드에서도 꺼진다. 그래도 맞다 — 그 시점에는 아직
+            // 백엔드를 못 찾았고, 찾으면 그 자리에서 다시 켠다.
+            //
+            // 다시 켜는 곳은 위 _lobbyLoadout 과 마찬가지로 백엔드를 찾는 자리 하나뿐이다.
+            // 그래서 "로비 씬을 다시 로드하면서 백엔드 탐색을 다시 열지 않는" 경로가
+            // 생기면 이 값이 영영 안 돌아온다 — 파티 복귀는 탐색을 다시 열도록
+            // 만들어져 있다(S15P21E101-238).
+            _lobbyIsCurrentContext = false;
 
             // 전 피어가 찾아본다. Host 만 스폰하지만, 클라이언트도 스스로 찾지 않으면
             // 국면을 영원히 못 본다 — 씬 전환은 Host 만 시작하기 때문이다.
@@ -1912,6 +2032,7 @@ namespace GetOut.Network
             _lobbyBackendSpawnRequested = false;
             _lobby = null;
             _lobbyLoadout = null;
+            _lobbyIsCurrentContext = false;
             _awaitingLobbyBackend = false;
             _matchSceneActive = false;
             ReleaseMatchBackend();
