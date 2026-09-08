@@ -317,4 +317,30 @@ public class PlayerMovementCalculatorTests
         Assert.AreEqual(settings.Gravity * dt, next.verticalVelocity);
 
     }
+
+
+    [Test]
+    public void 장시간_낙하해도_수직속도가_종단속도_밑으로_안_내려간다()
+    {
+        var settings= ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = new MoveState { verticalVelocity = settings.TerminalVelocity + 0.01f, isGrounded = false };
+        MoveIntent intent = default;
+        float dt = 10f;
+
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, false, out Vector3 displacement);
+
+        Assert.AreEqual(settings.TerminalVelocity, next.verticalVelocity);
+    }
+    [Test]
+    public void 종단속도보다_느리면_clamp가_개입하지_않는다()
+    {
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = new MoveState { verticalVelocity = 0f, isGrounded = false };
+        MoveIntent intent = default;
+        float dt = 0.1f;
+
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, false, out Vector3 displacement);
+
+        Assert.AreEqual(settings.Gravity*dt, next.verticalVelocity,0.001f);
+    }
 }

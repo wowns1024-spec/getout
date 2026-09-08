@@ -23,6 +23,11 @@ namespace GetOut.Core
 
         [SerializeField] private float knockbackStopThreshold=0.1f;
 
+        [SerializeField] private float terminalVelocity = -50f;   // 낙하 속도 하한 (음수). 무한 낙하 시 좌표 정밀도 붕괴 방지 (-93)
+
+
+
+
         public float WalkSpeed => walkSpeed;
         public float Gravity => gravity;
         public float GroundedSnap => groundedSnap;  //이게 C#접근자 국룰
@@ -36,5 +41,6 @@ namespace GetOut.Core
         public float StaminaRecoverDelay => staminaRecoverDelay;
         public float KnockbackDamping => knockbackDamping;
         public float KnockbackStopThreshold => knockbackStopThreshold;
+        public float TerminalVelocity => terminalVelocity;
     }
 }

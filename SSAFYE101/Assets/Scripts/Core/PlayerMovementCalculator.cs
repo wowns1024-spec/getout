@@ -58,18 +58,21 @@ namespace GetOut.Core
                     if (state.timeSinceRun >= settings.StaminaRecoverDelay) //지연시간이 회복시작 지연시간을 넘는다면
                         state.stamina += settings.StaminaRecoverPerSecond * deltaTime;  //스테미나 초당 회복속도*dt값으로 회복
                 }
-                   
-                
-                //수직 속도값 결정 + 점프포함
-                if(state.isGrounded && isJumping)
-                {
-                    vertical = settings.JumpImpulse;
-                    state.stamina -= settings.JumpStaminaCost;
-                }
-                else if (state.isGrounded)
-                    vertical = settings.GroundedSnap;
-                else
-                    vertical = state.verticalVelocity + settings.Gravity * deltaTime;// 2. 수직: 접지면 groundedSnap, 아니면 gravity 누적
+
+
+            //수직 속도값 결정 + 점프포함
+            if (state.isGrounded && isJumping)
+            {
+                vertical = settings.JumpImpulse;
+                state.stamina -= settings.JumpStaminaCost;
+            }
+            else if (state.isGrounded)
+                vertical = settings.GroundedSnap;
+            else
+            {
+                vertical = state.verticalVelocity + settings.Gravity * deltaTime;// 2. 수직: 접지면 groundedSnap, 아니면 gravity 누적
+                vertical = Mathf.Max(vertical, settings.TerminalVelocity);//  Max인 이유: 둘 다 음수라 "더 작은(더 빠른 낙하) 쪽을 잘라 올린다" — Min으로 쓰면 반대로 동작.
+            }
 
                 state.stamina = Mathf.Clamp(state.stamina, 0f, settings.MaxStamina);    //1번값이 2번-3번 범위를 넘어가면 자르기
 
