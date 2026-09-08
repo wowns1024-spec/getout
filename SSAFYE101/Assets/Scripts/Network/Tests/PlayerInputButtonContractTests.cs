@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using NUnit.Framework;
 
 namespace GetOut.Network.Tests
@@ -79,9 +80,13 @@ namespace GetOut.Network.Tests
         // ────────────────────────────────────────────────────────────
 
         [Test]
-        public void 자리는_0부터_10까지_빈칸_없이_이어진다()
+        public void 자리가_0부터_빈칸_없이_이어진다()
         {
-            for (var bit = 0; bit <= 10; bit++)
+            // 상한을 손으로 박지 않는다. 계약이 자라면 검사 범위도 같이 자라야 한다 —
+            // 10 을 박아두면 11번 위에 생긴 빈칸을 조용히 놓친다.
+            var max = Enum.GetValues(Enum_).Cast<int>().Max();
+
+            for (var bit = 0; bit <= max; bit++)
             {
                 Assert.IsNotNull(
                     Enum.GetName(Enum_, Enum.ToObject(Enum_, bit)),
@@ -90,11 +95,21 @@ namespace GetOut.Network.Tests
         }
 
         [Test]
-        public void 열한_자리뿐이다()
+        public void 두_버튼이_같은_자리를_쓰지_않는다()
         {
-            // 새로 붙일 때 이 숫자가 같이 늘어난다. 안 늘면 append 가 아니라
-            // 기존 자리를 덮어쓴 것이다.
-            Assert.AreEqual(11, Enum.GetValues(Enum_).Length);
+            // 개수를 박아두는 방식은 쓰지 않았다. 올바른 append 에 오히려 실패하고,
+            // 정작 「덮어쓰기」는 개수가 그대로라 못 잡는다 — 그건 위 값 표가 컴파일에서
+            // 잡는다(지워진 이름을 [TestCase] 가 참조하므로).
+            //
+            // 개수 대신 중복을 본다. 두 버튼이 같은 비트를 쓰면 한쪽을 누를 때 다른 쪽도
+            // 켜지고, 이것은 다른 어느 표도 확실히 잡지 못한다 — Enum.GetName 은 중복
+            // 값에서 어느 이름을 돌려줄지 보장하지 않는다.
+            var values = Enum.GetValues(Enum_).Cast<int>().ToArray();
+
+            Assert.AreEqual(
+                values.Length,
+                values.Distinct().Count(),
+                "두 버튼이 같은 자리 번호를 쓴다");
         }
 
         [Test]
