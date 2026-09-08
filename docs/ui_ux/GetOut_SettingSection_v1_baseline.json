@@ -1,0 +1,71 @@
+{
+  "rowId": "949:7756",
+  "properties": {
+    "Label#949:20": {
+      "type": "TEXT",
+      "defaultValue": "화면 흔들림"
+    },
+    "Description#949:25": {
+      "type": "TEXT",
+      "defaultValue": "플레이 중 카메라 흔들림을 사용합니다."
+    },
+    "Show Description#949:30": {
+      "type": "BOOLEAN",
+      "defaultValue": true
+    },
+    "Control#949:35": {
+      "type": "INSTANCE_SWAP",
+      "defaultValue": "947:7676",
+      "preferredValues": []
+    },
+    "Disabled Control#957:0": {
+      "type": "INSTANCE_SWAP",
+      "defaultValue": "947:7730",
+      "preferredValues": []
+    },
+    "Layout": {
+      "type": "VARIANT",
+      "defaultValue": "Horizontal",
+      "variantOptions": [
+        "Horizontal",
+        "Vertical"
+      ]
+    },
+    "State": {
+      "type": "VARIANT",
+      "defaultValue": "Default",
+      "variantOptions": [
+        "Default",
+        "Disabled"
+      ]
+    }
+  },
+  "variants": [
+    {
+      "nodeId": "949:7683",
+      "name": "Layout=Horizontal, State=Default",
+      "hash": "91ea318b",
+      "length": 6539
+    },
+    {
+      "nodeId": "949:7697",
+      "name": "Layout=Horizontal, State=Disabled",
+      "hash": "4f6d4eb5",
+      "length": 6535
+    },
+    {
+      "nodeId": "949:7719",
+      "name": "Layout=Vertical, State=Default",
+      "hash": "c07ffa31",
+      "length": 6536
+    },
+    {
+      "nodeId": "949:7733",
+      "name": "Layout=Vertical, State=Disabled",
+      "hash": "f711998e",
+      "length": 6532
+    }
+  ],
+  "createdNodeIds": [],
+  "mutatedNodeIds": []
+}
