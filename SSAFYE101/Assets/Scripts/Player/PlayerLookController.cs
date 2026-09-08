@@ -33,7 +33,7 @@ namespace GetOut.Player
             // 내 것일 때만 커서 잠금
             if (isMyAvatar)
             {
-                // 1인칭: 내 몸은 그리지 않는다 (그림자만). 다른 피어에겐 정상 표시, Apply(..., 1f, ...)
+                // 1인칭: 내 몸은 그리지 않는다 (그림자만). 다른 피어에겐 정상 표시.
                 foreach (var r in GetComponentsInChildren<Renderer>())
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
                 Cursor.lockState = CursorLockMode.Locked;
