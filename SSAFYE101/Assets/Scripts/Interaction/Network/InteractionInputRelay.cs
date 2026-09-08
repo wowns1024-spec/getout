@@ -897,8 +897,11 @@ namespace GetOut.Interaction.Network
         // RequestHoldSlot으로 보낸다. RPC는 틱에 실리지 않아 전환이 한 틱 늦거나 롤백 중 어긋날 수 있고
         // 증폭 방지로 틱당 1건만 받는다 — 그래서 임시다.
         //
-        // 비트가 착륙하면 SlotButtonMask가 켜지면서 이 블록은 스스로 꺼진다. 두 경로가 같이 도는 사고가
-        // 나지 않으므로 삭제는 정리 시점에 해도 된다.
+        // 비트가 착륙하면 SlotButtonMask가 켜지면서 <b>숫자키 쪽만</b> 스스로 꺼진다. 두 경로가 같이 도는
+        // 사고가 나지 않으므로 그 코드의 삭제는 정리 시점에 해도 된다.
+        //
+        // <b>두 임시의 끝나는 조건이 다르다</b> — 숫자키는 비트(계약 v1.2)가, T는 함정 휠(UI)이 대신한다.
+        // 한 조건으로 묶으면 비트가 휠보다 먼저 왔을 때 T까지 죽어 함정 종류를 고를 길이 사라진다.
         //
         // T의 종류 순환은 함정 휠(UI)이 오기 전의 임시다. 정식 키는 G 길게(휠, 떼면 확정)인데 인풋 에셋의
         // Drop이 아직 G에 묶여 있어 겹친다 — Drop이 Q로 옮겨지면 그때 G로 바꾸거나 휠이 이 자리를 대신한다.
@@ -906,11 +909,13 @@ namespace GetOut.Interaction.Network
         // 골랐는지는 못 담아서 종류는 앞으로도 RPC로 온다.
         private void ReadTemporaryHandKeys()
         {
-            if (!_temporaryHandKeys || SlotButtonMask != 0)
+            if (!_temporaryHandKeys)
             {
                 return;
             }
-            for (int i = 0; i < SlotButtonCount; i++)
+            // 숫자키만 비트에 자리를 내준다. T는 함정 휠(UI)이 대신하는 것이라 여기서 죽으면
+            // 함정 종류를 고를 길이 통째로 사라진다 — 두 임시의 끝나는 조건이 다르다.
+            for (int i = 0; SlotButtonMask == 0 && i < SlotButtonCount; i++)
             {
                 if (Input.GetKeyDown(KeyCode.Alpha1 + i))
                 {
