@@ -1534,6 +1534,37 @@ namespace GetOut.Network
                         $"이 목록은 씬 로드 완료에서 한 번만 만들어져 경기 내내 이 값으로 남습니다.",
                         this);
                 }
+                else
+                {
+                    // 개수가 맞았다. 이제 「누구를」 가리키는지 본다.
+                    //
+                    // 개수만으로는 부족하다. 명부가 복제 상태로 바뀌면 Host 가 만든 표가
+                    // 전 피어로 가는데, 그 표에도 본인은 정확히 하나다 — Host 자기 자신이다.
+                    // 위 검사는 통과하고 지목 대상만 틀린다. 그때 화면에서는 남의 결과가
+                    // 자기 결과로 강조되고, 비방장이 「내가 나가면 방이 닫힙니다」 경고를 받는다.
+                    //
+                    // 변환은 FusionLobbyBackend.ToPlayerId 를 쓴다. RawEncoded 와
+                    // PlayerRef.PlayerId 가 이름만 비슷하고 값이 다른 함정이 있어
+                    // (2026-09-01 Interaction 실측) 규칙을 한 곳에만 둔다.
+                    var runnerForRoster = _sessionBackend?.ActiveRunner;
+
+                    var localId = runnerForRoster == null
+                        ? PlayerId.None
+                        : FusionLobbyBackend.ToPlayerId(runnerForRoster.LocalPlayer);
+
+                    var selfId = MatchRosterRules.FindSelfId(_participants);
+
+                    // 러너가 없으면 비교 기준이 없다. 모르는 것을 틀렸다고 하지 않는다.
+                    if (localId.IsValid && selfId != localId)
+                    {
+                        Debug.LogWarning(
+                            $"경기 명부의 본인 칸이 다른 사람을 가리킵니다. " +
+                            $"명부={selfId.Value}, 이 피어={localId.Value}, 인원={_participants.Count}. " +
+                            $"개수는 맞으므로 개수 검사로는 걸리지 않습니다 — " +
+                            $"명부가 복제 상태로 바뀌면 이렇게 됩니다.",
+                            this);
+                    }
+                }
             }
         }
 

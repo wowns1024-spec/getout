@@ -264,6 +264,49 @@ namespace GetOut.Network.Tests
             Assert.That(MatchRosterRules.CountSelves(null), Is.EqualTo(0), "null 에 던지지 않는다");
         }
 
+        /// <summary>
+        /// <b>본인 칸의 식별자를 돌려준다.</b> 부르는 쪽이 이 값을 그 피어의 실제
+        /// 식별자와 비교한다 — 개수만 보면 「하나 있다」와 「맞는 사람이 하나 있다」가
+        /// 구분되지 않기 때문이다.
+        /// </summary>
+        [Test]
+        public void 본인_칸의_식별자를_돌려준다()
+        {
+            var input = new[]
+            {
+                Player(1, "남", FinalRole.Homeowner, stableOrder: 0, isHost: true),
+                Player(7, "나", FinalRole.Thief, stableOrder: 1, isSelf: true),
+            };
+
+            var result = MatchRosterRules.Build(input);
+
+            Assert.That(MatchRosterRules.FindSelfId(result), Is.EqualTo(new PlayerId(7)));
+        }
+
+        /// <summary>
+        /// <b>본인이 없으면 None 이다.</b> 부르는 쪽은 이 값이 무효면 비교하지 않는다 —
+        /// 모르는 것을 틀렸다고 하지 않는다.
+        ///
+        /// <para>
+        /// null 에도 던지지 않는다. 이 값을 쓰는 자리가 씬 로드 완료 경로라
+        /// 거기서 예외가 나면 그 뒤가 같이 죽는다.
+        /// </para>
+        /// </summary>
+        [Test]
+        public void 본인이_없으면_None_이고_null_도_None_이다()
+        {
+            var input = new[]
+            {
+                Player(1, "가", FinalRole.Homeowner, stableOrder: 0, isHost: true),
+                Player(2, "나", FinalRole.Thief, stableOrder: 1),
+            };
+
+            var result = MatchRosterRules.Build(input);
+
+            Assert.That(MatchRosterRules.FindSelfId(result), Is.EqualTo(PlayerId.None));
+            Assert.That(MatchRosterRules.FindSelfId(null), Is.EqualTo(PlayerId.None));
+        }
+
         // ─── 없는 입력 ─────────────────────────────────────────────────
 
         /// <summary>

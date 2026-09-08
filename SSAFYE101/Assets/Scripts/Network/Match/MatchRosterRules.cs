@@ -157,5 +157,39 @@ namespace GetOut.Network
 
             return count;
         }
+
+        /// <summary>
+        /// 본인으로 표시된 사람의 식별자. 없으면 <see cref="PlayerId.None"/> 이다.
+        ///
+        /// <para>
+        /// <b><see cref="CountSelves"/> 로는 부족해서 있다.</b> 개수만 보면
+        /// 「하나 있다」와 「맞는 사람이 하나 있다」가 구분되지 않는다.
+        /// 명부가 복제 상태로 바뀌면 Host 가 만든 표가 전 피어로 가는데,
+        /// 그 표에도 본인은 정확히 하나다 — <b>Host 자기 자신이다.</b>
+        /// 그래서 개수 검사는 통과하고 지목 대상만 틀린다.
+        /// </para>
+        ///
+        /// <para>
+        /// 부르는 쪽이 이 값을 <b>그 피어의 실제 식별자와 비교</b>한다.
+        /// 여기서 비교하지 않는 이유는 이 계층이 러너를 모르기 때문이다 —
+        /// 계약에 Fusion 타입을 담지 않는다(계약 v1 불변조건 3).
+        /// </para>
+        ///
+        /// <para>
+        /// 둘 이상이면 첫 번째를 돌려준다. 그 경우는 <see cref="CountSelves"/> 가
+        /// 이미 걸러 내므로 여기서 또 판정하지 않는다.
+        /// </para>
+        /// </summary>
+        public static PlayerId FindSelfId(IReadOnlyList<MatchParticipant> roster)
+        {
+            if (roster == null) { return PlayerId.None; }
+
+            for (var i = 0; i < roster.Count; i++)
+            {
+                if (roster[i].IsSelf) { return roster[i].Id; }
+            }
+
+            return PlayerId.None;
+        }
     }
 }
