@@ -1,0 +1,108 @@
+{
+  "masters": [
+    {
+      "id": "949:7683",
+      "name": "Layout=Horizontal, State=Default",
+      "inputState": "Default"
+    },
+    {
+      "id": "949:7697",
+      "name": "Layout=Horizontal, State=Disabled",
+      "inputState": "Disabled"
+    },
+    {
+      "id": "949:7719",
+      "name": "Layout=Vertical, State=Default",
+      "inputState": "Default"
+    },
+    {
+      "id": "949:7733",
+      "name": "Layout=Vertical, State=Disabled",
+      "inputState": "Disabled"
+    }
+  ],
+  "examples": [
+    {
+      "id": "950:7715",
+      "w": 800,
+      "h": 78,
+      "label": "화면 흔들림",
+      "controlW": 105,
+      "controlH": 48,
+      "inputState": "Default"
+    },
+    {
+      "id": "950:10080",
+      "w": 800,
+      "h": 88,
+      "label": "전체 음량",
+      "controlW": 432,
+      "controlH": 64,
+      "inputState": "Focus"
+    },
+    {
+      "id": "950:10103",
+      "w": 800,
+      "h": 72,
+      "label": "목록에 포함",
+      "controlW": 52,
+      "controlH": 48,
+      "inputState": "Default"
+    },
+    {
+      "id": "950:10123",
+      "w": 800,
+      "h": 80,
+      "label": "표시 언어",
+      "controlW": 320,
+      "controlH": 56,
+      "inputState": "Default"
+    },
+    {
+      "id": "951:7761",
+      "w": 544,
+      "h": 154,
+      "label": "Master volume",
+      "controlW": 432,
+      "controlH": 64,
+      "inputState": "Focus"
+    },
+    {
+      "id": "951:10126",
+      "w": 544,
+      "h": 160,
+      "label": "Camera shake during intense action",
+      "controlW": 113,
+      "controlH": 48,
+      "inputState": "Disabled"
+    },
+    {
+      "id": "951:10149",
+      "w": 544,
+      "h": 112,
+      "label": "Include in the list",
+      "controlW": 52,
+      "controlH": 48,
+      "inputState": "HoverFocus"
+    },
+    {
+      "id": "952:10143",
+      "w": 800,
+      "h": 150,
+      "label": "게임 플레이 중 배경 음악과 효과음의 전체 음량 조절",
+      "controlW": 432,
+      "controlH": 64,
+      "inputState": "Disabled"
+    },
+    {
+      "id": "952:10166",
+      "w": 800,
+      "h": 80,
+      "label": "표시 언어 선택",
+      "controlW": 320,
+      "controlH": 56,
+      "inputState": "OpenBelow"
+    }
+  ],
+  "textOverflow": []
+}
