@@ -68,7 +68,14 @@ namespace GetOut.Network
             {
                 var info = ordered[i];
 
-                participants[i] = new MatchParticipant(info.Id, info.DisplayName, info.FinalRole);
+                // 인자 이름을 붙여 넘긴다. 옮기는 것이 전부인 자리에서 bool 두 개가
+                // 서로 바뀌면 컴파일이 통과하고, 그 뒤로는 전원이 남을 자기로 본다.
+                participants[i] = new MatchParticipant(
+                    info.Id,
+                    info.DisplayName,
+                    isHost: info.IsHost,
+                    isSelf: info.IsSelf,
+                    info.FinalRole);
             }
 
             // 배열을 그대로 내주면 받는 쪽이 캐스트로 원소를 갈아끼울 수 있고,
