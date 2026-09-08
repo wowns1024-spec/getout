@@ -568,7 +568,7 @@ MVP 커스텀 Filled Silhouette 1차 제작 범위:
 - 오른쪽 설정 Content의 기본 Row는 왼쪽 Label·설명 영역과 오른쪽 Control·현재 값 영역으로 나누는 2열 구조를 사용한다.
 - Label·설명은 왼쪽 정렬하고 Control·현재 값은 오른쪽 열의 고정된 시작 축에 맞춰 설정 종류가 달라도 비교하기 쉽게 한다.
 - Slider의 숫자 값, Dropdown, Switch와 Checkbox 등은 오른쪽 Control 영역 안에서 일관된 정렬 규칙을 사용한다.
-- 설명이 길거나 Key Binding처럼 조작 요소가 복수인 항목만 Label 아래에 Control을 배치하는 세로형 Row Variant를 허용한다.
+- 설명이 길거나 Key Binding처럼 조작 요소가 복수인 항목은 Label 아래에 Control을 배치하는 세로형 Row Variant를 허용한다. 또한 Content 폭이 좁아 Label·열 간격·Control의 정상 치수를 함께 유지할 수 없는 항목에도 세로형을 허용한다. 예를 들어 544px Content에서는 Slider의 조작부·값 432px를 축소하지 않고 세로형으로 배치할 수 있다. 전체 화면의 자동 전환 임계값은 화면 조립 단계에서 별도로 정한다. (2026-09-08 S257 제작 범위 승인)
 - 기본 설정마다 독립 Card를 사용하지 않는다. 반복되는 장식과 시각적 분절을 줄여 빠른 탐색을 우선한다.
 - 기본 Setting Row의 최소 높이는 `72px`, 상하 Padding은 `12px`, 왼쪽·오른쪽 열 사이 간격은 `32px`로 한다.
 - Label·설명이나 Control 높이 때문에 내용이 늘어나면 고정 높이로 자르지 않고 Row 높이를 확장한다.
