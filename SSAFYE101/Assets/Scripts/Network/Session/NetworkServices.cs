@@ -1498,6 +1498,74 @@ namespace GetOut.Network
             {
                 Debug.LogException(exception, this);
             }
+
+            // 명부 표시 점검. 「고칠 수 있나」가 아니라 「조용히 틀렸는지」를 보는 자리다.
+            //
+            // 「함수 맨 끝이다.」 위 알림들 앞에 두면 여기서 던지는 순간 씬 로드
+            // 알림이 안 나가고 UI 가 로딩 화면에 갇힌다 — 이 함수 앞부분 주석이
+            // 말하는 그 상자 안이다. 명부는 이미 위에서 만들어졌으니 이 자리로
+            // 밀어도 답이 같다. 옮길 수 있으면 옮긴다.
+            //
+            // 이 목록을 만드는 곳이 이 함수 한 곳뿐이라, 만드는 순간 표시가 틀리면
+            // 경기 내내 그대로 남는다. 로비는 값이 바뀔 때마다 다시 내보내서 저절로
+            // 고쳐지는데 여기는 그 경로가 없다.
+            //
+            // 두 숫자를 따로 찍는다. 방장이 0 이면 방장 id 가 아직 안 온 것이고,
+            // 본인이 0 이면 복제된 목록에 자기가 없는 것이다 — 원인이 다르다.
+            // 식별자는 찍지 않는다. 방 코드가 참가 자격이라 로그를 공유하면 그대로 들어온다.
+            //
+            // 「빈 명부」는 일부러 보지 않는다. 이 함수는 로비 씬 로드에서도 도는데
+            // 그때는 빈 명부가 정상이고, 「지금 게임 씬인가」를 가르는 _matchSceneActive 는
+            // 클라이언트에서 영원히 거짓이라(S15P21E101-238) 피어 무관하게 구분할 방법이 없다.
+            //
+            // ⚠️ 그 값을 조건에 넣으면 238 과 같은 Host 전용 결함이 다시 생긴다.
+            //    경기 중 빈 명부는 이름도 방장도 본인도 없는 더 나쁜 상태인데
+            //    여기서는 안 걸린다는 사실을 그대로 적어 둔다.
+            if (_participants.Count > 0)
+            {
+                var hostCount = MatchRosterRules.CountHosts(_participants);
+                var selfCount = MatchRosterRules.CountSelves(_participants);
+
+                if (hostCount != 1 || selfCount != 1)
+                {
+                    Debug.LogWarning(
+                        $"경기 명부의 방장·본인 표시가 하나가 아닙니다. " +
+                        $"방장={hostCount}, 본인={selfCount}, 인원={_participants.Count}. " +
+                        $"이 목록은 씬 로드 완료에서 한 번만 만들어져 경기 내내 이 값으로 남습니다.",
+                        this);
+                }
+                else
+                {
+                    // 개수가 맞았다. 이제 「누구를」 가리키는지 본다.
+                    //
+                    // 개수만으로는 부족하다. 명부가 복제 상태로 바뀌면 Host 가 만든 표가
+                    // 전 피어로 가는데, 그 표에도 본인은 정확히 하나다 — Host 자기 자신이다.
+                    // 위 검사는 통과하고 지목 대상만 틀린다. 그때 화면에서는 남의 결과가
+                    // 자기 결과로 강조되고, 비방장이 「내가 나가면 방이 닫힙니다」 경고를 받는다.
+                    //
+                    // 변환은 FusionLobbyBackend.ToPlayerId 를 쓴다. RawEncoded 와
+                    // PlayerRef.PlayerId 가 이름만 비슷하고 값이 다른 함정이 있어
+                    // (2026-09-01 Interaction 실측) 규칙을 한 곳에만 둔다.
+                    var runnerForRoster = _sessionBackend?.ActiveRunner;
+
+                    var localId = runnerForRoster == null
+                        ? PlayerId.None
+                        : FusionLobbyBackend.ToPlayerId(runnerForRoster.LocalPlayer);
+
+                    var selfId = MatchRosterRules.FindSelfId(_participants);
+
+                    // 러너가 없으면 비교 기준이 없다. 모르는 것을 틀렸다고 하지 않는다.
+                    if (localId.IsValid && selfId != localId)
+                    {
+                        Debug.LogWarning(
+                            $"경기 명부의 본인 칸이 다른 사람을 가리킵니다. " +
+                            $"명부={selfId.Value}, 이 피어={localId.Value}, 인원={_participants.Count}. " +
+                            $"개수는 맞으므로 개수 검사로는 걸리지 않습니다 — " +
+                            $"명부가 복제 상태로 바뀌면 이렇게 됩니다.",
+                            this);
+                    }
+                }
+            }
         }
 
 
