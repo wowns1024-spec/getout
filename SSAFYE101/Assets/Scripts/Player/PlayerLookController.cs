@@ -51,6 +51,9 @@ namespace GetOut.Player
                 InputFocus.Release(scene, this);            // F1로 잡은 포커스가 남아 다음 아바타를 얼리는 것 방지
                 InputFocus.Changed -= OnFocusChanged;
                 LocalAvatarCamera.SetReady(scene, false);
+                // 아바타 없으면 1인칭 잠금도 없다 — 로비 복귀 화면 클릭 가능 (J1 !233 지적, -259 대비).
+                // 반드시 마지막: 위 Release가 마지막 보유자를 지우면 Changed→OnFocusChanged→ApplyCursor(false)로 잠금이 한 번 도는데, 이 줄이 그걸 되돌린다
+                ApplyCursor(true); 
             }
         }
 
@@ -62,10 +65,10 @@ namespace GetOut.Player
             ApplyCursor(focused);
         }
 
-        private void ApplyCursor(bool uiFocused)
+        private void ApplyCursor(bool unlocked)    // true = 커서 해제. 사유는 호출자가 안다(UI 포커스 / 아바타 없음)
         {
-                Cursor.lockState = uiFocused ? CursorLockMode.None : CursorLockMode.Locked;
-                Cursor.visible = uiFocused;
+            Cursor.lockState = unlocked ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.visible = unlocked; ;
         }
         private void Update()
         {

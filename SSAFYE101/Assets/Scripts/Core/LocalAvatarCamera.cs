@@ -25,7 +25,6 @@ namespace GetOut.Core
 
         public static void ResetForTests()
         {
-            // TODO: Clear + 이벤트 null
             readyScenes.Clear();
             Ready = null;
             Lost = null;
