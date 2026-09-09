@@ -36,12 +36,22 @@ namespace GetOut.Player
         private bool lastOverGround;                 // OnGUI 표시용 — FUN에서 갱신 (OnGUI는 프레임당 여러 번 돌아 레이캐스트 금지)
         private PlayerHealthController health;   // 필드로 — 같은 어셈블리라 구체 타입 OK (아까 답)
 
+        [Networked] private Vector2 AnimMoveDir { get; set; }
+        [Networked] private NetworkBool AnimIsRunning{ get; set; }
+        [Networked] private NetworkBool AnimIsGrounded { get; set; }
+
+        private Animator animator;
+        private static readonly int HorId = Animator.StringToHash("Hor");
+        private static readonly int VertId = Animator.StringToHash("Vert");
+        private static readonly int StateId = Animator.StringToHash("State");
+        private static readonly int IsJumpId = Animator.StringToHash("IsJump");
 
         private void Awake()
         {
             // controller 캐싱은 여기 남겨도 된다.
             // 네트워크와 무관한 로컬 컴포넌트 참조이기 때문.
             controller = GetComponent<CharacterController>();
+            animator = GetComponentInChildren<Animator>();
         }
 
         public override void Spawned()
@@ -142,7 +152,7 @@ namespace GetOut.Player
             // Calculator 호출
             //         Time.fixedDeltaTime → Runner.DeltaTime
             state = PlayerMovementCalculator.Calculate(state, intent, settings, Runner.DeltaTime,
-                                                       speedMultiplier, movementBlocked, out Vector3 displacement);            // 결과를 [Networked] 에 되돌려 담기
+                                                       speedMultiplier, movementBlocked, out Vector3 displacement,out bool isRunning);            // 결과를 [Networked] 에 되돌려 담기
             //         Stamina, VerticalVelocity
             Stamina = state.stamina;
             VerticalVelocity = state.verticalVelocity;
@@ -168,8 +178,9 @@ namespace GetOut.Player
                 }
                 else GroundedStreak = 0f;                            // 공중·모서리면 구간 리셋
             }
-
-
+            AnimMoveDir = new Vector2(intent.moveX, intent.moveZ);  // ← 차단(movementBlocked)됐으면 intent가 default라 자동으로 0
+            AnimIsRunning = isRunning;    //← isRunning은 Calculator 안 지역변수. 어떻게 밖으로 꺼낼까? (예측 질문 ↓)
+            AnimIsGrounded = controller.isGrounded;
         }
         private bool IsCenterOverGround()
         {
@@ -188,7 +199,18 @@ namespace GetOut.Player
             controller.enabled = true;
             VerticalVelocity = 0f; KnockbackVelocity = Vector3.zero;
         }
-
+        public override void Render()
+        {
+            if (animator == null) return;
+            // TODO: SetFloat(HorId, AnimMoveDir.x, 0.1f, Time.deltaTime)  ← 4번째·5번째 인자 = 댐핑. 갑작스런 0→1을 0.1초에 걸쳐 부드럽게
+            animator.SetFloat(HorId, AnimMoveDir.x, 0.1f, Time.deltaTime);
+            // TODO: Vert 동일
+            animator.SetFloat(VertId, AnimMoveDir.y, 0.1f, Time.deltaTime);
+            // TODO: SetFloat(StateId, AnimIsRunning ? 1f : 0f, 0.1f, Time.deltaTime)
+            animator.SetFloat(StateId, AnimIsRunning ? 1f : 0f, 0.1f, Time.deltaTime);
+            // TODO: SetBool(IsJumpId, !AnimIsGrounded)   ← 규약: IsJump = 공중
+            animator.SetBool(IsJumpId, !AnimIsGrounded);
+        }
         private void OnGUI()
         {
             // 내 아바타일 때만 표시
