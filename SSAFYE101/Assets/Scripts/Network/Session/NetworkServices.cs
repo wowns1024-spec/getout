@@ -1004,8 +1004,11 @@ namespace GetOut.Network
         private void HandleLobbyEntered()
         {
             // 방을 새로 여는 것은 복귀가 아니다. 앞선 복귀 시도가 실패해
+            // 표시가 남아 있을 수 있어 여기서도 내린다. 걸쇠도 같이 내린다 —
+            // 전파를 보낸 뒤 씬 로드 완료가 오기 전에 방이 닫혔으면 참으로 남는다.
             // 표시가 남아 있을 수 있어 여기서도 내린다.
             _returningToParty = false;
+            _partyReturnInFlight = false;
 
             _awaitingLobbyBackend = true;
             _lobbyBackendSpawnRequested = false;
@@ -1247,6 +1250,7 @@ namespace GetOut.Network
             // LobbyAvailable 대신 LobbyRebuilt 가 나가고, 낡은 스냅샷으로
             // 희망 역할이 되돌려진다 — 새 방인데 지난 경기 값이 붙는다.
             _returningToParty = false;
+            _partyReturnInFlight = false;
 
             var runner = _sessionBackend.ActiveRunner;
 
@@ -1712,12 +1716,19 @@ namespace GetOut.Network
             // 로비를 가진 적이 없으면 복귀가 아니다. 세션의 첫 씬 로드는 이 콜백을
             // 내지 않으므로(2026-09-09 실측) 여기 오는 로비 씬 로드는 복귀뿐이다.
             //
+            // 걸쇠는 판정과 무관하게 내린다. 이 값의 뜻은 「전파를 보냈고 씬 로드
+            // 완료를 기다린다」이고, 그 기다림은 여기서 끝난다.
+            //
+            // 판정 안에 두면 안 된다 — SceneCount 가드가 걸려 판정이 거짓이 되는
+            // 날, 걸쇠가 참으로 남아 다시 시도조차 못 하게 된다. 그 가드는
+            // 「로비가 안 세워진다」는 복구 가능한 실패로 내리려고 넣은 것인데,
+            // 걸쇠가 그것을 복구 불가로 승격시킨다.
+            _partyReturnInFlight = false;
+
             // RebuildLobbyForReturn 은 위에서 _lobbyBuiltSinceSceneLoad 를 내린 뒤여야
             // 가드를 통과한다. 그 줄이 이 함수 맨 위에 있다.
             if (_lobby != null && IsPartyLobbyLoaded())
             {
-                // 전파가 도착했다. 다음 복귀를 받을 수 있게 표시를 내린다.
-                _partyReturnInFlight = false;
 
                 RebuildLobbyForReturn();
 
@@ -2569,6 +2580,7 @@ namespace GetOut.Network
             _lobbyLoadout = null;
             _lobbyIsCurrentContext = false;
             _awaitingLobbyBackend = false;
+            _partyReturnInFlight = false;
             _matchSceneActive = false;
             ReleaseMatchBackend();
 
