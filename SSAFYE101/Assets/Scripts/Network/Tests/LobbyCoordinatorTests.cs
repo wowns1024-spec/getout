@@ -795,17 +795,38 @@ namespace GetOut.Network.Tests
 
         // ─── 생성자 방어 ────────────────────────────────────────
 
+        /// <summary>
+        /// 다섯 인자 모두 필수다.
+        ///
+        /// <b>뒤의 두 통로도 검사한다</b> (S15P21E101-126). 선택 인자로 두면 빠뜨려도
+        /// 컴파일과 테스트가 통과하는데, 나가기만 조용히 반쪽이 된다 — 예외 없이
+        /// 세션이 남고 화면만 메인 메뉴로 간다. 그 상태를 2피어로 실측했다.
+        ///
+        /// 인자 이름까지 확인한다. 이름을 안 보면 「어느 것이 null 이어도 던지니까
+        /// 통과」가 되어, 정작 검사가 빠진 자리를 못 잡는다.
+        /// </summary>
         [Test]
         public void 생성자_인자가_null이면_예외를_던진다()
         {
             var policy = new PreferenceRandomRoleAssignment(_ => 0);
+            System.Action notify = () => { };
+            System.Action leave = () => { };
 
-            Assert.Throws<System.ArgumentNullException>(
-                () => new LobbyCoordinator(null, policy, _clock.Read));
-            Assert.Throws<System.ArgumentNullException>(
-                () => new LobbyCoordinator(_backend, null, _clock.Read));
-            Assert.Throws<System.ArgumentNullException>(
-                () => new LobbyCoordinator(_backend, policy, null));
+            Assert.That(
+                () => new LobbyCoordinator(null, policy, _clock.Read, notify, leave),
+                Throws.ArgumentNullException.With.Property("ParamName").EqualTo("backend"));
+            Assert.That(
+                () => new LobbyCoordinator(_backend, null, _clock.Read, notify, leave),
+                Throws.ArgumentNullException.With.Property("ParamName").EqualTo("rolePolicy"));
+            Assert.That(
+                () => new LobbyCoordinator(_backend, policy, null, notify, leave),
+                Throws.ArgumentNullException.With.Property("ParamName").EqualTo("now"));
+            Assert.That(
+                () => new LobbyCoordinator(_backend, policy, _clock.Read, null, leave),
+                Throws.ArgumentNullException.With.Property("ParamName").EqualTo("notifySessionExited"));
+            Assert.That(
+                () => new LobbyCoordinator(_backend, policy, _clock.Read, notify, null),
+                Throws.ArgumentNullException.With.Property("ParamName").EqualTo("leaveSession"));
         }
     }
 }

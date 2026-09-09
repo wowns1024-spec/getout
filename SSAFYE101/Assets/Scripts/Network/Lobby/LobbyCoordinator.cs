@@ -32,7 +32,9 @@ namespace GetOut.Network
         /// 돌아서서 <b>러너가 살아남았다</b> — 화면은 메인 메뉴인데 원격 스폰이 계속
         /// 도착했다 (2026-09-10 2피어 실측).
         ///
-        /// null 이면 끊지 않는다. 로비 판정만 시험하는 EditMode 에서 그렇다.
+        /// <b>선택 인자로 두지 않는다.</b> 안 넘기면 나가기가 예외 없이 세션을 남기고,
+        /// 화면만 메인 메뉴로 간다 — 이 티켓이 고치는 증상과 같다. 컴파일도 테스트도
+        /// 통과하므로 빠뜨린 것을 알 방법이 없다.
         /// </summary>
         private readonly Action _leaveSession;
 
@@ -66,20 +68,19 @@ namespace GetOut.Network
             ILobbyBackend backend,
             IRoleAssignmentPolicy rolePolicy,
             Func<double> now,
-            Action notifySessionExited = null,
-            Action leaveSession = null)
+            Action notifySessionExited,
+            Action leaveSession)
         {
             _backend = backend ?? throw new ArgumentNullException(nameof(backend));
             _rolePolicy = rolePolicy ?? throw new ArgumentNullException(nameof(rolePolicy));
             _now = now ?? throw new ArgumentNullException(nameof(now));
 
-            // 로비를 벗어났음을 세션에 알리는 통로. 없으면 세션이 계속 "로비 안"으로 남아
-            // 방 생성·참가가 영영 막힌다.
-            _notifySessionExited = notifySessionExited;
+            // 아래 둘은 선택 인자가 아니다. 빠뜨리면 컴파일도 테스트도 통과하는데
+            // 이탈만 조용히 반쪽이 된다 (S15P21E101-126). 각 필드 설명을 볼 것.
+            _notifySessionExited = notifySessionExited
+                ?? throw new ArgumentNullException(nameof(notifySessionExited));
 
-            // 세션을 끊는 통로. 위 필드 설명을 볼 것 — 백엔드에 두면 로비가 죽는 순간
-            // 같이 닫힌다.
-            _leaveSession = leaveSession;
+            _leaveSession = leaveSession ?? throw new ArgumentNullException(nameof(leaveSession));
         }
 
         public LobbyRoomInfo Room => _room;
@@ -141,7 +142,7 @@ namespace GetOut.Network
 
             // 백엔드가 아니라 세션 통로로 끊는다. 백엔드는 로비 씬과 함께 죽어서
             // 경기 중에는 러너를 못 잡는다 (S15P21E101-126).
-            _leaveSession?.Invoke();
+            _leaveSession();
 
             Exit(LobbyExitReason.SelfLeft);
         }
@@ -560,7 +561,7 @@ namespace GetOut.Network
 
             // 세션 상태를 먼저 되돌린다. 알림을 먼저 내면 구독자가 로비를 떠나자마자
             // 방을 만들려 할 때 세션이 아직 "로비 안"이라 요청이 무시된다.
-            _notifySessionExited?.Invoke();
+            _notifySessionExited();
 
             LobbyExited?.Invoke(reason);
         }

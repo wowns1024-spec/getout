@@ -1369,8 +1369,18 @@ namespace GetOut.Network
                 // 살아남았고, 화면만 메인 메뉴로 갔다.
                 //
                 // 여기서는 세션 백엔드가 러너를 들고 있어 씬과 무관하게 닿는다.
-                // 러너가 이미 없으면 끊을 것도 없다.
-                () => _sessionBackend?.ActiveRunner?.Shutdown());
+                //
+                // ?. 를 쓰면 안 된다. ActiveRunner 는 FusionSessionBackend 의 필드를 그대로
+                // 내는데 그 필드는 스폰 때 한 번 대입되고 어디서도 null 로 되돌려지지
+                // 않는다. Shutdown 된 러너는 유니티가 오브젝트를 파괴하지만 참조는 남으므로,
+                // ?. 는 그것을 「있다」로 읽고 파괴된 오브젝트에 Shutdown 을 부른다.
+                // 아래 HandleLobbyExited 가 같은 이유로 == 로 검사한다.
+                () =>
+                {
+                    var runner = _sessionBackend == null ? null : _sessionBackend.ActiveRunner;
+
+                    if (runner != null) { runner.Shutdown(); }
+                });
 
             // 백엔드에는 먼저 물린다. 아래에서 터지면 백엔드가 버려질 코디네이터를 잠깐 들지만,
             // 구독자가 없어 무해하고 디스폰 때 정리된다.
