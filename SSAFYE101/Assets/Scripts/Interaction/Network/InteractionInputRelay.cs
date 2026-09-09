@@ -150,6 +150,12 @@ namespace GetOut.Interaction.Network
             {
                 _context.UnregisterRelay(Object.InputAuthority, this);
             }
+            // 내 아바타가 내려가면 십자선도 내린다 — 안 지우면 죽은 값이 화면에 남는다
+            // (탈출로 몸이 제거되는 경로가 실제로 있다).
+            if (Object != null && Object.HasInputAuthority)
+            {
+                AimStateFeed.Clear();
+            }
         }
 
         public override void FixedUpdateNetwork()
@@ -907,6 +913,8 @@ namespace GetOut.Interaction.Network
             }
             ReadTemporaryHandKeys();
             Aim = ComputeAimState();
+            // UI가 읽는 자리로 흘린다 — UI는 Fusion을 물지 않는 GetOut.Interaction만 참조한다.
+            AimStateFeed.Publish(Aim);
         }
 
         // 손 전환의 정식 경로는 매 틱 입력 비트다(Slot1 = 6 … Slot4 = 9 — Network에 요청한 계약 v1.2).
