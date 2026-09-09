@@ -366,10 +366,31 @@ namespace GetOut.Network
         ///
         /// <para>
         /// <b><see cref="IsReady"/> 를 먼저 본다.</b> 아래 두 갈래는 Host 와 클라이언트뿐인데
-        /// <b>상태는 셋이다</b> — 디스폰된 뒤가 빠져 있었다. 그때 <see cref="IsHost"/> 는
-        /// <see cref="IsReady"/> 를 보므로 <b>방장에게도 거짓</b>이고, 그래서 방장까지
-        /// RPC 갈래로 밀려 <c>Behaviour not initialized</c> 로 터진다
-        /// (S15P21E101-126, 2026-09-09 2피어 실측).
+        /// <b>상태는 셋이다</b> — 디스폰된 뒤가 빠져 있었다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>잰 것과 추론한 것을 갈라 적는다</b> (S15P21E101-126).
+        ///
+        /// <list type="bullet">
+        /// <item>
+        /// <b>관측</b> (2026-09-09 2피어): 경기 씬에서 이탈을 부르면 <b>두 피어 모두</b>
+        /// <c>Behaviour not initialized: Object not set.</c> 로 터지고, 그 뒤 씬 목록이
+        /// 바뀌지 않는다 — 이탈 경로가 멈춰 경기 씬에 갇힌다.
+        /// </item>
+        /// <item>
+        /// <b>추론</b>: 그 본문은 Fusion 의 <c>Object</c> 가 null 일 때 나오고
+        /// <b>밟는 경로가 둘</b>이다. <see cref="IsReady"/> 가 거짓이면 <see cref="IsHost"/>
+        /// 의 <c>&amp;&amp;</c> 가 단락되어 <c>RpcRequest</c> 안에서 터지고, 참이면
+        /// <see cref="IsHost"/> 를 읽는 그 자리에서 터진다. <b>본문이 같아 로그로 가를 수
+        /// 없었다.</b>
+        /// </item>
+        /// <item>
+        /// <b>그래서 이 가드는 앞쪽일 때만 듣는다.</b> 뒤쪽이면 이 줄을 통과하고 다음 줄이
+        /// 같은 예외를 던진다. <b>호출 순간의 <see cref="IsReady"/> 값은 아직 안 쟀다</b> —
+        /// 재현 실측에서 같이 찍어야 이 문단이 확정된다.
+        /// </item>
+        /// </list>
         /// </para>
         ///
         /// <para>
@@ -379,7 +400,16 @@ namespace GetOut.Network
         /// <b>예외는 그것보다 나쁘다:</b> 코어가 이탈 요청을 먼저 보내고 그다음
         /// <c>LeaveSession</c> 을 부르므로, 여기서 터지면 <b>뒤의 것이 아예 안 불린다.</b>
         /// 러너가 살아남아 경기 씬에 갇힌다.
-        /// Host 는 러너가 꺼질 때 접속 종료로 알게 되므로 통보가 사라지지도 않는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>통보가 사라지지 않는다는 근거에 조건이 붙는다.</b> Host 는 러너가 꺼질 때
+        /// 접속 종료로 알게 되는데, 그 러너를 끄는 것이 <see cref="LeaveSession"/> 이고
+        /// <b>그 함수는 <c>Runner</c> 가 null 이면 조용히 돌아선다.</b> 이 가드가 요청을
+        /// 삼킨 뒤 <c>Runner</c> 까지 null 이면 <c>Shutdown</c> 이 생략되고, 그래도
+        /// 코어는 퇴장을 확정한다 — <b>예외는 0 인데 세션에는 붙어 있는 상태</b>가 된다.
+        /// 재현 실측에서 「예외 0」만 보지 말고 <b>러너 종료와 남은 피어의 이탈 알림</b>을
+        /// 같이 재야 한다.
         /// </para>
         /// </summary>
         public void SendRequest(LobbyRequestKind kind, RolePreference preference, bool ready)
