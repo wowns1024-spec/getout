@@ -105,6 +105,13 @@ namespace GetOut.Interaction.Network
                 // 입력 권한자가 없는 오브젝트는 플레이어 캐릭터가 아니다.
                 return;
             }
+            // 부착면 반대편의 몸은 안 센다. 트리거 구가 표면을 넘어가 있어서(레고는 0.24m,
+            // 슬라임은 1.08m) 천장에 붙인 함정이 윗층에서, 바닥에 붙인 함정이 아래층에서 잡혔다.
+            // 표면 지점은 설치 지점(이 트랜스폼), 법선은 설치 자세의 위쪽이다.
+            if (!TrapSurfaceSide.IsInFront(transform.position, transform.up, other.bounds))
+            {
+                return;
+            }
             HostReportOverlap(overlapped.InputAuthority);
         }
 
