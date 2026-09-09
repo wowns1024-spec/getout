@@ -19,6 +19,7 @@ namespace GetOut.Player
         // 기존 private LookState lookState; 는 삭제
         // Start() 도 삭제 — 커서 잠금은 Spawned()로 이동
         private PlayerHealthController health;
+        private bool devFocusHeld;   // F1 개발 토글이 잡은 포커스 — UI 요청자와 독립
 
         public override void Spawned()
         {
@@ -43,11 +44,13 @@ namespace GetOut.Player
         }
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
-            // TODO: HasInputAuthority면 SetReady(scene, false) + InputFocus.Changed -= OnFocusChanged
+            
             if (HasInputAuthority)
             {
-                LocalAvatarCamera.SetReady(gameObject.scene.handle, false);
+                int scene = gameObject.scene.handle;
+                InputFocus.Release(scene, this);            // F1로 잡은 포커스가 남아 다음 아바타를 얼리는 것 방지
                 InputFocus.Changed -= OnFocusChanged;
+                LocalAvatarCamera.SetReady(scene, false);
             }
         }
 
@@ -61,12 +64,8 @@ namespace GetOut.Player
 
         private void ApplyCursor(bool uiFocused)
         {
-
-            if (uiFocused)
-            {
                 Cursor.lockState = uiFocused ? CursorLockMode.None : CursorLockMode.Locked;
                 Cursor.visible = uiFocused;
-            }
         }
         private void Update()
         {
@@ -76,8 +75,9 @@ namespace GetOut.Player
             if (Keyboard.current.f1Key.wasPressedThisFrame)
             {
                 int scene = gameObject.scene.handle;
-                if (InputFocus.IsUiFocused(scene)) InputFocus.Release(scene, this);
+                if (devFocusHeld) InputFocus.Release(scene, this);
                 else InputFocus.Acquire(scene, this);
+                devFocusHeld = !devFocusHeld;
             }
         }
         public override void FixedUpdateNetwork()
@@ -100,6 +100,8 @@ namespace GetOut.Player
             transform.localRotation = Quaternion.Euler(0f,Yaw, 0f);
             cameraTransform.localRotation = Quaternion.Euler(Pitch, 0f, 0f);
         }
+
+
     }
 
 }
