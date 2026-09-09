@@ -59,7 +59,7 @@ namespace GetOut.Network
         ///
         /// <para>
         /// <b>이 표시가 탈출자 재스폰 차단을 겸한다.</b> 탈출자는 몸만 내려지고
-        /// 이 표시가 남아 <see cref="Spawn"/> 의 첫 가드에 걸린다
+        /// 이 표시가 남아 <see cref="Spawn"/> 의 <c>_requested</c> 검사에 걸린다
         /// (GAME_RULES: 「탈출하여 월드 오브젝트가 제거된 도둑은 같은 경기 안에서
         /// 다시 스폰하지 않는다」). <b>그래서 이 집합을 지우는 곳은 전부 그 차단을
         /// 여는 곳이다.</b> 넷이다. <b>읽는 곳은 하나다.</b>
@@ -76,12 +76,18 @@ namespace GetOut.Network
         ///   HandleSpawnCompleted   한 명   스폰 실패.  다시 시도해야 하므로 풀리는 것이 맞다
         ///
         /// 읽는 곳
-        ///   Spawn 의 첫 가드        ⚠️ 이 차단의 유일한 방어선이다
+        ///   Spawn 의 _requested 검사   ⚠️ 이 차단의 유일한 방어선이다
         /// </code>
         ///
         /// <para>
-        /// <b>읽는 곳이 하나뿐인 이유.</b> <see cref="Spawn"/> 은 두 가드로 막는데,
-        /// 뒤쪽(<c>TryGetPlayerObject</c>)은 <b>몸이 있는 사람만</b> 잡는다.
+        /// <b>위치가 아니라 이름으로 적는다.</b> <see cref="Spawn"/> 의 첫 가드는
+        /// <c>IsHost</c> 다 — 「첫 가드」로 적으면 감사하러 온 사람이 그것을 방어선으로
+        /// 읽는다 (S15P21E101-284).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>읽는 곳이 하나뿐인 이유.</b> <see cref="Spawn"/> 에서 중복을 막는 가드는
+        /// 둘인데, <c>TryGetPlayerObject</c> 쪽은 <b>몸이 있는 사람만</b> 잡는다.
         /// <b>탈출 처리 경로는 러너의 디스폰을 직접 불러 몸만 내리므로</b>
         /// (<see cref="Despawn"/> 을 쓰지 않는다 — 그 함수 설명 참고)
         /// 탈출자는 그 가드를 통과한다.
@@ -180,8 +186,8 @@ namespace GetOut.Network
             // 이미 요청했거나 이미 서 있다. 둘 다 확인해야 한다.
             // _requested 는 완료 전을, PlayerObject 는 완료 후를 막는다.
             //
-            // 「첫 가드가 탈출자 재스폰 차단의 유일한 방어선이다.」 탈출자는 몸이
-            // 없어 두 번째 가드를 통과한다 — _requested 필드 주석의 표를 볼 것.
+            // 「_requested 검사가 탈출자 재스폰 차단의 유일한 방어선이다.」 탈출자는
+            // 몸이 없어 TryGetPlayerObject 검사를 통과한다 — 그 필드 주석의 표를 볼 것.
             if (_requested.Contains(player)) { return; }
             if (runner.TryGetPlayerObject(player, out var existing) && existing != null) { return; }
 
@@ -253,7 +259,8 @@ namespace GetOut.Network
         /// <b>탈출 처리 경로는 이 함수를 쓰지 않는다. 그쪽이 일부러 안 쓴다.</b>
         /// 탈출자 아바타를 내리는 쪽(Interaction)은 러너의 디스폰을 직접 불러
         /// <b>몸만 내리고 아래 <c>_requested</c> 표시는 남긴다.</b> 그래야
-        /// <see cref="Spawn"/> 의 첫 가드에 걸려 같은 경기 안에서 다시 세워지지 않는다
+        /// <see cref="Spawn"/> 의 <c>_requested</c> 검사에 걸려 같은 경기 안에서
+        /// 다시 세워지지 않는다
         /// (GAME_RULES: 「탈출하여 월드 오브젝트가 제거된 도둑은 같은 경기 안에서 다시
         /// 스폰하지 않는다」). 이 함수는 표시까지 지우므로 그 차단을 열어버린다.
         /// </para>
