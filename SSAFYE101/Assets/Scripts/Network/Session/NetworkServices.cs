@@ -76,6 +76,30 @@ namespace GetOut.Network
         private SceneRef _networkScene;
 
         /// <summary>
+        /// 파티 로비 씬. <b>Host·클라이언트가 같은 값을 가진다</b> —
+        /// <see cref="SetNetworkScene"/> 가 <c>BootstrapSceneLoader.Start</c> 에서
+        /// 피어마다 한 번씩 부르고, 그 뒤로 바뀌지 않는다.
+        ///
+        /// <para>
+        /// <b>왜 <see cref="_networkScene"/> 을 쓰지 못하나.</b> 그 값은 경기로 갈 때
+        /// 덮이는데 덮는 자리가 Host 전용이다. 클라이언트의 값은 로비를 가리킨 채
+        /// 멈춰 있어서, 「지금 로비 씬인가」를 그 값으로 물으면 <b>피어마다 답이 갈린다</b> —
+        /// S15P21E101-238 에서 잡힌 것과 같은 부류다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>⚠️ Task 107 이 거부한 값과 이름이 비슷하지만 쓰임이 다르다.</b>
+        /// 그때 거부된 것은 <b>되돌릴 기준</b>으로 로비 값을 기억하는 방식이고,
+        /// 근거는 <see cref="SetNetworkScene"/> 이 조기 반환하는 경로가 있어
+        /// 값이 안 잡힌다는 것이었다(<see cref="RestorePreGameScene"/> 주석 참고).
+        /// <b>여기서는 되돌리는 데 쓰지 않는다</b> — 씬의 정체를 확인하는 데만 쓴다.
+        /// 그 조기 반환 경로에서는 로비 씬 자체를 열 수 없어 돌아갈 로비가 없으므로,
+        /// 이 값이 무효인 것이 맞는 답이다.
+        /// </para>
+        /// </summary>
+        private SceneRef _partyLobbyScene;
+
+        /// <summary>
         /// 지금 씬에서 플레이어를 세울지 여부.
         ///
         /// <para>
@@ -577,6 +601,11 @@ namespace GetOut.Network
 
             _networkScene = SceneRef.FromIndex(buildIndex);
             _spawnPlayers = spawnPlayers;
+
+            // 로비 씬을 따로 기억한다. 위 _networkScene 은 경기로 갈 때 덮이고
+            // 덮는 자리가 Host 전용이라, 클라이언트에서는 로비를 가리킨 채 멈춘다.
+            // 이 줄은 양쪽에서 돌고 이후 바뀌지 않는다 — 씬의 정체를 물을 기준이다.
+            _partyLobbyScene = _networkScene;
         }
 
         /// <summary>
@@ -1042,6 +1071,61 @@ namespace GetOut.Network
         }
 
         /// <summary>
+        /// <b>전원을 파티 로비로 데려온다.</b> Host 만 의미가 있다.
+        ///
+        /// <code>
+        /// 1  배정 역할 스냅샷을 비운다      직전 경기 역할을 승계하지 않는다 (GAME_RULES)
+        /// 2  씬 상태를 복귀용으로 되돌린다   RestorePreGameScene()
+        /// 3  씬 전파                    runner.LoadScene
+        /// </code>
+        ///
+        /// <para>
+        /// <b>나머지 셋은 여기서 하지 않는다.</b> 로비 재구성·재스폰 차단 해제·접수 재개는
+        /// <b>씬 로드가 끝난 뒤</b>여야 해서 <see cref="HandleSceneLoadDone"/> 과
+        /// 로비를 세우는 자리로 넘긴다. 여기서 먼저 부르면 탐색이 본게임 씬에서
+        /// 로비 백엔드를 찾다가 시한을 태운다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b><see cref="LoadNetworkScene"/> 을 쓰지 않는다.</b> 그 함수는 「경기로 간다」에
+        /// 맞춰진 부작용을 다섯 개 단다 — 로비에서 전원 스폰 · 접수 닫기 ·
+        /// 경기 씬 표시 · 되돌릴 기준 오염 · 직전 배정 역할 재승계. 방향이 반대면
+        /// 그 값들이 전부 반대로 틀린다 (S15P21E101-259 티켓 본문).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>1번이 이 함수에서 유일하게 새로 필요한 조각이다.</b> 지금 두 스냅샷을
+        /// 비우는 곳은 <see cref="CaptureRoles"/> 뿐이고 <b>확정과 희망을 같이</b> 비운다.
+        /// 복귀에서는 확정만 비워야 한다 — 희망은 S15P21E101-238 이 되돌리려고
+        /// 들고 있는 값이다.
+        /// </para>
+        /// </summary>
+        /// <returns>전파를 시작했으면 true. Host 가 아니거나 갈 곳이 없으면 false.</returns>
+        public bool ReturnPartyToLobby()
+        {
+            var runner = _sessionBackend?.ActiveRunner;
+
+            if (runner == null) { return false; }
+
+            // Host 가 아니면 부를 필요가 없다. 오류는 아니다 — 따라오는 쪽이다.
+            if (runner.IsServer == false) { return false; }
+
+            // 게임 씬에 간 적이 없으면 되돌릴 것이 없다. 스냅샷이 그것을 말해 준다.
+            if (_preGameScene.IsValid == false) { return false; }
+
+            // 직전 경기의 배정 역할을 지운다. 희망 역할은 남긴다.
+            _roleSnapshot.Clear();
+
+            // 씬·스폰 플래그·경기 씬 표시를 갈 때 찍은 값으로 되돌리고 경기 백엔드를 놓는다.
+            RestorePreGameScene();
+
+            // 되돌린 값으로 전파한다. RestorePreGameScene 이 _networkScene 을 세웠다.
+            runner.LoadScene(_networkScene);
+
+            return true;
+        }
+
+        /// <summary>
         /// 찍어둔 희망 역할을 새 로비에 되돌린다. <b>Host 에서만, 복귀할 때만 부른다.</b>
         ///
         /// <para>
@@ -1263,6 +1347,16 @@ namespace GetOut.Network
                 // 기존 요청 경로를 그대로 쓴다. 권한 검사(CanChangePreferredRole)와 전파가
                 // 그 안에 있어서, 되돌리기 전용 통로를 새로 뚫지 않는다.
                 if (_returningToParty) { RestorePreferredRoles(lobby); }
+
+                // 신규 접수를 다시 연다. 마지막이어야 한다 — UI 가 못 박았다:
+                // 「경기 종료 신호만으로 참가를 다시 열지는 않습니다. 파티 로비가
+                // 참가자를 받을 준비를 마친 뒤 다시 허용해 주세요.」
+                //
+                // 이 자리가 그 「준비를 마친 뒤」다. 로비가 세워지고 명부까지 채운 다음이다.
+                // 씬 로드 완료에 두면 아직 로비가 없어서, 그 사이에 들어온 사람이 빈 로비를 본다.
+                //
+                // 복귀일 때만 부른다. 첫 입장에서는 방이 이미 열려 있다.
+                if (_returningToParty) { SetSessionOpen(true); }
             }
 
             // 스폰도 같은 이유로 여기서 한 번 훑는다.
@@ -1566,6 +1660,54 @@ namespace GetOut.Network
                     }
                 }
             }
+
+            // 파티 복귀인지 씬으로 판정한다. Fusion 이 씬 정보를 복제로 나르므로
+            // 이 물음의 답이 Host·클라이언트에서 같다 — 걸쇠를 두면 그 걸쇠를
+            // 세우는 자리가 Host 전용이 되고, 클라이언트는 영영 로비를 못 세운다
+            // (S15P21E101-238 에서 잡힌 부류다).
+            //
+            // 로비를 가진 적이 없으면 복귀가 아니다. 세션의 첫 씬 로드는 이 콜백을
+            // 내지 않으므로(2026-09-09 실측) 여기 오는 로비 씬 로드는 복귀뿐이다.
+            //
+            // RebuildLobbyForReturn 은 위에서 _lobbyBuiltSinceSceneLoad 를 내린 뒤여야
+            // 가드를 통과한다. 그 줄이 이 함수 맨 위에 있다.
+            if (_lobby != null && IsPartyLobbyLoaded())
+            {
+                RebuildLobbyForReturn();
+            }
+        }
+
+        /// <summary>
+        /// 지금 러너가 들고 있는 네트워크 씬이 파티 로비인가.
+        ///
+        /// <para>
+        /// <b>복제되는 값을 본다.</b> <c>NetworkRunner.SceneInfo</c> 는 Fusion 이 씬을
+        /// 따라오게 하는 그 값이라 피어마다 같다. 로컬 활성 씬을 쓰지 않는 이유는
+        /// Multiple Peer 모드에서 그것이 Fusion 임시 씬을 가리킨 선례가 있기 때문이다
+        /// (2026-08-27).
+        /// </para>
+        ///
+        /// <para>
+        /// 로비 씬 기준이 무효면 거짓이다 — 빌드 목록 밖이라 로비를 열지 못한 경우이고,
+        /// 그때는 돌아갈 로비가 없다.
+        /// </para>
+        /// </summary>
+        private bool IsPartyLobbyLoaded()
+        {
+            if (_partyLobbyScene.IsValid == false) { return false; }
+
+            var runner = _sessionBackend?.ActiveRunner;
+
+            if (runner == null) { return false; }
+
+            var info = runner.SceneInfo;
+
+            for (var i = 0; i < info.SceneCount; i++)
+            {
+                if (info.Scenes[i] == _partyLobbyScene) { return true; }
+            }
+
+            return false;
         }
 
 
