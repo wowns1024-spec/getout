@@ -1114,22 +1114,36 @@ namespace GetOut.Network
         /// 복귀에서는 확정만 비워야 한다 — 희망은 S15P21E101-238 이 되돌리려고
         /// 들고 있는 값이다.
         /// </para>
+        /// <para>
+        /// <b>판정은 <see cref="PartyReturnRules"/> 가 한다.</b> 가드가 다섯이라
+        /// 여기 흩어 두면 한 곳만 고치고 다 고쳤다고 쓰게 된다.
+        /// <b>EditMode 에서 이 함수로 닿을 수 있는 갈래는 러너가 없는 것 하나뿐이다</b> —
+        /// <c>AddComponent</c> 가 <c>Awake</c> 를 부르지 않아 세션이 서지 않는다.
+        /// 그 한 갈래는 <c>NetworkServicesWiringTests</c> 가 덮고 있고(거짓이면서
+        /// 던지지 않는지), 나머지 넷은 순수 함수 쪽 표가 덮는다.
+        /// <b>경기 종료 검사가 빠져 있던 것이 리뷰에서 잡혔다</b>(MR !243).
+        /// 되돌아갈 씬이 찍혀 있는지는 경기 중에도 참이라 그것만으로는 못 가른다.
+        /// </para>
         /// </summary>
-        /// <returns>전파를 시작했으면 true. Host 가 아니거나 갈 곳이 없으면 false.</returns>
+        /// <returns>
+        /// 전파를 시작했으면 true. 그 밖에는 false — <b>오류가 아니다.</b>
+        /// 경기가 끝나지 않았거나, Host 가 아니거나, 이미 보냈거나, 갈 곳이 없는 경우다.
+        /// </returns>
         public bool ReturnPartyToLobby()
         {
             var runner = _sessionBackend?.ActiveRunner;
 
-            if (runner == null) { return false; }
-
-            // Host 가 아니면 부를 필요가 없다. 오류는 아니다 — 따라오는 쪽이다.
-            if (runner.IsServer == false) { return false; }
-
-            // 이미 복귀 전파가 나갔으면 두 번 보내지 않는다.
-            if (_partyReturnInFlight) { return false; }
-
-            // 게임 씬에 간 적이 없으면 되돌릴 것이 없다. 스냅샷이 그것을 말해 준다.
-            if (_preGameScene.IsValid == false) { return false; }
+            // 상태를 바꾸기 전에 묻는다. 아래 두 줄이 역할 스냅샷을 지우고
+            // 경기 백엔드를 놓으므로, 뒤에 물으면 이미 놓은 뒤다.
+            if (PartyReturnRules.CanReturn(
+                    isServer: runner != null && runner.IsServer,
+                    returnInFlight: _partyReturnInFlight,
+                    preGameSceneValid: _preGameScene.IsValid,
+                    matchPhaseReady: IsMatchPhaseReady,
+                    phase: CurrentMatchPhase) == false)
+            {
+                return false;
+            }
 
             // 직전 경기의 배정 역할을 지운다. 희망 역할은 남긴다.
             _roleSnapshot.Clear();
