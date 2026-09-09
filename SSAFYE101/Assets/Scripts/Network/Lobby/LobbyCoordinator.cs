@@ -24,6 +24,18 @@ namespace GetOut.Network
         private readonly Func<double> _now;
         private readonly Action _notifySessionExited;
 
+        /// <summary>
+        /// 세션을 끊는 통로. <b>백엔드가 아니라 세션 쪽이 준다</b> (S15P21E101-126).
+        ///
+        /// 예전에는 <c>ILobbyBackend.LeaveSession()</c> 이었는데, 그 구현이 로비 씬과 함께
+        /// 죽는 스폰 오브젝트라 경기 씬에서는 러너 참조가 null 이었다. 예외 없이 조용히
+        /// 돌아서서 <b>러너가 살아남았다</b> — 화면은 메인 메뉴인데 원격 스폰이 계속
+        /// 도착했다 (2026-09-10 2피어 실측).
+        ///
+        /// null 이면 끊지 않는다. 로비 판정만 시험하는 EditMode 에서 그렇다.
+        /// </summary>
+        private readonly Action _leaveSession;
+
         private readonly List<LobbyPlayerState> _players = new List<LobbyPlayerState>();
         private readonly List<LobbyPlayerInfo> _playerInfos = new List<LobbyPlayerInfo>();
 
@@ -54,7 +66,8 @@ namespace GetOut.Network
             ILobbyBackend backend,
             IRoleAssignmentPolicy rolePolicy,
             Func<double> now,
-            Action notifySessionExited = null)
+            Action notifySessionExited = null,
+            Action leaveSession = null)
         {
             _backend = backend ?? throw new ArgumentNullException(nameof(backend));
             _rolePolicy = rolePolicy ?? throw new ArgumentNullException(nameof(rolePolicy));
@@ -63,6 +76,10 @@ namespace GetOut.Network
             // 로비를 벗어났음을 세션에 알리는 통로. 없으면 세션이 계속 "로비 안"으로 남아
             // 방 생성·참가가 영영 막힌다.
             _notifySessionExited = notifySessionExited;
+
+            // 세션을 끊는 통로. 위 필드 설명을 볼 것 — 백엔드에 두면 로비가 죽는 순간
+            // 같이 닫힌다.
+            _leaveSession = leaveSession;
         }
 
         public LobbyRoomInfo Room => _room;
@@ -115,14 +132,16 @@ namespace GetOut.Network
         /// </summary>
         public void RequestLeaveLobby()
         {
-            // 연타 방어. Exit 은 한 번만 동작하지만 LeaveSession 은 부른 만큼 나가고,
+            // 연타 방어. Exit 은 한 번만 동작하지만 세션 종료 통로는 부른 만큼 나가고,
             // 첫 호출로 이미 종료된 러너를 두 번째 호출이 다시 건드린다.
             if (_hasExited) { return; }
 
             // 요청을 먼저 보낸다. 세션을 닫은 뒤에는 보낼 통로가 없다.
             _backend.SendRequest(LobbyRequestKind.LeaveLobby, RolePreference.Thief, ready: false);
 
-            _backend.LeaveSession();
+            // 백엔드가 아니라 세션 통로로 끊는다. 백엔드는 로비 씬과 함께 죽어서
+            // 경기 중에는 러너를 못 잡는다 (S15P21E101-126).
+            _leaveSession?.Invoke();
 
             Exit(LobbyExitReason.SelfLeft);
         }

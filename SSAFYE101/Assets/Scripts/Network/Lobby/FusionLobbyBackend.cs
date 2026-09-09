@@ -478,18 +478,11 @@ namespace GetOut.Network
             RequestRejectionReason reason)
             => _coordinator?.ApplyRejection(kind, reason);
 
-        /// <summary>
-        /// 세션을 떠난다. Host 면 방이 종료된다.
-        ///
-        /// 러너를 끄면 이 오브젝트도 디스폰되므로 이 뒤로는 아무것도 보낼 수 없다.
-        /// 코어가 이탈 요청을 먼저 보내고 이것을 부르는 순서인 이유가 그것이다.
-        /// </summary>
-        public void LeaveSession()
-        {
-            if (Runner == null) { return; }
-
-            Runner.Shutdown();
-        }
+        // 「세션을 떠난다」를 여기서 뺐다 (S15P21E101-126).
+        //
+        // 이 클래스는 로비 씬과 함께 죽는다. 경기 씬으로 넘어간 뒤에는 Runner 가 null 이라
+        // 「if (Runner == null) { return; }」로 조용히 돌아섰고, 러너가 살아남았다.
+        // 세션을 끄는 통로는 세션 쪽에 두고 코어가 생성자로 받는다.
 
         // ────────────────────────────────────────────────────────────
         //  식별자 변환

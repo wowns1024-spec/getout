@@ -25,7 +25,6 @@ namespace GetOut.Network.Tests
             public int PublishPlayersCalls;
             public LobbyPhase LastPhase = LobbyPhase.Waiting;
             public int LastRemainingSeconds;
-            public int LeaveCalls;
 
             public readonly List<LobbyRequestKind> Requests = new List<LobbyRequestKind>();
             public readonly List<CountdownAbortReason> PublishedAbortReasons = new List<CountdownAbortReason>();
@@ -47,8 +46,6 @@ namespace GetOut.Network.Tests
 
             public void SendRejection(PlayerId target, LobbyRequestKind kind, RequestRejectionReason reason)
                 => Rejections.Add(new Rejection { Target = target, Kind = kind, Reason = reason });
-
-            public void LeaveSession() => LeaveCalls++;
         }
 
         private sealed class FakeClock
@@ -62,6 +59,16 @@ namespace GetOut.Network.Tests
         private LobbyCoordinator _sut;
         private int _sessionExitedCalls;
 
+        /// <summary>
+        /// 세션을 실제로 끊은 횟수. <b>백엔드가 아니라 생성자 통로로 센다</b>
+        /// (S15P21E101-126).
+        ///
+        /// 예전에는 <c>FakeBackend.LeaveCalls</c> 였는데, 진짜 구현이 로비 씬과 함께 죽는
+        /// 오브젝트라 경기 중에는 러너를 못 잡았다. 예외 없이 조용히 돌아서서 러너가
+        /// 살아남는 것을 2피어 실측으로 봤고, 통로를 세션 쪽으로 옮겼다.
+        /// </summary>
+        private int _leaveSessionCalls;
+
         private static readonly PlayerId Host = new PlayerId(1);
 
         [SetUp]
@@ -70,13 +77,15 @@ namespace GetOut.Network.Tests
             _backend = new FakeBackend();
             _clock = new FakeClock();
             _sessionExitedCalls = 0;
+            _leaveSessionCalls = 0;
 
             // 후보 목록의 첫 자리를 고르는 고정 난수원.
             _sut = new LobbyCoordinator(
                 _backend,
                 new PreferenceRandomRoleAssignment(_ => 0),
                 _clock.Read,
-                () => _sessionExitedCalls++);
+                () => _sessionExitedCalls++,
+                () => _leaveSessionCalls++);
 
             _sut.NotifyLobbyOpened("K7XM29", "테스트 방", Host);
         }
@@ -633,13 +642,13 @@ namespace GetOut.Network.Tests
         public void 이탈_통보를_받아도_세션을_다시_닫지_않는다()
         {
             // 세션을 닫는 것은 나가는 본인의 몫이다(RequestLeaveLobby).
-            // Host 가 통보를 받고 또 닫으면 자기 이탈에서 LeaveSession 이 두 번 불린다.
+            // Host 가 통보를 받고 또 닫으면 자기 이탈에서 세션 종료가 두 번 불린다.
             JoinPlayers(3);
 
             _sut.HandleRequest(Host, LobbyRequestKind.LeaveLobby, RolePreference.Thief, false);
             _sut.HandleRequest(new PlayerId(2), LobbyRequestKind.LeaveLobby, RolePreference.Thief, false);
 
-            Assert.AreEqual(0, _backend.LeaveCalls);
+            Assert.AreEqual(0, _leaveSessionCalls);
         }
 
         [Test]
@@ -681,7 +690,7 @@ namespace GetOut.Network.Tests
 
             Assert.AreEqual(LobbyExitReason.SelfLeft, reason);
             Assert.AreEqual(1, _sessionExitedCalls, "세션이 풀려야 다시 방을 만들 수 있다");
-            Assert.AreEqual(1, _backend.LeaveCalls);
+            Assert.AreEqual(1, _leaveSessionCalls);
         }
 
         [Test]
@@ -694,7 +703,7 @@ namespace GetOut.Network.Tests
             _sut.RequestLeaveLobby();
 
             CollectionAssert.AreEqual(new[] { LobbyRequestKind.LeaveLobby }, _backend.Requests);
-            Assert.AreEqual(1, _backend.LeaveCalls);
+            Assert.AreEqual(1, _leaveSessionCalls);
         }
 
         [Test]
@@ -709,7 +718,7 @@ namespace GetOut.Network.Tests
             _sut.RequestLeaveLobby();
             _sut.RequestLeaveLobby();
 
-            Assert.AreEqual(1, _backend.LeaveCalls);
+            Assert.AreEqual(1, _leaveSessionCalls);
             Assert.AreEqual(1, exits);
         }
 
