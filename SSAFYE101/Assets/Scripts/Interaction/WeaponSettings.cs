@@ -27,13 +27,21 @@ namespace GetOut.Interaction
         public readonly float BaseballBatReuseSeconds; // 설정값 — 무겁고 느리다(피해는 더 큼)
         public readonly float FryingPanDamage;     // 임시값
         public readonly float BaseballBatDamage;   // 임시값
-        public readonly float MeleeKnockbackMeters; // 설정값 — 수면·탑승 중엔 0(372·169행)
+        // 무기별로 나뉜다 — 프라이팬은 난타(짧은 재사용·작은 넉백), 야구방망이는 한 방(긴 재사용·큰 넉백)이다.
+        // 방망이의 큰 넉백은 집주인이 도둑을 자기 함정 쪽으로 밀어내라고 준 것이다(사용자 확정 2026-09-09).
+        // 수면·탑승 중엔 둘 다 0(372·169행).
+        public readonly float FryingPanKnockbackMeters;
+        public readonly float BaseballBatKnockbackMeters;
+
+        public float KnockbackFor(EquipmentKind kind) =>
+            kind == EquipmentKind.BaseballBat ? BaseballBatKnockbackMeters : FryingPanKnockbackMeters;
 
         public WeaponSettings(
             int tranquilizerAmmo, int taserAmmo, float sleepSeconds, float disableSeconds,
             float tranquilizerRange, float taserRange, float rangedReuseSeconds,
             float fryingPanReach, float baseballBatReach, float meleeCastRadius, float fryingPanReuseSeconds, float baseballBatReuseSeconds,
-            float fryingPanDamage, float baseballBatDamage, float meleeKnockbackMeters)
+            float fryingPanDamage, float baseballBatDamage,
+            float fryingPanKnockbackMeters, float baseballBatKnockbackMeters)
         {
             if (tranquilizerAmmo < 0) throw new ArgumentOutOfRangeException(nameof(tranquilizerAmmo));
             if (taserAmmo < 0) throw new ArgumentOutOfRangeException(nameof(taserAmmo));
@@ -56,14 +64,16 @@ namespace GetOut.Interaction
             BaseballBatReuseSeconds = baseballBatReuseSeconds;
             FryingPanDamage = fryingPanDamage;
             BaseballBatDamage = baseballBatDamage;
-            MeleeKnockbackMeters = meleeKnockbackMeters;
+            FryingPanKnockbackMeters = fryingPanKnockbackMeters;
+            BaseballBatKnockbackMeters = baseballBatKnockbackMeters;
         }
 
         public static WeaponSettings Default => new WeaponSettings(
             tranquilizerAmmo: 6, taserAmmo: 3, sleepSeconds: 5f, disableSeconds: 3f,
             tranquilizerRange: 25f, taserRange: 15f, rangedReuseSeconds: 0.6f,
-            fryingPanReach: 2.0f, baseballBatReach: 2.6f, meleeCastRadius: 0.5f, fryingPanReuseSeconds: 0.35f, baseballBatReuseSeconds: 0.8f,
-            fryingPanDamage: 25f, baseballBatDamage: 35f, meleeKnockbackMeters: 1.5f);
+            fryingPanReach: 2.0f, baseballBatReach: 2.6f, meleeCastRadius: 0.5f, fryingPanReuseSeconds: 0.35f, baseballBatReuseSeconds: 1.2f,
+            fryingPanDamage: 25f, baseballBatDamage: 35f,
+            fryingPanKnockbackMeters: 1.0f, baseballBatKnockbackMeters: 3.0f);
 
         public int AmmoFor(EquipmentKind kind)
         {

@@ -28,7 +28,11 @@ namespace GetOut.Interaction.Network
         // 전 종류를 각 4개씩 기본 지급하기로 하면서(2026-09-03 사용자 확정) 소지 한도를 28로
         // 올렸다 — 종류 합산 한도라 종류가 늘어도 지급이 잘리지 않게 여유를 둔다. 원문 개정은 팀 확인 안건.
         [SerializeField] private int _trapMaxCarried = 28;
-        [SerializeField] private int _trapMaxActivePlacements = 6;
+        // 동시에 깔려 있을 수 있는 함정 수 — 총량을 여기서 잡는다(사용자 확정 2026-09-09).
+        // 지급은 종류당 4개라 종류가 늘면 받는 양도 늘지만, 깔 수 있는 수는 여기 고정이라
+        // 종류 확장이 강함을 더하지 않고 선택지만 넓힌다. 함정은 비소모라 회수·재배치가 되고,
+        // 그래서 이 한도가 「어디에 깔까」를 실제 선택으로 만든다. 집이 넓어 6은 너무 적었다.
+        [SerializeField] private int _trapMaxActivePlacements = 16;
         [SerializeField] private float _trapPlaceHoldSeconds = 2f;
         [SerializeField] private float _trapRetrieveHoldSeconds = 1f;
         [SerializeField] private float _trapMinPlayerDistance = 1f;
@@ -66,10 +70,12 @@ namespace GetOut.Interaction.Network
         // 근접 조준 두께(눈→시선 구 캐스트 반경). 부채꼴 각을 대체(조준층 통일 2026-09-06 밤) — 손맛은 하네스에서 조정.
         [SerializeField] private float _meleeCastRadius = 0.5f;
         [SerializeField] private float _fryingPanReuseSeconds = 0.35f;
-        [SerializeField] private float _baseballBatReuseSeconds = 0.8f;
+        [SerializeField] private float _baseballBatReuseSeconds = 1.2f;
         [SerializeField] private float _fryingPanDamage = 25f;
         [SerializeField] private float _baseballBatDamage = 35f;
-        [SerializeField] private float _meleeKnockbackMeters = 1.5f;
+        // 무기별 — 팬은 난타라 작게, 방망이는 한 방이라 크게(집주인이 도둑을 자기 함정 쪽으로 민다).
+        [SerializeField] private float _fryingPanKnockbackMeters = 1.0f;
+        [SerializeField] private float _baseballBatKnockbackMeters = 3.0f;
 
         // 설치 지점 측정 조정값 — 시선 사거리·주변 탐색 반경·관통 검사 여유. 규칙 값이 아니라 "어떻게 재는가"라
         // TrapPlacementSettings와 따로 둔다. Host 사이트 소스와 클라이언트 미리보기가 같은 값을 읽는다.
@@ -370,7 +376,8 @@ namespace GetOut.Interaction.Network
                 tranquilizerAmmo: 6, taserAmmo: 3, sleepSeconds: 5f, disableSeconds: 3f,
                 _tranquilizerRange, _taserRange, _rangedReuseSeconds,
                 _fryingPanReach, _baseballBatReach, _meleeCastRadius, _fryingPanReuseSeconds, _baseballBatReuseSeconds,
-                _fryingPanDamage, _baseballBatDamage, _meleeKnockbackMeters);
+                _fryingPanDamage, _baseballBatDamage,
+                _fryingPanKnockbackMeters, _baseballBatKnockbackMeters);
             WeaponAmmo = new WeaponAmmoLedger(weaponSettings);
             WeaponRule = new WeaponUseRule(WeaponAmmo, Restraints, MoneyBag, CarSeats, weaponSettings);
             Equipment = new EquipmentInventory(Restraints, MoneyBag, CarSeats,
