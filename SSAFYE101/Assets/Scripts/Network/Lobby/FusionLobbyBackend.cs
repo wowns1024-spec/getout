@@ -363,9 +363,29 @@ namespace GetOut.Network
         /// 걸러낼 뿐 예외를 던지지 않아 아무 표시도 나지 않는다.
         ///
         /// 이 갈래가 없으면 Host 만 역할 변경도 준비도 시작도 되지 않는다.
+        ///
+        /// <para>
+        /// <b><see cref="IsReady"/> 를 먼저 본다.</b> 아래 두 갈래는 Host 와 클라이언트뿐인데
+        /// <b>상태는 셋이다</b> — 디스폰된 뒤가 빠져 있었다. 그때 <see cref="IsHost"/> 는
+        /// <see cref="IsReady"/> 를 보므로 <b>방장에게도 거짓</b>이고, 그래서 방장까지
+        /// RPC 갈래로 밀려 <c>Behaviour not initialized</c> 로 터진다
+        /// (S15P21E101-126, 2026-09-09 2피어 실측).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>못 보낸 채로 돌아서는 것이 맞다.</b> 이 요청은 통보용이고 응답을 기다리지
+        /// 않는다 — <see cref="ILobbyBackend.LeaveSession"/> 설명이 「Host 의 확인을
+        /// 기다리지 않는 이유는 … 영영 로비에 갇히기 때문이다」로 적어 둔 그 성질이다.
+        /// <b>예외는 그것보다 나쁘다:</b> 코어가 이탈 요청을 먼저 보내고 그다음
+        /// <c>LeaveSession</c> 을 부르므로, 여기서 터지면 <b>뒤의 것이 아예 안 불린다.</b>
+        /// 러너가 살아남아 경기 씬에 갇힌다.
+        /// Host 는 러너가 꺼질 때 접속 종료로 알게 되므로 통보가 사라지지도 않는다.
+        /// </para>
         /// </summary>
         public void SendRequest(LobbyRequestKind kind, RolePreference preference, bool ready)
         {
+            if (IsReady == false) { return; }
+
             if (IsHost)
             {
                 _coordinator?.HandleRequest(LocalPlayerId, kind, preference, ready);
