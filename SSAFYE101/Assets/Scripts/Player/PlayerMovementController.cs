@@ -197,12 +197,14 @@ namespace GetOut.Player
             if (Object == null || !Object.HasInputAuthority)
                 return;
 
-            GUI.Label(new Rect(10, 10, 300, 20), $"스태미나: {Stamina:F1}");
-            GUI.Label(new Rect(10, 30, 300, 20), $"접지: {controller.isGrounded}");
-            GUI.Label(new Rect(10, 50, 300, 20), $"수직속도: {VerticalVelocity:F2}");
-            GUI.Label(new Rect(10, 70, 400, 20), $"streak: {GroundedStreak:F2}  overGround: {lastOverGround}");
-            GUI.Label(new Rect(10, 90, 400, 20), $"safe: {LastGroundedPosition}");
-            GUI.Label(new Rect(10, 110, 400, 20), $"pos: {transform.position}");
+            float x = Screen.width - 320f;   // 오른쪽 정렬 — 로비 UI(왼쪽)와 겹치지 않게
+            GUI.Label(new Rect(x, 10, 300, 20), $"스태미나: {Stamina:F1}");
+            GUI.Label(new Rect(x, 30, 300, 20), $"접지: {controller.isGrounded}");
+            GUI.Label(new Rect(x, 50, 300, 20), $"수직속도: {VerticalVelocity:F2}");
+            GUI.Label(new Rect(x, 70, 400, 20), $"streak: {GroundedStreak:F2}  overGround: {lastOverGround}");
+            GUI.Label(new Rect(x, 90, 400, 20), $"safe: {LastGroundedPosition}");
+            GUI.Label(new Rect(x, 110, 400, 20), $"pos: {transform.position}");
+            GUI.Label(new Rect(x, 130, 300, 20), $"UI focus: {InputFocus.IsUiFocused(gameObject.scene.handle)}");
         }
     }
 }

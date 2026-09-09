@@ -1,7 +1,6 @@
 using Fusion;
 using GetOut.Core;
 using GetOut.Network;
-using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -28,7 +27,6 @@ namespace GetOut.Player
             // 내 아바타인지 판정
             bool isMyAvatar = Object.HasInputAuthority;
             // 카메라를 내 것일 때만 켠다
-            //         cameraTransform.gameObject.SetActive(...)
             cameraTransform.gameObject.SetActive(isMyAvatar);
             // 내 것일 때만 커서 잠금
             if (isMyAvatar)
@@ -36,27 +34,51 @@ namespace GetOut.Player
                 // 1인칭: 내 몸은 그리지 않는다 (그림자만). 다른 피어에겐 정상 표시.
                 foreach (var r in GetComponentsInChildren<Renderer>())
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
-                Cursor.lockState = CursorLockMode.Locked;
-                Cursor.visible = false;
+
+                int scene = gameObject.scene.handle;
+                LocalAvatarCamera.SetReady(scene, true);              // UI에 "아바타 카메라 켰다" 게시
+                InputFocus.Changed += OnFocusChanged;                 // 모달 열림/닫힘 → 커서 갱신
+                ApplyCursor(InputFocus.IsUiFocused(scene));           // 초기 상태 — 이미 모달이 떠 있을 수 있음
+            }
+        }
+        public override void Despawned(NetworkRunner runner, bool hasState)
+        {
+            // TODO: HasInputAuthority면 SetReady(scene, false) + InputFocus.Changed -= OnFocusChanged
+            if (HasInputAuthority)
+            {
+                LocalAvatarCamera.SetReady(gameObject.scene.handle, false);
+                InputFocus.Changed -= OnFocusChanged;
             }
         }
 
+        private void OnFocusChanged(int sceneHandle, bool focused)
+        {
+           
+            if (sceneHandle != gameObject.scene.handle) return;  // 다른 피어의 모달 — 무관
+   
+            ApplyCursor(focused);
+        }
+
+        private void ApplyCursor(bool uiFocused)
+        {
+
+            if (uiFocused)
+            {
+                Cursor.lockState = uiFocused ? CursorLockMode.None : CursorLockMode.Locked;
+                Cursor.visible = uiFocused;
+            }
+        }
         private void Update()
         {
             if (Object == null || !Object.HasInputAuthority) return;
 
-            if (Keyboard.current.escapeKey.wasPressedThisFrame)
+            // 개발용: F1로 UI 포커스 토글 (Esc는 에디터가 가로채 재잠금이 안 됨). 실제 UI가 붙으면 UI가 Acquire/Release
+            if (Keyboard.current.f1Key.wasPressedThisFrame)
             {
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
+                int scene = gameObject.scene.handle;
+                if (InputFocus.IsUiFocused(scene)) InputFocus.Release(scene, this);
+                else InputFocus.Acquire(scene, this);
             }
-
-            if (Mouse.current.leftButton.wasPressedThisFrame)
-            {
-                Cursor.lockState = CursorLockMode.Locked;
-                Cursor.visible = false;
-            }
-
         }
         public override void FixedUpdateNetwork()
         {
