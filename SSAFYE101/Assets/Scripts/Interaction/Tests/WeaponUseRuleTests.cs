@@ -66,8 +66,8 @@ namespace GetOut.Interaction.Tests
             Assert.That(_rule.TryBeginUse(Actor(1, PlayerRole.Homeowner), Pan, now: 0.4f).Allowed, Is.True, "프라이팬 0.35초");
             EquipmentItem bat = new EquipmentItem(7, EquipmentKind.BaseballBat, false);
             Assert.That(_rule.TryBeginUse(Actor(2, PlayerRole.Homeowner), bat, now: 0f).Allowed, Is.True);
-            Assert.That(_rule.TryBeginUse(Actor(2, PlayerRole.Homeowner), bat, now: 0.5f).Reason, Is.EqualTo(WeaponUseDenyReason.Cooldown), "방망이 0.8초");
-            Assert.That(_rule.TryBeginUse(Actor(2, PlayerRole.Homeowner), bat, now: 0.9f).Allowed, Is.True);
+            Assert.That(_rule.TryBeginUse(Actor(2, PlayerRole.Homeowner), bat, now: 0.9f).Reason, Is.EqualTo(WeaponUseDenyReason.Cooldown), "방망이 1.2초");
+            Assert.That(_rule.TryBeginUse(Actor(2, PlayerRole.Homeowner), bat, now: 1.3f).Allowed, Is.True);
         }
 
         [Test]
@@ -139,6 +139,20 @@ namespace GetOut.Interaction.Tests
             Assert.That(e.BlockReason, Is.EqualTo(WeaponHitBlockReason.UndecidedRule));
         }
 
+        // 방망이는 「한 방」이다 — 피해가 크고 재사용이 길고 넉백이 크다(사용자 확정 2026-09-09).
+        // 큰 넉백은 집주인이 도둑을 자기 함정 쪽으로 밀어내라고 준 것이라, 팬보다 작아지면 설계가 뒤집힌다.
+        [Test]
+        public void 방망이는_팬보다_넉백이_크다_한_방_무기다()
+        {
+            WeaponSettings settings = WeaponSettings.Default;
+            Assert.That(settings.KnockbackFor(EquipmentKind.BaseballBat),
+                Is.GreaterThan(settings.KnockbackFor(EquipmentKind.FryingPan)), "방망이 넉백이 더 커야 한다");
+            Assert.That(settings.BaseballBatReuseSeconds,
+                Is.GreaterThan(settings.FryingPanReuseSeconds), "방망이 재사용이 더 길어야 한다");
+            Assert.That(settings.BaseballBatDamage,
+                Is.GreaterThan(settings.FryingPanDamage), "방망이 피해가 더 커야 한다");
+        }
+
         [Test]
         public void 근접은_도둑끼리도_유효하고_집주인이_치면_피해와_넉백이다()
         {
@@ -147,7 +161,7 @@ namespace GetOut.Interaction.Tests
             WeaponHitEffect e = _rule.ResolveHit(EquipmentKind.BaseballBat, PlayerRole.Homeowner, 6, PlayerRole.Thief, IncapacitationKind.None, false);
             Assert.That(e.Applies, Is.True);
             Assert.That(e.Damage, Is.EqualTo(WeaponSettings.Default.BaseballBatDamage));
-            Assert.That(e.KnockbackMeters, Is.EqualTo(WeaponSettings.Default.MeleeKnockbackMeters));
+            Assert.That(e.KnockbackMeters, Is.EqualTo(WeaponSettings.Default.BaseballBatKnockbackMeters));
             Assert.That(e.MoneyBagDrop, Is.Null, "근접 피격은 기절하지 않는 한 돈보따리를 떨어뜨리지 않는다(137행)");
         }
 

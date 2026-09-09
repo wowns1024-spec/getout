@@ -181,7 +181,7 @@ namespace GetOut.Interaction
                     float damage = weapon == EquipmentKind.FryingPan ? settings.FryingPanDamage : settings.BaseballBatDamage;
                     // 372행: 수면 중 근접 피격은 피해만, 넉백 없음. 169행: 탑승 중엔 좌석에서 밀리지 않는다.
                     bool noKnockback = victimState == IncapacitationKind.Asleep || victimAboardCar;
-                    return WeaponHitEffect.Melee(damage, noKnockback ? 0f : settings.MeleeKnockbackMeters);
+                    return WeaponHitEffect.Melee(damage, noKnockback ? 0f : settings.KnockbackFor(weapon));
                 default:
                     return WeaponHitEffect.Blocked(WeaponHitBlockReason.None);
             }
