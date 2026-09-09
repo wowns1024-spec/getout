@@ -1,0 +1,257 @@
+{
+  "before": {
+    "1026:10399": "ef2ec4b7",
+    "1026:10637": "2c04a193",
+    "1026:10780": "5f778cf0",
+    "1026:10923": "af6fdb",
+    "955:7901": "349f0099",
+    "948:7676": "1b8916e",
+    "948:7952": "f15d9590",
+    "990:8529": "51d89a88",
+    "965:7891": "83ae0de0",
+    "1018:10023": "1e519bfd",
+    "948:7866": "cb98e8f2",
+    "977:8306": "55c84c29",
+    "982:8325": "c0ec02dc"
+  },
+  "after": {
+    "1026:10399": "ef2ec4b7",
+    "1026:10637": "2c04a193",
+    "1026:10780": "5f778cf0",
+    "1026:10923": "af6fdb",
+    "955:7901": "349f0099",
+    "948:7676": "1b8916e",
+    "948:7952": "f15d9590",
+    "990:8529": "51d89a88",
+    "965:7891": "83ae0de0",
+    "1018:10023": "1e519bfd",
+    "948:7866": "cb98e8f2",
+    "977:8306": "55c84c29",
+    "982:8325": "c0ec02dc"
+  },
+  "preserved": true,
+  "reports": [
+    {
+      "key": "GraphicsKO",
+      "id": "1029:587",
+      "size": [
+        1920,
+        1080
+      ],
+      "textCount": 21,
+      "fontFamilies": [
+        "Noto Sans KR"
+      ],
+      "textParentOverflow": [],
+      "selected": [
+        "Nav Graphics"
+      ],
+      "listHeight": 656,
+      "contentHeight": 498,
+      "viewportHeight": 656,
+      "listY": 0,
+      "scroll": null,
+      "placeholders": []
+    },
+    {
+      "key": "GraphicsEN",
+      "id": "1030:879",
+      "size": [
+        1920,
+        1080
+      ],
+      "textCount": 21,
+      "fontFamilies": [
+        "Noto Sans KR"
+      ],
+      "textParentOverflow": [],
+      "selected": [
+        "Nav Graphics"
+      ],
+      "listHeight": 656,
+      "contentHeight": 534,
+      "viewportHeight": 656,
+      "listY": 0,
+      "scroll": null,
+      "placeholders": []
+    },
+    {
+      "key": "ControlsKO",
+      "id": "1030:1112",
+      "size": [
+        1920,
+        1080
+      ],
+      "textCount": 26,
+      "fontFamilies": [
+        "Noto Sans KR"
+      ],
+      "textParentOverflow": [],
+      "selected": [
+        "Nav Controls"
+      ],
+      "listHeight": 854,
+      "contentHeight": 854,
+      "viewportHeight": 656,
+      "listY": 0,
+      "scroll": {
+        "y": 0,
+        "height": 504,
+        "total": 656
+      },
+      "placeholders": []
+    },
+    {
+      "key": "GameplayKO",
+      "id": "1030:1652",
+      "size": [
+        1920,
+        1080
+      ],
+      "textCount": 24,
+      "fontFamilies": [
+        "Noto Sans KR"
+      ],
+      "textParentOverflow": [],
+      "selected": [
+        "Nav Gameplay"
+      ],
+      "listHeight": 656,
+      "contentHeight": 587,
+      "viewportHeight": 656,
+      "listY": 0,
+      "scroll": null,
+      "placeholders": []
+    },
+    {
+      "key": "GameplayEN",
+      "id": "1030:2083",
+      "size": [
+        1920,
+        1080
+      ],
+      "textCount": 24,
+      "fontFamilies": [
+        "Noto Sans KR"
+      ],
+      "textParentOverflow": [],
+      "selected": [
+        "Nav Gameplay"
+      ],
+      "listHeight": 656,
+      "contentHeight": 635,
+      "viewportHeight": 656,
+      "listY": 0,
+      "scroll": null,
+      "placeholders": []
+    },
+    {
+      "key": "ControlsEN",
+      "id": "1030:2363",
+      "size": [
+        1920,
+        1080
+      ],
+      "textCount": 26,
+      "fontFamilies": [
+        "Noto Sans KR"
+      ],
+      "textParentOverflow": [],
+      "selected": [
+        "Nav Controls"
+      ],
+      "listHeight": 866,
+      "contentHeight": 866,
+      "viewportHeight": 656,
+      "listY": 0,
+      "scroll": {
+        "y": 0,
+        "height": 497,
+        "total": 656
+      },
+      "placeholders": []
+    },
+    {
+      "key": "ControlsBottomKO",
+      "id": "1030:2727",
+      "size": [
+        1920,
+        1080
+      ],
+      "textCount": 26,
+      "fontFamilies": [
+        "Noto Sans KR"
+      ],
+      "textParentOverflow": [],
+      "selected": [
+        "Nav Controls"
+      ],
+      "listHeight": 854,
+      "contentHeight": 854,
+      "viewportHeight": 656,
+      "listY": -198,
+      "scroll": {
+        "y": 152,
+        "height": 504,
+        "total": 656
+      },
+      "placeholders": []
+    },
+    {
+      "key": "ControlsBottomEN",
+      "id": "1030:2949",
+      "size": [
+        1920,
+        1080
+      ],
+      "textCount": 26,
+      "fontFamilies": [
+        "Noto Sans KR"
+      ],
+      "textParentOverflow": [],
+      "selected": [
+        "Nav Controls"
+      ],
+      "listHeight": 866,
+      "contentHeight": 866,
+      "viewportHeight": 656,
+      "listY": -210,
+      "scroll": {
+        "y": 159,
+        "height": 497,
+        "total": 656
+      },
+      "placeholders": []
+    }
+  ],
+  "initialCrossPageHashMismatch": {
+    "id": "1018:10023",
+    "crossPageHash": "9b7d328a",
+    "componentPageHash": "1e519bfd",
+    "resolved": true
+  },
+  "focus": [
+    {
+      "frame": "1030:2727",
+      "top": 588,
+      "bottom": 636,
+      "viewportHeight": 656,
+      "ringMargin": 4,
+      "ringInside": true
+    },
+    {
+      "frame": "1030:2949",
+      "top": 588,
+      "bottom": 636,
+      "viewportHeight": 656,
+      "ringMargin": 4,
+      "ringInside": true
+    }
+  ],
+  "staticOnly": true,
+  "runtimeNotTested": [
+    "실제 스크롤·키보드 이동",
+    "저장·재지정·15초 유지 확인",
+    "범위·기본값·알파 제공 여부"
+  ]
+}
