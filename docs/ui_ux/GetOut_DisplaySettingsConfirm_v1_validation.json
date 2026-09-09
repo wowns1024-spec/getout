@@ -1,0 +1,346 @@
+{
+  "task": "S15P21E101-271",
+  "date": "2026-09-09",
+  "scope": "Figma 정적 디자인 검증; Unity 런타임 검증 제외",
+  "designApproved": true,
+  "designApprovedDate": "2026-09-09",
+  "originals": [
+    {
+      "id": "292:1046",
+      "hash": "f0a4a624"
+    },
+    {
+      "id": "235:116",
+      "hash": "cd364d5"
+    },
+    {
+      "id": "254:369",
+      "hash": "f58699fe"
+    },
+    {
+      "id": "466:5079",
+      "hash": "a677059b"
+    },
+    {
+      "id": "465:2851",
+      "hash": "cb048130"
+    }
+  ],
+  "variantCount": 6,
+  "variantNames": [
+    "Layout=Horizontal, Focus=Revert",
+    "Layout=Horizontal, Focus=None",
+    "Layout=Horizontal, Focus=Keep",
+    "Layout=Vertical, Focus=Revert",
+    "Layout=Vertical, Focus=None",
+    "Layout=Vertical, Focus=Keep"
+  ],
+  "textOverflow": [],
+  "missingFont": [],
+  "missingTextStyle": [],
+  "samples": [
+    {
+      "id": "1001:9233",
+      "name": "KO / 15s",
+      "w": 640,
+      "h": 338,
+      "seconds": "15초",
+      "ratio": 1,
+      "buttons": [
+        {
+          "main": "254:394",
+          "w": 160,
+          "h": 56,
+          "text": "되돌리기",
+          "requiredWidth": 129
+        },
+        {
+          "main": "234:64",
+          "w": 160,
+          "h": 56,
+          "text": "변경 유지",
+          "requiredWidth": 134
+        }
+      ]
+    },
+    {
+      "id": "1001:9266",
+      "name": "EN / 15s",
+      "w": 640,
+      "h": 338,
+      "seconds": "15 s",
+      "ratio": 1,
+      "buttons": [
+        {
+          "main": "254:394",
+          "w": 160,
+          "h": 56,
+          "text": "Revert",
+          "requiredWidth": 117
+        },
+        {
+          "main": "234:64",
+          "w": 193,
+          "h": 56,
+          "text": "Keep changes",
+          "requiredWidth": 193
+        }
+      ]
+    },
+    {
+      "id": "1001:9298",
+      "name": "KO / 15s",
+      "w": 640,
+      "h": 338,
+      "seconds": "15초",
+      "ratio": 1,
+      "buttons": [
+        {
+          "main": "254:394",
+          "w": 160,
+          "h": 56,
+          "text": "되돌리기",
+          "requiredWidth": 129
+        },
+        {
+          "main": "234:64",
+          "w": 160,
+          "h": 56,
+          "text": "변경 유지",
+          "requiredWidth": 134
+        }
+      ]
+    },
+    {
+      "id": "1001:9328",
+      "name": "KO / 8s",
+      "w": 640,
+      "h": 338,
+      "seconds": "8초",
+      "ratio": 0.5333333545260959,
+      "buttons": [
+        {
+          "main": "254:394",
+          "w": 160,
+          "h": 56,
+          "text": "되돌리기",
+          "requiredWidth": 129
+        },
+        {
+          "main": "234:64",
+          "w": 160,
+          "h": 56,
+          "text": "변경 유지",
+          "requiredWidth": 134
+        }
+      ]
+    },
+    {
+      "id": "1001:9358",
+      "name": "KO / 1s",
+      "w": 640,
+      "h": 338,
+      "seconds": "1초",
+      "ratio": 0.06666666931576198,
+      "buttons": [
+        {
+          "main": "254:394",
+          "w": 160,
+          "h": 56,
+          "text": "되돌리기",
+          "requiredWidth": 129
+        },
+        {
+          "main": "234:64",
+          "w": 160,
+          "h": 56,
+          "text": "변경 유지",
+          "requiredWidth": 134
+        }
+      ]
+    },
+    {
+      "id": "1001:9388",
+      "name": "KO / Paused",
+      "w": 640,
+      "h": 338,
+      "seconds": "8초",
+      "ratio": 0.5333333545260959,
+      "buttons": [
+        {
+          "main": "254:394",
+          "w": 160,
+          "h": 56,
+          "text": "되돌리기",
+          "requiredWidth": 129
+        },
+        {
+          "main": "234:64",
+          "w": 160,
+          "h": 56,
+          "text": "변경 유지",
+          "requiredWidth": 134
+        }
+      ]
+    },
+    {
+      "id": "1001:9420",
+      "name": "EN / 15s",
+      "w": 640,
+      "h": 338,
+      "seconds": "15 s",
+      "ratio": 1,
+      "buttons": [
+        {
+          "main": "254:394",
+          "w": 160,
+          "h": 56,
+          "text": "Revert",
+          "requiredWidth": 117
+        },
+        {
+          "main": "234:64",
+          "w": 193,
+          "h": 56,
+          "text": "Keep changes",
+          "requiredWidth": 193
+        }
+      ]
+    },
+    {
+      "id": "1001:9450",
+      "name": "EN / 8s",
+      "w": 640,
+      "h": 338,
+      "seconds": "8 s",
+      "ratio": 0.5333333545260959,
+      "buttons": [
+        {
+          "main": "254:394",
+          "w": 160,
+          "h": 56,
+          "text": "Revert",
+          "requiredWidth": 117
+        },
+        {
+          "main": "234:64",
+          "w": 193,
+          "h": 56,
+          "text": "Keep changes",
+          "requiredWidth": 193
+        }
+      ]
+    },
+    {
+      "id": "1001:9480",
+      "name": "EN / 1s",
+      "w": 640,
+      "h": 338,
+      "seconds": "1 s",
+      "ratio": 0.06666666931576198,
+      "buttons": [
+        {
+          "main": "254:394",
+          "w": 160,
+          "h": 56,
+          "text": "Revert",
+          "requiredWidth": 117
+        },
+        {
+          "main": "234:64",
+          "w": 193,
+          "h": 56,
+          "text": "Keep changes",
+          "requiredWidth": 193
+        }
+      ]
+    },
+    {
+      "id": "1001:9510",
+      "name": "EN / Paused",
+      "w": 640,
+      "h": 338,
+      "seconds": "8 s",
+      "ratio": 0.5333333545260959,
+      "buttons": [
+        {
+          "main": "254:394",
+          "w": 160,
+          "h": 56,
+          "text": "Revert",
+          "requiredWidth": 117
+        },
+        {
+          "main": "234:64",
+          "w": 193,
+          "h": 56,
+          "text": "Keep changes",
+          "requiredWidth": 193
+        }
+      ]
+    },
+    {
+      "id": "1001:9541",
+      "name": "KO / 8s",
+      "w": 512,
+      "h": 410,
+      "seconds": "8초",
+      "ratio": 0.5333333356039864,
+      "buttons": [
+        {
+          "main": "254:394",
+          "w": 448,
+          "h": 56,
+          "text": "되돌리기",
+          "requiredWidth": 129
+        },
+        {
+          "main": "234:64",
+          "w": 448,
+          "h": 56,
+          "text": "변경 유지",
+          "requiredWidth": 134
+        }
+      ]
+    },
+    {
+      "id": "1001:9574",
+      "name": "EN / 8s",
+      "w": 512,
+      "h": 438,
+      "seconds": "8 s",
+      "ratio": 0.5333333356039864,
+      "buttons": [
+        {
+          "main": "254:394",
+          "w": 448,
+          "h": 56,
+          "text": "Revert",
+          "requiredWidth": 117
+        },
+        {
+          "main": "234:64",
+          "w": 448,
+          "h": 56,
+          "text": "Keep changes",
+          "requiredWidth": 193
+        }
+      ]
+    }
+  ],
+  "buttonPaddingFailures": [],
+  "runtimeVerified": false,
+  "tokens": {
+    "unboundSolidPaints": [],
+    "brokenAliases": [],
+    "paintVariableCount": 14,
+    "textContrast": 13.8855340468382
+  },
+  "visualReview": {
+    "ko": true,
+    "en": true,
+    "narrow": true,
+    "variants": true
+  },
+  "originalsUnchanged": true
+}
