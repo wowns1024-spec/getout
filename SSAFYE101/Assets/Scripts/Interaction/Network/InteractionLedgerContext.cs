@@ -394,11 +394,17 @@ namespace GetOut.Interaction.Network
             TrapCatalog.Register(new TrapDefinition(
                 TrapKind.Lego,
                 _legoDetectionRadius,
-                // 표면 분류를 벽·바닥·문 셋으로 운용한다(사용자 확정) — 맵 층이 계단·가구
-                // 상판까지 Floor로 표시하므로 정의는 Floor 하나로 계단·가구 위를 함께 덮는다.
-                // enum의 나머지 값은 원문 분류를 보존한 자리고, 그 표면을 요구하는 함정이
-                // 생기면 그때 정의에 더한다.
-                TrapSurfaceKind.Floor,
+                // "레고 함정은 바닥, 계단, 벽, 천장, 가구 윗면·측면 등 모든 유효 표면에 설치할 수 있다"
+                // (GAME_RULES 290행). 맵 층이 분류를 붙이기 전에는 Floor 하나로 좁혀 두었는데, Level이
+                // 씬 프리팹 36개에 분류를 붙여(2026-09-09) 이제 원문대로 연다.
+                //
+                // Static(움직이지 않는 표면)에서 계단만 뺀 조합이다. 빼는 이유가 셋 다 다르다.
+                //   계단  설치 포즈를 표면 법선으로 정렬하는데 계단 챌면을 맞으면 레고가 벽처럼 서고
+                //         경사 콜라이더면 기울어 뜬다 — 계단 형상과 그림이 안 맞는다(사용자 확정).
+                //   문·대형 이동 오브젝트  설치물이 부모를 따라가야 하는데(원문 292행) 그 종속을
+                //         구현하지 않기로 했다 — 열리는 문에 붙은 함정이 공중에 뜬다.
+                TrapSurfaceKind.Floor | TrapSurfaceKind.Wall | TrapSurfaceKind.Ceiling
+                    | TrapSurfaceKind.FurnitureTop | TrapSurfaceKind.FurnitureSide,
                 _legoArmingSeconds,
                 new TrapEffect(
                     alertsOnTrigger: true,
