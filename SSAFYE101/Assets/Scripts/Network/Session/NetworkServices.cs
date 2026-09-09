@@ -133,6 +133,21 @@ namespace GetOut.Network
         /// </summary>
         private readonly Dictionary<PlayerId, FinalRole> _roleSnapshot = new Dictionary<PlayerId, FinalRole>(ExpectedPlayerCount);
 
+        /// <summary>
+        /// 본게임 참가자 명부. <b>씬이 바뀔 때 한 번 찍고 그대로 둔다.</b>
+        ///
+        /// <para>
+        /// 로비 백엔드가 게임 씬 로드에서 디스폰돼 이름을 물어볼 곳이 없어지므로,
+        /// 그 전에 <see cref="LobbyCoordinator"/> 의 목록에서 베껴 둔다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>비어 있는 것이 정상인 때가 있다</b> — 로비를 안 지나고 씬을 직접 연
+        /// 단독 검증. 그래서 null 이 아니라 빈 목록으로 둔다.
+        /// </para>
+        /// </summary>
+        private IReadOnlyList<MatchParticipant> _participants = System.Array.Empty<MatchParticipant>();
+
         /// <summary>집주인 1 + 도둑 4. 스냅샷 사전의 초기 크기로만 쓴다.</summary>
         private const int ExpectedPlayerCount = 5;
 
@@ -162,6 +177,16 @@ namespace GetOut.Network
         /// 붙는 순간 넘긴다.
         /// </summary>
         private Func<string> _matchStartCheck;
+
+        /// <summary>
+        /// 등록된 관전 대상 판정. Interaction 이 개인 결과·속박을 읽어 넣는다.
+        ///
+        /// <para>
+        /// <b>백엔드와 무관하다.</b> <see cref="_matchStartCheck"/> 는 붙는 순간 백엔드로
+        /// 넘겨야 하지만 이것은 <see cref="CanSpectate"/> 가 직접 부르므로 들고만 있는다.
+        /// </para>
+        /// </summary>
+        private Func<PlayerId, bool> _spectatorTargetCheck;
 
         /// <summary>
         /// 차단 사유를 문자열로 만든 것을 담아 둔다. 경기당 한 번만 만든다.
@@ -473,9 +498,67 @@ namespace GetOut.Network
             _spawnPlayers = true;
             _matchSceneActive = true;
 
+            // 신규 접수를 먼저 닫는다. 씬 전파보다 앞이어야 한다.
+            // 뒤로 가면 씬을 읽는 동안 창이 열리고, 그 사이에 들어온 사람은
+            // 로비를 거치지 않아 역할이 없다 (UI 가 이 순서로 확정, 2026-09-07).
+            SetSessionOpen(false);
+
             runner.LoadScene(SceneRef.FromIndex(buildIndex));
 
             return true;
+        }
+
+        /// <summary>
+        /// 세션의 <b>신규 접수</b>를 열거나 닫는다. <b>Host 에서만 의미가 있다.</b>
+        ///
+        /// <para>
+        /// <b>기존 참가자는 건드리지 않는다.</b> 붙어 있는 연결과 Host 서버 역할에는
+        /// 영향이 없다 — 새로 들어오는 것만 막는다. 규칙이 정한 것이 그것이다
+        /// (<c>GAME_RULES</c>: "참가 차단은 세션의 신규 접수를 닫는 것이며 기존
+        /// 참가자의 접속이나 Host 서버 역할을 종료하는 것이 아니다").
+        /// </para>
+        ///
+        /// <para>
+        /// <b>왜 <c>IsOpen</c> 인가.</b> 셋 중에서 골랐다.
+        /// </para>
+        ///
+        /// <code>
+        /// IsOpen      신규 접수를 닫는다.  규칙이 말하는 것이 이것이다
+        /// IsVisible   목록에서 숨긴다.  방 코드를 아는 사람은 그대로 들어온다 — 부족하다
+        /// MaxPlayers  정원을 줄인다.  기존 참가자 수와 얽혀 경계가 지저분하다
+        /// </code>
+        ///
+        /// <para>
+        /// <b>여는 쪽은 아직 부르는 사람이 없다.</b> 경기가 끝나고 파티 로비로 돌아가는
+        /// 흐름이 그 자리인데 그 경로가 없다. <b>그래서 <c>private</c> 로 둔다</b> —
+        /// 호출자의 요구를 모르는 채 공개 시그니처를 굳히면, 실제로 부를 때
+        /// 멱등성·순서·판정 위치가 달라 계약을 다시 바꾸게 된다.
+        /// <c>RequestLeaveLobby</c> 가 그렇게 굳어서 게임 씬에서 던진다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>씬 전환 뒤에 이 값을 만지는 것이 안전한지는 아직 모른다.</b>
+        /// 지금은 씬 전파 직전에만 부르므로 세션이 확실히 살아 있다.
+        /// 여는 쪽을 붙일 때 그 시점을 실측해야 한다.
+        /// </para>
+        /// </summary>
+        private void SetSessionOpen(bool open)
+        {
+            var runner = _sessionBackend?.ActiveRunner;
+
+            if (runner == null) { return; }
+
+            // Host 만 방의 상태를 바꾼다. 클라이언트가 불러도 아무 일도 없어야 한다.
+            if (runner.IsServer == false) { return; }
+
+            runner.SessionInfo.IsOpen = open;
+
+            // 실측이 유일한 검증 수단이라 순간을 남긴다. 이 줄이 없으면 거절 사유만
+            // 보고 「닫혀서 그런가」를 추측하게 된다.
+            //
+            // 지금은 방마다 한 번 찍힌다 — 경기 시작 하나뿐이다. 여는 쪽에 부르는
+            // 사람이 생기면(파티 로비 복귀) 두 번이 된다.
+            Debug.Log($"세션 신규 접수를 {(open ? "열었습니다" : "닫았습니다")}. room={runner.SessionInfo.Name}", this);
         }
 
         /// <summary>
@@ -990,6 +1073,34 @@ namespace GetOut.Network
             // 국면을 영원히 못 본다 — 씬 전환은 Host 만 시작하기 때문이다.
             BeginLookingForMatchBackend();
 
+            // 명부를 여기서 찍는다. 이름은 로비 백엔드가 실어 오는데 게임 씬이 열리면
+            // 그 백엔드가 디스폰돼 물어볼 곳이 없어진다. 코디네이터(_lobby)는 씬을 넘어
+            // 살아남아 마지막으로 받은 목록을 들고 있다 — 그것을 베낀다.
+            //
+            // 이 함수여야 한다 — CaptureRoles 는 LoadNetworkScene 안이고 그 함수는
+            // Host 전용(IsServer 검사)이라 클라이언트는 아예 안 돈다. 클라이언트가
+            // 끼어들 수 있는 자리는 「씬을 다 읽었다」 하나다. 티켓-184 에서 같은
+            // 함정을 실측으로 잡았다.
+            //
+            // 함수 안에서의 자리는 두 조건 사이다.
+            //   앞이어야 하는 것   NetworkSceneLoaded 알림 — 받은 UI 가 그 자리에서
+            //                    명부를 읽는데 아직 비어 있으면 안 된다
+            //   뒤로 미룬 것       BeginLookingForMatchBackend — 이 줄은 try 로 감싸여
+            //                    있지 않아서, 여기서 예외가 나면 탐색까지 같이 죽는다
+            var hadParticipants = _participants.Count > 0;
+            _participants = MatchRosterRules.Build(_lobby?.Players);
+
+            // 명부가 바뀌면 CanSpectate 의 답도 바뀐다 — 명부에 없으면 거짓이기 때문이다.
+            // 로비에서 미리 구독한 화면은 이 알림이 없으면 명부가 빈 채로 굳는다.
+            //
+            // 「새 명부가 비었나」가 아니라 「둘 중 하나라도 있었나」로 본다.
+            // 새 것만 보면 5명 → 0명이 조용히 지나간다 — 그때가 답이 제일 크게
+            // 바뀌는 순간이다. 아래 ReleaseSpawnState 도 옛 상태를 본다.
+            //
+            // 여기 둬도 위 표의 「뒤로 미룬 것」에 안 걸린다 — 이 알림은 안에서
+            // 예외를 막으므로 아래 탐색·알림을 죽이지 않는다.
+            if (hadParticipants || _participants.Count > 0) { RaiseSpectatorTargetsChanged(); }
+
             // 알림이 먼저 나가면 UI 가 로딩을 지우는데 아직 아무도 안 서 있다.
             // 구독자에서 난 예외가 스폰까지 되돌리면 안 되므로 여기서 막는다.
             try
@@ -1021,6 +1132,356 @@ namespace GetOut.Network
 
         /// <summary>경기 백엔드가 서서 국면을 물어볼 수 있는가.</summary>
         public bool IsMatchPhaseReady => _matchBackend != null && _matchBackend.IsReady;
+
+        /// <summary>
+        /// 국면 · 시계 유무 · 남은 시간을 <b>한 번에</b> 읽는다. UI 가 HUD 에 쓰는 값이다.
+        ///
+        /// <para>
+        /// <b>따로 읽지 말라는 뜻이다.</b> <see cref="CurrentMatchPhase"/> ·
+        /// <see cref="IsMatchPhaseReady"/> · <see cref="TryGetMatchElapsedSeconds"/> 를
+        /// 차례로 부르면 그 사이에 값이 바뀌어 「국면은 침입인데 시계는 아직 없음」 같은
+        /// <b>찢어진 조합</b>이 나온다. 화면에 그리면 사용자가 모순된 HUD 를 본다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>기존 조회는 그대로 둔다.</b> Interaction 어댑터가
+        /// <see cref="TryGetMatchElapsedSeconds"/> 로 본게임 경과를 받아
+        /// <c>EscapeTimeWindow.JudgeAt</c> 에 넘기는데, 그 쪽이 필요한 것은 남은 시간이
+        /// 아니라 경과다. 화면용 값과 판정용 값을 한 표면으로 합치면 둘 중 하나가
+        /// 상대에게 맞지 않는 모양이 된다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>타이머는 이 값을 주기적으로 다시 읽어 그린다.</b> 카운트다운은 초마다
+        /// 바뀌는 값이라 이벤트로 밀 수 없다 — 계약 v1 불변조건 6(폴링 금지)의
+        /// 예외이고, 그 근거는 계약 근거 문서에 적었다. 국면 전환처럼
+        /// <b>순간</b>이 필요한 것은 <see cref="MatchPhaseChanged"/> 를 쓴다.
+        /// </para>
+        ///
+        /// <para>백엔드가 아직 없으면 준비 · 시계 없음 · 0 이다.</para>
+        /// </summary>
+        public MatchPhaseSnapshot CurrentMatchSnapshot
+            => _matchBackend == null
+                ? MatchPhaseSnapshot.NotReady
+                : _matchBackend.Snapshot;
+
+        /// <summary>
+        /// 본게임 참가자 명부 — 이름과 확정 역할. <b>Host·Client 양쪽에서 읽힌다.</b>
+        ///
+        /// <para>
+        /// <c>UI_UX</c> 8.5 가 「도둑팀 상태 — 이름과 상태 아이콘」을 요구한다.
+        /// <b>상태 아이콘은 여기 없다</b> — 속박·수면·기절은 Interaction·Player 것이다.
+        /// 여기 담으면 같은 값이 두 경로로 흐르고 어느 쪽이 최신인지가 갈린다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>⚠️ 다만 UI 가 그 상태를 물을 경로가 아직 없다.</b> 조회 인터페이스
+        /// <c>IIncapacitationQuery</c> 는 <c>GetOut.Core</c> 에, 유일한 구현
+        /// <c>PlayerHealthController</c> 는 <c>GetOut.Player</c> 에 있는데
+        /// <c>GetOut.UI</c> 는 둘 다 참조하지 않는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>이 목록은 이름과 역할까지만 준다.</b> 상태를 붙이는 경로는 별도 계약이
+        /// 필요하고, 경기 결과 읽기 계약과 같은 종류의 문제다 — 값은 있는데 UI 가
+        /// 닿을 어셈블리가 없다. <b>이 목록을 쓰는 쪽이 그것까지 된다고 가정하지 않게
+        /// 여기 적어 둔다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// <b><see cref="TryResolveRole"/> 과 다른 값이다.</b> 저쪽은 <b>Host 전용</b>
+        /// 스폰용 스냅샷이라 클라이언트에서는 언제나 <c>false</c> 다. 이 목록은 전 피어가
+        /// 읽는 표시용이다. 둘이 같은 원천(<see cref="Lobby"/> 의 참가자 목록)을 보지만
+        /// 찍는 시점이 다르다 — 저쪽은 씬 로드 <b>전</b>(스폰이 바로 필요해서),
+        /// 이쪽은 씬 로드 <b>완료 후</b>(클라이언트가 그때만 끼어들 수 있어서)다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>경기 중 바뀌지 않는다.</b> 경기 중 입장이 없고, 이탈해도 항목을 지우지
+        /// 않는다 — UI 가 「이탈」로 표시할 대상이 남아 있어야 한다. 그래서 변경
+        /// 이벤트가 없고, <b>UI 는 매핑을 한 번 만들어 끝까지 쓸 수 있다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// <b>순서가 전 피어에서 같다.</b> <c>StableOrder</c> 로 정렬한다 —
+        /// 피어마다 순서가 다르면 같은 화면이 서로 다르게 그려진다.
+        /// </para>
+        ///
+        /// <para>비어 있으면 아직 본게임 씬을 안 읽었거나 로비를 안 지난 판이다.</para>
+        ///
+        /// <para>
+        /// <b>⚠️ 역할로 거를 때 <c>Unassigned</c> 를 같이 버리지 않는다.</b>
+        /// 도둑팀 HUD 를 그리려고 <c>Role == Thief</c> 로 필터하면, 어떤 이유로 역할이
+        /// <c>Unassigned</c> 로 남은 사람이 <b>화면에서 사라진다</b> — 이 목록이 그를
+        /// 일부러 담고 있는 이유가 바로 그걸 막으려는 것인데, 거르는 쪽에서 되살아난다.
+        /// </para>
+        ///
+        /// <para>
+        /// <c>Unassigned</c> 는 <b>「도둑이 아니다」가 아니라 「모른다」</b>다.
+        /// 카운트다운이 끝나면 전원 확정되므로 정상 흐름에는 없지만, 나왔을 때
+        /// <b>역할 없이 보이는 편이 사라지는 것보다 낫다.</b>
+        /// </para>
+        /// </summary>
+        public IReadOnlyList<MatchParticipant> MatchParticipants => _participants;
+
+        /// <summary>
+        /// <b>지금 이 사람을 관전해도 되는가.</b> 모르면 언제나 거짓이다.
+        ///
+        /// <para>
+        /// 판정은 Interaction 이 한다 — 개인 결과가 미확정이고 속박이 아닌 도둑이다.
+        /// 이 클래스는 <b>부르기 전후로 지키는 약속</b>만 담당한다.
+        /// </para>
+        ///
+        /// <code>
+        /// 1  명부에 없는 id 면        거짓
+        /// 2  술어가 없으면            거짓
+        /// 3  술어를 부른다
+        /// 4  술어가 던지면            거짓 (예외는 밖으로 안 나간다)
+        /// </code>
+        ///
+        /// <para>
+        /// <b>1번을 이 클래스가 하는 것은 UI 요청이다</b> (2026-09-04) — 공개 표면의
+        /// 약속이 술어 구현과 무관해야 한다. 명부를 이미 들고 있고 정원이
+        /// <see cref="LobbyRules.RequiredPlayerCount"/> 명이라 훑는 비용은 없다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>다만 호출마다 클로저가 하나 생긴다</b> — 아래 예외 로그가 <c>id</c> 를
+        /// 캡처하기 때문이고, 술어가 던지지 않아도 만들어진다. 알림을 받았을 때만
+        /// 도는 경로라 전이 1회당 정원만큼이다. 프레임마다 부르면 그 가정이 깨진다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>명부가 비어 있는 구간은 전부 거짓이다.</b> 로비와 씬 로드 이전이 그렇고,
+        /// 그때는 관전할 대상 자체가 없으므로 맞는 답이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>목록으로 내지 않는다.</b> 부를 때마다 새 목록을 만들면 프레임마다
+        /// 쓰레기가 쌓인다. 정원이 5명이라 UI 가
+        /// <see cref="MatchParticipants"/> 를 이 술어로 거르는 편이 싸다 (UI 동의).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>술어 안에 계약에 없는 조건이 하나 더 있다 — 아바타 존재 확인.</b>
+        /// Interaction 이 <c>Runner.TryGetPlayerObject</c> 실패를 거짓으로 처리한다
+        /// (S15P21E101-220 에서 통보받음). <b>결과·팀·접속·속박 조건을 대신하는
+        /// 주 판정이 아니고, 실제로 관전 가능한 아바타가 존재하는지를 확인하는
+        /// 마지막 안전 조건이다</b> (UI 표현 그대로, 유지하기로 확정).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>「주 판정이 아니다」를 적어 두는 이유.</b> 그 말이 없으면 다음 사람이
+        /// 중복 검사로 보고 지운다. 계약 문서에 없고 코드에만 있는 조건은
+        /// 그렇게 사라진다.
+        /// </para>
+        /// </summary>
+        public bool CanSpectate(PlayerId id)
+            => SpectatorTargetRules.CanSpectate(
+                _participants,
+                _spectatorTargetCheck,
+                id,
+                exception =>
+                {
+                    // 무엇이 안 됐는지 적는다. 예외만 찍으면 읽는 사람이 관전 문제인지 모른다.
+                    Debug.LogError(
+                        $"관전 대상 판정이 던졌습니다. id={id} — 그 사람이 관전 대상에서 "
+                        + "빠졌을 수 있습니다. 아래 예외를 보세요.", this);
+                    Debug.LogException(exception, this);
+                });
+
+        /// <summary>
+        /// 관전 대상 <b>판정이 준비됐는가.</b> 준비 전에는
+        /// <see cref="CanSpectate"/> 가 전원 거짓이다.
+        ///
+        /// <para>
+        /// <b>준비된 것은 「대상」이 아니라 「판정」이다.</b> 이 값이 참이어도
+        /// 관전할 사람이 있다는 뜻은 아니다 — 물어볼 곳이 생겼다는 뜻이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>왜 필요한가.</b> <see cref="CanSpectate"/> 는 「판정이 없다」와
+        /// 「판정했는데 아니다」를 같은 거짓으로 낸다. 씬이 갈릴 때 술어를 꽂는
+        /// 쪽과 뽑는 쪽이 서로 다른 컴포넌트라, 두 사건 사이가 벌어지면 그 틈에
+        /// <b>전원 거짓</b>이 된다. 그 구간을 「관전할 사람이 없다」로 읽으면
+        /// UI 가 관전 화면을 껐다 켠다 (UI 요청, 2026-09-07).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>명부와 같이 보면 세 상태가 갈린다.</b>
+        /// </para>
+        ///
+        /// <code>
+        /// 명부 비었다                      로비이거나 씬을 아직 안 읽었다
+        /// 명부 있다 · 준비 false            전환 중.  「전원 거짓」은 답이 아니라 모름이다
+        /// 명부 있다 · 준비 true · 전원 거짓   실제로 관전할 사람이 없다
+        /// </code>
+        ///
+        /// <para>
+        /// <b>이 값이 바뀌는 순간은 <see cref="SpectatorTargetsChanged"/> 가
+        /// 나는 순간이다.</b> 값이 바뀌는 자리가 셋이고 전부 그 알림을 내므로
+        /// 알림을 새로 만들지 않는다. 받은 쪽은 알림에서 이 값을 다시 읽으면 된다.
+        /// </para>
+        ///
+        /// <code>
+        /// 등록·교체   RegisterSpectatorTargetCheck     테스트로 덮었다
+        /// 해제       UnregisterSpectatorTargetCheck   테스트로 덮었다
+        /// 정리       ReleaseMatchBackend              코드로만 확인했다  ⚠️
+        /// </code>
+        ///
+        /// <para>
+        /// <b>「정리」는 테스트가 없다.</b> 그 경로는 경기 백엔드가 있어야 돌아서,
+        /// <c>Awake</c> 를 안 태우는 배선 테스트로는 재지 못한다.
+        /// <b>그 자리의 <c>hadSpectatorCheck</c> 가드나 알림을 지우면 어떤 테스트도
+        /// 깨지지 않는다.</b> 실제로는 방이 끝날 때 UI 가 알림을 못 받아,
+        /// 준비되지 않은 상태를 준비된 것으로 보게 된다 — 이 표면이 없애려는
+        /// 혼동 그대로다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>지금 그렇게 도는 것은 실측으로 확인돼 있다.</b> 2026-09-04 관전 표면
+        /// 실측에서 방을 끝냈을 때 알림 #3 이 「술어만 없어졌다(명부는 1명인데
+        /// 불가)」로 나왔다. 그 알림은 <c>hadSpectatorCheck</c> 가 참일 때만 나므로,
+        /// <b>그 순간 이 값이 참에서 거짓으로 간 것이다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// <b>그래서 남은 것은 회귀 감지뿐이고 실측으로는 안 된다</b> — 한 번 본 것이
+        /// 다음에 지워지는 것을 막지 못한다. <b>그 자리를 고칠 때는 손으로 확인한다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// <b>이 값으로 할 수 없는 것.</b>
+        /// </para>
+        ///
+        /// <code>
+        /// 「누가」 관전 대상인지   CanSpectate 를 사람마다 물어야 한다
+        /// 전환이 얼마나 걸리는지   알 수 없다.  시간으로 추정하는 용도가 아니다
+        /// 경기 종료 판단         무관하다.  Host 의 종료 확정을 따른다
+        /// </code>
+        ///
+        /// <b>세 번째가 제일 위험하다.</b> 준비 <c>false</c> 를 경기 종료로 읽으면
+        /// 전환 중에 결과 화면이 뜬다.
+        /// </summary>
+        public bool IsSpectatorTargetCheckReady => _spectatorTargetCheck != null;
+
+        /// <summary>
+        /// 관전 가능한 대상 집합이 바뀐 순간. <b>누가 바뀌었는지는 싣지 않는다.</b>
+        ///
+        /// <para>
+        /// 받은 쪽은 <see cref="MatchParticipants"/> 를 <see cref="CanSpectate"/> 로
+        /// 다시 거르면 된다. 「누가」를 실어도 결국 전체를 다시 훑게 되므로 싣지 않는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>이게 없으면 UI 가 매 프레임 물어야 한다</b> — 그게 폴링이고 계약 v1
+        /// 불변조건 6 이 금지한다. <see cref="MatchPhaseChanged"/> 와 같은 이유·같은 모양이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>답이 달라지는 모든 자리에서 낸다.</b> Interaction 이 내는 것은 하나이고
+        /// 나머지 넷은 이 클래스가 낸다.
+        /// </para>
+        ///
+        /// <code>
+        /// Interaction   탈출·속박·속박 해제·이탈로 집합이 달라질 때
+        /// 이 클래스     술어가 등록·교체·해제될 때
+        ///               명부가 찰 때     (씬 로드 완료)
+        ///               명부가 비워질 때  (방 종료)
+        ///               술어를 놓을 때    (경기 백엔드 정리)
+        /// </code>
+        ///
+        /// <para>
+        /// <b>같은 값으로 다시 등록하면 내지 않는다.</b> 답이 안 바뀌었는데 알리면
+        /// 받는 쪽이 명부를 헛되이 다시 훑는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>방이 끝날 때는 두 번 날 수 있다.</b> 술어와 명부를 각각 놓기 때문이다
+        /// (<c>AbandonLobbyBackend</c>). 두 번 다 답은 「전부 거짓」이라 받는 쪽은
+        /// 그냥 다시 거르면 된다 — 지우려면 두 정리 함수가 서로를 알아야 해서 두지 않았다.
+        /// </para>
+        /// </summary>
+        public event Action SpectatorTargetsChanged;
+
+        /// <summary>
+        /// <b>Interaction 이 부른다.</b> 유효 대상 집합이 달라졌음을 알린다.
+        ///
+        /// <para>
+        /// 집합이 실제로 달라지지 않았으면 부르지 않아도 된다 — 이미 속박된 대상에
+        /// 속박이 또 적용되는 경우 같은 것 (2026-09-04 UI 합의).
+        /// </para>
+        /// </summary>
+        public void NotifySpectatorTargetsChanged() => RaiseSpectatorTargetsChanged();
+
+        /// <summary>
+        /// 구독자에서 난 예외를 여기서 막는다. 안 막으면 부른 쪽으로 올라가는데,
+        /// 그 쪽은 Interaction 의 상태 전이 코드다 —
+        /// <see cref="HandleMatchPhaseChanged"/> 와 같은 이유다.
+        /// </summary>
+        private void RaiseSpectatorTargetsChanged()
+        {
+            try
+            {
+                SpectatorTargetsChanged?.Invoke();
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogError(
+                    "관전 대상 변경 구독자가 던졌습니다 — 관전 화면이 옛 대상을 "
+                    + "들고 있을 수 있습니다. 아래 예외를 보세요.", this);
+                Debug.LogException(exception, this);
+            }
+        }
+
+        /// <summary>
+        /// 국면이 바뀐 순간. <b>새 국면</b>을 넘긴다. <b>Host·Client 양쪽에서 발생한다.</b>
+        ///
+        /// <para>
+        /// <c>UI_UX</c> 8.5 가 「단계 전환 시 짧은 공지」와 「본게임 5분에 자동차·하수구
+        /// 활성화 자막」을 요구한다. <b>공지는 「바뀐 순간」이 있어야 띄운다.</b>
+        /// 조회만 있으면 UI 가 직전 값을 들고 매 프레임 비교해야 하는데, 그게 폴링이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>구독을 유지해도 된다.</b> 경기 백엔드는 판마다 교체되지만 이 이벤트는
+        /// 이 클래스의 것이고, 이 클래스는 <c>DontDestroyOnLoad</c> 로 세션을 넘어 산다.
+        /// 붙고 놓는 것은 안에서 한다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>늦게 들어온 피어는 못 받는다.</b> 이미 지나간 전이는 그 피어에게 일어난
+        /// 적이 없다. 현재 값은 <see cref="CurrentMatchSnapshot"/> 으로 얻는다 —
+        /// <see cref="NetworkSceneLoaded"/> 와 조회 표면이 같이 있는 것과 같은 구조다.
+        /// </para>
+        /// </summary>
+        public event Action<MatchPhase> MatchPhaseChanged;
+
+        /// <summary>
+        /// 백엔드의 전이를 받아 밖으로 넘긴다.
+        ///
+        /// <para>
+        /// 구독자에서 난 예외를 여기서 막는다. 여기를 지나면 백엔드의
+        /// <c>Render</c> 로 올라가 그 프레임의 다른 렌더가 끊긴다 —
+        /// <see cref="NetworkSceneLoaded"/> · <see cref="PlayerLeftSession"/> 과 같은 이유다.
+        /// </para>
+        /// </summary>
+        private void HandleMatchPhaseChanged(MatchPhase phase)
+        {
+            try
+            {
+                MatchPhaseChanged?.Invoke(phase);
+            }
+            catch (System.Exception exception)
+            {
+                // 무엇이 안 됐는지 적는다. 예외만 찍으면 읽는 사람이 화면 문제인지
+                // 모른다 — 이 구독자는 전환 공지·자막을 띄우는 쪽이다.
+                Debug.LogError(
+                    $"국면 변경 구독자가 던졌습니다. phase={phase} — 전환 공지나 자막이 "
+                    + "안 떴을 수 있습니다. 아래 예외를 보세요.", this);
+                Debug.LogException(exception, this);
+            }
+        }
 
         /// <summary>
         /// 경기 시작이 막힌 사유. 막히지 않았으면 빈 문자열이다.
@@ -1116,6 +1577,124 @@ namespace GetOut.Network
             _matchStartCheck = check;
 
             _matchBackend?.SetStartCheck(check);
+        }
+
+        /// <summary>
+        /// 경기 시작 조건 검사를 <b>내가 넣은 것일 때만</b> 해제한다.
+        ///
+        /// <para>
+        /// <b>왜 필요한가.</b> <see cref="RegisterMatchStartCheck"/> 는 덮어쓰기라
+        /// <c>null</c> 을 넘기면 누구 것이든 지워진다. 씬이 겹치는 순간
+        /// (다음 씬 설치 → 이전 씬 파괴)에 내려가는 컴포넌트가 <b>뒤에 등록된
+        /// 검사를 지운다.</b> 그러면 경기 시작 차단 사유가 조용히 사라진다 —
+        /// 예외도 경고도 남지 않는다 (S15P21E101-220 에서 J3 가 지적).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>참조가 아니라 델리게이트 값으로 비교한다</b>
+        /// (<see cref="Delegate.Equals(object)"/>. <c>==</c> 가 아니다 —
+        /// 타입 매개변수에서는 그것이 참조 비교가 된다).
+        /// <c>event -=</c> 와 같은 규약이다. 참조로 비교하면
+        /// <c>Register(CheckMatchStart)</c> 와 <c>Unregister(CheckMatchStart)</c> 가
+        /// <b>서로 다른 델리게이트가 되어 영원히 해제되지 않는다</b> — 메서드 그룹은
+        /// 호출 지점마다 새로 만들어진다. 호출자가 필드에 담아 두어야만 동작하는
+        /// 표면은 계약이 아니다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>내 것이 아니면 아무 일도 하지 않는다.</b> <c>null</c> 을 넘겨도
+        /// 그렇다 — 해제할 대상을 말하지 않은 것이므로 지울 근거가 없다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>검사가 이미 돈 뒤에는 차단이 풀리지 않는다.</b> 시작 검사는
+        /// 준비 → 침입 경계에서 <b>한 번만</b> 돈다
+        /// (<c>FusionMatchBackend.HostRunStartCheckIfDue</c> 의 <c>_startCheckDone</c>).
+        /// 그 시점이 지난 뒤 해제하면 <c>_matchStartCheck</c> 와 백엔드의 검사는
+        /// 비워지지만 <b>복제된 차단 상태와 사유는 그대로 남는다.</b>
+        /// 되돌리는 자리는 백엔드 재설정 하나뿐이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>그래서 해제로 「경기를 시작시킬」 수는 없다.</b> 차단된 뒤에 새 검사를
+        /// 등록해도 다시 돌지 않아, 통과하는 검사를 넣어도 준비 단계에 머문다.
+        /// <b>이 표면이 고치는 것은 「남의 검사를 지우는 것」 하나다.</b>
+        /// </para>
+        /// </summary>
+        public void UnregisterMatchStartCheck(Func<string> check)
+        {
+            // 내 것이 아니면(null 후보 포함) 아무 일도 하지 않는다.
+            if (RegistrationOwnership.CanRelease(_matchStartCheck, check) == false) { return; }
+
+            _matchStartCheck = null;
+
+            _matchBackend?.SetStartCheck(null);
+        }
+
+        /// <summary>
+        /// 관전 대상 판정을 등록한다. <b>Interaction 설치 컴포넌트가 부른다.</b>
+        ///
+        /// <para>
+        /// 술어는 「이 사람을 관전해도 되는가」다 — 개인 결과가 미확정이고 속박이
+        /// 아닌 도둑. <b>수면·기절은 조건이 아니다</b> (스스로 풀리므로 자유 도둑이다).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>언제 불러도 된다.</b> 경기 백엔드와 무관하고, 등록 전에 물어보면
+        /// <see cref="CanSpectate"/> 가 거짓을 낸다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>등록·교체·해제 모두 <see cref="SpectatorTargetsChanged"/> 를 낸다.</b>
+        /// 등록 순간에 답이 달라지기 때문이다 — 그 전에는 전부 거짓이었다.
+        /// <c>null</c> 을 넘기면 해제다. <b>같은 것을 다시 넣으면 내지 않는다.</b>
+        /// </para>
+        /// </summary>
+        public void RegisterSpectatorTargetCheck(Func<PlayerId, bool> check)
+        {
+            // 같은 것을 다시 넣으면 답이 안 바뀐다. 그때는 알리지 않는다.
+            if (ReferenceEquals(_spectatorTargetCheck, check)) { return; }
+
+            _spectatorTargetCheck = check;
+
+            RaiseSpectatorTargetsChanged();
+        }
+
+        /// <summary>
+        /// 관전 대상 판정을 <b>내가 넣은 것일 때만</b> 해제한다.
+        ///
+        /// <para>
+        /// <b>왜 필요한가.</b> <see cref="RegisterSpectatorTargetCheck"/> 에
+        /// <c>null</c> 을 넘기면 누구 것이든 지워진다. 씬이 겹치는 순간
+        /// 내려가는 컴포넌트가 <b>뒤에 등록된 술어를 지우고</b>, 그러면 관전이
+        /// 통째로 꺼진다 — <see cref="CanSpectate"/> 가 전부 거짓을 낸다.
+        /// 예외도 경고도 남지 않아 원인이 보이지 않는다
+        /// (S15P21E101-220 에서 J3 가 지적).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>참조가 아니라 델리게이트 값으로 비교한다</b>
+        /// (<see cref="Delegate.Equals(object)"/>. <c>==</c> 가 아니다 —
+        /// 타입 매개변수에서는 그것이 참조 비교가 된다).
+        /// <c>event -=</c> 와 같은 규약이라 호출자가 델리게이트를 필드에 담아
+        /// 두지 않아도 된다. <see cref="UnregisterMatchStartCheck"/> 와 같은 이유다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>실제로 비웠을 때만 <see cref="SpectatorTargetsChanged"/> 를 낸다.</b>
+        /// 안 비웠으면 답이 안 바뀌었으니 알릴 것이 없다 —
+        /// <see cref="RegisterSpectatorTargetCheck"/> 의 규약과 같다.
+        /// </para>
+        /// </summary>
+        public void UnregisterSpectatorTargetCheck(Func<PlayerId, bool> check)
+        {
+            // 내 것이 아니면 아무 일도 하지 않는다. Register 쪽 ReferenceEquals 와 뜻이 다르다 —
+            // 저쪽은 「알릴 필요 없나」, 이쪽은 「내 것인가」를 본다. 통일하지 않는다.
+            if (RegistrationOwnership.CanRelease(_spectatorTargetCheck, check) == false) { return; }
+
+            _spectatorTargetCheck = null;
+
+            RaiseSpectatorTargetsChanged();
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -1228,6 +1807,11 @@ namespace GetOut.Network
                     // 등록이 백엔드보다 먼저 올 수 있다. 들고 있던 검사를 여기서 넘긴다.
                     _matchBackend.SetStartCheck(_matchStartCheck);
 
+                    // 국면 전이를 밖으로 이어 낸다. 백엔드는 경기마다 교체되는
+                    // 오브젝트라 UI 가 직접 구독하면 판마다 다시 붙어야 한다 —
+                    // 여기서 한 번 받아 이 클래스의 이벤트로 넘긴다.
+                    _matchBackend.PhaseChanged += HandleMatchPhaseChanged;
+
                     // 붙은 순간을 남긴다. 이 줄이 없으면 "국면이 안 바뀐다" 는 신고가 들어와도
                     // 백엔드를 못 찾은 것인지 전이가 안 된 것인지 로그로 못 가른다.
                     // 클라이언트에도 찍혀야 한다 — 스폰은 Host 만 하지만 찾기는 전원이 한다.
@@ -1278,15 +1862,30 @@ namespace GetOut.Network
         /// </summary>
         private void ReleaseMatchBackend()
         {
+            // 구독을 먼저 끊는다. 참조를 버린 뒤에는 끊을 대상이 없다.
+            //
+            // 디스폰된 백엔드가 Despawned 에서 자기 이벤트를 비우지만, 그 순서를
+            // 여기서 기대하지 않는다 — 백엔드를 못 찾아 놓는 경로도 있다.
+            if (_matchBackend != null) { _matchBackend.PhaseChanged -= HandleMatchPhaseChanged; }
+
             _matchBackend = null;
 
-            // 검사도 같이 놓는다. 등록한 것은 게임 씬의 설치 컴포넌트인데 이 클래스는
+            // 검사 둘을 같이 놓는다. 등록한 것은 게임 씬의 설치 컴포넌트인데 이 클래스는
             // DontDestroyOnLoad 라 씬을 넘어 산다. 안 놓으면 파괴된 오브젝트를 가리키는
             // 델리게이트가 남아, 다음 경기에서 그걸 부르게 된다.
+            //
+            // 관전 판정은 놓는 것 자체가 답을 바꾼다 — 놓은 뒤에는 CanSpectate 가
+            // 전부 거짓이다. 그래서 알림을 같이 낸다.
             _matchStartCheck = null;
+            var hadSpectatorCheck = _spectatorTargetCheck != null;
+            _spectatorTargetCheck = null;
             _cachedBlockReason = string.Empty;
 
             StopLookingForMatchBackend();
+
+            // 알림은 정리가 다 끝난 뒤에 낸다. 중간에 내면 구독자가 되물었을 때
+            // 반쯤 정리된 상태를 본다.
+            if (hadSpectatorCheck) { RaiseSpectatorTargetsChanged(); }
         }
 
         private void HandleHostLost() => _lobby?.NotifyHostLeft();
@@ -1337,8 +1936,24 @@ namespace GetOut.Network
             // 다음 방에서도 집주인 자리에 선다. 역할은 방마다 새로 정한다.
             _roleSnapshot.Clear();
 
+            // 명부도 같이 버린다. 남겨두면 다음 방의 HUD 에 지난 판의 이름이 뜬다.
+            //
+            // null 이 아니라 빈 목록으로 되돌린다 — 읽는 쪽이 null 검사를 하지 않아도
+            // 되게 한 것이 이 표면의 약속이다.
+            //
+            // 비우는 것 자체가 CanSpectate 의 답을 바꾼다 — 명부에 없으면 거짓이다.
+            // 그래서 담고 있던 것이 있었으면 알림을 낸다. 이 함수만 도는 경로가
+            // 있어서(러너 종료) ReleaseMatchBackend 의 알림에 기댈 수 없다.
+            var hadParticipants = _participants.Count > 0;
+            _participants = System.Array.Empty<MatchParticipant>();
+
             // 게임 씬으로 옮겨간 값을 되돌린다. 이게 없으면 다음 방이 게임 씬에서 열린다.
             RestorePreGameScene();
+
+            // 알림은 정리가 다 끝난 뒤에 낸다. 중간에 내면 구독자가 되물었을 때
+            // 반쯤 정리된 상태 — 아직 게임 씬으로 남아 있는 값 — 을 본다.
+            // ReleaseMatchBackend 도 같은 이유로 맨 뒤에서 낸다.
+            if (hadParticipants) { RaiseSpectatorTargetsChanged(); }
         }
 
         // ────────────────────────────────────────────────────────────

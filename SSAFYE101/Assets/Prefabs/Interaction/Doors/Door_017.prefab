@@ -75,6 +75,7 @@ MonoBehaviour:
   _sightProbeHeight: 1
   _IsOpen:
     RawValue: 0
+  _OpenerPosition: {x: 0, y: 0, z: 0}
 --- !u!114 &7070500917008681426
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -133,6 +134,10 @@ PrefabInstance:
     - target: {fileID: 2333673257055370868, guid: 8becc612189fec346a1145d89d24def2, type: 3}
       propertyPath: m_Name
       value: door_017
+      objectReference: {fileID: 0}
+    - target: {fileID: 2333673257055370868, guid: 8becc612189fec346a1145d89d24def2, type: 3}
+      propertyPath: m_Layer
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 3110034447159616718, guid: 8becc612189fec346a1145d89d24def2, type: 3}
       propertyPath: m_LocalPosition.x

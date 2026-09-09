@@ -15,6 +15,12 @@ namespace GetOut.Interaction.Network
     {
         [SerializeField] private InteractionLedgerContext _context;
 
+        // "탈출 완료 즉시 해당 캐릭터의 네트워크 월드 오브젝트를 제거한다"(GAME_RULES 193행).
+        // 관전 카메라(UI·Player)가 아직 없으면 탈출한 본인 화면이 빈다 — 그때 임시로 끌 수 있는 문이다. 규칙값은 참.
+        [SerializeField] private bool _removeAvatarOnEscape = true;
+
+        private ChangeDetector _changeDetector;
+
         // 복제 상태 — 클라이언트 표시용(종료 연출·정산 진입).
         [Networked] public byte EndReasonState { get; private set; }
         [Networked] public NetworkBool HomeownerWins { get; private set; }
@@ -95,12 +101,10 @@ namespace GetOut.Interaction.Network
         // 기존 동작을 유지한다.
         public bool IsMatchReady => _context != null && _context.Match != null;
 
+        // 모든 피어가 컨텍스트에 자기를 등록한다 — 관전 술어(클라이언트 UI가 부른다)가 복제된
+        // 개인 결과를 여기서 읽기 때문. Host 전용 입구는 각 메서드가 HasStateAuthority로 거른다.
         public override void Spawned()
         {
-            if (!HasStateAuthority)
-            {
-                return;
-            }
             if (_context == null)
             {
                 _context = InteractionLedgerContext.FindInScene(gameObject.scene);
@@ -111,6 +115,25 @@ namespace GetOut.Interaction.Network
                 return;
             }
             _context.MatchAuthority = this;
+            _changeDetector = GetChangeDetector(ChangeDetector.Source.SimulationState);
+        }
+
+        // 개인 결과 복제가 바뀌면(탈출·체포·이탈·명부 도착) 관전 대상 집합이 달라졌을 수 있다 —
+        // 누가 바뀌었는지는 싣지 않는다(받는 쪽이 명부를 다시 거른다 — Network 216 계약).
+        public override void Render()
+        {
+            if (_changeDetector == null || _context == null)
+            {
+                return;
+            }
+            foreach (string change in _changeDetector.DetectChanges(this))
+            {
+                if (change == nameof(OutcomeStates) || change == nameof(ThiefCountState) || change == nameof(ThiefActorIds))
+                {
+                    _context.NotifySpectatorTargetsChanged();
+                    return;
+                }
+            }
         }
 
         // 경기 시작 입구 — 국면 전환(본게임 개시) 배선이 도둑 명부와 함께 부른다.
@@ -129,12 +152,16 @@ namespace GetOut.Interaction.Network
         // 호출한 어댑터는 하수구를 소모하지 않는다.
         public EscapeResolution HostResolveSewerEscape(int escapedActorId)
         {
-            if (!HasStateAuthority || !IsMatchReady)
+            if (!HasStateAuthority || !IsMatchReady || _context.Match.IsEnded)
             {
+                // 종료 뒤의 완료 통보(같은 틱 경쟁·시계 되감기)는 코어가 순서 위반으로 던진다 — 어댑터가 거른다.
+                // FixedUpdateNetwork 안에서 던지면 홀드 어댑터가 Completed 상태로 굳어 다시는 안 풀린다(플레이 실측 2026-09-06).
                 return default;
             }
             EscapeResolution resolution = _context.Match.ResolveSewerEscape(escapedActorId);
             AfterResolution();
+            // 하수구는 즉시 — 구멍으로 내려간 사람이 사라진 뒤에 뚜껑이 닫힌다(SewerLidView가 1.5초 뒤 닫는다).
+            HostRemoveEscapedAvatar(escapedActorId, 0f);
             return resolution;
         }
 
@@ -142,13 +169,124 @@ namespace GetOut.Interaction.Network
         // 코어 한 호출 안이다. "출발은 되돌릴 수 없다".
         public EscapeResolution HostResolveCarDeparture(IReadOnlyList<int> departedOccupants)
         {
-            if (!HasStateAuthority || !IsMatchReady)
+            if (!HasStateAuthority || !IsMatchReady || _context.Match.IsEnded)
             {
-                return default;
+                return default; // 위와 같은 이유 — 종료 뒤 출발 완료는 거른다
             }
             EscapeResolution resolution = _context.Match.ResolveCarDeparture(departedOccupants);
             AfterResolution();
+            // 출발한 좌석 전원이 같은 결과를 받는다 — 한 명씩, 다만 주행 연출이 끝난 뒤에 몸을 내린다.
+            // 좌석 앵커가 차 뿌리 아래라 탑승자는 차와 함께 떠나야 한다 — 즉시 내리면 빈 차가 떠난다.
+            float delay = DepartureViewSeconds();
+            for (int i = 0; i < departedOccupants.Count; i++)
+            {
+                HostRemoveEscapedAvatar(departedOccupants[i], delay);
+            }
             return resolution;
+        }
+
+        // 탈출자의 몸을 내린다 — "탈출 완료 즉시 해당 캐릭터의 네트워크 월드 오브젝트를 제거하여 게임 공간의
+        // 시각·충돌·전투·상호작용 대상에서 제외한다"(GAME_RULES 193~194행). 접속·PlayerRef·참가자 명부·
+        // 개인 결과·경기 통계는 그대로다 — 탈출자는 아바타 없는 관전자로 남는다.
+        //
+        // <b>Network의 PlayerSpawner.Despawn이 아니라 Runner.Despawn을 부른다.</b> 스포너의 것은 자리 배정과
+        // "이미 세웠다" 표시까지 지워서 같은 판에 다시 스폰될 길을 연다 — 규칙은 반대다("같은 경기 안에서 다시
+        // 스폰하지 않는다"). 표시를 남긴 채 몸만 내리면 스포너의 재스폰 경로(입장·씬 로드 완료)가 스스로 건너뛰고,
+        // 다음 경기에서 씬이 다시 열릴 때는 스포너가 표시를 비우므로 정상 생성된다(GAME_RULES 196행 — 차단은
+        // 현재 경기 범위에만 유지하고 복귀·다음 경기에서 푼다).
+        //
+        // <b>이 차단은 전제 셋 위에 서 있다.</b> 하나라도 깨지면 스포너의 표시에 기대지 말고 차단을 여기서
+        // 개인 결과로 다시 판단해야 한다(우리는 그 값을 이미 들고 있다 — TryGetOutcome).
+        // 목록의 정본은 Network의 PlayerSpawner._requested 필드 주석이고, 여기 사본을 두는 이유는
+        // 부르는 쪽이 전제를 모른 채 이 함수를 쓰면 안 되기 때문이다.
+        //
+        // 1) <b>경기 중에는 씬을 다시 로드하지 않는다.</b> 표시를 비우는 자리(NotifySceneChanged) 바로 다음이
+        //    스포너의 전원 스폰이라, 경기 도중 씬 재로드 경로(레벨 전환 등)가 생기면 차단이 풀리는 데 그치지
+        //    않고 그 자리에서 탈출자가 다시 세워진다.
+        // 2) <b>진행 중인 경기에 다시 들어올 수 없다.</b> 이탈 경로(HandlePlayerLeft → PlayerSpawner.Despawn)는
+        //    누구에게든 표시를 지운다 — 탈출자가 세션을 떠나면 차단이 열린다. 지금 증상이 없는 것은 참가 차단이
+        //    재참가를 막고 있어서다. 재연결이나 참가 차단 완화가 들어오면 깨진다.
+        // 3) <b>Host가 바뀌지 않는다.</b> 그 표시는 Host 프로세스의 로컬 집합이고 복제되지 않는다 — Host 이전이
+        //    생기면 새 Host의 집합은 비어 있어 탈출자 전원이 다시 스폰 가능해진다. 앞의 둘은 "언제 지워지나"고
+        //    이것은 "어디에 있나"라, 지우는 자리를 다 지켜도 안 걸린다.
+        //
+        // 셋 다 규칙이 알파 범위에서 보장한다(재연결·Host 이전 제외, 진행 중 참가 차단). Network와 대조함
+        // (2026-09-07 씬 재로드, 2026-09-09 나머지 둘).
+        //
+        // 결과가 탈출(Victory·Escaped)인 배우만 내린다 — 체포·이탈은 몸을 내리는 사건이 아니다(체포된 도둑은
+        // 맵에 남고, 이탈자는 이미 스포너가 걷었다). 명부 밖(집주인)은 TryGetOutcome이 거짓으로 막는다.
+        //
+        // 시점: 하수구는 즉시, 자동차는 <b>주행 연출이 끝난 뒤</b>(EscapeCarDepartureView.DepartSeconds, 기본 4초).
+        // 탑승자는 좌석 앵커를 통해 차 뿌리 아래에 붙어 함께 떠나므로 즉시 내리면 빈 차가 떠나는 그림이 된다
+        // (사용자 지적 2026-09-07). 판정에서 빠지는 것은 이 지연과 무관하다 — 개인 결과는 출발 확정 순간
+        // 이미 확정됐고(미확정 집합에서 빠진다) 좌석도 "떠난 탑승자"로 넘어갔다. 그 사이 차는 30m 넘게 멀어진다.
+        private void HostRemoveEscapedAvatar(int actorId, float delaySeconds)
+        {
+            if (!_removeAvatarOnEscape || Runner == null)
+            {
+                return;
+            }
+            if (delaySeconds > 0f)
+            {
+                SchedulePendingRemoval(actorId, Runner.Tick + Mathf.CeilToInt(delaySeconds / Runner.DeltaTime));
+                return;
+            }
+            if (!TryGetOutcome(actorId, out PersonalOutcome outcome)
+                || (outcome != PersonalOutcome.Escaped && outcome != PersonalOutcome.Victory))
+            {
+                return;
+            }
+            if (!Runner.TryGetPlayerObject(PlayerRef.FromRaw(actorId), out NetworkObject avatar) || avatar == null)
+            {
+                return; // 이미 없다 — 이탈·중복 통보
+            }
+            Runner.Despawn(avatar);
+            // 관전 대상 집합이 달라졌다. 개인 결과 복제 변경으로도 알리지만(Render), 몸이 사라진 것 자체는
+            // 이 어댑터의 복제값이 아니라 알림이 안 나간다 — 여기서 한 번 더 민다(받는 쪽이 다시 거른다).
+            _context.NotifySpectatorTargetsChanged();
+        }
+
+        // 미룬 제거 — (배우, 내릴 틱). Host 전용이라 복제하지 않는다. 연출 시간이 지나면 FixedUpdateNetwork가 내린다.
+        private readonly List<(int ActorId, int DueTick)> _pendingAvatarRemovals = new List<(int, int)>();
+
+        private void SchedulePendingRemoval(int actorId, int dueTick)
+        {
+            for (int i = 0; i < _pendingAvatarRemovals.Count; i++)
+            {
+                if (_pendingAvatarRemovals[i].ActorId == actorId)
+                {
+                    return; // 같은 배우의 중복 예약(같은 틱 경쟁) — 먼저 잡힌 시각을 쓴다
+                }
+            }
+            _pendingAvatarRemovals.Add((actorId, dueTick));
+        }
+
+        // 자동차 출발 연출 길이 — 뷰가 정본이다(값이 두 곳이면 차와 사람이 따로 사라진다). 뷰가 없으면 즉시.
+        private float DepartureViewSeconds()
+        {
+            NetworkCarAuthority car = _context != null ? _context.CarAuthority : null;
+            EscapeCarDepartureView view = car != null ? car.GetComponent<EscapeCarDepartureView>() : null;
+            return view != null ? view.DepartSeconds : 0f;
+        }
+
+        // 미룬 제거만 처리한다 — 판정은 전부 사건 입구(Resolve*)에서 끝나고 여기서는 시각 정리뿐이다.
+        // 경기가 끝난 뒤에도 남은 예약은 그대로 내린다(차는 이미 떠났고 몸만 남아 있으면 안 된다).
+        public override void FixedUpdateNetwork()
+        {
+            if (!HasStateAuthority || _pendingAvatarRemovals.Count == 0)
+            {
+                return;
+            }
+            for (int i = _pendingAvatarRemovals.Count - 1; i >= 0; i--)
+            {
+                if (Runner.Tick < _pendingAvatarRemovals[i].DueTick)
+                {
+                    continue;
+                }
+                int actorId = _pendingAvatarRemovals[i].ActorId;
+                _pendingAvatarRemovals.RemoveAt(i);
+                HostRemoveEscapedAvatar(actorId, 0f);
+            }
         }
 
         // 속박 적용·해제 직후 합류 — "남은 도둑 전원이 속박되면 즉시 종료".

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Fusion;
 using UnityEngine;
@@ -27,11 +28,17 @@ namespace GetOut.Interaction.Network
         // 전 종류를 각 4개씩 기본 지급하기로 하면서(2026-09-03 사용자 확정) 소지 한도를 28로
         // 올렸다 — 종류 합산 한도라 종류가 늘어도 지급이 잘리지 않게 여유를 둔다. 원문 개정은 팀 확인 안건.
         [SerializeField] private int _trapMaxCarried = 28;
-        [SerializeField] private int _trapMaxActivePlacements = 6;
+        // 동시에 깔려 있을 수 있는 함정 수 — 총량을 여기서 잡는다(사용자 확정 2026-09-09).
+        // 지급은 종류당 4개라 종류가 늘면 받는 양도 늘지만, 깔 수 있는 수는 여기 고정이라
+        // 종류 확장이 강함을 더하지 않고 선택지만 넓힌다. 함정은 비소모라 회수·재배치가 되고,
+        // 그래서 이 한도가 「어디에 깔까」를 실제 선택으로 만든다. 집이 넓어 6은 너무 적었다.
+        [SerializeField] private int _trapMaxActivePlacements = 16;
         [SerializeField] private float _trapPlaceHoldSeconds = 2f;
         [SerializeField] private float _trapRetrieveHoldSeconds = 1f;
         [SerializeField] private float _trapMinPlayerDistance = 1f;
-        [SerializeField] private float _trapMinTrapSpacing = 1f;
+        // "서로 다른 함정의 트리거 경계 사이에는 최소 0.5m 간격을 둔다" — 원문 값.
+        [SerializeField] private float _trapMinTrapSpacing = 0.5f;
+        // 감지 반경 셋은 측정에 쓰이지 않는다 — 진실은 실물 프리팹의 감지 트리거(사용자 결정 2026-09-07). 프리팹 미배선 시 후퇴값.
         [SerializeField] private float _legoDetectionRadius = 0.5f;
         [SerializeField] private float _legoArmingSeconds = 1f;
         // GAME_RULES: "이동속도를 3초 동안 30% 감소" — 배수 0.7이 그 문장이다.
@@ -52,7 +59,35 @@ namespace GetOut.Interaction.Network
         // 길게 잡으면 "위에 있는 동안"이 아니라 "밟으면 오래 느려짐"이 된다.
         [SerializeField] private float _slimeEffectSeconds = 1.5f;
 
+        // 무기 — 원문 고정값(수면 5초·행동 불가 3초·마취총 6발·테이저 3발)과 설정값(사거리·재사용·근접 피해).
+        // 근접 피해량은 원문에 수치가 없어 임시값이다(HealthSettings 최대 체력 100 기준).
+        [SerializeField] private float _tranquilizerRange = 25f;
+        [SerializeField] private float _taserRange = 15f;
+        [SerializeField] private float _rangedReuseSeconds = 0.6f;
+        // 근접 사거리 = 공격자 원점 → 상대 원점 거리(무기별). 사용자 확정 2026-09-07: 프라이팬 2.0, 야구방망이는 더 길게(2.6 임시).
+        [SerializeField] private float _fryingPanReach = 2f;
+        [SerializeField] private float _baseballBatReach = 2.6f;
+        // 근접 조준 두께(눈→시선 구 캐스트 반경). 부채꼴 각을 대체(조준층 통일 2026-09-06 밤) — 손맛은 하네스에서 조정.
+        [SerializeField] private float _meleeCastRadius = 0.5f;
+        [SerializeField] private float _fryingPanReuseSeconds = 0.35f;
+        [SerializeField] private float _baseballBatReuseSeconds = 1.2f;
+        [SerializeField] private float _fryingPanDamage = 25f;
+        [SerializeField] private float _baseballBatDamage = 35f;
+        // 무기별 — 팬은 난타라 작게, 방망이는 한 방이라 크게(집주인이 도둑을 자기 함정 쪽으로 민다).
+        [SerializeField] private float _fryingPanKnockbackMeters = 1.0f;
+        [SerializeField] private float _baseballBatKnockbackMeters = 3.0f;
+
+        // 설치 지점 측정 조정값 — 시선 사거리·주변 탐색 반경·관통 검사 여유. 규칙 값이 아니라 "어떻게 재는가"라
+        // TrapPlacementSettings와 따로 둔다. Host 사이트 소스와 클라이언트 미리보기가 같은 값을 읽는다.
+        [SerializeField] private float _trapAimRange = 4f;
+        [SerializeField] private float _trapSiteSearchRadius = 3f;
+        [SerializeField] private float _trapObstructionClearance = 0.05f;
+
         public float KnockbackSpeedPerMeter => _knockbackSpeedPerMeter;
+        public TrapSiteProbeSettings TrapSiteProbeSettings =>
+            new TrapSiteProbeSettings(_trapAimRange, _trapSiteSearchRadius, _trapObstructionClearance);
+        public WeaponAmmoLedger WeaponAmmo { get; private set; }
+        public WeaponUseRule WeaponRule { get; private set; }
 
         public RestraintLedger Restraints { get; private set; }
         public CarSeats CarSeats { get; private set; }
@@ -92,16 +127,21 @@ namespace GetOut.Interaction.Network
         // 한 곳으로 모았다. 탈출 창(300~360) 안의 값이라 검증 씬에서 탈출이 열려 있다.
         [SerializeField] private float _matchElapsedSecondsStub = 330f;
 
-        // 본게임 경과 초 — 스냅샷이 실어 규칙(EscapeTimeWindow·재획득 금지)이 읽는다.
-        // 브리지가 있고 시계가 돌면 그 값, 아니면 스텁. 국면을 올리는 시계와 같은 값이라
-        // "국면은 탈출인데 홀드는 거절"이 생기지 않는다.
+        // 브리지는 있는데 시계가 아직 없는 한 박자(경기 백엔드 스폰 전)의 값 — "경기 전"이다. 준비 시간처럼
+        // 음수라 탈출 창은 닫히고 도둑 문 잠금·공격 금지가 걸린다. 여기서 스텁(330)을 돌려주면 그 한 박자
+        // 동안 탈출 창이 열리고 준비 잠금이 풀리는 fail-open이 된다.
+        public const float BeforeMatchElapsedSeconds = -1f;
+
+        // 본게임 경과 초 — 스냅샷이 실어 규칙(EscapeTimeWindow·재획득 금지·준비 잠금)이 읽는다.
+        // 브리지가 있으면 그 시계(없으면 경기 전), 브리지가 없으면(단독 검증 씬) 스텁. 국면을 올리는
+        // 시계와 같은 값이라 "국면은 탈출인데 홀드는 거절"이 생기지 않는다.
         public float MatchElapsedSeconds
         {
             get
             {
-                if (MatchPhaseBridge != null && MatchPhaseBridge.TryGetMatchElapsedSeconds(out float seconds))
+                if (MatchPhaseBridge != null)
                 {
-                    return seconds;
+                    return MatchPhaseBridge.TryGetMatchElapsedSeconds(out float seconds) ? seconds : BeforeMatchElapsedSeconds;
                 }
                 return _matchElapsedSecondsStub;
             }
@@ -153,11 +193,41 @@ namespace GetOut.Interaction.Network
             }
         }
 
+        // 관전 대상 집합(미확정·비속박 도둑)이 바뀌었을 수 있다 — 모든 피어에서, 복제 변경 감지가 낸다.
+        // Network 표면(NotifySpectatorTargetsChanged)으로 넘기는 것은 설치 컴포넌트 한 곳뿐이다.
+        public event Action SpectatorTargetsChanged;
+
+        public void NotifySpectatorTargetsChanged() => SpectatorTargetsChanged?.Invoke();
+
         public void NotifyDenied(PlayerRef player, in InteractionDenial denial)
         {
             if (_relays.TryGetValue(player, out InteractionInputRelay relay) && relay != null)
             {
                 relay.HostNotifyDenied(in denial);
+            }
+        }
+
+        // 피격·넉백·상태이상 같은 순간 사건이 진행 중이던 행위를 끊는 공용 입구 — 홀드(하수구·자동차·속박·
+        // 회수·빠루), 금고 조작 모드, 함정 설치. 매 틱 재검증은 상태만 보므로 순간 사건은 그 사건을 낸
+        // 어댑터(무기 명중·함정 발동)가 여기로 밀어 넣는다(GAME_RULES 164·184·298·322행, 금고 절).
+        // 어느 하나도 진행 중이 아니면 아무 일도 없다(멱등).
+        public void HostCancelActorActions(PlayerRef victim, HoldCancelReason reason)
+        {
+            for (int i = _interactables.Count - 1; i >= 0; i--)
+            {
+                IHostInteractable candidate = _interactables[i];
+                if (candidate is NetworkHoldAuthorityBase hold && hold.HasHolder && hold.Holder == victim)
+                {
+                    hold.HostRequestCancelHold(victim, reason);
+                }
+                if (candidate is NetworkSafeAuthority safe)
+                {
+                    safe.HostRequestReleaseOperation(victim);
+                }
+            }
+            if (_relays.TryGetValue(victim, out InteractionInputRelay relay) && relay != null)
+            {
+                relay.HostCancelPlacement(reason);
             }
         }
 
@@ -243,9 +313,57 @@ namespace GetOut.Interaction.Network
         private static readonly ITrapSiteSource _noSites = new NoSites();
         private ITrapSiteSource _trapSiteSource;
 
+        // 배우별 실물 — 아바타의 설치 어댑터(NetworkTrapPlacementAuthority)가 자기 배우의 지점을 시선 광선으로
+        // 재고 잠근다(Spawned에서 등록). 눈·물리 씬이 아바타에 있으니 측정도 아바타 쪽이 맡는 것이 맞다.
+        // 위의 단일 공급자(setter)는 검증·교체용 덮어쓰기로 남긴다 — 꽂혀 있으면 배우별 실물보다 우선한다.
+        private readonly Dictionary<int, ITrapSiteSource> _actorSites = new Dictionary<int, ITrapSiteSource>();
+
+        public void RegisterTrapSiteSource(int actorId, ITrapSiteSource source)
+        {
+            _actorSites[actorId] = source;
+        }
+
+        public void UnregisterTrapSiteSource(int actorId, ITrapSiteSource source)
+        {
+            if (_actorSites.TryGetValue(actorId, out ITrapSiteSource current) && current == source)
+            {
+                _actorSites.Remove(actorId);
+            }
+        }
+
+        // 읽는 쪽에는 언제나 같은 전달자를 준다 — 규칙(TrapPlacementRule)이 생성 시점의 공급자를 붙잡아 두는
+        // 구조라, 실물이 설치자(Start)보다 늦게 꽂히거나 교체되면 그 규칙은 판 끝까지 스텁("지점 없음")에
+        // 묶였다. 전달자는 호출 시점의 실물(덮어쓰기 → 배우별 실물 → 없으면 스텁)로 넘긴다.
+        private sealed class LiveSites : ITrapSiteSource
+        {
+            private readonly InteractionLedgerContext _owner;
+
+            public LiveSites(InteractionLedgerContext owner)
+            {
+                _owner = owner;
+            }
+
+            private ITrapSiteSource Current(int actorId)
+            {
+                if (_owner._trapSiteSource != null)
+                {
+                    return _owner._trapSiteSource;
+                }
+                return _owner._actorSites.TryGetValue(actorId, out ITrapSiteSource source) ? source : _noSites;
+            }
+
+            public bool TryGetPlacementSite(int actorId, out TrapPlacementSite site) => Current(actorId).TryGetPlacementSite(actorId, out site);
+
+            public bool TryLockSite(int actorId) => Current(actorId).TryLockSite(actorId);
+
+            public void ReleaseSite(int actorId) => Current(actorId).ReleaseSite(actorId);
+        }
+
+        private LiveSites _liveSites;
+
         public ITrapSiteSource TrapSiteSource
         {
-            get => _trapSiteSource ?? _noSites;
+            get => _liveSites ??= new LiveSites(this);
             set => _trapSiteSource = value;
         }
 
@@ -254,6 +372,14 @@ namespace GetOut.Interaction.Network
             Restraints = new RestraintLedger();
             CarSeats = new CarSeats(new CarEscapeSettings(_carDepartureHoldSeconds, _maxInteractDistance, _carSeatCount));
             MoneyBag = new MoneyBagLedger(Restraints, new MoneyBagSettings(_repickupBlockSeconds, _maxInteractDistance));
+            WeaponSettings weaponSettings = new WeaponSettings(
+                tranquilizerAmmo: 6, taserAmmo: 3, sleepSeconds: 5f, disableSeconds: 3f,
+                _tranquilizerRange, _taserRange, _rangedReuseSeconds,
+                _fryingPanReach, _baseballBatReach, _meleeCastRadius, _fryingPanReuseSeconds, _baseballBatReuseSeconds,
+                _fryingPanDamage, _baseballBatDamage,
+                _fryingPanKnockbackMeters, _baseballBatKnockbackMeters);
+            WeaponAmmo = new WeaponAmmoLedger(weaponSettings);
+            WeaponRule = new WeaponUseRule(WeaponAmmo, Restraints, MoneyBag, CarSeats, weaponSettings);
             Equipment = new EquipmentInventory(Restraints, MoneyBag, CarSeats,
                 new EquipmentInventorySettings(_generalSlots, _repickupBlockSeconds, _maxInteractDistance, _cableTieMaxStack));
             Doors = new DoorLedger(Restraints, CarSeats, new DoorSettings(_maxInteractDistance));
@@ -281,7 +407,7 @@ namespace GetOut.Interaction.Network
                     incapacitationOnTrigger: IncapacitationKind.None,
                     damage: 0f,
                     dropsMoneyBag: true,
-                    consumedOnTrigger: true)));
+                    consumedOnTrigger: false)));
             // 바나나 — 넉백 축의 첫 인스턴스. 둔화·피해 없이 밀어내기만 한다.
             TrapCatalog.Register(new TrapDefinition(
                 TrapKind.Banana,
@@ -295,9 +421,9 @@ namespace GetOut.Interaction.Network
                     incapacitationOnTrigger: IncapacitationKind.None,
                     damage: 0f,
                     dropsMoneyBag: true,
-                    consumedOnTrigger: true,
+                    consumedOnTrigger: false,
                     knockbackDistanceMeters: _bananaKnockbackMeters)));
-            // 슬라임 — 첫 재사용형(consumedOnTrigger 거짓). 겹침 보고가 매 틱 들어오고
+            // 슬라임 — 체류형(repeatsWhileOverlapping 참). 겹침 보고가 매 틱 들어오고
             // 소모되지 않으므로 "위에 있는 동안 둔화"가 지속시간 갱신으로 성립한다.
             // 돈보따리를 떨어뜨리지 않는 이유: 남아 있는 함정이라 매 틱 떨어뜨리면
             // 그 자리가 돈보따리 영구 봉쇄 구역이 된다. 원문의 강제 드롭 문장도
@@ -314,7 +440,8 @@ namespace GetOut.Interaction.Network
                     incapacitationOnTrigger: IncapacitationKind.None,
                     damage: 0f,
                     dropsMoneyBag: false,
-                    consumedOnTrigger: false)));
+                    consumedOnTrigger: false,
+                    repeatsWhileOverlapping: true)));
             TrapActivation = new TrapActivationRule(TrapPlacements, TrapCatalog, MoneyBag);
         }
 

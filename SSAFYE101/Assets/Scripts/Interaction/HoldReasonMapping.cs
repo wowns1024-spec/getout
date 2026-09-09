@@ -39,6 +39,7 @@ namespace GetOut.Interaction
                 case HoldDenyReason.TrapSlotFull:
                 case HoldDenyReason.NotTrapOwner:
                 case HoldDenyReason.NotSafeOperator:
+                case HoldDenyReason.CarryingMoneyBag:
                     // 대상은 멀쩡한데 배우의 자격이 사라진 경우 — TargetInvalid로 뭉개면
                     // "탑승 유지·재시도 가능"(GAME_RULES)과 반대 안내가 나간다.
                     return HoldCancelReason.EligibilityLost;

@@ -52,6 +52,31 @@ namespace GetOut.Interaction.Tests
             return id;
         }
 
+        private static ActorSnapshot ActorAt(int id, PlayerRole role, float matchElapsedSeconds) =>
+            new ActorSnapshot(id, role, 0f, true, IncapacitationKind.None, matchElapsedSeconds);
+
+        // "준비 시간에는 양측의 공격과 피해 판정을 비활성화한다" — 도둑 문 잠금과 같은 맥락(사용자 확정 2026-09-07).
+        [Test]
+        public void 준비_시간에는_도둑이_밟아도_발동하지_않고_소모되지_않는다()
+        {
+            int id = PlaceArmedLego();
+
+            TrapActivationResult result = _rule.TryTrigger(id, ActorAt(ThiefA, PlayerRole.Thief, -30f));
+
+            Assert.That(result.Triggered, Is.False);
+            Assert.That(result.Reason, Is.EqualTo(TrapActivationDenyReason.PreparationLocked));
+            Assert.That(_placements.TryGet(id, out _), Is.True);
+        }
+
+        [Test]
+        public void 본게임_시작_정각부터_발동한다()
+        {
+            int id = PlaceArmedLego();
+
+            Assert.That(_rule.TryTrigger(id, ActorAt(ThiefA, PlayerRole.Thief, 0f)).Triggered, Is.True);
+            Assert.That(_placements.TryGet(id, out _), Is.False);
+        }
+
         [Test]
         public void 발동_활성_함정에_도둑이_겹치면_소모되고_효과를_돌려준다()
         {
