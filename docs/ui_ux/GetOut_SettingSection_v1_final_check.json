@@ -1,0 +1,492 @@
+{
+  "base": {
+    "id": "965:7891",
+    "properties": {
+      "Title#965:0": {
+        "type": "TEXT",
+        "defaultValue": "일반 설정"
+      },
+      "Content#965:1": {
+        "type": "INSTANCE_SWAP",
+        "defaultValue": "949:7683",
+        "preferredValues": []
+      }
+    },
+    "fills": [],
+    "strokes": [],
+    "effects": [],
+    "bindings": {
+      "itemSpacing": {
+        "type": "VARIABLE_ALIAS",
+        "id": "VariableID:962:7897"
+      },
+      "paddingLeft": {
+        "type": "VARIABLE_ALIAS",
+        "id": "VariableID:962:7899"
+      },
+      "paddingTop": {
+        "type": "VARIABLE_ALIAS",
+        "id": "VariableID:962:7898"
+      },
+      "paddingRight": {
+        "type": "VARIABLE_ALIAS",
+        "id": "VariableID:962:7899"
+      },
+      "paddingBottom": {
+        "type": "VARIABLE_ALIAS",
+        "id": "VariableID:962:7900"
+      },
+      "width": {
+        "type": "VARIABLE_ALIAS",
+        "id": "VariableID:962:7901"
+      }
+    }
+  },
+  "rowFingerprints": [
+    {
+      "nodeId": "949:7683",
+      "name": "Layout=Horizontal, State=Default",
+      "hash": "91ea318b",
+      "length": 6539
+    },
+    {
+      "nodeId": "949:7697",
+      "name": "Layout=Horizontal, State=Disabled",
+      "hash": "4f6d4eb5",
+      "length": 6535
+    },
+    {
+      "nodeId": "949:7719",
+      "name": "Layout=Vertical, State=Default",
+      "hash": "c07ffa31",
+      "length": 6536
+    },
+    {
+      "nodeId": "949:7733",
+      "name": "Layout=Vertical, State=Disabled",
+      "hash": "f711998e",
+      "length": 6532
+    }
+  ],
+  "rowProperties": {
+    "Label#949:20": {
+      "type": "TEXT",
+      "defaultValue": "화면 흔들림"
+    },
+    "Description#949:25": {
+      "type": "TEXT",
+      "defaultValue": "플레이 중 카메라 흔들림을 사용합니다."
+    },
+    "Show Description#949:30": {
+      "type": "BOOLEAN",
+      "defaultValue": true
+    },
+    "Control#949:35": {
+      "type": "INSTANCE_SWAP",
+      "defaultValue": "947:7676",
+      "preferredValues": []
+    },
+    "Disabled Control#957:0": {
+      "type": "INSTANCE_SWAP",
+      "defaultValue": "947:7730",
+      "preferredValues": []
+    },
+    "Layout": {
+      "type": "VARIANT",
+      "defaultValue": "Horizontal",
+      "variantOptions": [
+        "Horizontal",
+        "Vertical"
+      ]
+    },
+    "State": {
+      "type": "VARIANT",
+      "defaultValue": "Default",
+      "variantOptions": [
+        "Default",
+        "Disabled"
+      ]
+    }
+  },
+  "boards": [
+    {
+      "id": "965:7994",
+      "width": 864,
+      "height": 550,
+      "parentGap": 0,
+      "sections": [
+        {
+          "id": "965:7996",
+          "width": 800,
+          "height": 312,
+          "y": 54,
+          "paddingTop": 32,
+          "paddingBottom": 0,
+          "headerHeight": 28,
+          "contentGap": 12,
+          "contentHeight": 240,
+          "title": {
+            "text": "일반 설정",
+            "height": 28,
+            "width": 784,
+            "fontSize": 22,
+            "fontStyle": "Bold",
+            "lineHeight": {
+              "unit": "PIXELS",
+              "value": 28
+            },
+            "autoResize": "HEIGHT"
+          },
+          "marker": {
+            "w": 4,
+            "h": 24,
+            "y": 0,
+            "titleY": 0
+          },
+          "clips": false
+        },
+        {
+          "id": "965:8055",
+          "width": 800,
+          "height": 152,
+          "y": 366,
+          "paddingTop": 32,
+          "paddingBottom": 0,
+          "headerHeight": 28,
+          "contentGap": 12,
+          "contentHeight": 80,
+          "title": {
+            "text": "언어 및 표시",
+            "height": 28,
+            "width": 784,
+            "fontSize": 22,
+            "fontStyle": "Bold",
+            "lineHeight": {
+              "unit": "PIXELS",
+              "value": 28
+            },
+            "autoResize": "HEIGHT"
+          },
+          "marker": {
+            "w": 4,
+            "h": 24,
+            "y": 0,
+            "titleY": 0
+          },
+          "clips": false
+        }
+      ],
+      "interSectionHeaderGaps": [
+        32
+      ],
+      "visibleTextOverflow": []
+    },
+    {
+      "id": "965:8079",
+      "width": 608,
+      "height": 832,
+      "parentGap": 0,
+      "sections": [
+        {
+          "id": "965:8081",
+          "width": 544,
+          "height": 528,
+          "y": 54,
+          "paddingTop": 32,
+          "paddingBottom": 0,
+          "headerHeight": 56,
+          "contentGap": 12,
+          "contentHeight": 428,
+          "title": {
+            "text": "Audio, camera movement and additional display preferences",
+            "height": 56,
+            "width": 528,
+            "fontSize": 22,
+            "fontStyle": "Bold",
+            "lineHeight": {
+              "unit": "PIXELS",
+              "value": 28
+            },
+            "autoResize": "HEIGHT"
+          },
+          "marker": {
+            "w": 4,
+            "h": 24,
+            "y": 0,
+            "titleY": 0
+          },
+          "clips": false
+        },
+        {
+          "id": "965:8141",
+          "width": 544,
+          "height": 218,
+          "y": 582,
+          "paddingTop": 32,
+          "paddingBottom": 0,
+          "headerHeight": 28,
+          "contentGap": 12,
+          "contentHeight": 146,
+          "title": {
+            "text": "Display",
+            "height": 28,
+            "width": 528,
+            "fontSize": 22,
+            "fontStyle": "Bold",
+            "lineHeight": {
+              "unit": "PIXELS",
+              "value": 28
+            },
+            "autoResize": "HEIGHT"
+          },
+          "marker": {
+            "w": 4,
+            "h": 24,
+            "y": 0,
+            "titleY": 0
+          },
+          "clips": false
+        }
+      ],
+      "interSectionHeaderGaps": [
+        32
+      ],
+      "visibleTextOverflow": []
+    },
+    {
+      "id": "970:8098",
+      "width": 864,
+      "height": 576,
+      "parentGap": 0,
+      "sections": [
+        {
+          "id": "970:8100",
+          "width": 800,
+          "height": 250,
+          "y": 54,
+          "paddingTop": 32,
+          "paddingBottom": 0,
+          "headerHeight": 56,
+          "contentGap": 12,
+          "contentHeight": 150,
+          "title": {
+            "text": "플레이 중 화면의 움직임과 소리 및 추가 표시 방식을 함께 조정하고 개인 취향에 맞게 적용하는 세부 설정",
+            "height": 56,
+            "width": 784,
+            "fontSize": 22,
+            "fontStyle": "Bold",
+            "lineHeight": {
+              "unit": "PIXELS",
+              "value": 28
+            },
+            "autoResize": "HEIGHT"
+          },
+          "marker": {
+            "w": 4,
+            "h": 24,
+            "y": 0,
+            "titleY": 0
+          },
+          "clips": false
+        },
+        {
+          "id": "970:8139",
+          "width": 800,
+          "height": 152,
+          "y": 304,
+          "paddingTop": 32,
+          "paddingBottom": 0,
+          "headerHeight": 28,
+          "contentGap": 12,
+          "contentHeight": 80,
+          "title": {
+            "text": "언어 및 표시",
+            "height": 28,
+            "width": 784,
+            "fontSize": 22,
+            "fontStyle": "Bold",
+            "lineHeight": {
+              "unit": "PIXELS",
+              "value": 28
+            },
+            "autoResize": "HEIGHT"
+          },
+          "marker": {
+            "w": 4,
+            "h": 24,
+            "y": 0,
+            "titleY": 0
+          },
+          "clips": false
+        }
+      ],
+      "interSectionHeaderGaps": [
+        32
+      ],
+      "visibleTextOverflow": []
+    }
+  ],
+  "helpers": [
+    {
+      "id": "965:7909",
+      "width": 800,
+      "rows": 3,
+      "dividers": 2,
+      "first": "INSTANCE",
+      "last": "INSTANCE"
+    },
+    {
+      "id": "965:7951",
+      "width": 544,
+      "rows": 3,
+      "dividers": 2,
+      "first": "INSTANCE",
+      "last": "INSTANCE"
+    }
+  ],
+  "tokens": [
+    {
+      "id": "VariableID:962:7892",
+      "name": "Color/Title",
+      "scopes": [
+        "TEXT_FILL"
+      ],
+      "alias": {
+        "type": "VARIABLE_ALIAS",
+        "id": "VariableID:218:25"
+      },
+      "codeSyntax": {
+        "WEB": "var(--getout-setting-section-color-title)"
+      }
+    },
+    {
+      "id": "VariableID:962:7893",
+      "name": "Color/Marker",
+      "scopes": [
+        "SHAPE_FILL"
+      ],
+      "alias": {
+        "type": "VARIABLE_ALIAS",
+        "id": "VariableID:218:27"
+      },
+      "codeSyntax": {
+        "WEB": "var(--getout-setting-section-color-marker)"
+      }
+    },
+    {
+      "id": "VariableID:962:7894",
+      "name": "Size/Marker Width",
+      "scopes": [
+        "WIDTH_HEIGHT"
+      ],
+      "alias": {
+        "type": "VARIABLE_ALIAS",
+        "id": "VariableID:353:1314"
+      },
+      "codeSyntax": {
+        "WEB": "var(--getout-setting-section-size-marker-width)"
+      }
+    },
+    {
+      "id": "VariableID:962:7895",
+      "name": "Size/Marker Height",
+      "scopes": [
+        "WIDTH_HEIGHT"
+      ],
+      "alias": {
+        "type": "VARIABLE_ALIAS",
+        "id": "VariableID:661:4875"
+      },
+      "codeSyntax": {
+        "WEB": "var(--getout-setting-section-size-marker-height)"
+      }
+    },
+    {
+      "id": "VariableID:962:7896",
+      "name": "Gap/Marker Title",
+      "scopes": [
+        "GAP"
+      ],
+      "alias": {
+        "type": "VARIABLE_ALIAS",
+        "id": "VariableID:434:2550"
+      },
+      "codeSyntax": {
+        "WEB": "var(--getout-setting-section-gap-marker-title)"
+      }
+    },
+    {
+      "id": "VariableID:962:7897",
+      "name": "Gap/Content",
+      "scopes": [
+        "GAP"
+      ],
+      "alias": {
+        "type": "VARIABLE_ALIAS",
+        "id": "VariableID:434:2550"
+      },
+      "codeSyntax": {
+        "WEB": "var(--getout-setting-section-gap-content)"
+      }
+    },
+    {
+      "id": "VariableID:962:7898",
+      "name": "Padding/Top",
+      "scopes": [
+        "GAP"
+      ],
+      "alias": {
+        "type": "VARIABLE_ALIAS",
+        "id": "VariableID:451:26"
+      },
+      "codeSyntax": {
+        "WEB": "var(--getout-setting-section-padding-top)"
+      }
+    },
+    {
+      "id": "VariableID:962:7899",
+      "name": "Padding/Horizontal",
+      "scopes": [
+        "GAP"
+      ],
+      "alias": {
+        "type": "VARIABLE_ALIAS",
+        "id": "VariableID:647:6915"
+      },
+      "codeSyntax": {
+        "WEB": "var(--getout-setting-section-padding-horizontal)"
+      }
+    },
+    {
+      "id": "VariableID:962:7900",
+      "name": "Padding/Bottom",
+      "scopes": [
+        "GAP"
+      ],
+      "alias": {
+        "type": "VARIABLE_ALIAS",
+        "id": "VariableID:647:6915"
+      },
+      "codeSyntax": {
+        "WEB": "var(--getout-setting-section-padding-bottom)"
+      }
+    },
+    {
+      "id": "VariableID:962:7901",
+      "name": "Size/Preview Width",
+      "scopes": [
+        "WIDTH_HEIGHT"
+      ],
+      "alias": {
+        "type": "VARIABLE_ALIAS",
+        "id": "VariableID:434:2555"
+      },
+      "codeSyntax": {
+        "WEB": "var(--getout-setting-section-size-preview-width)"
+      }
+    }
+  ],
+  "titleStylesAdded": 0,
+  "codeConnect": "미구현 Unity 컴포넌트라 매핑하지 않음",
+  "runtimeVerified": false
+}
