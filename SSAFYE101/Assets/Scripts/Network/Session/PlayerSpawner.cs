@@ -180,7 +180,7 @@ namespace GetOut.Network
             // 이미 요청했거나 이미 서 있다. 둘 다 확인해야 한다.
             // _requested 는 완료 전을, PlayerObject 는 완료 후를 막는다.
             //
-            // 「첫 줄이 탈출자 재스폰 차단의 유일한 방어선이다.」 탈출자는 몸이
+            // 「첫 가드가 탈출자 재스폰 차단의 유일한 방어선이다.」 탈출자는 몸이
             // 없어 두 번째 가드를 통과한다 — _requested 필드 주석의 표를 볼 것.
             if (_requested.Contains(player)) { return; }
             if (runner.TryGetPlayerObject(player, out var existing) && existing != null) { return; }
