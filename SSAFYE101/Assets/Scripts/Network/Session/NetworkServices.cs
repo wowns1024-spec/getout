@@ -100,6 +100,18 @@ namespace GetOut.Network
         private SceneRef _partyLobbyScene;
 
         /// <summary>
+        /// 복귀 전파를 보냈고 <b>씬 로드 완료가 아직 안 온 상태</b>인지. Host 에서만 세워진다.
+        ///
+        /// <para>
+        /// <b>판정용이 아니라 중복 방지용이다.</b> 「지금 로비인가」는
+        /// <see cref="IsPartyLobbyLoaded"/> 가 복제되는 값으로 답한다 — 그래서 이 값이
+        /// Host 전용이어도 클라이언트가 복귀를 놓치지 않는다.
+        /// 이 값이 하는 일은 <see cref="ReturnPartyToLobby"/> 를 두 번 부르는 것을 막는 것뿐이다.
+        /// </para>
+        /// </summary>
+        private bool _partyReturnInFlight;
+
+        /// <summary>
         /// 지금 씬에서 플레이어를 세울지 여부.
         ///
         /// <para>
@@ -1110,6 +1122,9 @@ namespace GetOut.Network
             // Host 가 아니면 부를 필요가 없다. 오류는 아니다 — 따라오는 쪽이다.
             if (runner.IsServer == false) { return false; }
 
+            // 이미 복귀 전파가 나갔으면 두 번 보내지 않는다.
+            if (_partyReturnInFlight) { return false; }
+
             // 게임 씬에 간 적이 없으면 되돌릴 것이 없다. 스냅샷이 그것을 말해 준다.
             if (_preGameScene.IsValid == false) { return false; }
 
@@ -1118,6 +1133,16 @@ namespace GetOut.Network
 
             // 씬·스폰 플래그·경기 씬 표시를 갈 때 찍은 값으로 되돌리고 경기 백엔드를 놓는다.
             RestorePreGameScene();
+
+            // 두 번 부르면 두 번 전파된다. 그러면 이미 세운 로비 백엔드가 씬과 함께
+            // 다시 사라지고, 그 사이 복귀 알림을 받은 화면은 죽은 코디네이터를 들게 된다
+            // (S15P21E101-238 에서 같은 부류의 사고가 났다).
+            //
+            // 「부르는 쪽이 한 번만 부른다」에 기대지 않는다. 결과 화면의 버튼을
+            // 두 번 누르는 것이 실제로 일어난다.
+            //
+            // 내리는 곳은 씬 로드 완료 하나다 — 그 자리에서 복귀 처리가 끝난다.
+            _partyReturnInFlight = true;
 
             // 되돌린 값으로 전파한다. RestorePreGameScene 이 _networkScene 을 세웠다.
             runner.LoadScene(_networkScene);
@@ -1673,7 +1698,11 @@ namespace GetOut.Network
             // 가드를 통과한다. 그 줄이 이 함수 맨 위에 있다.
             if (_lobby != null && IsPartyLobbyLoaded())
             {
+                // 전파가 도착했다. 다음 복귀를 받을 수 있게 표시를 내린다.
+                _partyReturnInFlight = false;
+
                 RebuildLobbyForReturn();
+
             }
         }
 
@@ -1702,12 +1731,23 @@ namespace GetOut.Network
 
             var info = runner.SceneInfo;
 
-            for (var i = 0; i < info.SceneCount; i++)
-            {
-                if (info.Scenes[i] == _partyLobbyScene) { return true; }
-            }
+            // 우리 전이는 단일 로드다. 둘 이상이면 우리가 모르는 경로이므로
+            // 답하지 않는다.
+            //
+            // 이 줄이 없으면 추론 하나에 세션이 걸린다. runner.LoadScene 의
+            // 씬 로드 모드 기본값이 Fusion 문서에 적혀 있지 않다 — 단일이라고 보는
+            // 근거는 열거형 0 이 Single 이라는 것과 게임 전환 뒤 로비가 사라진 것을
+            // 본 것뿐이다(2026-09-09). 그 추론이 틀려 로비 씬이 목록에 남으면
+            // 경기 씬 로드 완료에서 이 함수가 참을 돌려주고, 그러면 경기 중에
+            // 로비 백엔드를 찾다가 AbandonLobbyBackend 가 세션과 러너를 닫는다 —
+            // 전원이 경기 중에 방에서 튕긴다.
+            //
+            // 개수를 먼저 보면 그 경우에 판정이 거짓이 되어, 치명적 실패가
+            // 「로비가 안 세워진다」는 보이는 실패로 내려간다.
+            if (info.SceneCount != 1) { return false; }
 
-            return false;
+            return info.Scenes[0] == _partyLobbyScene;
+
         }
 
 
