@@ -37,9 +37,11 @@ namespace GetOut.Interaction.Network
         [SerializeField] private int _dialMissesPerBeep = 3;
         [SerializeField] private int _lockRequiredStreak = 4;
         [SerializeField] private float _openGaugeAmount = 3f;
-        // [테스트전용] 실값 미정 — 조작 유효 거리 / 빠루 "3초 홀드".
+        // [테스트전용] 실값 미정 — 조작 유효 거리.
         [SerializeField] private float _maxInteractDistance = 3f;
-        [SerializeField] private float _crowbarHoldSeconds = 3f;
+        // 빠루는 단계 하나를 통째로 건너뛴다. 그 대가는 멈춰 선 시간이 아니라 사용음이다 —
+        // 홀드는 "실수로 눌렀다"를 걸러낼 만큼만 짧게 둔다.
+        [SerializeField] private float _crowbarHoldSeconds = 0.5f;
         // [테스트전용] 3단계 연타 — 탭 1회의 게이지 증가량(게이지 3.0 = 12회)과 탭 최소 간격(틱; 64틱 기준 6 ≈ 초당 10회 상한).
         // 양은 Host가 정한다 — 클라이언트는 "탭했다"만 보낸다. 스크립트 스팸이 한 틱에 게이지를 채우지 못하게(SafeOpenTapRule).
         [SerializeField] private float _openTapAmount = 0.25f;
