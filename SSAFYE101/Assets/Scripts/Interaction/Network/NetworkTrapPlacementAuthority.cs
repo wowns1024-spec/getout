@@ -6,34 +6,6 @@ using UnityEngine;
 
 namespace GetOut.Interaction.Network
 {
-    // 설치 미리보기 상태 — 입력 권한자 클라이언트가 매 프레임 계산해 UI(고스트·감지 반경·색)가 읽는다.
-    // 판정·위치는 Interaction, 색·아이콘 에셋은 UI(사용자 확정 2026-09-06).
-    public readonly struct TrapPlacementPreview
-    {
-        public readonly bool IsShown;          // 손에 함정이 있고 아바타가 내 것일 때만
-        public readonly bool IsValid;          // 초록/빨강
-        public readonly bool IsLocked;         // 확정 뒤 2초 진행 중 — 잠긴 자리를 그린다
-        public readonly HoldDenyReason Reason; // 빨강의 이유(초록이면 None)
-        public readonly TrapKind Kind;
-        public readonly Vector3 Position;
-        public readonly Quaternion Rotation;
-        public readonly float DetectionRadius; // "설치 미리보기에는 함정 외형과 실제 도둑 감지 범위를 함께 표시한다"
-
-        public TrapPlacementPreview(bool isShown, bool isValid, bool isLocked, HoldDenyReason reason, TrapKind kind,
-            Vector3 position, Quaternion rotation, float detectionRadius)
-        {
-            IsShown = isShown;
-            IsValid = isValid;
-            IsLocked = isLocked;
-            Reason = reason;
-            Kind = kind;
-            Position = position;
-            Rotation = rotation;
-            DetectionRadius = detectionRadius;
-        }
-
-        public static TrapPlacementPreview Hidden => default;
-    }
 
     // 함정 설치(배치 모드) 어댑터 — 플레이어 아바타 프리팹에 붙는다.
     //
@@ -163,6 +135,8 @@ namespace GetOut.Interaction.Network
             {
                 _context.UnregisterTrapSiteSource(PlacerActorId, this);
             }
+            // 아바타가 내려가면 미리보기도 내린다 — 안 지우면 죽은 고스트가 화면에 남는다.
+            TrapPreviewFeed.Clear(gameObject.scene.handle);
         }
 
         // 설치 확정(좌클릭) — 지점은 시선 광선으로 지금 재고(ITrapSiteSource 실물 = 이 컴포넌트), 판정을 통과하면
@@ -277,6 +251,8 @@ namespace GetOut.Interaction.Network
                 return;
             }
             Preview = ComputePreview();
+            // UI가 읽는 자리로 흘린다 — UI는 Fusion을 물지 않는 GetOut.Interaction만 참조한다.
+            TrapPreviewFeed.Publish(gameObject.scene.handle, Preview);
         }
 
         // Host와 같은 측정(TrapSiteProbe)·같은 지점 판정(JudgeSite 정적)을 클라이언트 물리로 돌린다.

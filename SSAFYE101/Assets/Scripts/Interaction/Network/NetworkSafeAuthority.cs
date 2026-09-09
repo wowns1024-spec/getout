@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Fusion;
 using UnityEngine;
 
@@ -81,6 +82,50 @@ namespace GetOut.Interaction.Network
             Runner != null ? SafeLockBar.Position01(Runner.Tick, LockBarStartTick, Runner.TickRate, _lockBarPeriodSeconds) : 0f;
 
         public SafeStage Stage => (SafeStage)StageState;
+
+        // 조작 화면을 UI가 읽는 자리로 흘린다(모든 피어, 매 프레임). 조작 권한자 피어에서만 IsShown이 참이다.
+        //
+        // 어댑터 값을 그대로 넘기지 않는 이유는 SafeMinigameState 주석에 있다 — 바 위치는 Fusion 틱에서
+        // 나오므로 여기서 계산해 결과만 내고, 추측 기록은 함수 호출이라 스냅샷으로 접는다.
+        public override void Render()
+        {
+            if (Runner == null || Runner.LocalPlayer == PlayerRef.None)
+            {
+                return;
+            }
+            bool mine = OperatorActorId != 0 && OperatorActorId == ActorIds.From(Runner.LocalPlayer);
+            if (!mine)
+            {
+                // 내가 띄운 화면만 내린다. 무조건 지우면 다른 금고가 쓰고 있는 화면을 뺏는다 —
+                // 금고는 씬에 여럿이고 Render는 전부 돈다.
+                if (_showingMine)
+                {
+                    SafeMinigameFeed.Clear(gameObject.scene.handle);
+                    _showingMine = false;
+                }
+                return;
+            }
+            _showingMine = true;
+            _dialSnapshot.Clear();
+            for (int i = 0; i < DialRecordCount; i++)
+            {
+                if (TryGetDialRecord(i, out SafeDialGuessRecord record))
+                {
+                    _dialSnapshot.Add(record);
+                }
+            }
+            SafeMinigameFeed.Publish(gameObject.scene.handle, new SafeMinigameState(
+                true, Stage, OperatorActorId,
+                _dialSnapshot, DialTotalGuessCount, DialMissCount,
+                LockBarPosition01, LockZoneCenter01, _lockZoneHalfWidth01, LockStreakState,
+                OpenProgress01, BeepCount));
+        }
+
+        // 매 프레임 새로 만들지 않으려고 들고 있는다 — 목록은 발행 시점의 스냅샷이다.
+        private readonly List<SafeDialGuessRecord> _dialSnapshot = new List<SafeDialGuessRecord>();
+
+        // 이 금고가 지금 내 화면을 쓰고 있는가 — 놓을 때 내가 띄운 것만 내리려고 든다.
+        private bool _showingMine;
 
         // 복제된 추측 기록 한 줄(0 = 가장 오래된 것). UI가 목록을 그린다.
         public bool TryGetDialRecord(int index, out SafeDialGuessRecord record)
