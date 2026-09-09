@@ -56,6 +56,14 @@ namespace GetOut.Network
         // 로비 연습 장비. Lobby 보다 먼저 죽는다 — 본게임 씬이 열리면 null 이다.
         private LobbyLoadoutCatalog _lobbyLoadout;
 
+        // 로비가 지금 이 화면의 관할인가. 위 _lobbyLoadout 과 수명이 같다 —
+        // 세우는 자리도 끊는 자리도 같은 줄에 둔다. 이 값이 거짓이면 Lobby 를 내주지 않는다.
+        //
+        // 필드 _lobby 자체는 살려 둔다. 그것은 「다시 세울 대상이 있나」의 근거로도 쓰여서
+        // (RebuildLobbyForReturn) 비우면 파티 복귀가 시작조차 못 한다.
+        // 거짓을 말하는 것은 공개 접근자 쪽이므로 그쪽만 막는다.
+        private bool _lobbyIsCurrentContext;
+
         private RunnerCallbackRelay _relay;
 
         /// <summary>
@@ -66,6 +74,42 @@ namespace GetOut.Network
         /// (2026-08-27 관측). 그래서 우리가 일부러 넣은 값만 들고 있는다.
         /// </summary>
         private SceneRef _networkScene;
+
+        /// <summary>
+        /// 파티 로비 씬. <b>Host·클라이언트가 같은 값을 가진다</b> —
+        /// <see cref="SetNetworkScene"/> 가 <c>BootstrapSceneLoader.Start</c> 에서
+        /// 피어마다 한 번씩 부르고, 그 뒤로 바뀌지 않는다.
+        ///
+        /// <para>
+        /// <b>왜 <see cref="_networkScene"/> 을 쓰지 못하나.</b> 그 값은 경기로 갈 때
+        /// 덮이는데 덮는 자리가 Host 전용이다. 클라이언트의 값은 로비를 가리킨 채
+        /// 멈춰 있어서, 「지금 로비 씬인가」를 그 값으로 물으면 <b>피어마다 답이 갈린다</b> —
+        /// S15P21E101-238 에서 잡힌 것과 같은 부류다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>⚠️ Task 107 이 거부한 값과 이름이 비슷하지만 쓰임이 다르다.</b>
+        /// 그때 거부된 것은 <b>되돌릴 기준</b>으로 로비 값을 기억하는 방식이고,
+        /// 근거는 <see cref="SetNetworkScene"/> 이 조기 반환하는 경로가 있어
+        /// 값이 안 잡힌다는 것이었다(<see cref="RestorePreGameScene"/> 주석 참고).
+        /// <b>여기서는 되돌리는 데 쓰지 않는다</b> — 씬의 정체를 확인하는 데만 쓴다.
+        /// 그 조기 반환 경로에서는 로비 씬 자체를 열 수 없어 돌아갈 로비가 없으므로,
+        /// 이 값이 무효인 것이 맞는 답이다.
+        /// </para>
+        /// </summary>
+        private SceneRef _partyLobbyScene;
+
+        /// <summary>
+        /// 복귀 전파를 보냈고 <b>씬 로드 완료가 아직 안 온 상태</b>인지. Host 에서만 세워진다.
+        ///
+        /// <para>
+        /// <b>판정용이 아니라 중복 방지용이다.</b> 「지금 로비인가」는
+        /// <see cref="IsPartyLobbyLoaded"/> 가 복제되는 값으로 답한다 — 그래서 이 값이
+        /// Host 전용이어도 클라이언트가 복귀를 놓치지 않는다.
+        /// 이 값이 하는 일은 <see cref="ReturnPartyToLobby"/> 를 두 번 부르는 것을 막는 것뿐이다.
+        /// </para>
+        /// </summary>
+        private bool _partyReturnInFlight;
 
         /// <summary>
         /// 지금 씬에서 플레이어를 세울지 여부.
@@ -132,6 +176,62 @@ namespace GetOut.Network
         /// </para>
         /// </summary>
         private readonly Dictionary<PlayerId, FinalRole> _roleSnapshot = new Dictionary<PlayerId, FinalRole>(ExpectedPlayerCount);
+
+        /// <summary>
+        /// 경기로 갈 때 찍어둔 <b>희망</b> 역할. 확정 역할과 달리 복귀할 때 되돌리려고 찍는다.
+        ///
+        /// <para>
+        /// <b>희망 역할은 로비 백엔드의 복제 배열에만 있다.</b> 게임 씬으로 가면 그 백엔드가
+        /// 씬과 함께 죽고, 복귀할 때 코디네이터를 새로 세우면
+        /// <c>LobbyPlayerState.Joined</c> 가 전원을 <c>RolePreference.Thief</c> 로 넣는다.
+        /// enum 의 기본값(<c>Homeowner = 0</c>)이 아니라 그 팩토리가 명시적으로 도둑을 넣는다 —
+        /// 그래서 찍어두지 않으면 <b>집주인을 희망했던 사람이 도둑으로 돌아온다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// <b>「유지」의 뜻은 「경기 시작 직전의 값」이다.</b> 경기 중에는 로비 화면이 없어
+        /// 바꿀 수 없으므로 그 사이의 변경은 존재하지 않는다 (UI 확정).
+        /// </para>
+        ///
+        /// 확정 역할(<see cref="_roleSnapshot"/>)과 같은 자리에서 같이 찍는다. 둘을 한
+        /// 함수에서 찍는 이유는 <b>물어볼 곳이 사라지는 시점이 하나</b>라서다.
+        /// </summary>
+        private readonly Dictionary<PlayerId, RolePreference> _preferredRoleSnapshot
+            = new Dictionary<PlayerId, RolePreference>(ExpectedPlayerCount);
+
+        /// <summary>
+        /// 지금 세우는 로비가 <b>경기에서 돌아온 것</b>인지. 방을 새로 연 것과 구분한다.
+        ///
+        /// <para>
+        /// <b>이 값이 알림을 가른다.</b> 방 입장 알림(<see cref="LobbyAvailable"/>)을 복귀에
+        /// 내면 UI 가 조용히 지나간다 — 받는 쪽 핸들러가 「이미 로비를 들고 있으면 반환」으로
+        /// 시작하고, 복귀하면 코디네이터가 새 객체인데 UI 는 옛 객체를 들고 있다.
+        /// 그래서 <see cref="LobbyRebuilt"/> 를 따로 낸다.
+        /// </para>
+        /// </summary>
+        private bool _returningToParty;
+
+        /// <summary>
+        /// <b>지금 씬에서 로비를 세웠나.</b> <see cref="RebuildLobbyForReturn"/> 의 가드다.
+        ///
+        /// <para>
+        /// <b>씬이 바뀌면 로비 백엔드는 무조건 죽는다</b> — 스폰된 오브젝트고
+        /// <c>DontDestroyOnLoad</c> 가 아니다. Host 든 클라이언트든 같다. 그래서
+        /// 「세운 뒤 씬이 한 번 바뀌었나」가 「다시 세워야 하나」와 같은 뜻이 된다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b><c>_matchSceneActive</c> 를 쓰지 않는 이유.</b> 그 값은
+        /// <see cref="LoadNetworkScene"/> 이 <c>IsServer</c> 검사를 지난 뒤에만 세우므로
+        /// <b>클라이언트에서는 영원히 거짓</b>이다. 그것으로 가드하면 클라이언트는 로비를
+        /// 다시 세우지 못하고, 죽은 백엔드를 가리키는 코디네이터를 그대로 들고 있게 된다 —
+        /// 이 작업이 고치려는 결함이 클라이언트에 그대로 남는다.
+        /// </para>
+        ///
+        /// 내리는 곳은 <see cref="HandleSceneLoadDone"/>(양쪽에서 돈다) 하나,
+        /// 올리는 곳은 로비 알림을 내는 두 갈래다.
+        /// </summary>
+        private bool _lobbyBuiltSinceSceneLoad;
 
         /// <summary>
         /// 본게임 참가자 명부. <b>씬이 바뀔 때 한 번 찍고 그대로 둔다.</b>
@@ -225,8 +325,104 @@ namespace GetOut.Network
         /// </para>
         ///
         /// 읽어도 되는 시점은 <see cref="LobbyAvailable"/> 이다.
+        ///
+        /// <para>
+        /// <b>본게임 씬에서는 다시 null 이다.</b> 로비 백엔드는 씬과 함께 죽는데 코디네이터는
+        /// 남고, 그 남은 코디네이터의 국면은 「본게임으로 전환」에 멈춰 있다. 권한 계산이
+        /// 「대기 국면인가」로 시작하므로 <b>경기 내내 전부 차단이라고 답한다</b> —
+        /// 그 값으로 행동을 막는 소비자는 아무것도 못 한다. 예외도 로그도 나지 않는다.
+        /// 그래서 로비가 이 화면의 관할이 아닌 동안에는 내주지 않는다 (S15P21E101-255).
+        /// </para>
+        ///
+        /// <para>
+        /// <b><c>null</c> 로 이동 가능 여부를 판정하지 말 것.</b> 이 값은 「방을 열기 전」과
+        /// 「본게임 중」에 모두 null 인데, <b>본게임 쪽에만 강제가 있다</b> — 그때는 아바타가
+        /// 있고 움직여야 하므로 반드시 허용이다. 방 열기 전에는 막을 아바타가 없어 어느
+        /// 쪽이든 무해하다. 그래서 <c>null</c> 에 규칙을 걸면 <b>「차단」을 고르는 순간
+        /// 경기가 얼어붙는다</b> — 예외도 로그도 나지 않는다.
+        /// 이동을 물으려면 <see cref="LobbyBlocksMovement"/> 를 읽는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>세션을 떠나려면 <see cref="RequestLeaveSession"/> 을 쓴다.</b> 이탈은 이 값을
+        /// 거치지 않는다 — null 을 보고 「나갈 방법이 없다」로 읽으면 안 된다.
+        /// </para>
         /// </summary>
-        public ILobbyService Lobby => _lobby;
+        public ILobbyService Lobby => _lobbyIsCurrentContext ? _lobby : null;
+
+        /// <summary>
+        /// <b>로비 규칙이 지금 이동을 막고 있나.</b> 로비가 관할이 아니면 <c>false</c> 다.
+        ///
+        /// <code>
+        /// 관할 아님 (방 열기 전 · 나간 뒤 · 본게임)   false   막을 아바타가 아직/이미 없다
+        /// 대기 국면 · 명부에 있음                    false
+        /// 카운트다운                                true    되돌릴 수 없어 조작을 잠근다
+        /// </code>
+        ///
+        /// <para>
+        /// <b>세 경우가 같은 답을 내므로 소비자는 국면도 <c>null</c> 도 보지 않아도 된다.</b>
+        /// 「로비가 있나」로 이동을 판정하려 하면 답이 갈리지만, 「로비가 막나」로 물으면
+        /// 갈리지 않는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>이동 가능 여부 전체가 아니다.</b> 기절·속박은 Player 가 들고 있는 복제 상태이고
+        /// 이 모듈은 그것을 모른다. 여기서 「움직여도 되나」를 답하면 남의 상태를 남에게
+        /// 되돌려주는 모양이 되고 참조 방향과도 반대다. <b>로비 몫까지만 답하고 나머지는
+        /// 소비자가 OR 한다.</b> 이름이 그 경계를 말하고 있다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>합치는 연산은 OR 다.</b> 양쪽이 모두 「막나」를 답하므로 하나라도 참이면
+        /// 막는다. AND 로 합치면 자기 차단 조건이 참일 때만 로비 차단이 통해서
+        /// 「카운트다운이 아무도 못 막는다」가 된다 — 예외도 로그도 나지 않는다.
+        ///
+        /// <code>
+        /// var services = NetworkServices.Instance;
+        /// var blocked = 자기_차단_조건 || (services != null &amp;&amp; services.LobbyBlocksMovement);
+        /// </code>
+        ///
+        /// <see cref="Instance"/> 는 <c>Awake</c> 전에 null 이다. 없으면 막지 않는 쪽이
+        /// 맞다 — 로비가 아직 없다는 뜻이고, 그때는 막을 아바타도 없다.
+        /// </para>
+        ///
+        /// <para>
+        /// 로비에 막 붙은 직후 클라이언트에서는 잠깐 <c>true</c> 다 — 명부가 복제로 나중
+        /// 틱에 와서 그 사이에는 「명부에 없는 사람」이기 때문이다. 몇 틱이면 풀린다.
+        /// </para>
+        /// </summary>
+        /// <remarks>
+        /// 판정은 <see cref="LobbyRules.BlocksMovement"/> 에 있다 — 순수 함수라 표를
+        /// 테스트로 짚을 수 있고, 여기서는 값만 모아 넘긴다.
+        /// </remarks>
+        public bool LobbyBlocksMovement
+            => LobbyRules.BlocksMovement(_lobbyIsCurrentContext, _lobby?.Permissions);
+
+        /// <summary>
+        /// <b>세션을 떠난다.</b> 로비에서든 경기 중이든 같은 통로다.
+        ///
+        /// <para>
+        /// <b>왜 여기 있나.</b> 실제 구현은 <c>ILobbyService.RequestLeaveLobby</c> 이고
+        /// 그것이 <b>세션을 떠나는 유일한 통로</b>다 — <see cref="ISessionService"/> 에는
+        /// 떠나기가 없다. 그런데 <see cref="Lobby"/> 는 로비가 관할이 아닌 동안 null 이라,
+        /// 그 통로만 두면 <b>경기 중에는 나갈 방법이 없어진다.</b> 예외도 로그도 나지 않고
+        /// 앱을 다시 켜는 것 말고 복구가 없다 — 로비를 못 세운 경우에 대해
+        /// <see cref="AbandonLobbyBackend"/> 주석이 적어 둔 그 상태가 정상 경기에서 생긴다.
+        /// </para>
+        ///
+        /// <para>
+        /// 이탈은 <b>세션 범위</b>다. 로비 계약에 얹혀 있던 것이 원래 어긋난 것이고
+        /// (그래서 「게임 씬에서 던진다」는 주석이 붙어 있다), 관할과 무관한 이 자리가 맞다.
+        /// 규칙도 그렇게 갈라 놓았다 — 「경기 나가기」는 관전 중을 포함해 세션을 떠나는
+        /// 행동이고, 파티 로비 복귀와 다르다 (GAME_RULES).
+        /// </para>
+        ///
+        /// <para>
+        /// 로비를 가진 적이 없으면 아무 일도 하지 않는다. 연타는 코디네이터가 막는다 —
+        /// 두 번 부르면 이미 종료된 러너를 다시 건드린다.
+        /// </para>
+        /// </summary>
+        public void RequestLeaveSession() => _lobby?.RequestLeaveLobby();
 
         /// <summary>
         /// UI 가 참조하는 로비 연습 장비. <b>로비 씬에서만 산다.</b>
@@ -260,6 +456,32 @@ namespace GetOut.Network
         /// 구독한 직후에 <see cref="Lobby"/> 가 이미 있는지도 한 번 확인하는 편이 안전하다.
         /// </summary>
         public event System.Action LobbyAvailable;
+
+        /// <summary>
+        /// 경기에서 돌아와 <b>로비를 다시 세웠다.</b> <see cref="Lobby"/> 가 <b>새 객체</b>다.
+        ///
+        /// <para>
+        /// <b><see cref="LobbyAvailable"/> 과 구분해서 낸다.</b> 그쪽을 복귀에 쓰면 UI 가
+        /// 조용히 지나간다 — 받는 쪽 핸들러가 「이미 로비를 들고 있으면 반환」으로 시작하고,
+        /// 복귀하면 코디네이터가 새 객체인데 UI 는 옛 객체를 들고 있다. 가드에 걸려
+        /// 새 객체의 목록·권한·카운트다운 알림에 구독하지 않고, <b>예외도 경고도 나지 않는다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// <b>UI 가 할 일은 「옛 로비 구독을 풀고 새 로비에 다시 붙이는 것」이다.</b>
+        /// 그래서 이름을 계기(복귀)가 아니라 사실(재생성)로 뒀다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>퇴장 알림을 쓰지 않는 이유도 같다.</b> 그 알림은 UI 에서 항상 메인 메뉴를
+        /// 띄우는데, 복귀는 세션이 유지되므로 파티 화면이 떠야 한다.
+        /// </para>
+        ///
+        /// 나가는 시점은 <see cref="LobbyAvailable"/> 과 같은 자리다 — 로비 상태를 다 세운 직후.
+        /// 방을 새로 열 때는 이 알림이 나가지 않고, 복귀할 때는 <see cref="LobbyAvailable"/> 이
+        /// 나가지 않는다. <b>둘 중 하나만 나간다.</b>
+        /// </summary>
+        public event System.Action LobbyRebuilt;
 
         /// <summary>
         /// 네트워크 씬을 다 읽었다. <b>로딩 화면을 지울 시점이다.</b>
@@ -391,6 +613,11 @@ namespace GetOut.Network
 
             _networkScene = SceneRef.FromIndex(buildIndex);
             _spawnPlayers = spawnPlayers;
+
+            // 로비 씬을 따로 기억한다. 위 _networkScene 은 경기로 갈 때 덮이고
+            // 덮는 자리가 Host 전용이라, 클라이언트에서는 로비를 가리킨 채 멈춘다.
+            // 이 줄은 양쪽에서 돌고 이후 바뀌지 않는다 — 씬의 정체를 물을 기준이다.
+            _partyLobbyScene = _networkScene;
         }
 
         /// <summary>
@@ -573,6 +800,7 @@ namespace GetOut.Network
         private void CaptureRoles()
         {
             _roleSnapshot.Clear();
+            _preferredRoleSnapshot.Clear();
 
             var players = _lobby?.Players;
 
@@ -581,6 +809,11 @@ namespace GetOut.Network
             for (var i = 0; i < players.Count; i++)
             {
                 var info = players[i];
+
+                // 희망 역할은 전원 찍는다. 아래 continue 보다 앞이어야 한다 —
+                // 확정 역할이 없는 사람도 희망은 있고, 복귀할 때 그것을 되돌린다.
+                // 「모른다」를 뜻하는 값이 RolePreference 에는 없다.
+                _preferredRoleSnapshot[info.Id] = info.PreferredRole;
 
                 if (info.FinalRole == FinalRole.Unassigned) { continue; }
 
@@ -770,11 +1003,223 @@ namespace GetOut.Network
         /// </summary>
         private void HandleLobbyEntered()
         {
+            // 방을 새로 여는 것은 복귀가 아니다. 앞선 복귀 시도가 실패해
+            // 표시가 남아 있을 수 있어 여기서도 내린다. 걸쇠도 같이 내린다 —
+            // 전파를 보낸 뒤 씬 로드 완료가 오기 전에 방이 닫혔으면 참으로 남는다.
+            // 표시가 남아 있을 수 있어 여기서도 내린다.
+            _returningToParty = false;
+            _partyReturnInFlight = false;
+
             _awaitingLobbyBackend = true;
             _lobbyBackendSpawnRequested = false;
             _relayRegistered = false;
             _lobbyBackendDeadline = Time.unscaledTimeAsDouble + LobbyBackendTimeoutSeconds;
         }
+
+        /// <summary>
+        /// 경기에서 돌아왔다. <b>로비를 다시 세운다.</b>
+        ///
+        /// <para>
+        /// <b>게임 씬으로 갈 때 로비 백엔드가 씬과 함께 죽는다.</b> <c>DontDestroyOnLoad</c> 가
+        /// 아니고, 그 뒤로 아무도 되돌리지 않아 다시 세울 길이 꺼진 채 남는다 — 살아 있는
+        /// 코디네이터가 죽은 백엔드를 가리키고, 조회는 실패하고, 경기 중 나가기는 예외가 난다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>여기서 하는 일은 「다시 세우게 하는 것」뿐이다.</b> 씬 전파와 세션 재개방은
+        /// 하지 않는다 — 전원 복귀 작업이 소유한다. 이 함수는 <b>러너가 살아 있고 세션이
+        /// 유지되는 상태</b>를 전제한다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>되돌리는 값은 둘이다. 셋이 아니다.</b>
+        /// <c>_relayRegistered</c> 는 되돌리지 않는다 — 러너가 그대로 살아 있어 옛 등록도
+        /// 유효하고, 되돌리면 펌프가 <c>AddCallbacks</c> 를 한 번 더 불러 <b>같은 relay 가
+        /// 두 번 등록된다.</b> 그 뒤 러너 콜백이 두 번씩 배달된다.
+        ///
+        /// 지금은 받는 쪽 가드들이 그것을 흡수한다 — 명부는 <c>IndexOf(id) >= 0</c>,
+        /// 스폰은 <c>_requested.Contains</c> 와 <c>TryGetPlayerObject</c>, 이탈은
+        /// <c>index &lt; 0</c>. <b>그래서 「깨진다」가 아니라 「그 가드들에 기대는 상태가
+        /// 된다」가 정확하다.</b> 가드가 하나 사라지는 날 조용히 어긋난다.
+        /// (Fusion 이 같은 객체의 중복 등록을 걸러내는지는 확인하지 않았다 — 안 걸러낸다는
+        /// 전제로 둔다.)
+        /// 방을 처음 열 때(<see cref="HandleLobbyEntered"/>)는 러너도 새것이라 셋을 다 세운다.
+        /// </para>
+        ///
+        /// <para>
+        /// 두 값을 되돌리면 <see cref="Update"/> 의 펌프가 처음부터 다시 돌아
+        /// <b>스폰 → 조회 → 준비 대기 → 로비 상태 구성</b>까지 기존 코드가 알아서 간다.
+        /// 새로 만드는 배선은 <see cref="LobbyRebuilt"/> 하나뿐이다.
+        /// </para>
+        /// </summary>
+        /// <returns>
+        /// 다시 세우기를 시작했으면 <c>true</c>.
+        /// 경기 씬이 아니거나 러너가 없거나 이미 세우는 중이면 <c>false</c>.
+        /// </returns>
+        public bool RebuildLobbyForReturn()
+        {
+            // 로비를 가진 적이 없으면 다시 세울 것도 없다.
+            if (_lobby == null) { return false; }
+
+            // 지금 씬에서 이미 세웠으면 백엔드가 살아 있다 — 다시 세울 이유가 없다.
+            // 이것이 경기당 한 번을 보장한다: 복귀로 세운 뒤 또 불러도 여기서 막히고,
+            // 다음 씬 전환이 HandleSceneLoadDone 에서 내려 준다.
+            //
+            // _matchSceneActive 로 가드하지 않는다 — 그 값은 클라이언트에서 영원히 거짓이다.
+            if (_lobbyBuiltSinceSceneLoad) { return false; }
+
+            var runner = _sessionBackend?.ActiveRunner;
+
+            if (runner == null) { return false; }
+
+            // 이미 세우는 중이면 두 번 켜지 않는다. 데드라인이 뒤로 밀려
+            // 「제 시간에 못 세웠다」 판정이 늦어진다.
+            if (_awaitingLobbyBackend) { return false; }
+
+            _returningToParty = true;
+
+            _awaitingLobbyBackend = true;
+            _lobbyBackendSpawnRequested = false;
+            _lobbyBackendDeadline = Time.unscaledTimeAsDouble + LobbyBackendTimeoutSeconds;
+
+            return true;
+        }
+
+        /// <summary>
+        /// <b>전원을 파티 로비로 데려온다.</b> Host 만 의미가 있다.
+        ///
+        /// <code>
+        /// 1  배정 역할 스냅샷을 비운다      직전 경기 역할을 승계하지 않는다 (GAME_RULES)
+        /// 2  씬 상태를 복귀용으로 되돌린다   RestorePreGameScene()
+        /// 3  씬 전파                    runner.LoadScene
+        /// </code>
+        ///
+        /// <para>
+        /// <b>나머지 셋은 여기서 하지 않는다.</b> 로비 재구성·재스폰 차단 해제·접수 재개는
+        /// <b>씬 로드가 끝난 뒤</b>여야 해서 <see cref="HandleSceneLoadDone"/> 과
+        /// 로비를 세우는 자리로 넘긴다. 여기서 먼저 부르면 탐색이 본게임 씬에서
+        /// 로비 백엔드를 찾다가 시한을 태운다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b><see cref="LoadNetworkScene"/> 을 쓰지 않는다.</b> 그 함수는 「경기로 간다」에
+        /// 맞춰진 부작용을 다섯 개 단다 — 로비에서 전원 스폰 · 접수 닫기 ·
+        /// 경기 씬 표시 · 되돌릴 기준 오염 · 직전 배정 역할 재승계. 방향이 반대면
+        /// 그 값들이 전부 반대로 틀린다 (S15P21E101-259 티켓 본문).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>1번이 이 함수에서 유일하게 새로 필요한 조각이다.</b> 지금 두 스냅샷을
+        /// 비우는 곳은 <see cref="CaptureRoles"/> 뿐이고 <b>확정과 희망을 같이</b> 비운다.
+        /// 복귀에서는 확정만 비워야 한다 — 희망은 S15P21E101-238 이 되돌리려고
+        /// 들고 있는 값이다.
+        /// </para>
+        /// <para>
+        /// <b>판정은 <see cref="PartyReturnRules"/> 가 한다.</b> 가드가 다섯이라
+        /// 여기 흩어 두면 한 곳만 고치고 다 고쳤다고 쓰게 된다.
+        /// <b>EditMode 에서 이 함수로 닿을 수 있는 갈래는 러너가 없는 것 하나뿐이다</b> —
+        /// <c>AddComponent</c> 가 <c>Awake</c> 를 부르지 않아 세션이 서지 않는다.
+        /// 그 한 갈래는 <c>NetworkServicesWiringTests</c> 가 덮고 있고(거짓이면서
+        /// 던지지 않는지), 나머지 넷은 순수 함수 쪽 표가 덮는다.
+        /// <b>경기 종료 검사가 빠져 있던 것이 리뷰에서 잡혔다</b>(MR !243).
+        /// 되돌아갈 씬이 찍혀 있는지는 경기 중에도 참이라 그것만으로는 못 가른다.
+        /// </para>
+        /// </summary>
+        /// <returns>
+        /// 전파를 시작했으면 true. 그 밖에는 false — <b>오류가 아니다.</b>
+        /// 경기가 끝나지 않았거나, Host 가 아니거나, 이미 보냈거나, 갈 곳이 없는 경우다.
+        /// </returns>
+        public bool ReturnPartyToLobby()
+        {
+            var runner = _sessionBackend?.ActiveRunner;
+
+            // 상태를 바꾸기 전에 묻는다. 아래 두 줄이 역할 스냅샷을 지우고
+            // 경기 백엔드를 놓으므로, 뒤에 물으면 이미 놓은 뒤다.
+            if (PartyReturnRules.CanReturn(
+                    isServer: runner != null && runner.IsServer,
+                    returnInFlight: _partyReturnInFlight,
+                    preGameSceneValid: _preGameScene.IsValid,
+                    matchPhaseReady: IsMatchPhaseReady,
+                    phase: CurrentMatchPhase) == false)
+            {
+                return false;
+            }
+
+            // 직전 경기의 배정 역할을 지운다. 희망 역할은 남긴다.
+            _roleSnapshot.Clear();
+
+            // 씬·스폰 플래그·경기 씬 표시를 갈 때 찍은 값으로 되돌리고 경기 백엔드를 놓는다.
+            RestorePreGameScene();
+
+            // 두 번 부르면 두 번 전파된다. 그러면 이미 세운 로비 백엔드가 씬과 함께
+            // 다시 사라지고, 그 사이 복귀 알림을 받은 화면은 죽은 코디네이터를 들게 된다
+            // (S15P21E101-238 에서 같은 부류의 사고가 났다).
+            //
+            // 「부르는 쪽이 한 번만 부른다」에 기대지 않는다. 결과 화면의 버튼을
+            // 두 번 누르는 것이 실제로 일어난다.
+            //
+            // 내리는 곳은 씬 로드 완료 하나다 — 그 자리에서 복귀 처리가 끝난다.
+            _partyReturnInFlight = true;
+
+            // 되돌린 값으로 전파한다. RestorePreGameScene 이 _networkScene 을 세웠다.
+            runner.LoadScene(_networkScene);
+
+            return true;
+        }
+
+        /// <summary>
+        /// 찍어둔 희망 역할을 새 로비에 되돌린다. <b>Host 에서만, 복귀할 때만 부른다.</b>
+        ///
+        /// <para>
+        /// <b>도둑은 건너뛴다.</b> <c>LobbyPlayerState.Joined</c> 가 이미 도둑을 넣으므로
+        /// 되돌릴 것이 없고, 요청 경로도 값이 같으면 아무 일도 하지 않는다.
+        /// 실제로 되돌아가는 것은 <b>집주인을 희망했던 사람</b>뿐이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>명부에 없는 사람은 건너뛴다.</b> 경기 중에 나간 사람의 id 가 스냅샷에 남아
+        /// 있는데, 그대로 요청하면 그 경로가 거절 알림을 낸다 — 받을 사람이 없는 거절이
+        /// UI 로 나간다.
+        /// </para>
+        /// </summary>
+        private void RestorePreferredRoles(LobbyCoordinator lobby)
+        {
+            if (_preferredRoleSnapshot.Count == 0) { return; }
+
+            // 명부를 돌면서 고치지 않는다. 대상을 먼저 뜨고, 그 다음에 요청한다.
+            //
+            // LobbyCoordinator.Players 는 내부 리스트를 그대로 돌려준다(=> _playerInfos).
+            // 아래 HandleRequest 는 PublishAndRefresh 를 타면서 그 리스트를 Clear 하고
+            // 다시 채운다 — 즉 돌고 있는 리스트를 그 안에서 갈아끼운다.
+            //
+            // 한 번에 도는 방식도 지금은 맞게 동작한다. 희망 역할 변경이 사람을 더하지도
+            // 빼지도 정렬을 바꾸지도 않아 인덱스가 그대로 유효하기 때문이다. 그것이 조건이고,
+            // 깨지면 예외도 로그도 없이 일부만 복원된 채 남는다. 조건에 기대지 않는다.
+            var players = lobby.Players;
+            var targets = new List<PlayerId>(players.Count);
+
+            for (var i = 0; i < players.Count; i++)
+            {
+                var id = players[i].Id;
+
+                if (_preferredRoleSnapshot.TryGetValue(id, out var wish) == false) { continue; }
+                if (wish == RolePreference.Thief) { continue; }
+
+                targets.Add(id);
+            }
+
+            for (var i = 0; i < targets.Count; i++)
+            {
+                var id = targets[i];
+
+                lobby.HandleRequest(
+                    id,
+                    LobbyRequestKind.ChangePreferredRole,
+                    _preferredRoleSnapshot[id],
+                    ready: false);
+            }
+        }
+
 
         /// <summary>
         /// 러너 콜백 등록 · 백엔드 스폰 · 조회를 안전한 지점에서 한 단계씩 진행한다.
@@ -814,6 +1259,12 @@ namespace GetOut.Network
             _awaitingLobbyBackend = false;
             _relayRegistered = false;
             _lobbyBackendSpawnRequested = false;
+
+            // 복귀 표시도 내린다. 이것이 남으면 다음에 방을 새로 열 때
+            // LobbyAvailable 대신 LobbyRebuilt 가 나가고, 낡은 스냅샷으로
+            // 희망 역할이 되돌려진다 — 새 방인데 지난 경기 값이 붙는다.
+            _returningToParty = false;
+            _partyReturnInFlight = false;
 
             var runner = _sessionBackend.ActiveRunner;
 
@@ -932,6 +1383,23 @@ namespace GetOut.Network
             if (backend.IsHost)
             {
                 foreach (var player in runner.ActivePlayers) { NotifyPlayerJoined(lobby, player); }
+
+                // 찍어둔 희망 역할을 되돌린다. 위 루프가 전원을 Thief 로 넣은 직후여야 한다 —
+                // 먼저 넣으면 그 사람이 명부에 아직 없어서 요청이 거절된다.
+                //
+                // 기존 요청 경로를 그대로 쓴다. 권한 검사(CanChangePreferredRole)와 전파가
+                // 그 안에 있어서, 되돌리기 전용 통로를 새로 뚫지 않는다.
+                if (_returningToParty) { RestorePreferredRoles(lobby); }
+
+                // 신규 접수를 다시 연다. 마지막이어야 한다 — UI 가 못 박았다:
+                // 「경기 종료 신호만으로 참가를 다시 열지는 않습니다. 파티 로비가
+                // 참가자를 받을 준비를 마친 뒤 다시 허용해 주세요.」
+                //
+                // 이 자리가 그 「준비를 마친 뒤」다. 로비가 세워지고 명부까지 채운 다음이다.
+                // 씬 로드 완료에 두면 아직 로비가 없어서, 그 사이에 들어온 사람이 빈 로비를 본다.
+                //
+                // 복귀일 때만 부른다. 첫 입장에서는 방이 이미 열려 있다.
+                if (_returningToParty) { SetSessionOpen(true); }
             }
 
             // 스폰도 같은 이유로 여기서 한 번 훑는다.
@@ -941,7 +1409,16 @@ namespace GetOut.Network
             // (2026-08-31 실측: 이 줄을 막지 않아 로비에서 수직속도 -266 이 나왔다).
             //
             // 게임 씬은 "씬을 다 읽었다" 시점의 SpawnAll 이 맡는다.
-            // 옛 주석이 예고한 이동이 그것이고, 이 줄은 로비 전용으로 남는다.
+            // 옛 주석이 예고한 이동이 그것이다.
+            //
+            // 다만 이 줄이 로비 전용은 아니다. RebuildLobbyForReturn 이 이 함수를
+            // 게임 씬에서도 들어오게 만들었고(S15P21E101-238), 게임 씬에서 _spawnPlayers 는
+            // true 다 (LoadNetworkScene 이 그렇게 세운다). 2026-09-08 실측에서 실제로
+            // 이 줄을 게임 씬에서 통과했다.
+            //
+            // 그때 아무 일도 안 난 이유는 PlayerSpawner._requested 가 아직 그 사람들을
+            // 들고 있어서다 — 이 파일 밖의 가드다. NotifySceneChanged 가 그 집합을 비우므로,
+            // 씬 전환과 복귀 사이의 순서가 바뀌면 여기서 다시 세우게 된다.
             if (_spawnPlayers) { _spawner?.SpawnAll(runner); }
 
             // 전부 성공했다. 이제 밖에 내놓는다.
@@ -953,13 +1430,61 @@ namespace GetOut.Network
             // LobbyLoadout 을 읽는데 아직 null 이면 안 된다.
             _lobbyLoadout = new LobbyLoadoutCatalog();
 
+            // 같은 이유로 알리기 전에 켠다. 이 값이 거짓이면 Lobby 접근자가 null 을
+            // 돌려주므로, 알림을 받고 바로 읽는 구독자가 빈손으로 돌아간다.
+            _lobbyIsCurrentContext = true;
+
             _awaitingLobbyBackend = false;
+
+            // 붙은 순간을 남긴다. 이 줄이 없으면 성공은 아무것도 안 찍히고 실패만 찍혀서,
+            // 「복귀했는데 파티 화면이 안 뜬다」 는 신고가 들어와도 백엔드를 못 세운 것인지
+            // 세웠는데 알림이 안 간 것인지 로그로 못 가른다. 경기 국면 백엔드에 같은 줄이
+            // 있고 같은 이유다.
+            //
+            // Host= 가 있어야 클라이언트에서도 세워졌는지가 갈린다 — 스폰은 Host 만 하지만
+            // 찾기는 전원이 한다. 복귀= 는 첫 입장과 복귀를 가른다.
+            //
+            // 식별자를 찍지 않는다. 방 코드는 이 게임의 참가 자격이라(GAME_RULES: 비공개
+            // 방 코드로만 참가) 로그에 남으면 로그를 공유하는 순간 그 방에 들어올 수 있다.
+            Debug.Log($"로비 백엔드에 붙었습니다. Host={runner.IsServer}, 복귀={_returningToParty}", this);
 
             // 대입한 다음에 알린다. 먼저 알리면 구독자가 읽는 순간 아직 null 이다.
             // 구독자에서 난 예외가 여기까지 올라와 로비를 무너뜨리면 안 된다.
             try
             {
-                LobbyAvailable?.Invoke();
+                // 둘 중 하나만 낸다. 복귀에 방 입장 알림을 내면 UI 가 조용히 지나간다 —
+                // 받는 쪽이 「이미 로비를 들고 있으면 반환」으로 시작하고, 복귀하면
+                // 코디네이터가 새 객체인데 UI 는 옛 객체를 들고 있다.
+                // 어느 갈래로 갔든 이 씬에서 로비를 세운 것이다.
+                _lobbyBuiltSinceSceneLoad = true;
+
+                if (_returningToParty)
+                {
+                    _returningToParty = false;
+                    LobbyRebuilt?.Invoke();
+
+                    // 복귀에도 첫 입장 알림을 낸다. 갈래를 나눈 이유가 여기서는
+                    // 성립하지 않는다 — 그 이유는 「받는 쪽이 이미 로비를 들고 있으면
+                    // 반환한다」였고, 그건 씬을 넘어 살아남는 구독자에게만 맞다.
+                    // 로비 씬과 함께 새로 만들어지는 구독자는 아무것도 안 들고 있어
+                    // 이 알림을 받아야 화면을 채운다.
+                    //
+                    // 살아남는 구독자는 두 알림을 다 받는다. 두 번째는 그쪽 가드
+                    // (「이미 로비를 들고 있으면 반환」)가 흡수한다 — 2피어 실측에서
+                    // 확인했다 (S15P21E101-259, 2026-09-09).
+                    //
+                    // 순서는 결과를 바꾸지 않는다. 뒤집으면 옛 코디네이터가 그 가드를
+                    // 막고, 그 뒤 복귀 알림이 버리고 다시 붙는다 — 막는 이유만 다르고
+                    // 끝 상태는 같다. 출제에서 확인했다.
+                    //
+                    // 그래도 복귀 알림을 먼저 두는 것은 읽는 순서 때문이다.
+                    // 좁은 경우를 먼저, 일반 알림을 나중에 둔다.
+                    LobbyAvailable?.Invoke();
+                }
+                else
+                {
+                    LobbyAvailable?.Invoke();
+                }
             }
             catch (System.Exception exception)
             {
@@ -1042,6 +1567,11 @@ namespace GetOut.Network
         /// </summary>
         private void HandleSceneLoadDone()
         {
+            // 씬이 바뀌었으니 로비 백엔드는 죽었다. 스폰된 오브젝트고 DontDestroyOnLoad 가
+            // 아니다. 이 콜백은 relay 로 걸려 Host·클라이언트 양쪽에서 돈다 —
+            // 그래서 클라이언트도 다시 세울 수 있게 된다.
+            _lobbyBuiltSinceSceneLoad = false;
+
             if (_spawner != null)
             {
                 _spawner.NotifySceneChanged();
@@ -1061,13 +1591,25 @@ namespace GetOut.Network
             // 조건 없이 지우는 근거는 "세션의 첫 씬 로드가 로비"라는 것 하나다.
             // 그때는 아직 로비 백엔드를 못 찾았으므로 없는 것을 지운다.
             //
-            // ⚠️ 다시 세우는 곳은 로비 백엔드를 처음 찾은 자리 한 군데뿐이고,
-            //    그 경로는 _awaitingLobbyBackend 가 false 가 된 뒤로는 안 돈다.
-            //    그래서 "경기 후 로비 복귀" 처럼 로비 씬을 다시 로드하는 경로가
-            //    생기면 여기서 지운 값이 영영 안 돌아온다. 그때는 지우는 조건을
-            //    "본게임 씬인가" 로 좁히거나, 로비 백엔드 탐색을 다시 열어야 한다.
-            //    지금은 LoadNetworkScene 호출자가 게임 씬 하나뿐이라 안 걸린다.
+            // ⚠️ 였던 것 — 다시 세우는 곳이 로비 백엔드를 처음 찾은 자리 한 군데뿐이라,
+            //    "경기 후 로비 복귀" 처럼 로비 씬을 다시 로드하는 경로가 생기면 여기서
+            //    지운 값이 영영 안 돌아온다고 적어 뒀다.
+            //
+            //    해소됐다. 그 경로를 만든 티켓(S15P21E101-238)이 같이 풀었다 —
+            //    RebuildLobbyForReturn 이 _awaitingLobbyBackend 를 다시 켜서 그 자리를
+            //    다시 돌게 한다. 지우는 조건을 좁히지 않아도 된다.
             _lobbyLoadout = null;
+
+            // 씬이 바뀌었으니 로비는 이 화면의 관할이 아니다. 위 _lobbyLoadout 과 같은 이유·같은 수명.
+            //
+            // 로비 씬으로 들어오는 로드에서도 꺼진다. 그래도 맞다 — 그 시점에는 아직
+            // 백엔드를 못 찾았고, 찾으면 그 자리에서 다시 켠다.
+            //
+            // 다시 켜는 곳은 위 _lobbyLoadout 과 마찬가지로 백엔드를 찾는 자리 하나뿐이다.
+            // 그래서 "로비 씬을 다시 로드하면서 백엔드 탐색을 다시 열지 않는" 경로가
+            // 생기면 이 값이 영영 안 돌아온다 — 파티 복귀는 탐색을 다시 열도록
+            // 만들어져 있다(S15P21E101-238).
+            _lobbyIsCurrentContext = false;
 
             // 전 피어가 찾아본다. Host 만 스폰하지만, 클라이언트도 스스로 찾지 않으면
             // 국면을 영원히 못 본다 — 씬 전환은 Host 만 시작하기 때문이다.
@@ -1111,6 +1653,144 @@ namespace GetOut.Network
             {
                 Debug.LogException(exception, this);
             }
+
+            // 명부 표시 점검. 「고칠 수 있나」가 아니라 「조용히 틀렸는지」를 보는 자리다.
+            //
+            // 「함수 맨 끝이다.」 위 알림들 앞에 두면 여기서 던지는 순간 씬 로드
+            // 알림이 안 나가고 UI 가 로딩 화면에 갇힌다 — 이 함수 앞부분 주석이
+            // 말하는 그 상자 안이다. 명부는 이미 위에서 만들어졌으니 이 자리로
+            // 밀어도 답이 같다. 옮길 수 있으면 옮긴다.
+            //
+            // 이 목록을 만드는 곳이 이 함수 한 곳뿐이라, 만드는 순간 표시가 틀리면
+            // 경기 내내 그대로 남는다. 로비는 값이 바뀔 때마다 다시 내보내서 저절로
+            // 고쳐지는데 여기는 그 경로가 없다.
+            //
+            // 두 숫자를 따로 찍는다. 방장이 0 이면 방장 id 가 아직 안 온 것이고,
+            // 본인이 0 이면 복제된 목록에 자기가 없는 것이다 — 원인이 다르다.
+            // 식별자는 찍지 않는다. 방 코드가 참가 자격이라 로그를 공유하면 그대로 들어온다.
+            //
+            // 「빈 명부」는 일부러 보지 않는다. 이 함수는 로비 씬 로드에서도 도는데
+            // 그때는 빈 명부가 정상이고, 「지금 게임 씬인가」를 가르는 _matchSceneActive 는
+            // 클라이언트에서 영원히 거짓이라(S15P21E101-238) 피어 무관하게 구분할 방법이 없다.
+            //
+            // ⚠️ 그 값을 조건에 넣으면 238 과 같은 Host 전용 결함이 다시 생긴다.
+            //    경기 중 빈 명부는 이름도 방장도 본인도 없는 더 나쁜 상태인데
+            //    여기서는 안 걸린다는 사실을 그대로 적어 둔다.
+            if (_participants.Count > 0)
+            {
+                var hostCount = MatchRosterRules.CountHosts(_participants);
+                var selfCount = MatchRosterRules.CountSelves(_participants);
+
+                if (hostCount != 1 || selfCount != 1)
+                {
+                    Debug.LogWarning(
+                        $"경기 명부의 방장·본인 표시가 하나가 아닙니다. " +
+                        $"방장={hostCount}, 본인={selfCount}, 인원={_participants.Count}. " +
+                        $"이 목록은 씬 로드 완료에서 한 번만 만들어져 경기 내내 이 값으로 남습니다.",
+                        this);
+                }
+                else
+                {
+                    // 개수가 맞았다. 이제 「누구를」 가리키는지 본다.
+                    //
+                    // 개수만으로는 부족하다. 명부가 복제 상태로 바뀌면 Host 가 만든 표가
+                    // 전 피어로 가는데, 그 표에도 본인은 정확히 하나다 — Host 자기 자신이다.
+                    // 위 검사는 통과하고 지목 대상만 틀린다. 그때 화면에서는 남의 결과가
+                    // 자기 결과로 강조되고, 비방장이 「내가 나가면 방이 닫힙니다」 경고를 받는다.
+                    //
+                    // 변환은 FusionLobbyBackend.ToPlayerId 를 쓴다. RawEncoded 와
+                    // PlayerRef.PlayerId 가 이름만 비슷하고 값이 다른 함정이 있어
+                    // (2026-09-01 Interaction 실측) 규칙을 한 곳에만 둔다.
+                    var runnerForRoster = _sessionBackend?.ActiveRunner;
+
+                    var localId = runnerForRoster == null
+                        ? PlayerId.None
+                        : FusionLobbyBackend.ToPlayerId(runnerForRoster.LocalPlayer);
+
+                    var selfId = MatchRosterRules.FindSelfId(_participants);
+
+                    // 러너가 없으면 비교 기준이 없다. 모르는 것을 틀렸다고 하지 않는다.
+                    if (localId.IsValid && selfId != localId)
+                    {
+                        Debug.LogWarning(
+                            $"경기 명부의 본인 칸이 다른 사람을 가리킵니다. " +
+                            $"명부={selfId.Value}, 이 피어={localId.Value}, 인원={_participants.Count}. " +
+                            $"개수는 맞으므로 개수 검사로는 걸리지 않습니다 — " +
+                            $"명부가 복제 상태로 바뀌면 이렇게 됩니다.",
+                            this);
+                    }
+                }
+            }
+
+            // 파티 복귀인지 씬으로 판정한다. Fusion 이 씬 정보를 복제로 나르므로
+            // 이 물음의 답이 Host·클라이언트에서 같다 — 걸쇠를 두면 그 걸쇠를
+            // 세우는 자리가 Host 전용이 되고, 클라이언트는 영영 로비를 못 세운다
+            // (S15P21E101-238 에서 잡힌 부류다).
+            //
+            // 로비를 가진 적이 없으면 복귀가 아니다. 세션의 첫 씬 로드는 이 콜백을
+            // 내지 않으므로(2026-09-09 실측) 여기 오는 로비 씬 로드는 복귀뿐이다.
+            //
+            // 걸쇠는 판정과 무관하게 내린다. 이 값의 뜻은 「전파를 보냈고 씬 로드
+            // 완료를 기다린다」이고, 그 기다림은 여기서 끝난다.
+            //
+            // 판정 안에 두면 안 된다 — SceneCount 가드가 걸려 판정이 거짓이 되는
+            // 날, 걸쇠가 참으로 남아 다시 시도조차 못 하게 된다. 그 가드는
+            // 「로비가 안 세워진다」는 복구 가능한 실패로 내리려고 넣은 것인데,
+            // 걸쇠가 그것을 복구 불가로 승격시킨다.
+            _partyReturnInFlight = false;
+
+            // RebuildLobbyForReturn 은 위에서 _lobbyBuiltSinceSceneLoad 를 내린 뒤여야
+            // 가드를 통과한다. 그 줄이 이 함수 맨 위에 있다.
+            if (_lobby != null && IsPartyLobbyLoaded())
+            {
+
+                RebuildLobbyForReturn();
+
+            }
+        }
+
+        /// <summary>
+        /// 지금 러너가 들고 있는 네트워크 씬이 파티 로비인가.
+        ///
+        /// <para>
+        /// <b>복제되는 값을 본다.</b> <c>NetworkRunner.SceneInfo</c> 는 Fusion 이 씬을
+        /// 따라오게 하는 그 값이라 피어마다 같다. 로컬 활성 씬을 쓰지 않는 이유는
+        /// Multiple Peer 모드에서 그것이 Fusion 임시 씬을 가리킨 선례가 있기 때문이다
+        /// (2026-08-27).
+        /// </para>
+        ///
+        /// <para>
+        /// 로비 씬 기준이 무효면 거짓이다 — 빌드 목록 밖이라 로비를 열지 못한 경우이고,
+        /// 그때는 돌아갈 로비가 없다.
+        /// </para>
+        /// </summary>
+        private bool IsPartyLobbyLoaded()
+        {
+            if (_partyLobbyScene.IsValid == false) { return false; }
+
+            var runner = _sessionBackend?.ActiveRunner;
+
+            if (runner == null) { return false; }
+
+            var info = runner.SceneInfo;
+
+            // 우리 전이는 단일 로드다. 둘 이상이면 우리가 모르는 경로이므로
+            // 답하지 않는다.
+            //
+            // 이 줄이 없으면 추론 하나에 세션이 걸린다. runner.LoadScene 의
+            // 씬 로드 모드 기본값이 Fusion 문서에 적혀 있지 않다 — 단일이라고 보는
+            // 근거는 열거형 0 이 Single 이라는 것과 게임 전환 뒤 로비가 사라진 것을
+            // 본 것뿐이다(2026-09-09). 그 추론이 틀려 로비 씬이 목록에 남으면
+            // 경기 씬 로드 완료에서 이 함수가 참을 돌려주고, 그러면 경기 중에
+            // 로비 백엔드를 찾다가 AbandonLobbyBackend 가 세션과 러너를 닫는다 —
+            // 전원이 경기 중에 방에서 튕긴다.
+            //
+            // 개수를 먼저 보면 그 경우에 판정이 거짓이 되어, 치명적 실패가
+            // 「로비가 안 세워진다」는 보이는 실패로 내려간다.
+            if (info.SceneCount != 1) { return false; }
+
+            return info.Scenes[0] == _partyLobbyScene;
+
         }
 
 
@@ -1912,7 +2592,9 @@ namespace GetOut.Network
             _lobbyBackendSpawnRequested = false;
             _lobby = null;
             _lobbyLoadout = null;
+            _lobbyIsCurrentContext = false;
             _awaitingLobbyBackend = false;
+            _partyReturnInFlight = false;
             _matchSceneActive = false;
             ReleaseMatchBackend();
 
