@@ -80,7 +80,7 @@ MonoBehaviour:
   _carDepartureHoldSeconds: 2
   _carSeatCount: 4
   _trapMaxCarried: 28
-  _trapMaxActivePlacements: 6
+  _trapMaxActivePlacements: 16
   _trapPlaceHoldSeconds: 2
   _trapRetrieveHoldSeconds: 1
   _trapMinPlayerDistance: 1
