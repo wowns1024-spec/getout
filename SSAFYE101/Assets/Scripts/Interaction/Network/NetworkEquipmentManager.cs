@@ -1,0 +1,188 @@
+using System.Collections.Generic;
+using Fusion;
+using UnityEngine;
+
+namespace GetOut.Interaction.Network
+{
+    // 장비 실물 수명의 매니저 — 씬에 하나. 판정은 전부 코어(EquipmentInventory)가 하고,
+    // 여기는 바닥 실물의 스폰·디스폰과 장부 밖 사건의 Host 입구만 맡는다.
+    //
+    // 실물이 여럿(바닥 장비)인 첫 어댑터라 수명을 한 곳에 모은다 — 돈보따리(한 판에
+    // 하나 = 상태만 바뀜)와 달리 장비는 생기고 사라지는 실물이 장부 기록과 짝을 이룬다.
+    // ItemId ↔ 실물 매핑이 그 짝의 끈이다.
+    public sealed class NetworkEquipmentManager : NetworkBehaviour
+    {
+        [SerializeField] private InteractionLedgerContext _context;
+        [SerializeField] private NetworkGroundItemAuthority _groundItemPrefab;
+        [SerializeField] private LayerMask _sightBlockingLayers;
+        [SerializeField] private float _sightProbeHeight = 1f;
+
+        private readonly Dictionary<int, NetworkGroundItemAuthority> _groundItems =
+            new Dictionary<int, NetworkGroundItemAuthority>();
+
+        public override void Spawned()
+        {
+            if (!HasStateAuthority)
+            {
+                return;
+            }
+            if (_context == null)
+            {
+                _context = InteractionLedgerContext.FindInScene(gameObject.scene);
+            }
+            if (_context == null)
+            {
+                Debug.LogWarning("[NetworkEquipmentManager] 장부 컨텍스트가 씬에 없다 — 장비가 배선되지 않는다");
+                return;
+            }
+            _context.EquipmentManager = this;
+        }
+
+        // --- 경기 시작 배선(국면 전환 담당 확정 시 연결) ---
+
+        // 역할별 기본 무기 지급 — 실물 없이 장부만("기본 무기가 슬롯 한 칸을 고정 점유").
+        public void HostGrantBasicWeapon(PlayerRef player, EquipmentKind kind)
+        {
+            if (!HasStateAuthority || _context == null)
+            {
+                return;
+            }
+            _context.Equipment.GrantBasicWeapon(ActorIds.From(player), kind);
+        }
+
+        // 맵 배치 스폰(케이블타이 4·빠루 1~3·근접 무기 최소 1 보장) — 지점 선정은 Level 몫.
+        public void HostCreateGroundItem(EquipmentKind kind, Vector3 position)
+        {
+            if (!HasStateAuthority || _context == null)
+            {
+                return;
+            }
+            EquipmentItem item = _context.Equipment.CreateGroundItem(kind);
+            HostSpawnGroundItem(item, position);
+        }
+
+        // --- 입력 미배정 선개방 입구 ---
+
+        // 일반 장비 자발 드롭(드롭 키 미배정). 유효 지점·포즈는 맵 층 측정 —
+        // 전방 우선·발밑 폴백 정책은 측정자 쪽에 있다.
+        public bool HostDropEquipment(PlayerRef requester, EquipmentKind kind, bool hasValidGroundSpot, Vector3 dropPosition)
+        {
+            if (!HasStateAuthority || _context == null)
+            {
+                return false;
+            }
+            if (!TryBuildSnapshot(requester, dropPosition, out ActorSnapshot snapshot))
+            {
+                return false;
+            }
+            EquipmentDropResult result = _context.Equipment.TryDrop(in snapshot, kind, hasValidGroundSpot);
+            if (!result.Allowed)
+            {
+                _context.NotifyDenied(requester, InteractionDenial.EquipmentDrop(result.Reason));
+                return false;
+            }
+            if (_context.Equipment.TryGetGroundItem(result.DroppedItemId, out EquipmentItem dropped))
+            {
+                HostSpawnGroundItem(dropped, dropPosition);
+            }
+            return true;
+        }
+
+        // 가위 전달(전달 키 미배정). "받는 쪽까지의 거리는 주는 쪽 스냅샷의 DistanceToTarget"
+        // — 대상이 플레이어인 기믹의 공통 계약이라 주는 쪽 타깃을 받는 쪽 위치로 잰다.
+        public bool HostTransferScissors(PlayerRef giver, PlayerRef receiver)
+        {
+            if (!HasStateAuthority || _context == null)
+            {
+                return false;
+            }
+            Vector3 receiverPosition = transform.position;
+            if (Runner.TryGetPlayerObject(receiver, out NetworkObject receiverAvatar) && receiverAvatar != null)
+            {
+                receiverPosition = receiverAvatar.transform.position;
+            }
+            if (!TryBuildSnapshot(giver, receiverPosition, out ActorSnapshot giverSnapshot))
+            {
+                return false;
+            }
+            if (!TryBuildSnapshot(receiver, receiverPosition, out ActorSnapshot receiverSnapshot))
+            {
+                return false;
+            }
+            return _context.Equipment.TryTransferScissors(in giverSnapshot, in receiverSnapshot).Allowed;
+        }
+
+        // --- 이탈 정리(PlayerLeft 배선용) ---
+
+        // 기본 무기 제외 전 장비가 이탈 위치에 떨어진다(개정 방향 — 팀 확인 대기).
+        // 겹침 방지로 약간씩 흩뿌린다 — 지점 정밀도는 맵 층이 정할 일이라 임시 배치다.
+        public void HostRemoveActor(PlayerRef player, Vector3 dropPosition)
+        {
+            if (!HasStateAuthority || _context == null)
+            {
+                return;
+            }
+            List<EquipmentItem> dropped = _context.Equipment.RemoveActor(ActorIds.From(player));
+            for (int i = 0; i < dropped.Count; i++)
+            {
+                Vector3 offset = new Vector3((i % 3) * 0.4f, 0f, (i / 3) * 0.4f);
+                HostSpawnGroundItem(dropped[i], dropPosition + offset);
+            }
+        }
+
+        // 위치를 모르는 이탈 — 아바타가 이미 사라져 마지막 위치를 읽지 못한 경우다.
+        // 이탈 시점은 네트워크가 정하는 바깥 사건이므로 드롭을 건너뛰고 장비를 소멸시킨다.
+        // 원점(Vector3.zero) 같은 임의 좌표에 실물을 쏟는 것보다 낫다.
+        public void HostRemoveActor(PlayerRef player)
+        {
+            if (!HasStateAuthority || _context == null)
+            {
+                return;
+            }
+            _context.Equipment.RemoveActor(ActorIds.From(player), dropToGround: false);
+        }
+
+        // --- 실물 수명 ---
+
+        public void HostSpawnGroundItem(in EquipmentItem item, Vector3 position)
+        {
+            if (!HasStateAuthority)
+            {
+                return;
+            }
+            if (_groundItemPrefab == null)
+            {
+                Debug.LogWarning("[NetworkEquipmentManager] 바닥 실물 프리팹이 비어 있다 — 장부에만 기록됐다(배선 필요)");
+                return;
+            }
+            NetworkObject spawned = Runner.Spawn(
+                _groundItemPrefab.GetComponent<NetworkObject>(), position, Quaternion.identity);
+            NetworkGroundItemAuthority authority = spawned.GetComponent<NetworkGroundItemAuthority>();
+            authority.HostInitialize(item.ItemId, item.Kind);
+            _groundItems[item.ItemId] = authority;
+        }
+
+        // 획득 확정 후 바닥 실물 어댑터가 부른다 — 매핑 정리와 디스폰을 한 곳에서.
+        public void HostNotifyPickedUp(int itemId)
+        {
+            if (!HasStateAuthority)
+            {
+                return;
+            }
+            if (_groundItems.TryGetValue(itemId, out NetworkGroundItemAuthority authority))
+            {
+                _groundItems.Remove(itemId);
+                if (authority != null && authority.Object != null)
+                {
+                    Runner.Despawn(authority.Object);
+                }
+            }
+        }
+
+        private bool TryBuildSnapshot(PlayerRef player, Vector3 targetPosition, out ActorSnapshot snapshot)
+        {
+            return ActorSnapshotProbe.TryBuild(Runner, _context, player, targetPosition, null,
+                InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _context.MatchElapsedSeconds, out snapshot);
+        }
+    }
+}
