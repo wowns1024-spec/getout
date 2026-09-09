@@ -100,7 +100,8 @@ namespace GetOut.Interaction.Network
             Vector3 point, Vector3 normal, Collider surface, Transform placer,
             float detectionRadius, in TrapSiteProbeSettings settings, PhysicsScene physics)
         {
-            TrapSurfaceKind surfaceKind = TrapSurface.Resolve(surface);
+            // 맵의 표시를 맞은 면의 방향으로 좁힌다 — 같은 바닥 큐브라도 윗면은 바닥, 아랫면은 천장이다.
+            TrapSurfaceKind surfaceKind = TrapSurfaceOrientation.Refine(TrapSurface.Resolve(surface), normal);
             float radius = detectionRadius;
             float nearestTrapBoundary = float.MaxValue;
             float nearestPlayer = float.MaxValue;
