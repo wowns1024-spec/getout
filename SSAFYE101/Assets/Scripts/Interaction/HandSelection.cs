@@ -146,6 +146,26 @@ namespace GetOut.Interaction
             }
         }
 
+        // 손 칸에 든 장비. 무기든 도구(빠루·가위·락픽)든 가리지 않는다 — 표시(손 모델)가 도구도 그려야 한다.
+        // 좌클릭이 쓸 무기인지는 TryGetHeldWeapon이 따로 답한다.
+        public static bool TryGetHeldItem(EquipmentInventory inventory, int actorId, HandSlot held, out EquipmentItem item)
+        {
+            if (inventory == null)
+            {
+                throw new ArgumentNullException(nameof(inventory));
+            }
+            switch (held)
+            {
+                case HandSlot.BasicWeapon:
+                    return inventory.TryGetBasicWeapon(actorId, out item);
+                case HandSlot.FreeSlot:
+                    return inventory.TryGetDroppableItem(actorId, out item);
+                default:
+                    item = default;
+                    return false;
+            }
+        }
+
         // 좌클릭이 쓸 무기. 기본 칸은 기본 무기(지급 전·이탈 뒤면 없음), 자유 칸은 무기일 때만, 함정은 없다 —
         // 거짓이면 호출자가 NoWeapon을 알린다.
         public static bool TryGetHeldWeapon(EquipmentInventory inventory, int actorId, HandSlot held, out EquipmentItem weapon)

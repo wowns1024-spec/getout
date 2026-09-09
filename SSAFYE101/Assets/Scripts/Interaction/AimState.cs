@@ -1,8 +1,13 @@
 using UnityEngine;
 
-namespace GetOut.Interaction.Network
+namespace GetOut.Interaction
 {
     // 십자선 상태 — 입력 권한자 클라이언트가 매 프레임 계산해 UI(십자선 색·아이콘)가 읽는다.
+    //
+    // 순수 어셈블리(GetOut.Interaction)에 둔다. 계산은 Fusion 쪽(InteractionInputRelay)이 하지만 이 값 자체는
+    // bool·enum·float·Vector3 뿐이라 Fusion을 물지 않는다. Network 어셈블리에 두면 UI가 읽으려고 그것을
+    // 참조해야 하고, 그러면 UI 계층에 Fusion 타입이 노출된다(계약 v1 불변조건 3 위반). UI는 이 어셈블리만
+    // 참조하고 AimStateFeed로 최신값을 읽는다 — 거부 통지(InteractionDenialFeed)와 같은 분담이다.
     // 판정·값은 Interaction, 표시 에셋은 UI(설치 미리보기 TrapPlacementPreview와 같은 분담).
     //
     // Host의 판정과 같은 조준층(AimProbe)·같은 분류표(AimClassification)·같은 명중 효과 규칙(WeaponUseRule.ResolveHit
