@@ -99,14 +99,31 @@ namespace GetOut.Interaction.Network
         public TrapKind HeldTrapKind => (TrapKind)HeldTrapKindState;
         // 손의 무기 종류 — 클라이언트 십자선이 "좌클릭이 무엇을 쏘는가"를 알아야 하는데 인벤토리는 Host 장부라 복제한다.
         // EquipmentKind에 None이 없어(0 = 마취총) 종류+1을 싣고 0을 "무기 아님"(함정·도구·빈손)으로 쓴다.
-        // Host가 매 틱 손·재고에서 다시 계산한다(SyncHeldWeaponKind).
-        [Networked] public byte HeldWeaponKindState { get; private set; }
-        public bool HasHeldWeapon => HeldWeaponKindState != 0;
-        public EquipmentKind HeldWeaponKind => (EquipmentKind)(HeldWeaponKindState - 1);
+        // Host가 매 틱 손·재고에서 다시 계산한다(SyncHeldEquipmentKind).
+        // 손 칸에 든 장비 종류(+1, 0 = 없음 — EquipmentKind에 None이 없어서). 무기만이 아니라 도구
+        // (빠루·가위·락픽)도 담는다 — 표시(HeldItem)가 도구를 든 손도 그려야 하기 때문이다. 무기인지는
+        // 읽는 쪽이 WeaponUseRule.IsWeapon으로 따로 본다(십자선이 이미 그렇게 한다).
+        [Networked] public byte HeldEquipmentKindState { get; private set; }
+        public bool HasHeldEquipment => HeldEquipmentKindState != 0;
+        public EquipmentKind HeldEquipmentKind => (EquipmentKind)(HeldEquipmentKindState - 1);
         // 금고 조작 중인가 — Player가 점프(스페이스바)를 무시할지 묻는 조회(IInteractionStateQuery, Core). 금고 장부는 Host 것이라
         // Host가 매 틱 다시 계산해 복제한다(SyncOperatingSafe) — 클라이언트의 자기 아바타에서도 읽힌다.
         [Networked] public NetworkBool OperatingSafeState { get; private set; }
         public bool IsOperatingSafe => OperatingSafeState;
+
+        // 손에 든 것 — Player가 손 소켓에 붙일 모델을 고르는 조회(IInteractionStateQuery, Core).
+        // 우리 값 셋(손 칸·장비 종류·함정 종류)을 하나로 접어 낸다. 전부 복제값이라 모든 피어에서 읽힌다.
+        public HeldItemKind HeldItem
+        {
+            get
+            {
+                if (HeldSlot == HandSlot.Trap)
+                {
+                    return HeldItemMapping.FromTrap(HeldTrapKind);
+                }
+                return HasHeldEquipment ? HeldItemMapping.FromEquipment(HeldEquipmentKind) : HeldItemKind.None;
+            }
+        }
 
         public override void Spawned()
         {
@@ -144,7 +161,7 @@ namespace GetOut.Interaction.Network
             }
             // 재고 변화(드롭·자동 교환·설치 완료·이탈)는 입력과 무관한 사건이라 입력 도착 전에 손부터 맞춘다.
             RevalidateHand();
-            SyncHeldWeaponKind();
+            SyncHeldEquipmentKind();
             SyncOperatingSafe();
             // 입력 권한자의 입력만 도착한다(Host는 전원 것을 받는다). 이 틱에 없으면 끝.
             if (!GetInput(out PlayerInputData input))
@@ -948,8 +965,8 @@ namespace GetOut.Interaction.Network
                 return AimState.Hidden;
             }
             bool interactable = FindAimedInteractable(role) != null;
-            bool hasWeapon = HeldSlot != HandSlot.Trap && HasHeldWeapon && WeaponUseRule.IsWeapon(HeldWeaponKind);
-            EquipmentKind weapon = hasWeapon ? HeldWeaponKind : default;
+            bool hasWeapon = HeldSlot != HandSlot.Trap && HasHeldEquipment && WeaponUseRule.IsWeapon(HeldEquipmentKind);
+            EquipmentKind weapon = hasWeapon ? HeldEquipmentKind : default;
             AimWeaponTarget target = AimWeaponTarget.None;
             float distance = float.PositiveInfinity;
             int targetId = 0;
@@ -992,18 +1009,19 @@ namespace GetOut.Interaction.Network
             return new AimState(true, interactable, hasWeapon, weapon, target, distance, targetId, aimPoint);
         }
 
-        // 손의 무기 종류 복제(Host, 매 틱) — 손이 바뀌거나 재고가 바뀌면 값이 따라간다. 바뀔 때만 쓴다.
-        private void SyncHeldWeaponKind()
+        // 손의 장비 종류 복제(Host, 매 틱) — 손이 바뀌거나 재고가 바뀌면 값이 따라간다. 바뀔 때만 쓴다.
+        // 무기만 담던 것을 도구까지로 넓혔다(표시용 HeldItem이 빠루를 든 손도 그려야 한다).
+        private void SyncHeldEquipmentKind()
         {
             byte state = 0;
             if (_context != null && HeldSlot != HandSlot.Trap
-                && HandSelection.TryGetHeldWeapon(_context.Equipment, ActorIds.From(Object.InputAuthority), HeldSlot, out EquipmentItem weapon))
+                && HandSelection.TryGetHeldItem(_context.Equipment, ActorIds.From(Object.InputAuthority), HeldSlot, out EquipmentItem item))
             {
-                state = (byte)((int)weapon.Kind + 1);
+                state = (byte)((int)item.Kind + 1);
             }
-            if (HeldWeaponKindState != state)
+            if (HeldEquipmentKindState != state)
             {
-                HeldWeaponKindState = state;
+                HeldEquipmentKindState = state;
             }
         }
 
