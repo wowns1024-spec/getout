@@ -1,0 +1,77 @@
+using System;
+
+namespace GetOut.Interaction
+{
+    // GAME_RULES 하수구 탈출 절을 옮긴 첫 기믹 규칙.
+    // 선점 예약(동시 요청 1명)과 취소 시 예약 해제는 IHoldAuthority/Tracker가 이미 처리하므로
+    // 여기는 하수구만의 조건 — 도둑만, 거리+시야, 한 판에 한 번 — 만 담는다.
+    public sealed class SewerEscapeRule : IHoldInteractionRule
+    {
+        private readonly SewerEscapeSettings _settings;
+        private readonly EscapeTimeWindow _window;
+
+        // "하수구는 한 판에 한 번, 도둑 한 명만 사용할 수 있다."
+        // 사용 확정은 Host 판정 사항이므로(GAME_RULES 198행) 탈출 완료 시 MarkUsed()로 확정한다.
+        public bool IsUsed { get; private set; }
+
+        public float HoldSeconds => _settings.HoldSeconds;
+
+        public SewerEscapeRule(SewerEscapeSettings settings, EscapeTimeWindow window)
+        {
+            // default 우회 방어 — 무엇이 초기화됨인지는 각 설정 struct가 답한다 (SettingsGuard)
+            SettingsGuard.ThrowIfDefault(in settings, nameof(settings));
+            SettingsGuard.ThrowIfDefault(in window, nameof(window));
+            _settings = settings;
+            _window = window;
+        }
+
+        public HoldRuleVerdict CanBegin(in ActorSnapshot actor)
+        {
+            if (IsUsed)
+            {
+                return HoldRuleVerdict.Deny(HoldDenyReason.TargetAlreadyUsed);
+            }
+            // "도둑이 하수구에서 ... 누르면 탈출한다" — 집주인은 사용 불가
+            if (actor.Role != PlayerRole.Thief)
+            {
+                return HoldRuleVerdict.Deny(HoldDenyReason.WrongRole);
+            }
+            // 시야는 시작 전용 공통 검사 (CommonBeginChecks — 기준 해석도 그쪽 한 곳)
+            HoldDenyReason sightDeny = CommonBeginChecks.CheckLineOfSight(in actor);
+            if (sightDeny != HoldDenyReason.None)
+            {
+                return HoldRuleVerdict.Deny(sightDeny);
+            }
+            return CanContinue(actor);
+        }
+
+        public HoldRuleVerdict CanContinue(in ActorSnapshot actor)
+        {
+            if (IsUsed)
+            {
+                return HoldRuleVerdict.Deny(HoldDenyReason.TargetAlreadyUsed);
+            }
+            // "본게임 5분부터 사용 가능" / "완료 시각이 6분과 같거나 빠를 때만 성공" —
+            // 시작·지속·완료 재검증이 전부 이 판정을 지나므로 마감을 넘긴 홀드는 다음 판정에서 취소된다.
+            HoldDenyReason windowDeny = _window.JudgeAt(actor.MatchElapsedSeconds);
+            if (windowDeny != HoldDenyReason.None)
+            {
+                return HoldRuleVerdict.Deny(windowDeny);
+            }
+            // 거리·상태이상은 홀드형 공통 검사 (CommonHoldChecks — 경계 해석도 그쪽 한 곳)
+            HoldDenyReason commonDeny = CommonHoldChecks.Check(in actor, _settings.MaxInteractDistance);
+            if (commonDeny != HoldDenyReason.None)
+            {
+                return HoldRuleVerdict.Deny(commonDeny);
+            }
+            return HoldRuleVerdict.Allow();
+        }
+
+        // 2초 홀드 완료(탈출 확정) 시 호출. "예약자의 상호작용이 취소되면 하수구를 소모하지 않고"
+        // — 취소 경로에서는 절대 부르지 않는다.
+        public void MarkUsed()
+        {
+            IsUsed = true;
+        }
+    }
+}

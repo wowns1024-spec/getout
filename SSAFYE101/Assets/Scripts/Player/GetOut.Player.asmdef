@@ -1,0 +1,20 @@
+{
+    "name": "GetOut.Player",
+    "rootNamespace": "GetOut.Player",
+    "references": [
+        "GUID:213af7b90e2771f419903ebab9de14ef",
+        "GUID:75469ad4d38634e559750d17036d5f7c",
+        "GUID:0fab2fe15c67756439a9a35df984befc",
+        "GUID:1baf1ffff1031e948b3b228ab3453251",
+        "GUID:350e4e27d24a9744183158a00ee42ecb"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
