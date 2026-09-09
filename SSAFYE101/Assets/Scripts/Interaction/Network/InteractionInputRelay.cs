@@ -71,6 +71,9 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _groundProbeHeight = 1f;
         [SerializeField] private float _groundProbeDepth = 3f;
 
+        // 이 아바타가 사는 씬 — UI가 읽는 정적 표면들의 키다(멀티피어 격리).
+        private int SceneHandle => gameObject.scene.handle;
+
         private IHostInteractable _target;
         private NetworkTrapPlacementAuthority _trapPlacement;
         private NetworkButtons _previousButtons;
@@ -136,6 +139,8 @@ namespace GetOut.Interaction.Network
             _trapPlacement = GetComponent<NetworkTrapPlacementAuthority>();
             // 조준층 — 프리팹에 없으면 붙인다(눈 찾기뿐이라 자동 부착이 안전하다).
             _aim = AimProbe.GetOrAttach(gameObject);
+            // UI가 보내는 요청을 받는다(입력 권한자만).
+            SubscribeUiRequests(true);
             if (!HasStateAuthority)
             {
                 return;
@@ -144,8 +149,39 @@ namespace GetOut.Interaction.Network
             HookFeedFailureLog();
         }
 
+        // UI가 보내는 요청(함정 휠·금고 추측)을 받는다. 입력 권한자만 구독하고 자기 씬만 처리한다 —
+        // 남의 아바타가 내 UI의 입력을 대신 쏘면 안 된다.
+        private void SubscribeUiRequests(bool on)
+        {
+            if (Object == null || !Object.HasInputAuthority)
+            {
+                return;
+            }
+            if (on)
+            {
+                InteractionInputRequests.HoldTrapRequested += HandleUiHoldTrap;
+                InteractionInputRequests.SafeDialGuessRequested += HandleUiSafeDialGuess;
+            }
+            else
+            {
+                InteractionInputRequests.HoldTrapRequested -= HandleUiHoldTrap;
+                InteractionInputRequests.SafeDialGuessRequested -= HandleUiSafeDialGuess;
+            }
+        }
+
+        private void HandleUiHoldTrap(int sceneHandle, TrapKind kind)
+        {
+            if (sceneHandle == SceneHandle) { RequestHoldTrap(kind); }
+        }
+
+        private void HandleUiSafeDialGuess(int sceneHandle, string guess)
+        {
+            if (sceneHandle == SceneHandle) { RequestSafeDialGuess(guess); }
+        }
+
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
+            SubscribeUiRequests(false);
             if (_context != null)
             {
                 _context.UnregisterRelay(Object.InputAuthority, this);
@@ -154,7 +190,7 @@ namespace GetOut.Interaction.Network
             // (탈출로 몸이 제거되는 경로가 실제로 있다).
             if (Object != null && Object.HasInputAuthority)
             {
-                AimStateFeed.Clear();
+                AimStateFeed.Clear(SceneHandle);
             }
         }
 
@@ -800,7 +836,7 @@ namespace GetOut.Interaction.Network
             }
             if (Object.InputAuthority == Runner.LocalPlayer)
             {
-                InteractionDenialFeed.Publish(in denial);
+                InteractionDenialFeed.Publish(SceneHandle, in denial);
                 return;
             }
             RpcDenied((byte)denial.Kind, denial.Code);
@@ -810,7 +846,7 @@ namespace GetOut.Interaction.Network
         [Rpc(RpcSources.StateAuthority, RpcTargets.InputAuthority, InvokeLocal = false)]
         private void RpcDenied(byte kind, byte code)
         {
-            InteractionDenialFeed.Publish(new InteractionDenial((InteractionDenialKind)kind, code));
+            InteractionDenialFeed.Publish(SceneHandle, new InteractionDenial((InteractionDenialKind)kind, code));
         }
 
         // 피드 구독자(UI)가 던지면 코어는 UnityEngine을 몰라 삼키기만 한다 — 로그는 여기서 붙인다.
@@ -914,7 +950,7 @@ namespace GetOut.Interaction.Network
             ReadTemporaryHandKeys();
             Aim = ComputeAimState();
             // UI가 읽는 자리로 흘린다 — UI는 Fusion을 물지 않는 GetOut.Interaction만 참조한다.
-            AimStateFeed.Publish(Aim);
+            AimStateFeed.Publish(SceneHandle, Aim);
         }
 
         // 손 전환의 정식 경로는 매 틱 입력 비트다(Slot1 = 6 … Slot4 = 9 — Network에 요청한 계약 v1.2).
