@@ -29,6 +29,8 @@ namespace GetOut.Interaction.Network
             if (runner.TryGetPlayerObject(player, out NetworkObject avatar) && avatar != null)
             {
                 Vector3 eye = avatar.transform.position + Vector3.up * sightProbeHeight;
+                // 아바타 원점은 캡슐 중심(바닥 +1.0)이고 대상점은 대개 바닥 원점이라, 유효 거리 3m는
+                // 수평으로 약 2.8m다. 의도된 여유이지 오차가 아니다 — 튜닝값(3)은 이 기준으로 맞춰졌다.
                 distance = Vector3.Distance(avatar.transform.position, targetPosition);
                 // 시야 = 눈높이→대상 환경 장애물 라인캐스트. "플레이어 충돌체 제외" 기준은
                 // 마스크에 플레이어 레이어를 넣지 않는 것으로 표현한다. 빈 마스크면 통과값.
@@ -73,7 +75,9 @@ namespace GetOut.Interaction.Network
 
         private static readonly RaycastHit[] SightHits = new RaycastHit[16];
 
-        private static bool HasLineOfSight(
+        // 시야 기준 한 곳 — 스냅샷과 근접 명중(릴레이)이 같은 기준을 쓴다: 플레이어 몸(ignoreRoot·actorRoot) 제외,
+        // 마스크 레이어(기본 Environment)의 장애물만 막는다.
+        public static bool HasLineOfSight(
             NetworkRunner runner, Vector3 eye, Vector3 target, Transform ignoreRoot, Transform actorRoot, LayerMask mask)
         {
             Vector3 toTarget = target - eye;

@@ -30,10 +30,13 @@ namespace GetOut.Interaction.Network
                 return;
             }
 
-            // 상태이상 — 러너는 씬마다 다르므로(멀티피어 모드) 조회 시점마다 이 씬의 러너를
-            // 찾는다. 세션 없는 단독 검증에서는 러너가 없어 "상태 없음"으로 답한다(스텁과 같은 값).
-            Scene scene = gameObject.scene;
-            var incapacitation = new IncapacitationQuerySource(() => NetworkRunner.GetRunnerForScene(scene));
+            // 상태이상 — 러너는 조회 시점마다 이 오브젝트가 "지금" 속한 씬으로 찾는다. Start에서 씬 핸들을
+            // 붙잡아 두면 멀티피어 모드에서 죽는다: Fusion이 로드한 씬의 오브젝트를 러너 씬으로 옮기므로 그
+            // 핸들에는 러너가 없고 공급자가 영영 "상태 없음"으로 답했다(2026-09-06 플레이 실측 — 자는 집주인의
+            // 손 바꾸기가 통과했고, 같은 공급자를 읽는 홀드 취소·기절 대상 판정·강제 드롭·강제 하차도 전부
+            // 잠자고 있었다). 세션 없는 단독 검증에서는 러너가 없어 "상태 없음"으로 답한다(스텁과 같은 값).
+            var incapacitation = new IncapacitationQuerySource(
+                () => this != null ? NetworkRunner.GetRunnerForGameObject(gameObject) : null);
             _context.KnockoutSource = incapacitation;
             _context.IncapacitationSource = incapacitation;
 
