@@ -23,7 +23,7 @@
 Bootstrap에는 기존 `Assets/Prefabs/Network/NetworkServices.prefab`의 인스턴스 하나를 둔다. 같은 루트에 기존 `BootstrapSceneLoader`를 씬의 추가 컴포넌트로 부착했다. 프리팹 원본에는 적용하지 않았다.
 
 - `lobbySceneBuildIndex = 1`, `gameSceneBuildIndex = 2`
-- `spawnPlayersInLobby = false`: 로비에서 게임 플레이어를 스폰하지 않는다.
+- `spawnPlayersInLobby = true`: S136 후속 통합에서 S295 낙하 수정과 실제 2인·5인 아바타 검증을 통과한 뒤 로비 플레이어 스폰을 활성화했다.
 - `showForceTransitionButton = false`: 개발용 강제 전환 버튼은 표시하지 않는다.
 - 서비스의 기존 Lobby Backend/Player 프리팹 참조를 유지한다.
 - Network 런타임 코드/원본 프리팹, 기존 Lobby/Game Main 씬, 패키지 및 Photon 설정은 수정하지 않았다.
