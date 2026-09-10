@@ -41,9 +41,12 @@ namespace GetOut.Core
                 bool isJumping = intent.jumpPressed && state.stamina > settings.JumpStaminaCost;  //점프 키 눌러져있고 스테미나 남아있다면
                 float speed = isRunning ? settings.RunSpeed : settings.WalkSpeed;   //달리기속도 혹은 걷는 속도
 
-                float horizontalX=intent.moveX * speed;
+                // 대각선 입력에서도 축 하나를 누를 때와 같은 최대 이동 속도를 유지한다.
+                // ClampMagnitude는 아날로그 입력의 작은 크기는 보존하면서 대각선·초과 입력만 제한한다.
+                Vector2 moveInput = Vector2.ClampMagnitude(new Vector2(intent.moveX, intent.moveZ), 1f);
+                float horizontalX = moveInput.x * speed;
                 horizontalX *= speedMultiplier;
-                float horizontalZ = intent.moveZ * speed;// 1. 수평: 입력 방향 × speed
+                float horizontalZ = moveInput.y * speed;// 1. 수평: 입력 방향 × speed
                 horizontalZ *= speedMultiplier;    
                 float vertical;
 
