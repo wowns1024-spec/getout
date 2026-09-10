@@ -43,6 +43,7 @@ namespace GetOut.Player
         private static readonly int StateId = Animator.StringToHash("State");
         private static readonly int IsJumpId = Animator.StringToHash("IsJump");
 
+
         private void Awake()
         {
             // controller 캐싱은 여기 남겨도 된다.
@@ -68,13 +69,17 @@ namespace GetOut.Player
                 //         Object.HasInputAuthority 검사 필수
                 //         GetComponent<PlayerInputAdapter>() 로 어댑터를 찾고
                 //         NetworkServices.Instance.SetInputProvider(adapter.CollectInput)
-                if (Object.HasInputAuthority)
+            if (Object.HasInputAuthority)
             {
                 var adapter = GetComponent<PlayerInputAdapter>();
                 NetworkServices.Instance.SetInputProvider(adapter.CollectInput);
                
             }
-
+            if (!HasStateAuthority)
+            {
+                controller.enabled = false;
+                controller.enabled = true;
+            }
         }
 
         //Despawned 추가
@@ -154,9 +159,9 @@ namespace GetOut.Player
             TimeSinceRun = state.timeSinceRun;
             KnockbackVelocity = state.knockbackVelocity;
 
-
             controller.Move(transform.TransformDirection(displacement)
                 + state.knockbackVelocity * Runner.DeltaTime);
+
             lastOverGround = controller.isGrounded && IsCenterOverGround();
 
             if (HasStateAuthority)
@@ -214,5 +219,6 @@ namespace GetOut.Player
             GUI.Label(new Rect(x, 70, 300, 20), $"UI focus: {InputFocus.IsUiFocused(gameObject.scene.handle)}");
 
         }
+
     }
 }
