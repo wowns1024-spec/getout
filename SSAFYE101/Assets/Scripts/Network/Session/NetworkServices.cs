@@ -1360,7 +1360,27 @@ namespace GetOut.Network
 
                 // 로비를 벗어났음을 세션에 알리는 통로.
                 // 이것이 없으면 한 번 로비에 들어간 뒤로 방 생성·참가가 영구히 막힌다.
-                _session.NotifyLobbyExited);
+                _session.NotifyLobbyExited,
+
+                // 세션을 실제로 끊는 통로 (S15P21E101-126).
+                //
+                // 예전에는 로비 백엔드의 LeaveSession 이 했는데, 그 객체는 로비 씬과 함께
+                // 죽어서 경기 중에는 러너를 못 잡았다. 예외 없이 조용히 돌아서서 러너가
+                // 살아남았고, 화면만 메인 메뉴로 갔다.
+                //
+                // 여기서는 세션 백엔드가 러너를 들고 있어 씬과 무관하게 닿는다.
+                //
+                // ?. 를 쓰면 안 된다. ActiveRunner 는 FusionSessionBackend 의 필드를 그대로
+                // 내는데 그 필드는 스폰 때 한 번 대입되고 어디서도 null 로 되돌려지지
+                // 않는다. Shutdown 된 러너는 유니티가 오브젝트를 파괴하지만 참조는 남으므로,
+                // ?. 는 그것을 「있다」로 읽고 파괴된 오브젝트에 Shutdown 을 부른다.
+                // 아래 HandleLobbyExited 가 같은 이유로 == 로 검사한다.
+                () =>
+                {
+                    var runner = _sessionBackend == null ? null : _sessionBackend.ActiveRunner;
+
+                    if (runner != null) { runner.Shutdown(); }
+                });
 
             // 백엔드에는 먼저 물린다. 아래에서 터지면 백엔드가 버려질 코디네이터를 잠깐 들지만,
             // 구독자가 없어 무해하고 디스폰 때 정리된다.
@@ -2580,7 +2600,7 @@ namespace GetOut.Network
         private void HandleLobbyExited(LobbyExitReason reason)
         {
             // ?. 를 쓰면 안 된다.
-            // 이 시점의 러너는 LeaveSession 이 이미 Shutdown 한 뒤라 파괴돼 있을 수 있다.
+            // 이 시점의 러너는 코어의 세션 종료 통로가 이미 Shutdown 한 뒤라 파괴돼 있을 수 있다.
             // 유니티는 파괴된 오브젝트를 진짜 null 로 만들지 않고 == 오버로드로만 알려주는데,
             // ?. 는 그 오버로드를 타지 않아 파괴된 러너에 그대로 호출한다.
             var runner = _sessionBackend.ActiveRunner;
