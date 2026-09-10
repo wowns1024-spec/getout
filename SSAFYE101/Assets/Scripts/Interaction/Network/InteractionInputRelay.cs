@@ -177,11 +177,13 @@ namespace GetOut.Interaction.Network
             {
                 InteractionInputRequests.HoldTrapRequested += HandleUiHoldTrap;
                 InteractionInputRequests.SafeDialGuessRequested += HandleUiSafeDialGuess;
+                InteractionInputRequests.ReleaseSafeOperationRequested += HandleUiReleaseSafeOperation;
             }
             else
             {
                 InteractionInputRequests.HoldTrapRequested -= HandleUiHoldTrap;
                 InteractionInputRequests.SafeDialGuessRequested -= HandleUiSafeDialGuess;
+                InteractionInputRequests.ReleaseSafeOperationRequested -= HandleUiReleaseSafeOperation;
             }
         }
 
@@ -193,6 +195,11 @@ namespace GetOut.Interaction.Network
         private void HandleUiSafeDialGuess(int sceneHandle, string guess)
         {
             if (sceneHandle == SceneHandle) { RequestSafeDialGuess(guess); }
+        }
+
+        private void HandleUiReleaseSafeOperation(int sceneHandle)
+        {
+            if (sceneHandle == SceneHandle) { RequestReleaseSafeOperation(); }
         }
 
         public override void Despawned(NetworkRunner runner, bool hasState)
@@ -784,6 +791,26 @@ namespace GetOut.Interaction.Network
                 return;
             }
             RpcSafeDialGuess(guess);
+        }
+
+        // 조작 이탈(UI의 Esc·닫기) — 우클릭과 같은 곳으로 들어간다. 조작 중이 아니면 Host가 멱등 무시한다.
+        // 틱당 1건 제한을 걸지 않는다: 나가기는 증폭시켜도 결과가 같고(멱등), 급할 때 막히면 안 되는 입력이다.
+        public void RequestReleaseSafeOperation()
+        {
+            if (Object == null || !Object.HasInputAuthority)
+            {
+                return;
+            }
+            RpcReleaseSafeOperation();
+        }
+
+        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
+        private void RpcReleaseSafeOperation()
+        {
+            if (TryGetOperatedSafe(out NetworkSafeAuthority safe))
+            {
+                safe.HostRequestReleaseOperation(Object.InputAuthority);
+            }
         }
 
         private const int SafeGuessMaxLength = 16;
