@@ -100,8 +100,18 @@ namespace GetOut.Network
         /// </summary>
         public const float PivotHeight = 1f;
 
-        /// <summary>캡슐 반지름. 기즈모가 몸통 굵기와 발바닥 크기를 그리는 데만 쓴다.</summary>
-        private const float CapsuleRadius = 0.5f;
+        /// <summary>
+        /// 캡슐 반지름. 기즈모가 몸통 굵기와 발바닥 크기를 그리는 데만 쓴다.
+        ///
+        /// <para>
+        /// <b><see cref="PivotHeight"/> 와 같은 이유로 <c>public</c> 이고 같은 이유로
+        /// 테스트가 잠근다.</b> 이 값이 프리팹과 어긋나면 발바닥 십자와 몸통 굵기가
+        /// 실제보다 넓거나 좁게 그려지고, 씬 주인이 <b>그 폭으로 겹침·통과를
+        /// 판단한다</b> — 높이가 어긋나는 것과 같은 성질의 조용한 실패다
+        /// (S15P21E101-294).
+        /// </para>
+        /// </summary>
+        public const float CapsuleRadius = 0.5f;
 
         [Header("바닥에서 1m 위에 둔다 — 아바타 피벗이 캡슐 가운데다")]
         [SerializeField]
@@ -149,7 +159,13 @@ namespace GetOut.Network
             Gizmos.color = RoleColor();
 
             // 캡슐 두 반구의 중심 — 몸통 윤곽이 있어야 피벗이 가운데임이 눈에 들어온다.
-            var capOffset = PivotHeight - CapsuleRadius;
+            //
+            // 0 으로 막는다. 아바타가 폭보다 낮아지면(반지름 > PivotHeight) 이 값이
+            // 음수가 되어 위아래 구체가 뒤집히는데, 오류를 눈에 보이게 하려고 만든
+            // 기즈모가 그때 형상을 거짓으로 그린다. 겹쳐서 공 하나로 보이는 쪽이
+            // 낫다 — 발바닥 십자는 제 높이에 남으므로 배치 판정은 살아 있다.
+            // 그 조건 자체는 EditMode 가 따로 잡는다 (S15P21E101-294).
+            var capOffset = Mathf.Max(0f, PivotHeight - CapsuleRadius);
             Gizmos.DrawWireSphere(pivot + Vector3.down * capOffset, CapsuleRadius);
             Gizmos.DrawWireSphere(pivot + Vector3.up * capOffset, CapsuleRadius);
             Gizmos.DrawLine(feet, head);

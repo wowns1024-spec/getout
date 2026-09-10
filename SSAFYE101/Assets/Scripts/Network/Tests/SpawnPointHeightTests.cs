@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using UnityEditor;
+using System.Text.RegularExpressions;
 using UnityEngine;
 
 namespace GetOut.Network.Tests
@@ -74,6 +75,32 @@ namespace GetOut.Network.Tests
                 $"{nameof(PlayerSpawnPoint.PivotHeight)}({PlayerSpawnPoint.PivotHeight}) 가 다릅니다. " +
                 "프리팹이 아니라 이 상수를 고치십시오. 기즈모는 상수를 쓰므로 같이 따라오지만 " +
                 "인스펙터 머리글 문구는 문자열이라 손으로 고쳐야 합니다 — 아래 테스트가 그것을 잡습니다.");
+
+            // 반지름도 같이 본다. 높이만 잠그면 기즈모의 발바닥 십자와 몸통 굵기가
+            // 조용히 어긋난다 — 씬 주인이 그 폭으로 겹침·통과를 판단한다.
+            Assert.That(
+                controller.radius,
+                Is.EqualTo(PlayerSpawnPoint.CapsuleRadius).Within(0.0001f),
+                $"캡슐 반지름 {controller.radius} 와 " +
+                $"{nameof(PlayerSpawnPoint.CapsuleRadius)}({PlayerSpawnPoint.CapsuleRadius}) 가 다릅니다. " +
+                "기즈모가 실제보다 넓거나 좁은 발바닥을 그립니다. 이 상수를 고치십시오.");
+        }
+
+        /// <summary>
+        /// 기즈모가 캡슐 모양을 유지할 수 있는 조건. <b>반지름이 피벗 높이를 넘으면</b>
+        /// 두 반구 중심이 뒤집히는 자리라, 그리는 쪽은 0 으로 막고 조건 자체는
+        /// 여기서 잡는다 (S15P21E101-294).
+        /// </summary>
+        [Test]
+        public void 반지름이_피벗_높이를_넘지_않는다()
+        {
+            Assert.That(
+                PlayerSpawnPoint.CapsuleRadius,
+                Is.LessThanOrEqualTo(PlayerSpawnPoint.PivotHeight),
+                $"{nameof(PlayerSpawnPoint.CapsuleRadius)}({PlayerSpawnPoint.CapsuleRadius}) 가 " +
+                $"{nameof(PlayerSpawnPoint.PivotHeight)}({PlayerSpawnPoint.PivotHeight}) 보다 큽니다. " +
+                "아바타가 폭보다 낮다는 뜻이고, 기즈모는 두 반구를 겹쳐 공 하나로 그립니다 — " +
+                "몸통 윤곽이 캡슐로 안 보이므로 그리는 방식을 다시 정해야 합니다.");
         }
 
         /// <summary>
@@ -109,11 +136,24 @@ namespace GetOut.Network.Tests
 
             var expected = $"{PlayerSpawnPoint.PivotHeight:0.###}m";
 
+            // 부분문자열로 보면 안 된다. "0.1m" 은 "1m" 을 포함하므로
+            // 머리글을 0.1m 로 잘못 고쳐도 통과한다 — 이 티켓이 막으려는 바로 그
+            // 결함을 통과시키면서 「테스트가 잠갔다」는 오해까지 준다.
+            // 그래서 「숫자+m」 토큰을 전부 뽑아 하나인지, 그것이 상수와 같은지 본다.
+            var tokens = Regex.Matches(header.header, @"\d+(?:\.\d+)?m");
+
             Assert.That(
-                header.header,
-                Does.Contain(expected),
-                $"머리글 문구에 «{expected}» 가 없습니다: «{header.header}». " +
-                $"{nameof(PlayerSpawnPoint.PivotHeight)} 를 고쳤으면 문구도 같이 고치십시오.");
+                tokens.Count,
+                Is.EqualTo(1),
+                $"머리글에 「숫자+m」 이 {tokens.Count} 개입니다: «{header.header}». " +
+                "하나만 두십시오 — 둘 이상이면 어느 것이 높이 규약인지 이 검사가 가릴 수 없습니다.");
+
+            Assert.That(
+                tokens[0].Value,
+                Is.EqualTo(expected),
+                $"머리글의 숫자가 «{tokens[0].Value}» 인데 " +
+                $"{nameof(PlayerSpawnPoint.PivotHeight)} 는 «{expected}» 입니다: «{header.header}». " +
+                "상수를 고쳤으면 문구도 같이 고치십시오.");
         }
     }
 }
