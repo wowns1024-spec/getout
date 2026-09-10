@@ -1,0 +1,557 @@
+{
+  "task": "S15P21E101-291",
+  "latestStaticQa": "GetOut_InGameSettingsScreen_QA_v1_validation.json",
+  "date": "2026-09-10",
+  "scope": "조작 카테고리 한영 기본·스크롤 하단 정적 시안",
+  "userApproved": true,
+  "runtimeTested": false,
+  "measurements": [
+    {
+      "id": "1075:1478",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "panel": [
+        880,
+        1000
+      ],
+      "fontFamilies": [
+        "Noto Sans KR"
+      ],
+      "selected": [
+        "Nav Controls"
+      ],
+      "listHeight": 1408,
+      "listY": 8,
+      "viewport": [
+        512,
+        676
+      ],
+      "horizontalOverflow": [],
+      "controls": [
+        {
+          "id": "I1075:1676;965:7895;1059:459",
+          "name": "Control",
+          "width": 432,
+          "height": 64,
+          "value": "0.1",
+          "state": "Default"
+        },
+        {
+          "id": "I1075:1708;965:7895;1059:459",
+          "name": "Control",
+          "width": 48,
+          "height": 48,
+          "value": "W",
+          "state": "Default"
+        },
+        {
+          "id": "I1075:1765;1059:459",
+          "name": "Control",
+          "width": 48,
+          "height": 48,
+          "value": "S",
+          "state": "Default"
+        },
+        {
+          "id": "I1075:1797;1059:459",
+          "name": "Control",
+          "width": 48,
+          "height": 48,
+          "value": "A",
+          "state": "Default"
+        },
+        {
+          "id": "I1075:1829;1059:459",
+          "name": "Control",
+          "width": 48,
+          "height": 48,
+          "value": "D",
+          "state": "Default"
+        },
+        {
+          "id": "I1075:1861;1059:459",
+          "name": "Control",
+          "width": 99,
+          "height": 48,
+          "value": "Left Shift",
+          "state": "Default"
+        },
+        {
+          "id": "I1075:1893;1059:459",
+          "name": "Control",
+          "width": 77,
+          "height": 48,
+          "value": "Space",
+          "state": "Default"
+        },
+        {
+          "id": "I1075:1925;1059:459",
+          "name": "Control",
+          "width": 48,
+          "height": 48,
+          "value": "E",
+          "state": "Default"
+        }
+      ],
+      "lastKeyFullyInsideViewport": false,
+      "bar": [
+        {
+          "name": "Track",
+          "y": 0,
+          "height": 676
+        },
+        {
+          "name": "Thumb",
+          "y": 0,
+          "height": 321
+        }
+      ],
+      "copy": [
+        "←  게임 메뉴",
+        "설정",
+        "메뉴를 열어도 경기는 계속됩니다.",
+        "그래픽",
+        "오디오",
+        "조작",
+        "게임플레이",
+        "조작",
+        "기본값 복원",
+        "마우스",
+        "마우스 감도",
+        "시점 회전 속도를 조절합니다.",
+        "0.1",
+        "키 설정",
+        "앞으로 이동",
+        "W",
+        "뒤로 이동",
+        "S",
+        "왼쪽으로 이동",
+        "A",
+        "오른쪽으로 이동",
+        "D",
+        "달리기",
+        "Left Shift",
+        "점프",
+        "Space",
+        "상호작용",
+        "E",
+        "게임 화면 영역\n\n패널 배치 검토용 중립 배경"
+      ],
+      "warning": 52
+    },
+    {
+      "id": "1076:1619",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "panel": [
+        880,
+        1000
+      ],
+      "fontFamilies": [
+        "Noto Sans KR"
+      ],
+      "selected": [
+        "Nav Controls"
+      ],
+      "listHeight": 1408,
+      "listY": 8,
+      "viewport": [
+        512,
+        676
+      ],
+      "horizontalOverflow": [],
+      "controls": [
+        {
+          "id": "I1076:1640;965:7895;1059:459",
+          "name": "Control",
+          "width": 432,
+          "height": 64,
+          "value": "0.1",
+          "state": "Default"
+        },
+        {
+          "id": "I1076:1641;965:7895;1059:459",
+          "name": "Control",
+          "width": 48,
+          "height": 48,
+          "value": "W",
+          "state": "Default"
+        },
+        {
+          "id": "I1076:1642;1059:459",
+          "name": "Control",
+          "width": 48,
+          "height": 48,
+          "value": "S",
+          "state": "Default"
+        },
+        {
+          "id": "I1076:1643;1059:459",
+          "name": "Control",
+          "width": 48,
+          "height": 48,
+          "value": "A",
+          "state": "Default"
+        },
+        {
+          "id": "I1076:1644;1059:459",
+          "name": "Control",
+          "width": 48,
+          "height": 48,
+          "value": "D",
+          "state": "Default"
+        },
+        {
+          "id": "I1076:1645;1059:459",
+          "name": "Control",
+          "width": 99,
+          "height": 48,
+          "value": "Left Shift",
+          "state": "Default"
+        },
+        {
+          "id": "I1076:1646;1059:459",
+          "name": "Control",
+          "width": 77,
+          "height": 48,
+          "value": "Space",
+          "state": "Default"
+        },
+        {
+          "id": "I1076:1647;1059:459",
+          "name": "Control",
+          "width": 48,
+          "height": 48,
+          "value": "E",
+          "state": "Default"
+        }
+      ],
+      "lastKeyFullyInsideViewport": false,
+      "bar": [
+        {
+          "name": "Track",
+          "y": 0,
+          "height": 676
+        },
+        {
+          "name": "Thumb",
+          "y": 0,
+          "height": 321
+        }
+      ],
+      "copy": [
+        "←  Game menu",
+        "Settings",
+        "The match continues while this menu is open.",
+        "Graphics",
+        "Audio",
+        "Controls",
+        "Gameplay",
+        "Controls",
+        "Reset to defaults",
+        "Mouse",
+        "Mouse sensitivity",
+        "Adjust the camera turn speed.",
+        "0.1",
+        "Key bindings",
+        "Move forward",
+        "W",
+        "Move backward",
+        "S",
+        "Move left",
+        "A",
+        "Move right",
+        "D",
+        "Sprint",
+        "Left Shift",
+        "Jump",
+        "Space",
+        "Interact",
+        "E",
+        "Gameplay area\n\nNeutral background for panel layout review"
+      ],
+      "warning": 52
+    },
+    {
+      "id": "1076:1795",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "panel": [
+        880,
+        1000
+      ],
+      "fontFamilies": [
+        "Noto Sans KR"
+      ],
+      "selected": [
+        "Nav Controls"
+      ],
+      "listHeight": 1408,
+      "listY": -740,
+      "viewport": [
+        512,
+        676
+      ],
+      "horizontalOverflow": [],
+      "controls": [
+        {
+          "id": "I1076:1816;965:7895;1059:459",
+          "name": "Control",
+          "width": 432,
+          "height": 64,
+          "value": "0.1",
+          "state": "Default"
+        },
+        {
+          "id": "I1076:1817;965:7895;1059:459",
+          "name": "Control",
+          "width": 48,
+          "height": 48,
+          "value": "W",
+          "state": "Default"
+        },
+        {
+          "id": "I1076:1818;1059:459",
+          "name": "Control",
+          "width": 48,
+          "height": 48,
+          "value": "S",
+          "state": "Default"
+        },
+        {
+          "id": "I1076:1819;1059:459",
+          "name": "Control",
+          "width": 48,
+          "height": 48,
+          "value": "A",
+          "state": "Default"
+        },
+        {
+          "id": "I1076:1820;1059:459",
+          "name": "Control",
+          "width": 48,
+          "height": 48,
+          "value": "D",
+          "state": "Default"
+        },
+        {
+          "id": "I1076:1821;1059:459",
+          "name": "Control",
+          "width": 99,
+          "height": 48,
+          "value": "Left Shift",
+          "state": "Default"
+        },
+        {
+          "id": "I1076:1822;1059:459",
+          "name": "Control",
+          "width": 77,
+          "height": 48,
+          "value": "Space",
+          "state": "Default"
+        },
+        {
+          "id": "I1076:1823;1059:459",
+          "name": "Control",
+          "width": 48,
+          "height": 48,
+          "value": "E",
+          "state": "Focus"
+        }
+      ],
+      "lastKeyFullyInsideViewport": true,
+      "bar": [
+        {
+          "name": "Track",
+          "y": 0,
+          "height": 676
+        },
+        {
+          "name": "Thumb",
+          "y": 355,
+          "height": 321
+        }
+      ],
+      "copy": [
+        "←  게임 메뉴",
+        "설정",
+        "메뉴를 열어도 경기는 계속됩니다.",
+        "그래픽",
+        "오디오",
+        "조작",
+        "게임플레이",
+        "조작",
+        "기본값 복원",
+        "마우스",
+        "마우스 감도",
+        "시점 회전 속도를 조절합니다.",
+        "0.1",
+        "키 설정",
+        "앞으로 이동",
+        "W",
+        "뒤로 이동",
+        "S",
+        "왼쪽으로 이동",
+        "A",
+        "오른쪽으로 이동",
+        "D",
+        "달리기",
+        "Left Shift",
+        "점프",
+        "Space",
+        "상호작용",
+        "E",
+        "게임 화면 영역\n\n패널 배치 검토용 중립 배경"
+      ],
+      "warning": 52
+    },
+    {
+      "id": "1076:1969",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "panel": [
+        880,
+        1000
+      ],
+      "fontFamilies": [
+        "Noto Sans KR"
+      ],
+      "selected": [
+        "Nav Controls"
+      ],
+      "listHeight": 1408,
+      "listY": -740,
+      "viewport": [
+        512,
+        676
+      ],
+      "horizontalOverflow": [],
+      "controls": [
+        {
+          "id": "I1076:1990;965:7895;1059:459",
+          "name": "Control",
+          "width": 432,
+          "height": 64,
+          "value": "0.1",
+          "state": "Default"
+        },
+        {
+          "id": "I1076:1991;965:7895;1059:459",
+          "name": "Control",
+          "width": 48,
+          "height": 48,
+          "value": "W",
+          "state": "Default"
+        },
+        {
+          "id": "I1076:1992;1059:459",
+          "name": "Control",
+          "width": 48,
+          "height": 48,
+          "value": "S",
+          "state": "Default"
+        },
+        {
+          "id": "I1076:1993;1059:459",
+          "name": "Control",
+          "width": 48,
+          "height": 48,
+          "value": "A",
+          "state": "Default"
+        },
+        {
+          "id": "I1076:1994;1059:459",
+          "name": "Control",
+          "width": 48,
+          "height": 48,
+          "value": "D",
+          "state": "Default"
+        },
+        {
+          "id": "I1076:1995;1059:459",
+          "name": "Control",
+          "width": 99,
+          "height": 48,
+          "value": "Left Shift",
+          "state": "Default"
+        },
+        {
+          "id": "I1076:1996;1059:459",
+          "name": "Control",
+          "width": 77,
+          "height": 48,
+          "value": "Space",
+          "state": "Default"
+        },
+        {
+          "id": "I1076:1997;1059:459",
+          "name": "Control",
+          "width": 48,
+          "height": 48,
+          "value": "E",
+          "state": "Focus"
+        }
+      ],
+      "lastKeyFullyInsideViewport": true,
+      "bar": [
+        {
+          "name": "Track",
+          "y": 0,
+          "height": 676
+        },
+        {
+          "name": "Thumb",
+          "y": 355,
+          "height": 321
+        }
+      ],
+      "copy": [
+        "←  Game menu",
+        "Settings",
+        "The match continues while this menu is open.",
+        "Graphics",
+        "Audio",
+        "Controls",
+        "Gameplay",
+        "Controls",
+        "Reset to defaults",
+        "Mouse",
+        "Mouse sensitivity",
+        "Adjust the camera turn speed.",
+        "0.1",
+        "Key bindings",
+        "Move forward",
+        "W",
+        "Move backward",
+        "S",
+        "Move left",
+        "A",
+        "Move right",
+        "D",
+        "Sprint",
+        "Left Shift",
+        "Jump",
+        "Space",
+        "Interact",
+        "E",
+        "Gameplay area\n\nNeutral background for panel layout review"
+      ],
+      "warning": 52
+    }
+  ],
+  "notes": [
+    "맨 위 시안의 E 키가 Viewport 밖인 것은 의도된 스크롤 목록 상태다.",
+    "하단 시안은 E 키의 Focus 외곽을 포함해 Viewport 안에 들어간다.",
+    "문구 목록은 숨김·불투명도 검사를 적용하지만 스크롤 클리핑 전 전체 목록을 포함한다.",
+    "공통 원본 변경 없이 기존 Section·Row Adapter·Slider·Key Binding 인스턴스만 조립했다.",
+    "다른 카테고리의 경고 정렬 보정은 아직 일괄 적용하지 않았다."
+  ]
+}
