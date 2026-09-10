@@ -19,6 +19,10 @@ namespace GetOut.UI
         [SerializeField, Tooltip("Network 없이 화면 흐름을 검증할 때만 사용합니다. 실제 바인더 연결 시 해제합니다.")]
         private bool localPreviewEnabled = true;
 
+        [Header("Scene Environment")]
+        [SerializeField, Tooltip("UI 로비에 조립한 환경 카메라입니다. 미지정 시 기존 2D 미리보기 배경을 유지합니다.")]
+        private Camera sceneEnvironmentCamera;
+
         private enum ScreenId
         {
             MainMenu,
@@ -59,7 +63,7 @@ namespace GetOut.UI
 
         private void Awake()
         {
-            view = LobbyUiViewFactory.Build(transform);
+            view = LobbyUiViewFactory.BuildWithSceneEnvironment(transform, sceneEnvironmentCamera != null);
             if (view == null)
             {
                 // 불완전한 UI를 바인더가 갱신하거나 Update가 반복 호출하지 않도록 중단한다.

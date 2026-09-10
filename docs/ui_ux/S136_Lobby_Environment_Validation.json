@@ -1,0 +1,79 @@
+{
+    "scene": "Assets/Scenes/UI/Lobby.unity",
+    "source": "Assets/Asset/BackgroundProp/Hayq Art/GrantStadium/Scenes/Demo.unity",
+    "unityVersion": "6000.3.22f1",
+    "terrainCount": 1,
+    "colliderCount": 551,
+    "cameraCount": 1,
+    "listenerCount": 1,
+    "sceneCameraLinked": true,
+    "spawnEnabled": false,
+    "limitation": "정적 씬·충돌 검사. Network 아바타/입력/5인 실행은 별도 검증 필요.",
+    "spawns": [
+        {
+            "name": "LobbySpawnPoint_00",
+            "order": 0,
+            "role": "Any",
+            "position": {
+                "x": 1820.807861328125,
+                "y": 2.8772575855255129,
+                "z": 1822.0067138671875
+            },
+            "ground": "SM_Football_Field",
+            "groundY": 1.727257490158081,
+            "capsuleClear": true
+        },
+        {
+            "name": "LobbySpawnPoint_01",
+            "order": 1,
+            "role": "Any",
+            "position": {
+                "x": 1823.807861328125,
+                "y": 2.875823497772217,
+                "z": 1822.0067138671875
+            },
+            "ground": "SM_Football_Field",
+            "groundY": 1.7258235216140748,
+            "capsuleClear": true
+        },
+        {
+            "name": "LobbySpawnPoint_02",
+            "order": 2,
+            "role": "Any",
+            "position": {
+                "x": 1826.807861328125,
+                "y": 2.875840187072754,
+                "z": 1822.0067138671875
+            },
+            "ground": "SM_Football_Field",
+            "groundY": 1.7258402109146119,
+            "capsuleClear": true
+        },
+        {
+            "name": "LobbySpawnPoint_03",
+            "order": 3,
+            "role": "Any",
+            "position": {
+                "x": 1829.807861328125,
+                "y": 2.875823497772217,
+                "z": 1822.0067138671875
+            },
+            "ground": "SM_Football_Field",
+            "groundY": 1.7258235216140748,
+            "capsuleClear": true
+        },
+        {
+            "name": "LobbySpawnPoint_04",
+            "order": 4,
+            "role": "Any",
+            "position": {
+                "x": 1832.807861328125,
+                "y": 2.8772571086883547,
+                "z": 1822.0067138671875
+            },
+            "ground": "SM_Football_Field",
+            "groundY": 1.7272570133209229,
+            "capsuleClear": true
+        }
+    ]
+}
