@@ -15,5 +15,7 @@ namespace GetOut.Interaction
         TargetInvalid,      // 대상이 더 이상 유효하지 않음 (예: 기절 종료, 함정 위치 무효)
         ReservationLost,    // 선점 예약을 얻지 못했거나 잃음
         CompletionRejected, // 완료 시점 Host 재검증 실패
+        EligibilityLost,    // 홀드 자격 상실 (예: 하차·조수석 승계로 출발 권한을 잃음)
+        EscapeClosed,       // 탈출 마감 (6분 경찰 도착 시각에 완료되지 않은 상호작용은 즉시 취소)
     }
 }

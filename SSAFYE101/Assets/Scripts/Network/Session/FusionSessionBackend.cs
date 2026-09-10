@@ -15,24 +15,33 @@ namespace GetOut.Network
     {
         private readonly Func<NetworkRunner> _createRunner;
 
-        /// <summary>세션이 쓸 네트워크 씬. 생성 시점에 한 번 정해지고 바뀌지 않는다.</summary>
-        private readonly SceneRef _sessionScene;
+        /// <summary>
+        /// 세션이 쓸 네트워크 씬을 알려주는 함수. 세션을 시작할 때마다 다시 묻는다.
+        ///
+        /// Bootstrap 에서 초기화하고 Lobby 에서 방을 여는 흐름이라, 생성 시점에 한 번
+        /// 정하면 Bootstrap 이 박혀 버린다 (2026-08-29 실측: 로비에 있는데도 플레이어가
+        /// Bootstrap 에 스폰되고, 바닥이 없어 Y 가 -1642 까지 떨어졌다).
+        /// </summary>
+        private readonly Func<SceneRef> _resolveSessionScene;
 
         /// <summary>시작에 성공한 러너. 실패한 러너는 Fusion 이 파괴하므로 여기에 남지 않는다.</summary>
         private NetworkRunner _activeRunner;
 
         /// <param name="createRunner">시도마다 새 러너를 만들어 주는 함수.</param>
-        /// <param name="sessionScene">
-        /// 세션이 쓸 네트워크 씬. 유효하지 않으면 씬을 지정하지 않는다.
+        /// <param name="resolveSessionScene">
+        /// 세션이 쓸 네트워크 씬을 돌려준다. 유효하지 않으면 씬을 지정하지 않는다.
         ///
-        /// <b>여기서 직접 활성 씬을 읽지 않는다.</b> 러너를 한 번 껐다 켜면 활성 씬이
+        /// <b>이 함수는 활성 씬을 읽어서는 안 된다.</b> 러너를 한 번 껐다 켜면 활성 씬이
         /// Fusion 의 임시 씬으로 바뀌어 있어, 두 번째 세션부터 빌드 목록에 없는 씬을 가리킨다.
         /// 멀티피어 모드에서는 그것이 경고가 아니라 오류라서 스폰까지 막힌다 (2026-08-27 관측).
+        ///
+        /// 부르는 쪽이 <b>일부러 넣어둔 값</b>을 돌려주어야 한다.
+        /// <see cref="NetworkServices.SetNetworkScene"/> 가 그 값을 관리한다.
         /// </param>
-        public FusionSessionBackend(Func<NetworkRunner> createRunner, SceneRef sessionScene)
+        public FusionSessionBackend(Func<NetworkRunner> createRunner, Func<SceneRef> resolveSessionScene)
         {
             _createRunner = createRunner ?? throw new ArgumentNullException(nameof(createRunner));
-            _sessionScene = sessionScene;
+            _resolveSessionScene = resolveSessionScene ?? throw new ArgumentNullException(nameof(resolveSessionScene));
         }
 
         /// <summary>현재 살아 있는 러너. 로비·게임 계층이 참조한다. 세션이 없으면 null 이다.</summary>
@@ -79,16 +88,17 @@ namespace GetOut.Network
         /// 지정하지 않으면 NetworkSceneManagerDefault 가 오류를 남기고, 그 피어에는
         /// 스폰할 곳이 없어 <c>Runner.Spawn</c> 도 조용히 아무 일도 하지 않는다.
         ///
-        /// 씬은 생성 시점에 밖에서 받는다. 여기서 활성 씬을 읽지 않는다.
-        /// Bootstrap 과 Lobby 씬이 생기면 넘겨주는 값만 바뀌고 이 메서드는 그대로다.
+        /// 씬은 밖에서 받는다. 여기서 활성 씬을 읽지 않는다.
+        /// 세션을 시작할 때마다 다시 물으므로, 로비에서 방을 열면 로비가 네트워크 씬이 된다.
         /// </summary>
         private NetworkSceneInfo BuildSceneInfo()
         {
             var sceneInfo = new NetworkSceneInfo();
+            var sessionScene = _resolveSessionScene();
 
-            if (_sessionScene.IsValid)
+            if (sessionScene.IsValid)
             {
-                sceneInfo.AddSceneRef(_sessionScene, LoadSceneMode.Additive);
+                sceneInfo.AddSceneRef(sessionScene, LoadSceneMode.Additive);
             }
             else
             {
@@ -148,7 +158,30 @@ namespace GetOut.Network
                 case ShutdownReason.MaxCcuReached:
                     return SessionStartOutcome.ServiceCapacityReached;
 
-                // 연결 거부·타임아웃·인증 실패·리전 오류 등은 사용자가 구분해도 할 수 있는 일이 없다.
+                // "the Region is not valid"
+                //
+                // 플레이어에게는 일어나지 않는다. 로컬 PhotonAppSettings 의 FixedRegion 을
+                // 잘못 적은 개발자에게만 온다. 그래서 SessionStartOutcome 에 새 값을 만들지
+                // 않는다 — 그 enum 은 UI-Network 데이터 계약이라, 값을 늘리면 UI 가 화면에
+                // 띄울 수 없는 분기를 하나 더 갖게 된다. 밖으로는 NetworkError 그대로 나간다.
+                //
+                // 다만 개발자에게는 무엇이 잘못됐는지 정확히 말해준다. 기본 경고문
+                // ("매핑되지 않은 종료 사유") 은 이 경우 틀린 안내다 — 매핑이 빠진 게 아니라
+                // 설정이 틀린 것이다 (Task 127).
+                //
+                // 2026-08-29 에 FixedRegion 에 없는 토큰(zz)을 넣어 실제로 관측했다.
+                // 대시보드 「리전 허가 리스트」가 kr 로 좁혀진 뒤로는, 허가 목록에 없는
+                // 지역을 적어도 같은 사유로 막힌다.
+                case ShutdownReason.InvalidRegion:
+                    Debug.LogError(
+                        "Photon 지역 설정이 잘못됐습니다. " +
+                        "PhotonAppSettings 의 FixedRegion 을 확인하세요 — 저장소 값은 kr 입니다. " +
+                        "비우면 대시보드 「리전 허가 리스트」를 따르고, " +
+                        "허가 리스트에 없는 지역을 적으면 이 오류가 납니다. " +
+                        "정본은 대시보드입니다.");
+                    return SessionStartOutcome.NetworkError;
+
+                // 연결 거부·타임아웃·인증 실패 등은 사용자가 구분해도 할 수 있는 일이 없다.
                 default:
                     // MaxCcuReached 매핑은 문서를 근거로 넣었을 뿐 실제로 관측한 적이 없다.
                     // 다른 사유로 온다면 새 값이 영영 발생하지 않으므로, 무엇으로 왔는지 남긴다.

@@ -452,8 +452,17 @@ namespace GetOut.Network
         /// (Fusion 문서: <c>0=None  -1=MasterClient  &gt;0=PlayerId</c>).
         /// <see cref="PlayerId.None"/> 도 0 이라 그대로 맞아떨어진다.
         ///
-        /// <c>AsIndex</c> 는 없음이 -1 이고 첫 플레이어가 0 이라 쓰면 안 된다.
-        /// 첫 플레이어가 <see cref="PlayerId.None"/> 과 같아져 목록에서 사라진다.
+        /// <b>0 부터 세는 값을 쓰면 안 된다.</b> 첫 플레이어가
+        /// <see cref="PlayerId.None"/> 과 같아져 목록에서 사라진다. 그런 값이 둘 있다.
+        ///
+        /// <code>
+        /// AsIndex            없음 -1, 첫 플레이어 0
+        /// PlayerRef.PlayerId 이름이 우리 PlayerId 와 같지만 0 부터 센다
+        /// </code>
+        ///
+        /// 뒤쪽은 Interaction 담당이 실제로 밟았다 — <c>RawEncoded 1</c> 인 플레이어가
+        /// <c>PlayerRef.PlayerId</c> 로는 0 이었다 (2026-09-01 실측). 이름이 같아서
+        /// 눈으로는 안 걸린다.
         /// </summary>
         internal static PlayerId ToPlayerId(PlayerRef player) => new PlayerId(player.RawEncoded);
 
