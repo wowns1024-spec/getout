@@ -31,8 +31,9 @@ namespace GetOut.Interaction.Tests
             PlayerRole role = PlayerRole.Thief,
             float distance = 1f,
             bool sight = true,
-            IncapacitationKind incapacitation = IncapacitationKind.None)
-            => new ActorSnapshot(id, role, distance, sight, incapacitation, 100f);
+            IncapacitationKind incapacitation = IncapacitationKind.None,
+            float matchTime = 100f)
+            => new ActorSnapshot(id, role, distance, sight, incapacitation, matchTime);
 
         [Test]
         public void 등록_초기_상태는_닫힘이고_중복_등록은_던진다()
@@ -102,6 +103,21 @@ namespace GetOut.Interaction.Tests
             Assert.That(_doors.TryOperate(Actor(ThiefA, distance: MaxDist + 0.01f), FrontDoor, true).Reason,
                 Is.EqualTo(DoorOperationDenyReason.TooFar));
             Assert.That(_doors.TryOperate(Actor(ThiefA, distance: MaxDist), FrontDoor, true).Allowed, Is.True);
+        }
+
+        // 준비 시간에는 도둑이 문을 못 연다(사용자 확정 2026-09-04) — 침입 경로를 고르는 시간이지 침입 시간이 아니다.
+        // 집주인은 파밍하러 오가므로 예외. 경계는 "음수만 잠금" — 본게임 0초부터 도둑도 연다(변이 검사 2026-09-06에서 빈 자리 발견).
+        [Test]
+        public void 여닫기_준비_시간엔_도둑은_잠기고_집주인은_연다()
+        {
+            Assert.That(_doors.TryOperate(Actor(ThiefA, matchTime: -30f), FrontDoor, true).Reason,
+                Is.EqualTo(DoorOperationDenyReason.PreparationLocked));
+            Assert.That(_doors.IsOpen(FrontDoor), Is.False);
+
+            Assert.That(_doors.TryOperate(Actor(Homeowner, PlayerRole.Homeowner, matchTime: -30f), FrontDoor, true).Allowed, Is.True);
+            Assert.That(_doors.TryOperate(Actor(Homeowner, PlayerRole.Homeowner, matchTime: -30f), FrontDoor, false).Allowed, Is.True);
+
+            Assert.That(_doors.TryOperate(Actor(ThiefA, matchTime: 0f), FrontDoor, true).Allowed, Is.True, "본게임 0초부터 도둑도 연다");
         }
 
         [Test]
