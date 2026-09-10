@@ -334,5 +334,70 @@ namespace GetOut.Network.Tests
             Assert.AreEqual(ReadyState.Waiting, state.Ready);
             Assert.AreEqual(FinalRole.Unassigned, state.FinalRole);
         }
+
+        // ── 로비가 이동을 막나 (S15P21E101-255) ──────────────────────────────
+        //
+        // 표 네 줄이 이 티켓의 계약이다. 소비자(Player)가 이 값 하나만 보고
+        // 이동을 판정하므로, 「아니다」 세 가지가 정말 같은 값인지가 회귀 지점이다.
+
+        private static LobbyPermissions PermissionsWithCanMove(bool canMove)
+            => new LobbyPermissions(
+                canChangePreferredRole: false,
+                canSetReady: false,
+                canUnsetReady: false,
+                canStartGame: false,
+                startBlockedReason: StartBlockedReason.None,
+                canMove: canMove,
+                canShoot: false,
+                canPlaceTrap: false,
+                isInputLocked: false);
+
+        [Test]
+        public void 로비가_관할이_아니면_막지_않는다()
+        {
+            // 본게임 중이 이 경우다. 낡은 권한이 「못 움직인다」고 답해도 무시해야 한다.
+            Assert.IsFalse(LobbyRules.BlocksMovement(false, PermissionsWithCanMove(false)));
+        }
+
+        [Test]
+        public void 관할이_아니고_권한도_없으면_막지_않는다()
+        {
+            // 방을 열기 전·나간 뒤가 이 경우다.
+            Assert.IsFalse(LobbyRules.BlocksMovement(false, null));
+        }
+
+        [Test]
+        public void 관할인데_권한을_아직_못_받았으면_막지_않는다()
+        {
+            // 백엔드를 찾는 중이다. 막을 아바타가 아직 없다.
+            Assert.IsFalse(LobbyRules.BlocksMovement(true, null));
+        }
+
+        [Test]
+        public void 관할이고_움직일_수_있으면_막지_않는다()
+        {
+            Assert.IsFalse(LobbyRules.BlocksMovement(true, PermissionsWithCanMove(true)));
+        }
+
+        [Test]
+        public void 관할이고_움직일_수_없으면_막는다()
+        {
+            // 카운트다운이 이 경우다. 여기 하나만 true 여야 한다.
+            Assert.IsTrue(LobbyRules.BlocksMovement(true, PermissionsWithCanMove(false)));
+        }
+
+        [Test]
+        public void 카운트다운_권한을_그대로_넣어도_막는다()
+        {
+            // 위 넷은 값을 손으로 넣었다. 이건 실제 판정 함수가 낸 권한을 그대로 넘긴다 —
+            // 두 함수의 접합이 어긋나면 여기서 걸린다.
+            var players = MakePlayers(LobbyRules.RequiredPlayerCount);
+
+            var waiting = LobbyRules.BuildPermissions(players, LobbyPhase.Waiting, Host, Host);
+            var countdown = LobbyRules.BuildPermissions(players, LobbyPhase.Countdown, Host, Host);
+
+            Assert.IsFalse(LobbyRules.BlocksMovement(true, waiting), "대기 국면은 막지 않는다");
+            Assert.IsTrue(LobbyRules.BlocksMovement(true, countdown), "카운트다운은 막는다");
+        }
     }
 }

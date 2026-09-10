@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using GetOut.Core;
 using GetOut.Network;
 using TMPro;
 using UnityEngine;
@@ -18,6 +19,10 @@ namespace GetOut.UI
         [Header("Network Integration")]
         [SerializeField, Tooltip("Network 없이 화면 흐름을 검증할 때만 사용합니다. 실제 바인더 연결 시 해제합니다.")]
         private bool localPreviewEnabled = true;
+
+        [Header("Scene Environment")]
+        [SerializeField, Tooltip("UI 로비에 조립한 환경 카메라입니다. 미지정 시 기존 2D 미리보기 배경을 유지합니다.")]
+        private Camera sceneEnvironmentCamera;
 
         private enum ScreenId
         {
@@ -47,6 +52,15 @@ namespace GetOut.UI
         private bool wasFinalRoleRandomlyAssigned;
         private int selectedTrapIndex;
         private Selectable _pendingSessionFocus;
+        private bool _lobbyUiMode;
+        private int _focusSceneHandle;
+        private bool _hasInputFocus;
+        private CanvasGroup _partyInputGroup;
+        private AudioListener _environmentListener;
+
+        // 아바타가 없는 메뉴/미리보기에서도 버튼을 조작할 수 있어야 한다.
+        private bool CanUseLobbyButtons => _lobbyUiMode ||
+            !LocalAvatarCamera.IsReady(gameObject.scene.handle);
 
         public bool LocalPreviewEnabled => localPreviewEnabled;
 
@@ -59,7 +73,7 @@ namespace GetOut.UI
 
         private void Awake()
         {
-            view = LobbyUiViewFactory.Build(transform);
+            view = LobbyUiViewFactory.BuildWithSceneEnvironment(transform, sceneEnvironmentCamera != null);
             if (view == null)
             {
                 // 불완전한 UI를 바인더가 갱신하거나 Update가 반복 호출하지 않도록 중단한다.
@@ -73,17 +87,129 @@ namespace GetOut.UI
             ShowScreen(ScreenId.MainMenu);
         }
 
-        private void Update()
+        private void OnEnable()
         {
-            if (Input.GetKeyDown(KeyCode.Tab))
+            if (view == null) return;
+            _environmentListener = sceneEnvironmentCamera != null
+                ? sceneEnvironmentCamera.GetComponent<AudioListener>() : null;
+            LocalAvatarCamera.Ready += HandleAvatarCameraChanged;
+            LocalAvatarCamera.Lost += HandleAvatarCameraChanged;
+            // 구독 전에 Spawned가 끝난 경우도 현재값으로 복원한다.
+            RefreshEnvironmentCamera();
+            RefreshInputFocus();
+        }
+
+        private void OnDisable()
+        {
+            LocalAvatarCamera.Ready -= HandleAvatarCameraChanged;
+            LocalAvatarCamera.Lost -= HandleAvatarCameraChanged;
+            // 비활성 중 G를 놓으면 KeyUp을 받지 못하므로 일시적인 휠은 닫는다.
+            if (view != null) view.RadialWheel.SetActive(false);
+            ReleaseInputFocus();
+            // UI만 비활성화되어도 준비된 아바타와 카메라가 중복되지 않게 한다.
+            RefreshEnvironmentCamera();
+        }
+
+        private void OnDestroy()
+        {
+            ReleaseInputFocus();
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus && view != null) SetRadialVisible(false);
+        }
+
+        private void LateUpdate()
+        {
+            // Fusion의 씬 처리 순서가 카메라 상태를 다시 켜더라도 프레임 끝에 UI 계약을 복구한다.
+            RefreshEnvironmentCamera();
+        }
+
+        private void HandleAvatarCameraChanged(int sceneHandle)
+        {
+            if (sceneHandle != gameObject.scene.handle) return;
+            RefreshEnvironmentCamera();
+            RefreshInputFocus();
+        }
+
+        private void RefreshEnvironmentCamera()
+        {
+            if (sceneEnvironmentCamera == null) return;
+            bool useEnvironment = !LocalAvatarCamera.IsReady(gameObject.scene.handle);
+            // 환경 루트 전체가 아니라 UI가 소유한 두 컴포넌트만 전환한다.
+            if (sceneEnvironmentCamera.enabled != useEnvironment)
+                sceneEnvironmentCamera.enabled = useEnvironment;
+            if (_environmentListener != null && _environmentListener.enabled != useEnvironment)
+                _environmentListener.enabled = useEnvironment;
+        }
+
+        private void RefreshInputFocus()
+        {
+            if (view == null || !isActiveAndEnabled) return;
+            bool wantsFocus = currentScreen != ScreenId.PartyLobby || CanUseLobbyButtons ||
+                view.ExitModal.activeSelf || view.RadialWheel.activeSelf ||
+                isCountdownRunning || view.TransitionOverlay.activeSelf;
+            int sceneHandle = gameObject.scene.handle;
+            if (_hasInputFocus && _focusSceneHandle != sceneHandle) ReleaseInputFocus();
+            if (wantsFocus && !_hasInputFocus)
             {
-                MoveTabFocus(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
-                return;
+                _focusSceneHandle = sceneHandle;
+                _hasInputFocus = true;
+                InputFocus.Acquire(sceneHandle, this);
+            }
+            else if (!wantsFocus)
+            {
+                ReleaseInputFocus();
             }
 
+            // HUD 표시와 버튼 조작을 분리해 Space/Enter로 요청이 잘못 전송되지 않게 한다.
+            if (_partyInputGroup == null)
+            {
+                _partyInputGroup = view.PartyLobbyScreen.GetComponent<CanvasGroup>();
+                if (_partyInputGroup == null) _partyInputGroup = view.PartyLobbyScreen.AddComponent<CanvasGroup>();
+            }
+            bool canInteract = CanUseLobbyButtons && !isCountdownRunning &&
+                !view.TransitionOverlay.activeSelf && !view.ExitModal.activeSelf && !view.RadialWheel.activeSelf;
+            _partyInputGroup.interactable = canInteract;
+            _partyInputGroup.blocksRaycasts = canInteract;
+            if (currentScreen == ScreenId.PartyLobby && !canInteract)
+                EventSystem.current?.SetSelectedGameObject(null);
+        }
+
+        private void ReleaseInputFocus()
+        {
+            if (!_hasInputFocus) return;
+            _hasInputFocus = false;
+            // 다른 모달/Player가 취득한 요청은 해제하지 않는다.
+            InputFocus.Release(_focusSceneHandle, this);
+        }
+
+        private void SetRadialVisible(bool visible)
+        {
+            view.RadialWheel.SetActive(visible);
+            RefreshInputFocus();
+        }
+
+        private void Update()
+        {
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 HandleBackInput();
+                return;
+            }
+
+            // 같은 프레임의 Tab보다 홀드 해제를 먼저 처리해 휠 포커스가 남지 않게 한다.
+            if (Input.GetKeyUp(KeyCode.G) && view.RadialWheel.activeSelf)
+            {
+                SelectTrapFromPointer();
+                SetRadialVisible(false);
+                return;
+            }
+
+            if (Input.GetKeyDown(KeyCode.Tab))
+            {
+                MoveTabFocus(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
                 return;
             }
 
@@ -95,25 +221,20 @@ namespace GetOut.UI
                 return;
             }
 
-            if (currentScreen != ScreenId.PartyLobby || isCountdownRunning)
+            if (currentScreen != ScreenId.PartyLobby || isCountdownRunning || view.ExitModal.activeSelf)
             {
                 return;
             }
 
             if (Input.GetKeyDown(KeyCode.G))
             {
-                view.RadialWheel.SetActive(true);
-            }
-
-            if (Input.GetKeyUp(KeyCode.G) && view.RadialWheel.activeSelf)
-            {
-                SelectTrapFromPointer();
-                view.RadialWheel.SetActive(false);
+                SetRadialVisible(true);
             }
         }
 
         private void MoveTabFocus(bool backwards)
         {
+            if (currentScreen == ScreenId.PartyLobby && !CanUseLobbyButtons && !view.ExitModal.activeSelf) return;
             if (EventSystem.current == null || isCountdownRunning || view.TransitionOverlay.activeSelf ||
                 view.RadialWheel.activeSelf) return;
             Selectable[] order = view.ExitModal.activeSelf
@@ -150,7 +271,7 @@ namespace GetOut.UI
 
             if (view.RadialWheel.activeSelf)
             {
-                view.RadialWheel.SetActive(false);
+                SetRadialVisible(false);
                 return;
             }
 
@@ -163,6 +284,15 @@ namespace GetOut.UI
             if (currentScreen == ScreenId.MainMenu)
             {
                 OpenExitModal();
+                return;
+            }
+
+            if (currentScreen == ScreenId.PartyLobby && !isCountdownRunning && !view.TransitionOverlay.activeSelf)
+            {
+                _lobbyUiMode = !_lobbyUiMode;
+                RefreshInputFocus();
+                if (CanUseLobbyButtons)
+                    EventSystem.current?.SetSelectedGameObject(view.RoleButton.gameObject);
             }
         }
 
@@ -197,6 +327,7 @@ namespace GetOut.UI
         {
             _pendingSessionFocus = null;
             view.ExitModal.SetActive(true);
+            RefreshInputFocus();
             // 마우스로 열 때도 안전한 취소에 Focus를 두고 배경의 키보드 탐색을 차단한다.
             var group = view.MainMenuScreen.GetComponent<CanvasGroup>();
             if (group == null) group = view.MainMenuScreen.AddComponent<CanvasGroup>();
@@ -207,9 +338,12 @@ namespace GetOut.UI
         private void CloseExitModal()
         {
             view.ExitModal.SetActive(false);
+            RefreshInputFocus();
             var group = view.MainMenuScreen.GetComponent<CanvasGroup>();
             if (group != null) group.interactable = true;
-            EventSystem.current?.SetSelectedGameObject(view.ExitButton.gameObject);
+            GameObject nextSelection = currentScreen == ScreenId.MainMenu ? view.ExitButton.gameObject :
+                currentScreen == ScreenId.PartyLobby && CanUseLobbyButtons ? view.RoleButton.gameObject : null;
+            EventSystem.current?.SetSelectedGameObject(nextSelection);
         }
 
         public void SetLocalPreviewEnabled(bool enabled)
@@ -353,6 +487,7 @@ namespace GetOut.UI
             view.CountdownOverlay.SetActive(true);
             view.RadialWheel.SetActive(false);
             SetLobbyInteractable(false);
+            RefreshInputFocus();
             view.CountdownNumber.text = Mathf.Max(0, remainingSeconds).ToString();
             RefreshFinalRole();
         }
@@ -362,6 +497,7 @@ namespace GetOut.UI
             isCountdownRunning = false;
             view.CountdownOverlay.SetActive(false);
             SetLobbyInteractable(true);
+            RefreshInputFocus();
             (string koreanReason, string englishReason) = GetCountdownAbortMessage(reason);
             ShowToast(koreanReason, englishReason);
         }
@@ -371,6 +507,7 @@ namespace GetOut.UI
             isCountdownRunning = true;
             view.CountdownOverlay.SetActive(false);
             view.TransitionOverlay.SetActive(true);
+            SetRadialVisible(false);
             view.TransitionLabel.text = Localize("본게임으로 이동 중…", "Moving to the match…");
         }
 
@@ -385,6 +522,7 @@ namespace GetOut.UI
             _pendingSessionFocus = null;
             isCountdownRunning = false;
             currentScreen = screen;
+            _lobbyUiMode = false;
 
             view.MainMenuScreen.SetActive(screen == ScreenId.MainMenu);
             view.JoinRoomScreen.SetActive(screen == ScreenId.JoinRoom);
@@ -421,6 +559,7 @@ namespace GetOut.UI
 
                 EventSystem.current?.SetSelectedGameObject(view.RoleButton.gameObject);
             }
+            RefreshInputFocus();
         }
 
         private void SetLanguage(bool korean)
@@ -940,6 +1079,7 @@ namespace GetOut.UI
             view.CountdownOverlay.SetActive(true);
             view.RadialWheel.SetActive(false);
             SetLobbyInteractable(false);
+            RefreshInputFocus();
 
             for (int remaining = 5; remaining >= 1; remaining--)
             {

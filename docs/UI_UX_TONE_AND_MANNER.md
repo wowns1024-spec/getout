@@ -1,7 +1,7 @@
 # GetOut UI/UX 톤앤매너
 
 > 상태: 1차 방향 합의 완료, 세부 디자인 시스템 수립 중  
-> 최종 업데이트: 2026-09-07<br>
+> 최종 업데이트: 2026-09-08<br>
 > 적용 범위: 메인 메뉴, 파티 로비, 인게임 HUD, 알림, 결과 화면과 공통 UI 컴포넌트  
 > 기준 문서: `UI_UX_STRATEGY.md`
 
@@ -436,7 +436,14 @@ MVP 커스텀 Filled Silhouette 1차 제작 범위:
 - Off와 Unchecked는 Warm Ivory Fill과 Ink Navy Border로 표시해 선택 상태와 색상·형태를 함께 구분한다.
 - Homeowner Amber·Thief Teal과 Success Green은 Switch·Checkbox의 일반 선택 상태로 사용하지 않는다.
 - Switch Track은 `52×28px`, Knob은 `20×20px`를 사용한다.
+- Switch의 Hover는 Row 배경에 Ink Navy `4%`, Pressed는 `8%` Overlay를 표시한다. Track·Knob·Text의 불투명도를 함께 낮추거나 Row 크기·위치를 변경하지 않는다.
+- Switch의 Focus 조합은 위 Overlay와 기존 Navy Focus Ring을 함께 표시하며, 상호작용 상태와 저장된 On·Off 값은 분리한다. 이 Overlay 수치는 Checkbox 등 다른 Component에 자동 적용하지 않는다.
+- 확정 산출물은 [Switch / Base v1 명세](ui_ux/GetOut_Switch_v1_spec.md)와 [한영 QA 기록](ui_ux/GetOut_Switch_v1_qa.md)을 따른다 (S251, 2026-09-08 사용자 디자인 승인). 디자인 승인과 Git 통합·Unity 구현 완료는 별개다.
 - Checkbox 시각 영역은 `28×28px`, Component와 Label 사이는 `12px`를 사용한다.
+- Checkbox / Base v1은 Checked·Unchecked와 Default·Hover·Pressed·Focus·HoverFocus·PressedFocus·Disabled를 분리한 총 14개 상태로 구성한다. 기존 `__Icon / Select Check v1` 20×20px 인스턴스를 재사용한다.
+- Checkbox v1의 기본 Row 폭은 `440px`, 좌우 Padding `12px`, 상하 Padding `8px`, Control 반경 `4px`·안쪽 테두리 `2px`, Row 반경 `8px`를 사용한다. 긴 Label은 줄바꿈하고 Row 높이를 최소 48px에서 늘리며 Control 크기와 수직 중심 정렬을 유지한다.
+- Checkbox의 Hover는 Row 배경에 Ink Navy `4%`, Pressed는 `8%` 강조를 표시한다. Focus 조합은 같은 강조와 외곽 Ring을 함께 표시한다. S256에서 별도로 검토·승인한 값이며 Switch 값을 자동 적용한 것이 아니다.
+- 확정 산출물은 [Checkbox / Base v1 명세](ui_ux/GetOut_Checkbox_v1_spec.md)와 [한영 QA 기록](ui_ux/GetOut_Checkbox_v1_qa.md)을 따른다 (S256, 2026-09-08 사용자 디자인 승인). 디자인 승인과 Git 통합·Unity 실제 입력 검증은 별개다.
 - Switch·Checkbox 설정 Row의 최소 높이는 `48px`로 하고 Label을 포함한 Row 전체를 클릭 가능한 입력 영역으로 유지한다.
 - 설정 목록 안에서는 Control과 Label의 수직 중심을 맞추고 Row 사이 높이를 임의로 줄이지 않는다.
 - Switch Knob의 On·Off 위치 이동은 `120ms`, Checkbox Check의 등장·퇴장은 `100ms` Fade로 처리한다.
@@ -454,13 +461,17 @@ MVP 커스텀 Filled Silhouette 1차 제작 범위:
 
 ### 8.11 Slider 기본 구조
 
+- 확정 산출물은 [Slider / Base v1 명세](ui_ux/GetOut_Slider_v1_spec.md)와 [한영 QA 기록](ui_ux/GetOut_Slider_v1_qa.md)을 따른다 (S253, 2026-09-08 사용자 디자인 승인). 디자인 승인과 Git 통합·Unity 구현 완료는 별개다.
 - Slider는 저채도 중립색 Track, Playful Yellow `#F1D66A` 진행 구간과 Ink Navy Handle을 사용한다.
+- Slider v1의 중립 Track은 Navy 24%를 사용한다. Yellow 진행선은 Ivory 배경에서 대비가 낮은 보조 표시이며, Navy Handle과 현재 숫자를 함께 유지한다. 이 디자인 승인을 고대비 Track 또는 제품 전체 접근성 검증 완료로 해석하지 않는다.
 - 역할색과 Semantic Color를 일반 Slider 진행 구간에 사용하지 않는다.
 - 현재 값은 Handle 위치와 함께 숫자 Label로 항상 표시하며 색상이나 위치만으로 값을 전달하지 않는다.
 - 음량은 `%`, 감도는 프로젝트에서 정의한 소수점 자릿수처럼 단위와 정밀도를 일관되게 표시한다.
 - 장식용 Gradient, Glow와 역할별 Track 변형을 사용하지 않는다.
 - Slider Label 전체와 현재 수치가 하나의 설정 Row로 읽히도록 정렬한다.
-- Slider의 시각 Track은 `320×8px`, Handle은 `24×24px`, 설정 Row 높이는 `64px`를 사용한다.
+- Slider의 시각 Track은 `320×8px`, Handle은 `24×24px`, 설정 Row의 기본·최소 높이는 `64px`를 사용한다.
+- 긴 한국어·영어 Label은 줄바꿈하고 Row 높이만 필요한 만큼 확장한다. Track·Handle·값 표시 영역의 폭은 줄이지 않으며 Focus Ring도 확장된 Row에 맞춘다.
+- Slider v1 기본 Row 폭은 `640px`로, Label `192px` + 간격 `16px` + 입력 영역 `348px` + 간격 `12px` + 값 표시 영역 `72px`로 구성한다. 입력 영역의 양끝 `14px` 여유로 최대 `28px` Handle의 잘림을 방지한다.
 - 마우스 클릭·드래그 영역은 시각 Track보다 넓은 최소 `40px` 높이로 확보하고 Handle 중심과 Track 중심을 맞춘다.
 - 값 Label과 Slider Track이 겹치지 않게 고정된 값 표시 영역을 두고 값 변경에 따라 Layout이 흔들리지 않게 한다.
 - 설정 목록 안에서 임의의 Compact·Wide Slider 크기를 추가하지 않는다.
@@ -557,7 +568,7 @@ MVP 커스텀 Filled Silhouette 1차 제작 범위:
 - 오른쪽 설정 Content의 기본 Row는 왼쪽 Label·설명 영역과 오른쪽 Control·현재 값 영역으로 나누는 2열 구조를 사용한다.
 - Label·설명은 왼쪽 정렬하고 Control·현재 값은 오른쪽 열의 고정된 시작 축에 맞춰 설정 종류가 달라도 비교하기 쉽게 한다.
 - Slider의 숫자 값, Dropdown, Switch와 Checkbox 등은 오른쪽 Control 영역 안에서 일관된 정렬 규칙을 사용한다.
-- 설명이 길거나 Key Binding처럼 조작 요소가 복수인 항목만 Label 아래에 Control을 배치하는 세로형 Row Variant를 허용한다.
+- 설명이 길거나 Key Binding처럼 조작 요소가 복수인 항목은 Label 아래에 Control을 배치하는 세로형 Row Variant를 허용한다. 또한 Content 폭이 좁아 Label·열 간격·Control의 정상 치수를 함께 유지할 수 없는 항목에도 세로형을 허용한다. 예를 들어 544px Content에서는 Slider의 조작부·값 432px를 축소하지 않고 세로형으로 배치할 수 있다. 전체 화면의 자동 전환 임계값은 화면 조립 단계에서 별도로 정한다. (2026-09-08 S257 제작 범위 승인)
 - 기본 설정마다 독립 Card를 사용하지 않는다. 반복되는 장식과 시각적 분절을 줄여 빠른 탐색을 우선한다.
 - 기본 Setting Row의 최소 높이는 `72px`, 상하 Padding은 `12px`, 왼쪽·오른쪽 열 사이 간격은 `32px`로 한다.
 - Label·설명이나 Control 높이 때문에 내용이 늘어나면 고정 높이로 자르지 않고 Row 높이를 확장한다.
@@ -1639,6 +1650,8 @@ Typography, 핵심 한·영 용어, 아이콘·Semantic Color Foundation과 MVP 
 
 | 날짜 | 변경 내용 |
 | --- | --- |
+| 2026-09-08 | S256 Checkbox / Base v1 사용자 디자인 승인: 14개 상태·한영 예시 8개, 기존 체크 아이콘 재사용, 440px 기본 Row와 긴 Label 높이 확장, Control 반경 4px·Row 반경 8px·Hover 4%·Pressed 8% 확정. Git 통합·Unity 실제 입력 검증은 별도 |
+| 2026-09-08 | S253 Slider / Base v1 사용자 디자인 승인: 21개 상태·한영 예시 8개, 최소 64px 행의 긴 라벨 높이 확장, 640px 기본 배치와 끝점 여유, 저대비 보조 진행선+Handle·숫자 병기 확정. Git 통합·Unity 실제 입력 검증은 별도 |
 | 2026-09-07 | S236 후속 회신: 기존 참가 거절 본문 유지와 제한된 실측 범위, 별도 복귀 완료 신호·새 로비 구독, 자동차 주행 연출 후 아바타 제거 예외 반영. UI 실행 목록은 `UI_ALPHA_RETURN_WORK_CHECKLIST.md`로 분리 |
 | 2026-09-07 | S236: 경기 씬 로드 전파 전 참가 차단, 같은 파티 복귀의 유지·초기화 항목, 경기 나가기 목적지와 퇴장/복귀 신호 경계, 관전 준비 상태 재조회 및 알파 완료 기준 반영. 미수령 보상 계약과 구현·실측 대기는 분리 유지 |
 | 2026-09-07 | S229: 알파 신규·재참가 차단과 연결 종료 안내 기준 명시. 재연결·자동 복구·유예 및 관련 UI는 알파 보류하고 기존 8.31 시안을 후속 참고 설계로 분리. 문서 반영은 런타임 구현·실측 완료와 별개 |
