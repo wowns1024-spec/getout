@@ -91,7 +91,7 @@ namespace GetOut.Player
                 //수면 중 시점도 고정 (GAME_RULES: 테이저는 회전 허용) — 조회 계약 자가 소비
                 bool lookBlocked = health != null && health.TryGetIncapacitation(out IncapacitationKind kind) && HealthRules.BlocksLook(kind);
 
-                LookIntent intent = new LookIntent(data.LookDelta.x, data.LookDelta.y);
+                LookIntent intent = PlayerInputMapper.ToLookIntent(data);
                 LookState state = new LookState(Pitch, Yaw);
                 // 감도는 PlayerInputAdapter.CollectInput에서 이미 곱해져 들어온다 — 여기서는 1f (이중 적용 방지)
                 LookState next = PlayerLookCalculator.Apply(state, intent, 1f, settings.MinPitch, settings.MaxPitch,lookBlocked);
