@@ -1,0 +1,168 @@
+{
+  "collectionId": "VariableCollectionId:962:7891",
+  "modeId": "962:0",
+  "variables": [
+    {
+      "id": "VariableID:962:7892",
+      "name": "Color/Title",
+      "scopes": [
+        "TEXT_FILL"
+      ],
+      "values": {
+        "962:0": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:218:25"
+        }
+      },
+      "codeSyntax": {
+        "WEB": "var(--getout-setting-section-color-title)"
+      }
+    },
+    {
+      "id": "VariableID:962:7893",
+      "name": "Color/Marker",
+      "scopes": [
+        "SHAPE_FILL"
+      ],
+      "values": {
+        "962:0": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:218:27"
+        }
+      },
+      "codeSyntax": {
+        "WEB": "var(--getout-setting-section-color-marker)"
+      }
+    },
+    {
+      "id": "VariableID:962:7894",
+      "name": "Size/Marker Width",
+      "scopes": [
+        "WIDTH_HEIGHT"
+      ],
+      "values": {
+        "962:0": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:353:1314"
+        }
+      },
+      "codeSyntax": {
+        "WEB": "var(--getout-setting-section-size-marker-width)"
+      }
+    },
+    {
+      "id": "VariableID:962:7895",
+      "name": "Size/Marker Height",
+      "scopes": [
+        "WIDTH_HEIGHT"
+      ],
+      "values": {
+        "962:0": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:661:4875"
+        }
+      },
+      "codeSyntax": {
+        "WEB": "var(--getout-setting-section-size-marker-height)"
+      }
+    },
+    {
+      "id": "VariableID:962:7896",
+      "name": "Gap/Marker Title",
+      "scopes": [
+        "GAP"
+      ],
+      "values": {
+        "962:0": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:434:2550"
+        }
+      },
+      "codeSyntax": {
+        "WEB": "var(--getout-setting-section-gap-marker-title)"
+      }
+    },
+    {
+      "id": "VariableID:962:7897",
+      "name": "Gap/Content",
+      "scopes": [
+        "GAP"
+      ],
+      "values": {
+        "962:0": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:434:2550"
+        }
+      },
+      "codeSyntax": {
+        "WEB": "var(--getout-setting-section-gap-content)"
+      }
+    },
+    {
+      "id": "VariableID:962:7898",
+      "name": "Padding/Top",
+      "scopes": [
+        "GAP"
+      ],
+      "values": {
+        "962:0": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:451:26"
+        }
+      },
+      "codeSyntax": {
+        "WEB": "var(--getout-setting-section-padding-top)"
+      }
+    },
+    {
+      "id": "VariableID:962:7899",
+      "name": "Padding/Horizontal",
+      "scopes": [
+        "GAP"
+      ],
+      "values": {
+        "962:0": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:647:6915"
+        }
+      },
+      "codeSyntax": {
+        "WEB": "var(--getout-setting-section-padding-horizontal)"
+      }
+    },
+    {
+      "id": "VariableID:962:7900",
+      "name": "Padding/Bottom",
+      "scopes": [
+        "GAP"
+      ],
+      "values": {
+        "962:0": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:647:6915"
+        }
+      },
+      "codeSyntax": {
+        "WEB": "var(--getout-setting-section-padding-bottom)"
+      }
+    },
+    {
+      "id": "VariableID:962:7901",
+      "name": "Size/Preview Width",
+      "scopes": [
+        "WIDTH_HEIGHT"
+      ],
+      "values": {
+        "962:0": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:434:2555"
+        }
+      },
+      "codeSyntax": {
+        "WEB": "var(--getout-setting-section-size-preview-width)"
+      }
+    }
+  ],
+  "stylesAdded": 0,
+  "primitivesAdded": 0
+}

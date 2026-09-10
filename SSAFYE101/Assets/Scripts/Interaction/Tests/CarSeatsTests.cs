@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using GetOut.Core;
 
 namespace GetOut.Interaction.Tests
 {
@@ -142,6 +143,52 @@ namespace GetOut.Interaction.Tests
 
             Assert.IsFalse(seats.Disembark(7));
             Assert.AreEqual(1, seats.OccupantCount);
+        }
+
+        // 자발 하차(하차 키)는 좌석을 즉시 비우고 승계까지 같은 처리다
+        [Test]
+        public void TryDisembark_Aboard_LeavesSeatAndPromotes()
+        {
+            CarSeats seats = NewSeats();
+            seats.TryBoard(Thief(1));
+            seats.TryBoard(Thief(2));
+
+            Assert.IsTrue(seats.TryDisembark(Thief(1), out CarBoardingDenyReason reason));
+            Assert.AreEqual(CarBoardingDenyReason.None, reason);
+            Assert.IsTrue(seats.TryGetFrontPassenger(out int front));
+            Assert.AreEqual(2, front);
+        }
+
+        // "수면 중에는 … 상호작용을 모두 막고" / 테이저 중 "상호작용을 막지만" — 자발 하차도 상호작용이다.
+        // 좌석을 유지한 채 회복을 기다린다(ApplyIncapacitation의 "수면·테이저는 좌석 유지"와 같은 문장).
+        [Test]
+        public void TryDisembark_Incapacitated_DeniesAndKeepsSeat()
+        {
+            CarSeats seats = NewSeats();
+            seats.TryBoard(Thief(1));
+            seats.TryBoard(Thief(2));
+
+            Assert.IsFalse(seats.TryDisembark(Thief(1, incapacitation: IncapacitationKind.Asleep), out CarBoardingDenyReason asleep));
+            Assert.AreEqual(CarBoardingDenyReason.ActorIncapacitated, asleep);
+            Assert.IsFalse(seats.TryDisembark(Thief(1, incapacitation: IncapacitationKind.Disabled), out CarBoardingDenyReason disabled));
+            Assert.AreEqual(CarBoardingDenyReason.ActorIncapacitated, disabled);
+            Assert.AreEqual(2, seats.OccupantCount);
+            Assert.IsTrue(seats.TryGetFrontPassenger(out int front));
+            Assert.AreEqual(1, front, "조수석이 그대로다 — 승계 없음");
+        }
+
+        [Test]
+        public void TryDisembark_NotAboardOrDeparted_Denies()
+        {
+            CarSeats seats = NewSeats();
+            seats.TryBoard(Thief(1));
+
+            Assert.IsFalse(seats.TryDisembark(Thief(7), out CarBoardingDenyReason notAboard));
+            Assert.AreEqual(CarBoardingDenyReason.NotAboard, notAboard);
+
+            Assert.IsTrue(seats.TryMarkDeparted(1, out _));
+            Assert.IsFalse(seats.TryDisembark(Thief(1), out CarBoardingDenyReason departed));
+            Assert.AreEqual(CarBoardingDenyReason.AlreadyDeparted, departed);
         }
 
         // "체력 소진 기절로 강제 하차하면 ... 출발 권한을 이전한다"

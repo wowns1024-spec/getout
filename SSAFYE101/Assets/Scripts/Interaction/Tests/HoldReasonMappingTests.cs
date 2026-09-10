@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using GetOut.Core;
 
 namespace GetOut.Interaction.Tests
 {
@@ -53,6 +54,7 @@ namespace GetOut.Interaction.Tests
             HoldDenyReason.TrapSlotFull,
             HoldDenyReason.NotTrapOwner,
             HoldDenyReason.NotSafeOperator,
+            HoldDenyReason.CarryingMoneyBag,
         };
 
         // 대상 쪽 사정으로 무의미해진 홀드
@@ -110,7 +112,12 @@ namespace GetOut.Interaction.Tests
                 }
                 // 시작 전용 사유 — 취소로 올라오지 않는다. 역할은 홀드 도중 바뀌지 않고,
                 // 시야는 어느 기믹에서도 지속 조건이 아니다(진행 중 취소 사유 목록에 없다).
-                if (reason == HoldDenyReason.WrongRole || reason == HoldDenyReason.NoLineOfSight)
+                // 선점 실패(TargetBusy)도 시작 시점에만 난다 — 잡은 뒤에는 내가 예약자다. 진행 중 재요청
+                // (AlreadyInProgress)도 시작 시점의 거부다 — 진행 중인 홀드는 그대로 돈다.
+                if (reason == HoldDenyReason.WrongRole
+                    || reason == HoldDenyReason.NoLineOfSight
+                    || reason == HoldDenyReason.TargetBusy
+                    || reason == HoldDenyReason.AlreadyInProgress)
                 {
                     continue;
                 }

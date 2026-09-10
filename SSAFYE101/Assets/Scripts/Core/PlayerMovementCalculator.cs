@@ -9,6 +9,7 @@ namespace GetOut.Core
         public bool isGrounded; //땅접지 판단
         public float stamina;   //스태미나 양    
         public float timeSinceRun;  //달리기 이후 시간지연 계산 변수
+        public Vector3 knockbackVelocity;   //수평 넉백 잔여 속도 (y=0 유지)
     }
     public struct MoveIntent
     {
@@ -25,14 +26,28 @@ namespace GetOut.Core
             MoveIntent intent,
             PlayerMovementSettings settings,
             float deltaTime,
-            out Vector3 displacement)
+            float speedMultiplier,  //신규, 1f값이 정상
+            bool movementBlocked,   //true면 이동 의도 무효(행동불능)
+            out Vector3 displacement,
+            out bool isRunning  //애니메이션 용 - 이번 틱 달리기 판정(상태x, 계산 결과)
+            )
             {
-                bool isRunning = intent.sprintHeld && state.stamina > 0f;   //달리기 키 눌러져있고 스태미나가 남아있다면
+            // 행동불능이면 이동 의도 전체를 무효화 — 이동·점프·스프린트 동시 차단 (GAME_RULES, -199).
+            // 중력·넉백은 죽이지 않는다: 공중에서 기절하면 떨어져야 하고, 넉백은 intent를 거치지 않는다.
+                if (movementBlocked) intent = default;
+           
+                isRunning = intent.sprintHeld && state.stamina > 0f; 
+            
                 bool isJumping = intent.jumpPressed && state.stamina > settings.JumpStaminaCost;  //점프 키 눌러져있고 스테미나 남아있다면
                 float speed = isRunning ? settings.RunSpeed : settings.WalkSpeed;   //달리기속도 혹은 걷는 속도
 
-                float horizontalX=intent.moveX * speed;
-                float horizontalZ = intent.moveZ * speed;// 1. 수평: 입력 방향 × speed
+                // 대각선 입력에서도 축 하나를 누를 때와 같은 최대 이동 속도를 유지한다.
+                // ClampMagnitude는 아날로그 입력의 작은 크기는 보존하면서 대각선·초과 입력만 제한한다.
+                Vector2 moveInput = Vector2.ClampMagnitude(new Vector2(intent.moveX, intent.moveZ), 1f);
+                float horizontalX = moveInput.x * speed;
+                horizontalX *= speedMultiplier;
+                float horizontalZ = moveInput.y * speed;// 1. 수평: 입력 방향 × speed
+                horizontalZ *= speedMultiplier;    
                 float vertical;
 
                 //스태미나 값 결정
@@ -47,20 +62,30 @@ namespace GetOut.Core
                     if (state.timeSinceRun >= settings.StaminaRecoverDelay) //지연시간이 회복시작 지연시간을 넘는다면
                         state.stamina += settings.StaminaRecoverPerSecond * deltaTime;  //스테미나 초당 회복속도*dt값으로 회복
                 }
-                   
-                
-                //수직 속도값 결정 + 점프포함
-                if(state.isGrounded && isJumping)
-                {
-                    vertical = settings.JumpImpulse;
-                    state.stamina -= settings.JumpStaminaCost;
-                }
-                else if (state.isGrounded)
-                    vertical = settings.GroundedSnap;
-                else
-                    vertical = state.verticalVelocity + settings.Gravity * deltaTime;// 2. 수직: 접지면 groundedSnap, 아니면 gravity 누적
+
+
+            //수직 속도값 결정 + 점프포함
+            if (state.isGrounded && isJumping)
+            {
+                vertical = settings.JumpImpulse;
+                state.stamina -= settings.JumpStaminaCost;
+            }
+            else if (state.isGrounded)
+                vertical = settings.GroundedSnap;
+            else
+            {
+                vertical = state.verticalVelocity + settings.Gravity * deltaTime;// 2. 수직: 접지면 groundedSnap, 아니면 gravity 누적
+                vertical = Mathf.Max(vertical, settings.TerminalVelocity);//  Max인 이유: 둘 다 음수라 "더 작은(더 빠른 낙하) 쪽을 잘라 올린다" — Min으로 쓰면 반대로 동작.
+            }
 
                 state.stamina = Mathf.Clamp(state.stamina, 0f, settings.MaxStamina);    //1번값이 2번-3번 범위를 넘어가면 자르기
+
+                // 넉백 감쇠 — Pow(damping, dt) 형태라 틱레이트가 바뀌어도 초당 감쇠 체감이 동일
+                // (damping = "1초 후 잔존율". 매 틱 고정 곱이면 틱레이트 변경 시 감쇠 속도가 변함)
+                state.knockbackVelocity *= Mathf.Pow(settings.KnockbackDamping, deltaTime);
+                if (state.knockbackVelocity.sqrMagnitude
+                     < settings.KnockbackStopThreshold * settings.KnockbackStopThreshold)
+                    state.knockbackVelocity = Vector3.zero;   // 미세 미끄러짐 방지 스냅  
 
                 displacement = new Vector3(horizontalX, vertical, horizontalZ) * deltaTime;// 3. displacement = (수평, 수직, 수평) × deltaTime
                 state.verticalVelocity = vertical;

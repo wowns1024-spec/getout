@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 5332410392671266161}
   - component: {fileID: 5090328230804897068}
   - component: {fileID: 3296064029235949102}
+  - component: {fileID: 1702439245993917034}
   m_Layer: 0
   m_Name: PlacedTrap_Banana
   m_TagString: Untagged
@@ -52,9 +53,10 @@ MonoBehaviour:
   SortKey: 4043278118
   SendPriority: 1
   EnableInterpolation: 1
-  Flags: 262146
+  Flags: 262402
   NestedObjects: []
   NetworkedBehaviours:
+  - {fileID: 1702439245993917034}
   - {fileID: 6159803966052039404}
   - {fileID: 5332410392671266161}
   ForceRemoteRenderTimeframe: 0
@@ -75,7 +77,6 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 0
   _sightProbeHeight: 1
-  _matchElapsedSecondsStub: 330
   _ReplicatedElapsedSeconds: 0
   _PlacementId: 0
   _KindState: 0
@@ -113,8 +114,8 @@ SphereCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Radius: 0.5
-  m_Center: {x: 0, y: 0.25, z: 0}
+  m_Radius: 0.3
+  m_Center: {x: 0, y: 0.3, z: 0}
 --- !u!54 &3296064029235949102
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -142,6 +143,46 @@ Rigidbody:
   m_Interpolate: 0
   m_Constraints: 0
   m_CollisionDetection: 0
+--- !u!114 &1702439245993917034
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 911665816559651904}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 158639473, guid: e725a070cec140c4caffb81624c8c787, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Fusion.Runtime.dll::Fusion.NetworkTransform
+  _stateAuthorityChangeErrorCorrectionDelta: 0
+  SyncScale: 0
+  SyncParent: 0
+  _autoAOIOverride: 1
+  ConfigFlags: 0
+  PhysicsSettings:
+    ForecastEnabled: 1
+    DebugPhysics: 0
+    GravityForecast: 2
+    MaxExtrapolationTime: 0.15
+    MinLinearDetectedError: 0.02
+    MinAngularDetectedError: 3
+    MaxLinearError: 0
+    MaxAngularError: 0
+    LowCorrectionProgressThreshold: 0.015
+    HighErrorSimilarityThreshold: 1
+    MaxErrorTotalTime: 0.5
+    MaxRemoteSleepIgnoreTime: 0.5
+    ErrorCorrectionType: 0
+    LinearVelCorrectionMul: 1
+    AngularVelCorrectionMul: 1
+    PositionCorrectionLerp: 0.15
+    RotationCorrectionLerp: 0.15
+    Spring: 75
+    Damper: 2
+    MinImpactfulCollisionAlignment: 0.3
+    ImpactStartCorrectionTime: 0.1
+    ImpactCorrectionTimeComplete: 0.3
 --- !u!1001 &834810653026092442
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -156,27 +197,27 @@ PrefabInstance:
       objectReference: {fileID: 2100000, guid: 5287c20d3a89fd44bbfb5d40d5a52cee, type: 2}
     - target: {fileID: 4028066210930372875, guid: ef5cb5bd24a584add82be5b98bc3a76a, type: 3}
       propertyPath: m_LocalScale.x
-      value: 1.7876463
+      value: 2.6814694
       objectReference: {fileID: 0}
     - target: {fileID: 4028066210930372875, guid: ef5cb5bd24a584add82be5b98bc3a76a, type: 3}
       propertyPath: m_LocalScale.y
-      value: 1.7876463
+      value: 2.6814694
       objectReference: {fileID: 0}
     - target: {fileID: 4028066210930372875, guid: ef5cb5bd24a584add82be5b98bc3a76a, type: 3}
       propertyPath: m_LocalScale.z
-      value: 1.7876463
+      value: 2.6814694
       objectReference: {fileID: 0}
     - target: {fileID: 4028066210930372875, guid: ef5cb5bd24a584add82be5b98bc3a76a, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -0.036516562
+      value: -0.054774843
       objectReference: {fileID: 0}
     - target: {fileID: 4028066210930372875, guid: ef5cb5bd24a584add82be5b98bc3a76a, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0.0017463077
+      value: -0.0026194616
       objectReference: {fileID: 0}
     - target: {fileID: 4028066210930372875, guid: ef5cb5bd24a584add82be5b98bc3a76a, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -0.028549176
+      value: -0.04282376
       objectReference: {fileID: 0}
     - target: {fileID: 4028066210930372875, guid: ef5cb5bd24a584add82be5b98bc3a76a, type: 3}
       propertyPath: m_LocalRotation.w

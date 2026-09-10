@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GetOut.Core;
 
 namespace GetOut.Interaction
 {
@@ -91,9 +92,9 @@ namespace GetOut.Interaction
             return CarBoardingResult.Allow(_boardingOrder.Count - 1);
         }
 
-        // 자발적 하차와 연결 해제는 같은 처리다 — 어느 쪽이든 좌석 점유를 즉시 해제한다.
+        // 강제 하차(기절·끈 밖·연결 해제)의 공통 처리 — 어느 쪽이든 좌석 점유를 즉시 해제한다.
         // 조수석이 빠지면 목록이 당겨지면서 다음 최선참이 자동으로 조수석이 된다.
-        // 탑승하지 않은 도둑의 하차 요청과 출발 후의 요청은 무시한다 (멱등).
+        // 탑승하지 않은 도둑의 하차 요청과 출발 후의 요청은 무시한다 (멱등). 자발 하차는 TryDisembark.
         public bool Disembark(int actorId)
         {
             if (HasDeparted)
@@ -101,6 +102,31 @@ namespace GetOut.Interaction
                 return false;
             }
             return _boardingOrder.Remove(actorId);
+        }
+
+        // 자발 하차(하차 키). "자동차가 출발하기 전에는 자유롭게 하차할 수 있다"(165행)지만 수면·행동 불가는
+        // 상호작용을 막는다(362·386행) — 그동안은 좌석을 유지한 채 회복을 기다린다(ApplyIncapacitation의
+        // "수면·테이저는 좌석 유지"와 같은 문장). 기절은 강제 하차가 따로 처리한다.
+        public bool TryDisembark(in ActorSnapshot actor, out CarBoardingDenyReason reason)
+        {
+            if (HasDeparted)
+            {
+                reason = CarBoardingDenyReason.AlreadyDeparted;
+                return false;
+            }
+            if (!IsAboard(actor.ActorId))
+            {
+                reason = CarBoardingDenyReason.NotAboard;
+                return false;
+            }
+            if (actor.IsIncapacitated)
+            {
+                reason = CarBoardingDenyReason.ActorIncapacitated;
+                return false;
+            }
+            _boardingOrder.Remove(actor.ActorId);
+            reason = CarBoardingDenyReason.None;
+            return true;
         }
 
         // 상태이상 발생 시의 좌석 처리.

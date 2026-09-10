@@ -78,13 +78,14 @@ namespace GetOut.Network
         /// </summary>
         void SendRejection(PlayerId target, LobbyRequestKind kind, RequestRejectionReason reason);
 
-        /// <summary>
-        /// 세션을 떠난다. 이 피어가 Host 면 방이 종료된다.
-        ///
-        /// 코어는 이탈 요청을 먼저 보낸 뒤 이것을 부르고, 곧바로 퇴장을 확정한다.
-        /// Host 의 확인을 기다리지 않는 이유는, 기다리면 응답이 오지 않는 경우
-        /// (Host 가 이미 나갔거나 연결이 끊긴 경우) 영영 로비에 갇히기 때문이다.
-        /// </summary>
-        void LeaveSession();
+        // 「세션을 떠난다」는 여기 있었는데 뺐다 (S15P21E101-126).
+        //
+        // 이 인터페이스의 구현은 로비 씬과 함께 죽는 스폰된 오브젝트다. 경기 씬으로
+        // 넘어가면 그 객체의 러너 참조가 null 이 되어 세션을 끄는 통로가 같이 닫혔다 —
+        // 예외는 안 나는데 러너가 살아남아 「화면은 메인 메뉴, 실제로는 접속 유지」가
+        // 된다. 2026-09-10 2피어 실측에서 원격 스폰이 계속 도착하는 것으로 확인했다.
+        //
+        // 세션을 끄는 것은 세션 범위다. 코어는 그 통로를 생성자로 받는다
+        // (LobbyCoordinator 의 leaveSession).
     }
 }

@@ -46,8 +46,12 @@ namespace GetOut.Core
             LookIntent intent,
             float sensitivity,
             float minPitch,
-            float maxPitch)
+            float maxPitch,
+            bool lookBlocked    // 신규 — true면 회전 입력 무효 (수면)
+            )
         {
+            //       GAME_RULES: 수면만 카메라 차단, 테이저는 회전 허용 (-199)
+            if (lookBlocked) intent = default;
             // yaw 계산
             float yaw = current.Yaw + (intent.LookX * sensitivity);//   현재 Yaw에 (마우스 X 델타 × 감도)를 더한다.
             //   좌우는 부호를 뒤집을 필요가 없다.

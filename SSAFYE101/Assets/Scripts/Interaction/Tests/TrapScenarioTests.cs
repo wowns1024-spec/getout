@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using GetOut.Core;
 
 namespace GetOut.Interaction.Tests
 {
@@ -12,6 +13,7 @@ namespace GetOut.Interaction.Tests
         private TrapPlacementLedger _placements;
         private TrapInventory _inventory;
         private TrapSiteSourceStub _sites;
+        private MoneyBagLedger _moneyBag;
         private LocalHoldAuthority _authority;
 
         [SetUp]
@@ -23,12 +25,13 @@ namespace GetOut.Interaction.Tests
             _inventory.Grant(Homeowner, TrapKind.Lego, 4);
             _sites = new TrapSiteSourceStub();
             _sites.SetSite(Homeowner, TrapSiteSourceStub.ValidSite());
+            _moneyBag = new MoneyBagLedger(new RestraintLedger(), new MoneyBagSettings(0.5f, 3f));
             _authority = new LocalHoldAuthority();
         }
 
         private TrapPlacementRule PlacementRule(TrapSurfaceKind allowedSurfaces = TrapSurfaceKind.All) =>
             new TrapPlacementRule(
-                _placements, _inventory, _sites,
+                _placements, _inventory, _sites, _moneyBag,
                 TrapPlacementRuleTests.LegoDefinition(allowedSurfaces), TrapPlacementRuleTests.Settings());
 
         private TrapRetrieveRule RetrieveRule(int placementId) =>

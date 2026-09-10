@@ -1,0 +1,60 @@
+{
+  "task": "S15P21E101-291",
+  "latestStaticQa": "GetOut_InGameSettingsScreen_QA_v1_validation.json",
+  "date": "2026-09-10",
+  "fileKey": "wVisIs5Xb5BGX0bP80dK7Z",
+  "screens": [
+    {
+      "locale": "ko",
+      "state": "default",
+      "nodeId": "1071:1174",
+      "png": "GetOut_InGameSettingsScreen_Graphics_v1_ko.png"
+    },
+    {
+      "locale": "en",
+      "state": "default",
+      "nodeId": "1071:1556",
+      "png": "GetOut_InGameSettingsScreen_Graphics_v1_en.png"
+    }
+  ],
+  "layout": {
+    "canvas": [1920, 1080],
+    "panel": [880, 1000],
+    "viewport": [512, 676],
+    "rowWidth": 496,
+    "contentHeight": 768,
+    "scrollOverflow": true,
+    "selectControls": [
+      [320, 56],
+      [320, 56],
+      [320, 56]
+    ],
+    "switchControlKo": [105, 48],
+    "switchControlEn": [113, 48]
+  },
+  "checks": {
+    "pngDimensions": [1920, 1080],
+    "pngCount": 2,
+    "fontFamilies": ["Noto Sans KR"],
+    "requiredKoEnCopyPresent": true,
+    "graphicsNavigationSelectedOnly": true,
+    "visibleHorizontalOverflow": false,
+    "scrollbarOverflowEnabled": true,
+    "sharedSourceModified": false,
+    "visuallyReviewed": true
+  },
+  "examplesNotDefaults": [
+    "1920 × 1080",
+    "전체 화면 / Fullscreen",
+    "높음 / High",
+    "끔 / Off"
+  ],
+  "pending": [
+    "Select Focus/Open 상태",
+    "표시 설정 15초 확인창과 복구 상태",
+    "실제 경기 배경 대비",
+    "런타임 입력·스크롤·저장 검증"
+  ],
+  "runtimeTested": false,
+  "userApproval": true
+}

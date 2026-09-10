@@ -8,6 +8,7 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
+  - component: {fileID: 3834057798284902119}
   - component: {fileID: 38227112708325622}
   m_Layer: 0
   m_Name: Leaf
@@ -109,6 +110,7 @@ MonoBehaviour:
   _matchElapsedSecondsStub: 330
   _IsOpen:
     RawValue: 0
+  _OpenerPosition: {x: 0, y: 0, z: 0}
 --- !u!114 &7066481903617886785
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -197,6 +199,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: door_019
       objectReference: {fileID: 0}
+    - target: {fileID: 2885721446593645963, guid: d7ba14252de80b6429b7694725fa160f, type: 3}
+      propertyPath: m_Layer
+      value: 3
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -207,3 +213,16 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2542269831843977009, guid: d7ba14252de80b6429b7694725fa160f, type: 3}
   m_PrefabInstance: {fileID: 8185254534861061703}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &3834057798284902119
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6227073260676007533}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f1e75b5b0249d764eba81c00c0903a2d, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _kind: 64
