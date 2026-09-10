@@ -34,8 +34,16 @@ namespace GetOut.Network
         /// <summary>임시 배치의 반지름. 서로 보이되 겹치지 않을 정도.</summary>
         private const float FallbackRingRadius = 3f;
 
-        /// <summary>임시 배치의 높이. 0 으로 두면 바닥에 반쯤 묻힌다.</summary>
-        private const float FallbackHeight = 1f;
+        /// <summary>
+        /// 임시 배치의 높이. 0 으로 두면 바닥에 반쯤 묻힌다.
+        ///
+        /// <para>
+        /// <b>값을 직접 적지 않는다.</b> 씬에 놓는 지점의 높이 규약과 같은 수인데
+        /// 두 벌로 두면 한쪽만 고쳐진다 — 그러면 표식의 기즈모와 이 임시 배치가
+        /// 서로 다른 바닥을 가정하게 된다 (S15P21E101-294).
+        /// </para>
+        /// </summary>
+        private const float FallbackHeight = PlayerSpawnPoint.PivotHeight;
 
         private readonly NetworkObject _prefab;
 
