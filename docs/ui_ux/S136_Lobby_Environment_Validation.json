@@ -12,7 +12,7 @@
     "multiplayerRegression": {
         "date": "2026-09-10",
         "testBranch": "feat/S15P21E101-136-lobby-environment",
-        "testCommit": null,
+        "testCommit": "201569ce6012d15a4947e29cbaf66972ecc3b742",
         "officialUiBranchMerged": false,
         "hooksAssertions": 34,
         "windowsBuild": {
