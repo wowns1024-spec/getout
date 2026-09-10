@@ -1,0 +1,1153 @@
+{
+  "task": "S15P21E101-291",
+  "date": "2026-09-10",
+  "scope": "기존 시안 정렬·스크롤바·Focus 경계·Dim 정적 보정",
+  "userApproved": true,
+  "wholeTaskApproved": true,
+  "approvalScope": "2026-09-10 사용자 승인: S291 정적 디자인과 일괄 보정본. 실제 경기 배경·Unity 실행 검증은 제외",
+  "runtimeTested": false,
+  "realGameplayBackgroundTested": false,
+  "frameCount": 44,
+  "modifiedFrameCount": 40,
+  "reexportedPngCount": 40,
+  "sharedComponentsModified": false,
+  "checks": {
+    "warningAlignedCount": 44,
+    "warningFontSize16Count": 44,
+    "dim20PercentCount": 44,
+    "rightAnchor1888Count": 44,
+    "visibleTextHorizontalClipViolationCount": 0,
+    "visibleFocusClipViolationCount": 0,
+    "contentViewportClippingPreservedCount": 42,
+    "fonts": [
+      "Noto Sans KR",
+      "Black Han Sans"
+    ],
+    "warningIconPixelPresencePassed": 44
+  },
+  "corrections": {
+    "initialWarningFrames": 10,
+    "initialWarningCenterOffset": -12,
+    "graphicsScrollbarFrames": 2,
+    "graphicsContentHeight": 768,
+    "graphicsViewportHeight": 676,
+    "graphicsThumbHeight": 595.0208129882812,
+    "graphicsThumbY": 0,
+    "dimOpacityCorrectedFrames": 40,
+    "sourceComponentsChanged": false
+  },
+  "frames": [
+    {
+      "frame": "1044:15076",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": null
+    },
+    {
+      "frame": "1045:188",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": null
+    },
+    {
+      "frame": "1063:390",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": null
+    },
+    {
+      "frame": "1064:520",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": null
+    },
+    {
+      "frame": "1064:711",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": null
+    },
+    {
+      "frame": "1064:898",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": null
+    },
+    {
+      "frame": "1064:1085",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": null
+    },
+    {
+      "frame": "1064:1254",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": null
+    },
+    {
+      "frame": "1071:1174",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        0,
+        595.0208129882812
+      ]
+    },
+    {
+      "frame": "1071:1556",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        0,
+        595.0208129882812
+      ]
+    },
+    {
+      "frame": "1075:1478",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        0,
+        321
+      ]
+    },
+    {
+      "frame": "1076:1619",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        0,
+        321
+      ]
+    },
+    {
+      "frame": "1076:1795",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        355,
+        321
+      ]
+    },
+    {
+      "frame": "1076:1969",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        355,
+        321
+      ]
+    },
+    {
+      "frame": "1078:5528",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        0,
+        481
+      ]
+    },
+    {
+      "frame": "1078:5724",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        0,
+        481
+      ]
+    },
+    {
+      "frame": "1080:2320",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        195,
+        481
+      ]
+    },
+    {
+      "frame": "1080:2495",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        195,
+        481
+      ]
+    },
+    {
+      "frame": "1082:2770",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        355,
+        321
+      ]
+    },
+    {
+      "frame": "1082:2965",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        355,
+        321
+      ]
+    },
+    {
+      "frame": "1082:3151",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        355,
+        321
+      ]
+    },
+    {
+      "frame": "1082:3335",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        355,
+        321
+      ]
+    },
+    {
+      "frame": "1082:3519",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        355,
+        321
+      ]
+    },
+    {
+      "frame": "1082:3703",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        355,
+        321
+      ]
+    },
+    {
+      "frame": "1085:17240",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        0,
+        595.0208129882812
+      ]
+    },
+    {
+      "frame": "1085:17417",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        0,
+        595.0208129882812
+      ]
+    },
+    {
+      "frame": "1085:17650",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        0,
+        595.0208129882812
+      ]
+    },
+    {
+      "frame": "1085:17854",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        0,
+        595.0208129882812
+      ]
+    },
+    {
+      "frame": "1085:18058",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        0,
+        595.0208129882812
+      ]
+    },
+    {
+      "frame": "1085:18245",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        0,
+        595.0208129882812
+      ]
+    },
+    {
+      "frame": "1085:18432",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        0,
+        595.0208129882812
+      ]
+    },
+    {
+      "frame": "1085:18619",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        0,
+        595.0208129882812
+      ]
+    },
+    {
+      "frame": "1088:18556",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": null
+    },
+    {
+      "frame": "1088:18704",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": null
+    },
+    {
+      "frame": "1088:18852",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": null
+    },
+    {
+      "frame": "1088:19000",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": null
+    },
+    {
+      "frame": "1088:19148",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": null
+    },
+    {
+      "frame": "1088:19296",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": null
+    },
+    {
+      "frame": "1088:19444",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        0,
+        666.145751953125
+      ]
+    },
+    {
+      "frame": "1088:19608",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": [
+        0,
+        666.145751953125
+      ]
+    },
+    {
+      "frame": "1092:17621",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": null
+    },
+    {
+      "frame": "1092:17781",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": true,
+      "panel": [
+        880,
+        1888
+      ],
+      "thumb": null
+    },
+    {
+      "frame": "1092:17941",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR",
+        "Black Han Sans"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": null,
+      "panel": [
+        440,
+        1888
+      ],
+      "thumb": null
+    },
+    {
+      "frame": "1092:18001",
+      "dim": 0.20000000298023224,
+      "warningDelta": 0,
+      "warningFontSize": 16,
+      "fonts": [
+        "Noto Sans KR",
+        "Black Han Sans"
+      ],
+      "boundaryErrors": [],
+      "viewportClips": null,
+      "panel": [
+        440,
+        1888
+      ],
+      "thumb": null
+    }
+  ],
+  "exports": [
+    {
+      "id": "1044:15076",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1045:188",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1063:390",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1064:520",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1064:711",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1064:898",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1064:1085",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1064:1254",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1071:1174",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1071:1556",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1075:1478",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1076:1619",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1076:1795",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1076:1969",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1078:5528",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1078:5724",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1080:2320",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1080:2495",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1082:2770",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1082:2965",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1082:3151",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1082:3335",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1082:3519",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1082:3703",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1085:17240",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1085:17417",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1085:17650",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1085:17854",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1085:18058",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1085:18245",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1085:18432",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1085:18619",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1088:18556",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1088:18704",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1088:18852",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1088:19000",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1088:19148",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1088:19296",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1088:19444",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    },
+    {
+      "id": "1088:19608",
+      "size": [
+        1920,
+        1080
+      ],
+      "exit": 0
+    }
+  ],
+  "limitations": [
+    "현재 정적 검사의 가로 텍스트 경계·보이는 Focus Ring을 검사했다. 목록의 의도적인 세로 스크롤 잘림은 오류로 세지 않았다.",
+    "디자인 시안 배경은 실제 빌드 캡처가 아니므로 경기 배경 가독성 완료 근거로 쓰지 않았다.",
+    "밝은 장소·어두운 장소의 실제 플레이 캡처 요청 중.",
+    "2026-09-10 이번 일괄 보정본과 전체 정적 디자인이 사용자 승인됨. 실제 경기 배경 및 실행 검증 완료를 의미하지 않는다."
+  ]
+}
