@@ -188,6 +188,13 @@ namespace GetOut.Interaction.Network
             _relays[player] = relay;
         }
 
+        // 손에 든 것 조회 — 어댑터가 "지금 무엇을 들었나"로 갈라야 할 때(빠루 자동 사용).
+        // 릴레이가 답한다(IInteractionStateQuery.HeldItem). 릴레이가 없으면 None.
+        public HeldItemKind GetHeldItem(PlayerRef player) =>
+            _relays.TryGetValue(player, out InteractionInputRelay relay) && relay != null
+                ? relay.HeldItem
+                : HeldItemKind.None;
+
         public void UnregisterRelay(PlayerRef player, InteractionInputRelay relay)
         {
             if (_relays.TryGetValue(player, out InteractionInputRelay current) && current == relay)
