@@ -77,6 +77,12 @@ namespace GetOut.Player
             }
             if (!HasStateAuthority)
             {
+                // CharacterController는 생성 시점(프리팹 기본 좌표 -3.5, 0, -10) 위치를 내부 캐시한다.
+                // Client 복제 스폰은 NetworkTransform이 그 캐시가 생긴 "뒤에" transform을 옮기므로,
+                // 첫 Move()가 캐시 기준으로 계산해 스폰 위치를 덮어씀 — 계측: Move 직후 (-2.42, 0.00, -10.00).
+                // 껐다 켜서 현재 transform으로 재초기화. 죽은 코드 아님 — 지우면 Client 아바타가 다시 낙하한다.
+                // Host는 제외(!HasStateAuthority): onBeforeSpawned(PlayerSpawner.ApplySpawnPose)가 Awake보다
+                // 앞이라 CC가 처음부터 맞는 위치를 캐시 — 같은 기법이 그쪽에 이미 있다.
                 controller.enabled = false;
                 controller.enabled = true;
             }
