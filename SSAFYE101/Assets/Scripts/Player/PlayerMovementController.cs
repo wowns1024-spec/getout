@@ -109,21 +109,8 @@ namespace GetOut.Player
 
             if(GetInput(out PlayerInputData data))
             {
-                NetworkButtons pressed = data.Buttons.GetPressed(PreviousButtons);
-
-                // MoveIntent 조립 (입력이 있을 때만)
-                //         data.MoveDirection.x  → moveX
-                //         data.MoveDirection.y  → moveZ   (2D y = 3D z)
-                //         data.Buttons.IsSet((int)PlayerInputButton.Sprint) → sprintHeld
-                //         점프는 아래 참고
-                intent.moveX = data.MoveDirection.x;
-                intent.moveZ = data.MoveDirection.y;
-                // 점프 판정
-                //         data.Buttons.GetPressed(previousButtons) 로
-                //         "이번에 새로 눌린 것" 만 골라낸다
-                //         previousButtons 를 어디에 보관할지 생각해볼 것
-                intent.sprintHeld = data.Buttons.IsSet((int)PlayerInputButton.Sprint);
-                intent.jumpPressed = pressed.IsSet((int)PlayerInputButton.Jump);
+                // 2D 입력축과 버튼 에지 판정은 순수 변환 함수에서 일관되게 처리한다.
+                intent = PlayerInputMapper.ToMoveIntent(data, PreviousButtons);
                 // 다음 틱 비교용으로 저장
                 PreviousButtons = data.Buttons;
 

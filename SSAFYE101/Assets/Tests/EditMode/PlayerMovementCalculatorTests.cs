@@ -24,6 +24,52 @@ public class PlayerMovementCalculatorTests
         Assert.AreEqual(settings.WalkSpeed * dt, displacement.z, 0.001f);
         Assert.AreEqual(0f, displacement.x, 0.001f);
     }
+
+    [Test]
+    public void 대각선_입력도_직선과_같은_속도로_이동한다()
+    {
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = new MoveState { isGrounded = true, stamina = settings.MaxStamina };
+        MoveIntent intent = new MoveIntent { moveX = 1f, moveZ = 1f };
+        float dt = 0.1f;
+
+        PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, false,
+            out Vector3 displacement, out bool isRunning);
+
+        Vector2 horizontal = new Vector2(displacement.x, displacement.z);
+        Assert.AreEqual(settings.WalkSpeed * dt, horizontal.magnitude, 0.0001f);
+        Assert.AreEqual(horizontal.x, horizontal.y, 0.0001f);
+    }
+
+    [Test]
+    public void 접지면_GroundedSnap이_적용된다()
+    {
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = new MoveState { isGrounded = true, stamina = settings.MaxStamina };
+        MoveIntent intent = default;
+        float dt = 0.1f;
+
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, false,
+            out Vector3 displacement, out bool isRunning);
+
+        Assert.AreEqual(settings.GroundedSnap, next.verticalVelocity, 0.0001f);
+        Assert.AreEqual(settings.GroundedSnap * dt, displacement.y, 0.0001f);
+    }
+
+    [Test]
+    public void 접지면에서_점프하면_JumpImpulse가_적용된다()
+    {
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = new MoveState { isGrounded = true, stamina = settings.MaxStamina };
+        MoveIntent intent = new MoveIntent { jumpPressed = true };
+        float dt = 0.1f;
+
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, false,
+            out Vector3 displacement, out bool isRunning);
+
+        Assert.AreEqual(settings.JumpImpulse, next.verticalVelocity, 0.0001f);
+        Assert.AreEqual(settings.JumpImpulse * dt, displacement.y, 0.0001f);
+    }
     [Test]
     public void 공중에서_수직속도가_중력만큼_증가한다()
     {
@@ -72,6 +118,7 @@ public class PlayerMovementCalculatorTests
 
         //검증
         Assert.AreEqual(settings.WalkSpeed * dt, displacement.z, 0.001f); //걷었을때 거리계산값과 테스트 거리가 같은지
+        Assert.AreEqual(0f, result.stamina, 0.001f);
     }
 
     [Test]
