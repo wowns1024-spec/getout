@@ -1,0 +1,751 @@
+{
+  "task": "S15P21E101-291",
+  "latestStaticQa": "GetOut_InGameSettingsScreen_QA_v1_validation.json",
+  "date": "2026-09-10",
+  "scope": "인게임 키 입력 대기·충돌 확인·취소 후 포커스 복귀 한영 정적 시안",
+  "userApproved": true,
+  "approvalDate": "2026-09-10",
+  "runtimeTested": false,
+  "visuallyReviewedPngCount": 6,
+  "sourceComponentsModified": false,
+  "measurements": [
+    {
+      "id": "1082:2770",
+      "name": "In-game Settings / Key Rebinding / KO · S291",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "horizontalOverflow": [],
+      "listHeight": 1408,
+      "scrollOffset": 748,
+      "jump": {
+        "id": "I1082:2797;1059:459",
+        "width": 161,
+        "height": 48,
+        "props": {
+          "Key Label#990:0": {
+            "type": "TEXT",
+            "value": "Space"
+          },
+          "Waiting Icon#990:8": {
+            "type": "INSTANCE_SWAP",
+            "value": "977:8190",
+            "preferredValues": []
+          },
+          "Waiting Label#990:4": {
+            "type": "TEXT",
+            "value": "키 입력 대기…"
+          },
+          "State": {
+            "value": "Rebinding",
+            "type": "VARIANT",
+            "boundVariables": {}
+          }
+        },
+        "insideViewport": true
+      },
+      "interact": {
+        "Waiting Label#990:4": {
+          "type": "TEXT",
+          "value": "키 입력 대기…"
+        },
+        "Waiting Icon#990:8": {
+          "type": "INSTANCE_SWAP",
+          "value": "977:8190",
+          "preferredValues": []
+        },
+        "Key Label#990:0": {
+          "type": "TEXT",
+          "value": "E"
+        },
+        "State": {
+          "value": "Default",
+          "type": "VARIANT",
+          "boundVariables": {}
+        }
+      },
+      "warningText": "메뉴를 열어도 경기는 계속됩니다.",
+      "modal": null
+    },
+    {
+      "id": "1082:2965",
+      "name": "In-game Settings / Key Rebinding / EN · S291",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "horizontalOverflow": [],
+      "listHeight": 1408,
+      "scrollOffset": 748,
+      "jump": {
+        "id": "I1082:2992;1059:459",
+        "width": 163,
+        "height": 48,
+        "props": {
+          "Key Label#990:0": {
+            "type": "TEXT",
+            "value": "Space"
+          },
+          "Waiting Icon#990:8": {
+            "type": "INSTANCE_SWAP",
+            "value": "977:8190",
+            "preferredValues": []
+          },
+          "Waiting Label#990:4": {
+            "type": "TEXT",
+            "value": "Press a key…"
+          },
+          "State": {
+            "value": "Rebinding",
+            "type": "VARIANT",
+            "boundVariables": {}
+          }
+        },
+        "insideViewport": true
+      },
+      "interact": {
+        "Waiting Label#990:4": {
+          "type": "TEXT",
+          "value": "Waiting for input…"
+        },
+        "Waiting Icon#990:8": {
+          "type": "INSTANCE_SWAP",
+          "value": "977:8190",
+          "preferredValues": []
+        },
+        "Key Label#990:0": {
+          "type": "TEXT",
+          "value": "E"
+        },
+        "State": {
+          "value": "Default",
+          "type": "VARIANT",
+          "boundVariables": {}
+        }
+      },
+      "warningText": "The match continues while this menu is open.",
+      "modal": null
+    },
+    {
+      "id": "1082:3151",
+      "name": "In-game Settings / Key Conflict / KO · S291",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "horizontalOverflow": [],
+      "listHeight": 1408,
+      "scrollOffset": 748,
+      "jump": {
+        "id": "I1082:3178;1059:459",
+        "width": 77,
+        "height": 48,
+        "props": {
+          "Waiting Label#990:4": {
+            "type": "TEXT",
+            "value": "키 입력 대기…"
+          },
+          "Waiting Icon#990:8": {
+            "type": "INSTANCE_SWAP",
+            "value": "977:8190",
+            "preferredValues": []
+          },
+          "Key Label#990:0": {
+            "type": "TEXT",
+            "value": "Space"
+          },
+          "State": {
+            "value": "Default",
+            "type": "VARIANT",
+            "boundVariables": {}
+          }
+        },
+        "insideViewport": true
+      },
+      "interact": {
+        "Waiting Label#990:4": {
+          "type": "TEXT",
+          "value": "키 입력 대기…"
+        },
+        "Waiting Icon#990:8": {
+          "type": "INSTANCE_SWAP",
+          "value": "977:8190",
+          "preferredValues": []
+        },
+        "Key Label#990:0": {
+          "type": "TEXT",
+          "value": "E"
+        },
+        "State": {
+          "value": "Default",
+          "type": "VARIANT",
+          "boundVariables": {}
+        }
+      },
+      "warningText": "메뉴를 열어도 경기는 계속됩니다.",
+      "modal": {
+        "id": "1082:3888",
+        "width": 640,
+        "height": 484,
+        "props": {
+          "Description#995:8": {
+            "type": "TEXT",
+            "value": "E 키는 이미 ‘상호작용’에 지정되어 있습니다.\n두 동작의 키를 아래와 같이 교환합니다."
+          },
+          "Title#995:1": {
+            "type": "TEXT",
+            "value": "키를 교환할까요?"
+          },
+          "Layout": {
+            "value": "Horizontal",
+            "type": "VARIANT",
+            "boundVariables": {}
+          },
+          "Focus": {
+            "value": "Cancel",
+            "type": "VARIANT",
+            "boundVariables": {}
+          }
+        },
+        "insidePanel": true,
+        "doesNotCoverWarning": true,
+        "focus": {
+          "Label#235:1": {
+            "type": "TEXT",
+            "value": "취소"
+          },
+          "State": {
+            "value": "Focus",
+            "type": "VARIANT",
+            "boundVariables": {}
+          }
+        },
+        "comparison": [
+          {
+            "name": "Requested Action",
+            "props": {
+              "After Caption#996:1": {
+                "type": "TEXT",
+                "value": "교환 후"
+              },
+              "Before Caption#996:0": {
+                "type": "TEXT",
+                "value": "현재"
+              },
+              "Action#995:0": {
+                "type": "TEXT",
+                "value": "점프"
+              }
+            }
+          },
+          {
+            "name": "Before Key",
+            "props": {
+              "Waiting Label#990:4": {
+                "type": "TEXT",
+                "value": "키 입력 대기…"
+              },
+              "Waiting Icon#990:8": {
+                "type": "INSTANCE_SWAP",
+                "value": "977:8190",
+                "preferredValues": []
+              },
+              "Key Label#990:0": {
+                "type": "TEXT",
+                "value": "Space"
+              },
+              "State": {
+                "value": "Default",
+                "type": "VARIANT",
+                "boundVariables": {}
+              }
+            }
+          },
+          {
+            "name": "After Key",
+            "props": {
+              "Waiting Label#990:4": {
+                "type": "TEXT",
+                "value": "키 입력 대기…"
+              },
+              "Waiting Icon#990:8": {
+                "type": "INSTANCE_SWAP",
+                "value": "977:8190",
+                "preferredValues": []
+              },
+              "Key Label#990:0": {
+                "type": "TEXT",
+                "value": "E"
+              },
+              "State": {
+                "value": "Default",
+                "type": "VARIANT",
+                "boundVariables": {}
+              }
+            }
+          },
+          {
+            "name": "Existing Action",
+            "props": {
+              "After Caption#996:1": {
+                "type": "TEXT",
+                "value": "교환 후"
+              },
+              "Before Caption#996:0": {
+                "type": "TEXT",
+                "value": "현재"
+              },
+              "Action#995:0": {
+                "type": "TEXT",
+                "value": "상호작용"
+              }
+            }
+          },
+          {
+            "name": "Before Key",
+            "props": {
+              "Waiting Label#990:4": {
+                "type": "TEXT",
+                "value": "키 입력 대기…"
+              },
+              "Waiting Icon#990:8": {
+                "type": "INSTANCE_SWAP",
+                "value": "977:8190",
+                "preferredValues": []
+              },
+              "Key Label#990:0": {
+                "type": "TEXT",
+                "value": "E"
+              },
+              "State": {
+                "value": "Default",
+                "type": "VARIANT",
+                "boundVariables": {}
+              }
+            }
+          },
+          {
+            "name": "After Key",
+            "props": {
+              "Waiting Label#990:4": {
+                "type": "TEXT",
+                "value": "키 입력 대기…"
+              },
+              "Waiting Icon#990:8": {
+                "type": "INSTANCE_SWAP",
+                "value": "977:8190",
+                "preferredValues": []
+              },
+              "Key Label#990:0": {
+                "type": "TEXT",
+                "value": "Space"
+              },
+              "State": {
+                "value": "Default",
+                "type": "VARIANT",
+                "boundVariables": {}
+              }
+            }
+          }
+        ],
+        "text": [
+          "키를 교환할까요?",
+          "E 키는 이미 ‘상호작용’에 지정되어 있습니다.\n두 동작의 키를 아래와 같이 교환합니다.",
+          "점프",
+          "현재",
+          "Space",
+          "교환 후",
+          "E",
+          "상호작용",
+          "현재",
+          "E",
+          "교환 후",
+          "Space",
+          "취소",
+          "취소",
+          "키 교환",
+          "키 교환"
+        ]
+      }
+    },
+    {
+      "id": "1082:3335",
+      "name": "In-game Settings / Key Conflict / EN · S291",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "horizontalOverflow": [],
+      "listHeight": 1408,
+      "scrollOffset": 748,
+      "jump": {
+        "id": "I1082:3362;1059:459",
+        "width": 77,
+        "height": 48,
+        "props": {
+          "Waiting Label#990:4": {
+            "type": "TEXT",
+            "value": "Press a key…"
+          },
+          "Waiting Icon#990:8": {
+            "type": "INSTANCE_SWAP",
+            "value": "977:8190",
+            "preferredValues": []
+          },
+          "Key Label#990:0": {
+            "type": "TEXT",
+            "value": "Space"
+          },
+          "State": {
+            "value": "Default",
+            "type": "VARIANT",
+            "boundVariables": {}
+          }
+        },
+        "insideViewport": true
+      },
+      "interact": {
+        "Waiting Label#990:4": {
+          "type": "TEXT",
+          "value": "Waiting for input…"
+        },
+        "Waiting Icon#990:8": {
+          "type": "INSTANCE_SWAP",
+          "value": "977:8190",
+          "preferredValues": []
+        },
+        "Key Label#990:0": {
+          "type": "TEXT",
+          "value": "E"
+        },
+        "State": {
+          "value": "Default",
+          "type": "VARIANT",
+          "boundVariables": {}
+        }
+      },
+      "warningText": "The match continues while this menu is open.",
+      "modal": {
+        "id": "1082:3989",
+        "width": 640,
+        "height": 484,
+        "props": {
+          "Description#995:8": {
+            "type": "TEXT",
+            "value": "E is already assigned to Interact.\nThe two actions will exchange keys as shown below."
+          },
+          "Title#995:1": {
+            "type": "TEXT",
+            "value": "Swap these keys?"
+          },
+          "Layout": {
+            "value": "Horizontal",
+            "type": "VARIANT",
+            "boundVariables": {}
+          },
+          "Focus": {
+            "value": "Cancel",
+            "type": "VARIANT",
+            "boundVariables": {}
+          }
+        },
+        "insidePanel": true,
+        "doesNotCoverWarning": true,
+        "focus": {
+          "Label#235:1": {
+            "type": "TEXT",
+            "value": "Cancel"
+          },
+          "State": {
+            "value": "Focus",
+            "type": "VARIANT",
+            "boundVariables": {}
+          }
+        },
+        "comparison": [
+          {
+            "name": "Requested Action",
+            "props": {
+              "After Caption#996:1": {
+                "type": "TEXT",
+                "value": "After swap"
+              },
+              "Before Caption#996:0": {
+                "type": "TEXT",
+                "value": "Current"
+              },
+              "Action#995:0": {
+                "type": "TEXT",
+                "value": "Jump"
+              }
+            }
+          },
+          {
+            "name": "Before Key",
+            "props": {
+              "Waiting Label#990:4": {
+                "type": "TEXT",
+                "value": "키 입력 대기…"
+              },
+              "Waiting Icon#990:8": {
+                "type": "INSTANCE_SWAP",
+                "value": "977:8190",
+                "preferredValues": []
+              },
+              "Key Label#990:0": {
+                "type": "TEXT",
+                "value": "Space"
+              },
+              "State": {
+                "value": "Default",
+                "type": "VARIANT",
+                "boundVariables": {}
+              }
+            }
+          },
+          {
+            "name": "After Key",
+            "props": {
+              "Waiting Label#990:4": {
+                "type": "TEXT",
+                "value": "키 입력 대기…"
+              },
+              "Waiting Icon#990:8": {
+                "type": "INSTANCE_SWAP",
+                "value": "977:8190",
+                "preferredValues": []
+              },
+              "Key Label#990:0": {
+                "type": "TEXT",
+                "value": "E"
+              },
+              "State": {
+                "value": "Default",
+                "type": "VARIANT",
+                "boundVariables": {}
+              }
+            }
+          },
+          {
+            "name": "Existing Action",
+            "props": {
+              "After Caption#996:1": {
+                "type": "TEXT",
+                "value": "After swap"
+              },
+              "Before Caption#996:0": {
+                "type": "TEXT",
+                "value": "Current"
+              },
+              "Action#995:0": {
+                "type": "TEXT",
+                "value": "Interact"
+              }
+            }
+          },
+          {
+            "name": "Before Key",
+            "props": {
+              "Waiting Label#990:4": {
+                "type": "TEXT",
+                "value": "키 입력 대기…"
+              },
+              "Waiting Icon#990:8": {
+                "type": "INSTANCE_SWAP",
+                "value": "977:8190",
+                "preferredValues": []
+              },
+              "Key Label#990:0": {
+                "type": "TEXT",
+                "value": "E"
+              },
+              "State": {
+                "value": "Default",
+                "type": "VARIANT",
+                "boundVariables": {}
+              }
+            }
+          },
+          {
+            "name": "After Key",
+            "props": {
+              "Waiting Label#990:4": {
+                "type": "TEXT",
+                "value": "키 입력 대기…"
+              },
+              "Waiting Icon#990:8": {
+                "type": "INSTANCE_SWAP",
+                "value": "977:8190",
+                "preferredValues": []
+              },
+              "Key Label#990:0": {
+                "type": "TEXT",
+                "value": "Space"
+              },
+              "State": {
+                "value": "Default",
+                "type": "VARIANT",
+                "boundVariables": {}
+              }
+            }
+          }
+        ],
+        "text": [
+          "Swap these keys?",
+          "E is already assigned to Interact.\nThe two actions will exchange keys as shown below.",
+          "Jump",
+          "Current",
+          "Space",
+          "After swap",
+          "E",
+          "Interact",
+          "Current",
+          "E",
+          "After swap",
+          "Space",
+          "Cancel",
+          "Cancel",
+          "Swap keys",
+          "Swap keys"
+        ]
+      }
+    },
+    {
+      "id": "1082:3519",
+      "name": "In-game Settings / Key Cancel Return / KO · S291",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "horizontalOverflow": [],
+      "listHeight": 1408,
+      "scrollOffset": 748,
+      "jump": {
+        "id": "I1082:3546;1059:459",
+        "width": 77,
+        "height": 48,
+        "props": {
+          "Waiting Icon#990:8": {
+            "type": "INSTANCE_SWAP",
+            "value": "977:8190",
+            "preferredValues": []
+          },
+          "Waiting Label#990:4": {
+            "type": "TEXT",
+            "value": "키 입력 대기…"
+          },
+          "Key Label#990:0": {
+            "type": "TEXT",
+            "value": "Space"
+          },
+          "State": {
+            "value": "Focus",
+            "type": "VARIANT",
+            "boundVariables": {}
+          }
+        },
+        "insideViewport": true
+      },
+      "interact": {
+        "Waiting Label#990:4": {
+          "type": "TEXT",
+          "value": "키 입력 대기…"
+        },
+        "Waiting Icon#990:8": {
+          "type": "INSTANCE_SWAP",
+          "value": "977:8190",
+          "preferredValues": []
+        },
+        "Key Label#990:0": {
+          "type": "TEXT",
+          "value": "E"
+        },
+        "State": {
+          "value": "Default",
+          "type": "VARIANT",
+          "boundVariables": {}
+        }
+      },
+      "warningText": "메뉴를 열어도 경기는 계속됩니다.",
+      "modal": null
+    },
+    {
+      "id": "1082:3703",
+      "name": "In-game Settings / Key Cancel Return / EN · S291",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "horizontalOverflow": [],
+      "listHeight": 1408,
+      "scrollOffset": 748,
+      "jump": {
+        "id": "I1082:3730;1059:459",
+        "width": 77,
+        "height": 48,
+        "props": {
+          "Waiting Icon#990:8": {
+            "type": "INSTANCE_SWAP",
+            "value": "977:8190",
+            "preferredValues": []
+          },
+          "Waiting Label#990:4": {
+            "type": "TEXT",
+            "value": "Press a key…"
+          },
+          "Key Label#990:0": {
+            "type": "TEXT",
+            "value": "Space"
+          },
+          "State": {
+            "value": "Focus",
+            "type": "VARIANT",
+            "boundVariables": {}
+          }
+        },
+        "insideViewport": true
+      },
+      "interact": {
+        "Waiting Label#990:4": {
+          "type": "TEXT",
+          "value": "Waiting for input…"
+        },
+        "Waiting Icon#990:8": {
+          "type": "INSTANCE_SWAP",
+          "value": "977:8190",
+          "preferredValues": []
+        },
+        "Key Label#990:0": {
+          "type": "TEXT",
+          "value": "E"
+        },
+        "State": {
+          "value": "Default",
+          "type": "VARIANT",
+          "boundVariables": {}
+        }
+      },
+      "warningText": "The match continues while this menu is open.",
+      "modal": null
+    }
+  ]
+}
