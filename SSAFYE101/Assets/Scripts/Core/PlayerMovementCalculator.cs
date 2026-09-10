@@ -28,15 +28,16 @@ namespace GetOut.Core
             float deltaTime,
             float speedMultiplier,  //신규, 1f값이 정상
             bool movementBlocked,   //true면 이동 의도 무효(행동불능)
-            out Vector3 displacement)
+            out Vector3 displacement,
+            out bool isRunning  //애니메이션 용 - 이번 틱 달리기 판정(상태x, 계산 결과)
+            )
             {
             // 행동불능이면 이동 의도 전체를 무효화 — 이동·점프·스프린트 동시 차단 (GAME_RULES, -199).
             // 중력·넉백은 죽이지 않는다: 공중에서 기절하면 떨어져야 하고, 넉백은 intent를 거치지 않는다.
-            if (movementBlocked) intent = default;
-            //       점프까지 느려지면 낙하 물리가 깨짐. 이 결정을 주석으로 남길 것
-            if (movementBlocked) { intent = default; }
-
-                bool isRunning = intent.sprintHeld && state.stamina > 0f;   //달리기 키 눌러져있고 스태미나가 남아있다면
+                if (movementBlocked) intent = default;
+           
+                isRunning = intent.sprintHeld && state.stamina > 0f; 
+            
                 bool isJumping = intent.jumpPressed && state.stamina > settings.JumpStaminaCost;  //점프 키 눌러져있고 스테미나 남아있다면
                 float speed = isRunning ? settings.RunSpeed : settings.WalkSpeed;   //달리기속도 혹은 걷는 속도
 
@@ -58,18 +59,21 @@ namespace GetOut.Core
                     if (state.timeSinceRun >= settings.StaminaRecoverDelay) //지연시간이 회복시작 지연시간을 넘는다면
                         state.stamina += settings.StaminaRecoverPerSecond * deltaTime;  //스테미나 초당 회복속도*dt값으로 회복
                 }
-                   
-                
-                //수직 속도값 결정 + 점프포함
-                if(state.isGrounded && isJumping)
-                {
-                    vertical = settings.JumpImpulse;
-                    state.stamina -= settings.JumpStaminaCost;
-                }
-                else if (state.isGrounded)
-                    vertical = settings.GroundedSnap;
-                else
-                    vertical = state.verticalVelocity + settings.Gravity * deltaTime;// 2. 수직: 접지면 groundedSnap, 아니면 gravity 누적
+
+
+            //수직 속도값 결정 + 점프포함
+            if (state.isGrounded && isJumping)
+            {
+                vertical = settings.JumpImpulse;
+                state.stamina -= settings.JumpStaminaCost;
+            }
+            else if (state.isGrounded)
+                vertical = settings.GroundedSnap;
+            else
+            {
+                vertical = state.verticalVelocity + settings.Gravity * deltaTime;// 2. 수직: 접지면 groundedSnap, 아니면 gravity 누적
+                vertical = Mathf.Max(vertical, settings.TerminalVelocity);//  Max인 이유: 둘 다 음수라 "더 작은(더 빠른 낙하) 쪽을 잘라 올린다" — Min으로 쓰면 반대로 동작.
+            }
 
                 state.stamina = Mathf.Clamp(state.stamina, 0f, settings.MaxStamina);    //1번값이 2번-3번 범위를 넘어가면 자르기
 

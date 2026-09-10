@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 namespace GetOut.Core
@@ -20,13 +19,14 @@ namespace GetOut.Core
         // [주의] Interaction의 InteractionLedgerContext.KnockbackSpeedPerMeter(= ln(1/damping) ≈ 6.91)가
         // 이 값에서 유도된 사본이다. 변경 시 J3 통보 필요 (S15P21E101-205).
         [SerializeField] private float knockbackDamping=0.001f;
-
         [SerializeField] private float knockbackStopThreshold=0.1f;
+        [SerializeField] private float terminalVelocity = -50f;   // 낙하 속도 하한 (음수). 무한 낙하 시 좌표 정밀도 붕괴 방지 (-93)
+        [SerializeField] private float killFloorY = -50f;   // 이 Y 아래로 떨어지면 마지막 접지 위치로 복귀 (-93). 맵 최저점보다 충분히 낮게
+        [SerializeField] private float safeGroundConfirmSeconds = 1f;
 
         public float WalkSpeed => walkSpeed;
         public float Gravity => gravity;
         public float GroundedSnap => groundedSnap;  //이게 C#접근자 국룰
-
         public float RunSpeed => runSpeed;
         public float JumpImpulse => jumpImpulse;
         public float MaxStamina => maxStamina;
@@ -36,5 +36,8 @@ namespace GetOut.Core
         public float StaminaRecoverDelay => staminaRecoverDelay;
         public float KnockbackDamping => knockbackDamping;
         public float KnockbackStopThreshold => knockbackStopThreshold;
+        public float TerminalVelocity => terminalVelocity;
+        public float KillFloorY => killFloorY;
+        public float SafeGroundConfirmSeconds => safeGroundConfirmSeconds;
     }
 }

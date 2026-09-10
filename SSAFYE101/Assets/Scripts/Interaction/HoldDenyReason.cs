@@ -2,6 +2,7 @@ namespace GetOut.Interaction
 {
     // 기믹 규칙이 홀드 시작/지속을 거부하는 사유.
     // HoldCancelReason(진행 중이던 홀드가 끊긴 사유)과 구분된다 — 이쪽은 "애초에 안 되는 이유".
+    // 값이 네트워크로 나간다(InteractionDenial.Code) — 추가는 맨 뒤 append, 기존 순서 보존.
     public enum HoldDenyReason
     {
         None = 0,
@@ -33,5 +34,7 @@ namespace GetOut.Interaction
         NotSafeOperator,         // 현재 금고 조작 권한자가 아님 (권한자만 빠루를 쓸 수 있다)
         SafeAlreadyOpened,       // 금고가 이미 열려 생략할 단계가 없음
         TargetBusy,              // 다른 배우가 이미 이 대상을 잡고 있음 (대상당 홀드 하나)
+        CarryingMoneyBag,        // 돈보따리 운반 중 — 함정 설치 불가(일반 장비와 같이 함정 슬롯도 잠긴다, 사용자 확정 2026-09-06)
+        AlreadyInProgress,       // 같은 배우의 진행 중 홀드에 다시 시작 요청 (설치 확정 뒤 2초 안의 재클릭 — 게이지가 이미 돌고 있다)
     }
 }
