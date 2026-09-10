@@ -7,47 +7,50 @@
     "cameraCount": 1,
     "listenerCount": 1,
     "sceneCameraLinked": true,
-    "spawnEnabled": false,
-    "limitation": "정적 씬·충돌 및 2인·5인 Network 상태 회귀 통과. 실제 2인 아바타 검증에서 Client 로컬 아바타 낙하가 재현되어 S15P21E101-295 해결 후 2인·5인 아바타/입력 재검증 필요.",
+    "spawnEnabled": true,
+    "limitation": "정적 씬·충돌 및 실제 아바타 포함 2인·5인 Network 회귀 통과. 실제 키보드·마우스 입력과 로비→게임→로비 전환은 별도 수동 QA 필요.",
     "multiplayerRegression": {
         "date": "2026-09-10",
         "testBranch": "feat/S15P21E101-136-lobby-environment",
-        "testCommit": "201569ce6012d15a4947e29cbaf66972ecc3b742",
-        "officialUiBranchMerged": false,
+        "testCommit": null,
+        "overallMain": "6816966a3",
+        "uiDev": "40679570a",
+        "playerFix": "f10807c3d",
         "hooksAssertions": 34,
         "windowsBuild": {
             "result": "Succeeded",
             "errors": 0,
-            "warnings": 1
+            "warnings": 2
         },
         "scenarios": [
             {
                 "peers": 2,
                 "hostLeavesFirst": true,
+                "requireAvatars": true,
+                "checkpoints": 9,
                 "passed": true
             },
             {
                 "peers": 5,
                 "hostLeavesFirst": false,
-                "passed": true
-            },
-            {
-                "peers": 5,
-                "hostLeavesFirst": true,
+                "requireAvatars": true,
+                "checkpoints": 10,
                 "passed": true
             }
         ],
-        "covered": "방 생성·참가, 명부·역할·준비 동기화, 준비 취소·복구, SelfLeft·HostLeft, 메뉴 복구, 재입장",
-        "notCovered": "5인 Network 아바타, 실제 이동·시점 입력, 로비→게임→로비 복귀",
-        "avatarRegression": {
-            "peers": 2,
-            "passed": false,
-            "hostCameraDuplicateFound": true,
-            "hostCameraDuplicateUiFixVerifiedByHooks": true,
-            "clientLocalAvatarFell": true,
-            "blockingIssue": "S15P21E101-295",
-            "spawnFlagRestoredToFalse": true
-        }
+        "avatarContract": {
+            "avatarCountMatchesPlayers": true,
+            "oneLocalAuthorityPerPeer": true,
+            "positionsDistinct": true,
+            "allAboveGround": true,
+            "enabledCameraPerPeer": 1,
+            "enabledAudioListenerPerPeer": 1,
+            "environmentCameraDisabledWithAvatar": true,
+            "leaveAndReentryPassed": true
+        },
+        "resolvedIssue": "S15P21E101-295",
+        "covered": "방 생성·참가, 실제 아바타 스폰, 명부·역할·준비 동기화, 준비 취소·복구, SelfLeft·HostLeft, 메뉴 복구, 재입장",
+        "notCovered": "실제 키보드·마우스 이동·시점 입력, 로비→게임→로비 복귀, 실제 렌더 성능·화면비"
     },
     "spawns": [
         {

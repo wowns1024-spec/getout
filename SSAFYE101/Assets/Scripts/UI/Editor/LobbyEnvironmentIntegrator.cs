@@ -251,7 +251,7 @@ namespace GetOut.UI.Editor
             if (!enabledScenes.SequenceEqual(new[] { "Assets/Scenes/Bootstrap.unity", LobbyPath, "Assets/Scenes/LevelDesign/Game Main.unity" }))
                 throw new InvalidOperationException("빌드 씬 순서가 기존 Bootstrap/UI Lobby/Game Main과 다릅니다.");
             bool spawnEnabled = ReadBootstrapSpawnFlag();
-            if (spawnEnabled) throw new InvalidOperationException("입력·카메라 통합 검증 전에는 Bootstrap 로비 스폰을 활성화하지 않습니다.");
+            if (!spawnEnabled) throw new InvalidOperationException("S136 통합 로비에서는 Bootstrap 플레이어 스폰이 활성화되어야 합니다.");
             return new ValidationEvidence { unityVersion = Application.unityVersion, terrainCount = terrains.Length,
                 colliderCount = Components<Collider>(lobby).Length, cameraCount = Components<Camera>(lobby).Length,
                 listenerCount = Components<AudioListener>(lobby).Length, sceneCameraLinked = cameraLinked,

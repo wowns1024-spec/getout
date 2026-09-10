@@ -4,9 +4,9 @@
 - 날짜: 2026-09-08
 - 작업공간: `C:/w136`
 - 브랜치: `feat/S15P21E101-136-lobby-environment`
-- 기준: 전체 `main` `1fb449025`, UI `dev` `92ec3c01b`
+- 기준: 전체 `main` `6816966a3`, UI `dev` `40679570a`
 - Unity: `6000.3.22f1`
-- 상태: 환경·스폰 정적 조립과 2인·5인 Network 상태 회귀 검증 완료. Player 입력·카메라 연결점은 정식 S136 브랜치에 반영했다. 실제 2인 아바타 검증에서 Client 로컬 아바타 낙하가 재현되어 `S15P21E101-295` 해결 전까지 자동 스폰·MR 병합·Jira 완료를 보류한다.
+- 상태: S295 Player 수정과 최신 Network 스폰 높이를 동기화하고 자동 스폰을 활성화했다. 실제 아바타 포함 2인·5인 Network 회귀 검증까지 통과했으며 S136 MR 병합과 후속 수동 입력·씬 전환 QA만 남았다.
 
 ## 확정된 전달 기준
 
@@ -51,24 +51,24 @@
 
 로그는 작업공간 루트의 `unity-s136-import.log`, `unity-s136-integrate.log`, `unity-s136-regression.log`, `unity-s136-preview-final.log`, `unity-s136-bootstrap.log`에 남겼다(로컬 검증 로그, Git 제외). 검증 중 자동 생성된 TMP 동적 글리프 캐시와 무관한 Unity 설정 직렬화는 초기 기준으로 복구하여 변경에 포함하지 않았다. UI 씬의 Unity 생성 빈 값 뒤 공백만 정규화했다.
 
-## 자동 스폰을 아직 켜지 않은 이유
+## 자동 스폰 활성화 결과
 
-`Assets/Scenes/Bootstrap.unity`의 `spawnPlayersInLobby=false`를 유지한다. 바닥 조건은 해결했지만 다음 조건이 남아 있다.
+`Assets/Scenes/Bootstrap.unity`의 `spawnPlayersInLobby=true`를 적용했다. 활성화 전 발견했던 두 결함은 다음과 같이 해소했다.
 
 - Player의 `InputFocus` 및 `LocalAvatarCamera` 계약은 전체 main 동기화로 확보했고, UI 단독 PlayMode 34개 Assertion에서 입력 포커스와 카메라 전환 수명주기를 통과했다.
-- 실제 2인 아바타 실행에서 Host의 환경 Camera/AudioListener 중복을 발견했고, UI가 매 프레임 끝에 기대 상태를 복구하도록 수정했다. 이 경로는 단독 PlayMode 검사에서 통과했으나 실제 피어 재검증은 Player 결함 해결 후 함께 수행한다.
-- Client가 입력 권한을 가진 로컬 아바타만 스폰 좌표를 잃고 낙하했다. 관측 좌표는 `(-2.4200, -55.5975, -10.0)`, 정상 로비 좌표는 `(1820.8076, 2.8076, 1822.0068)`였다. Player 소유 문제 `S15P21E101-295`가 S136을 차단한다.
+- Host의 환경 Camera/AudioListener 중복은 UI가 매 프레임 끝에 기대 상태를 복구하도록 수정했다. UI PlayMode와 실제 2인·5인 피어 모두 활성 Camera/AudioListener 각 1개를 확인했다.
+- Client 로컬 아바타 낙하는 `S15P21E101-295`의 CharacterController 재초기화 수정으로 해결됐다. 모든 Peer에서 아바타가 월드 Y 약 2.81에 유지됐다.
 - 현재 UI 참가자 상태 표시는 고정 화면 좌표의 표본이다. 실제 아바타 머리 위 월드 앵커 연결을 완료한 것으로 간주하지 않는다.
-- Client 낙하 수정 후 2인·5인 스폰, 실제 이동·시점 입력, 로비→게임→로비 복귀, 실제 렌더 성능·화면비 검증이 남아 있다.
+- 자동 피어 검사는 명령 기반 UI 조작이므로 실제 키보드·마우스 이동/시점 입력, 로비→게임→로비 복귀, 실제 렌더 성능·화면비 검증은 별도 수동 QA로 남긴다.
 
-Player/Network 런타임 또는 원본 아바타 Prefab 수정으로 범위를 넓히지 않았다. 해당 소유자의 입력·카메라 계약 확인 후 통합 검증을 이어간다. S136의 이동만 허용하는 단계적 검증 범위를 최종 로비 장비 정책으로 바꾸지 않는다.
+S136 브랜치에서는 Player/Network 런타임 또는 원본 아바타 Prefab을 직접 수정하지 않고 각 모듈에서 전체 main에 병합된 결과만 동기화했다. S136의 이동만 허용하는 단계적 검증 범위를 최종 로비 장비 정책으로 바꾸지 않는다.
 
 ## 2026-09-10 멀티플레이 회귀 검증
 
 - 정식 S136 기능 브랜치에서 정적 환경 묶음을 `7465869f6`으로 커밋하고 최신 `UX/UI/dev`를 병합했다. 병합 후 `LobbyEnvironmentIntegrator.RunRegressionChecks`를 다시 실행해 정적 환경·스폰·UI·빌드 순서, 한영 7개 화면, Negative 4종 및 정상 상태 복귀가 모두 통과했다.
 - 전체 main은 UI main MR !281로 동기화됐고 UI dev `92ec3c01b`까지 반영됐다. 정식 S136 기능 브랜치에도 이 기준을 병합했으며 Player 연결점 코드는 시험 브랜치가 아니라 이 브랜치에서 관리한다.
 - `LobbyPlayerHooksCheck.RunBatch`: 입력 Focus·환경 카메라·AudioListener·모달·Radial·Countdown·비활성/파괴 수명주기와 외부 카메라 재활성 복구까지 34개 Assertion 통과.
-- 최신 S136 브랜치의 Windows 로비 전용 Development 빌드: 성공, 오류 0, 경고 1.
+- 최신 S136 브랜치의 Windows 로비 전용 Development 빌드: 성공, 오류 0, 경고 2.
 - 2인 Host 선이탈: 접속, 역할, 준비·취소·재준비, Host `SelfLeft`, Client `HostLeft`, 메뉴 복구, 새 방 생성·재이탈 통과.
 - 5인 Client 선이탈 후 Host 종료: 참가자 명부·희망 역할·준비 상태 동기화, Client `SelfLeft`, 남은 Client `HostLeft`, 메뉴 복구, 재입장까지 10개 Checkpoint 통과.
 - 5인 Host 선이탈: 남은 Client 4명 전원의 `HostLeft`, 메뉴 복구, 재입장 통과.
@@ -76,7 +76,9 @@ Player/Network 런타임 또는 원본 아바타 Prefab 수정으로 범위를 �
 
 추가 진단 빌드에서는 일시적으로 `spawnPlayersInLobby=true`를 사용해 실제 2인 아바타를 실행했다. Host와 Client 모두 아바타 2개·로컬 권한 1개를 확인했지만 Client 로컬 아바타 낙하와 Host 환경 카메라 중복이 재현됐다. UI 카메라 문제는 수정했고 낙하는 `S15P21E101-295`로 분리했다. 실패 근거는 `C:/CodexTemp/s136-main-sync-20260910/spawn-diagnostic-run-2/`에 보존했으며, 안전하지 않은 스폰 활성화는 소스에서 되돌렸다.
 
-`Run-BootstrapPeerProbe.ps1`은 기본 상태 회귀와 `-RequireAvatars` 검증을 구분한다. Player 결함 해결 후 스폰을 활성화한 빌드에 `-RequireAvatars`를 지정해야 최종 완료 조건을 검사한다.
+S295와 Network 스폰 높이 수정 반영 후 `spawnPlayersInLobby=true`인 최종 빌드로 다시 검증했다. 2인·5인 모든 Peer에서 참가자 수와 동일한 아바타, 로컬 권한 1개, 서로 다른 3m 간격 스폰, 지면 위 유지, 활성 Camera/AudioListener 각 1개, 환경 카메라 비활성화를 확인했다. 역할·준비/해제·이탈 사유·메뉴 복구·새 방 재입장도 함께 통과했다. 결과는 `C:/CodexTemp/s136-s295-final-run-2/`와 `C:/CodexTemp/s136-s295-final-run-5/`에 보존했다.
+
+`Run-BootstrapPeerProbe.ps1`은 기본 상태 회귀와 `-RequireAvatars` 검증을 구분한다. 스폰 통합을 검증할 때는 반드시 `-RequireAvatars`를 지정한다.
 
 ## 재검증 방법
 
