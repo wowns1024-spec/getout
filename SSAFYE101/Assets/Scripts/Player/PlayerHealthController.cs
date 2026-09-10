@@ -29,6 +29,9 @@ namespace GetOut.Player
         [Networked] private float ModifierDuration { get; set; }
         [Networked] private float TimeSinceModifier { get; set; }
 
+        public float CurrentHealth => Health;
+        public IncapacitationKind CurrentIncapacitation => Kind;
+
         // [Networked] 7필드 ↔ HealthState 왕복 — 필드 대응 실수를 이 두 곳에 격리
         private HealthState ReadState() => new HealthState
         {
