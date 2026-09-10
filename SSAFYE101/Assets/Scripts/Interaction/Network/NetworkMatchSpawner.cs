@@ -47,14 +47,16 @@ namespace GetOut.Interaction.Network
         // 맵 장비 구성 — "케이블타이는 맵에 기본 4개를 배치" / 빠루 1~3(팀 확정) /
         // 근접 무기 최소 1(프라이팬·방망이 0개인 판에 집주인 승리 루트가 없다).
         [SerializeField] private int _cableTieCount = 4;
+        // "가위는 맵의 지정 후보 지점에 경기당 2개를 무작위로 배치"(GAME_RULES 403행)
+        [SerializeField] private int _scissorsCount = 2;
         [SerializeField] private int _crowbarMin = 1;
         [SerializeField] private int _crowbarMax = 3;
         [SerializeField] private int _meleeMinimum = 1;
-        // "설정된 후보 목록" — 보장분을 채우고 남은 지점에 놓을 종류. 락픽·케이블타이 금지.
+        // "설정된 후보 목록" — 보장분을 채우고 남은 지점에 놓을 종류. 락픽·케이블타이·가위(보장분) 금지.
         // 마취총·테이저건은 역할별 기본 무기로 경기 시작 시 지급되므로 맵에 또 깔지 않는다(사용자 확정 2026-09-04).
         [SerializeField] private EquipmentKind[] _freeCandidates =
         {
-            EquipmentKind.Scissors, EquipmentKind.FryingPan, EquipmentKind.BaseballBat,
+            EquipmentKind.FryingPan, EquipmentKind.BaseballBat,
         };
         // "준비 시간에 집주인에게 레고 함정 4개를 지급"
         // 준비 시간 함정 기본 지급 — 등록된 모든 종류에 같은 수량. 새 종류가 TrapKind에 늘어도
@@ -312,7 +314,7 @@ namespace GetOut.Interaction.Network
             try
             {
                 settings = new MapEquipmentSpawnSettings(
-                    _cableTieCount, _crowbarMin, _crowbarMax, _meleeMinimum, _freeCandidates ?? Array.Empty<EquipmentKind>());
+                    _cableTieCount, _scissorsCount, _crowbarMin, _crowbarMax, _meleeMinimum, _freeCandidates ?? Array.Empty<EquipmentKind>());
             }
             catch (ArgumentException e)
             {
@@ -323,7 +325,7 @@ namespace GetOut.Interaction.Network
             if (plan.IsShort)
             {
                 Debug.LogWarning(
-                    $"[NetworkMatchSpawner] 맵 장비 지점 부족({points.Count}곳) — 케이블타이 {plan.CableTiesPlaced}/{_cableTieCount}, " +
+                    $"[NetworkMatchSpawner] 맵 장비 지점 부족({points.Count}곳) — 케이블타이 {plan.CableTiesPlaced}/{_cableTieCount}, 가위 {plan.ScissorsPlaced}/{_scissorsCount}, " +
                     $"빠루 {plan.CrowbarsPlaced}/{plan.CrowbarsWanted}, 근접 무기 {plan.MeleePlaced}/{_meleeMinimum}", this);
             }
             foreach (MapEquipmentAssignment assignment in plan.Assignments)

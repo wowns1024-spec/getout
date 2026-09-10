@@ -60,6 +60,13 @@ namespace GetOut.Interaction
             {
                 return TrapActivationResult.Deny(TrapActivationDenyReason.NotArmed);
             }
+            // "준비 시간에는 양측의 공격과 피해 판정을 비활성화한다" — 도둑의 문 잠금과 같은 맥락으로, 준비 시간(본게임 경과
+            // 음수)에 밟은 함정은 발동하지 않는다(사용자 확정 2026-09-07). 소모되지도 않는다 — 본게임이 시작되면 그대로 터진다.
+            // 준비 구역 물리 분리가 없는 지금(Level) 도둑이 집 안에 들어올 수 있어 이 문이 필요하다.
+            if (actor.MatchElapsedSeconds < 0f)
+            {
+                return TrapActivationResult.Deny(TrapActivationDenyReason.PreparationLocked);
+            }
             // "떨어진 일반 장비, 돈보따리, 물리 오브젝트로는 레고 함정이 발동하지 않으며
             //  도둑 캐릭터만 발동시킬 수 있다" — 집주인은 자기 함정을 밟아도 발동 없음.
             if (actor.Role != PlayerRole.Thief)

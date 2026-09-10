@@ -45,9 +45,9 @@ namespace GetOut.Interaction.Tests
         public void Feed_DeliversToSubscribers()
         {
             var received = new List<InteractionDenial>();
-            InteractionDenialFeed.Denied += received.Add;
+            InteractionDenialFeed.Denied += (_, denial) => received.Add(denial);
 
-            InteractionDenialFeed.Publish(InteractionDenial.HoldCanceled(HoldCancelReason.OutOfRange));
+            InteractionDenialFeed.Publish(SceneHandle, InteractionDenial.HoldCanceled(HoldCancelReason.OutOfRange));
 
             Assert.AreEqual(1, received.Count);
             Assert.AreEqual(InteractionDenialKind.HoldCanceled, received[0].Kind);
@@ -60,10 +60,10 @@ namespace GetOut.Interaction.Tests
             var reported = new List<Exception>();
             var received = new List<InteractionDenial>();
             InteractionDenialFeed.SubscriberFailed += reported.Add;
-            InteractionDenialFeed.Denied += _ => throw new InvalidOperationException("boom");
-            InteractionDenialFeed.Denied += received.Add;
+            InteractionDenialFeed.Denied += (_, _) => throw new InvalidOperationException("boom");
+            InteractionDenialFeed.Denied += (_, denial) => received.Add(denial);
 
-            Assert.DoesNotThrow(() => InteractionDenialFeed.Publish(InteractionDenial.Input(InputDenyReason.NoTarget)));
+            Assert.DoesNotThrow(() => InteractionDenialFeed.Publish(SceneHandle, InteractionDenial.Input(InputDenyReason.NoTarget)));
 
             Assert.AreEqual(1, received.Count);
             Assert.AreEqual(1, reported.Count);
@@ -73,7 +73,10 @@ namespace GetOut.Interaction.Tests
         [Test]
         public void Feed_NoSubscribers_IsNoOp()
         {
-            Assert.DoesNotThrow(() => InteractionDenialFeed.Publish(InteractionDenial.Input(InputDenyReason.NoTarget)));
+            Assert.DoesNotThrow(() => InteractionDenialFeed.Publish(SceneHandle, InteractionDenial.Input(InputDenyReason.NoTarget)));
         }
+
+        // 씬 없이 도는 EditMode 검사라 아무 값이나 된다 — 갈라 보는 것은 멀티피어 실측의 몫이다.
+        private const int SceneHandle = 1;
     }
 }

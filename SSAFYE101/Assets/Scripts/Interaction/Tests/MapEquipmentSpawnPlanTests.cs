@@ -9,12 +9,12 @@ namespace GetOut.Interaction.Tests
     {
         private static readonly EquipmentKind[] DefaultPool =
         {
-            EquipmentKind.Scissors, EquipmentKind.FryingPan, EquipmentKind.BaseballBat,
+            EquipmentKind.FryingPan, EquipmentKind.BaseballBat,
             EquipmentKind.TranquilizerGun, EquipmentKind.TaserGun,
         };
 
         private static MapEquipmentSpawnSettings Defaults(IReadOnlyList<EquipmentKind> pool = null) =>
-            new MapEquipmentSpawnSettings(4, 1, 3, 1, pool ?? DefaultPool);
+            new MapEquipmentSpawnSettings(4, 2, 1, 3, 1, pool ?? DefaultPool);
 
         private static int Count(MapEquipmentSpawnPlan plan, EquipmentKind kind)
         {
@@ -36,6 +36,7 @@ namespace GetOut.Interaction.Tests
                 Assert.That(plan.IsShort, Is.False, $"seed {seed}");
                 Assert.That(plan.Assignments.Count, Is.EqualTo(12));
                 Assert.That(Count(plan, EquipmentKind.CableTie), Is.EqualTo(4), "케이블타이는 정확히 4개");
+                Assert.That(Count(plan, EquipmentKind.Scissors), Is.EqualTo(2), "가위는 정확히 2개(원문 403행)");
                 Assert.That(Count(plan, EquipmentKind.Crowbar), Is.InRange(1, 3), "빠루 1~3");
                 Assert.That(Count(plan, EquipmentKind.Crowbar), Is.EqualTo(plan.CrowbarsPlaced));
                 Assert.That(Count(plan, EquipmentKind.FryingPan) + Count(plan, EquipmentKind.BaseballBat),
@@ -70,25 +71,27 @@ namespace GetOut.Interaction.Tests
         }
 
         [Test]
-        public void 다섯_지점이면_케이블타이4_빠루1까지만_들어가고_근접_무기가_빠져_부족이다()
+        public void 일곱_지점이면_케이블타이4_가위2_빠루1까지만_들어가고_근접_무기가_빠져_부족이다()
         {
-            MapEquipmentSpawnPlan plan = MapEquipmentSpawnPlan.Build(5, Defaults(), new Random(3));
+            MapEquipmentSpawnPlan plan = MapEquipmentSpawnPlan.Build(7, Defaults(), new Random(3));
 
             Assert.That(plan.CableTiesPlaced, Is.EqualTo(4));
+            Assert.That(plan.ScissorsPlaced, Is.EqualTo(2), "가위(원문)는 빠루(팀 확정)보다 먼저");
             Assert.That(plan.CrowbarsPlaced, Is.EqualTo(1), "빠루 최소가 추가분보다 먼저");
             Assert.That(plan.MeleePlaced, Is.Zero);
             Assert.That(plan.IsShort, Is.True);
         }
 
         [Test]
-        public void 여섯_지점이면_보장_셋이_꼭_맞고_빠루_추가분은_들어갈_자리가_없다()
+        public void 여덟_지점이면_보장_넷이_꼭_맞고_빠루_추가분은_들어갈_자리가_없다()
         {
             for (int seed = 0; seed < 20; seed++)
             {
-                MapEquipmentSpawnPlan plan = MapEquipmentSpawnPlan.Build(6, Defaults(), new Random(seed));
+                MapEquipmentSpawnPlan plan = MapEquipmentSpawnPlan.Build(8, Defaults(), new Random(seed));
 
                 Assert.That(plan.IsShort, Is.False, $"seed {seed}");
                 Assert.That(plan.CableTiesPlaced, Is.EqualTo(4));
+                Assert.That(plan.ScissorsPlaced, Is.EqualTo(2));
                 Assert.That(plan.CrowbarsPlaced, Is.EqualTo(1));
                 Assert.That(plan.MeleePlaced, Is.EqualTo(1));
             }
@@ -101,8 +104,8 @@ namespace GetOut.Interaction.Tests
                 20, Defaults(Array.Empty<EquipmentKind>()), new Random(5));
 
             Assert.That(plan.IsShort, Is.False);
-            Assert.That(plan.Assignments.Count, Is.EqualTo(4 + plan.CrowbarsWanted + 1));
-            Assert.That(plan.Assignments.Count, Is.LessThanOrEqualTo(8));
+            Assert.That(plan.Assignments.Count, Is.EqualTo(4 + 2 + plan.CrowbarsWanted + 1));
+            Assert.That(plan.Assignments.Count, Is.LessThanOrEqualTo(10));
         }
 
         [Test]
@@ -151,15 +154,17 @@ namespace GetOut.Interaction.Tests
         public void 설정_검증_락픽_케이블타이_후보와_뒤집힌_빠루_범위는_던진다()
         {
             Assert.Throws<ArgumentException>(() =>
-                new MapEquipmentSpawnSettings(4, 1, 3, 1, new[] { EquipmentKind.Lockpick }));
+                new MapEquipmentSpawnSettings(4, 2, 1, 3, 1, new[] { EquipmentKind.Lockpick }));
             Assert.Throws<ArgumentException>(() =>
-                new MapEquipmentSpawnSettings(4, 1, 3, 1, new[] { EquipmentKind.CableTie }));
+                new MapEquipmentSpawnSettings(4, 2, 1, 3, 1, new[] { EquipmentKind.CableTie }));
+            Assert.Throws<ArgumentException>(() =>
+                new MapEquipmentSpawnSettings(4, 2, 1, 3, 1, new[] { EquipmentKind.Scissors }));
             Assert.Throws<ArgumentOutOfRangeException>(() =>
-                new MapEquipmentSpawnSettings(4, 3, 1, 1, DefaultPool));
+                new MapEquipmentSpawnSettings(4, 2, 3, 1, 1, DefaultPool));
             Assert.Throws<ArgumentOutOfRangeException>(() =>
-                new MapEquipmentSpawnSettings(-1, 1, 3, 1, DefaultPool));
+                new MapEquipmentSpawnSettings(-1, 2, 1, 3, 1, DefaultPool));
             Assert.Throws<ArgumentNullException>(() =>
-                new MapEquipmentSpawnSettings(4, 1, 3, 1, null));
+                new MapEquipmentSpawnSettings(4, 2, 1, 3, 1, null));
             Assert.Throws<ArgumentNullException>(() =>
                 MapEquipmentSpawnPlan.Build(5, Defaults(), null));
         }

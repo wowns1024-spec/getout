@@ -25,6 +25,10 @@ namespace GetOut.Interaction.Network
 
         private NetworkCarAuthority _car;
 
+        // 출발 연출이 도는 시간 — 탈출자 아바타 제거를 이 시간 뒤로 미루는 쪽(NetworkMatchAuthority)이 읽는다.
+        // 값이 두 곳에 있으면 차는 떠났는데 사람만 먼저 사라지거나 그 반대가 된다.
+        public float DepartSeconds => _departSeconds;
+
         public override void Spawned()
         {
             _car = GetComponent<NetworkCarAuthority>();
