@@ -4,9 +4,9 @@
 - 날짜: 2026-09-08
 - 작업공간: `C:/w136`
 - 브랜치: `feat/S15P21E101-136-lobby-environment`
-- 기준: `e4d29c8015cfa821b61b6694a0819ffc3f4c218d`
+- 기준: 전체 `main` `1fb449025`, UI `dev` `92ec3c01b`
 - Unity: `6000.3.22f1`
-- 상태: 환경·스폰 정적 조립 완료. 2026-09-10 의존성 결합 검증 브랜치에서 2인·5인 Network 로비 회귀 검증 통과. 자동 스폰·실제 아바타 입력은 보류하며 MR·Jira 완료가 아님.
+- 상태: 환경·스폰 정적 조립과 2인·5인 Network 상태 회귀 검증 완료. Player 입력·카메라 연결점은 정식 S136 브랜치에 반영했다. 실제 2인 아바타 검증에서 Client 로컬 아바타 낙하가 재현되어 `S15P21E101-295` 해결 전까지 자동 스폰·MR 병합·Jira 완료를 보류한다.
 
 ## 확정된 전달 기준
 
@@ -19,7 +19,7 @@
 1. Demo의 5개 루트(Main Camera, Directional Light, GrantStadium, Terrain, PP_Demo)를 UI 씬의 `LobbyEnvironment_Demo` 아래에 원래 월드 좌표·크기로 조립했다. Demo 파일·외부 원본 Prefab/Material/TerrainData는 저장하거나 수정하지 않는다.
 2. UI 원본 Prefab과 기존 씬의 UI 인스턴스를 보존했다. 환경 카메라 참조만 UI 씬 인스턴스에 오버라이드한다.
 3. `LobbyUiController.sceneEnvironmentCamera`가 지정된 경우에만 불투명한 2D 배경을 생략한다. UI Prefab 단독 사용과 기존 `LobbyUiViewFactory.Build(Transform)` 호출은 2D 배경을 유지한다.
-4. Demo 카메라 하나를 `LobbyEnvironmentCamera`로 사용한다. 별도 카메라/AudioListener를 추가하지 않는다. 실제 아바타 스폰 후 카메라 전환 정책은 아직 연결하지 않았다.
+4. Demo 카메라 하나를 `LobbyEnvironmentCamera`로 사용한다. 별도 카메라/AudioListener를 추가하지 않는다. 로컬 아바타 카메라 준비 상태에 따라 환경 Camera/AudioListener를 전환하며, Network 씬 처리에서 상태가 다시 켜져도 프레임 끝에 계약을 복구한다.
 5. 축구장 중앙에 단수형 `GetOut.Network.PlayerSpawnPoint` 5개를 배치했다. 모두 `Role=Any`, `Order=0..4`다. 본게임의 집주인/도둑 역할별 배치와 구분한다.
 
 | Order | 월드 X | 월드 Y | 월드 Z |
@@ -55,26 +55,28 @@
 
 `Assets/Scenes/Bootstrap.unity`의 `spawnPlayersInLobby=false`를 유지한다. 바닥 조건은 해결했지만 다음 조건이 남아 있다.
 
-- 현재 PlayerInputAdapter는 입력 Action을 읽어 공급하며, 해당 클래스에서 `LobbyPermissions.CanMove/CanShoot/CanPlaceTrap` 소비를 확인하지 못했다. 대기 이동 허용·카운트다운 잠금·사격/함정 제한을 실제 권한 경로에서 검증해야 한다.
-- PlayerLookController는 로컬 아바타 Spawned와 마우스 왼쪽 클릭 시 커서를 잠근다. 로비 버튼/모달과 시점 조작의 우선권을 Player 담당과 맞춰야 한다.
-- 아바타 카메라로 넘길 때 로비 카메라·AudioListener 중복을 막고, 로비 이탈/복귀 시 안전하게 되돌리는 계약이 필요하다.
+- Player의 `InputFocus` 및 `LocalAvatarCamera` 계약은 전체 main 동기화로 확보했고, UI 단독 PlayMode 34개 Assertion에서 입력 포커스와 카메라 전환 수명주기를 통과했다.
+- 실제 2인 아바타 실행에서 Host의 환경 Camera/AudioListener 중복을 발견했고, UI가 매 프레임 끝에 기대 상태를 복구하도록 수정했다. 이 경로는 단독 PlayMode 검사에서 통과했으나 실제 피어 재검증은 Player 결함 해결 후 함께 수행한다.
+- Client가 입력 권한을 가진 로컬 아바타만 스폰 좌표를 잃고 낙하했다. 관측 좌표는 `(-2.4200, -55.5975, -10.0)`, 정상 로비 좌표는 `(1820.8076, 2.8076, 1822.0068)`였다. Player 소유 문제 `S15P21E101-295`가 S136을 차단한다.
 - 현재 UI 참가자 상태 표시는 고정 화면 좌표의 표본이다. 실제 아바타 머리 위 월드 앵커 연결을 완료한 것으로 간주하지 않는다.
-- Host+Client 낙하/이동/입력 잠금, 최종 5인 스폰, 로비→게임→로비 복귀, 실제 렌더 성능·화면비 검증은 미실행이다.
+- Client 낙하 수정 후 2인·5인 스폰, 실제 이동·시점 입력, 로비→게임→로비 복귀, 실제 렌더 성능·화면비 검증이 남아 있다.
 
 Player/Network 런타임 또는 원본 아바타 Prefab 수정으로 범위를 넓히지 않았다. 해당 소유자의 입력·카메라 계약 확인 후 통합 검증을 이어간다. S136의 이동만 허용하는 단계적 검증 범위를 최종 로비 장비 정책으로 바꾸지 않는다.
 
 ## 2026-09-10 멀티플레이 회귀 검증
 
 - 정식 S136 기능 브랜치에서 정적 환경 묶음을 `7465869f6`으로 커밋하고 최신 `UX/UI/dev`를 병합했다. 병합 후 `LobbyEnvironmentIntegrator.RunRegressionChecks`를 다시 실행해 정적 환경·스폰·UI·빌드 순서, 한영 7개 화면, Negative 4종 및 정상 상태 복귀가 모두 통과했다.
-- 실제 Network 실행은 Player 의존성을 시험용으로 합친 `codex/S15P21E101-136-player-hooks-check`의 `45870391e`에서 수행했다. 이 커밋은 공식 `UX/UI/dev` 또는 전체 `main`에 병합된 상태가 아니다.
-- `LobbyPlayerHooksCheck.RunBatch`: 입력 Focus·환경 카메라·AudioListener·모달·Radial·Countdown·비활성/파괴 수명주기 33개 Assertion 통과.
-- Windows 로비 전용 Development 빌드: 성공, 오류 0, 경고 4.
+- 전체 main은 UI main MR !281로 동기화됐고 UI dev `92ec3c01b`까지 반영됐다. 정식 S136 기능 브랜치에도 이 기준을 병합했으며 Player 연결점 코드는 시험 브랜치가 아니라 이 브랜치에서 관리한다.
+- `LobbyPlayerHooksCheck.RunBatch`: 입력 Focus·환경 카메라·AudioListener·모달·Radial·Countdown·비활성/파괴 수명주기와 외부 카메라 재활성 복구까지 34개 Assertion 통과.
+- 최신 S136 브랜치의 Windows 로비 전용 Development 빌드: 성공, 오류 0, 경고 1.
 - 2인 Host 선이탈: 접속, 역할, 준비·취소·재준비, Host `SelfLeft`, Client `HostLeft`, 메뉴 복구, 새 방 생성·재이탈 통과.
 - 5인 Client 선이탈 후 Host 종료: 참가자 명부·희망 역할·준비 상태 동기화, Client `SelfLeft`, 남은 Client `HostLeft`, 메뉴 복구, 재입장까지 10개 Checkpoint 통과.
 - 5인 Host 선이탈: 남은 Client 4명 전원의 `HostLeft`, 메뉴 복구, 재입장 통과.
-- 실행 결과는 `C:/CodexTemp/s136-multiplayer-20260910-r1/`에 보존했다. 빌드와 로그는 로컬 검증 산출물이며 Git에 포함하지 않는다.
+- 최초 실행 결과는 `C:/CodexTemp/s136-multiplayer-20260910-r1/`, 최신 안전 빌드 재검증은 `C:/CodexTemp/s136-main-sync-20260910/safe-run-2-final-r2/`와 `safe-run-5-final-r2/`에 보존했다. 빌드와 로그는 로컬 검증 산출물이며 Git에 포함하지 않는다.
 
-이번 자동 피어 검사는 `spawnPlayersInLobby=false`를 유지하므로 Network 아바타의 낙하·이동·시점 입력을 실행하지 않는다. 환경이 포함된 로비에서 생성·참가·준비·이탈·UI 복구가 회귀하지 않았다는 증거다. 실제 아바타 2인·5인 스폰, 키보드·마우스 입력, 카메라 소유권, 로비→게임→로비 복귀는 여전히 별도 검증이 필요하다.
+추가 진단 빌드에서는 일시적으로 `spawnPlayersInLobby=true`를 사용해 실제 2인 아바타를 실행했다. Host와 Client 모두 아바타 2개·로컬 권한 1개를 확인했지만 Client 로컬 아바타 낙하와 Host 환경 카메라 중복이 재현됐다. UI 카메라 문제는 수정했고 낙하는 `S15P21E101-295`로 분리했다. 실패 근거는 `C:/CodexTemp/s136-main-sync-20260910/spawn-diagnostic-run-2/`에 보존했으며, 안전하지 않은 스폰 활성화는 소스에서 되돌렸다.
+
+`Run-BootstrapPeerProbe.ps1`은 기본 상태 회귀와 `-RequireAvatars` 검증을 구분한다. Player 결함 해결 후 스폰을 활성화한 빌드에 `-RequireAvatars`를 지정해야 최종 완료 조건을 검사한다.
 
 ## 재검증 방법
 
@@ -88,5 +90,6 @@ Unity Editor 메뉴:
 
 - `GetOut.UI.Editor.LobbyEnvironmentIntegrator.RunRegressionChecks`: 환경 및 기존 UI 회귀 검사. `-batchmode -nographics -quit` 사용.
 - `GetOut.UI.Editor.LobbyEnvironmentPreviewCheck.RunBatch`: GPU 사용 로비 단독 PlayMode 검사. `-batchmode` 사용, `-nographics/-quit` 제외. 온라인 방이나 Network 아바타를 만들지 않는다.
+- `GetOut.UI.Editor.LobbyPlayerHooksCheck.RunBatch`: GPU 사용 PlayMode에서 입력 포커스·카메라/AudioListener 수명주기를 검사한다. 메서드가 자체 종료하므로 `-quit`을 붙이지 않는다.
 
 기존 `Rebuild Lobby Scene` 메뉴는 정적 UI 생성용으로 씬과 Prefab을 재생성하므로 이 통합 씬에 사용하지 않는다. 본 작업에서는 호출하지 않았다.
