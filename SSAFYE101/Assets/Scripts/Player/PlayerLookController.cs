@@ -73,6 +73,7 @@ namespace GetOut.Player
         private void Update()
         {
             if (Object == null || !Object.HasInputAuthority) return;
+            if (Keyboard.current == null) return;    // 헤드리스(-batchmode -nographics)엔 입력 장치가 없다 — 커서 토글만 하는 곳이라 건너뛰어도 잃는 것 없음 (J1 2피어 실측)
 
             // 개발용: F1로 UI 포커스 토글 (Esc는 에디터가 가로채 재잠금이 안 됨). 실제 UI가 붙으면 UI가 Acquire/Release
             if (Keyboard.current.f1Key.wasPressedThisFrame)
