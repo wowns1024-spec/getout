@@ -83,9 +83,7 @@ public class PlayerLookCalculatorTests
         Assert.AreEqual(-60f, Next.Pitch, 0.001f);
     }
 
-    // TODO: 시점_차단시_회전이_적용되지_않는다
-    //   current = new LookState(10f, 90f), intent = new LookIntent(50f, 50f), lookBlocked = true
-    //   기대: Pitch 10, Yaw 90 그대로 (초기화되어 0이 되지 않는지도 함께 확인)
+
     [Test]
     public void 시점_차단시_회전이_적용되지_않는다()
     {

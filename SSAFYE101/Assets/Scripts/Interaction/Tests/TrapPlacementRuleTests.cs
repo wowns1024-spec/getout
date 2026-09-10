@@ -16,6 +16,7 @@ namespace GetOut.Interaction.Tests
         private TrapPlacementLedger _placements;
         private TrapInventory _inventory;
         private TrapSiteSourceStub _sites;
+        private MoneyBagLedger _moneyBag;
         private TrapPlacementRule _rule;
 
         internal static TrapPlacementSettings Settings() =>
@@ -52,11 +53,12 @@ namespace GetOut.Interaction.Tests
             _inventory.Grant(Homeowner, TrapKind.Lego, 4);
             _sites = new TrapSiteSourceStub();
             _sites.SetSite(Homeowner, TrapSiteSourceStub.ValidSite());
+            _moneyBag = new MoneyBagLedger(new RestraintLedger(), new MoneyBagSettings(0.5f, MaxDist));
             _rule = NewRule();
         }
 
         private TrapPlacementRule NewRule(TrapSurfaceKind allowedSurfaces = TrapSurfaceKind.All) =>
-            new TrapPlacementRule(_placements, _inventory, _sites, LegoDefinition(allowedSurfaces), Settings());
+            new TrapPlacementRule(_placements, _inventory, _sites, _moneyBag, LegoDefinition(allowedSurfaces), Settings());
 
         [Test]
         public void HoldSeconds_MatchesSettings()
@@ -69,20 +71,22 @@ namespace GetOut.Interaction.Tests
         public void Constructor_DefaultSettingsOrDefinition_Throws()
         {
             Assert.Throws<System.ArgumentException>(
-                () => new TrapPlacementRule(_placements, _inventory, _sites, LegoDefinition(), default));
+                () => new TrapPlacementRule(_placements, _inventory, _sites, _moneyBag, LegoDefinition(), default));
             Assert.Throws<System.ArgumentException>(
-                () => new TrapPlacementRule(_placements, _inventory, _sites, default, Settings()));
+                () => new TrapPlacementRule(_placements, _inventory, _sites, _moneyBag, default, Settings()));
         }
 
         [Test]
         public void Constructor_NullDependencies_Throw()
         {
             Assert.Throws<System.ArgumentNullException>(
-                () => new TrapPlacementRule(null, _inventory, _sites, LegoDefinition(), Settings()));
+                () => new TrapPlacementRule(null, _inventory, _sites, _moneyBag, LegoDefinition(), Settings()));
             Assert.Throws<System.ArgumentNullException>(
-                () => new TrapPlacementRule(_placements, null, _sites, LegoDefinition(), Settings()));
+                () => new TrapPlacementRule(_placements, null, _sites, _moneyBag, LegoDefinition(), Settings()));
             Assert.Throws<System.ArgumentNullException>(
-                () => new TrapPlacementRule(_placements, _inventory, null, LegoDefinition(), Settings()));
+                () => new TrapPlacementRule(_placements, _inventory, null, _moneyBag, LegoDefinition(), Settings()));
+            Assert.Throws<System.ArgumentNullException>(
+                () => new TrapPlacementRule(_placements, _inventory, _sites, null, LegoDefinition(), Settings()));
         }
 
         [Test]
@@ -98,6 +102,25 @@ namespace GetOut.Interaction.Tests
             HoldRuleVerdict verdict = _rule.CanBegin(Owner(role: PlayerRole.Thief));
             Assert.IsFalse(verdict.Allowed);
             Assert.AreEqual(HoldDenyReason.WrongRole, verdict.Reason);
+        }
+
+        // "돈보따리를 든 캐릭터는 … 일반 장비를 사용할 수 없다" — 함정 슬롯도 잠긴다(사용자 확정 2026-09-06).
+        // 시작·지속·완료 모두 같은 판정이라 진행 중 주워도 끊기고, 완료 재검증에서도 소모되지 않는다.
+        [Test]
+        public void CarryingMoneyBag_DeniesBeginAndCompletion_WithoutConsuming()
+        {
+            Assert.IsTrue(_moneyBag.ReleaseFromSafe());
+            Assert.IsTrue(_moneyBag.TryPickUp(Owner()).Allowed, "돈보따리 획득 전제");
+
+            HoldRuleVerdict verdict = _rule.CanBegin(Owner());
+            Assert.IsFalse(verdict.Allowed);
+            Assert.AreEqual(HoldDenyReason.CarryingMoneyBag, verdict.Reason);
+            Assert.AreEqual(HoldDenyReason.CarryingMoneyBag, _rule.CanContinue(Owner()).Reason);
+
+            Assert.IsFalse(_rule.TryCompletePlacement(Owner(), out int placementId));
+            Assert.AreEqual(0, placementId);
+            Assert.AreEqual(4, _inventory.CountOf(Homeowner, TrapKind.Lego));
+            Assert.AreEqual(0, _placements.Count);
         }
 
         [Test]
@@ -251,6 +274,46 @@ namespace GetOut.Interaction.Tests
             Assert.IsFalse(_rule.TryCompletePlacement(Owner(distance: MaxDist + 1f), out _));
             Assert.AreEqual(4, _inventory.CountOf(Homeowner, TrapKind.Lego));
             Assert.AreEqual(0, _placements.Count);
+        }
+
+        // 미리보기 파티 — 클라이언트가 장부 없이 돌리는 정적 JudgeSite는 규칙 인스턴스의 지점 판정과 같은 답을 낸다
+        // ("설치 미리보기와 Host의 최종 검증은 동일한 판정 로직을 사용한다").
+        [Test]
+        public void JudgeSite_Static_MatchesInstanceVerdict()
+        {
+            TrapPlacementSite[] sites =
+            {
+                TrapSiteSourceStub.ValidSite(),
+                TrapSiteSourceStub.ValidSite(surface: TrapSurfaceKind.None),
+                TrapSiteSourceStub.ValidSite(inBlockedZone: true),
+                TrapSiteSourceStub.ValidSite(detectionObstructed: true),
+                TrapSiteSourceStub.ValidSite(distanceToNearestTrapBoundary: MinTrapSpacing - 0.01f),
+                TrapSiteSourceStub.ValidSite(distanceToNearestTrapBoundary: MinTrapSpacing),
+                TrapSiteSourceStub.ValidSite(distanceToNearestOtherPlayer: MinPlayerDistance),
+                TrapSiteSourceStub.ValidSite(distanceToNearestOtherPlayer: MinPlayerDistance + 0.01f),
+            };
+            ActorSnapshot[] actors = { Owner(), Owner(distance: MaxDist + 0.01f), Owner(incapacitation: IncapacitationKind.Asleep) };
+            foreach (TrapPlacementSite site in sites)
+            {
+                foreach (ActorSnapshot actor in actors)
+                {
+                    _sites.SetSite(Homeowner, site);
+                    HoldRuleVerdict expected = _rule.CanContinue(in actor);
+                    HoldRuleVerdict preview = TrapPlacementRule.JudgeSite(LegoDefinition(), Settings(), in actor, in site);
+                    Assert.AreEqual(expected.Allowed, preview.Allowed);
+                    Assert.AreEqual(expected.Reason, preview.Reason);
+                }
+            }
+        }
+
+        // 정적 판정은 배우 쪽 조건(역할·재고·운반·한도)을 모른다 — 지점 사유만 답한다.
+        [Test]
+        public void JudgeSite_Static_IgnoresActorSideConditions()
+        {
+            TrapPlacementSite site = TrapSiteSourceStub.ValidSite();
+            Assert.IsTrue(TrapPlacementRule.JudgeSite(LegoDefinition(), Settings(), Owner(role: PlayerRole.Thief), in site).Allowed);
+            Assert.AreEqual(HoldDenyReason.InvalidTrapSurface,
+                TrapPlacementRule.JudgeSite(LegoDefinition(TrapSurfaceKind.Wall), Settings(), Owner(), in site).Reason);
         }
 
         // 종속 설치 — "문이나 움직일 수 있는 가구에 설치한 함정은 해당 오브젝트에 종속된다"

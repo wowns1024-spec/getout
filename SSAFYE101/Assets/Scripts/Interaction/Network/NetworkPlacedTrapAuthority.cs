@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Fusion;
 using GetOut.Core;
 using UnityEngine;
@@ -19,14 +20,32 @@ namespace GetOut.Interaction.Network
         [Networked] public int PlacementId { get; private set; }
         [Networked] public byte KindState { get; private set; }
         [Networked] public NetworkBool IsArmed { get; private set; }
+        // 한 번이라도 발동했는가 — 은닉 뷰가 읽는다. 팀 결정(2026-09-04): 발동해도 함정은 남고
+        // 은닉만 풀린다(도둑에게도 다시 보인다). 한 방향 래치.
+        [Networked] public NetworkBool IsRevealed { get; private set; }
+        // 설치자 — 후보 자격(설치자만 회수)이 모든 피어에서 같은 답을 내야 해서 복제한다(십자선 2026-09-07). 0 = 미초기화.
+        [Networked] public int OwnerActorId { get; private set; }
 
         public TrapKind Kind => (TrapKind)KindState;
 
         private TrapRetrieveRule _retrieveRule;
         private float _armingRemaining = -1f;
+        // 남는 함정의 경계 발동용 — 감지 범위 안에서 이미 터뜨린 도둑. 나가면 지운다(OnTriggerExit).
+        private readonly HashSet<PlayerRef> _triggeredInside = new HashSet<PlayerRef>();
 
         // 회수 규칙은 여기서 만들지 않는다 — placementId가 HostInitialize로 온다.
         protected override IHoldInteractionRule CreateRule() => null;
+
+        // 설치자만 후보다(역할 분리 2026-09-06). 도둑에게 후보였다면 은닉된 함정이 문·돈보따리보다 가까울 때
+        // E를 가로채고(문이 안 열린다) 회수 거부 사유로 "여기 함정이 있다"가 새어 나갔다. 회수는 어차피
+        // 설치자만 할 수 있다(NotTrapOwner)라 잃는 판정이 없다. 장부가 아니라 복제된 설치자로 답한다 — 클라이언트
+        // 십자선이 같은 질문을 하기 때문이고, Host의 값도 장부에서 온 것이라 답이 같다.
+        public override bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole)
+        {
+            return requesterRole == PlayerRole.Homeowner
+                && OwnerActorId != 0
+                && OwnerActorId == ActorIds.From(requester);
+        }
 
         protected override IHoldInteractionRule ResolveRule(in ActorSnapshot requesterSnapshot) => _retrieveRule;
 
@@ -44,6 +63,7 @@ namespace GetOut.Interaction.Network
             }
             PlacementId = placementId;
             KindState = (byte)placement.Kind;
+            OwnerActorId = placement.OwnerId;
             _retrieveRule = new TrapRetrieveRule(
                 Context.TrapPlacements, Context.TrapInventory, placementId, Context.TrapPlacementSettings);
             // "설치가 완료된 함정은 1초 동안 작동 준비 상태를 거친 뒤 활성화된다."
@@ -85,12 +105,39 @@ namespace GetOut.Interaction.Network
                 // 입력 권한자가 없는 오브젝트는 플레이어 캐릭터가 아니다.
                 return;
             }
+            // 부착면 반대편의 몸은 안 센다. 트리거 구가 표면을 넘어가 있어서(레고는 0.24m,
+            // 슬라임은 1.08m) 천장에 붙인 함정이 윗층에서, 바닥에 붙인 함정이 아래층에서 잡혔다.
+            // 표면 지점은 설치 지점(이 트랜스폼), 법선은 설치 자세의 위쪽이다.
+            if (!TrapSurfaceSide.IsInFront(transform.position, transform.up, other.bounds))
+            {
+                return;
+            }
             HostReportOverlap(overlapped.InputAuthority);
+        }
+
+        private void OnTriggerExit(Collider other)
+        {
+            if (!HasStateAuthority || _triggeredInside.Count == 0)
+            {
+                return;
+            }
+            NetworkObject left = other.GetComponentInParent<NetworkObject>();
+            if (left != null && left.InputAuthority != PlayerRef.None)
+            {
+                _triggeredInside.Remove(left.InputAuthority);
+            }
         }
 
         public void HostReportOverlap(PlayerRef victim)
         {
             if (!HasStateAuthority || Context == null || !IsArmed)
+            {
+                return;
+            }
+            // 남는 함정은 나갔다 들어와야 다시 터진다 — 체류형(슬라임)만 매 틱 재적용.
+            if (_triggeredInside.Contains(victim)
+                && Context.TrapCatalog.TryGet(Kind, out TrapDefinition definition)
+                && !definition.Effect.RepeatsWhileOverlapping)
             {
                 return;
             }
@@ -103,7 +150,10 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            // 발동 — 장부는 코어가 지웠다(소모형). 돈보따리가 떨어졌으면 실물을 함정 자리로.
+            // 발동 — 은닉이 풀리고(전원 표시) 이 도둑은 나갈 때까지 다시 세지 않는다.
+            IsRevealed = true;
+            _triggeredInside.Add(victim);
+            // 돈보따리가 떨어졌으면 실물을 함정 자리로. 소모형이면 장부는 코어가 지웠다.
             if (result.MoneyBagDropped && Context.MoneyBagAuthority != null)
             {
                 Context.MoneyBagAuthority.transform.position = transform.position;
@@ -151,6 +201,11 @@ namespace GetOut.Interaction.Network
             if (effect.MoveSpeedMultiplier < 1f && effect.EffectSeconds > 0f)
             {
                 damageable.ApplyMoveSpeedModifier(effect.MoveSpeedMultiplier, effect.EffectSeconds);
+                // 돈보따리 운반 둔화(10%)가 이 값을 덮지 않게 알린다 — 운반자만 함정이 안 먹는 구멍 방지.
+                if (Context.MoneyBagAuthority != null)
+                {
+                    Context.MoneyBagAuthority.HostNoteExternalSlow(ActorIds.From(victim), effect.MoveSpeedMultiplier, effect.EffectSeconds);
+                }
             }
             // 행동 축. 지속시간은 이동 축과 같은 값을 쓴다 — 정의가 축마다 따로 두지 않았다.
             if (effect.IncapacitationOnTrigger != IncapacitationKind.None)
@@ -168,6 +223,26 @@ namespace GetOut.Interaction.Network
                 // 바나나는 "밟고 앞으로 미끄러진다"가 맞다(사용자 확정 2026-09-04).
                 damageable.ApplyDamage(new DamageRequest(
                     effect.Damage, KnockbackOrigin(avatar.transform), DamageSourceKind.Trap, knockbackPower));
+            }
+            // 순간 사건(피해·넉백·상태이상)은 진행 중이던 행위(홀드·금고 조작·설치)를 끊는다 — 매 틱
+            // 재검증이 못 잡는 축이다(GAME_RULES 298행, 금고 절). 둔화만 있는 함정(슬라임)은 끊지 않는다 —
+            // 취소 사유 목록에 둔화는 없다.
+            HoldCancelReason cancel = HoldCancelReason.None;
+            if (effect.IncapacitationOnTrigger != IncapacitationKind.None)
+            {
+                cancel = HoldReasonMapping.ToCancelReason(HoldDenyReason.ActorIncapacitated, effect.IncapacitationOnTrigger);
+            }
+            else if (effect.KnockbackDistanceMeters > 0f)
+            {
+                cancel = HoldCancelReason.Knockback;
+            }
+            else if (effect.Damage > 0f)
+            {
+                cancel = HoldCancelReason.Damaged;
+            }
+            if (cancel != HoldCancelReason.None)
+            {
+                Context.HostCancelActorActions(victim, cancel);
             }
         }
 

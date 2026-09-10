@@ -14,7 +14,10 @@ namespace GetOut.Network.Tests
     /// </para>
     ///
     /// <para>
-    /// 이 판정이 <c>NetworkServices</c> 안에 있으면 EditMode 가 한 줄도 안 덮는다.
+    /// <b>이 판정을 <c>NetworkServices</c> 안에 두면 표를 그릴 수 없다.</b>
+    /// 세울 수는 있다 — EditMode 의 <c>AddComponent</c> 는 <c>Awake</c> 를 부르지
+    /// 않으므로 공개 메서드는 부를 수 있다. 못 하는 것은 <b>private 필드를 보는 것</b>이라,
+    /// 갈래마다 상태를 넣고 답을 읽는 표가 안 만들어진다.
     /// 세 경우 다 <b>예외 없이 조용히 참을 돌려주면</b> 관전할 수 없는 사람을
     /// 관전 대상으로 고르게 된다.
     /// </para>
@@ -22,7 +25,12 @@ namespace GetOut.Network.Tests
     public sealed class SpectatorTargetRulesTests
     {
         private static MatchParticipant Person(int id)
-            => new MatchParticipant(new PlayerId(id), $"Player {id}", FinalRole.Thief);
+            => new MatchParticipant(
+                new PlayerId(id),
+                $"Player {id}",
+                isHost: false,
+                isSelf: false,
+                FinalRole.Thief);
 
         private static IReadOnlyList<MatchParticipant> Roster(params int[] ids)
         {
@@ -80,7 +88,11 @@ namespace GetOut.Network.Tests
         [Test]
         public void 식별자만_맞으면_명부에_있는_것이다()
         {
-            var roster = new[] { new MatchParticipant(new PlayerId(2), "다른 이름", FinalRole.Homeowner) };
+            var roster = new[]
+            {
+                new MatchParticipant(
+                    new PlayerId(2), "다른 이름", isHost: false, isSelf: false, FinalRole.Homeowner),
+            };
 
             var result = SpectatorTargetRules.CanSpectate(roster, AlwaysTrue, new PlayerId(2));
 
