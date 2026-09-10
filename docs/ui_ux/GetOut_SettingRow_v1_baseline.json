@@ -1,0 +1,488 @@
+{
+  "baseline": [
+    {
+      "id": "906:7280",
+      "props": {
+        "Label#906:0": {
+          "type": "TEXT",
+          "defaultValue": "화면 흔들림"
+        },
+        "On Label#906:15": {
+          "type": "TEXT",
+          "defaultValue": "켬"
+        },
+        "Off Label#906:30": {
+          "type": "TEXT",
+          "defaultValue": "끔"
+        },
+        "Value": {
+          "type": "VARIANT",
+          "defaultValue": "Off",
+          "variantOptions": [
+            "Off",
+            "On"
+          ]
+        },
+        "State": {
+          "type": "VARIANT",
+          "defaultValue": "Default",
+          "variantOptions": [
+            "Default",
+            "Hover",
+            "Pressed",
+            "Focus",
+            "HoverFocus",
+            "PressedFocus",
+            "Disabled"
+          ]
+        }
+      },
+      "children": [
+        {
+          "id": "905:7280",
+          "name": "Value=Off, State=Default",
+          "hash": "9093b66d",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "905:7289",
+          "name": "Value=Off, State=Hover",
+          "hash": "2a721bde",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "905:7298",
+          "name": "Value=Off, State=Pressed",
+          "hash": "83827e08",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "905:7307",
+          "name": "Value=Off, State=Focus",
+          "hash": "3ff7fcda",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "905:7316",
+          "name": "Value=Off, State=HoverFocus",
+          "hash": "46649033",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "905:7325",
+          "name": "Value=Off, State=PressedFocus",
+          "hash": "284053d",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "905:7334",
+          "name": "Value=Off, State=Disabled",
+          "hash": "d4a645e7",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "905:7343",
+          "name": "Value=On, State=Default",
+          "hash": "6416b055",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "905:7352",
+          "name": "Value=On, State=Hover",
+          "hash": "e0e33e46",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "905:7361",
+          "name": "Value=On, State=Pressed",
+          "hash": "3c6e9948",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "905:7370",
+          "name": "Value=On, State=Focus",
+          "hash": "66ef55c2",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "905:7379",
+          "name": "Value=On, State=HoverFocus",
+          "hash": "d0982fbb",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "905:7388",
+          "name": "Value=On, State=PressedFocus",
+          "hash": "e17b157d",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "905:7397",
+          "name": "Value=On, State=Disabled",
+          "hash": "54636195",
+          "w": 440,
+          "h": 48
+        }
+      ]
+    },
+    {
+      "id": "924:7517",
+      "props": {
+        "Label#924:0": {
+          "type": "TEXT",
+          "defaultValue": "전체 음량"
+        },
+        "Value Label#924:22": {
+          "type": "TEXT",
+          "defaultValue": "—"
+        },
+        "Position": {
+          "type": "VARIANT",
+          "defaultValue": "Min",
+          "variantOptions": [
+            "Mid",
+            "Min",
+            "Max"
+          ]
+        },
+        "State": {
+          "type": "VARIANT",
+          "defaultValue": "Default",
+          "variantOptions": [
+            "Default",
+            "Hover",
+            "Drag",
+            "Focus",
+            "HoverFocus",
+            "DragFocus",
+            "Disabled"
+          ]
+        }
+      },
+      "children": [
+        {
+          "id": "924:7328",
+          "name": "Position=Mid, State=Default",
+          "hash": "deb5a502",
+          "w": 640,
+          "h": 64
+        },
+        {
+          "id": "924:7337",
+          "name": "Position=Min, State=Default",
+          "hash": "c62d27e5",
+          "w": 640,
+          "h": 64
+        },
+        {
+          "id": "924:7346",
+          "name": "Position=Max, State=Default",
+          "hash": "20ac28",
+          "w": 640,
+          "h": 64
+        },
+        {
+          "id": "924:7355",
+          "name": "Position=Min, State=Hover",
+          "hash": "88117415",
+          "w": 640,
+          "h": 64
+        },
+        {
+          "id": "924:7364",
+          "name": "Position=Mid, State=Hover",
+          "hash": "1d662da",
+          "w": 640,
+          "h": 64
+        },
+        {
+          "id": "924:7373",
+          "name": "Position=Max, State=Hover",
+          "hash": "1e842328",
+          "w": 640,
+          "h": 64
+        },
+        {
+          "id": "924:7382",
+          "name": "Position=Min, State=Drag",
+          "hash": "88117415",
+          "w": 640,
+          "h": 64
+        },
+        {
+          "id": "924:7391",
+          "name": "Position=Mid, State=Drag",
+          "hash": "1d662da",
+          "w": 640,
+          "h": 64
+        },
+        {
+          "id": "924:7400",
+          "name": "Position=Max, State=Drag",
+          "hash": "1e842328",
+          "w": 640,
+          "h": 64
+        },
+        {
+          "id": "924:7409",
+          "name": "Position=Min, State=Focus",
+          "hash": "1f8131fe",
+          "w": 640,
+          "h": 64
+        },
+        {
+          "id": "924:7418",
+          "name": "Position=Mid, State=Focus",
+          "hash": "cfc67bb7",
+          "w": 640,
+          "h": 64
+        },
+        {
+          "id": "924:7427",
+          "name": "Position=Max, State=Focus",
+          "hash": "806b7b0d",
+          "w": 640,
+          "h": 64
+        },
+        {
+          "id": "924:7436",
+          "name": "Position=Min, State=HoverFocus",
+          "hash": "f4911f4e",
+          "w": 640,
+          "h": 64
+        },
+        {
+          "id": "924:7445",
+          "name": "Position=Mid, State=HoverFocus",
+          "hash": "fe4be6af",
+          "w": 640,
+          "h": 64
+        },
+        {
+          "id": "924:7454",
+          "name": "Position=Max, State=HoverFocus",
+          "hash": "d640880d",
+          "w": 640,
+          "h": 64
+        },
+        {
+          "id": "924:7463",
+          "name": "Position=Min, State=DragFocus",
+          "hash": "f4911f4e",
+          "w": 640,
+          "h": 64
+        },
+        {
+          "id": "924:7472",
+          "name": "Position=Mid, State=DragFocus",
+          "hash": "fe4be6af",
+          "w": 640,
+          "h": 64
+        },
+        {
+          "id": "924:7481",
+          "name": "Position=Max, State=DragFocus",
+          "hash": "d640880d",
+          "w": 640,
+          "h": 64
+        },
+        {
+          "id": "924:7490",
+          "name": "Position=Min, State=Disabled",
+          "hash": "ffa2e501",
+          "w": 640,
+          "h": 64
+        },
+        {
+          "id": "924:7499",
+          "name": "Position=Mid, State=Disabled",
+          "hash": "98106522",
+          "w": 640,
+          "h": 64
+        },
+        {
+          "id": "924:7508",
+          "name": "Position=Max, State=Disabled",
+          "hash": "a8d92b8c",
+          "w": 640,
+          "h": 64
+        }
+      ]
+    },
+    {
+      "id": "935:7567",
+      "props": {
+        "Label#935:0": {
+          "type": "TEXT",
+          "defaultValue": "목록에 포함"
+        },
+        "Value": {
+          "type": "VARIANT",
+          "defaultValue": "Unchecked",
+          "variantOptions": [
+            "Unchecked",
+            "Checked"
+          ]
+        },
+        "State": {
+          "type": "VARIANT",
+          "defaultValue": "Default",
+          "variantOptions": [
+            "Default",
+            "Hover",
+            "Pressed",
+            "Focus",
+            "HoverFocus",
+            "PressedFocus",
+            "Disabled"
+          ]
+        }
+      },
+      "children": [
+        {
+          "id": "934:7560",
+          "name": "Value=Unchecked, State=Default",
+          "hash": "ba703a81",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "934:9909",
+          "name": "Value=Unchecked, State=Hover",
+          "hash": "7a21182",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "934:9915",
+          "name": "Value=Unchecked, State=Pressed",
+          "hash": "6832f23a",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "934:9921",
+          "name": "Value=Unchecked, State=Focus",
+          "hash": "8c7ab4a6",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "934:9927",
+          "name": "Value=Unchecked, State=HoverFocus",
+          "hash": "a4c76a0f",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "934:9933",
+          "name": "Value=Unchecked, State=PressedFocus",
+          "hash": "496fdf67",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "934:9939",
+          "name": "Value=Unchecked, State=Disabled",
+          "hash": "a60d44bd",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "934:9945",
+          "name": "Value=Checked, State=Default",
+          "hash": "196e41d9",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "934:9952",
+          "name": "Value=Checked, State=Hover",
+          "hash": "bb0a9cf4",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "934:9959",
+          "name": "Value=Checked, State=Pressed",
+          "hash": "cddca6ac",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "934:9966",
+          "name": "Value=Checked, State=Focus",
+          "hash": "13fb7abe",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "934:9973",
+          "name": "Value=Checked, State=HoverFocus",
+          "hash": "d78197f1",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "934:9980",
+          "name": "Value=Checked, State=PressedFocus",
+          "hash": "46d576e9",
+          "w": 440,
+          "h": 48
+        },
+        {
+          "id": "934:9987",
+          "name": "Value=Checked, State=Disabled",
+          "hash": "f3864f1f",
+          "w": 440,
+          "h": 48
+        }
+      ]
+    }
+  ],
+  "fonts": [
+    {
+      "family": "Noto Sans KR",
+      "style": "Black"
+    },
+    {
+      "family": "Noto Sans KR",
+      "style": "Bold"
+    },
+    {
+      "family": "Noto Sans KR",
+      "style": "DemiLight"
+    },
+    {
+      "family": "Noto Sans KR",
+      "style": "Light"
+    },
+    {
+      "family": "Noto Sans KR",
+      "style": "Medium"
+    },
+    {
+      "family": "Noto Sans KR",
+      "style": "Regular"
+    },
+    {
+      "family": "Noto Sans KR",
+      "style": "Thin"
+    }
+  ],
+  "rightmost": 150640,
+  "existing": []
+}

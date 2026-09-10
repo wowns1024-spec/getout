@@ -2,7 +2,7 @@
     "Version": 1,
     "TypeId": "NetworkProjectConfig",
     "HubMode": 1,
-    "PeerMode": 0,
+    "PeerMode": 1,
     "LagCompensation": {
         "Enabled": false,
         "HitboxBufferLengthInMs": 200,
@@ -31,7 +31,7 @@
         },
         "InputTransferMode": 0,
         "SimulationUpdateTimeMode": 0,
-        "PlayerCount": 10,
+        "PlayerCount": 5,
         "TickRateSelection": {
             "Client": 0,
             "ClientSendInterval": 0,
@@ -95,7 +95,10 @@
     },
     "AssembliesToWeave": [
         "Assembly-CSharp",
-        "Assembly-CSharp-firstpass"
+        "Assembly-CSharp-firstpass",
+        "GetOut.Network",
+        "GetOut.Interaction.Network",
+        "GetOut.Player"
     ],
     "UseSerializableDictionary": true,
     "NullChecksForNetworkedProperties": true,

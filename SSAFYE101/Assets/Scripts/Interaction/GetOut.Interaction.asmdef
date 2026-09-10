@@ -1,0 +1,16 @@
+{
+    "name": "GetOut.Interaction",
+    "rootNamespace": "GetOut",
+    "references": [
+        "GUID:213af7b90e2771f419903ebab9de14ef"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
