@@ -8,7 +8,38 @@
     "listenerCount": 1,
     "sceneCameraLinked": true,
     "spawnEnabled": false,
-    "limitation": "정적 씬·충돌 검사. Network 아바타/입력/5인 실행은 별도 검증 필요.",
+    "limitation": "정적 씬·충돌 검사. 2인·5인 Network 로비 상태 회귀는 별도 의존성 결합 브랜치에서 통과했으나 Network 아바타/실제 입력은 별도 검증 필요.",
+    "multiplayerRegression": {
+        "date": "2026-09-10",
+        "testBranch": "codex/S15P21E101-136-player-hooks-check",
+        "testCommit": "45870391e7b1e81a5bcdd8e0739c29d4622e1aca",
+        "officialUiBranchMerged": false,
+        "hooksAssertions": 33,
+        "windowsBuild": {
+            "result": "Succeeded",
+            "errors": 0,
+            "warnings": 4
+        },
+        "scenarios": [
+            {
+                "peers": 2,
+                "hostLeavesFirst": true,
+                "passed": true
+            },
+            {
+                "peers": 5,
+                "hostLeavesFirst": false,
+                "passed": true
+            },
+            {
+                "peers": 5,
+                "hostLeavesFirst": true,
+                "passed": true
+            }
+        ],
+        "covered": "방 생성·참가, 명부·역할·준비 동기화, 준비 취소·복구, SelfLeft·HostLeft, 메뉴 복구, 재입장",
+        "notCovered": "Network 아바타 자동 스폰, 실제 이동·시점 입력, 카메라 소유권, 로비→게임→로비 복귀"
+    },
     "spawns": [
         {
             "name": "LobbySpawnPoint_00",

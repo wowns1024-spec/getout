@@ -6,7 +6,7 @@
 - 브랜치: `feat/S15P21E101-136-lobby-environment`
 - 기준: `e4d29c8015cfa821b61b6694a0819ffc3f4c218d`
 - Unity: `6000.3.22f1`
-- 상태: 환경·스폰 정적 조립 완료, 자동 스폰/실입력/Network 통합은 보류. MR·Jira 완료가 아님.
+- 상태: 환경·스폰 정적 조립 완료. 2026-09-10 의존성 결합 검증 브랜치에서 2인·5인 Network 로비 회귀 검증 통과. 자동 스폰·실제 아바타 입력은 보류하며 MR·Jira 완료가 아님.
 
 ## 확정된 전달 기준
 
@@ -62,6 +62,19 @@
 - Host+Client 낙하/이동/입력 잠금, 최종 5인 스폰, 로비→게임→로비 복귀, 실제 렌더 성능·화면비 검증은 미실행이다.
 
 Player/Network 런타임 또는 원본 아바타 Prefab 수정으로 범위를 넓히지 않았다. 해당 소유자의 입력·카메라 계약 확인 후 통합 검증을 이어간다. S136의 이동만 허용하는 단계적 검증 범위를 최종 로비 장비 정책으로 바꾸지 않는다.
+
+## 2026-09-10 멀티플레이 회귀 검증
+
+- 정식 S136 기능 브랜치에서 정적 환경 묶음을 `7465869f6`으로 커밋하고 최신 `UX/UI/dev`를 병합했다. 병합 후 `LobbyEnvironmentIntegrator.RunRegressionChecks`를 다시 실행해 정적 환경·스폰·UI·빌드 순서, 한영 7개 화면, Negative 4종 및 정상 상태 복귀가 모두 통과했다.
+- 실제 Network 실행은 Player 의존성을 시험용으로 합친 `codex/S15P21E101-136-player-hooks-check`의 `45870391e`에서 수행했다. 이 커밋은 공식 `UX/UI/dev` 또는 전체 `main`에 병합된 상태가 아니다.
+- `LobbyPlayerHooksCheck.RunBatch`: 입력 Focus·환경 카메라·AudioListener·모달·Radial·Countdown·비활성/파괴 수명주기 33개 Assertion 통과.
+- Windows 로비 전용 Development 빌드: 성공, 오류 0, 경고 4.
+- 2인 Host 선이탈: 접속, 역할, 준비·취소·재준비, Host `SelfLeft`, Client `HostLeft`, 메뉴 복구, 새 방 생성·재이탈 통과.
+- 5인 Client 선이탈 후 Host 종료: 참가자 명부·희망 역할·준비 상태 동기화, Client `SelfLeft`, 남은 Client `HostLeft`, 메뉴 복구, 재입장까지 10개 Checkpoint 통과.
+- 5인 Host 선이탈: 남은 Client 4명 전원의 `HostLeft`, 메뉴 복구, 재입장 통과.
+- 실행 결과는 `C:/CodexTemp/s136-multiplayer-20260910-r1/`에 보존했다. 빌드와 로그는 로컬 검증 산출물이며 Git에 포함하지 않는다.
+
+이번 자동 피어 검사는 `spawnPlayersInLobby=false`를 유지하므로 Network 아바타의 낙하·이동·시점 입력을 실행하지 않는다. 환경이 포함된 로비에서 생성·참가·준비·이탈·UI 복구가 회귀하지 않았다는 증거다. 실제 아바타 2인·5인 스폰, 키보드·마우스 입력, 카메라 소유권, 로비→게임→로비 복귀는 여전히 별도 검증이 필요하다.
 
 ## 재검증 방법
 
