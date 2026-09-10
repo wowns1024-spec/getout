@@ -2,8 +2,10 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
+using GetOut.Core;
 using GetOut.Network;
 using TMPro;
 using UnityEngine;
@@ -50,6 +52,17 @@ namespace GetOut.UI
             public int uiMarkers;
             public bool uiStartEnabled;
             public bool uiRoleEnabled;
+            public int avatarCount;
+            public int localAvatarCount;
+            public int uiSceneHandle;
+            public int[] avatarSceneHandles;
+            public Vector3[] avatarPositions;
+            public bool avatarPositionsDistinct;
+            public bool avatarAboveGround;
+            public bool localAvatarCameraReady;
+            public int enabledCameraCount;
+            public int enabledAudioListenerCount;
+            public bool environmentCameraEnabled;
             public string createState;
             public string joinState;
             public bool sessionReady;
@@ -124,7 +137,7 @@ namespace GetOut.UI
             }
             catch (Exception exception)
             {
-                _error = "검증 도구 예외: " + exception.GetType().Name;
+                _error = $"검증 도구 예외: {exception.GetType().Name}: {exception.Message}";
                 Debug.LogError("[PeerProbe] " + _error);
                 ExitSession();
             }
@@ -183,6 +196,7 @@ namespace GetOut.UI
                 return;
             }
             if (lobby == null) return;
+            EnsureLobbyUiMode(ui);
             var self = lobby.Players.Single(player => player.IsSelf);
             if (command.action == "roles")
             {
@@ -202,6 +216,21 @@ namespace GetOut.UI
             button.onClick.Invoke();
         }
 
+        private static void EnsureLobbyUiMode(LobbyUiController ui)
+        {
+            if (!LocalAvatarCamera.IsReady(ui.gameObject.scene.handle)) return;
+            FieldInfo uiMode = typeof(LobbyUiController).GetField(
+                "_lobbyUiMode", BindingFlags.Instance | BindingFlags.NonPublic);
+            if (uiMode == null) throw new MissingFieldException(nameof(LobbyUiController), "_lobbyUiMode");
+            if (uiMode.GetValue(ui) is true) return;
+            MethodInfo back = typeof(LobbyUiController).GetMethod(
+                "HandleBackInput", BindingFlags.Instance | BindingFlags.NonPublic);
+            if (back == null) throw new MissingMethodException(nameof(LobbyUiController), "HandleBackInput");
+            back.Invoke(ui, null);
+            if (uiMode.GetValue(ui) is not true)
+                throw new InvalidOperationException("로비 UI 모드 전환 실패");
+        }
+
         private void WriteState(NetworkServices service)
         {
             var lobby = service.Lobby;
@@ -209,6 +238,15 @@ namespace GetOut.UI
             var ui = controllers.Length == 1 ? controllers[0] : null;
             var createButton = ui == null ? null : FindButton(ui, "Button_CreateRoom");
             var joinButton = ui == null ? null : FindButton(ui, "Button_JoinRoom");
+            Transform[] avatars = FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                .Where(component => component.GetType().FullName == "GetOut.Player.PlayerInputAdapter")
+                .Select(component => component.transform)
+                .ToArray();
+            int uiSceneHandle = ui != null ? ui.gameObject.scene.handle : int.MinValue;
+            Camera environmentCamera = ui != null
+                ? (Camera)typeof(LobbyUiController).GetField("sceneEnvironmentCamera",
+                    BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(ui)
+                : null;
             var state = new State
             {
                 peer = _peer, pid = System.Diagnostics.Process.GetCurrentProcess().Id, sequence = _sequence,
@@ -218,6 +256,22 @@ namespace GetOut.UI
                 uiCreateEnabled = createButton != null && createButton.IsInteractable(),
                 uiJoinEnabled = joinButton != null && joinButton.IsInteractable(),
                 uiExitToastReason = DetectExitToast(ui),
+                avatarCount = avatars.Length,
+                localAvatarCount = avatars.Count(HasInputAuthority),
+                uiSceneHandle = uiSceneHandle,
+                avatarSceneHandles = avatars.Select(avatar => avatar.gameObject.scene.handle.GetHashCode()).ToArray(),
+                avatarPositions = avatars.Select(avatar => avatar.position).ToArray(),
+                avatarPositionsDistinct = AreAvatarPositionsDistinct(avatars),
+                avatarAboveGround = avatars.Length > 0 && avatars.All(avatar =>
+                    avatar.position.y > 0.5f && avatar.position.y < 10f),
+                localAvatarCameraReady = ui != null && LocalAvatarCamera.IsReady(uiSceneHandle),
+                enabledCameraCount = ui == null ? 0 : FindObjectsByType<Camera>(
+                    FindObjectsInactive.Include, FindObjectsSortMode.None).Count(camera =>
+                    camera.gameObject.scene.handle == uiSceneHandle && camera.enabled && camera.gameObject.activeInHierarchy),
+                enabledAudioListenerCount = ui == null ? 0 : FindObjectsByType<AudioListener>(
+                    FindObjectsInactive.Include, FindObjectsSortMode.None).Count(listener =>
+                    listener.gameObject.scene.handle == uiSceneHandle && listener.enabled && listener.gameObject.activeInHierarchy),
+                environmentCameraEnabled = environmentCamera != null && environmentCamera.enabled,
                 createState = service.Session.CreateRoomState.ToString(), joinState = service.Session.JoinRoomState.ToString(),
                 sessionReady = service.Session.CanCreateRoom && service.Session.CanRequestJoin,
                 error = _error, exitReason = _exitReason
@@ -249,6 +303,28 @@ namespace GetOut.UI
                 }
             }
             File.WriteAllText(Path.Combine(_directory, $"peer-{_peer}.state.json"), JsonUtility.ToJson(state, true));
+        }
+
+        private static bool HasInputAuthority(Transform avatar)
+        {
+            Component networkObject = avatar.GetComponents<Component>()
+                .SingleOrDefault(component => component.GetType().FullName == "Fusion.NetworkObject");
+            PropertyInfo property = networkObject?.GetType().GetProperty(
+                "HasInputAuthority", BindingFlags.Instance | BindingFlags.Public);
+            return property != null && property.GetValue(networkObject) is bool hasInputAuthority && hasInputAuthority;
+        }
+
+        private static bool AreAvatarPositionsDistinct(Transform[] avatars)
+        {
+            if (avatars.Length == 0) return false;
+            for (int i = 0; i < avatars.Length; i++)
+            for (int j = i + 1; j < avatars.Length; j++)
+            {
+                Vector2 first = new Vector2(avatars[i].position.x, avatars[i].position.z);
+                Vector2 second = new Vector2(avatars[j].position.x, avatars[j].position.z);
+                if (Vector2.Distance(first, second) < 1.5f) return false;
+            }
+            return true;
         }
 
         private static string DetectExitToast(LobbyUiController ui)
