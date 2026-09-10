@@ -1,0 +1,80 @@
+{
+  "foreground": [
+    27,
+    34,
+    48
+  ],
+  "background": [
+    244,
+    239,
+    227
+  ],
+  "selected": [
+    241,
+    214,
+    106
+  ],
+  "rows": [
+    {
+      "selected": false,
+      "overlay": 0,
+      "background": [
+        244,
+        239,
+        227
+      ],
+      "contrast": 13.89
+    },
+    {
+      "selected": false,
+      "overlay": 0.04,
+      "background": [
+        235.32,
+        230.8,
+        219.84
+      ],
+      "contrast": 12.88
+    },
+    {
+      "selected": false,
+      "overlay": 0.08,
+      "background": [
+        226.64,
+        222.6,
+        212.68
+      ],
+      "contrast": 11.93
+    },
+    {
+      "selected": true,
+      "overlay": 0,
+      "background": [
+        243.46,
+        234.5,
+        205.22
+      ],
+      "contrast": 13.3
+    },
+    {
+      "selected": true,
+      "overlay": 0.04,
+      "background": [
+        234.8,
+        226.48,
+        198.93
+      ],
+      "contrast": 12.35
+    },
+    {
+      "selected": true,
+      "overlay": 0.08,
+      "background": [
+        226.14,
+        218.46,
+        192.64
+      ],
+      "contrast": 11.44
+    }
+  ],
+  "minimum": 11.44
+}

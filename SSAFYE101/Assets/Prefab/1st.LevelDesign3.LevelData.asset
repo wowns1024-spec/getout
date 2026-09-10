@@ -37,10 +37,10 @@ MonoBehaviour:
     simpleObjectsData: []
     floorsData:
     - simpleObjectData:
-        fileID: 5018719230073850258
-      prefabGUID: ed3c08d9088c41b5a5d569787efe233d
+        fileID: -1
+      prefabGUID: 1fb1815075d14539881d9462c890ba23
       size: 4
-      tilesFileIDsWidth: 1
-      startingRow: 0
-      startingCol: 0
-      tilesFileIDs: ffffffffffffffff
+      tilesFileIDsWidth: 7
+      startingRow: 2
+      startingCol: 3
+      tilesFileIDs: ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff

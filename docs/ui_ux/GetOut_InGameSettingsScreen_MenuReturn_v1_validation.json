@@ -1,0 +1,39 @@
+{
+  "task": "S15P21E101-291",
+  "latestStaticQa": "GetOut_InGameSettingsScreen_QA_v1_validation.json",
+  "date": "2026-09-10",
+  "userApproved": true,
+  "approvalDate": "2026-09-10",
+  "runtimeTested": false,
+  "pngCount": 4,
+  "allPngsVisuallyReviewed": true,
+  "canvas": [1920, 1080],
+  "frames": [
+    {"state": "before", "lang": "ko", "frame": "1092:17621", "panel": [1008, 40, 880, 1000], "focus": "Back to Game Menu", "fonts": ["Noto Sans KR"], "focusClipViolations": []},
+    {"state": "before", "lang": "en", "frame": "1092:17781", "panel": [1008, 40, 880, 1000], "focus": "Back to Game Menu", "fonts": ["Noto Sans KR"], "focusClipViolations": []},
+    {"state": "after", "lang": "ko", "frame": "1092:17941", "panel": [1448, 40, 440, 1000], "focus": "Settings", "fonts": ["Noto Sans KR", "Black Han Sans"], "focusClipViolations": []},
+    {"state": "after", "lang": "en", "frame": "1092:18001", "panel": [1448, 40, 440, 1000], "focus": "Settings", "fonts": ["Noto Sans KR", "Black Han Sans"], "focusClipViolations": []}
+  ],
+  "afterMenu": {
+    "buttons": ["Continue", "Settings", "Leave Match", "Quit Game"],
+    "buttonSize": [376, 56],
+    "buttonY": [240, 308, 388, 456],
+    "gaps": [12, 24, 12],
+    "states": ["Default", "Focus", "Default", "Default"],
+    "warningSize": [376, 76],
+    "warningFontSize": 16,
+    "warningLineHeight": 26,
+    "warningLines": 2,
+    "titleFontSize": 32
+  },
+  "rightAnchor": 1888,
+  "rightSafeArea": 32,
+  "newFramesDimOpacity": 0.2,
+  "sharedComponentsModified": false,
+  "existingFramesModified": false,
+  "limitations": [
+    "정적 시안: 실제 전환 Motion·입력·Focus 복원·세션 내 기억 상태 미검증",
+    "중립 배경: 실제 Gameplay 배경 대비 미검증",
+    "기존 시안 Dim 전수 점검 및 보정 결과는 GetOut_InGameSettingsScreen_QA_v1_validation.json 참조"
+  ]
+}

@@ -231,5 +231,44 @@ namespace GetOut.Network.Tests
             Assert.That(_services.IsSpectatorTargetCheckReady, Is.True);
             Assert.That(_services.CanSpectate(new PlayerId(1)), Is.False, "명부가 비어 있다");
         }
+
+        // ─── 파티 복귀 (S15P21E101-259) ─────────────────────────────
+
+        /// <summary>
+        /// <b>러너가 없으면 복귀는 거짓이고 던지지 않는다.</b>
+        ///
+        /// <para>
+        /// 여기서 잴 수 있는 것이 이것뿐이다. 복귀 판정은 <c>NetworkRunner.SceneInfo</c> 를
+        /// 읽고, 그 값은 <c>Awake</c> 를 지나 세션이 서야 존재한다 —
+        /// 이 틀에서는 첫 가드에서 반환한다. <b>판정 자체는 2피어 실측이 검증 수단이다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// 그래도 이 한 줄이 값을 한다. 가드를 지우거나 순서를 바꿔
+        /// <c>_sessionBackend.ActiveRunner</c> 를 검사 없이 읽으면 여기서 터진다.
+        /// 그 사고는 파티 복귀를 부르는 화면이 없는 동안에는 아무도 못 만난다.
+        /// </para>
+        /// </summary>
+        [Test]
+        public void 러너가_없으면_복귀는_거짓이고_던지지_않는다()
+        {
+            Assert.That(_services.ReturnPartyToLobby(), Is.False);
+        }
+
+        /// <summary>
+        /// <b>씬 번호를 꽂아도 답이 바뀌지 않는다.</b> 기준만 서고 러너는 여전히 없다.
+        ///
+        /// <para>
+        /// 순서 사고를 잡는 자리다 — 씬 기준을 세우는 것과 러너를 확인하는 것이
+        /// 뒤바뀌면, 러너 없이 부른 호출이 「로비에 있다」로 답할 수 있다.
+        /// </para>
+        /// </summary>
+        [Test]
+        public void 씬을_꽂아도_러너가_없으면_복귀는_거짓이다()
+        {
+            _services.SetNetworkScene(0, spawnPlayers: false);
+
+            Assert.That(_services.ReturnPartyToLobby(), Is.False);
+        }
     }
 }
