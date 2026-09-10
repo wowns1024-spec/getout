@@ -112,6 +112,22 @@ namespace GetOut.Interaction.Network
         // 금고 조작 중인가 — Player가 점프(스페이스바)를 무시할지 묻는 조회(IInteractionStateQuery, Core). 금고 장부는 Host 것이라
         // Host가 매 틱 다시 계산해 복제한다(SyncOperatingSafe) — 클라이언트의 자기 아바타에서도 읽힌다.
         [Networked] public NetworkBool OperatingSafeState { get; private set; }
+
+        // 함정 보유 수량 복제(Host, 매 틱) — 인덱스가 곧 TrapKind 값이다(0번 = None, 안 쓴다).
+        //
+        // 장부(TrapInventory)는 Host 것만 채워진다. 집주인이 Host 가 아니면 자기 화면이 자기 수량을
+        // 모르므로 UI 휠이 그릴 것이 없다 — 그래서 자기 것만 여기로 복제한다. 남의 수량은 UI 가 알 필요가 없다.
+        // 한도가 28 이라 byte 로 충분하다. 칸은 종류 수(4)보다 넉넉히 둔다 — 종류가 늘어도 계약이 안 바뀐다.
+        private const int TrapCountCapacity = 8;
+
+        [Networked, Capacity(TrapCountCapacity)] private NetworkArray<byte> TrapCountsState { get; }
+
+        // 함정을 쓸 수 있는 역할인가(Host, 매 틱). 수량이 0 인 것과 "애초에 쓸 수 없다"는 다른 화면이라
+        // 수량으로 대신하지 않는다.
+        [Networked] public NetworkBool CanUseTrapsState { get; private set; }
+
+        // 발행용 스냅샷 — 매 프레임 새로 만들지 않는다(금고 화면의 추측 기록과 같은 문법).
+        private readonly List<TrapLoadoutEntry> _loadoutSnapshot = new List<TrapLoadoutEntry>();
         public bool IsOperatingSafe => OperatingSafeState;
 
         // 손에 든 것 — Player가 손 소켓에 붙일 모델을 고르는 조회(IInteractionStateQuery, Core).
@@ -191,6 +207,7 @@ namespace GetOut.Interaction.Network
             if (Object != null && Object.HasInputAuthority)
             {
                 AimStateFeed.Clear(SceneHandle);
+                TrapLoadoutFeed.Clear(SceneHandle);
             }
         }
 
@@ -205,6 +222,7 @@ namespace GetOut.Interaction.Network
             RevalidateHand();
             SyncHeldEquipmentKind();
             SyncOperatingSafe();
+            SyncTrapCounts();
             // 입력 권한자의 입력만 도착한다(Host는 전원 것을 받는다). 이 틱에 없으면 끝.
             if (!GetInput(out PlayerInputData input))
             {
@@ -951,6 +969,31 @@ namespace GetOut.Interaction.Network
             Aim = ComputeAimState();
             // UI가 읽는 자리로 흘린다 — UI는 Fusion을 물지 않는 GetOut.Interaction만 참조한다.
             AimStateFeed.Publish(SceneHandle, Aim);
+            PublishTrapLoadout();
+        }
+
+        // 함정 휠이 읽는 자리(입력 권한자 피어, 매 프레임). 복제된 수량을 목록으로 접어 낸다 —
+        // 수량 0인 종류는 넣지 않는다. 무엇을 그릴지는 UI가 정하고 여기는 사실만 낸다.
+        private void PublishTrapLoadout()
+        {
+            _loadoutSnapshot.Clear();
+            int total = 0;
+            for (int kind = 1; kind < TrapCountCapacity; kind++)
+            {
+                int count = TrapCountsState[kind];
+                if (count <= 0)
+                {
+                    continue;
+                }
+                _loadoutSnapshot.Add(new TrapLoadoutEntry((TrapKind)kind, count));
+                total += count;
+            }
+            TrapLoadoutFeed.Publish(SceneHandle, new TrapLoadout(
+                CanUseTrapsState,
+                _loadoutSnapshot,
+                HeldSlot == HandSlot.Trap ? HeldTrapKind : TrapKind.None,
+                total,
+                _context != null ? _context.TrapMaxCarried : 0));
         }
 
         // 손 전환의 정식 경로는 매 틱 입력 비트다(Slot1 = 6 … Slot4 = 9 — Network에 요청한 계약 v1.2).
@@ -1066,6 +1109,32 @@ namespace GetOut.Interaction.Network
             if (HeldEquipmentKindState != state)
             {
                 HeldEquipmentKindState = state;
+            }
+        }
+
+        // 함정 보유 수량·자격 복제(Host, 매 틱) — 바뀔 때만 쓴다.
+        // 쓸 수 없는 역할이면 수량을 0으로 눕힌다. 남의 인벤토리를 읽지 않는다(자기 배우 것만).
+        private void SyncTrapCounts()
+        {
+            int actorId = ActorIds.From(Object.InputAuthority);
+            bool canUse = _context != null
+                && _context.TryGetRole(actorId, out PlayerRole role)
+                && TrapPlacementRule.CanUseTraps(role);
+            if (CanUseTrapsState != canUse)
+            {
+                CanUseTrapsState = canUse;
+            }
+            // 0번은 TrapKind.None 이라 늘 0이다. 정의되지 않은 칸도 장부가 0으로 답한다.
+            for (int kind = 1; kind < TrapCountCapacity; kind++)
+            {
+                int count = canUse && _context != null
+                    ? _context.TrapInventory.CountOf(actorId, (TrapKind)kind)
+                    : 0;
+                byte state = (byte)Mathf.Clamp(count, 0, byte.MaxValue);
+                if (TrapCountsState[kind] != state)
+                {
+                    TrapCountsState.Set(kind, state);
+                }
             }
         }
 

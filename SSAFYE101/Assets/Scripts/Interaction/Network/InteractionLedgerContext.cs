@@ -95,6 +95,9 @@ namespace GetOut.Interaction.Network
         public EquipmentInventory Equipment { get; private set; }
         public DoorLedger Doors { get; private set; }
         public TrapInventory TrapInventory { get; private set; }
+
+        // 총 소지 한도 — 클라이언트 피어도 인스펙터 값으로 안다(장부와 달리 복제가 필요 없다).
+        public int TrapMaxCarried => _trapMaxCarried;
         public TrapPlacementLedger TrapPlacements { get; private set; }
         public TrapCatalog TrapCatalog { get; private set; }
         public TrapActivationRule TrapActivation { get; private set; }
@@ -184,6 +187,13 @@ namespace GetOut.Interaction.Network
         {
             _relays[player] = relay;
         }
+
+        // 손에 든 것 조회 — 어댑터가 "지금 무엇을 들었나"로 갈라야 할 때(빠루 자동 사용).
+        // 릴레이가 답한다(IInteractionStateQuery.HeldItem). 릴레이가 없으면 None.
+        public HeldItemKind GetHeldItem(PlayerRef player) =>
+            _relays.TryGetValue(player, out InteractionInputRelay relay) && relay != null
+                ? relay.HeldItem
+                : HeldItemKind.None;
 
         public void UnregisterRelay(PlayerRef player, InteractionInputRelay relay)
         {
