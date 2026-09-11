@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 namespace GetOut.Interaction
 {
@@ -34,6 +34,18 @@ namespace GetOut.Interaction
         // 필요해졌다 — 그것이 원문의 하드코딩 금지에 걸린다.
         public readonly TrapEffect WhileLingering;
 
+        // 이 함정이 한 번 터진 뒤 다시 터지기까지 남기는 효과의 수명(초). 0이면 함정 단위
+        // 잔존이 없다는 뜻이고, 재발동은 배우별 겹침으로만 결정된다(레고·바나나·슬라임·주먹·붕괴).
+        //
+        // 0보다 크면 <b>이 값이 곧 쿨다운이다</b> — 별도 재무장 타이머를 두지 않는다. 밀가루
+        // 구름이 남아 있는 동안 뒤따르는 도둑이 지나가도 앞 국면(피해)이 아니라 뒤 국면
+        // (시야 차단)만 적용되고, 구름이 걷히는 순간이 곧 재무장이다. 재사용형 함정이
+        // 늘어나도 같은 문법을 쓴다.
+        public readonly float LingerSeconds;
+
+        // 함정 단위 잔존을 쓰는가. 수명 값 하나로만 판단한다.
+        public bool HasTrapLinger => LingerSeconds > 0f;
+
         // 아래에 떨어질 공간을 요구하는가. 바닥이 꺼지는 종류만 참이다.
         // 이것을 값으로 두는 이유는 판정 코어에 「붕괴면 아래를 본다」 같은 종류별 조건문을
         // 만들지 않기 위해서다 — 규칙은 정의가 요구하는지와 지점이 만족하는지만 대조한다.
@@ -51,7 +63,8 @@ namespace GetOut.Interaction
             float armingSeconds,
             TrapEffect onTrigger,
             TrapEffect whileLingering = default,
-            bool requiresSpaceBelow = false)
+            bool requiresSpaceBelow = false,
+            float lingerSeconds = 0f)
         {
             if (kind == TrapKind.None)
             {
@@ -74,6 +87,16 @@ namespace GetOut.Interaction
             // 뒤 국면은 검사하지 않는다 — 거기서는 비어 있음이 "뒤 국면이 없다"는 뜻이고,
             // 그것이 정상값이다(레고·바나나).
             SettingsGuard.ThrowIfDefault(in onTrigger, nameof(onTrigger));
+            if (lingerSeconds < 0f)
+            {
+                throw new ArgumentOutOfRangeException(nameof(lingerSeconds), "잔존 수명은 음수일 수 없다.");
+            }
+            // 잔존 수명이 있는데 뒤 국면이 없으면, 그 시간 동안 아무 값도 적용하지 못하면서
+            // 재발동만 막는 함정이 된다 — 설정 실수이지 의도한 종류가 아니다.
+            if (lingerSeconds > 0f && !whileLingering.IsInitialized)
+            {
+                throw new ArgumentException("잔존 수명을 둔 함정에는 뒤 국면 효과가 있어야 한다.", nameof(lingerSeconds));
+            }
 
             Kind = kind;
             DetectionRadius = detectionRadius;
@@ -82,6 +105,7 @@ namespace GetOut.Interaction
             OnTrigger = onTrigger;
             WhileLingering = whileLingering;
             RequiresSpaceBelow = requiresSpaceBelow;
+            LingerSeconds = lingerSeconds;
         }
 
         // 국면이 요구하는 효과. 뒤 국면이 없는데 Linger를 물으면 거짓 — 호출자는 아무것도
