@@ -439,25 +439,27 @@ namespace GetOut.Interaction.Network
                     dropsMoneyBag: true,
                     consumedOnTrigger: false,
                     knockbackDistanceMeters: _bananaKnockbackMeters)));
-            // 슬라임 — 체류형(repeatsWhileOverlapping 참). 겹침 보고가 매 틱 들어오고
-            // 소모되지 않으므로 "위에 있는 동안 둔화"가 지속시간 갱신으로 성립한다.
+            // 슬라임 — 두 국면을 다 가진 첫 함정이고, 두 국면의 값이 같다. 겹침 보고가 매 틱
+            // 들어오고 소모되지 않으므로 "위에 있는 동안 둔화"가 지속시간 갱신으로 성립한다.
+            // 효과 시간을 짧게 둔 이유가 그것이다.
             // 돈보따리를 떨어뜨리지 않는 이유: 남아 있는 함정이라 매 틱 떨어뜨리면
             // 그 자리가 돈보따리 영구 봉쇄 구역이 된다. 원문의 강제 드롭 문장도
             // 레고 함정을 대상으로 한다.
+            TrapEffect slimeEffect = new TrapEffect(
+                alertsOnTrigger: true,
+                moveSpeedMultiplier: _slimeMoveSpeedMultiplier,
+                effectSeconds: _slimeEffectSeconds,
+                incapacitationOnTrigger: IncapacitationKind.None,
+                damage: 0f,
+                dropsMoneyBag: false,
+                consumedOnTrigger: false);
             TrapCatalog.Register(new TrapDefinition(
                 TrapKind.Slime,
                 _slimeDetectionRadius,
                 TrapSurfaceKind.Floor,
                 _slimeArmingSeconds,
-                new TrapEffect(
-                    alertsOnTrigger: true,
-                    moveSpeedMultiplier: _slimeMoveSpeedMultiplier,
-                    effectSeconds: _slimeEffectSeconds,
-                    incapacitationOnTrigger: IncapacitationKind.None,
-                    damage: 0f,
-                    dropsMoneyBag: false,
-                    consumedOnTrigger: false,
-                    repeatsWhileOverlapping: true)));
+                slimeEffect,
+                slimeEffect));
             TrapActivation = new TrapActivationRule(TrapPlacements, TrapCatalog, MoneyBag);
         }
 

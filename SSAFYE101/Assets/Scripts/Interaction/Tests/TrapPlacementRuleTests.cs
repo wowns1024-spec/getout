@@ -29,7 +29,7 @@ namespace GetOut.Interaction.Tests
                 detectionRadius: 0.75f,
                 allowedSurfaces: allowedSurfaces,
                 armingSeconds: 1f,
-                effect: new TrapEffect(
+                onTrigger: new TrapEffect(
                     alertsOnTrigger: true,
                     moveSpeedMultiplier: 0.7f,
                     effectSeconds: 3f,
