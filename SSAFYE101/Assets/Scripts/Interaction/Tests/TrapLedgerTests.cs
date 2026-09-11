@@ -169,6 +169,32 @@ namespace GetOut.Interaction.Tests
                 () => new TrapDefinition(TrapKind.Lego, 0.75f, TrapSurfaceKind.All, 1f, default));
         }
 
+        // 주먹 기계 — 벽에서 바깥으로 미는 첫 종류. 원점이 함정 자리여야 그 방향이 나온다.
+        [Test]
+        public void Definition_PunchPushesFromTrapAndHasNoLingering()
+        {
+            TrapEffect punch = new TrapEffect(
+                true, 1f, 0f, IncapacitationKind.None, 0f, true, false,
+                knockbackDistanceMeters: 4.5f,
+                knockbackOrigin: TrapKnockbackOrigin.TrapPosition);
+            TrapDefinition def = new TrapDefinition(
+                TrapKind.Punch, 1.2f,
+                TrapSurfaceKind.Wall | TrapSurfaceKind.FurnitureSide, 1f, punch);
+
+            // 벽·가구 측면에만 붙는다 — 바닥은 거부해야 벽 함정의 뜻이 산다.
+            Assert.IsTrue(def.Allows(TrapSurfaceKind.Wall));
+            Assert.IsTrue(def.Allows(TrapSurfaceKind.FurnitureSide));
+            Assert.IsFalse(def.Allows(TrapSurfaceKind.Floor));
+            Assert.IsFalse(def.Allows(TrapSurfaceKind.Ceiling));
+
+            // 원점이 진행 방향 반대면 벽을 따라 앞으로 미끄러져 벽 함정이 아니게 된다.
+            Assert.AreEqual(TrapKnockbackOrigin.TrapPosition, def.OnTrigger.KnockbackOrigin);
+            // 기절을 주지 않는다 — 밀려난 곳이 값이라 기절까지 주면 그 조합을 볼 수 없다.
+            Assert.AreEqual(IncapacitationKind.None, def.OnTrigger.IncapacitationOnTrigger);
+            // 팔이 들어간 뒤 같은 자리에 서 있어도 다시 맞지 않는다.
+            Assert.IsFalse(def.HasLingering);
+        }
+
         [Test]
         public void Effect_RejectsInvalidValues()
         {

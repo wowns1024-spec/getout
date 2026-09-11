@@ -30,5 +30,6 @@ namespace GetOut.Core
         TrapLego,
         TrapBanana,
         TrapSlime,
+        TrapPunch,
     }
 }

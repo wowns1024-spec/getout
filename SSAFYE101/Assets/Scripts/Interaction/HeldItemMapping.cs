@@ -35,6 +35,7 @@ namespace GetOut.Interaction
                 case TrapKind.Lego: return HeldItemKind.TrapLego;
                 case TrapKind.Banana: return HeldItemKind.TrapBanana;
                 case TrapKind.Slime: return HeldItemKind.TrapSlime;
+                case TrapKind.Punch: return HeldItemKind.TrapPunch;
                 default: return HeldItemKind.None;
             }
         }
