@@ -33,6 +33,7 @@ namespace GetOut.UI
         private NetworkServices _services;
         private ISessionService _session;
         private ILobbyService _lobby;
+        private ILobbyLoadoutService _loadout;
         private bool _hasPendingExitNotice;
         private LobbyExitReason _pendingExitReason;
 
@@ -74,6 +75,7 @@ namespace GetOut.UI
 
             BindController();
             BindSession();
+            BindLoadout();
 
             _services.LobbyAvailable += HandleLobbyAvailable;
 
@@ -91,6 +93,8 @@ namespace GetOut.UI
             if (_controller != null) { UnbindController(); }
 
             if (_session != null) { UnbindSession(); }
+
+            if (_loadout != null) { UnbindLoadout(); }
 
             if (_services != null) { _services.LobbyAvailable -= HandleLobbyAvailable; }
 
@@ -169,6 +173,32 @@ namespace GetOut.UI
             _session.JoinRoomStateChanged -= HandleJoinRoomStateChanged;
             _session.JoinRoomCompleted -= HandleJoinRoomCompleted;
             _session.LobbyEntered -= HandleLobbyEntered;
+        }
+
+        private void BindLoadout()
+        {
+            _loadout = _services.LobbyLoadout;
+            if (_loadout == null)
+            {
+                Debug.LogWarning("로비 장비 서비스를 찾지 못해 장비 HUD를 비워둡니다.", this);
+                _controller.PresentLoadout(null, null);
+                return;
+            }
+
+            _loadout.LoadoutChanged += HandleLoadoutChanged;
+            HandleLoadoutChanged();
+        }
+
+        private void UnbindLoadout()
+        {
+            _loadout.LoadoutChanged -= HandleLoadoutChanged;
+            _loadout = null;
+        }
+
+        private void HandleLoadoutChanged()
+        {
+            if (_loadout == null) return;
+            _controller.PresentLoadout(_loadout.Weapons, _loadout.Traps);
         }
 
         private void HandleSessionAvailabilityChanged()
