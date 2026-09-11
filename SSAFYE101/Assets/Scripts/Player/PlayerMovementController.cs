@@ -73,6 +73,7 @@ namespace GetOut.Player
             {
                 var adapter = GetComponent<PlayerInputAdapter>();
                 NetworkServices.Instance.SetInputProvider(adapter.CollectInput);
+                adapter.EnableActions();
                
             }
             if (!HasStateAuthority)
@@ -93,8 +94,12 @@ namespace GetOut.Player
         //         내 아바타였다면 SetInputProvider(null) 로 해제
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
-                if (Object.HasInputAuthority)
-                    NetworkServices.Instance?.SetInputProvider(null);
+            // 권한 조건 밖: 파괴 순서에 따라 Object 접근이 실패할 수 있고,
+            // 어댑터의 actionsEnabled 가드가 남의 액션을 건드리지 않음을 보장한다(-306)
+            GetComponent<PlayerInputAdapter>()?.DisableActions();
+
+            if (Object.HasInputAuthority)
+                NetworkServices.Instance?.SetInputProvider(null);
         }
         public void ApplyKnockback(Vector3 sourcePosition, float power)
         {
