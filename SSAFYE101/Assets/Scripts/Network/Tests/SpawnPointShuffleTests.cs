@@ -202,5 +202,29 @@ namespace GetOut.Network.Tests
 
             Assert.That(items, Is.EqualTo(new[] { 10, 20, 30 }), "절반만 옮기면 뒤에서 알 수 없다");
         }
+
+        [Test]
+        public void 범위를_벗어난_색인이_있으면_아무것도_바꾸지_않는다()
+        {
+            // 무효 색인이 실제로 중복을 만드는 입력을 골라야 이 테스트가 물린다.
+            // {0, 5, 2} 로 두면 「그 자리만 제자리로」 두는 구현도 {10,20,30} 을 내
+            // 통과해 버린다. {1, 5, 0} 은 그 구현에서 {20,20,10} 이 된다 —
+            // 20이 두 자리를 차지하고 30이 사라진다.
+            var items = new[] { 10, 20, 30 };
+
+            SpawnPointShuffle.Apply(items, new[] { 1, 5, 0 });
+
+            Assert.That(items, Is.EqualTo(new[] { 10, 20, 30 }), "같은 지점이 두 자리를 차지한다");
+        }
+
+        [Test]
+        public void 같은_색인이_두_번_나오면_아무것도_바꾸지_않는다()
+        {
+            var items = new[] { 10, 20, 30 };
+
+            SpawnPointShuffle.Apply(items, new[] { 1, 1, 2 });
+
+            Assert.That(items, Is.EqualTo(new[] { 10, 20, 30 }), "같은 지점이 두 자리를 차지한다");
+        }
     }
 }

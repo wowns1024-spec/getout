@@ -99,25 +99,51 @@ namespace GetOut.Network
         /// </para>
         ///
         /// <para>
-        /// 길이가 어긋나면 아무것도 하지 않는다 — 절반만 옮겨 놓으면
-        /// 「섞였는지」를 뒤에서 알 수 없다.
+        /// <b>순열이 아니면 아무것도 하지 않는다.</b> 길이가 어긋나거나, 범위를 벗어난
+        /// 색인이 있거나, 같은 색인이 두 번 나오면 손대지 않고 돌아간다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>왜 「그 자리만 건너뛰기」가 아니라 전부 포기인가.</b> 한 자리를 대체하면
+        /// <b>같은 지점이 배열의 두 자리를 차지할 수 있다.</b> 그러면
+        /// <see cref="SpawnAssignment.Assign"/> 이 서로 다른 두 슬롯에 같은 지점을 주고,
+        /// 스폰 경로에는 겹침 검사가 없어 <b>두 사람이 겹쳐 서는데 경고도 나지 않는다</b> —
+        /// 이 파일이 막으려는 바로 그 결함이다.
+        /// 아무것도 하지 않으면 정렬된 순서가 그대로 쓰여 지금 동작과 같아진다.
         /// </para>
         /// </summary>
         public static void Apply<T>(T[] items, IReadOnlyList<int> order)
         {
-            if (items == null || order == null) { return; }
-            if (items.Length != order.Count) { return; }
+            if (IsPermutation(items, order) == false) { return; }
 
             var source = new T[items.Length];
 
             for (var i = 0; i < items.Length; i++) { source[i] = items[i]; }
 
-            for (var i = 0; i < items.Length; i++)
+            for (var i = 0; i < items.Length; i++) { items[i] = source[order[i]]; }
+        }
+
+        /// <summary>
+        /// 순서표가 <c>[0, items.Length)</c> 의 순열인가. 하나라도 어긋나면 거짓이다.
+        /// </summary>
+        private static bool IsPermutation<T>(T[] items, IReadOnlyList<int> order)
+        {
+            if (items == null || order == null) { return false; }
+            if (items.Length != order.Count) { return false; }
+
+            var seen = new bool[items.Length];
+
+            for (var i = 0; i < order.Count; i++)
             {
                 var from = order[i];
 
-                items[i] = from >= 0 && from < source.Length ? source[from] : source[i];
+                if (from < 0 || from >= items.Length) { return false; }
+                if (seen[from]) { return false; }
+
+                seen[from] = true;
             }
+
+            return true;
         }
 
         /// <summary>
