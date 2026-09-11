@@ -24,6 +24,11 @@ namespace GetOut.Interaction
         //  통과할 수 없는 고정 지형을 관통하면 설치할 수 없다."
         public readonly bool DetectionIntersectsBlockingGeometry;
 
+        // 이 표면 아래에 떨어질 공간이 있는가 — 아래로 재서 다른 지형이 잡히면 참.
+        // 바닥이 꺼지는 종류만 요구한다(RequiresSpaceBelow). 최하층과 야외에서는 거짓이라
+        // 떨어질 곳이 없는 자리에 붕괴를 깔 수 없다.
+        public readonly bool HasSpaceBelow;
+
         // 종속 설치의 부모 오브젝트 식별자. 0이면 종속 없음(고정 지형에 직접 설치).
         // "문이나 움직일 수 있는 가구에 설치한 함정은 해당 오브젝트에 종속되어 위치와
         //  회전을 함께 따른다."
@@ -35,7 +40,8 @@ namespace GetOut.Interaction
             float distanceToNearestTrapBoundary,
             float distanceToNearestOtherPlayer,
             bool detectionIntersectsBlockingGeometry,
-            int parentObjectId = 0)
+            int parentObjectId = 0,
+            bool hasSpaceBelow = false)
         {
             Surface = surface;
             IsInBlockedZone = isInBlockedZone;
@@ -43,6 +49,7 @@ namespace GetOut.Interaction
             DistanceToNearestOtherPlayer = distanceToNearestOtherPlayer;
             DetectionIntersectsBlockingGeometry = detectionIntersectsBlockingGeometry;
             ParentObjectId = parentObjectId;
+            HasSpaceBelow = hasSpaceBelow;
         }
     }
 }

@@ -31,5 +31,6 @@ namespace GetOut.Core
         TrapBanana,
         TrapSlime,
         TrapPunch,
+        TrapCollapse,
     }
 }

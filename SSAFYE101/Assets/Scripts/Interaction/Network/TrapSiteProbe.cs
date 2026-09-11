@@ -148,8 +148,31 @@ namespace GetOut.Interaction.Network
             }
 
             bool obstructed = IsDetectionObstructed(point, normal, surface, radius, settings.ObstructionClearance, placer, physics);
-            return new TrapPlacementSite(surfaceKind, blockedZone, nearestTrapBoundary, nearestPlayer, obstructed, parentObjectId: 0);
+            bool spaceBelow = HasSpaceBelow(point, surface, physics);
+            return new TrapPlacementSite(surfaceKind, blockedZone, nearestTrapBoundary, nearestPlayer, obstructed,
+                parentObjectId: 0, hasSpaceBelow: spaceBelow);
         }
+
+        // 이 표면 아래에 떨어질 곳이 있는가 — 딛고 선 타일 바로 밑에서 아래로 재서 다른 지형이
+        // 잡히면 참이다. 붙어 있는 표면 자신은 시작점을 그 아래로 내려 제외한다.
+        //
+        // 최하층과 야외에서 거짓이 된다. 실측(2026-09-11)으로 Game Main 의 바닥 타일 1160개 중
+        // 523곳이 참이었고, 낙하 거리는 1.5~4m 가 315곳 · 4~8m 가 197곳이었다.
+        private static bool HasSpaceBelow(Vector3 point, Collider surface, PhysicsScene physics)
+        {
+            if (surface == null)
+            {
+                return false;
+            }
+            // 타일 아래 면에서 조금 더 내려간 자리가 시작점 — 자기 콜라이더를 다시 맞지 않는다.
+            Vector3 origin = new Vector3(point.x, surface.bounds.min.y - BelowProbeClearance, point.z);
+            return physics.Raycast(origin, Vector3.down, out RaycastHit _, BelowProbeRange, ~0, QueryTriggerInteraction.Ignore);
+        }
+
+        // 아래 지형 탐색 사거리·시작 여유. 40m 는 층 높이(실측 최대 8m)에 여유를 크게 준 값이고,
+        // 야외에서 지면까지 닿을 만큼 길어야 "떨어질 곳이 없다"가 최하층에만 뜬다.
+        private const float BelowProbeRange = 40f;
+        private const float BelowProbeClearance = 0.05f;
 
         // "부착 대상 표면과 맞닿는 부분을 제외한 함정 감지 범위가 벽, 바닥, 천장 등 통과할 수 없는 고정
         //  지형을 관통하면 설치할 수 없다." — 감지 구를 표면 법선 쪽으로 (반경 + 여유)만큼 띄워 표면과

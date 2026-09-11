@@ -1,4 +1,4 @@
-using NUnit.Framework;
+﻿using NUnit.Framework;
 using GetOut.Core;
 
 namespace GetOut.Interaction.Tests
@@ -67,6 +67,7 @@ namespace GetOut.Interaction.Tests
             HoldDenyReason.TargetKnockoutTooShort,
             HoldDenyReason.NoPlacementSite,
             HoldDenyReason.InvalidTrapSurface,
+            HoldDenyReason.NoSpaceBelowTrap,
             HoldDenyReason.TrapZoneBlocked,
             HoldDenyReason.TrapTooClose,
             HoldDenyReason.PlayerTooClose,

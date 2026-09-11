@@ -23,6 +23,7 @@ namespace GetOut.Interaction
         TargetKnockoutTooShort,  // 대상 기절 잔여가 적용 시간 미만 (시작 불가 — 완주 불가능한 홀드)
         NoPlacementSite,         // 설치 후보 지점이 없음 (아무 표면도 조준하지 않음)
         InvalidTrapSurface,      // 이 함정이 붙을 수 없는 표면 분류 (분류 없는 표면 포함)
+        NoSpaceBelowTrap,        // 아래에 떨어질 공간이 없다 — 바닥이 꺼지는 종류를 최하층·야외에 깔 수 없다
         TrapZoneBlocked,         // 설치 금지 영역 (하수구 사용 위치 등)
         TrapTooClose,            // 다른 함정의 트리거 경계와 최소 간격 미만
         PlayerTooClose,          // 다른 플레이어와 최소 설치 거리 이내이거나 충돌 영역 겹침

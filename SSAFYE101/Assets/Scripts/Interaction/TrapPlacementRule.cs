@@ -199,6 +199,12 @@ namespace GetOut.Interaction
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.InvalidTrapSurface);
             }
+            // 바닥이 꺼지는 종류는 떨어질 곳이 있어야 한다. 요구하는지는 정의가, 만족하는지는
+            // 지점이 답하므로 여기에 종류별 조건문이 생기지 않는다.
+            if (definition.RequiresSpaceBelow && !site.HasSpaceBelow)
+            {
+                return HoldRuleVerdict.Deny(HoldDenyReason.NoSpaceBelowTrap);
+            }
             // "하수구의 사용 위치에는 함정을 직접 겹쳐 설치할 수 없는 최소 설치 금지 영역을 둔다."
             if (site.IsInBlockedZone)
             {

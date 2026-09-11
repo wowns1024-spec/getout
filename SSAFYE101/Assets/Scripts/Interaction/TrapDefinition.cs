@@ -34,6 +34,11 @@ namespace GetOut.Interaction
         // 필요해졌다 — 그것이 원문의 하드코딩 금지에 걸린다.
         public readonly TrapEffect WhileLingering;
 
+        // 아래에 떨어질 공간을 요구하는가. 바닥이 꺼지는 종류만 참이다.
+        // 이것을 값으로 두는 이유는 판정 코어에 「붕괴면 아래를 본다」 같은 종류별 조건문을
+        // 만들지 않기 위해서다 — 규칙은 정의가 요구하는지와 지점이 만족하는지만 대조한다.
+        public readonly bool RequiresSpaceBelow;
+
         // 뒤 국면이 있는가. 값이 채워졌는지로만 판단한다(TrapEffect.IsInitialized).
         public bool HasLingering => WhileLingering.IsInitialized;
 
@@ -45,7 +50,8 @@ namespace GetOut.Interaction
             TrapSurfaceKind allowedSurfaces,
             float armingSeconds,
             TrapEffect onTrigger,
-            TrapEffect whileLingering = default)
+            TrapEffect whileLingering = default,
+            bool requiresSpaceBelow = false)
         {
             if (kind == TrapKind.None)
             {
@@ -75,6 +81,7 @@ namespace GetOut.Interaction
             ArmingSeconds = armingSeconds;
             OnTrigger = onTrigger;
             WhileLingering = whileLingering;
+            RequiresSpaceBelow = requiresSpaceBelow;
         }
 
         // 국면이 요구하는 효과. 뒤 국면이 없는데 Linger를 물으면 거짓 — 호출자는 아무것도
