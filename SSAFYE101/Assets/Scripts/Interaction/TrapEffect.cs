@@ -36,11 +36,6 @@ namespace GetOut.Interaction
         // GAME_RULES 289·305행("발동하면 즉시 소모")은 개정 대상. 값으로 남겨 종류별로 되돌릴 수 있다.
         public readonly bool ConsumedOnTrigger;
 
-        // 남는 함정의 재발동 문법. 거짓이면 같은 도둑이 감지 범위를 나갔다 다시 들어와야 다시 터진다
-        // (레고·바나나 — 넉백이 틱마다 반복되면 안 된다). 참이면 겹쳐 있는 동안 매 틱 다시 적용한다
-        // (슬라임 — "위에 있는 동안 둔화"). 소모형에는 의미가 없다.
-        public readonly bool RepeatsWhileOverlapping;
-
         // 넉백 축. 0이면 밀려나지 않는다. "밟으면 일정거리 밀려나가는" 계열(바나나 후보)의
         // 자리 — 정의는 거리만 공급하고, 방향(함정→도둑)과 실제 밀어내는 이동은 효과를
         // 적용하는 층의 일이다.
@@ -64,8 +59,7 @@ namespace GetOut.Interaction
             bool dropsMoneyBag,
             bool consumedOnTrigger,
             float knockbackDistanceMeters = 0f,
-            float visionBlockSeconds = 0f,
-            bool repeatsWhileOverlapping = false)
+            float visionBlockSeconds = 0f)
         {
             // 이 검사가 없으면 default(TrapEffect)의 배수 0이 "완전 이동 불가 함정"으로 읽힌다.
             // 중립값은 1(둔화 없음)이지 0이 아니므로, 채워지지 않은 효과 블록이 조용히
@@ -100,7 +94,6 @@ namespace GetOut.Interaction
             ConsumedOnTrigger = consumedOnTrigger;
             KnockbackDistanceMeters = knockbackDistanceMeters;
             VisionBlockSeconds = visionBlockSeconds;
-            RepeatsWhileOverlapping = repeatsWhileOverlapping;
         }
     }
 }

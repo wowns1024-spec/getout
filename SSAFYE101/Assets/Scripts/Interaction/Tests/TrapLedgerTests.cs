@@ -123,12 +123,12 @@ namespace GetOut.Interaction.Tests
             Assert.AreEqual(0.75f, found.DetectionRadius);
             Assert.AreEqual(1f, found.ArmingSeconds);
             // 레고 효과 축: 피해 0, 둔화 30%, 3초, 기절 없음, 돈보따리 드롭, 발동 시 소모
-            Assert.AreEqual(0f, found.Effect.Damage);
-            Assert.AreEqual(0.7f, found.Effect.MoveSpeedMultiplier);
-            Assert.AreEqual(3f, found.Effect.EffectSeconds);
-            Assert.AreEqual(IncapacitationKind.None, found.Effect.IncapacitationOnTrigger);
-            Assert.IsTrue(found.Effect.DropsMoneyBag);
-            Assert.IsTrue(found.Effect.ConsumedOnTrigger);
+            Assert.AreEqual(0f, found.OnTrigger.Damage);
+            Assert.AreEqual(0.7f, found.OnTrigger.MoveSpeedMultiplier);
+            Assert.AreEqual(3f, found.OnTrigger.EffectSeconds);
+            Assert.AreEqual(IncapacitationKind.None, found.OnTrigger.IncapacitationOnTrigger);
+            Assert.IsTrue(found.OnTrigger.DropsMoneyBag);
+            Assert.IsTrue(found.OnTrigger.ConsumedOnTrigger);
 
             Assert.IsFalse(catalog.TryGet(TrapKind.None, out _));
         }
@@ -149,7 +149,7 @@ namespace GetOut.Interaction.Tests
         [Test]
         public void Definition_RejectsInvalidValues()
         {
-            TrapEffect effect = TrapPlacementRuleTests.LegoDefinition().Effect;
+            TrapEffect effect = TrapPlacementRuleTests.LegoDefinition().OnTrigger;
             Assert.Throws<System.ArgumentException>(
                 () => new TrapDefinition(TrapKind.None, 0.75f, TrapSurfaceKind.All, 1f, effect));
             Assert.Throws<System.ArgumentOutOfRangeException>(
@@ -193,7 +193,7 @@ namespace GetOut.Interaction.Tests
         [Test]
         public void Effect_CarriesKnockbackAndVisionBlock()
         {
-            TrapEffect lego = TrapPlacementRuleTests.LegoDefinition().Effect;
+            TrapEffect lego = TrapPlacementRuleTests.LegoDefinition().OnTrigger;
             Assert.AreEqual(0f, lego.KnockbackDistanceMeters);
             Assert.AreEqual(0f, lego.VisionBlockSeconds);
 

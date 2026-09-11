@@ -134,23 +134,20 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            // 남는 함정은 나갔다 들어와야 다시 터진다 — 체류형(슬라임)만 매 틱 재적용.
-            if (_triggeredInside.Contains(victim)
-                && Context.TrapCatalog.TryGet(Kind, out TrapDefinition definition)
-                && !definition.Effect.RepeatsWhileOverlapping)
-            {
-                return;
-            }
+            // 이 배우에게 처음인가 — 그것이 곧 국면이다. 뒤 국면이 없는 함정이면 규칙이
+            // NoLingeringPhase로 거른다(예전에는 여기서 카탈로그를 뒤져 불리언을 봤다).
+            bool lingering = _triggeredInside.Contains(victim);
+            TrapPhase phase = lingering ? TrapPhase.Linger : TrapPhase.Trigger;
             if (!TryBuildSnapshot(victim, out ActorSnapshot snapshot))
             {
                 return;
             }
-            TrapActivationResult result = Context.TrapActivation.TryTrigger(PlacementId, in snapshot);
+            TrapActivationResult result = Context.TrapActivation.TryTrigger(PlacementId, in snapshot, phase);
             if (!result.Triggered)
             {
                 return;
             }
-            // 발동 — 은닉이 풀리고(전원 표시) 이 도둑은 나갈 때까지 다시 세지 않는다.
+            // 발동 — 은닉이 풀리고(전원 표시) 이 도둑은 나갈 때까지 앞 국면으로 다시 세지 않는다.
             IsRevealed = true;
             _triggeredInside.Add(victim);
             // 돈보따리가 떨어졌으면 실물을 함정 자리로. 소모형이면 장부는 코어가 지웠다.
@@ -160,7 +157,9 @@ namespace GetOut.Interaction.Network
                 Context.MoneyBagAuthority.HostSyncReplicatedState();
             }
             HostApplyEffect(victim, in result.Effect);
-            if (result.Effect.ConsumedOnTrigger)
+            // 소모는 앞 국면에만 — 규칙도 같은 조건으로 장부에서 지운다. 두 곳이 어긋나면
+            // 장부에는 남은 함정이 실물만 사라지거나 그 반대가 된다.
+            if (phase == TrapPhase.Trigger && result.Effect.ConsumedOnTrigger)
             {
                 Runner.Despawn(Object);
             }

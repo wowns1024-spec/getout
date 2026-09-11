@@ -23,7 +23,19 @@ namespace GetOut.Interaction
         // "설치가 완료된 함정은 1초 동안 작동 준비 상태를 거친 뒤 활성화된다."
         public readonly float ArmingSeconds;
 
-        public readonly TrapEffect Effect;
+        // 밟는 순간, 그 한 명에게. 소모와 돈보따리 강제 드롭이 이 국면에만 있다.
+        public readonly TrapEffect OnTrigger;
+
+        // 남아 있는 동안, 겹친 모두에게. 채우지 않으면(default) 뒤 국면이 없다는 뜻이고,
+        // 이미 걸린 배우가 계속 겹쳐 있어도 아무 일이 일어나지 않는다(레고·바나나).
+        //
+        // 이 자리가 예전의 "체류 중 재적용하는가" 참·거짓을 대신한다. 불리언으로는 두 국면의
+        // 값이 다른 경우를 못 적어서, 앞 국면의 값을 뒤에서 일부만 빼는 종류별 조건문이
+        // 필요해졌다 — 그것이 원문의 하드코딩 금지에 걸린다.
+        public readonly TrapEffect WhileLingering;
+
+        // 뒤 국면이 있는가. 값이 채워졌는지로만 판단한다(TrapEffect.IsInitialized).
+        public bool HasLingering => WhileLingering.IsInitialized;
 
         public bool IsInitialized => Kind != TrapKind.None; // 생성자를 거쳤으면 항상 참
 
@@ -32,7 +44,8 @@ namespace GetOut.Interaction
             float detectionRadius,
             TrapSurfaceKind allowedSurfaces,
             float armingSeconds,
-            TrapEffect effect)
+            TrapEffect onTrigger,
+            TrapEffect whileLingering = default)
         {
             if (kind == TrapKind.None)
             {
@@ -52,13 +65,29 @@ namespace GetOut.Interaction
             }
             // 효과 블록이 비어 있으면(default) 이동속도 배수가 0이라 "완전 이동 불가 함정"이
             // 된다. 채워지지 않은 설정이 조용히 최강 함정이 되지 않도록 여기서 막는다.
-            SettingsGuard.ThrowIfDefault(in effect, nameof(effect));
+            // 뒤 국면은 검사하지 않는다 — 거기서는 비어 있음이 "뒤 국면이 없다"는 뜻이고,
+            // 그것이 정상값이다(레고·바나나).
+            SettingsGuard.ThrowIfDefault(in onTrigger, nameof(onTrigger));
 
             Kind = kind;
             DetectionRadius = detectionRadius;
             AllowedSurfaces = allowedSurfaces;
             ArmingSeconds = armingSeconds;
-            Effect = effect;
+            OnTrigger = onTrigger;
+            WhileLingering = whileLingering;
+        }
+
+        // 국면이 요구하는 효과. 뒤 국면이 없는데 Linger를 물으면 거짓 — 호출자는 아무것도
+        // 적용하지 않는다.
+        public bool TryGetEffect(TrapPhase phase, out TrapEffect effect)
+        {
+            if (phase == TrapPhase.Trigger)
+            {
+                effect = OnTrigger;
+                return true;
+            }
+            effect = WhileLingering;
+            return HasLingering;
         }
 
         public bool Allows(TrapSurfaceKind surface)

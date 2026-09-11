@@ -45,7 +45,12 @@ namespace GetOut.Interaction
         //
         // 작동 준비 1초의 타이머는 어댑터 몫이다 — 준비가 끝나는 시점에 어댑터가
         // TrapPlacementLedger.MarkArmed를 부르고, 그 전의 겹침은 여기서 NotArmed로 무시된다.
-        public TrapActivationResult TryTrigger(int placementId, in ActorSnapshot actor)
+        //
+        // <b>국면은 호출자가 안다.</b> "이 배우에게 처음인가"는 겹침을 보고하는 쪽이 들고 있는
+        // 사실이고(어댑터의 체류 집합), 규칙은 그것을 받아 국면별 값을 고른다. 분기가 종류가
+        // 아니라 국면에 걸리므로 종류가 늘어도 여기에 조건문이 생기지 않는다.
+        public TrapActivationResult TryTrigger(int placementId, in ActorSnapshot actor,
+            TrapPhase phase = TrapPhase.Trigger)
         {
             // 이미 발동해 소모됐거나 부모 오브젝트와 함께 소멸한 기록 — 동시 겹침의
             // 두 번째 보고도 여기로 떨어진다.
@@ -78,17 +83,31 @@ namespace GetOut.Interaction
             // 배선이 어긋난 것이고, 조용히 무시하면 밟아도 안 터지는 유령 함정이 남는다.
             TrapDefinition definition = _catalog.Get(placement.Kind);
 
-            // "발동한 함정은 소모된다" — 재사용형 함정(정의값 false)이 생기면 남는다.
-            if (definition.Effect.ConsumedOnTrigger)
+            // 뒤 국면이 없는 함정에 체류 보고가 들어왔다 — 이미 걸린 배우가 그 위에 계속
+            // 서 있을 뿐이므로 아무 일도 일어나지 않는다(레고·바나나).
+            if (!definition.TryGetEffect(phase, out TrapEffect effect))
             {
-                _placements.Remove(placementId);
+                return TrapActivationResult.Deny(TrapActivationDenyReason.NoLingeringPhase);
             }
-            // "돈보따리를 든 도둑이 집주인이 설치한 함정에 걸리면 기절 여부와 관계없이
-            //  돈보따리를 즉시 떨어뜨린다" — 운반자가 아니면 ForceDrop이 거짓을 돌려준다.
-            bool moneyBagDropped = definition.Effect.DropsMoneyBag
-                && _moneyBag.ForceDrop(actor.ActorId, MoneyBagDropCause.Trap);
 
-            return TrapActivationResult.Trigger(definition.Effect, moneyBagDropped);
+            // 소모와 강제 드롭은 앞 국면에만 있다. 체류 중 재적용은 값을 다시 얹을 뿐이라,
+            // 여기서 소모하면 남아 있어야 할 함정이 사라지고 돈보따리를 다시 떨어뜨리면
+            // 그 자리가 영구 봉쇄 구역이 된다.
+            if (phase == TrapPhase.Trigger)
+            {
+                // "발동한 함정은 소모된다" — 재사용형 함정(정의값 false)이 생기면 남는다.
+                if (effect.ConsumedOnTrigger)
+                {
+                    _placements.Remove(placementId);
+                }
+                // "돈보따리를 든 도둑이 집주인이 설치한 함정에 걸리면 기절 여부와 관계없이
+                //  돈보따리를 즉시 떨어뜨린다" — 운반자가 아니면 ForceDrop이 거짓을 돌려준다.
+                bool dropped = effect.DropsMoneyBag
+                    && _moneyBag.ForceDrop(actor.ActorId, MoneyBagDropCause.Trap);
+                return TrapActivationResult.Trigger(effect, dropped);
+            }
+
+            return TrapActivationResult.Trigger(effect, false);
         }
     }
 }

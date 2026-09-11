@@ -28,8 +28,9 @@ namespace GetOut.Interaction.Tests
         private static TrapEffect SlimeEffect() =>
             new TrapEffect(true, 0.5f, 1.5f, IncapacitationKind.None, 0f, false, false);
 
+        // 두 국면의 값이 같은 첫 사례 — "위에 있는 동안 둔화"가 뒤 국면으로 성립한다.
         private static TrapDefinition SlimeDefinition() =>
-            new TrapDefinition(TrapKind.Slime, 1f, TrapSurfaceKind.Floor, 1f, SlimeEffect());
+            new TrapDefinition(TrapKind.Slime, 1f, TrapSurfaceKind.Floor, 1f, SlimeEffect(), SlimeEffect());
 
         [SetUp]
         public void SetUp()
@@ -206,13 +207,50 @@ namespace GetOut.Interaction.Tests
             // "재사용형 함정(정의값 false)이 생긴다" — 소모되지 않으므로 기록이 남는다.
             Assert.That(_placements.TryGet(id, out _), Is.True);
 
-            // 겹침 보고는 체류하는 동안 매 틱 들어온다 — 두 번째도 그대로 발동해야
-            // "위에 있는 동안 둔화"가 지속시간 갱신으로 성립한다.
-            TrapActivationResult second = _rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief));
+            // 겹침 보고는 체류하는 동안 매 틱 들어온다 — 이미 걸린 배우이므로 뒤 국면이고,
+            // 그 국면이 있어야 "위에 있는 동안 둔화"가 지속시간 갱신으로 성립한다.
+            TrapActivationResult second = _rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief), TrapPhase.Linger);
 
             Assert.That(second.Triggered, Is.True);
             Assert.That(second.Effect.MoveSpeedMultiplier, Is.EqualTo(0.5f));
             Assert.That(_placements.TryGet(id, out _), Is.True);
+        }
+
+        [Test]
+        public void 뒤_국면이_없으면_체류_보고는_아무_일도_하지_않는다()
+        {
+            // 레고는 밟는 순간만 있다 — 그 위에 계속 서 있어도 둔화가 갱신되지 않는다.
+            // (SetUp이 이미 레고를 등록해 둔다)
+            int id = PlaceArmedLego();
+
+            TrapActivationResult result = _rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief), TrapPhase.Linger);
+
+            Assert.That(result.Triggered, Is.False);
+            Assert.That(result.Reason, Is.EqualTo(TrapActivationDenyReason.NoLingeringPhase));
+            // 거부됐으므로 소모도 일어나지 않는다 — 레고는 소모형인데 기록이 남아야 한다.
+            Assert.That(_placements.TryGet(id, out _), Is.True);
+        }
+
+        [Test]
+        public void 체류_국면은_소모하지도_돈보따리를_떨어뜨리지도_않는다()
+        {
+            // 두 국면이 다른 함정: 밟는 순간은 소모·드롭, 남아 있는 동안은 둔화만.
+            TrapEffect onTrigger = new TrapEffect(true, 1f, 0f, IncapacitationKind.None, 0f, true, true);
+            TrapEffect lingering = new TrapEffect(true, 0.5f, 1f, IncapacitationKind.None, 0f, false, false);
+            _catalog.Register(new TrapDefinition(TrapKind.Slime, 1f, TrapSurfaceKind.Floor, 1f, onTrigger, lingering));
+            _moneyBag.ReleaseFromSafe();
+            Assert.That(_moneyBag.TryPickUp(Actor(ThiefA, PlayerRole.Thief)).Allowed, Is.True);
+            int id = _placements.Place(Homeowner, TrapKind.Slime, 0);
+            _placements.MarkArmed(id);
+
+            TrapActivationResult result = _rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief), TrapPhase.Linger);
+
+            Assert.That(result.Triggered, Is.True);
+            Assert.That(result.Effect.MoveSpeedMultiplier, Is.EqualTo(0.5f), "뒤 국면 값이 와야 한다");
+            // 앞 국면이 소모형·드롭이어도 체류 중에는 둘 다 일어나지 않는다.
+            Assert.That(_placements.TryGet(id, out _), Is.True);
+            Assert.That(result.MoneyBagDropped, Is.False);
+            Assert.That(_moneyBag.CarrierId, Is.EqualTo(ThiefA));
         }
 
         [Test]
