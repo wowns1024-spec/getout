@@ -36,10 +36,13 @@ namespace GetOut.Interaction
         // GAME_RULES 289·305행("발동하면 즉시 소모")은 개정 대상. 값으로 남겨 종류별로 되돌릴 수 있다.
         public readonly bool ConsumedOnTrigger;
 
-        // 넉백 축. 0이면 밀려나지 않는다. "밟으면 일정거리 밀려나가는" 계열(바나나 후보)의
-        // 자리 — 정의는 거리만 공급하고, 방향(함정→도둑)과 실제 밀어내는 이동은 효과를
-        // 적용하는 층의 일이다.
+        // 넉백 축. 0이면 밀려나지 않는다. "밟으면 일정거리 밀려나가는" 계열(바나나)의 자리 —
+        // 정의는 거리와 방향을 공급하고, 실제 밀어내는 이동은 효과를 적용하는 층의 일이다.
         public readonly float KnockbackDistanceMeters;
+
+        // 어디에서 밀어내는가. 기본값은 바나나의 방식(피해자 진행 방향 반대)이라
+        // 기존 정의는 이 값을 적지 않아도 동작이 같다.
+        public readonly TrapKnockbackOrigin KnockbackOrigin;
 
         // 시야 축. 0이면 차단 없음. 화면을 가리는 연출은 UI 층의 일이고 정의는
         // 지속시간만 공급한다.
@@ -59,7 +62,8 @@ namespace GetOut.Interaction
             bool dropsMoneyBag,
             bool consumedOnTrigger,
             float knockbackDistanceMeters = 0f,
-            float visionBlockSeconds = 0f)
+            float visionBlockSeconds = 0f,
+            TrapKnockbackOrigin knockbackOrigin = TrapKnockbackOrigin.VictimMotion)
         {
             // 이 검사가 없으면 default(TrapEffect)의 배수 0이 "완전 이동 불가 함정"으로 읽힌다.
             // 중립값은 1(둔화 없음)이지 0이 아니므로, 채워지지 않은 효과 블록이 조용히
@@ -94,6 +98,7 @@ namespace GetOut.Interaction
             ConsumedOnTrigger = consumedOnTrigger;
             KnockbackDistanceMeters = knockbackDistanceMeters;
             VisionBlockSeconds = visionBlockSeconds;
+            KnockbackOrigin = knockbackOrigin;
         }
     }
 }

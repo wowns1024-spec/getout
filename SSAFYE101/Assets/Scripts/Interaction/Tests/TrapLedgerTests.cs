@@ -202,6 +202,16 @@ namespace GetOut.Interaction.Tests
                 knockbackDistanceMeters: 2f, visionBlockSeconds: 1.5f);
             Assert.AreEqual(2f, banana.KnockbackDistanceMeters);
             Assert.AreEqual(1.5f, banana.VisionBlockSeconds);
+            // 적지 않으면 바나나의 방식 — 기존 정의가 무변경으로 같은 동작을 낸다.
+            Assert.AreEqual(TrapKnockbackOrigin.VictimMotion, banana.KnockbackOrigin);
+            Assert.AreEqual(TrapKnockbackOrigin.VictimMotion, lego.KnockbackOrigin);
+
+            // 벽에 붙는 종류는 함정 자리에서 밀어낸다 — 원점이 곧 방향이다.
+            TrapEffect wallPush = new TrapEffect(
+                true, 1f, 0f, IncapacitationKind.None, 0f, true, false,
+                knockbackDistanceMeters: 3f,
+                knockbackOrigin: TrapKnockbackOrigin.TrapPosition);
+            Assert.AreEqual(TrapKnockbackOrigin.TrapPosition, wallPush.KnockbackOrigin);
         }
 
         [Test]
