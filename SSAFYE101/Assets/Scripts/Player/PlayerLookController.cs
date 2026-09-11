@@ -20,7 +20,7 @@ namespace GetOut.Player
         // Start() 도 삭제 — 커서 잠금은 Spawned()로 이동
         private PlayerHealthController health;
         private bool devFocusHeld;   // F1 개발 토글이 잡은 포커스 — UI 요청자와 독립
-        private int sceneHandle;   // Spawned에서 저장 — 파괴 후엔 gameObject 접근이 NRE (-306)
+        private int mySceneHandle;   // Spawned에서 저장 — 파괴 후엔 gameObject 접근이 NRE (-306)
 
         public override void Spawned()
         {
@@ -28,7 +28,7 @@ namespace GetOut.Player
             health = GetComponent<PlayerHealthController>();// 가드 밖 — 모든 아바타에서
             // 내 아바타인지 판정
             bool isMyAvatar = Object.HasInputAuthority;
-            sceneHandle = gameObject.scene.handle;   // -306: 파괴 후에도 쓸 수 있게 미리 저장
+            mySceneHandle = gameObject.scene.handle;   // -306: 파괴 후에도 쓸 수 있게 미리 저장
             // 카메라를 내 것일 때만 켠다
             cameraTransform.gameObject.SetActive(isMyAvatar);
             // 내 것일 때만 커서 잠금
@@ -38,7 +38,7 @@ namespace GetOut.Player
                 foreach (var r in GetComponentsInChildren<Renderer>())
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
 
-                int scene = sceneHandle;
+                int scene = mySceneHandle;
                 LocalAvatarCamera.SetReady(scene, true);              // UI에 "아바타 카메라 켰다" 게시
                 InputFocus.Changed += OnFocusChanged;                 // 모달 열림/닫힘 → 커서 갱신
                 ApplyCursor(InputFocus.IsUiFocused(scene));           // 초기 상태 — 이미 모달이 떠 있을 수 있음
@@ -49,7 +49,7 @@ namespace GetOut.Player
             
             if (HasInputAuthority)
             {
-                int scene = gameObject.scene.handle;
+                int scene = mySceneHandle;   // 캐시로 통일 — 같은 값을 읽는 방식이 한 클래스에 둘이 되지 않게
                 InputFocus.Release(scene, this);            // F1로 잡은 포커스가 남아 다음 아바타를 얼리는 것 방지
                 InputFocus.Changed -= OnFocusChanged;
                 LocalAvatarCamera.SetReady(scene, false);
@@ -65,11 +65,11 @@ namespace GetOut.Player
             // 빼기는 멱등이라 구독한 적 없어도 안전
             InputFocus.Changed -= OnFocusChanged;
         }
-
+        // OnFocusChanged — this. 없이도 안전해짐
         private void OnFocusChanged(int sceneHandle, bool focused)
         {
            
-            if (sceneHandle !=this.sceneHandle) return;  // 다른 피어의 모달 — 무관
+            if (sceneHandle !=mySceneHandle) return;  // 다른 피어의 모달 — 무관
    
             ApplyCursor(focused);
         }
