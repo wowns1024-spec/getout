@@ -10,7 +10,7 @@ namespace GetOut.Player
     [RequireComponent(typeof(PlayerInputAdapter))]  //GameObject에 PlayerInputAdapter가 없을시 자동으로 붙여줌+adapter만 벗겨내는것도 막아줌
                                                     //->Spawned()의 GetComponent<PlayerInputAdapter>()가 null을 반환할 경로가 에디터 수준에서 차단
 
-    public class PlayerMovementController : NetworkBehaviour
+    public class PlayerMovementController : NetworkBehaviour, IBeforeAllTicks
     {
         [SerializeField] private PlayerMovementSettings settings;
         //[Networked] 프로퍼티 두 개
@@ -73,6 +73,7 @@ namespace GetOut.Player
             {
                 var adapter = GetComponent<PlayerInputAdapter>();
                 NetworkServices.Instance.SetInputProvider(adapter.CollectInput);
+                adapter.EnableActions();
                
             }
             if (!HasStateAuthority)
@@ -93,8 +94,12 @@ namespace GetOut.Player
         //         내 아바타였다면 SetInputProvider(null) 로 해제
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
-                if (Object.HasInputAuthority)
-                    NetworkServices.Instance?.SetInputProvider(null);
+            // 권한 조건 밖: 파괴 순서에 따라 Object 접근이 실패할 수 있고,
+            // 어댑터의 actionsEnabled 가드가 남의 액션을 건드리지 않음을 보장한다(-306)
+            GetComponent<PlayerInputAdapter>()?.DisableActions();
+
+            if (Object.HasInputAuthority)
+                NetworkServices.Instance?.SetInputProvider(null);
         }
         public void ApplyKnockback(Vector3 sourcePosition, float power)
         {
@@ -103,6 +108,20 @@ namespace GetOut.Player
             dir.y = 0f;
             if (dir.sqrMagnitude < 0.0001f) return;  // TODO: 같은 위치 폭발 — 방향 불능. 무시할지 임의 방향일지 결정·주석
             KnockbackVelocity += dir.normalized * power;   // += : 연속 피격 누적 (점프와 동일 선택)
+        }
+        // 리심(되감기) 구간이 시작되기 전 한 번 불린다.
+        // [Networked] 상태와 transform은 롤백되지만 CharacterController 내부 위치는 복제 대상이 아니라
+        // 롤백되지 않는다 — 되돌린 좌표에서 Move를 부르면 CC가 기억하는 지난 자리에서 스윕이 시작돼
+        // 차이가 매 정정마다 누적된다(J1 실측: 틱당 최대 32.8m, 정상 상한 0.156m의 210배 — -307).
+        // 껐다 켜서 현재 transform으로 재초기화. Photon의 NetworkCharacterController도 같은 지점에서
+        // 같은 처리를 한다. -295(스폰 시 CC 캐시)와 같은 원인의 상시 버전.
+        public void BeforeAllTicks(bool resimulation, int tickCount)
+        {
+            if (!resimulation) return;
+
+            
+            controller.enabled = false;
+            controller.enabled = true;
         }
         public override void FixedUpdateNetwork()
         {
