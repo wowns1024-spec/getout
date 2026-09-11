@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using GetOut.Network;
 using NUnit.Framework;
@@ -153,7 +153,7 @@ namespace GetOut.Network.Tests
             // Punch 는 티켓 319 로 늘었다 — 벽에서 가로로 미는 첫 종류.
             // 이 줄이 깨졌다면 함정 종류가 늘어난 것이고, 로비 슬롯 수도 같이 늘어난다.
             Assert.That(_catalog.Traps.Select(t => t.TrapId),
-                Is.EquivalentTo(new[] { "Lego", "Banana", "Slime", "Punch", "Collapse" }));
+                Is.EquivalentTo(new[] { "Lego", "Banana", "Slime", "Punch", "Collapse", "Flour" }));
         }
 
         private static void AssertSlotIndexRules(IReadOnlyList<int> indices, string 이름)

@@ -1,4 +1,4 @@
-namespace GetOut.Core
+﻿namespace GetOut.Core
 {
     // 손에 든 것 — 표시 전용 어휘.
     //
@@ -32,5 +32,6 @@ namespace GetOut.Core
         TrapSlime,
         TrapPunch,
         TrapCollapse,
+        TrapFlour,
     }
 }

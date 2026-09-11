@@ -1,4 +1,4 @@
-using NUnit.Framework;
+﻿using NUnit.Framework;
 using GetOut.Core;
 
 namespace GetOut.Interaction.Tests
@@ -168,6 +168,25 @@ namespace GetOut.Interaction.Tests
         {
             _sites.SetSite(Homeowner, TrapSiteSourceStub.ValidSite(hasSpaceBelow: false));
             Assert.AreEqual(HoldDenyReason.None, _rule.CanBegin(Owner()).Reason);
+        }
+
+        // 천장만 쓰는 첫 종류(밀가루 포대). 표면 축이 데이터라 바닥 전용과 같은 코어로
+        // 정반대 제약이 성립한다 — 새 표면을 쓴다고 규칙에 분기가 생기지 않는다.
+        [Test]
+        public void CanBegin_CeilingOnlyKind_RejectsFloorAndAcceptsCeiling()
+        {
+            TrapPlacementRule ceilingOnly = NewRule(allowedSurfaces: TrapSurfaceKind.Ceiling);
+
+            _sites.SetSite(Homeowner, TrapSiteSourceStub.ValidSite(surface: TrapSurfaceKind.Floor));
+            Assert.AreEqual(HoldDenyReason.InvalidTrapSurface, ceilingOnly.CanBegin(Owner()).Reason);
+
+            _sites.SetSite(Homeowner, TrapSiteSourceStub.ValidSite(surface: TrapSurfaceKind.Ceiling));
+            Assert.IsTrue(ceilingOnly.CanBegin(Owner()).Allowed);
+
+            // 천장 종류는 아래에 떨어질 공간을 요구하지 않는다 — 그것은 바닥이 꺼지는
+            // 종류의 조건이지 "위에서 떨어지는" 종류의 조건이 아니다.
+            _sites.SetSite(Homeowner, TrapSiteSourceStub.ValidSite(surface: TrapSurfaceKind.Ceiling, hasSpaceBelow: false));
+            Assert.IsTrue(ceilingOnly.CanBegin(Owner()).Allowed);
         }
 
         // 허용 표면은 정의 데이터에서 온다 — 코어를 고치지 않고 종류별로 갈린다.

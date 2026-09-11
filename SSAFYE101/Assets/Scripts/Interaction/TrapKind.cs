@@ -1,4 +1,4 @@
-namespace GetOut.Interaction
+﻿namespace GetOut.Interaction
 {
     // 함정 종류 식별자. 값 하나가 TrapDefinition 하나를 가리킨다.
     //
@@ -14,5 +14,6 @@ namespace GetOut.Interaction
         Slime = 3,  // 체류형 둔화 — 소모되지 않고 겹쳐 있는 동안 갱신된다
         Punch = 4,  // 벽에서 가로로 밀어낸다 — 벽 표면을 쓰는 첫 종류
         Collapse = 5, // 밟으면 바닥 타일이 꺼진다 — 월드 지오메트리를 바꾸는 첫 종류
+        Flour = 6,  // 천장에서 떨어지고 구름이 시야를 가린다 — 시야 축과 천장 표면의 첫 종류
     }
 }
