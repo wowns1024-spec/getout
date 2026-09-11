@@ -52,6 +52,11 @@ namespace GetOut.Interaction.Network
         // Player 감쇠 설정의 사본이라 그쪽이 감쇠를 바꾸면 여기도 바꾼다(설정 자산을 직접 읽으려면
         // Player 어셈블리 참조가 생겨 두지 않는다). 실제 몇 m 밀리는지는 플레이테스트에서 맞춘다.
         [SerializeField] private float _knockbackSpeedPerMeter = 6.91f;
+        // 주먹 기계 — 벽 전용. 반경은 "옆을 스치면 걸린다"라 레고보다 넓게 잡는다(복도 폭 절반쯤).
+        // 넉백은 방망이(3m)보다 세게 — 밀려난 곳이 이 함정의 값이라 계단·구멍까지 닿아야 한다.
+        [SerializeField] private float _punchDetectionRadius = 1.2f;
+        [SerializeField] private float _punchArmingSeconds = 1f;
+        [SerializeField] private float _punchKnockbackMeters = 4.5f;
         [SerializeField] private float _slimeDetectionRadius = 0.5f;
         [SerializeField] private float _slimeArmingSeconds = 1f;
         [SerializeField] private float _slimeMoveSpeedMultiplier = 0.5f;
@@ -460,6 +465,32 @@ namespace GetOut.Interaction.Network
                 _slimeArmingSeconds,
                 slimeEffect,
                 slimeEffect));
+            // 주먹 기계 — 벽에서 가로로 민다. 밀려난 곳에 무엇이 있느냐가 이 함정의 값이라
+            // (좁은 복도면 반대편 벽, 계단 옆이면 굴러떨어짐, 붕괴 구멍 옆이면 빠짐) 넉백을
+            // 근접 무기보다 세게 잡았다. 기절은 주지 않는다 — 미는 것으로 끝내야 밀려난 곳이
+            // 값이 되고, 기절까지 주면 그 조합을 볼 수 없다.
+            //
+            // 원점이 함정 자리라 벽에서 바깥으로 밀린다(318의 방향 축). 바나나의 "진행 방향
+            // 반대"를 쓰면 벽을 따라 앞으로 미끄러져 벽 함정의 뜻이 사라진다.
+            //
+            // 뒤 국면이 없다 — 팔이 들어간 뒤 같은 자리에 서 있어도 다시 맞지 않는다.
+            // 다시 맞으려면 감지 범위를 나갔다 들어와야 한다.
+            TrapCatalog.Register(new TrapDefinition(
+                TrapKind.Punch,
+                _punchDetectionRadius,
+                // 벽과 가구 측면 — 같은 문법(수직면)이라 하나를 허용하면 다른 하나도 성립한다.
+                TrapSurfaceKind.Wall | TrapSurfaceKind.FurnitureSide,
+                _punchArmingSeconds,
+                new TrapEffect(
+                    alertsOnTrigger: true,
+                    moveSpeedMultiplier: 1f,
+                    effectSeconds: 0f,
+                    incapacitationOnTrigger: IncapacitationKind.None,
+                    damage: 0f,
+                    dropsMoneyBag: true,
+                    consumedOnTrigger: false,
+                    knockbackDistanceMeters: _punchKnockbackMeters,
+                    knockbackOrigin: TrapKnockbackOrigin.TrapPosition)));
             TrapActivation = new TrapActivationRule(TrapPlacements, TrapCatalog, MoneyBag);
         }
 
