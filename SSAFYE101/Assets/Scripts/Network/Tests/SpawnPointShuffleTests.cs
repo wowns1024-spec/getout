@@ -65,7 +65,8 @@ namespace GetOut.Network.Tests
 
             var atFirstHomeownerSlot = new HashSet<int>();
 
-            for (var seed = 1; seed <= 200; seed++)
+            // 0 부터 센다 — 난수 상태가 0으로 떨어지는 갈래도 여기서 같이 걸린다.
+            for (var seed = 0; seed <= 200; seed++)
             {
                 atFirstHomeownerSlot.Add(SpawnPointShuffle.BuildOrder(roles, H, seed)[0]);
             }
@@ -163,9 +164,13 @@ namespace GetOut.Network.Tests
         }
 
         [Test]
-        public void 씨앗이_0이어도_섞인다()
+        public void 씨앗이_0이어도_순서표가_깨지지_않는다()
         {
-            // 난수 상태가 0이면 영원히 0을 낸다. 그 갈래를 막았는지 본다.
+            // 난수 상태가 0이면 영원히 0을 낸다. 그 갈래에서도 순서표는 순열이어야 한다.
+            //
+            // 이름을 「섞인다」로 두었다가 고쳤다 — 역방향(섞기를 끈 판)에서 이 테스트가
+            // 통과했다. 순열 검사는 항등도 통과하므로 「섞였는지」는 이것이 아니라
+            // 아래 「씨앗이 다르면」이 잡는다. 그 검사에 씨앗 0을 포함시켰다.
             var roles = ThreeHomeownerPoints();
 
             var order = SpawnPointShuffle.BuildOrder(roles, H, seed: 0);
