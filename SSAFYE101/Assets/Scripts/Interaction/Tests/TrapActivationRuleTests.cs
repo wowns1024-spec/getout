@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using NUnit.Framework;
 using GetOut.Core;
 
@@ -55,6 +55,31 @@ namespace GetOut.Interaction.Tests
 
         private static ActorSnapshot ActorAt(int id, PlayerRole role, float matchElapsedSeconds) =>
             new ActorSnapshot(id, role, 0f, true, IncapacitationKind.None, matchElapsedSeconds);
+
+        // 잔존형 시험 정의 — 함정 단위 잔존을 쓰는 첫 종류(밀가루 포대)가 가질 모양을
+        // 미리 세운다. 종류 값은 SetUp이 등록하지 않는 바나나를 빌려 쓴다. 이 티켓의
+        // 관심사는 재무장 문법이지 특정 종류가 아니다.
+        //
+        // 앞 국면은 맞은 한 명에게 피해만, 뒤 국면은 지나는 모두에게 시야 차단만.
+        // 15초 동안은 앞 국면이 다시 열리지 않는다 — 그 수명이 곧 쿨다운이다.
+        private static TrapEffect LingeringHit() =>
+            new TrapEffect(true, 1f, 0f, IncapacitationKind.None, 12f, true, false);
+
+        private static TrapEffect LingeringCloud() =>
+            new TrapEffect(false, 1f, 0f, IncapacitationKind.None, 0f, false, false,
+                knockbackDistanceMeters: 0f, visionBlockSeconds: 3f);
+
+        private static TrapDefinition LingeringDefinition() =>
+            new TrapDefinition(TrapKind.Banana, 1f, TrapSurfaceKind.Ceiling, 1f,
+                LingeringHit(), LingeringCloud(), requiresSpaceBelow: false, lingerSeconds: 15f);
+
+        private int PlaceArmedLingering()
+        {
+            _catalog.Register(LingeringDefinition());
+            int id = _placements.Place(Homeowner, TrapKind.Banana, 0);
+            _placements.MarkArmed(id);
+            return id;
+        }
 
         // "준비 시간에는 양측의 공격과 피해 판정을 비활성화한다" — 도둑 문 잠금과 같은 맥락(사용자 확정 2026-09-07).
         [Test]
@@ -251,6 +276,63 @@ namespace GetOut.Interaction.Tests
             Assert.That(_placements.TryGet(id, out _), Is.True);
             Assert.That(result.MoneyBagDropped, Is.False);
             Assert.That(_moneyBag.CarrierId, Is.EqualTo(ThiefA));
+        }
+
+        // ④ 재무장은 별도 시계를 두지 않는다 — 남은 효과의 수명이 곧 쿨다운이다.
+        [Test]
+        public void 잔존_중에는_다른_도둑이_들어와도_앞_국면이_열리지_않는다()
+        {
+            int id = PlaceArmedLingering();
+
+            // 첫 도둑이 포대를 터뜨린다 — 명중이므로 피해가 들어간다.
+            TrapActivationResult first = _rule.TryTrigger(id, ActorAt(ThiefA, PlayerRole.Thief, 10f));
+            Assert.That(first.Triggered, Is.True);
+            Assert.That(first.Effect.Damage, Is.EqualTo(12f), "명중은 피해를 준다");
+
+            // 아직 한 번도 겹치지 않은 두 번째 도둑이 5초 뒤에 구름으로 들어온다.
+            // 호출자는 이 배우에게 처음이므로 앞 국면을 요청하지만, 구름이 살아 있으므로
+            // 규칙이 뒤 국면으로 덮어쓴다.
+            TrapActivationResult second = _rule.TryTrigger(id, ActorAt(ThiefB, PlayerRole.Thief, 15f));
+            Assert.That(second.Triggered, Is.True);
+            Assert.That(second.Effect.Damage, Is.EqualTo(0f), "구름은 피해를 주지 않는다");
+            Assert.That(second.Effect.VisionBlockSeconds, Is.EqualTo(3f), "구름은 시야를 가린다");
+        }
+
+        [Test]
+        public void 잔존이_끝나면_다시_앞_국면이_열린다()
+        {
+            int id = PlaceArmedLingering();
+            _rule.TryTrigger(id, ActorAt(ThiefA, PlayerRole.Thief, 10f));
+
+            // 15초 수명이 끝난 뒤 — 구름이 걷히는 것이 곧 재무장이다.
+            TrapActivationResult again = _rule.TryTrigger(id, ActorAt(ThiefB, PlayerRole.Thief, 25.1f));
+
+            Assert.That(again.Triggered, Is.True);
+            Assert.That(again.Effect.Damage, Is.EqualTo(12f), "재무장 후에는 다시 명중이다");
+        }
+
+        // 잔존 수명이 없는 기존 종류는 이 문을 지나지 않는다 — 국면은 호출자가 정한 그대로다.
+        [Test]
+        public void 잔존_수명이_없으면_국면은_호출자가_준_그대로다()
+        {
+            _catalog.Register(SlimeDefinition());
+            int id = _placements.Place(Homeowner, TrapKind.Slime, 0);
+            _placements.MarkArmed(id);
+
+            _rule.TryTrigger(id, ActorAt(ThiefA, PlayerRole.Thief, 10f));
+            TrapActivationResult other = _rule.TryTrigger(id, ActorAt(ThiefB, PlayerRole.Thief, 11f));
+
+            Assert.That(other.Triggered, Is.True);
+            Assert.That(_placements.TryGet(id, out TrapPlacement placement), Is.True);
+            Assert.That(placement.LingerUntilSeconds, Is.EqualTo(0f), "잔존 시각을 적지 않는다");
+        }
+
+        [Test]
+        public void 잔존_수명을_두면_뒤_국면_효과가_있어야_한다()
+        {
+            Assert.Throws<System.ArgumentException>(() =>
+                new TrapDefinition(TrapKind.Banana, 1f, TrapSurfaceKind.Ceiling, 1f,
+                    LingeringHit(), default, requiresSpaceBelow: false, lingerSeconds: 15f));
         }
 
         [Test]

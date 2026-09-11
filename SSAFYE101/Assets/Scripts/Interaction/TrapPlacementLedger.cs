@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace GetOut.Interaction
@@ -65,6 +65,18 @@ namespace GetOut.Interaction
                 return false;
             }
             _placements[placementId] = placement.WithState(TrapPlacementState.Active);
+            return true;
+        }
+
+        // 발동이 효과를 남긴 순간에 부른다. 그 효과가 살아 있는 동안은 앞 국면이 다시
+        // 열리지 않는다 — 재무장 타이머를 따로 두지 않고 이 시각 하나로 대신한다.
+        public bool MarkLingering(int placementId, float untilSeconds)
+        {
+            if (!_placements.TryGetValue(placementId, out TrapPlacement placement))
+            {
+                return false;
+            }
+            _placements[placementId] = placement.WithLingerUntil(untilSeconds);
             return true;
         }
 
