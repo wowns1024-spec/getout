@@ -13,7 +13,6 @@ GameObject:
   - component: {fileID: 3031066959678375178}
   - component: {fileID: 2453486443759189197}
   - component: {fileID: 5450640953536903354}
-  - component: {fileID: 5750800651374844249}
   m_Layer: 0
   m_Name: Door_011
   m_TagString: Untagged
@@ -93,27 +92,6 @@ MonoBehaviour:
   _hinge: {fileID: 7709235104791640812}
   _openAngle: -90
   _degreesPerSecond: 360
---- !u!65 &5750800651374844249
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3780949290492174997}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 1.0977175, y: 2.2689466, z: 0.4}
-  m_Center: {x: -0.5488577, y: 1.1344733, z: 0}
 --- !u!1 &4650927280562888635
 GameObject:
   m_ObjectHideFlags: 0
