@@ -139,6 +139,37 @@ namespace GetOut.Interaction.Tests
             Assert.AreEqual(HoldDenyReason.InvalidTrapSurface, _rule.CanBegin(Owner()).Reason);
         }
 
+        // 바닥이 꺼지는 종류는 떨어질 곳이 있어야 한다. 요구하는지는 정의가, 만족하는지는
+        // 지점이 답한다 — 규칙에 "붕괴면 아래를 본다" 같은 종류별 조건문이 없다.
+        [Test]
+        public void CanBegin_RequiresSpaceBelow_DeniesWhenNothingUnderneath()
+        {
+            TrapDefinition collapse = new TrapDefinition(
+                TrapKind.Collapse, 0.6f, TrapSurfaceKind.Floor, 1f,
+                LegoDefinition().OnTrigger, default, requiresSpaceBelow: true);
+            // SetUp 이 레고 4개로 소지 한도를 채우므로 전용 재고를 쓴다 — 안 그러면
+            // 표면 검사에 닿기 전에 OutOfTraps 로 걸린다.
+            var inventory = new TrapInventory(MaxCarried);
+            inventory.Grant(Homeowner, TrapKind.Collapse, 1);
+            var rule = new TrapPlacementRule(_placements, inventory, _sites, _moneyBag, collapse, Settings());
+
+            // 최하층·야외 — 떨어질 곳이 없다
+            _sites.SetSite(Homeowner, TrapSiteSourceStub.ValidSite(hasSpaceBelow: false));
+            Assert.AreEqual(HoldDenyReason.NoSpaceBelowTrap, rule.CanBegin(Owner()).Reason);
+
+            // 아래층이 있으면 통과한다
+            _sites.SetSite(Homeowner, TrapSiteSourceStub.ValidSite(hasSpaceBelow: true));
+            Assert.AreEqual(HoldDenyReason.None, rule.CanBegin(Owner()).Reason);
+        }
+
+        // 요구하지 않는 종류는 아래가 비어 있어도 상관없다 — 레고는 최하층에도 깔린다.
+        [Test]
+        public void CanBegin_NoSpaceBelowRequirement_IgnoresWhatIsUnderneath()
+        {
+            _sites.SetSite(Homeowner, TrapSiteSourceStub.ValidSite(hasSpaceBelow: false));
+            Assert.AreEqual(HoldDenyReason.None, _rule.CanBegin(Owner()).Reason);
+        }
+
         // 허용 표면은 정의 데이터에서 온다 — 코어를 고치지 않고 종류별로 갈린다.
         [Test]
         public void CanBegin_SurfaceOutsideDefinition_DeniesInvalidSurface()

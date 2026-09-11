@@ -57,6 +57,10 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _punchDetectionRadius = 1.2f;
         [SerializeField] private float _punchArmingSeconds = 1f;
         [SerializeField] private float _punchKnockbackMeters = 4.5f;
+        // 바닥 붕괴 — 타일 하나가 통째로 꺼지므로 감지 반경을 타일보다 작게 잡는다(타일 2~4m).
+        // 타일만큼 키우면 가장자리에 서 있어도 터져 "밟았다"가 아니게 된다.
+        [SerializeField] private float _collapseDetectionRadius = 0.6f;
+        [SerializeField] private float _collapseArmingSeconds = 1f;
         [SerializeField] private float _slimeDetectionRadius = 0.5f;
         [SerializeField] private float _slimeArmingSeconds = 1f;
         [SerializeField] private float _slimeMoveSpeedMultiplier = 0.5f;
@@ -491,6 +495,29 @@ namespace GetOut.Interaction.Network
                     consumedOnTrigger: false,
                     knockbackDistanceMeters: _punchKnockbackMeters,
                     knockbackOrigin: TrapKnockbackOrigin.TrapPosition)));
+            // 바닥 붕괴 — 밟으면 그 자리 타일이 꺼진다. 효과 축은 거의 비어 있다: 떨어지는 것은
+            // 피해자에게 적용하는 값이 아니라 월드가 바뀐 결과이고, 중력이 알아서 한다.
+            //
+            // 낙하 피해를 넣지 않는다 — 실측(2026-09-11) 낙하 거리가 1.5~4m 315곳, 4~8m 197곳으로
+            // 갈려서 피해를 붙이면 같은 함정의 값이 맵 자리마다 달라진다. 떨어진다는 것 자체가 대가다.
+            //
+            // RequiresSpaceBelow — 떨어질 곳이 없는 자리(최하층·야외)에는 깔 수 없다.
+            // 비소모다: 뚫린 구멍이 남는 것이 이 함정의 지속 효과이고, 장부에 기록이 남아야
+            // 회수(구멍 메우기)와 설치 한도 계산이 성립한다.
+            TrapCatalog.Register(new TrapDefinition(
+                TrapKind.Collapse,
+                _collapseDetectionRadius,
+                TrapSurfaceKind.Floor,
+                _collapseArmingSeconds,
+                new TrapEffect(
+                    alertsOnTrigger: true,
+                    moveSpeedMultiplier: 1f,
+                    effectSeconds: 0f,
+                    incapacitationOnTrigger: IncapacitationKind.None,
+                    damage: 0f,
+                    dropsMoneyBag: true,
+                    consumedOnTrigger: false),
+                requiresSpaceBelow: true));
             TrapActivation = new TrapActivationRule(TrapPlacements, TrapCatalog, MoneyBag);
         }
 
