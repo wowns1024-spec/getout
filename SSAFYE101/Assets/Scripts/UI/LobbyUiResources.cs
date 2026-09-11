@@ -13,6 +13,10 @@ namespace GetOut.UI
         public const string BoldFontResourcePath = "UI/Fonts/NotoSansKR-Bold SDF";
         public const string DisplayFontResourcePath = "UI/Fonts/BlackHanSans-Regular SDF";
         public const string PanelResourcePath = "UI/Sprites/RoundedPanel";
+        public const string TranquilizerIconResourcePath = "UI/Icons/weapon-tranquilizer-v4";
+        public const string LegoIconResourcePath = "UI/Icons/trap-lego-blocks-v6";
+        public const string BananaIconResourcePath = "UI/Icons/trap-banana-v3";
+        public const string SlimeIconResourcePath = "UI/Icons/trap-slime-v3";
 
         public static string GetFontResourcePath(LobbyUiTokens.FontFace face)
         {
@@ -29,6 +33,24 @@ namespace GetOut.UI
         public static TMP_FontAsset LoadFont(LobbyUiTokens.FontFace face)
         {
             return Resources.Load<TMP_FontAsset>(GetFontResourcePath(face));
+        }
+
+        public static Texture2D LoadWeaponIcon(string weaponId)
+        {
+            return weaponId == "TranquilizerGun"
+                ? Resources.Load<Texture2D>(TranquilizerIconResourcePath)
+                : null;
+        }
+
+        public static Texture2D LoadTrapIcon(string trapId)
+        {
+            return trapId switch
+            {
+                "Lego" => Resources.Load<Texture2D>(LegoIconResourcePath),
+                "Banana" => Resources.Load<Texture2D>(BananaIconResourcePath),
+                "Slime" => Resources.Load<Texture2D>(SlimeIconResourcePath),
+                _ => null
+            };
         }
 
         public static bool TryLoad(out TMP_FontAsset font, out Sprite panel)
@@ -64,6 +86,21 @@ namespace GetOut.UI
                 // 폰트와 달리 패널 장식 누락은 클릭·텍스트 표시를 막지 않는다.
                 Debug.LogWarning("[GetOut.UI] RoundedPanel이 없어 단색 사각형으로 표시합니다. " +
                     "Assets/UI 리소스를 확인하세요. 에디터 복구: GetOut > UI > Prepare Lobby Resources.");
+            }
+
+            foreach (string iconPath in new[]
+                     {
+                         TranquilizerIconResourcePath,
+                         LegoIconResourcePath,
+                         BananaIconResourcePath,
+                         SlimeIconResourcePath
+                     })
+            {
+                if (Resources.Load<Texture2D>(iconPath) != null) continue;
+
+                Debug.LogError("[GetOut.UI] 승인된 로비 HUD 아이콘이 누락되었습니다: " + iconPath +
+                    ". Assets/UI/Resources/UI/Icons와 .meta 파일을 함께 받아주세요.");
+                return false;
             }
 
             return true;
