@@ -169,8 +169,21 @@ namespace GetOut.Interaction.Network
         // 배율 갱신·중첩 금지·기절 타이머·체력은 전부 Player가 관리하고 우리는 정의값만 준다.
         // 체류형(슬라임)은 겹쳐 있는 동안 매 틱 다시 들어오므로 지속시간 갱신이 여기서 성립한다.
         // 아바타가 없으면(판정과 디스폰 사이) 건너뛴다 — 바깥 사건이 원인이면 건너뛴다.
+        // 정의가 고른 방식으로 넉백 원점을 낸다. Player 는 피해자 위치에서 이 좌표를 빼
+        // 방향을 내므로, 원점을 어디에 두느냐가 곧 미는 방향이다.
+        private Vector3 ResolveKnockbackOrigin(Transform victim, TrapKnockbackOrigin origin)
+        {
+            if (origin == TrapKnockbackOrigin.TrapPosition)
+            {
+                // 벽에 붙은 종류 — 함정 자리에서 바깥으로. 벽 법선을 따로 받지 않아도
+                // 함정이 벽에 박혀 있으므로 그 방향이 곧 법선 쪽이다.
+                return transform.position;
+            }
+            return VictimMotionOrigin(victim);
+        }
+
         // 피해자의 이동 방향 반대편 1m 지점. 서 있으면 바라보는 방향의 반대편.
-        private static Vector3 KnockbackOrigin(Transform victim)
+        private static Vector3 VictimMotionOrigin(Transform victim)
         {
             CharacterController controller = victim.GetComponent<CharacterController>();
             Vector3 move = controller != null ? controller.velocity : Vector3.zero;
@@ -217,11 +230,15 @@ namespace GetOut.Interaction.Network
             if (effect.Damage > 0f || effect.KnockbackDistanceMeters > 0f)
             {
                 float knockbackPower = effect.KnockbackDistanceMeters * Context.KnockbackSpeedPerMeter;
-                // 넉백 원점 = 피해자 뒤쪽(진행 방향의 반대). 함정 중심을 원점으로 쓰면 감지 반경
-                // 가장자리에서 발동하는 순간 피해자가 다가온 쪽에 있어 왔던 길로 되밀린다 —
-                // 바나나는 "밟고 앞으로 미끄러진다"가 맞다(사용자 확정 2026-09-04).
+                // 원점을 어디에 두느냐가 곧 미는 방향이고, 그것은 정의가 고른다.
+                // 바나나(VictimMotion)는 피해자 뒤쪽이다 — 함정 중심을 쓰면 감지 반경 가장자리에서
+                // 터질 때 피해자가 다가온 쪽에 있어 왔던 길로 되밀린다. "밟고 앞으로 미끄러진다"가
+                // 맞다(사용자 확정 2026-09-04). 벽에 붙은 종류는 TrapPosition 을 쓴다.
                 damageable.ApplyDamage(new DamageRequest(
-                    effect.Damage, KnockbackOrigin(avatar.transform), DamageSourceKind.Trap, knockbackPower));
+                    effect.Damage,
+                    ResolveKnockbackOrigin(avatar.transform, effect.KnockbackOrigin),
+                    DamageSourceKind.Trap,
+                    knockbackPower));
             }
             // 순간 사건(피해·넉백·상태이상)은 진행 중이던 행위(홀드·금고 조작·설치)를 끊는다 — 매 틱
             // 재검증이 못 잡는 축이다(GAME_RULES 298행, 금고 절). 둔화만 있는 함정(슬라임)은 끊지 않는다 —
