@@ -19,32 +19,32 @@
 
         public readonly TrapPlacementState State;
 
-        // 이 함정이 남긴 효과가 살아 있는 마지막 시점(본게임 경과 초). 0이면 잔존 없음.
+        // 이 함정이 다시 앞 국면을 열 수 있는 시점(본게임 경과 초). 0이면 재무장 중이 아님.
         //
-        // 재무장 타이머를 따로 들지 않는 대신 이 시각 하나만 든다 — "지금이 이 시각을
-        // 넘었는가"가 곧 "다시 터질 수 있는가"다. 시계는 바깥이 재서 넣어 준다
+        // 남은 시간을 세는 타이머 대신 시각 하나만 든다 — "지금이 이 시각을 넘었는가"가
+        // 곧 "다시 터질 수 있는가"다. 시계는 바깥이 재서 넣어 준다
         // (ActorSnapshot.MatchElapsedSeconds). 규칙 층이 Unity 시간을 알 필요가 없다.
-        public readonly float LingerUntilSeconds;
+        public readonly float RearmAtSeconds;
 
         public TrapPlacement(int placementId, int ownerId, TrapKind kind, int parentObjectId,
-            TrapPlacementState state, float lingerUntilSeconds = 0f)
+            TrapPlacementState state, float rearmAtSeconds = 0f)
         {
             PlacementId = placementId;
             OwnerId = ownerId;
             Kind = kind;
             ParentObjectId = parentObjectId;
             State = state;
-            LingerUntilSeconds = lingerUntilSeconds;
+            RearmAtSeconds = rearmAtSeconds;
         }
 
         public TrapPlacement WithState(TrapPlacementState state)
         {
-            return new TrapPlacement(PlacementId, OwnerId, Kind, ParentObjectId, state, LingerUntilSeconds);
+            return new TrapPlacement(PlacementId, OwnerId, Kind, ParentObjectId, state, RearmAtSeconds);
         }
 
-        public TrapPlacement WithLingerUntil(float untilSeconds)
+        public TrapPlacement WithRearmAt(float atSeconds)
         {
-            return new TrapPlacement(PlacementId, OwnerId, Kind, ParentObjectId, State, untilSeconds);
+            return new TrapPlacement(PlacementId, OwnerId, Kind, ParentObjectId, State, atSeconds);
         }
     }
 }

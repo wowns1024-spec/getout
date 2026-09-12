@@ -57,6 +57,10 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _punchDetectionRadius = 1.2f;
         [SerializeField] private float _punchArmingSeconds = 1f;
         [SerializeField] private float _punchKnockbackMeters = 4.5f;
+        // 팔이 나갔다 들어오는 연출이 0.75초(예비 0.08 + 타격 0.08 + 정지 0.14 + 복귀 0.45)다.
+        // 그 사이에 다른 도둑이 지나면 팔이 이미 나와 있는데 또 때린 것이 되므로, 연출보다
+        // 길게 잡아 기계가 제 자리로 돌아온 뒤에만 다시 열리게 한다.
+        [SerializeField] private float _punchRearmSeconds = 0.9f;
         // 바닥 붕괴 — 타일 하나가 통째로 꺼지므로 감지 반경을 타일보다 작게 잡는다(타일 2~4m).
         // 타일만큼 키우면 가장자리에 서 있어도 터져 "밟았다"가 아니게 된다.
         [SerializeField] private float _collapseDetectionRadius = 0.6f;
@@ -64,7 +68,7 @@ namespace GetOut.Interaction.Network
         // 밀가루 포대 — 천장 전용. 반경은 "머리 위를 지나면 떨어진다"라 사람 폭보다 조금 넓게.
         [SerializeField] private float _flourDetectionRadius = 0.9f;
         [SerializeField] private float _flourArmingSeconds = 1f;
-        // 구름 수명. 이 값이 곧 재무장 간격이다(322) — 따로 쿨다운을 두지 않는다.
+        // 구름 수명. 이 값이 곧 재무장 간격이다 — 남은 효과의 수명이 그 역할을 한다.
         [SerializeField] private float _flourCloudSeconds = 15f;
         // 명중 피해. "함정 피해는 단독으로 기절에 도달하지 않는다" — 최대 체력 100 기준 12%라
         // 여덟 번을 연달아 맞아야 기절이고, 기절 복귀가 최대 체력 50%이므로 그 뒤로도 네 번이
@@ -507,7 +511,8 @@ namespace GetOut.Interaction.Network
                     dropsMoneyBag: true,
                     consumedOnTrigger: false,
                     knockbackDistanceMeters: _punchKnockbackMeters,
-                    knockbackOrigin: TrapKnockbackOrigin.TrapPosition)));
+                    knockbackOrigin: TrapKnockbackOrigin.TrapPosition),
+                rearmSeconds: _punchRearmSeconds));
             // 바닥 붕괴 — 밟으면 그 자리 타일이 꺼진다. 효과 축은 거의 비어 있다: 떨어지는 것은
             // 피해자에게 적용하는 값이 아니라 월드가 바뀐 결과이고, 중력이 알아서 한다.
             //
@@ -565,7 +570,7 @@ namespace GetOut.Interaction.Network
                     consumedOnTrigger: false,
                     knockbackDistanceMeters: 0f,
                     visionBlockSeconds: _flourCloudSeconds),
-                lingerSeconds: _flourCloudSeconds));
+                rearmSeconds: _flourCloudSeconds));
             TrapActivation = new TrapActivationRule(TrapPlacements, TrapCatalog, MoneyBag);
         }
 

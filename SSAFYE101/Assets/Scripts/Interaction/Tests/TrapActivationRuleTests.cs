@@ -71,7 +71,7 @@ namespace GetOut.Interaction.Tests
 
         private static TrapDefinition LingeringDefinition() =>
             new TrapDefinition(TrapKind.Banana, 1f, TrapSurfaceKind.Ceiling, 1f,
-                LingeringHit(), LingeringCloud(), requiresSpaceBelow: false, lingerSeconds: 15f);
+                LingeringHit(), LingeringCloud(), requiresSpaceBelow: false, rearmSeconds: 15f);
 
         private int PlaceArmedLingering()
         {
@@ -311,9 +311,9 @@ namespace GetOut.Interaction.Tests
             Assert.That(again.Effect.Damage, Is.EqualTo(12f), "재무장 후에는 다시 명중이다");
         }
 
-        // 잔존 수명이 없는 기존 종류는 이 문을 지나지 않는다 — 국면은 호출자가 정한 그대로다.
+        // 재무장을 두지 않은 종류는 이 문을 지나지 않는다 — 국면은 호출자가 정한 그대로다.
         [Test]
-        public void 잔존_수명이_없으면_국면은_호출자가_준_그대로다()
+        public void 재무장이_없으면_국면은_호출자가_준_그대로다()
         {
             _catalog.Register(SlimeDefinition());
             int id = _placements.Place(Homeowner, TrapKind.Slime, 0);
@@ -324,15 +324,42 @@ namespace GetOut.Interaction.Tests
 
             Assert.That(other.Triggered, Is.True);
             Assert.That(_placements.TryGet(id, out TrapPlacement placement), Is.True);
-            Assert.That(placement.LingerUntilSeconds, Is.EqualTo(0f), "잔존 시각을 적지 않는다");
+            Assert.That(placement.RearmAtSeconds, Is.EqualTo(0f), "재무장 시각을 적지 않는다");
+        }
+
+        // 남기는 효과가 없어도 재무장은 성립한다 — 어떤 함정도 발동으로 소모되지 않으므로
+        // "다시 터지기까지의 간격"은 뒤 국면과 별개의 축이다(주먹 기계는 팔이 들어와야 한다).
+        [Test]
+        public void 뒤_국면이_없어도_재무장만_둘_수_있다()
+        {
+            TrapDefinition armOnly = new TrapDefinition(
+                TrapKind.Banana, 1f, TrapSurfaceKind.Wall, 1f,
+                LingeringHit(), default, requiresSpaceBelow: false, rearmSeconds: 0.9f);
+            Assert.That(armOnly.HasRearm, Is.True);
+            Assert.That(armOnly.HasLingering, Is.False);
+
+            _catalog.Register(armOnly);
+            int id = _placements.Place(Homeowner, TrapKind.Banana, 0);
+            _placements.MarkArmed(id);
+
+            Assert.That(_rule.TryTrigger(id, ActorAt(ThiefA, PlayerRole.Thief, 10f)).Triggered, Is.True);
+
+            // 재무장 중에는 다른 도둑이 들어와도 아무 일이 없다 — 뒤 국면이 없으므로
+            // 국면이 Linger로 덮이는 순간 적용할 값 자체가 사라진다.
+            TrapActivationResult during = _rule.TryTrigger(id, ActorAt(ThiefB, PlayerRole.Thief, 10.5f));
+            Assert.That(during.Triggered, Is.False);
+            Assert.That(during.Reason, Is.EqualTo(TrapActivationDenyReason.NoLingeringPhase));
+
+            // 시간이 지나면 다시 열린다.
+            Assert.That(_rule.TryTrigger(id, ActorAt(ThiefB, PlayerRole.Thief, 11f)).Triggered, Is.True);
         }
 
         [Test]
-        public void 잔존_수명을_두면_뒤_국면_효과가_있어야_한다()
+        public void 재무장_시간은_음수일_수_없다()
         {
-            Assert.Throws<System.ArgumentException>(() =>
-                new TrapDefinition(TrapKind.Banana, 1f, TrapSurfaceKind.Ceiling, 1f,
-                    LingeringHit(), default, requiresSpaceBelow: false, lingerSeconds: 15f));
+            Assert.Throws<System.ArgumentOutOfRangeException>(() =>
+                new TrapDefinition(TrapKind.Banana, 1f, TrapSurfaceKind.Wall, 1f,
+                    LingeringHit(), default, requiresSpaceBelow: false, rearmSeconds: -1f));
         }
 
         [Test]
