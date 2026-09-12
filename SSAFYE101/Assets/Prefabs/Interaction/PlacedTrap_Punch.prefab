@@ -86,6 +86,7 @@ MonoBehaviour:
     RawValue: 0
   _IsRevealed:
     RawValue: 0
+  _TriggerCount: 0
   _OwnerActorId: 0
 --- !u!114 &1790656351729222830
 MonoBehaviour:
@@ -234,11 +235,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6896100455971332104, guid: 7382b104902e7d142ba907885a0cec50, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 1
+      value: 0.7071068
       objectReference: {fileID: 0}
     - target: {fileID: 6896100455971332104, guid: 7382b104902e7d142ba907885a0cec50, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0
+      value: -0.7071068
       objectReference: {fileID: 0}
     - target: {fileID: 6896100455971332104, guid: 7382b104902e7d142ba907885a0cec50, type: 3}
       propertyPath: m_LocalRotation.y
@@ -284,15 +285,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: e74fc3717518b4a45b0c7034c8981ec7, type: 3}
       propertyPath: m_LocalScale.x
-      value: 0.15
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: e74fc3717518b4a45b0c7034c8981ec7, type: 3}
       propertyPath: m_LocalScale.y
-      value: 0.15
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: e74fc3717518b4a45b0c7034c8981ec7, type: 3}
       propertyPath: m_LocalScale.z
-      value: 0.15
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: e74fc3717518b4a45b0c7034c8981ec7, type: 3}
       propertyPath: m_LocalPosition.x

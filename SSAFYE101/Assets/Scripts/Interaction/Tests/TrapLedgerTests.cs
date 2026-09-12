@@ -240,14 +240,6 @@ namespace GetOut.Interaction.Tests
                 moneyBagDropSpot: TrapMoneyBagDropSpot.HoleEdge);
             Assert.AreEqual(TrapMoneyBagDropSpot.HoleEdge, collapse.MoneyBagDropSpot);
 
-            // 가려던 방향의 반대로 미는 종류 — 원점이 피해자 앞쪽이다. 바나나와 부호만
-            // 반대인데 축이 갈린다(제동 상실 / 진행 차단).
-            TrapEffect blockPush = new TrapEffect(
-                true, 1f, 0f, IncapacitationKind.None, 0f, true, false,
-                knockbackDistanceMeters: 6f,
-                knockbackOrigin: TrapKnockbackOrigin.VictimMotionAhead);
-            Assert.AreEqual(TrapKnockbackOrigin.VictimMotionAhead, blockPush.KnockbackOrigin);
-
             // 벽에 붙는 종류는 함정 자리에서 밀어낸다 — 원점이 곧 방향이다.
             TrapEffect wallPush = new TrapEffect(
                 true, 1f, 0f, IncapacitationKind.None, 0f, true, false,

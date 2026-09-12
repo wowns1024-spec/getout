@@ -492,10 +492,13 @@ namespace GetOut.Interaction.Network
             // 근접 무기보다 세게 잡았다. 기절은 주지 않는다 — 미는 것으로 끝내야 밀려난 곳이
             // 값이 되고, 기절까지 주면 그 조합을 볼 수 없다.
             //
-            // 원점이 피해자 앞쪽이라 가려던 방향의 반대로 밀린다(318의 방향 축) — 복도를
-            // 지나려는 도둑을 왔던 길로 되돌려 보낸다. 벽에서 직각으로 미는 방식(TrapPosition)도
-            // 썼었는데, 그러면 "밀려난 곳이 값"이 되어 바나나와 축이 겹친다(둘 다 어디로
-            // 날아가느냐가 결과다). 방향으로 가르는 쪽을 택했다(사용자 확정 2026-09-12).
+            // 원점이 함정 자리라 벽에서 바깥으로 밀린다(318의 방향 축). 설치 자세가 로컬
+            // 위쪽을 표면 법선에 맞추므로 팔이 나가는 방향과 밀리는 방향이 같다 — 연출과
+            // 판정이 어긋나지 않는다. 복도 끝을 막는 벽에 깔면 되밀리고 옆벽에 깔면 옆으로
+            // 밀리므로, 어느 쪽으로 밀지를 집주인이 벽으로 고른다(사용자 확정 2026-09-13).
+            //
+            // 바나나의 "진행 방향 반대"를 쓰면 벽을 따라 앞으로 미끄러져 벽 함정의 뜻이
+            // 사라지고, 바나나와 축도 겹친다.
             //
             // 뒤 국면이 없다 — 팔이 들어간 뒤 같은 자리에 서 있어도 다시 맞지 않는다.
             // 다시 맞으려면 감지 범위를 나갔다 들어와야 한다.
@@ -514,7 +517,7 @@ namespace GetOut.Interaction.Network
                     dropsMoneyBag: true,
                     consumedOnTrigger: false,
                     knockbackDistanceMeters: _punchKnockbackMeters,
-                    knockbackOrigin: TrapKnockbackOrigin.VictimMotionAhead),
+                    knockbackOrigin: TrapKnockbackOrigin.TrapPosition),
                 rearmSeconds: _punchRearmSeconds));
             // 바닥 붕괴 — 밟으면 그 자리 타일이 꺼진다. 효과 축은 거의 비어 있다: 떨어지는 것은
             // 피해자에게 적용하는 값이 아니라 월드가 바뀐 결과이고, 중력이 알아서 한다.
