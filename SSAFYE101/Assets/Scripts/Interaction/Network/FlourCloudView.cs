@@ -26,6 +26,10 @@ namespace GetOut.Interaction.Network
         [SerializeField] private ParticleSystem _burst;
         // 15초 동안 서 있는 구름 본체. 루프 이미터라 수명을 여기서 끊어 준다.
         [SerializeField] private ParticleSystem _cloud;
+        // 바깥을 두르는 옅은 층. 본체만 있으면 덩어리 경계에서 농도가 뚝 끊겨 크기가
+        // 커질수록 "붙여 놓은 덩어리"로 보인다. 같은 재료를 옅게·넓게 한 겹 더 깔아
+        // 가장자리로 갈수록 사라지는 기울기를 만든다. 비워두면 본체만 쓴다.
+        [SerializeField] private ParticleSystem _halo;
         // 아직 안 터진 포대. 터지면 감춘다.
         [SerializeField] private GameObject _sack;
 
@@ -38,6 +42,7 @@ namespace GetOut.Interaction.Network
         private float _cloudUntil = -1f;
         private float _cloudSeconds = 15f;
         private Color _cloudBaseColor = Color.white;
+        private Color _haloBaseColor = Color.white;
 
         public override void Spawned()
         {
@@ -53,6 +58,11 @@ namespace GetOut.Interaction.Network
             {
                 _cloudBaseColor = _cloud.main.startColor.color;
                 _cloud.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            }
+            if (_halo != null)
+            {
+                _haloBaseColor = _halo.main.startColor.color;
+                _halo.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             }
             ApplyLocalOpacity();
             SetSackVisible(true);
@@ -81,11 +91,15 @@ namespace GetOut.Interaction.Network
             if (_cloudUntil > 0f && Time.time >= _cloudUntil)
             {
                 _cloudUntil = -1f;
+                // 이미 태어난 알갱이는 제 수명대로 흩어지게 둔다 — 갑자기 사라지면
+                // 걷히는 것이 아니라 꺼지는 것으로 보인다.
                 if (_cloud != null)
                 {
-                    // 이미 태어난 알갱이는 제 수명대로 흩어지게 둔다 — 갑자기 사라지면
-                    // 걷히는 것이 아니라 꺼지는 것으로 보인다.
                     _cloud.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                }
+                if (_halo != null)
+                {
+                    _halo.Stop(true, ParticleSystemStopBehavior.StopEmitting);
                 }
                 SetSackVisible(true);
             }
@@ -101,6 +115,10 @@ namespace GetOut.Interaction.Network
             if (_cloud != null)
             {
                 _cloud.Play(true);
+            }
+            if (_halo != null)
+            {
+                _halo.Play(true);
             }
             _cloudUntil = Time.time + _cloudSeconds;
         }
@@ -122,15 +140,27 @@ namespace GetOut.Interaction.Network
         // 없어져 정리할 것도 사라진다.
         private void ApplyLocalOpacity()
         {
-            if (_cloud == null || !LocalActorIsHomeowner())
+            if (!LocalActorIsHomeowner())
             {
                 return;
             }
-            Color c = _cloudBaseColor;
-            ParticleSystem.MainModule main = _cloud.main;
-            main.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(c.r * _homeownerOpacity, c.g * _homeownerOpacity, c.b * _homeownerOpacity,
-                    c.a * _homeownerOpacity));
+            // 두 층에 같은 배수를 건다 — 안팎의 기울기는 그대로 두고 전체만 옅어진다.
+            Dim(_cloud, _cloudBaseColor);
+            Dim(_halo, _haloBaseColor);
+        }
+
+        private void Dim(ParticleSystem system, Color baseColor)
+        {
+            if (system == null)
+            {
+                return;
+            }
+            ParticleSystem.MainModule main = system.main;
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(
+                baseColor.r * _homeownerOpacity,
+                baseColor.g * _homeownerOpacity,
+                baseColor.b * _homeownerOpacity,
+                baseColor.a * _homeownerOpacity));
         }
 
         private bool LocalActorIsHomeowner()
