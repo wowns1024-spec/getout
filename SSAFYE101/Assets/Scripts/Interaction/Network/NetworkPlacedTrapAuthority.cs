@@ -42,7 +42,6 @@ namespace GetOut.Interaction.Network
         {
             public PlayerRef Victim;
             public TrapEffect Effect;
-            public bool DropsMoneyBag;
             public float Remaining;
         }
         private readonly List<PendingImpact> _pendingImpacts = new List<PendingImpact>();
@@ -126,24 +125,26 @@ namespace GetOut.Interaction.Network
                     continue;
                 }
                 _pendingImpacts.RemoveAt(i);
-                HostLand(pending.Victim, in pending.Effect, pending.DropsMoneyBag);
+                HostApplyImpact(pending.Victim, in pending.Effect);
             }
         }
 
-        // 명중이 닿는 순간. 발동 즉시든 떨어진 뒤든 여기를 지난다.
+        // 돈보따리를 옮긴다. <b>미루지 않는다.</b>
         //
-        // <b>돈보따리를 놓치는 것은 맞는 순간이다.</b> 그래서 드롭도 함께 미룬다 — 자루가
-        // 아직 공중에 있는데 손에서 보따리가 떨어지면 원인이 없는 결과가 된다. 떨어뜨리는
-        // 자리는 그때의 피해자 자리라, 떨어지는 동안 움직였으면 움직인 만큼 따라간다.
-        private void HostLand(PlayerRef victim, in TrapEffect effect, bool dropsMoneyBag)
+        // 한 번 착탄까지 미뤘다가 되돌렸다. 원문이 "함정에 걸리면 기절 여부와 관계없이
+        // 즉시 떨어뜨린다"로 못박았고, 구현도 이미 발동 시점에 떨어진다 — 장부의 ForceDrop은
+        // TrapActivationRule 안에서 판정과 같은 틱에 일어나고, 행동 불가가 걸리는 순간
+        // 돈보따리 권한의 매 틱 감시도 같은 답을 낸다. 미룰 수 있었던 것은 실물 좌표뿐이라,
+        // 미루면 손에서는 빠졌는데 실물만 0.5초 뒤에 순간이동한다.
+        private void HostDropMoneyBag(PlayerRef victim, in TrapEffect effect)
         {
-            if (dropsMoneyBag && Context != null && Context.MoneyBagAuthority != null)
+            if (Context == null || Context.MoneyBagAuthority == null)
             {
-                Context.MoneyBagAuthority.transform.position =
-                    ResolveMoneyBagDrop(victim, effect.MoneyBagDropSpot);
-                Context.MoneyBagAuthority.HostSyncReplicatedState();
+                return;
             }
-            HostApplyImpact(victim, in effect);
+            Context.MoneyBagAuthority.transform.position =
+                ResolveMoneyBagDrop(victim, effect.MoneyBagDropSpot);
+            Context.MoneyBagAuthority.HostSyncReplicatedState();
         }
 
         private void TickArming()
@@ -242,12 +243,14 @@ namespace GetOut.Interaction.Network
             // "아래를 지나가면 발동한다"가 규칙이고(사용자 확정 2026-09-12), 떨어지는
             // 동안 비켜서 무효가 되면 그 규칙이 아니게 된다.
             //
-            // 드롭도 함께 미룬다. 보따리를 놓치는 것은 맞는 순간이지 발동한 순간이 아니다.
-            //
-            // <b>상태 축은 미루지 않는다.</b> 둔화·행동 불가의 원인은 함정에 걸렸다는 사실
-            // 자체고, 밀가루에서는 이것이 그대로 규칙이 된다 — 아래를 지나는 순간 묶여
-            // 떨어지는 자루를 피할 수 없다.
+            // <b>상태 축과 돈보따리는 미루지 않는다.</b> 둔화·행동 불가의 원인은 함정에
+            // 걸렸다는 사실 자체고, 보따리는 원문이 "걸리면 즉시"로 못박았다. 밀가루에서는
+            // 이것이 그대로 규칙이 된다 — 아래를 지나는 순간 묶여 떨어지는 자루를 피할 수 없다.
             HostApplyStatus(victim, in result.Effect);
+            if (result.MoneyBagDropped)
+            {
+                HostDropMoneyBag(victim, in result.Effect);
+            }
             ITrapImpactDelay impactDelay = ImpactDelay;
             float delay = (phase == TrapPhase.Trigger && impactDelay != null)
                 ? impactDelay.ImpactDelaySeconds
@@ -258,13 +261,12 @@ namespace GetOut.Interaction.Network
                 {
                     Victim = victim,
                     Effect = result.Effect,
-                    DropsMoneyBag = result.MoneyBagDropped,
                     Remaining = delay,
                 });
             }
             else
             {
-                HostLand(victim, in result.Effect, result.MoneyBagDropped);
+                HostApplyImpact(victim, in result.Effect);
             }
             // 소모는 앞 국면에만 — 규칙도 같은 조건으로 장부에서 지운다. 두 곳이 어긋나면
             // 장부에는 남은 함정이 실물만 사라지거나 그 반대가 된다.
