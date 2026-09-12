@@ -82,15 +82,20 @@ namespace GetOut.Interaction.Network
         // 쿨다운을 지불하는 근접 무기와 서열이 뒤집히지 않는 것은 피해 크기가 아니라
         // 이 빈도 제약이 잡아 준다.
         [SerializeField] private float _flourHitDamage = 20f;
-        // 뒤집어쓴 순간 잠깐 못 움직인다. <b>기절이 아니라 행동 불가(테이저건과 같은 칸)다.</b>
+        // 함정에 당한 직후 잠깐 못 움직이는 길이. <b>종류별 값이 아니라 하나를 공유한다.</b>
         //
-        // 기절(KnockedOut)을 쓰면 안 된다 — 원문이 기절을 15초 고정으로 못박았고 행동 제한
-        // 우선순위에 '체력 소진 기절'이 별도 칸으로 서 있다. 0.5초짜리를 거기 넣으면 같은
-        // 이름의 규칙이 둘이 된다. 행동 불가는 기절보다 낮은 칸이라 겹쳐도 순위가 성립한다.
+        // 밀가루는 뒤집어써서, 바운스 패드는 천장에 박혀서 — 원인은 달라도 결과는 "잠깐
+        // 아무것도 못 한다"로 같다. 값을 종류마다 두면 같은 상태가 함정 수만큼 생기고,
+        // 나중에 하나만 고쳐 서로 어긋난다.
         //
-        // 길이는 속박 홀드(3초)보다 한참 짧게 둔다. 그래야 밟자마자 묶이는 체포 사슬이
-        // 열리지 않는다 — 함정 피해가 단독으로 기절에 도달하지 않는다는 선과 같은 이유다.
-        [SerializeField] private float _flourStaggerSeconds = 0.5f;
+        // <b>기절이 아니라 행동 불가(테이저건과 같은 칸)다.</b> 기절(KnockedOut)을 쓰면
+        // 안 된다 — 원문이 기절을 15초 고정으로 못박았고 행동 제한 우선순위에 '체력 소진
+        // 기절'이 별도 칸으로 서 있다. 1초짜리를 거기 넣으면 같은 이름의 규칙이 둘이 된다.
+        // 행동 불가는 기절보다 낮은 칸이라 겹쳐도 순위가 성립한다.
+        //
+        // 길이는 속박 홀드(3초)보다 짧게 둔다. 그래야 밟자마자 묶이는 체포 사슬이 열리지
+        // 않는다 — 함정 피해가 단독으로 기절에 도달하지 않는다는 선과 같은 이유다.
+        [SerializeField] private float _trapStaggerSeconds = 1f;
         [SerializeField] private float _slimeDetectionRadius = 0.5f;
         [SerializeField] private float _slimeArmingSeconds = 1f;
         [SerializeField] private float _slimeMoveSpeedMultiplier = 0.5f;
@@ -578,7 +583,7 @@ namespace GetOut.Interaction.Network
                 new TrapEffect(
                     alertsOnTrigger: true,
                     moveSpeedMultiplier: 1f,
-                    effectSeconds: _flourStaggerSeconds,
+                    effectSeconds: _trapStaggerSeconds,
                     incapacitationOnTrigger: IncapacitationKind.Disabled,
                     damage: _flourHitDamage,
                     dropsMoneyBag: true,
