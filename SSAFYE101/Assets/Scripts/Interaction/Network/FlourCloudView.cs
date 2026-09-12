@@ -30,7 +30,11 @@ namespace GetOut.Interaction.Network
         [SerializeField] private GameObject _sack;
 
         // 집주인 화면에서의 불투명도 배수. 0에 가까울수록 면역이 강해지고, 1이면 도둑과 같다.
-        [SerializeField, Range(0f, 1f)] private float _homeownerOpacity = 0.22f;
+        [SerializeField, Range(0f, 1f)] private float _homeownerOpacity = 0.30f;
+        // 집주인 화면에서의 발생량 배수. 알파 혼합에서는 겹치는 <b>장수</b>가 불투명도를
+        // 만들기 때문에, 알갱이 알파만 낮추면 스무 장쯤 겹치는 순간 다시 막힌다 —
+        // 실제로 투과시키려면 장수도 같이 줄여야 한다.
+        [SerializeField, Range(0f, 1f)] private float _homeownerDensity = 0.14f;
 
         private NetworkPlacedTrapAuthority _trap;
         private InteractionLedgerContext _context;
@@ -38,6 +42,7 @@ namespace GetOut.Interaction.Network
         private float _cloudUntil = -1f;
         private float _cloudSeconds = 15f;
         private Color _cloudBaseColor = Color.white;
+        private float _cloudBaseRate = 1f;
 
         public override void Spawned()
         {
@@ -52,6 +57,7 @@ namespace GetOut.Interaction.Network
             if (_cloud != null)
             {
                 _cloudBaseColor = _cloud.main.startColor.color;
+                _cloudBaseRate = _cloud.emission.rateOverTime.constant;
                 _cloud.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             }
             ApplyLocalOpacity();
@@ -116,10 +122,12 @@ namespace GetOut.Interaction.Network
         // 이 피어의 역할로 구름 농도를 정한다. 판단 재료가 없으면 도둑 취급 —
         // 은닉 뷰와 같은 기준이다(안 보여야 할 것이 보이는 쪽이 진단하기 쉽다).
         //
-        // 농도를 <b>머티리얼이 아니라 파티클 시작 색으로</b> 낮춘다. 구름 머티리얼이 가산
-        // 혼합이라 알파만 줄이면 알갱이가 겹치는 순간 다시 흰색으로 포화한다 — 실제로 옅게
-        // 하려면 더해지는 밝기 자체를 낮춰야 한다. 덤으로 피어마다 머티리얼을 복제할 필요가
-        // 없어져 정리할 것도 사라진다.
+        // 농도를 <b>머티리얼이 아니라 파티클 설정으로</b> 낮춘다. 피어마다 머티리얼을
+        // 복제하지 않아도 되고 정리할 것도 없다.
+        //
+        // 두 값을 같이 내린다. 알파 혼합에서 최종 불투명도는 1 - (1 - a)^n 이라 <b>겹치는
+        // 장수 n이 알파 a만큼 중요하다</b> — 알파만 0.12까지 내려도 스무 장이 겹치면 다시
+        // 막혔다(실측). 장수를 줄여야 사이로 보인다.
         private void ApplyLocalOpacity()
         {
             if (_cloud == null || !LocalActorIsHomeowner())
@@ -129,8 +137,9 @@ namespace GetOut.Interaction.Network
             Color c = _cloudBaseColor;
             ParticleSystem.MainModule main = _cloud.main;
             main.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(c.r * _homeownerOpacity, c.g * _homeownerOpacity, c.b * _homeownerOpacity,
-                    c.a * _homeownerOpacity));
+                new Color(c.r, c.g, c.b, c.a * _homeownerOpacity));
+            ParticleSystem.EmissionModule emission = _cloud.emission;
+            emission.rateOverTime = _cloudBaseRate * _homeownerDensity;
         }
 
         private bool LocalActorIsHomeowner()

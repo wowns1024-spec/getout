@@ -493,7 +493,7 @@ ParticleSystem:
       serializedVersion: 2
       minMaxState: 0
       minColor: {r: 1, g: 1, b: 1, a: 1}
-      maxColor: {r: 0.43, g: 0.43, b: 0.41, a: 0.45}
+      maxColor: {r: 0.95, g: 0.94, b: 0.92, a: 0.85}
       maxGradient:
         serializedVersion: 2
         key0: {r: 1, g: 1, b: 1, a: 1}
@@ -5061,7 +5061,7 @@ ParticleSystemRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 3217b570b11b257469c5461f0457e5d4, type: 2}
+  - {fileID: 2100000, guid: a4529b91fcf974545adf380f4417ef4e, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -5537,7 +5537,8 @@ MonoBehaviour:
   _burst: {fileID: 2585897798957763068}
   _cloud: {fileID: 7080080995424912747}
   _sack: {fileID: 9018369503740193199}
-  _homeownerOpacity: 0.55
+  _homeownerOpacity: 0.3
+  _homeownerDensity: 0.13
 --- !u!1001 &2329140957378028437
 PrefabInstance:
   m_ObjectHideFlags: 0
