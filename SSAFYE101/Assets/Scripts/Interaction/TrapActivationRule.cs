@@ -83,17 +83,18 @@ namespace GetOut.Interaction
             // 배선이 어긋난 것이고, 조용히 무시하면 밟아도 안 터지는 유령 함정이 남는다.
             TrapDefinition definition = _catalog.Get(placement.Kind);
 
-            // 재무장 — 이 함정이 남긴 효과가 아직 살아 있으면 앞 국면이 열리지 않는다.
-            // 별도의 쿨다운 시계를 두지 않고 남은 효과의 수명이 그 역할을 한다.
+            // 재무장 — 아직 시각이 안 됐으면 앞 국면이 열리지 않는다.
             //
-            // 판단이 배우별이 아니라 <b>함정별</b>이라는 것이 핵심이다. 밀가루 구름을 처음
-            // 터뜨린 도둑과 뒤따라 들어온 도둑은 다른 배우지만, 구름이 하나뿐이므로 뒤따른
-            // 쪽도 명중이 아니라 구름만 받는다. 호출자의 체류 집합은 배우별 사실이라 이
-            // 질문에 답하지 못한다 — 그래서 국면을 여기서 덮어쓴다.
+            // 판단이 배우별이 아니라 <b>함정별</b>이라는 것이 핵심이다. 어떤 함정도 발동으로
+            // 소모되지 않으므로, 한 도둑이 터뜨린 직후 다른 도둑이 들어오면 곧바로 다시
+            // 터진다 — 호출자의 체류 집합은 배우별 사실이라 그 질문에 답하지 못한다.
+            // 주먹 기계는 팔이 아직 나와 있는데 또 때린 것이 되고, 밀가루는 구름 속을
+            // 따라 들어온 도둑이 명중 피해를 다시 받는다.
             //
-            // 잔존 수명이 없는 함정(LingerSeconds 0)에는 이 문이 없다. 기존 다섯 종은
-            // 호출자가 준 국면을 그대로 쓴다.
-            if (definition.HasTrapLinger && actor.MatchElapsedSeconds < placement.LingerUntilSeconds)
+            // 남기는 효과가 있는 종류에서는 그 효과의 수명이 곧 이 값이다. 없는 종류는
+            // 뒤 국면도 없으므로 이 구간 동안 아무 일도 일어나지 않는다 —
+            // 아래 TryGetEffect가 NoLingeringPhase로 거른다.
+            if (definition.HasRearm && actor.MatchElapsedSeconds < placement.RearmAtSeconds)
             {
                 phase = TrapPhase.Linger;
             }
@@ -110,12 +111,12 @@ namespace GetOut.Interaction
             // 그 자리가 영구 봉쇄 구역이 된다.
             if (phase == TrapPhase.Trigger)
             {
-                // 남길 효과가 있으면 그 수명을 여기서 적는다. 소모되는 함정이면 아래에서
-                // 기록 자체가 사라지므로 순서는 상관없다.
-                if (definition.HasTrapLinger)
+                // 다음에 열릴 시각을 여기서 적는다. 소모되는 함정이면 아래에서 기록 자체가
+                // 사라지므로 순서는 상관없다.
+                if (definition.HasRearm)
                 {
-                    _placements.MarkLingering(placementId,
-                        actor.MatchElapsedSeconds + definition.LingerSeconds);
+                    _placements.MarkRearming(placementId,
+                        actor.MatchElapsedSeconds + definition.RearmSeconds);
                 }
                 // "발동한 함정은 소모된다" — 재사용형 함정(정의값 false)이 생기면 남는다.
                 if (effect.ConsumedOnTrigger)
