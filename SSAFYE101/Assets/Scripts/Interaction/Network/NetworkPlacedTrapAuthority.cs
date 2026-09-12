@@ -143,7 +143,7 @@ namespace GetOut.Interaction.Network
                     ResolveMoneyBagDrop(victim, effect.MoneyBagDropSpot);
                 Context.MoneyBagAuthority.HostSyncReplicatedState();
             }
-            HostApplyEffect(victim, in effect);
+            HostApplyImpact(victim, in effect);
         }
 
         private void TickArming()
@@ -243,6 +243,11 @@ namespace GetOut.Interaction.Network
             // 동안 비켜서 무효가 되면 그 규칙이 아니게 된다.
             //
             // 드롭도 함께 미룬다. 보따리를 놓치는 것은 맞는 순간이지 발동한 순간이 아니다.
+            //
+            // <b>상태 축은 미루지 않는다.</b> 둔화·행동 불가의 원인은 함정에 걸렸다는 사실
+            // 자체고, 밀가루에서는 이것이 그대로 규칙이 된다 — 아래를 지나는 순간 묶여
+            // 떨어지는 자루를 피할 수 없다.
+            HostApplyStatus(victim, in result.Effect);
             ITrapImpactDelay impactDelay = ImpactDelay;
             float delay = (phase == TrapPhase.Trigger && impactDelay != null)
                 ? impactDelay.ImpactDelaySeconds
@@ -367,17 +372,36 @@ namespace GetOut.Interaction.Network
             return victim.position - move.normalized;
         }
 
-        private void HostApplyEffect(PlayerRef victim, in TrapEffect effect)
+        private bool TryGetVictim(PlayerRef victim, out NetworkObject avatar, out IDamageable damageable)
         {
-            if (!Runner.TryGetPlayerObject(victim, out NetworkObject avatar) || avatar == null)
+            damageable = null;
+            if (!Runner.TryGetPlayerObject(victim, out avatar) || avatar == null)
             {
-                return;
+                return false;
             }
-            IDamageable damageable = avatar.GetComponent<IDamageable>();
+            damageable = avatar.GetComponent<IDamageable>();
             if (damageable == null)
             {
                 // 아바타 프리팹에 Player의 체력 컴포넌트가 아직 안 붙었다 — 부착은 Player 파트 몫.
                 Debug.LogWarning("[NetworkPlacedTrapAuthority] 아바타에 IDamageable이 없다 — 함정 효과가 적용되지 않는다");
+                return false;
+            }
+            return true;
+        }
+
+        // <b>상태 축 — 걸리는 순간 곧바로 건다.</b>
+        //
+        // 둔화와 행동 불가의 원인은 함정에 걸렸다는 사실 자체지 물건이 닿은 충격이 아니다.
+        // 그래서 명중이 늦는 함정에서도 이쪽은 기다리지 않는다.
+        //
+        // 밀가루에서 이 구분이 그대로 규칙이 된다. 아래를 지나는 순간 1초 동안 못 움직이고,
+        // 그 사이에 자루가 떨어져(층고에 따라 0.74~1.00초) 그대로 맞는다 — <b>행동 불가의
+        // 길이가 낙하 시간에서 나온 값</b>이라, 걸린 사람이 빠져나갈 수 없다는 것이 연출이
+        // 아니라 수치로 보장된다.
+        private void HostApplyStatus(PlayerRef victim, in TrapEffect effect)
+        {
+            if (!TryGetVictim(victim, out NetworkObject avatar, out IDamageable damageable))
+            {
                 return;
             }
             // 이동 축. 중립 배수 1은 보내지 않는다 — 보내면 진행 중인 다른 둔화를 1로 덮어 지운다.
@@ -394,6 +418,22 @@ namespace GetOut.Interaction.Network
             if (effect.IncapacitationOnTrigger != IncapacitationKind.None)
             {
                 damageable.ApplyIncapacitation(effect.IncapacitationOnTrigger, effect.EffectSeconds, DamageSourceKind.Trap);
+                // 상태이상은 진행 중이던 행위를 끊는다 — 매 틱 재검증이 못 잡는 축이다
+                // (GAME_RULES 298행, 금고 절). 둔화만 있는 함정(슬라임)은 끊지 않는다.
+                Context.HostCancelActorActions(victim,
+                    HoldReasonMapping.ToCancelReason(HoldDenyReason.ActorIncapacitated, effect.IncapacitationOnTrigger));
+            }
+        }
+
+        // <b>충격 축 — 물건이 닿아야 생긴다.</b>
+        //
+        // 피해와 넉백은 맞아서 생기는 것이라, 자루가 아직 공중에 있는 동안에는 일어날 수
+        // 없다. 지연이 없는 함정에서는 상태 축과 같은 틱에 지나간다.
+        private void HostApplyImpact(PlayerRef victim, in TrapEffect effect)
+        {
+            if (!TryGetVictim(victim, out NetworkObject avatar, out IDamageable damageable))
+            {
+                return;
             }
             // 피해·넉백 축. 둘 다 0이면 요청을 보내지 않는다 — 체력이 0인 대상에게 0 피해를 보내면
             // Player 계산기가 기절을 새로 걸어 타이머가 되돌아간다. 넉백 세기는 Player가 초기 속도로
@@ -411,15 +451,11 @@ namespace GetOut.Interaction.Network
                     DamageSourceKind.Trap,
                     knockbackPower));
             }
-            // 순간 사건(피해·넉백·상태이상)은 진행 중이던 행위(홀드·금고 조작·설치)를 끊는다 — 매 틱
-            // 재검증이 못 잡는 축이다(GAME_RULES 298행, 금고 절). 둔화만 있는 함정(슬라임)은 끊지 않는다 —
-            // 취소 사유 목록에 둔화는 없다.
+            // 맞은 것도 진행 중이던 행위를 끊는다. 상태 축이 이미 끊었으면 여기서는 잡을
+            // 홀드가 남아 있지 않아 아무 일도 일어나지 않는다 — 다만 명중이 늦는 함정에서는
+            // 떨어지는 동안 새로 시작한 행위가 있을 수 있어 여기서도 물어야 한다.
             HoldCancelReason cancel = HoldCancelReason.None;
-            if (effect.IncapacitationOnTrigger != IncapacitationKind.None)
-            {
-                cancel = HoldReasonMapping.ToCancelReason(HoldDenyReason.ActorIncapacitated, effect.IncapacitationOnTrigger);
-            }
-            else if (effect.KnockbackDistanceMeters > 0f)
+            if (effect.KnockbackDistanceMeters > 0f)
             {
                 cancel = HoldCancelReason.Knockback;
             }
