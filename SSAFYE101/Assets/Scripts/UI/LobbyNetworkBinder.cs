@@ -164,6 +164,9 @@ namespace GetOut.UI
             HandleSessionAvailabilityChanged();
             HandleCreateRoomStateChanged(_session.CreateRoomState);
             HandleJoinRoomStateChanged(_session.JoinRoomState);
+
+            // 복귀로 새로 생긴 UI는 LobbyEntered를 다시 받지 못한다. 데이터 도착은 별도로 기다린다.
+            if (_session.IsInLobby) { HandleLobbyEntered(); }
         }
 
         private void UnbindSession()
