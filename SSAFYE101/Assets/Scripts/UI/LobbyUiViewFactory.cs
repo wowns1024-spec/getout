@@ -14,6 +14,8 @@ namespace GetOut.UI
         public TMP_Text NameLabel { get; set; }
         public TMP_Text StatusLabel { get; set; }
         public Image RoleAccent { get; set; }
+        public RawImage RoleIcon { get; set; }
+        public RawImage ReadyIcon { get; set; }
     }
 
     internal sealed class LobbyLoadoutItemView
@@ -24,6 +26,7 @@ namespace GetOut.UI
         public TMP_Text NameLabel { get; set; }
         public TMP_Text CountLabel { get; set; }
         public TMP_Text AvailabilityLabel { get; set; }
+        public GameObject KeyHint { get; set; }
     }
 
     internal sealed class LobbyRadialSlotView
@@ -87,7 +90,7 @@ namespace GetOut.UI
         public TMP_Text RoleButtonLabel { get; set; }
         public TMP_Text ReadyButtonLabel { get; set; }
         public TMP_Text CurrentRoleLabel { get; set; }
-        public TMP_Text CurrentRoleIcon { get; set; }
+        public RawImage CurrentRoleIcon { get; set; }
         public TMP_Text StartHelper { get; set; }
         public TMP_Text SelectedTrapLabel { get; set; }
         public LobbyLoadoutItemView WeaponHud { get; set; }
@@ -302,14 +305,14 @@ namespace GetOut.UI
                 new Rect(18, 0, 484, 48), CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
 
             RectTransform controls = AnchoredPanel(screen, "Panel_RoomControls", Vector2.one, Vector2.one,
-                new Vector2(-24, -24), new Vector2(432, 48), LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.72f));
+                new Vector2(-24, -24), new Vector2(384, 48), Color.clear);
             Text(view, controls, "RoomCodePrefix", "방 코드", "Code", new Rect(12, 0, 68, 48), CaptionS,
                 LobbyUiTokens.DisabledSurface, TextAlignmentOptions.Center);
             view.LobbyRoomCode = Text(null, controls, "RoomCode", "A7K9Q", "A7K9Q", new Rect(80, 0, 110, 48),
                 CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
-            view.CopyCodeButton = IconButton(view, controls, "Button_Copy", "C", "복사", "Copy", new Rect(204, 4, 40, 40));
-            view.LobbySettingsButton = IconButton(view, controls, "Button_Settings", "S", "설정", "Settings", new Rect(264, 4, 40, 40));
-            view.LobbyLeaveButton = IconButton(view, controls, "Button_Leave", "X", "나가기", "Leave", new Rect(324, 4, 40, 40));
+            view.CopyCodeButton = IconButton(view, controls, "Button_Copy", "action-copy", "복사", "Copy", new Rect(208, 0, 48, 48));
+            view.LobbySettingsButton = IconButton(view, controls, "Button_Settings", "action-settings", "설정", "Settings", new Rect(272, 0, 48, 48));
+            view.LobbyLeaveButton = IconButton(view, controls, "Button_Leave", "action-leave", "나가기", "Leave", new Rect(336, 0, 48, 48));
 
             BuildWorldStatusMarkers(screen, view);
 
@@ -320,8 +323,8 @@ namespace GetOut.UI
                 new Vector2(0, 24), new Vector2(840, 72), Color.clear, false);
             RectTransform roleCard = Panel(actionBar, "RoleCard", new Rect(0, 4, 302, 64),
                 LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.86f));
-            view.CurrentRoleIcon = Text(null, roleCard, "RoleIcon", "집", "H", new Rect(12, 0, 44, 64), LabelL,
-                LobbyUiTokens.HomeownerAmber, TextAlignmentOptions.Center);
+            view.CurrentRoleIcon = RawIcon(roleCard, "RoleIcon", new Rect(8, 8, 48, 48));
+            view.CurrentRoleIcon.texture = LobbyUiResources.LoadRoleIcon(true);
             view.CurrentRoleLabel = Text(null, roleCard, "CurrentRole", string.Empty, string.Empty,
                 new Rect(58, 4, 232, 56), CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.MidlineLeft);
             view.RoleButton = Button(null, actionBar, "Button_Role", string.Empty, string.Empty,
@@ -337,9 +340,9 @@ namespace GetOut.UI
             view.StartHelper.gameObject.SetActive(false);
 
             view.WeaponHud = BuildLoadoutHud(interactive, "Hud_Weapon", new Vector2(0, 0), new Vector2(0, 0),
-                new Vector2(24, 24), new Vector2(292, 88), false, view);
+                new Vector2(48, 44), new Vector2(300, 80), false, view);
             view.SelectedTrapHud = BuildLoadoutHud(interactive, "Hud_SelectedTrap", new Vector2(1, 0), new Vector2(1, 0),
-                new Vector2(-24, 24), new Vector2(360, 88), true, view);
+                new Vector2(-48, 44), new Vector2(320, 80), true, view);
             view.TrapHintRoot = view.SelectedTrapHud.Root;
             view.SelectedTrapLabel = view.SelectedTrapHud.NameLabel;
 
@@ -364,17 +367,22 @@ namespace GetOut.UI
             LobbyUiView view)
         {
             RectTransform marker = AnchoredPanel(parent, name, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                offset, new Vector2(190, 82), LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.78f));
+                offset, new Vector2(220, 40), Color.clear);
             LobbyPlayerStatusView status = new LobbyPlayerStatusView
             {
                 Root = marker.gameObject,
                 RoleAccent = Panel(marker, "RoleAccent", new Rect(0, 0, 5, 82), LobbyUiTokens.DisabledLabel).GetComponent<Image>(),
-                NameLabel = Text(null, marker, "Name", string.Empty, string.Empty, new Rect(14, 4, 164, 26), CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left),
-                StatusLabel = Text(null, marker, "Status", string.Empty, string.Empty, new Rect(14, 30, 164, 48), CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left)
+                RoleIcon = RawIcon(marker, "RoleIcon", new Rect(0, 0, 40, 40)),
+                ReadyIcon = RawIcon(marker, "ReadyIcon", new Rect(196, 8, 24, 24)),
+                NameLabel = Text(null, marker, "Name", string.Empty, string.Empty, new Rect(48, 8, 140, 24), CaptionS, Color.white, TextAlignmentOptions.Left),
+                StatusLabel = Text(null, marker, "Status", string.Empty, string.Empty, new Rect(56, 30, 176, 48), CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left)
             };
             status.NameLabel.overflowMode = TextOverflowModes.Ellipsis;
             status.NameLabel.textWrappingMode = TextWrappingModes.NoWrap;
             status.NameLabel.richText = false;
+            // 승인 World Marker는 역할·닉네임·준비 아이콘 한 행이다. 중복 상태 문구는 화면에서 숨긴다.
+            status.StatusLabel.gameObject.SetActive(false);
+            status.RoleAccent.gameObject.SetActive(false);
             view.AddPlayerStatus(status);
         }
 
@@ -383,30 +391,83 @@ namespace GetOut.UI
             RectTransform overlay = Panel(parent, "Overlay_TrapRadialWheel", FullRect(),
                 LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.48f), true);
             RectTransform wheel = AnchoredPanel(overlay, "Wheel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0, 48), new Vector2(480, 480), Color.clear, false);
+                new Vector2(0, 20), new Vector2(636, 636), Color.clear, false);
             view.RadialWheelHitArea = wheel;
 
-            for (int index = 0; index < 8; index++)
+            RectTransform center = AnchoredEmpty(wheel, "Center", new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(210, 112));
+            view.RadialCenterName = Text(null, center, "Name", string.Empty, string.Empty, new Rect(0, -3, 210, 47),
+                HeadingM, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
+            view.RadialCenterCount = Text(null, center, "Count", string.Empty, string.Empty, new Rect(0, 46, 210, 32),
+                LabelL, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
+            view.RadialCenterAvailability = Text(null, center, "Availability", string.Empty, string.Empty,
+                new Rect(0, 84, 210, 28), BodyM, LobbyUiTokens.DisabledSurface, TextAlignmentOptions.Center);
+
+            RectTransform footer = AnchoredPanel(overlay, "Footer", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1),
+                new Vector2(0, -302), new Vector2(360, 84), Color.clear, false);
+            RectTransform keycap = Panel(footer, "Keycap", new Rect(24, 0, 40, 40), Color.clear);
+            AddFrame(keycap, new Vector2(40, 40), WarmIvory, 2);
+            Text(view, keycap, "Key", "G", "G", new Rect(0, 0, 40, 40), CaptionS, WarmIvory, TextAlignmentOptions.Center);
+            Text(view, footer, "ReleaseHint", "키를 놓아 선택", "Release to select", new Rect(76, 0, 260, 40),
+                BodyM, LobbyUiTokens.WarmIvory, TextAlignmentOptions.MidlineLeft);
+            Text(view, footer, "CancelHint", "중앙으로 이동해 취소", "Move to center to cancel", new Rect(24, 44, 312, 30),
+                CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
+            return overlay;
+        }
+
+        internal static void ConfigureRadialSlots(LobbyUiView view, int count, int selectedIndex, int anchorIndex = 0)
+        {
+            int visibleCount = Mathf.Max(0, count);
+            EnsureRadialSlotCapacity(view, visibleCount);
+            for (int index = 0; index < view.RadialSlots.Count; index++)
             {
-                RectTransform slot = EmptyRect(wheel, $"Slot_{index + 1}");
+                LobbyRadialSlotView slot = view.RadialSlots[index];
+                bool visible = index < visibleCount;
+                slot.Root.SetActive(visible);
+                if (!visible) continue;
+
+                LobbyRadialLayout.GetAngles(visibleCount, anchorIndex, index, out float centerAngle, out float span);
+                float half = span * 0.5f;
+                bool selected = index == selectedIndex;
+                float radians = centerAngle * Mathf.Deg2Rad;
+                Vector2 direction = new Vector2(Mathf.Cos(radians), Mathf.Sin(radians));
+                slot.Direction = direction;
+                slot.Border.Configure(centerAngle - half, centerAngle + half,
+                    126f, 290f, selected ? LobbyUiTokens.WithAlpha(LobbyUiTokens.PlayfulYellow, 0.9f) :
+                    LobbyUiTokens.WithAlpha(LobbyUiTokens.WarmIvory, 0.78f), true, !selected);
+                slot.Fill.Configure(centerAngle - half, centerAngle + half,
+                    128f, 288f, LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.81f));
+                (slot.Root.transform as RectTransform).anchoredPosition = selected ? direction * 24f : Vector2.zero;
+                slot.Content.anchoredPosition = direction * 220f;
+                slot.NameLabel.color = selected ? LobbyUiTokens.PlayfulYellow : LobbyUiTokens.WarmIvory;
+                slot.SelectionArrow.SetActive(selected);
+                (slot.SelectionArrow.transform as RectTransform).anchoredPosition = direction * 94f;
+                slot.SelectionArrow.transform.localRotation = Quaternion.Euler(0, 0, centerAngle - 90f);
+            }
+        }
+
+        internal static void EnsureRadialSlotCapacity(LobbyUiView view, int requiredCount)
+        {
+            for (int index = view.RadialSlots.Count; index < requiredCount; index++)
+            {
+                RectTransform slot = EmptyRect(view.RadialWheelHitArea, $"Slot_{index + 1}");
+                // 재사용 슬롯은 중앙 안내보다 뒤에 그려져야 한다.
+                slot.SetSiblingIndex(index);
                 Stretch(slot);
                 LobbyRadialSegmentGraphic border = RadialGraphic(slot, "Border");
                 LobbyRadialSegmentGraphic fill = RadialGraphic(slot, "Fill");
                 RectTransform content = AnchoredEmpty(slot, "Content", new Vector2(0.5f, 0.5f),
-                    new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(136, 116));
-                RawImage icon = RawIcon(content, "Icon", new Rect(42, 0, 52, 52));
-                TMP_Text fallback = Text(null, content, "FallbackIcon", "?", "?", new Rect(42, 0, 52, 52),
+                    new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(180, 144));
+                RawImage icon = RawIcon(content, "Icon", new Rect(54, 0, 72, 72));
+                TMP_Text fallback = Text(null, content, "FallbackIcon", "?", "?", new Rect(54, 0, 72, 72),
                     HeadingM, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
-                TMP_Text name = Text(null, content, "Name", string.Empty, string.Empty, new Rect(0, 54, 136, 28),
-                    CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
-                TMP_Text count = Text(null, content, "Count", string.Empty, string.Empty, new Rect(0, 82, 136, 28),
-                    CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
+                TMP_Text name = Text(null, content, "Name", string.Empty, string.Empty, new Rect(0, 78, 180, 32),
+                    LabelL, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
+                TMP_Text count = Text(null, content, "Count", string.Empty, string.Empty, new Rect(0, 116, 180, 56),
+                    LabelL, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Top);
                 RectTransform arrow = AnchoredEmpty(slot, "SelectionArrow", new Vector2(0.5f, 0.5f),
-                    new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(40, 40));
-                RectTransform arrowLeft = Panel(arrow, "Left", new Rect(6, 16, 18, 5), LobbyUiTokens.PlayfulYellow);
-                RectTransform arrowRight = Panel(arrow, "Right", new Rect(16, 16, 18, 5), LobbyUiTokens.PlayfulYellow);
-                arrowLeft.localRotation = Quaternion.Euler(0, 0, -35f);
-                arrowRight.localRotation = Quaternion.Euler(0, 0, 35f);
+                    new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(24, 40));
+                RawIcon(arrow, "Artwork", new Rect(0, 0, 24, 40)).texture = LobbyUiResources.LoadUiIcon("radial-selection-arrow");
                 view.AddRadialSlot(new LobbyRadialSlotView
                 {
                     Root = slot.gameObject,
@@ -419,59 +480,6 @@ namespace GetOut.UI
                     CountLabel = count,
                     SelectionArrow = arrow.gameObject
                 });
-            }
-
-            RectTransform center = AnchoredEmpty(wheel, "Center", new Vector2(0.5f, 0.5f),
-                new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(154, 154));
-            LobbyRadialSegmentGraphic centerBorder = RadialGraphic(center, "Border");
-            centerBorder.Configure(-180f, 180f, 0f, 77f, LobbyUiTokens.WithAlpha(LobbyUiTokens.PlayfulYellow, 0.78f));
-            LobbyRadialSegmentGraphic centerFill = RadialGraphic(center, "Fill");
-            centerFill.Configure(-180f, 180f, 0f, 74f, LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.96f));
-            view.RadialCenterName = Text(null, center, "Name", string.Empty, string.Empty, new Rect(12, 24, 130, 32),
-                LabelL, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
-            view.RadialCenterCount = Text(null, center, "Count", string.Empty, string.Empty, new Rect(12, 60, 130, 28),
-                CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
-            view.RadialCenterAvailability = Text(null, center, "Availability", string.Empty, string.Empty,
-                new Rect(12, 92, 130, 28), CaptionS, LobbyUiTokens.DisabledSurface, TextAlignmentOptions.Center);
-
-            RectTransform footer = AnchoredPanel(overlay, "Footer", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 1),
-                new Vector2(0, -238), new Vector2(360, 84), Color.clear, false);
-            RectTransform keycap = Panel(footer, "Keycap", new Rect(24, 0, 40, 40), LobbyUiTokens.WarmIvory);
-            Text(view, keycap, "Key", "G", "G", new Rect(0, 0, 40, 40), CaptionS, LobbyUiTokens.InkNavy, TextAlignmentOptions.Center);
-            Text(view, footer, "ReleaseHint", "키를 놓아 선택", "Release to select", new Rect(76, 0, 260, 40),
-                BodyM, LobbyUiTokens.WarmIvory, TextAlignmentOptions.MidlineLeft);
-            Text(view, footer, "CancelHint", "중앙으로 이동해 취소", "Move to center to cancel", new Rect(24, 44, 312, 30),
-                CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
-            return overlay;
-        }
-
-        internal static void ConfigureRadialSlots(LobbyUiView view, int count, int selectedIndex)
-        {
-            int visibleCount = Mathf.Min(count, view.RadialSlots.Count);
-            float step = visibleCount > 0 ? 360f / visibleCount : 360f;
-            for (int index = 0; index < view.RadialSlots.Count; index++)
-            {
-                LobbyRadialSlotView slot = view.RadialSlots[index];
-                bool visible = index < visibleCount;
-                slot.Root.SetActive(visible);
-                if (!visible) continue;
-
-                float centerAngle = 90f - step * index;
-                float half = step * 0.5f;
-                bool selected = index == selectedIndex;
-                float radians = centerAngle * Mathf.Deg2Rad;
-                Vector2 direction = new Vector2(Mathf.Cos(radians), Mathf.Sin(radians));
-                slot.Direction = direction;
-                slot.Border.Configure(centerAngle - half + 1.2f, centerAngle + half - 1.2f,
-                    82f, 192f, selected ? LobbyUiTokens.PlayfulYellow : LobbyUiTokens.WithAlpha(LobbyUiTokens.WarmIvory, 0.88f));
-                slot.Fill.Configure(centerAngle - half + 2.4f, centerAngle + half - 2.4f,
-                    85f, 189f, LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, selected ? 0.98f : 0.88f));
-                (slot.Root.transform as RectTransform).anchoredPosition = selected ? direction * 18f : Vector2.zero;
-                slot.Content.anchoredPosition = direction * 137f;
-                slot.NameLabel.color = selected ? LobbyUiTokens.PlayfulYellow : LobbyUiTokens.WarmIvory;
-                slot.SelectionArrow.SetActive(selected);
-                (slot.SelectionArrow.transform as RectTransform).anchoredPosition = direction * 98f;
-                slot.SelectionArrow.transform.localRotation = Quaternion.Euler(0, 0, centerAngle - 90f);
             }
         }
 
@@ -600,29 +608,33 @@ namespace GetOut.UI
             LobbyUiView view)
         {
             RectTransform root = AnchoredPanel(parent, name, anchor, pivot, position, size,
-                LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.86f));
-            float iconX = showKeyHint ? 78f : 12f;
-            float contentX = iconX + 68f;
+                Color.clear);
+            float iconX = showKeyHint ? 136f : 0f;
+            float contentX = iconX + 64f;
+            RectTransform hint = null;
 
             if (showKeyHint)
             {
-                RectTransform keycap = Panel(root, "Keycap", new Rect(12, 10, 40, 40), LobbyUiTokens.WarmIvory);
+                hint = EmptyRect(root, "KeyHint");
+                SetRect(hint, new Rect(0, 20, 124, 40));
+                RectTransform keycap = Panel(hint, "Keycap", new Rect(0, 0, 40, 40), Color.clear);
+                AddFrame(keycap, new Vector2(40, 40), WarmIvory, 2);
                 Text(view, keycap, "Key", "G", "G", new Rect(0, 0, 40, 40), CaptionS,
-                    LobbyUiTokens.InkNavy, TextAlignmentOptions.Center);
-                Text(view, root, "Action", "선택", "Select", new Rect(6, 54, 62, 24), CaptionS,
-                    LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
+                    WarmIvory, TextAlignmentOptions.Center);
+                Text(view, hint, "Action", "함정 선택", "Select trap", new Rect(48, -4, 80, 48), CaptionS,
+                    WarmIvory, TextAlignmentOptions.MidlineLeft);
             }
 
-            RawImage icon = RawIcon(root, "Icon", new Rect(iconX, 12, 64, 64));
-            TMP_Text fallback = Text(null, root, "FallbackIcon", "?", "?", new Rect(iconX, 12, 64, 64),
+            RawImage icon = RawIcon(root, "Icon", new Rect(iconX, 12, 56, 56));
+            TMP_Text fallback = Text(null, root, "FallbackIcon", "?", "?", new Rect(iconX, 12, 56, 56),
                 HeadingM, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
             TMP_Text itemName = Text(null, root, "Name", string.Empty, string.Empty,
-                new Rect(contentX, 8, size.x - contentX - 10, 34), LabelL,
+                new Rect(contentX, -1, size.x - contentX, 24), CaptionS,
                 LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
             TMP_Text count = Text(null, root, "Count", string.Empty, string.Empty,
-                new Rect(contentX, 42, 92, 34), LabelL, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
+                new Rect(contentX, 24, size.x - contentX, 32), LabelL, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
             TMP_Text availability = Text(null, root, "Availability", string.Empty, string.Empty,
-                new Rect(contentX + 94, 46, size.x - contentX - 102, 28), CaptionS,
+                new Rect(contentX, 57, size.x - contentX, 24), CaptionS,
                 LobbyUiTokens.DisabledSurface, TextAlignmentOptions.Left);
             itemName.textWrappingMode = TextWrappingModes.NoWrap;
             itemName.overflowMode = TextOverflowModes.Ellipsis;
@@ -631,6 +643,7 @@ namespace GetOut.UI
             return new LobbyLoadoutItemView
             {
                 Root = root.gameObject,
+                KeyHint = hint != null ? hint.gameObject : null,
                 Icon = icon,
                 FallbackIcon = fallback,
                 NameLabel = itemName,
@@ -643,25 +656,67 @@ namespace GetOut.UI
             LobbyUiView view,
             RectTransform parent,
             string name,
-            string glyph,
+            string iconName,
             string korean,
             string english,
             Rect rect)
         {
-            RectTransform root = Panel(parent, name, rect, LobbyUiTokens.WithAlpha(LobbyUiTokens.WarmIvory, 0.08f), true);
+            RectTransform root = EmptyRect(parent, name);
+            SetRect(root, rect);
+            bool danger = iconName == "action-leave";
+            RectTransform visual = Panel(root, "Visual", new Rect(0, 0, 48, 48), danger ? Error : WarmIvory, true);
+            Outline border = visual.gameObject.AddComponent<Outline>();
+            border.effectDistance = new Vector2(2, -2);
+            border.effectColor = InkNavy;
+            border.enabled = !danger;
             Button button = root.gameObject.AddComponent<Button>();
-            button.targetGraphic = root.GetComponent<Image>();
-            button.transition = Selectable.Transition.ColorTint;
-            ColorBlock colors = button.colors;
-            colors.normalColor = Color.white;
-            colors.highlightedColor = LobbyUiTokens.PlayfulYellow;
-            colors.pressedColor = LobbyUiTokens.HomeownerAmber;
-            colors.disabledColor = LobbyUiTokens.DisabledBorder;
-            colors.colorMultiplier = 1f;
-            button.colors = colors;
-            Text(view, root, "Glyph", glyph, glyph, new Rect(0, 0, rect.width, rect.height), LabelL,
-                LobbyUiTokens.WarmIvory, TextAlignmentOptions.Center);
+            button.targetGraphic = visual.GetComponent<Image>();
+            button.transition = Selectable.Transition.None;
+            RawImage icon = RawIcon(visual, "Icon", new Rect(12, 12, 24, 24));
+            icon.texture = iconName != null ? LobbyUiResources.LoadUiIcon(iconName) : null;
+            icon.material = LobbyUiResources.LoadIconSilhouetteMaterial();
+            icon.color = InkNavy;
+            icon.gameObject.SetActive(icon.texture != null);
+            TMP_Text label = Text(null, visual, "Glyph", "", "",
+                new Rect(0, 0, 48, 48), LabelL, InkNavy, TextAlignmentOptions.Center);
+            RectTransform focus = Panel(root, "FocusRing", new Rect(-6, -6, 60, 60), Color.clear);
+            AddFrame(focus, new Vector2(60, 60), InkNavy, 4);
+            AddFrame(focus, new Vector2(60, 60), PlayfulYellow, 2);
+            RectTransform tip = Panel(root, "Tooltip", new Rect(-80, 60, 160, 32), InkNavy);
+            Text(view, tip, "AccessibleName", korean, english, new Rect(8, 0, 144, 32), CaptionS, WarmIvory, TextAlignmentOptions.Center);
+            var feedback = root.gameObject.AddComponent<LobbyUiButtonFeedback>();
+            feedback.Configure(visual, focus.GetComponent<Image>(), null, button, label, border);
+            feedback.ConfigureIcon(icon, tip.gameObject, danger);
             return button;
+        }
+
+        private static void AddFrame(RectTransform parent, Vector2 size, Color color, float stroke)
+        {
+            Panel(parent, "Top", new Rect(0, 0, size.x, stroke), color);
+            Panel(parent, "Bottom", new Rect(0, size.y - stroke, size.x, stroke), color);
+            Panel(parent, "Left", new Rect(0, 0, stroke, size.y), color);
+            Panel(parent, "Right", new Rect(size.x - stroke, 0, stroke, size.y), color);
+        }
+
+        internal static void RefreshLoadoutLayout(LobbyLoadoutItemView item)
+        {
+            float width = Mathf.Min(280f, Mathf.Max(64f, item.NameLabel.preferredWidth,
+                item.CountLabel.preferredWidth, item.AvailabilityLabel.preferredWidth));
+            float x = item.NameLabel.rectTransform.anchoredPosition.x;
+            RectTransform root = (RectTransform)item.Root.transform;
+            root.sizeDelta = new Vector2(x + width, 80);
+            foreach (TMP_Text text in new[] { item.NameLabel, item.CountLabel, item.AvailabilityLabel })
+                text.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+        }
+
+        internal static void RefreshLobbyLayout(LobbyUiView view)
+        {
+            RectTransform screen = (RectTransform)view.PartyLobbyScreen.transform;
+            RectTransform actions = (RectTransform)view.RoleButton.transform.parent;
+            // 좁은 화면비에서는 가장자리 HUD 위에 액션 행을 올려 조작 영역 겹침을 막는다.
+            float needed = actions.rect.width + 2 * Mathf.Max(((RectTransform)view.WeaponHud.Root.transform).rect.width,
+                ((RectTransform)view.SelectedTrapHud.Root.transform).rect.width) + 120;
+            actions.anchoredPosition = new Vector2(0, screen.rect.width < needed ? 148 : 24);
         }
 
         private static RawImage RawIcon(RectTransform parent, string name, Rect rect)
@@ -770,6 +825,7 @@ namespace GetOut.UI
             // Ring과 화살표는 독립 Layer이며 입력과 Layout에 관여하지 않는다.
             RectTransform focus = Panel(rootRect, "FocusRing", new Rect(-6, -6, rect.width + 12, rect.height + 12), Color.clear);
             Color ringColor = danger ? InkNavy : PlayfulYellow;
+            if (parent.name == "Bar_LobbyActions") AddFrame(focus, new Vector2(rect.width + 12, rect.height + 12), InkNavy, 4);
             Panel(focus, "Top", new Rect(0, 0, rect.width + 12, 2), ringColor);
             Panel(focus, "Bottom", new Rect(0, rect.height + 10, rect.width + 12, 2), ringColor);
             Panel(focus, "Left", new Rect(0, 0, 2, rect.height + 12), ringColor);
@@ -779,10 +835,15 @@ namespace GetOut.UI
             if (!danger)
             {
                 hover = Panel(visual, "HoverArrow", new Rect(6, rect.height / 2 - 6, 12, 12), Color.clear);
-                RectTransform upper = Panel(hover, "Upper", new Rect(1, 0, 9, 3), PlayfulYellow);
-                upper.localRotation = Quaternion.Euler(0, 0, -35);
-                RectTransform lower = Panel(hover, "Lower", new Rect(1, 10, 9, 3), PlayfulYellow);
-                lower.localRotation = Quaternion.Euler(0, 0, 35);
+                if (parent.name == "Bar_LobbyActions")
+                    RawIcon(hover, "Artwork", new Rect(0, 0, 12, 12)).texture = LobbyUiResources.LoadUiIcon("button-hover-arrow");
+                else
+                {
+                    RectTransform upper = Panel(hover, "Upper", new Rect(1, 0, 9, 3), PlayfulYellow);
+                    upper.localRotation = Quaternion.Euler(0, 0, -35);
+                    RectTransform lower = Panel(hover, "Lower", new Rect(1, 10, 9, 3), PlayfulYellow);
+                    lower.localRotation = Quaternion.Euler(0, 0, 35);
+                }
             }
             label = Text(view, visual, "Label", korean, english,
                 new Rect(ButtonPadding, 0, rect.width - ButtonPadding * 2, rect.height),

@@ -75,7 +75,6 @@ namespace GetOut.UI
 
             BindController();
             BindSession();
-            BindLoadout();
 
             _services.LobbyAvailable += HandleLobbyAvailable;
 
@@ -177,6 +176,8 @@ namespace GetOut.UI
 
         private void BindLoadout()
         {
+            if (ReferenceEquals(_loadout, _services.LobbyLoadout)) return;
+            if (_loadout != null) UnbindLoadout();
             _loadout = _services.LobbyLoadout;
             if (_loadout == null)
             {
@@ -230,8 +231,11 @@ namespace GetOut.UI
 
         private void HandleLobbyAvailable()
         {
-            if (_lobby != null) { return; }
             if (_services == null) { return; }
+
+            // 로드아웃은 방 입장 완료 직전에 생성된다. 메인 메뉴의 null을 계속 보존하지 않는다.
+            BindLoadout();
+            if (_lobby != null) { return; }
 
             _lobby = _services.Lobby;
 
@@ -264,6 +268,8 @@ namespace GetOut.UI
         /// </summary>
         private void DetachLobby()
         {
+            if (_loadout != null) UnbindLoadout();
+            if (_controller != null) _controller.PresentLoadout(null, null);
             if (_lobby == null) { return; }
 
             _lobby.RoomChanged -= HandleRoomChanged;
