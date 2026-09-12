@@ -36,18 +36,6 @@ namespace GetOut.Interaction.Network
         // 집주인 화면에서의 불투명도 배수. 0에 가까울수록 면역이 강해지고, 1이면 도둑과 같다.
         [SerializeField, Range(0f, 1f)] private float _homeownerOpacity = 0.22f;
 
-        // 낙하 가속도. 시간을 고정하지 않고 거리에서 뽑는다 — 고정하면 층고가 높을수록
-        // 빨라져 5m 천장에서 22m/s로 꽂힌다.
-        //
-        // <b>천장이 높을수록 느리게 떨어지는 것이 이 함정 군의 축이다.</b> 기획서가 신규
-        // 4종의 공통 성질로 세운 "공간의 치수가 곧 위력" — 높은 천장은 떨어지는 동안
-        // 피할 틈을 주고 낮은 천장은 즉발이다. 시간을 고정하면 그 축이 지워진다.
-        //
-        // 늦게 서는 것은 문제가 아니다. 피해와 돈보따리는 기둥에 들어오는 순간 호스트에서
-        // 이미 끝났고, 구름은 15초 서 있어 가장 높은 자리의 0.8초도 그 5%다.
-        [SerializeField] private float _fallGravity = 9.81f;
-        // 아무리 높아도 이보다 오래 끌지 않는다. 허공에 설치된 경우의 안전망이다.
-        [SerializeField] private float _maxFallSeconds = 1.2f;
         // 이보다 가까우면 떨어뜨리지 않고 그 자리에서 터뜨린다(천장이 낮은 자리).
         [SerializeField] private float _minFallMeters = 0.25f;
 
@@ -162,14 +150,14 @@ namespace GetOut.Interaction.Network
             SetSackVisible(true);
             _fallFrom = _sack.transform.position;
             _fallTo = _column.ImpactPoint;
-            float distance = Vector3.Distance(_fallFrom, _fallTo);
-            if (distance < _minFallMeters || _fallGravity <= 0f)
+            // 낙하 시간은 기둥이 잰 값을 그대로 쓴다 — 여기서 따로 구하면 연출과 판정이
+            // 다른 순간을 가리키고, 자루가 닿기 전에 피해가 들어가거나 그 반대가 된다.
+            _fallSeconds = _column.FallSeconds;
+            if (Vector3.Distance(_fallFrom, _fallTo) < _minFallMeters || _fallSeconds <= 0f)
             {
                 Impact();
                 return;
             }
-            // d = ½gt² 를 뒤집는다. 아래 Fall()의 k*k 가 그대로 이 곡선이다.
-            _fallSeconds = Mathf.Min(_maxFallSeconds, Mathf.Sqrt(2f * distance / _fallGravity));
             // 떨어지면서 조금 넘어간다. 축을 자루의 긴 쪽에 걸어 뒤집히지 않게 한다.
             _fallSpin = Quaternion.AngleAxis(38f, _sack.transform.right);
             _falling = true;

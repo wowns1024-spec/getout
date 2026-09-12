@@ -22,7 +22,7 @@ namespace GetOut.Interaction.Network
     // 길이는 각 피어가 스스로 잰다. 씬 지오메트리가 모든 피어에서 같으므로 같은 답이
     // 나오고, 복제할 것이 늘지 않는다(FloorCollapseView가 타일을 찾는 것과 같은 문법).
     [RequireComponent(typeof(NetworkPlacedTrapAuthority))]
-    public sealed class FlourFallColumn : NetworkBehaviour
+    public sealed class FlourFallColumn : NetworkBehaviour, ITrapImpactDelay
     {
         // 기둥. 비워두면 스폰 시 만들어 붙인다.
         [SerializeField] private CapsuleCollider _column;
@@ -41,12 +41,31 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _fallbackLength = 3f;
         // 구름 중심을 아래 바닥에서 이만큼 띄운다. 사람 가슴 높이.
         [SerializeField] private float _cloudHeightAboveFloor = 1.3f;
-        // 떨어진 자루가 터지는 높이. 사람 머리 — 위에서 떨어진 물건이 사람에게 닿는 곳이다.
-        // 구름 중심(가슴)과 다른 값인 것이 맞다. 구름은 선 자리이고 이것은 부딪히는 자리다.
-        [SerializeField] private float _impactHeightAboveFloor = 1.7f;
+        // 떨어진 자루가 터지는 높이. <b>바닥</b>이다.
+        //
+        // 머리 높이(1.7m)로 두려다 접었다. 낙하가 자유낙하라 층고가 높으면 0.83초가 걸리고
+        // 그 사이 달리는 도둑은 3~4m를 간다 — 아무도 없는 허공에서 터지는 것이 오히려 흔한
+        // 경우가 된다. 바닥은 누가 어디 있든 늘 맞는 그림이고, "지금 밑에 누가 있나"를 각
+        // 피어가 따로 묻지 않아도 된다(뷰가 피어마다 다른 답을 낼 여지가 사라진다).
+        //
+        // 시야를 가리는 것은 여전히 구름이고 그 중심은 가슴 높이다 — 터지는 자리와 서는
+        // 자리가 다른 것이 맞다.
+        [SerializeField] private float _impactHeightAboveFloor = 0.15f;
+        // 낙하 가속도. 시간을 고정하지 않고 거리에서 뽑는다 — 고정하면 층고가 높을수록
+        // 빨라져 5m 천장에서 22m/s로 꽂힌다. 천장이 높을수록 느리게 떨어지는 것이
+        // 이 함정 군의 축("공간의 치수가 곧 위력")이다.
+        [SerializeField] private float _fallGravity = 9.81f;
+        // 아무리 높아도 이보다 오래 끌지 않는다. 허공에 설치된 경우의 안전망이다.
+        [SerializeField] private float _maxFallSeconds = 1.2f;
 
         // 자루가 터지는 지점(월드). 낙하 연출이 도착점으로 읽는다.
         public Vector3 ImpactPoint { get; private set; }
+
+        // 발동에서 명중까지 — 자루가 떨어지는 데 걸리는 시간. 연출과 판정이 같은 값을 써야
+        // 자루가 닿는 순간에 피해가 들어간다.
+        public float FallSeconds { get; private set; }
+
+        public float ImpactDelaySeconds => FallSeconds;
 
         public override void Spawned()
         {
@@ -55,6 +74,18 @@ namespace GetOut.Interaction.Network
             ApplyColumn(drop);
             LowerCloud(drop);
             ImpactPoint = PointAbove(drop, _impactHeightAboveFloor);
+            FallSeconds = MeasureFall();
+        }
+
+        // d = ½gt² 를 뒤집는다. 낙하 연출의 가속 곡선(k²)이 그대로 이 식이다.
+        private float MeasureFall()
+        {
+            float distance = Vector3.Distance(transform.position, ImpactPoint);
+            if (distance <= 0.01f || _fallGravity <= 0f)
+            {
+                return 0f;
+            }
+            return Mathf.Min(_maxFallSeconds, Mathf.Sqrt(2f * distance / _fallGravity));
         }
 
         // 바닥에서 이만큼 띄운 자리. 층고가 그보다 낮으면(기어다니는 공간) 천장 바로 아래다.

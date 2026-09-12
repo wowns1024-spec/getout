@@ -37,6 +37,32 @@ namespace GetOut.Interaction.Network
         // 남는 함정의 경계 발동용 — 감지 범위 안에서 이미 터뜨린 도둑. 나가면 지운다(OnTriggerExit).
         private readonly HashSet<PlayerRef> _triggeredInside = new HashSet<PlayerRef>();
 
+        // 아직 닿지 않은 명중. 밀가루처럼 발동과 명중 사이에 시간이 있는 함정만 쌓인다.
+        private struct PendingImpact
+        {
+            public PlayerRef Victim;
+            public TrapEffect Effect;
+            public bool DropsMoneyBag;
+            public float Remaining;
+        }
+        private readonly List<PendingImpact> _pendingImpacts = new List<PendingImpact>();
+        private ITrapImpactDelay _impactDelay;
+        private bool _impactDelayResolved;
+
+        // 부품이 없는 것도 답이므로 한 번만 찾고 결과를 기억한다.
+        private ITrapImpactDelay ImpactDelay
+        {
+            get
+            {
+                if (!_impactDelayResolved)
+                {
+                    _impactDelay = GetComponent<ITrapImpactDelay>();
+                    _impactDelayResolved = true;
+                }
+                return _impactDelay;
+            }
+        }
+
         // 회수 규칙은 여기서 만들지 않는다 — placementId가 HostInitialize로 온다.
         protected override IHoldInteractionRule CreateRule() => null;
 
@@ -78,6 +104,46 @@ namespace GetOut.Interaction.Network
         {
             base.FixedUpdateNetwork(); // 회수 홀드 생명주기
             TickArming();
+            TickPendingImpacts();
+        }
+
+        // 떨어지는 중인 명중을 익힌다. 남은 시간을 깎는 것은 작동 준비(TickArming)와 같은
+        // 문법이다 — 규칙 층의 재무장이 시각 하나를 쓰는 것과 달리, 이쪽은 함정 하나의
+        // 수명 안에서만 살고 늦게 합류한 피어가 이어받을 것이 없다.
+        private void TickPendingImpacts()
+        {
+            if (!HasStateAuthority || _pendingImpacts.Count == 0)
+            {
+                return;
+            }
+            for (int i = _pendingImpacts.Count - 1; i >= 0; i--)
+            {
+                PendingImpact pending = _pendingImpacts[i];
+                pending.Remaining -= Runner.DeltaTime;
+                if (pending.Remaining > 0f)
+                {
+                    _pendingImpacts[i] = pending;
+                    continue;
+                }
+                _pendingImpacts.RemoveAt(i);
+                HostLand(pending.Victim, in pending.Effect, pending.DropsMoneyBag);
+            }
+        }
+
+        // 명중이 닿는 순간. 발동 즉시든 떨어진 뒤든 여기를 지난다.
+        //
+        // <b>돈보따리를 놓치는 것은 맞는 순간이다.</b> 그래서 드롭도 함께 미룬다 — 자루가
+        // 아직 공중에 있는데 손에서 보따리가 떨어지면 원인이 없는 결과가 된다. 떨어뜨리는
+        // 자리는 그때의 피해자 자리라, 떨어지는 동안 움직였으면 움직인 만큼 따라간다.
+        private void HostLand(PlayerRef victim, in TrapEffect effect, bool dropsMoneyBag)
+        {
+            if (dropsMoneyBag && Context != null && Context.MoneyBagAuthority != null)
+            {
+                Context.MoneyBagAuthority.transform.position =
+                    ResolveMoneyBagDrop(victim, effect.MoneyBagDropSpot);
+                Context.MoneyBagAuthority.HostSyncReplicatedState();
+            }
+            HostApplyEffect(victim, in effect);
         }
 
         private void TickArming()
@@ -168,18 +234,33 @@ namespace GetOut.Interaction.Network
                 TriggerCount++;
             }
             _triggeredInside.Add(victim);
-            // 돈보따리가 떨어졌으면 실물을 옮긴다. 어느 자리인지는 정의가 고른다.
+            // 명중이 닿기까지 시간이 걸리는 함정이 있다 — 밀가루는 자루가 떨어져야 맞는다.
+            // 부품이 붙어 있으면 그 시간만큼 미루고, 없으면 곧바로 닿는다. 권한은 함정
+            // 종류를 묻지 않는다.
             //
-            // 여기가 넉백(HostApplyEffect)보다 앞이라는 것이 그대로 규칙이 된다 —
-            // 보따리는 <b>밀려나기 전</b> 자리에 떨어진다. 손에서 놓치는 것은 맞는
-            // 순간이지 착지 지점이 아니다.
-            if (result.MoneyBagDropped && Context.MoneyBagAuthority != null)
+            // <b>피해자는 여기서 확정된다.</b> 닿을 때 다시 누가 있는지 보지 않는다 —
+            // "아래를 지나가면 발동한다"가 규칙이고(사용자 확정 2026-09-12), 떨어지는
+            // 동안 비켜서 무효가 되면 그 규칙이 아니게 된다.
+            //
+            // 드롭도 함께 미룬다. 보따리를 놓치는 것은 맞는 순간이지 발동한 순간이 아니다.
+            ITrapImpactDelay impactDelay = ImpactDelay;
+            float delay = (phase == TrapPhase.Trigger && impactDelay != null)
+                ? impactDelay.ImpactDelaySeconds
+                : 0f;
+            if (delay > 0f)
             {
-                Context.MoneyBagAuthority.transform.position =
-                    ResolveMoneyBagDrop(victim, result.Effect.MoneyBagDropSpot);
-                Context.MoneyBagAuthority.HostSyncReplicatedState();
+                _pendingImpacts.Add(new PendingImpact
+                {
+                    Victim = victim,
+                    Effect = result.Effect,
+                    DropsMoneyBag = result.MoneyBagDropped,
+                    Remaining = delay,
+                });
             }
-            HostApplyEffect(victim, in result.Effect);
+            else
+            {
+                HostLand(victim, in result.Effect, result.MoneyBagDropped);
+            }
             // 소모는 앞 국면에만 — 규칙도 같은 조건으로 장부에서 지운다. 두 곳이 어긋나면
             // 장부에는 남은 함정이 실물만 사라지거나 그 반대가 된다.
             if (phase == TrapPhase.Trigger && result.Effect.ConsumedOnTrigger)
