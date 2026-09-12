@@ -493,7 +493,7 @@ ParticleSystem:
       serializedVersion: 2
       minMaxState: 0
       minColor: {r: 1, g: 1, b: 1, a: 1}
-      maxColor: {r: 0.96, g: 0.95, b: 0.92, a: 1}
+      maxColor: {r: 0.43, g: 0.43, b: 0.41, a: 0.45}
       maxGradient:
         serializedVersion: 2
         key0: {r: 1, g: 1, b: 1, a: 1}
@@ -874,7 +874,7 @@ ParticleSystem:
         m_RotationOrder: 4
     randomizeRotationDirection: 0
     gravitySource: 0
-    maxNumParticles: 260
+    maxNumParticles: 420
     customEmitterVelocity: {x: 0, y: 0, z: 0}
     size3D: 0
     rotation3D: 0
@@ -1021,7 +1021,7 @@ ParticleSystem:
     sphericalDirectionAmount: 0
     randomPositionAmount: 0
     radius:
-      value: 0.85
+      value: 1.4
       mode: 0
       spread: 0
       speed:
@@ -1140,7 +1140,7 @@ ParticleSystem:
     rateOverTime:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 60
+      scalar: 105
       minScalar: 10
       maxCurve:
         serializedVersion: 2
@@ -5537,7 +5537,7 @@ MonoBehaviour:
   _burst: {fileID: 2585897798957763068}
   _cloud: {fileID: 7080080995424912747}
   _sack: {fileID: 9018369503740193199}
-  _homeownerOpacity: 0.35
+  _homeownerOpacity: 0.55
 --- !u!1001 &2329140957378028437
 PrefabInstance:
   m_ObjectHideFlags: 0
