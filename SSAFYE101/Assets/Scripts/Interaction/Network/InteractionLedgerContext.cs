@@ -53,10 +53,11 @@ namespace GetOut.Interaction.Network
         // Player 어셈블리 참조가 생겨 두지 않는다). 실제 몇 m 밀리는지는 플레이테스트에서 맞춘다.
         [SerializeField] private float _knockbackSpeedPerMeter = 6.91f;
         // 주먹 기계 — 벽 전용. 반경은 "옆을 스치면 걸린다"라 레고보다 넓게 잡는다(복도 폭 절반쯤).
-        // 넉백은 방망이(3m)보다 세게 — 밀려난 곳이 이 함정의 값이라 계단·구멍까지 닿아야 한다.
+        // 넉백은 바나나와 같은 6m다. 서열이 아니라 방향으로 갈리게 한다 — 바나나는 가던
+        // 방향으로 더 보내고(제동 상실) 주먹은 가려는 방향의 반대로 되돌려 보낸다(진행 차단).
         [SerializeField] private float _punchDetectionRadius = 1.2f;
         [SerializeField] private float _punchArmingSeconds = 1f;
-        [SerializeField] private float _punchKnockbackMeters = 4.5f;
+        [SerializeField] private float _punchKnockbackMeters = 6f;
         // 팔이 나갔다 들어오는 연출이 0.75초(예비 0.08 + 타격 0.08 + 정지 0.14 + 복귀 0.45)다.
         // 그 사이에 다른 도둑이 지나면 팔이 이미 나와 있는데 또 때린 것이 되므로, 연출보다
         // 길게 잡아 기계가 제 자리로 돌아온 뒤에만 다시 열리게 한다.
@@ -491,8 +492,10 @@ namespace GetOut.Interaction.Network
             // 근접 무기보다 세게 잡았다. 기절은 주지 않는다 — 미는 것으로 끝내야 밀려난 곳이
             // 값이 되고, 기절까지 주면 그 조합을 볼 수 없다.
             //
-            // 원점이 함정 자리라 벽에서 바깥으로 밀린다(318의 방향 축). 바나나의 "진행 방향
-            // 반대"를 쓰면 벽을 따라 앞으로 미끄러져 벽 함정의 뜻이 사라진다.
+            // 원점이 피해자 앞쪽이라 가려던 방향의 반대로 밀린다(318의 방향 축) — 복도를
+            // 지나려는 도둑을 왔던 길로 되돌려 보낸다. 벽에서 직각으로 미는 방식(TrapPosition)도
+            // 썼었는데, 그러면 "밀려난 곳이 값"이 되어 바나나와 축이 겹친다(둘 다 어디로
+            // 날아가느냐가 결과다). 방향으로 가르는 쪽을 택했다(사용자 확정 2026-09-12).
             //
             // 뒤 국면이 없다 — 팔이 들어간 뒤 같은 자리에 서 있어도 다시 맞지 않는다.
             // 다시 맞으려면 감지 범위를 나갔다 들어와야 한다.
@@ -511,7 +514,7 @@ namespace GetOut.Interaction.Network
                     dropsMoneyBag: true,
                     consumedOnTrigger: false,
                     knockbackDistanceMeters: _punchKnockbackMeters,
-                    knockbackOrigin: TrapKnockbackOrigin.TrapPosition),
+                    knockbackOrigin: TrapKnockbackOrigin.VictimMotionAhead),
                 rearmSeconds: _punchRearmSeconds));
             // 바닥 붕괴 — 밟으면 그 자리 타일이 꺼진다. 효과 축은 거의 비어 있다: 떨어지는 것은
             // 피해자에게 적용하는 값이 아니라 월드가 바뀐 결과이고, 중력이 알아서 한다.

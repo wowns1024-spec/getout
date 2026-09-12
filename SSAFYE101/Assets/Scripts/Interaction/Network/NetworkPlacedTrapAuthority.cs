@@ -263,17 +263,23 @@ namespace GetOut.Interaction.Network
         // 방향을 내므로, 원점을 어디에 두느냐가 곧 미는 방향이다.
         private Vector3 ResolveKnockbackOrigin(Transform victim, TrapKnockbackOrigin origin)
         {
+            if (origin == TrapKnockbackOrigin.VictimMotionAhead)
+            {
+                // 가려던 방향 앞쪽이 원점이라 뒤로 밀린다 — 진행을 막는다.
+                return VictimMotionOrigin(victim, ahead: true);
+            }
             if (origin == TrapKnockbackOrigin.TrapPosition)
             {
                 // 벽에 붙은 종류 — 함정 자리에서 바깥으로. 벽 법선을 따로 받지 않아도
                 // 함정이 벽에 박혀 있으므로 그 방향이 곧 법선 쪽이다.
                 return transform.position;
             }
-            return VictimMotionOrigin(victim);
+            return VictimMotionOrigin(victim, ahead: false);
         }
 
-        // 피해자의 이동 방향 반대편 1m 지점. 서 있으면 바라보는 방향의 반대편.
-        private static Vector3 VictimMotionOrigin(Transform victim)
+        // 피해자의 이동 방향을 기준으로 1m 떨어진 지점. 서 있으면 바라보는 방향을 쓴다.
+        // ahead가 거짓이면 뒤쪽(밀리는 방향은 앞), 참이면 앞쪽(밀리는 방향은 뒤)이다.
+        private static Vector3 VictimMotionOrigin(Transform victim, bool ahead)
         {
             CharacterController controller = victim.GetComponent<CharacterController>();
             Vector3 move = controller != null ? controller.velocity : Vector3.zero;
@@ -283,7 +289,8 @@ namespace GetOut.Interaction.Network
                 move = victim.forward;
                 move.y = 0f;
             }
-            return victim.position - move.normalized;
+            Vector3 step = move.normalized;
+            return ahead ? victim.position + step : victim.position - step;
         }
 
         private void HostApplyEffect(PlayerRef victim, in TrapEffect effect)
