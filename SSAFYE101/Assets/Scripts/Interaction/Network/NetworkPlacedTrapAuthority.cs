@@ -98,6 +98,16 @@ namespace GetOut.Interaction.Network
         // 도둑인지·활성인지·이미 소모됐는지는 코어가 재검증한다(마지막 방어선).
         private void OnTriggerStay(Collider other)
         {
+            HostHandleTriggerOverlap(other);
+        }
+
+        // 자식 트리거(예: 밀가루의 낙하 기둥)가 중계해 부르는 입구.
+        //
+        // 합성 콜라이더의 메시지가 루트로 올라오는지에 기대지 않는다 — 조용히 안 터지는
+        // 실패는 진단이 어렵다. 자식 쪽에 TrapTriggerRelay를 붙여 여기로 명시적으로
+        // 넘긴다. 양쪽에서 들어와도 해가 없다(체류 집합과 재무장이 중복을 거른다).
+        public void HostHandleTriggerOverlap(Collider other)
+        {
             if (!HasStateAuthority || !IsArmed || Context == null)
             {
                 return;

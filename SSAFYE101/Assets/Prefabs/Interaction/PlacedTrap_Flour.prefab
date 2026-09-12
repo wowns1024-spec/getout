@@ -180,6 +180,39 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &3220085610579254439
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1181545020326473224}
+  m_Layer: 0
+  m_Name: CloudRoot
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1181545020326473224
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3220085610579254439}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 8778319483571899821}
+  - {fileID: 2130171780479173513}
+  m_Father: {fileID: 4631093291580216508}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &3688745011335852755
 GameObject:
   m_ObjectHideFlags: 0
@@ -270,6 +303,75 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &4213812830438490877
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3538203482153243095}
+  - component: {fileID: 5267835318759697787}
+  - component: {fileID: 2571905974703883179}
+  m_Layer: 0
+  m_Name: FallColumn
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3538203482153243095
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4213812830438490877}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4631093291580216508}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!136 &5267835318759697787
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4213812830438490877}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.9
+  m_Height: 3
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &2571905974703883179
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4213812830438490877}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 72365339cfd150d4d911275f75b0b5c5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.TrapTriggerRelay
+  _authority: {fileID: 7042344832467412847}
 --- !u!1 &6066242440504611727
 GameObject:
   m_ObjectHideFlags: 0
@@ -297,11 +399,11 @@ Transform:
   m_GameObject: {fileID: 6066242440504611727}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -1.35, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 4631093291580216508}
+  m_Father: {fileID: 1181545020326473224}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!198 &1655150194034609774
 ParticleSystem:
@@ -5142,11 +5244,11 @@ Transform:
   m_GameObject: {fileID: 6797736607041853692}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -1.35, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 4631093291580216508}
+  m_Father: {fileID: 1181545020326473224}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!198 &7080080995424912747
 ParticleSystem:
@@ -10192,6 +10294,7 @@ GameObject:
   - component: {fileID: 1459742567442076019}
   - component: {fileID: 1645170434455191727}
   - component: {fileID: 6790532072633411297}
+  - component: {fileID: 8545117940899921780}
   m_Layer: 0
   m_Name: PlacedTrap_Flour
   m_TagString: Untagged
@@ -10214,8 +10317,8 @@ Transform:
   m_Children:
   - {fileID: 8873642071029490393}
   - {fileID: 2390508603211979214}
-  - {fileID: 8778319483571899821}
-  - {fileID: 2130171780479173513}
+  - {fileID: 1181545020326473224}
+  - {fileID: 3538203482153243095}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &2172276263074277316
@@ -10240,6 +10343,7 @@ MonoBehaviour:
   - {fileID: 7042344832467412847}
   - {fileID: 1790656351729222830}
   - {fileID: 6790532072633411297}
+  - {fileID: 8545117940899921780}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &7042344832467412847
 MonoBehaviour:
@@ -10385,6 +10489,25 @@ MonoBehaviour:
   _halo: {fileID: 1655150194034609774}
   _sack: {fileID: 9018369503740193199}
   _homeownerOpacity: 0.55
+--- !u!114 &8545117940899921780
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9115497918798110382}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ee99585f23c2c7c4c9ee5fec70c1ab52, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.FlourFallColumn
+  _column: {fileID: 5267835318759697787}
+  _cloudRoot: {fileID: 1181545020326473224}
+  _columnRadius: 0.9
+  _floorProbeRange: 14
+  _floorClearance: 0.15
+  _fallbackLength: 3
+  _cloudHeightAboveFloor: 1.3
 --- !u!1001 &2329140957378028437
 PrefabInstance:
   m_ObjectHideFlags: 0
