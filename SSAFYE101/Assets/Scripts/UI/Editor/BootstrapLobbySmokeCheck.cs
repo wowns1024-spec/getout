@@ -161,11 +161,32 @@ namespace GetOut.UI.Editor
                     throw new InvalidOperationException("UI에 실제 방 코드가 반영되지 않았습니다.");
                 if (lobby.Permissions.CanStartGame)
                     throw new InvalidOperationException("1인 로비에서 경기 시작이 허용됐습니다.");
+                if (service.LobbyLoadout == null || service.LobbyLoadout.Weapons.Count == 0 || service.LobbyLoadout.Traps.Count == 0)
+                    throw new InvalidOperationException("온라인 로드아웃 데이터가 없습니다.");
+                foreach (string hud in new[] { "Hud_Weapon", "Hud_SelectedTrap" })
+                    if (!controllers[0].GetComponentsInChildren<RawImage>().Any(icon =>
+                        icon.name == "Icon" && icon.transform.parent.name == hud && icon.texture != null))
+                        throw new InvalidOperationException("온라인 로드아웃 HUD 연결 누락: " + hud);
                 Debug.Log("[BootstrapSmoke] HOST DATA PASS: 세션 성공, Host 1인, 실제 방 코드 UI 반영, 시작 제한 확인");
+                // 실제 키 홀드와 구분하는 누락 KeyUp 회귀 검사: G가 눌리지 않은 상태에서 휠을 주입한다.
+                typeof(LobbyUiController).GetMethod("SetRadialVisible", System.Reflection.BindingFlags.NonPublic |
+                    System.Reflection.BindingFlags.Instance).Invoke(controllers[0], new object[] { true });
+                SessionState.SetInt(Prefix + "HostPhase", 3);
+                _stableFrames = 0;
+                return;
+            }
+
+            if (SessionState.GetInt(Prefix + "HostPhase", 0) == 3)
+            {
+                if (++_stableFrames < 10) return;
+                var controller = UnityEngine.Object.FindFirstObjectByType<LobbyUiController>();
+                if (controller.GetComponentsInChildren<RectTransform>().Any(rect => rect.name == "Overlay_TrapRadialWheel"))
+                    throw new InvalidOperationException("G가 해제된 뒤 휠이 남았습니다.");
+                Debug.Log("[BootstrapSmoke] S297 PASS: 실제 온라인 장비 HUD, KeyUp 누락 시 홀드 정리. 실제 장시간 키 홀드는 별도.");
                 SessionState.SetInt(Prefix + "HostPhase", 2);
                 _stableFrames = 0;
                 SessionState.SetString(Prefix + "LeaveCheckAfter", DateTime.UtcNow.AddSeconds(5).Ticks.ToString());
-                controllers[0].GetComponentsInChildren<Button>(false)
+                controller.GetComponentsInChildren<Button>(false)
                     .Single(button => button.name == "Button_Leave").onClick.Invoke();
                 return;
             }
