@@ -72,11 +72,16 @@ namespace GetOut.Interaction.Network
         // 구름 수명. 이 값이 곧 재무장 간격이다 — 남은 효과의 수명이 그 역할을 한다.
         [SerializeField] private float _flourCloudSeconds = 15f;
         // 명중 피해. "함정 피해는 단독으로 기절에 도달하지 않는다" — 최대 체력 100 기준 12%라
-        // 여덟 번을 연달아 맞아야 기절이고, 기절 복귀가 최대 체력 50%이므로 그 뒤로도 네 번이
-        // 더 필요하다. 프라이팬(25)의 절반 이하로 두어 근접 무기와의 서열도 선다.
-        // 함정만으로 체포 사슬(체력 소진 → 기절 → 케이블타이)이 완성되면 근접 무기의 자원
-        // 판단이 무의미해진다 — 무기 공격이 선행되어야 마지막 한 방이 되는 선이다.
-        [SerializeField] private float _flourHitDamage = 12f;
+        // 다섯 번을 맞아야 기절이고(최대 체력 100), 기절 복귀가 50%이므로 그 뒤로도 세 번이
+        // 더 필요하다. 함정만으로 체포 사슬(체력 소진 → 기절 → 케이블타이)이 완성되면 근접
+        // 무기의 자원 판단이 무의미해진다 — 무기 공격이 선행되어야 마지막 한 방이 되는 선이다.
+        //
+        // 프라이팬(25)의 80%로 근접 무기에 가깝지만, <b>같은 함정을 다섯 번 밟을 수는 없다</b>.
+        // 한 번 터지면 구름이 15초 서서 그 자리가 도둑에게 표시되고 그 동안 재발동하지
+        // 않으므로, 다섯 번은 서로 다른 함정 다섯 개를 뜻한다(동시 설치 한도 16). 접근과
+        // 쿨다운을 지불하는 근접 무기와 서열이 뒤집히지 않는 것은 피해 크기가 아니라
+        // 이 빈도 제약이 잡아 준다.
+        [SerializeField] private float _flourHitDamage = 20f;
         [SerializeField] private float _slimeDetectionRadius = 0.5f;
         [SerializeField] private float _slimeArmingSeconds = 1f;
         [SerializeField] private float _slimeMoveSpeedMultiplier = 0.5f;
