@@ -488,10 +488,29 @@ namespace GetOut.Interaction.Network
             // 슬라임 — 두 국면을 다 가진 첫 함정이고, 두 국면의 값이 같다. 겹침 보고가 매 틱
             // 들어오고 소모되지 않으므로 "위에 있는 동안 둔화"가 지속시간 갱신으로 성립한다.
             // 효과 시간을 짧게 둔 이유가 그것이다.
-            // 돈보따리를 떨어뜨리지 않는 이유: 남아 있는 함정이라 매 틱 떨어뜨리면
-            // 그 자리가 돈보따리 영구 봉쇄 구역이 된다. 원문의 강제 드롭 문장도
-            // 레고 함정을 대상으로 한다.
-            TrapEffect slimeEffect = new TrapEffect(
+            // <b>두 국면의 값이 하나만 다르다 — 돈보따리다.</b> 한때 둘 다 거짓이었는데
+            // 원문과 어긋나 있었다("함정에 걸리면 기절 여부와 관계없이 즉시 떨어뜨린다").
+            // 이력을 뒤져도 그 문장이 레고 한정이었던 적이 없다.
+            //
+            // 그때 거짓으로 둔 이유는 진짜였다 — 슬라임은 소모되지 않고 뒤 국면 보고가 매
+            // 틱 들어오므로, 양쪽 다 참이면 그 자리가 돈보따리 영구 봉쇄 구역이 된다. 다만
+            // 해법이 "둘 다 거짓"이 아니라 <b>국면 분리</b>였다. 바나나·밀가루가 이미 그
+            // 형태다(앞 참 / 뒤 거짓). 슬라임만 두 국면에 같은 객체를 넘겨 그 분리를 못
+            // 하고 있었다.
+            //
+            // 밟는 순간 한 번 떨어뜨리고, 그 위에 서 있는 동안은 다시 떨어뜨리지 않는다.
+            // 다시 주워도 앞 국면이 열리지 않으므로 그대로 들고 간다 — 잃는 것은 줍는 데
+            // 드는 시간뿐이고, 그 시간이 하필 둔화 중이라 비싸다. 나갔다 다시 밟으면 또
+            // 떨어지는데 그건 도둑이 자기 발로 들어간 것이라 봉쇄가 아니다.
+            TrapEffect slimeTrigger = new TrapEffect(
+                alertsOnTrigger: true,
+                moveSpeedMultiplier: _slimeMoveSpeedMultiplier,
+                effectSeconds: _slimeEffectSeconds,
+                incapacitationOnTrigger: IncapacitationKind.None,
+                damage: 0f,
+                dropsMoneyBag: true,
+                consumedOnTrigger: false);
+            TrapEffect slimeLinger = new TrapEffect(
                 alertsOnTrigger: true,
                 moveSpeedMultiplier: _slimeMoveSpeedMultiplier,
                 effectSeconds: _slimeEffectSeconds,
@@ -504,8 +523,8 @@ namespace GetOut.Interaction.Network
                 _slimeDetectionRadius,
                 TrapSurfaceKind.Floor,
                 _slimeArmingSeconds,
-                slimeEffect,
-                slimeEffect));
+                slimeTrigger,
+                slimeLinger));
             // 주먹 기계 — 벽에서 가로로 민다. 밀려난 곳에 무엇이 있느냐가 이 함정의 값이라
             // (좁은 복도면 반대편 벽, 계단 옆이면 굴러떨어짐, 붕괴 구멍 옆이면 빠짐) 넉백을
             // 근접 무기보다 세게 잡았다. 기절은 주지 않는다 — 미는 것으로 끝내야 밀려난 곳이
