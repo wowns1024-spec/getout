@@ -139,6 +139,7 @@ namespace GetOut.UI
         {
             // Fusion의 씬 처리 순서가 카메라 상태를 다시 켜더라도 프레임 끝에 UI 계약을 복구한다.
             RefreshEnvironmentCamera();
+            if (view != null) LobbyUiViewFactory.RefreshLobbyLayout(view);
         }
 
         private void HandleAvatarCameraChanged(int sceneHandle)
@@ -211,7 +212,8 @@ namespace GetOut.UI
                 }
 
                 radialHoverIndex = Mathf.Clamp(selectedTrapIndex, 0, traps.Length - 1);
-                LobbyUiViewFactory.ConfigureRadialSlots(view, traps.Length, radialHoverIndex);
+                LobbyUiViewFactory.ConfigureRadialSlots(view, traps.Length, radialHoverIndex, selectedTrapIndex);
+                RefreshRadialCenter(traps[radialHoverIndex]);
             }
             else
             {
@@ -224,6 +226,7 @@ namespace GetOut.UI
 
         private void Update()
         {
+            if (view == null) return;
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 HandleBackInput();
@@ -235,7 +238,7 @@ namespace GetOut.UI
                 UpdateRadialHoverFromPointer();
 
                 // 같은 프레임의 Tab보다 홀드 해제를 먼저 처리해 휠 포커스가 남지 않게 한다.
-                if (Input.GetKeyUp(KeyCode.G))
+                if (Input.GetKeyUp(KeyCode.G) || !Input.GetKey(KeyCode.G))
                 {
                     CommitRadialSelection();
                     SetRadialVisible(false);
@@ -446,6 +449,7 @@ namespace GetOut.UI
             presentedPermissions = permissions;
             hasPresentedPermissions = true;
             SetLobbyInteractable(!permissions.IsInputLocked && !isCountdownRunning);
+            RefreshLobbyRoom();
         }
 
         public void PresentLoadout(
@@ -858,12 +862,7 @@ namespace GetOut.UI
             string roleKo = prefersHomeowner ? "집주인" : "도둑";
             string roleEn = prefersHomeowner ? "Homeowner" : "Thief";
             view.CurrentRoleLabel.text = Localize($"현재 희망 역할\n{roleKo}", $"Preferred role\n{roleEn}");
-            view.CurrentRoleIcon.text = prefersHomeowner
-                ? Localize("집", "H")
-                : Localize("도", "T");
-            view.CurrentRoleIcon.color = prefersHomeowner
-                ? LobbyUiTokens.HomeownerAmber
-                : LobbyUiTokens.ThiefTeal;
+            view.CurrentRoleIcon.texture = LobbyUiResources.LoadRoleIcon(prefersHomeowner);
             view.RoleButtonLabel.text = Localize("역할 전환", "Switch");
             view.ReadyButtonLabel.text = isReady ? Localize("준비 해제", "Unready") : Localize("준비", "Ready");
 
@@ -1010,9 +1009,14 @@ namespace GetOut.UI
             }
             else if (presentedRoom.AllPlayersReady)
             {
-                view.LobbyNoticeLabel.text = Localize(
-                    "모두 준비되었습니다. 방장이 경기를 시작할 수 있습니다.",
-                    "Everyone is ready. The host can start the match.");
+                if (hasPresentedPermissions && presentedPermissions.StartBlockedReason == StartBlockedReason.NotEnoughPlayers)
+                {
+                    (string korean, string english) = GetStartBlockedMessage(presentedPermissions);
+                    view.LobbyNoticeLabel.text = Localize(korean, english);
+                }
+                else view.LobbyNoticeLabel.text = Localize(
+                    "모두 준비되었습니다. 방장의 시작을 기다립니다.",
+                    "Everyone is ready. Waiting for the host.");
             }
             else
             {
@@ -1051,6 +1055,10 @@ namespace GetOut.UI
                     : player.DisplayName;
                 slots[index].StatusLabel.text = BuildPlayerStatus(player);
                 slots[index].RoleAccent.color = GetRoleColor(player);
+                slots[index].RoleIcon.texture = LobbyUiResources.LoadRoleIcon(
+                    player.FinalRole != FinalRole.Unassigned ? player.FinalRole == FinalRole.Homeowner :
+                    player.PreferredRole == RolePreference.Homeowner, true);
+                slots[index].ReadyIcon.texture = LobbyUiResources.LoadUiIcon(player.Ready == ReadyState.Ready ? "ready-on" : "ready-off");
             }
         }
 
@@ -1070,6 +1078,8 @@ namespace GetOut.UI
             {
                 slots[index].Root.SetActive(true);
                 slots[index].NameLabel.text = names[index];
+                slots[index].RoleIcon.texture = LobbyUiResources.LoadRoleIcon(index == 0 || index == 1 && prefersHomeowner, true);
+                slots[index].ReadyIcon.texture = LobbyUiResources.LoadUiIcon(index == 1 && !isReady ? "ready-off" : "ready-on");
                 slots[index].StatusLabel.text = index switch
                 {
                     0 => homeownerStatus,
@@ -1237,19 +1247,24 @@ namespace GetOut.UI
                     : LobbyUiTokens.DisabledSurface;
                 SetIcon(view.WeaponHud.Icon, view.WeaponHud.FallbackIcon,
                     LobbyUiResources.LoadWeaponIcon(weapon.WeaponId));
+                LobbyUiViewFactory.RefreshLoadoutLayout(view.WeaponHud);
             }
 
             TrapSlotState[] traps = DisplayedTraps;
+            view.SelectedTrapHud.KeyHint.SetActive(traps.Length > 1);
             view.TrapHintRoot.SetActive(traps.Length > 0);
+            // 선택지가 사라지면 화면뿐 아니라 이 휠이 취득한 입력 포커스도 정리한다.
+            if (traps.Length < 2) SetRadialVisible(false);
             if (traps.Length == 0)
             {
-                view.RadialWheel.SetActive(false);
                 LobbyUiViewFactory.ConfigureRadialSlots(view, 0, -1);
                 return;
             }
 
             selectedTrapIndex = Mathf.Clamp(selectedTrapIndex, 0, traps.Length - 1);
-            int visibleCount = Mathf.Min(traps.Length, view.RadialSlots.Count);
+            int visibleCount = traps.Length;
+            LobbyUiViewFactory.EnsureRadialSlotCapacity(view, visibleCount);
+            if (radialHoverIndex >= visibleCount) radialHoverIndex = -1;
             for (int index = 0; index < visibleCount; index++)
             {
                 TrapSlotState trap = traps[index];
@@ -1260,8 +1275,9 @@ namespace GetOut.UI
             }
 
             LobbyUiViewFactory.ConfigureRadialSlots(view, visibleCount,
-                view.RadialWheel.activeSelf ? radialHoverIndex : selectedTrapIndex);
+                view.RadialWheel.activeSelf ? radialHoverIndex : selectedTrapIndex, selectedTrapIndex);
             RefreshSelectedTrap();
+            if (view.RadialWheel.activeSelf) RefreshRadialHoverContent();
         }
 
         private string RefreshSelectedTrap()
@@ -1286,6 +1302,7 @@ namespace GetOut.UI
                 : LobbyUiTokens.DisabledSurface;
             SetIcon(view.SelectedTrapHud.Icon, view.SelectedTrapHud.FallbackIcon,
                 LobbyUiResources.LoadTrapIcon(selected.TrapId));
+            LobbyUiViewFactory.RefreshLoadoutLayout(view.SelectedTrapHud);
             RefreshRadialCenter(selected);
             return trapName;
         }
@@ -1293,7 +1310,7 @@ namespace GetOut.UI
         private void UpdateRadialHoverFromPointer()
         {
             TrapSlotState[] traps = DisplayedTraps;
-            int count = Mathf.Min(traps.Length, view.RadialSlots.Count);
+            int count = traps.Length;
             if (count < 2) return;
 
             RectTransformUtility.ScreenPointToLocalPointInRectangle(
@@ -1302,18 +1319,17 @@ namespace GetOut.UI
                 null,
                 out Vector2 localPoint);
 
-            int nextIndex = -1;
-            if (localPoint.magnitude >= 82f)
-            {
-                float angle = Mathf.Atan2(localPoint.y, localPoint.x) * Mathf.Rad2Deg;
-                float step = 360f / count;
-                float clockwise = Mathf.Repeat(90f - angle + step * 0.5f, 360f);
-                nextIndex = Mathf.FloorToInt(clockwise / step) % count;
-            }
+            int nextIndex = LobbyRadialLayout.HitTest(localPoint, count, selectedTrapIndex);
 
             if (nextIndex == radialHoverIndex) return;
             radialHoverIndex = nextIndex;
-            LobbyUiViewFactory.ConfigureRadialSlots(view, count, radialHoverIndex);
+            LobbyUiViewFactory.ConfigureRadialSlots(view, count, radialHoverIndex, selectedTrapIndex);
+            RefreshRadialHoverContent();
+        }
+
+        private void RefreshRadialHoverContent()
+        {
+            TrapSlotState[] traps = DisplayedTraps;
             if (radialHoverIndex >= 0)
             {
                 RefreshRadialCenter(traps[radialHoverIndex]);

@@ -18,6 +18,20 @@ namespace GetOut.UI
         public const string BananaIconResourcePath = "UI/Icons/trap-banana-v3";
         public const string SlimeIconResourcePath = "UI/Icons/trap-slime-v3";
 
+        public static Texture2D LoadUiIcon(string name) => Resources.Load<Texture2D>("UI/Icons/" + name);
+
+        private static Material _iconSilhouetteMaterial;
+        public static Material LoadIconSilhouetteMaterial()
+        {
+            if (_iconSilhouetteMaterial == null)
+                _iconSilhouetteMaterial = new Material(Resources.Load<Shader>("UI/Icons/LobbyIconSilhouette"))
+                { hideFlags = HideFlags.HideAndDontSave };
+            return _iconSilhouetteMaterial;
+        }
+
+        public static Texture2D LoadRoleIcon(bool homeowner, bool compact = false) =>
+            LoadUiIcon("role-" + (homeowner ? "homeowner" : "thief") + (compact ? "-compact" : "-standard"));
+
         public static string GetFontResourcePath(LobbyUiTokens.FontFace face)
         {
             return face switch
@@ -100,6 +114,15 @@ namespace GetOut.UI
 
                 Debug.LogError("[GetOut.UI] 승인된 로비 HUD 아이콘이 누락되었습니다: " + iconPath +
                     ". Assets/UI/Resources/UI/Icons와 .meta 파일을 함께 받아주세요.");
+                return false;
+            }
+
+            foreach (string icon in new[] { "action-copy", "action-leave", "action-settings", "role-homeowner-standard",
+                         "role-thief-standard", "role-homeowner-compact", "role-thief-compact",
+                         "ready-on", "ready-off", "radial-selection-arrow", "button-hover-arrow" })
+            {
+                if (LoadUiIcon(icon) != null) continue;
+                Debug.LogError("[GetOut.UI] Figma 로비 공통 아이콘 누락: " + icon);
                 return false;
             }
 
