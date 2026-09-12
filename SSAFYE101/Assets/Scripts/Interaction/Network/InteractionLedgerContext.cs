@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Fusion;
 using UnityEngine;
@@ -61,6 +61,17 @@ namespace GetOut.Interaction.Network
         // 타일만큼 키우면 가장자리에 서 있어도 터져 "밟았다"가 아니게 된다.
         [SerializeField] private float _collapseDetectionRadius = 0.6f;
         [SerializeField] private float _collapseArmingSeconds = 1f;
+        // 밀가루 포대 — 천장 전용. 반경은 "머리 위를 지나면 떨어진다"라 사람 폭보다 조금 넓게.
+        [SerializeField] private float _flourDetectionRadius = 0.9f;
+        [SerializeField] private float _flourArmingSeconds = 1f;
+        // 구름 수명. 이 값이 곧 재무장 간격이다(322) — 따로 쿨다운을 두지 않는다.
+        [SerializeField] private float _flourCloudSeconds = 15f;
+        // 명중 피해. "함정 피해는 단독으로 기절에 도달하지 않는다" — 최대 체력 100 기준 12%라
+        // 여덟 번을 연달아 맞아야 기절이고, 기절 복귀가 최대 체력 50%이므로 그 뒤로도 네 번이
+        // 더 필요하다. 프라이팬(25)의 절반 이하로 두어 근접 무기와의 서열도 선다.
+        // 함정만으로 체포 사슬(체력 소진 → 기절 → 케이블타이)이 완성되면 근접 무기의 자원
+        // 판단이 무의미해진다 — 무기 공격이 선행되어야 마지막 한 방이 되는 선이다.
+        [SerializeField] private float _flourHitDamage = 12f;
         [SerializeField] private float _slimeDetectionRadius = 0.5f;
         [SerializeField] private float _slimeArmingSeconds = 1f;
         [SerializeField] private float _slimeMoveSpeedMultiplier = 0.5f;
@@ -93,6 +104,8 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _trapObstructionClearance = 0.05f;
 
         public float KnockbackSpeedPerMeter => _knockbackSpeedPerMeter;
+        // 구름 뷰가 수명을 정의와 같은 값으로 읽는다 — 뷰에 따로 적으면 둘이 어긋난다.
+        public float FlourCloudSeconds => _flourCloudSeconds;
         public TrapSiteProbeSettings TrapSiteProbeSettings =>
             new TrapSiteProbeSettings(_trapAimRange, _trapSiteSearchRadius, _trapObstructionClearance);
         public WeaponAmmoLedger WeaponAmmo { get; private set; }
@@ -518,6 +531,41 @@ namespace GetOut.Interaction.Network
                     dropsMoneyBag: true,
                     consumedOnTrigger: false),
                 requiresSpaceBelow: true));
+            // 밀가루 포대 — 국면의 값이 서로 다른 첫 함정이고, 천장을 쓰는 첫 종류다.
+            //
+            // 앞 국면(명중)은 맞은 그 한 명에게 피해와 돈보따리 드롭. 뒤 국면(구름)은 값이
+            // 비어 있다시피 하다 — 구름의 일은 시야를 가리는 것이고, 그것은 피해자에게
+            // 적용하는 수치가 아니라 월드에 실물이 서 있는 결과다(바닥 붕괴의 낙하와 같은 형태).
+            //
+            // 뒤 국면이 존재하는 것 자체가 값이다. 이것이 있어서 구름이 살아 있는 동안
+            // 뒤따라 들어온 도둑이 명중 피해를 다시 받지 않는다(322의 재무장 규칙).
+            //
+            // 소모되지 않는다 — 포대는 한 번 터지면 비지만 구름이 걷히면 다시 채워진다고 본다.
+            // 회수·재배치가 성립해야 하므로 장부에 기록이 남아야 한다.
+            TrapCatalog.Register(new TrapDefinition(
+                TrapKind.Flour,
+                _flourDetectionRadius,
+                TrapSurfaceKind.Ceiling,
+                _flourArmingSeconds,
+                new TrapEffect(
+                    alertsOnTrigger: true,
+                    moveSpeedMultiplier: 1f,
+                    effectSeconds: 0f,
+                    incapacitationOnTrigger: IncapacitationKind.None,
+                    damage: _flourHitDamage,
+                    dropsMoneyBag: true,
+                    consumedOnTrigger: false),
+                new TrapEffect(
+                    alertsOnTrigger: false,
+                    moveSpeedMultiplier: 1f,
+                    effectSeconds: 0f,
+                    incapacitationOnTrigger: IncapacitationKind.None,
+                    damage: 0f,
+                    dropsMoneyBag: false,
+                    consumedOnTrigger: false,
+                    knockbackDistanceMeters: 0f,
+                    visionBlockSeconds: _flourCloudSeconds),
+                lingerSeconds: _flourCloudSeconds));
             TrapActivation = new TrapActivationRule(TrapPlacements, TrapCatalog, MoneyBag);
         }
 

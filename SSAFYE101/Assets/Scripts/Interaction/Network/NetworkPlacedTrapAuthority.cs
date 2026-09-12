@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Fusion;
 using GetOut.Core;
 using UnityEngine;
@@ -23,6 +23,10 @@ namespace GetOut.Interaction.Network
         // 한 번이라도 발동했는가 — 은닉 뷰가 읽는다. 팀 결정(2026-09-04): 발동해도 함정은 남고
         // 은닉만 풀린다(도둑에게도 다시 보인다). 한 방향 래치.
         [Networked] public NetworkBool IsRevealed { get; private set; }
+        // 앞 국면이 몇 번 열렸는가. 연출이 매번 다시 재생돼야 하는 함정(밀가루)이 읽는다.
+        // IsRevealed는 한 방향 래치라 두 번째 발동을 구분하지 못한다 — 세는 값이 따로 필요하다.
+        // 뒤 국면은 세지 않는다: 구름을 지나는 것은 새 사건이 아니다.
+        [Networked] public int TriggerCount { get; private set; }
         // 설치자 — 후보 자격(설치자만 회수)이 모든 피어에서 같은 답을 내야 해서 복제한다(십자선 2026-09-07). 0 = 미초기화.
         [Networked] public int OwnerActorId { get; private set; }
 
@@ -149,6 +153,10 @@ namespace GetOut.Interaction.Network
             }
             // 발동 — 은닉이 풀리고(전원 표시) 이 도둑은 나갈 때까지 앞 국면으로 다시 세지 않는다.
             IsRevealed = true;
+            if (phase == TrapPhase.Trigger)
+            {
+                TriggerCount++;
+            }
             _triggeredInside.Add(victim);
             // 돈보따리가 떨어졌으면 실물을 함정 자리로. 소모형이면 장부는 코어가 지웠다.
             if (result.MoneyBagDropped && Context.MoneyBagAuthority != null)
