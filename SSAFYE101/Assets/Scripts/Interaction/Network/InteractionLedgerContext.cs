@@ -53,10 +53,11 @@ namespace GetOut.Interaction.Network
         // Player 어셈블리 참조가 생겨 두지 않는다). 실제 몇 m 밀리는지는 플레이테스트에서 맞춘다.
         [SerializeField] private float _knockbackSpeedPerMeter = 6.91f;
         // 주먹 기계 — 벽 전용. 반경은 "옆을 스치면 걸린다"라 레고보다 넓게 잡는다(복도 폭 절반쯤).
-        // 넉백은 방망이(3m)보다 세게 — 밀려난 곳이 이 함정의 값이라 계단·구멍까지 닿아야 한다.
+        // 넉백은 바나나와 같은 6m다. 서열이 아니라 방향으로 갈리게 한다 — 바나나는 가던
+        // 방향으로 더 보내고(제동 상실) 주먹은 가려는 방향의 반대로 되돌려 보낸다(진행 차단).
         [SerializeField] private float _punchDetectionRadius = 1.2f;
         [SerializeField] private float _punchArmingSeconds = 1f;
-        [SerializeField] private float _punchKnockbackMeters = 4.5f;
+        [SerializeField] private float _punchKnockbackMeters = 6f;
         // 팔이 나갔다 들어오는 연출이 0.75초(예비 0.08 + 타격 0.08 + 정지 0.14 + 복귀 0.45)다.
         // 그 사이에 다른 도둑이 지나면 팔이 이미 나와 있는데 또 때린 것이 되므로, 연출보다
         // 길게 잡아 기계가 제 자리로 돌아온 뒤에만 다시 열리게 한다.
@@ -71,11 +72,30 @@ namespace GetOut.Interaction.Network
         // 구름 수명. 이 값이 곧 재무장 간격이다 — 남은 효과의 수명이 그 역할을 한다.
         [SerializeField] private float _flourCloudSeconds = 15f;
         // 명중 피해. "함정 피해는 단독으로 기절에 도달하지 않는다" — 최대 체력 100 기준 12%라
-        // 여덟 번을 연달아 맞아야 기절이고, 기절 복귀가 최대 체력 50%이므로 그 뒤로도 네 번이
-        // 더 필요하다. 프라이팬(25)의 절반 이하로 두어 근접 무기와의 서열도 선다.
-        // 함정만으로 체포 사슬(체력 소진 → 기절 → 케이블타이)이 완성되면 근접 무기의 자원
-        // 판단이 무의미해진다 — 무기 공격이 선행되어야 마지막 한 방이 되는 선이다.
-        [SerializeField] private float _flourHitDamage = 12f;
+        // 다섯 번을 맞아야 기절이고(최대 체력 100), 기절 복귀가 50%이므로 그 뒤로도 세 번이
+        // 더 필요하다. 함정만으로 체포 사슬(체력 소진 → 기절 → 케이블타이)이 완성되면 근접
+        // 무기의 자원 판단이 무의미해진다 — 무기 공격이 선행되어야 마지막 한 방이 되는 선이다.
+        //
+        // 프라이팬(25)의 80%로 근접 무기에 가깝지만, <b>같은 함정을 다섯 번 밟을 수는 없다</b>.
+        // 한 번 터지면 구름이 15초 서서 그 자리가 도둑에게 표시되고 그 동안 재발동하지
+        // 않으므로, 다섯 번은 서로 다른 함정 다섯 개를 뜻한다(동시 설치 한도 16). 접근과
+        // 쿨다운을 지불하는 근접 무기와 서열이 뒤집히지 않는 것은 피해 크기가 아니라
+        // 이 빈도 제약이 잡아 준다.
+        [SerializeField] private float _flourHitDamage = 20f;
+        // 함정에 당한 직후 잠깐 못 움직이는 길이. <b>종류별 값이 아니라 하나를 공유한다.</b>
+        //
+        // 밀가루는 뒤집어써서, 바운스 패드는 천장에 박혀서 — 원인은 달라도 결과는 "잠깐
+        // 아무것도 못 한다"로 같다. 값을 종류마다 두면 같은 상태가 함정 수만큼 생기고,
+        // 나중에 하나만 고쳐 서로 어긋난다.
+        //
+        // <b>기절이 아니라 행동 불가(테이저건과 같은 칸)다.</b> 기절(KnockedOut)을 쓰면
+        // 안 된다 — 원문이 기절을 15초 고정으로 못박았고 행동 제한 우선순위에 '체력 소진
+        // 기절'이 별도 칸으로 서 있다. 1초짜리를 거기 넣으면 같은 이름의 규칙이 둘이 된다.
+        // 행동 불가는 기절보다 낮은 칸이라 겹쳐도 순위가 성립한다.
+        //
+        // 길이는 속박 홀드(3초)보다 짧게 둔다. 그래야 밟자마자 묶이는 체포 사슬이 열리지
+        // 않는다 — 함정 피해가 단독으로 기절에 도달하지 않는다는 선과 같은 이유다.
+        [SerializeField] private float _trapStaggerSeconds = 1f;
         [SerializeField] private float _slimeDetectionRadius = 0.5f;
         [SerializeField] private float _slimeArmingSeconds = 1f;
         [SerializeField] private float _slimeMoveSpeedMultiplier = 0.5f;
@@ -468,10 +488,29 @@ namespace GetOut.Interaction.Network
             // 슬라임 — 두 국면을 다 가진 첫 함정이고, 두 국면의 값이 같다. 겹침 보고가 매 틱
             // 들어오고 소모되지 않으므로 "위에 있는 동안 둔화"가 지속시간 갱신으로 성립한다.
             // 효과 시간을 짧게 둔 이유가 그것이다.
-            // 돈보따리를 떨어뜨리지 않는 이유: 남아 있는 함정이라 매 틱 떨어뜨리면
-            // 그 자리가 돈보따리 영구 봉쇄 구역이 된다. 원문의 강제 드롭 문장도
-            // 레고 함정을 대상으로 한다.
-            TrapEffect slimeEffect = new TrapEffect(
+            // <b>두 국면의 값이 하나만 다르다 — 돈보따리다.</b> 한때 둘 다 거짓이었는데
+            // 원문과 어긋나 있었다("함정에 걸리면 기절 여부와 관계없이 즉시 떨어뜨린다").
+            // 이력을 뒤져도 그 문장이 레고 한정이었던 적이 없다.
+            //
+            // 그때 거짓으로 둔 이유는 진짜였다 — 슬라임은 소모되지 않고 뒤 국면 보고가 매
+            // 틱 들어오므로, 양쪽 다 참이면 그 자리가 돈보따리 영구 봉쇄 구역이 된다. 다만
+            // 해법이 "둘 다 거짓"이 아니라 <b>국면 분리</b>였다. 바나나·밀가루가 이미 그
+            // 형태다(앞 참 / 뒤 거짓). 슬라임만 두 국면에 같은 객체를 넘겨 그 분리를 못
+            // 하고 있었다.
+            //
+            // 밟는 순간 한 번 떨어뜨리고, 그 위에 서 있는 동안은 다시 떨어뜨리지 않는다.
+            // 다시 주워도 앞 국면이 열리지 않으므로 그대로 들고 간다 — 잃는 것은 줍는 데
+            // 드는 시간뿐이고, 그 시간이 하필 둔화 중이라 비싸다. 나갔다 다시 밟으면 또
+            // 떨어지는데 그건 도둑이 자기 발로 들어간 것이라 봉쇄가 아니다.
+            TrapEffect slimeTrigger = new TrapEffect(
+                alertsOnTrigger: true,
+                moveSpeedMultiplier: _slimeMoveSpeedMultiplier,
+                effectSeconds: _slimeEffectSeconds,
+                incapacitationOnTrigger: IncapacitationKind.None,
+                damage: 0f,
+                dropsMoneyBag: true,
+                consumedOnTrigger: false);
+            TrapEffect slimeLinger = new TrapEffect(
                 alertsOnTrigger: true,
                 moveSpeedMultiplier: _slimeMoveSpeedMultiplier,
                 effectSeconds: _slimeEffectSeconds,
@@ -484,15 +523,20 @@ namespace GetOut.Interaction.Network
                 _slimeDetectionRadius,
                 TrapSurfaceKind.Floor,
                 _slimeArmingSeconds,
-                slimeEffect,
-                slimeEffect));
+                slimeTrigger,
+                slimeLinger));
             // 주먹 기계 — 벽에서 가로로 민다. 밀려난 곳에 무엇이 있느냐가 이 함정의 값이라
             // (좁은 복도면 반대편 벽, 계단 옆이면 굴러떨어짐, 붕괴 구멍 옆이면 빠짐) 넉백을
             // 근접 무기보다 세게 잡았다. 기절은 주지 않는다 — 미는 것으로 끝내야 밀려난 곳이
             // 값이 되고, 기절까지 주면 그 조합을 볼 수 없다.
             //
-            // 원점이 함정 자리라 벽에서 바깥으로 밀린다(318의 방향 축). 바나나의 "진행 방향
-            // 반대"를 쓰면 벽을 따라 앞으로 미끄러져 벽 함정의 뜻이 사라진다.
+            // 원점이 함정 자리라 벽에서 바깥으로 밀린다(318의 방향 축). 설치 자세가 로컬
+            // 위쪽을 표면 법선에 맞추므로 팔이 나가는 방향과 밀리는 방향이 같다 — 연출과
+            // 판정이 어긋나지 않는다. 복도 끝을 막는 벽에 깔면 되밀리고 옆벽에 깔면 옆으로
+            // 밀리므로, 어느 쪽으로 밀지를 집주인이 벽으로 고른다(사용자 확정 2026-09-13).
+            //
+            // 바나나의 "진행 방향 반대"를 쓰면 벽을 따라 앞으로 미끄러져 벽 함정의 뜻이
+            // 사라지고, 바나나와 축도 겹친다.
             //
             // 뒤 국면이 없다 — 팔이 들어간 뒤 같은 자리에 서 있어도 다시 맞지 않는다.
             // 다시 맞으려면 감지 범위를 나갔다 들어와야 한다.
@@ -534,7 +578,10 @@ namespace GetOut.Interaction.Network
                     incapacitationOnTrigger: IncapacitationKind.None,
                     damage: 0f,
                     dropsMoneyBag: true,
-                    consumedOnTrigger: false),
+                    consumedOnTrigger: false,
+                    // 운반자만 떨어지고 화물은 구멍 테두리에 남는다 — 층을 가르는 것이
+                    // 이 함정의 고유값이라, 같이 떨구면 주워서 올라오면 그만이 된다.
+                    moneyBagDropSpot: TrapMoneyBagDropSpot.HoleEdge),
                 requiresSpaceBelow: true));
             // 밀가루 포대 — 국면의 값이 서로 다른 첫 함정이고, 천장을 쓰는 첫 종류다.
             //
@@ -555,11 +602,15 @@ namespace GetOut.Interaction.Network
                 new TrapEffect(
                     alertsOnTrigger: true,
                     moveSpeedMultiplier: 1f,
-                    effectSeconds: 0f,
-                    incapacitationOnTrigger: IncapacitationKind.None,
+                    effectSeconds: _trapStaggerSeconds,
+                    incapacitationOnTrigger: IncapacitationKind.Disabled,
                     damage: _flourHitDamage,
                     dropsMoneyBag: true,
                     consumedOnTrigger: false),
+                // 뒤 국면은 적용할 값이 없다. 구름이 하는 일은 시야를 가리는 것이고
+                // 그것은 피해자에게 적용하는 수치가 아니라 월드에 실물이 서 있는 결과다
+                // (바닥 붕괴의 낙하와 같은 형태). 이 국면이 존재하는 것 자체가 값이다 —
+                // 구름이 살아 있는 동안 뒤따라 들어온 도둑이 명중 피해를 다시 받지 않는다.
                 new TrapEffect(
                     alertsOnTrigger: false,
                     moveSpeedMultiplier: 1f,
@@ -567,9 +618,7 @@ namespace GetOut.Interaction.Network
                     incapacitationOnTrigger: IncapacitationKind.None,
                     damage: 0f,
                     dropsMoneyBag: false,
-                    consumedOnTrigger: false,
-                    knockbackDistanceMeters: 0f,
-                    visionBlockSeconds: _flourCloudSeconds),
+                    consumedOnTrigger: false),
                 rearmSeconds: _flourCloudSeconds));
             TrapActivation = new TrapActivationRule(TrapPlacements, TrapCatalog, MoneyBag);
         }

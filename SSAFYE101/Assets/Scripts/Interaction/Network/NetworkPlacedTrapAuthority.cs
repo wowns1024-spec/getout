@@ -37,6 +37,31 @@ namespace GetOut.Interaction.Network
         // 남는 함정의 경계 발동용 — 감지 범위 안에서 이미 터뜨린 도둑. 나가면 지운다(OnTriggerExit).
         private readonly HashSet<PlayerRef> _triggeredInside = new HashSet<PlayerRef>();
 
+        // 아직 닿지 않은 명중. 밀가루처럼 발동과 명중 사이에 시간이 있는 함정만 쌓인다.
+        private struct PendingImpact
+        {
+            public PlayerRef Victim;
+            public TrapEffect Effect;
+            public float Remaining;
+        }
+        private readonly List<PendingImpact> _pendingImpacts = new List<PendingImpact>();
+        private ITrapImpactDelay _impactDelay;
+        private bool _impactDelayResolved;
+
+        // 부품이 없는 것도 답이므로 한 번만 찾고 결과를 기억한다.
+        private ITrapImpactDelay ImpactDelay
+        {
+            get
+            {
+                if (!_impactDelayResolved)
+                {
+                    _impactDelay = GetComponent<ITrapImpactDelay>();
+                    _impactDelayResolved = true;
+                }
+                return _impactDelay;
+            }
+        }
+
         // 회수 규칙은 여기서 만들지 않는다 — placementId가 HostInitialize로 온다.
         protected override IHoldInteractionRule CreateRule() => null;
 
@@ -78,6 +103,48 @@ namespace GetOut.Interaction.Network
         {
             base.FixedUpdateNetwork(); // 회수 홀드 생명주기
             TickArming();
+            TickPendingImpacts();
+        }
+
+        // 떨어지는 중인 명중을 익힌다. 남은 시간을 깎는 것은 작동 준비(TickArming)와 같은
+        // 문법이다 — 규칙 층의 재무장이 시각 하나를 쓰는 것과 달리, 이쪽은 함정 하나의
+        // 수명 안에서만 살고 늦게 합류한 피어가 이어받을 것이 없다.
+        private void TickPendingImpacts()
+        {
+            if (!HasStateAuthority || _pendingImpacts.Count == 0)
+            {
+                return;
+            }
+            for (int i = _pendingImpacts.Count - 1; i >= 0; i--)
+            {
+                PendingImpact pending = _pendingImpacts[i];
+                pending.Remaining -= Runner.DeltaTime;
+                if (pending.Remaining > 0f)
+                {
+                    _pendingImpacts[i] = pending;
+                    continue;
+                }
+                _pendingImpacts.RemoveAt(i);
+                HostApplyImpact(pending.Victim, in pending.Effect);
+            }
+        }
+
+        // 돈보따리를 옮긴다. <b>미루지 않는다.</b>
+        //
+        // 한 번 착탄까지 미뤘다가 되돌렸다. 원문이 "함정에 걸리면 기절 여부와 관계없이
+        // 즉시 떨어뜨린다"로 못박았고, 구현도 이미 발동 시점에 떨어진다 — 장부의 ForceDrop은
+        // TrapActivationRule 안에서 판정과 같은 틱에 일어나고, 행동 불가가 걸리는 순간
+        // 돈보따리 권한의 매 틱 감시도 같은 답을 낸다. 미룰 수 있었던 것은 실물 좌표뿐이라,
+        // 미루면 손에서는 빠졌는데 실물만 0.5초 뒤에 순간이동한다.
+        private void HostDropMoneyBag(PlayerRef victim, in TrapEffect effect)
+        {
+            if (Context == null || Context.MoneyBagAuthority == null)
+            {
+                return;
+            }
+            Context.MoneyBagAuthority.transform.position =
+                ResolveMoneyBagDrop(victim, effect.MoneyBagDropSpot);
+            Context.MoneyBagAuthority.HostSyncReplicatedState();
         }
 
         private void TickArming()
@@ -97,6 +164,16 @@ namespace GetOut.Interaction.Network
         // 감지 층 — 트리거 콜라이더의 체류 겹침을 actorId로 해석해 보고한다.
         // 도둑인지·활성인지·이미 소모됐는지는 코어가 재검증한다(마지막 방어선).
         private void OnTriggerStay(Collider other)
+        {
+            HostHandleTriggerOverlap(other);
+        }
+
+        // 자식 트리거(예: 밀가루의 낙하 기둥)가 중계해 부르는 입구.
+        //
+        // 합성 콜라이더의 메시지가 루트로 올라오는지에 기대지 않는다 — 조용히 안 터지는
+        // 실패는 진단이 어렵다. 자식 쪽에 TrapTriggerRelay를 붙여 여기로 명시적으로
+        // 넘긴다. 양쪽에서 들어와도 해가 없다(체류 집합과 재무장이 중복을 거른다).
+        public void HostHandleTriggerOverlap(Collider other)
         {
             if (!HasStateAuthority || !IsArmed || Context == null)
             {
@@ -158,13 +235,39 @@ namespace GetOut.Interaction.Network
                 TriggerCount++;
             }
             _triggeredInside.Add(victim);
-            // 돈보따리가 떨어졌으면 실물을 함정 자리로. 소모형이면 장부는 코어가 지웠다.
-            if (result.MoneyBagDropped && Context.MoneyBagAuthority != null)
+            // 명중이 닿기까지 시간이 걸리는 함정이 있다 — 밀가루는 자루가 떨어져야 맞는다.
+            // 부품이 붙어 있으면 그 시간만큼 미루고, 없으면 곧바로 닿는다. 권한은 함정
+            // 종류를 묻지 않는다.
+            //
+            // <b>피해자는 여기서 확정된다.</b> 닿을 때 다시 누가 있는지 보지 않는다 —
+            // "아래를 지나가면 발동한다"가 규칙이고(사용자 확정 2026-09-12), 떨어지는
+            // 동안 비켜서 무효가 되면 그 규칙이 아니게 된다.
+            //
+            // <b>상태 축과 돈보따리는 미루지 않는다.</b> 둔화·행동 불가의 원인은 함정에
+            // 걸렸다는 사실 자체고, 보따리는 원문이 "걸리면 즉시"로 못박았다. 밀가루에서는
+            // 이것이 그대로 규칙이 된다 — 아래를 지나는 순간 묶여 떨어지는 자루를 피할 수 없다.
+            HostApplyStatus(victim, in result.Effect);
+            if (result.MoneyBagDropped)
             {
-                Context.MoneyBagAuthority.transform.position = transform.position;
-                Context.MoneyBagAuthority.HostSyncReplicatedState();
+                HostDropMoneyBag(victim, in result.Effect);
             }
-            HostApplyEffect(victim, in result.Effect);
+            ITrapImpactDelay impactDelay = ImpactDelay;
+            float delay = (phase == TrapPhase.Trigger && impactDelay != null)
+                ? impactDelay.ImpactDelaySeconds
+                : 0f;
+            if (delay > 0f)
+            {
+                _pendingImpacts.Add(new PendingImpact
+                {
+                    Victim = victim,
+                    Effect = result.Effect,
+                    Remaining = delay,
+                });
+            }
+            else
+            {
+                HostApplyImpact(victim, in result.Effect);
+            }
             // 소모는 앞 국면에만 — 규칙도 같은 조건으로 장부에서 지운다. 두 곳이 어긋나면
             // 장부에는 남은 함정이 실물만 사라지거나 그 반대가 된다.
             if (phase == TrapPhase.Trigger && result.Effect.ConsumedOnTrigger)
@@ -172,6 +275,73 @@ namespace GetOut.Interaction.Network
                 Runner.Despawn(Object);
             }
         }
+
+        // 정의가 고른 자리의 좌표를 낸다. 월드를 아는 것은 어댑터뿐이라 계산이 여기 있다.
+        //
+        // 예전에는 함정 실물 위치에 그냥 놓았다. 바닥 함정 셋만 있던 동안은 그것이 곧
+        // 바닥이라 맞았지만, 벽(주먹)·천장(밀가루)·꺼진 바닥(붕괴)이 생기면서 전부
+        // 허공에 떴다 — 보따리는 함정에 붙는 것이 아니라 사람에게서 떨어진다.
+        private Vector3 ResolveMoneyBagDrop(PlayerRef victim, TrapMoneyBagDropSpot spot)
+        {
+            if (spot == TrapMoneyBagDropSpot.HoleEdge && TryFindHoleEdge(out Vector3 edge))
+            {
+                return edge;
+            }
+            // 기본값이자 테두리를 못 찾았을 때의 후퇴값 — 맞은 사람 발밑.
+            if (Runner.TryGetPlayerObject(victim, out NetworkObject avatar) && avatar != null)
+            {
+                return Context.MoneyBagAuthority.HostFloorBelow(avatar.transform.position, VictimFloorRange);
+            }
+            return transform.position;
+        }
+
+        // 꺼질 타일 바깥의, 아직 살아 있는 바닥. 함정 자리에서 여덟 방향으로 점점 넓게
+        // 훑어 가장 먼저 닿는 바닥을 쓴다.
+        //
+        // <b>타일 바깥만 본다</b>는 것이 중요하다. 판정 시점에는 타일 콜라이더가 아직
+        // 살아 있고(표시 층이 렌더에서 끈다) 그 위를 재면 곧 사라질 바닥에 놓게 된다.
+        // 바깥을 재면 순서에 기대지 않는다.
+        private bool TryFindHoleEdge(out Vector3 edge)
+        {
+            edge = default;
+            PhysicsScene physics = Runner.GetPhysicsScene();
+            Collider doomed = null;
+            if (physics.Raycast(transform.position + Vector3.up * 0.1f, Vector3.down,
+                    out RaycastHit under, 1.5f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                doomed = under.collider;
+            }
+            for (int r = 0; r < EdgeRadii.Length; r++)
+            {
+                for (int i = 0; i < EdgeDirections; i++)
+                {
+                    float angle = i * (Mathf.PI * 2f / EdgeDirections);
+                    Vector3 probe = transform.position
+                        + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * EdgeRadii[r]
+                        + Vector3.up * EdgeProbeHeight;
+                    if (!physics.Raycast(probe, Vector3.down, out RaycastHit hit,
+                            EdgeProbeHeight + EdgeProbeDepth, ~0, QueryTriggerInteraction.Ignore))
+                    {
+                        continue;
+                    }
+                    if (hit.collider == doomed)
+                    {
+                        continue;   // 아직 꺼질 타일 위다
+                    }
+                    edge = hit.point;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // 서 있는 사람 발밑이라 짧게 잡아도 닿는다. 길게 잡으면 계단 너머 아래층을 잡는다.
+        private const float VictimFloorRange = 3f;
+        // 타일이 2~4m라 한 바퀴로는 못 넘는다 — 넓혀 가며 훑는다.
+        private static readonly float[] EdgeRadii = { 1.3f, 2.1f, 2.9f };
+        private const int EdgeDirections = 8;
+        private const float EdgeProbeHeight = 0.6f;
+        private const float EdgeProbeDepth = 0.9f;
 
         // 발동 효과 전달 — 이동·행동·피해 축을 피해자 아바타의 IDamageable(Player 계약)로 넘긴다.
         // 배율 갱신·중첩 금지·기절 타이머·체력은 전부 Player가 관리하고 우리는 정의값만 준다.
@@ -204,17 +374,36 @@ namespace GetOut.Interaction.Network
             return victim.position - move.normalized;
         }
 
-        private void HostApplyEffect(PlayerRef victim, in TrapEffect effect)
+        private bool TryGetVictim(PlayerRef victim, out NetworkObject avatar, out IDamageable damageable)
         {
-            if (!Runner.TryGetPlayerObject(victim, out NetworkObject avatar) || avatar == null)
+            damageable = null;
+            if (!Runner.TryGetPlayerObject(victim, out avatar) || avatar == null)
             {
-                return;
+                return false;
             }
-            IDamageable damageable = avatar.GetComponent<IDamageable>();
+            damageable = avatar.GetComponent<IDamageable>();
             if (damageable == null)
             {
                 // 아바타 프리팹에 Player의 체력 컴포넌트가 아직 안 붙었다 — 부착은 Player 파트 몫.
                 Debug.LogWarning("[NetworkPlacedTrapAuthority] 아바타에 IDamageable이 없다 — 함정 효과가 적용되지 않는다");
+                return false;
+            }
+            return true;
+        }
+
+        // <b>상태 축 — 걸리는 순간 곧바로 건다.</b>
+        //
+        // 둔화와 행동 불가의 원인은 함정에 걸렸다는 사실 자체지 물건이 닿은 충격이 아니다.
+        // 그래서 명중이 늦는 함정에서도 이쪽은 기다리지 않는다.
+        //
+        // 밀가루에서 이 구분이 그대로 규칙이 된다. 아래를 지나는 순간 1초 동안 못 움직이고,
+        // 그 사이에 자루가 떨어져(층고에 따라 0.74~1.00초) 그대로 맞는다 — <b>행동 불가의
+        // 길이가 낙하 시간에서 나온 값</b>이라, 걸린 사람이 빠져나갈 수 없다는 것이 연출이
+        // 아니라 수치로 보장된다.
+        private void HostApplyStatus(PlayerRef victim, in TrapEffect effect)
+        {
+            if (!TryGetVictim(victim, out NetworkObject avatar, out IDamageable damageable))
+            {
                 return;
             }
             // 이동 축. 중립 배수 1은 보내지 않는다 — 보내면 진행 중인 다른 둔화를 1로 덮어 지운다.
@@ -231,6 +420,22 @@ namespace GetOut.Interaction.Network
             if (effect.IncapacitationOnTrigger != IncapacitationKind.None)
             {
                 damageable.ApplyIncapacitation(effect.IncapacitationOnTrigger, effect.EffectSeconds, DamageSourceKind.Trap);
+                // 상태이상은 진행 중이던 행위를 끊는다 — 매 틱 재검증이 못 잡는 축이다
+                // (GAME_RULES 298행, 금고 절). 둔화만 있는 함정(슬라임)은 끊지 않는다.
+                Context.HostCancelActorActions(victim,
+                    HoldReasonMapping.ToCancelReason(HoldDenyReason.ActorIncapacitated, effect.IncapacitationOnTrigger));
+            }
+        }
+
+        // <b>충격 축 — 물건이 닿아야 생긴다.</b>
+        //
+        // 피해와 넉백은 맞아서 생기는 것이라, 자루가 아직 공중에 있는 동안에는 일어날 수
+        // 없다. 지연이 없는 함정에서는 상태 축과 같은 틱에 지나간다.
+        private void HostApplyImpact(PlayerRef victim, in TrapEffect effect)
+        {
+            if (!TryGetVictim(victim, out NetworkObject avatar, out IDamageable damageable))
+            {
+                return;
             }
             // 피해·넉백 축. 둘 다 0이면 요청을 보내지 않는다 — 체력이 0인 대상에게 0 피해를 보내면
             // Player 계산기가 기절을 새로 걸어 타이머가 되돌아간다. 넉백 세기는 Player가 초기 속도로
@@ -248,15 +453,11 @@ namespace GetOut.Interaction.Network
                     DamageSourceKind.Trap,
                     knockbackPower));
             }
-            // 순간 사건(피해·넉백·상태이상)은 진행 중이던 행위(홀드·금고 조작·설치)를 끊는다 — 매 틱
-            // 재검증이 못 잡는 축이다(GAME_RULES 298행, 금고 절). 둔화만 있는 함정(슬라임)은 끊지 않는다 —
-            // 취소 사유 목록에 둔화는 없다.
+            // 맞은 것도 진행 중이던 행위를 끊는다. 상태 축이 이미 끊었으면 여기서는 잡을
+            // 홀드가 남아 있지 않아 아무 일도 일어나지 않는다 — 다만 명중이 늦는 함정에서는
+            // 떨어지는 동안 새로 시작한 행위가 있을 수 있어 여기서도 물어야 한다.
             HoldCancelReason cancel = HoldCancelReason.None;
-            if (effect.IncapacitationOnTrigger != IncapacitationKind.None)
-            {
-                cancel = HoldReasonMapping.ToCancelReason(HoldDenyReason.ActorIncapacitated, effect.IncapacitationOnTrigger);
-            }
-            else if (effect.KnockbackDistanceMeters > 0f)
+            if (effect.KnockbackDistanceMeters > 0f)
             {
                 cancel = HoldCancelReason.Knockback;
             }

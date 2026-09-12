@@ -36,7 +36,11 @@ namespace GetOut.Interaction.Network
         // 집주인 화면에서의 불투명도 배수. 0에 가까울수록 면역이 강해지고, 1이면 도둑과 같다.
         [SerializeField, Range(0f, 1f)] private float _homeownerOpacity = 0.22f;
 
+        // 이보다 가까우면 떨어뜨리지 않고 그 자리에서 터뜨린다(천장이 낮은 자리).
+        [SerializeField] private float _minFallMeters = 0.25f;
+
         private NetworkPlacedTrapAuthority _trap;
+        private FlourFallColumn _column;
         private InteractionLedgerContext _context;
         private int _seenTriggerCount;
         private float _cloudUntil = -1f;
@@ -44,9 +48,26 @@ namespace GetOut.Interaction.Network
         private Color _cloudBaseColor = Color.white;
         private Color _haloBaseColor = Color.white;
 
+        // 매달려 있을 때의 자세. 재무장하면 여기로 되돌린다 — 떨어뜨린 자리에 그대로
+        // 두면 두 번째 발동에서 자루가 공중에 떠 있다.
+        private Vector3 _sackRestLocalPosition;
+        private Quaternion _sackRestLocalRotation;
+        private bool _falling;
+        private float _fallSeconds;
+        private float _fallStartedAt;
+        private Vector3 _fallFrom;
+        private Vector3 _fallTo;
+        private Quaternion _fallSpin = Quaternion.identity;
+
         public override void Spawned()
         {
             _trap = GetComponent<NetworkPlacedTrapAuthority>();
+            _column = GetComponent<FlourFallColumn>();
+            if (_sack != null)
+            {
+                _sackRestLocalPosition = _sack.transform.localPosition;
+                _sackRestLocalRotation = _sack.transform.localRotation;
+            }
             _context = InteractionLedgerContext.FindInScene(gameObject.scene);
             if (_context != null)
             {
@@ -86,7 +107,11 @@ namespace GetOut.Interaction.Network
             if (count != _seenTriggerCount)
             {
                 _seenTriggerCount = count;
-                Burst();
+                BeginFall();
+            }
+            if (_falling)
+            {
+                Fall();
             }
             if (_cloudUntil > 0f && Time.time >= _cloudUntil)
             {
@@ -105,8 +130,63 @@ namespace GetOut.Interaction.Network
             }
         }
 
-        private void Burst()
+        // 발동 — 자루가 떨어지기 시작한다.
+        //
+        // <b>떨어지는 장면이 이 함정의 정체다.</b> 판정은 아래를 지나는 순간 호스트에서
+        // 이미 끝났고(피해·돈보따리), 여기서 하는 일은 왜 천장에 매달았는지를 보여 주는
+        // 것뿐이다. 자루를 그 자리에서 지우면 천장에서 퍽 소리만 나고 저 아래에 구름이
+        // 생겨, 실측 평균 층고 3.79m에서는 3m가 통째로 빈다.
+        //
+        // 낙하는 복제하지 않는다 — 시작 자리와 도착 자리가 모든 피어에서 같고(씬 형상이
+        // 같다) 결과에 영향을 주지 않는 연출이다. FallColumn이 길이를 스스로 재는 것과
+        // 같은 문법이다.
+        private void BeginFall()
         {
+            if (_sack == null || _column == null)
+            {
+                Impact();
+                return;
+            }
+            SetSackVisible(true);
+            _fallFrom = _sack.transform.position;
+            _fallTo = _column.ImpactPoint;
+            // 낙하 시간은 기둥이 잰 값을 그대로 쓴다 — 여기서 따로 구하면 연출과 판정이
+            // 다른 순간을 가리키고, 자루가 닿기 전에 피해가 들어가거나 그 반대가 된다.
+            _fallSeconds = _column.FallSeconds;
+            if (Vector3.Distance(_fallFrom, _fallTo) < _minFallMeters || _fallSeconds <= 0f)
+            {
+                Impact();
+                return;
+            }
+            // 떨어지면서 조금 넘어간다. 축을 자루의 긴 쪽에 걸어 뒤집히지 않게 한다.
+            _fallSpin = Quaternion.AngleAxis(38f, _sack.transform.right);
+            _falling = true;
+            _fallStartedAt = Time.time;
+        }
+
+        private void Fall()
+        {
+            float k = (Time.time - _fallStartedAt) / _fallSeconds;
+            if (k >= 1f)
+            {
+                Impact();
+                return;
+            }
+            // 등속이 아니라 가속 — 매달려 있다가 끊어진 것으로 보여야 한다.
+            _sack.transform.position = Vector3.LerpUnclamped(_fallFrom, _fallTo, k * k);
+            _sack.transform.localRotation = Quaternion.SlerpUnclamped(
+                _sackRestLocalRotation, _sackRestLocalRotation * _fallSpin, k);
+        }
+
+        private void Impact()
+        {
+            _falling = false;
+            if (_burst != null && _column != null)
+            {
+                // 퍽은 부딪힌 자리에서 난다. 천장에 고정해 두면 자루는 아래에서 터지는데
+                // 연출만 위에 남는다.
+                _burst.transform.position = _column.ImpactPoint;
+            }
             SetSackVisible(false);
             if (_burst != null)
             {
@@ -125,7 +205,18 @@ namespace GetOut.Interaction.Network
 
         private void SetSackVisible(bool visible)
         {
-            if (_sack != null && _sack.activeSelf != visible)
+            if (_sack == null)
+            {
+                return;
+            }
+            if (visible && !_falling)
+            {
+                // 다시 매달린다 — 떨어뜨린 자리에 그대로 두면 두 번째 발동에서 자루가
+                // 공중에서 다시 떨어진다.
+                _sack.transform.localPosition = _sackRestLocalPosition;
+                _sack.transform.localRotation = _sackRestLocalRotation;
+            }
+            if (_sack.activeSelf != visible)
             {
                 _sack.SetActive(visible);
             }

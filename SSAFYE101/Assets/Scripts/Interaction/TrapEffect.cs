@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using GetOut.Core;
 
 namespace GetOut.Interaction
@@ -44,9 +44,9 @@ namespace GetOut.Interaction
         // 기존 정의는 이 값을 적지 않아도 동작이 같다.
         public readonly TrapKnockbackOrigin KnockbackOrigin;
 
-        // 시야 축. 0이면 차단 없음. 화면을 가리는 연출은 UI 층의 일이고 정의는
-        // 지속시간만 공급한다.
-        public readonly float VisionBlockSeconds;
+        // 돈보따리를 어디에 떨어뜨리는가. DropsMoneyBag이 거짓이면 쓰이지 않는다.
+        // 좌표는 어댑터가 내고 여기서는 자리만 고른다 — 코어는 월드를 모른다.
+        public readonly TrapMoneyBagDropSpot MoneyBagDropSpot;
 
         // 생성자를 거쳤으면 항상 참 (중립 배수 1도 0보다 크다) — default 우회 탐지용.
         public bool IsInitialized => MoveSpeedMultiplier > 0f;
@@ -62,8 +62,8 @@ namespace GetOut.Interaction
             bool dropsMoneyBag,
             bool consumedOnTrigger,
             float knockbackDistanceMeters = 0f,
-            float visionBlockSeconds = 0f,
-            TrapKnockbackOrigin knockbackOrigin = TrapKnockbackOrigin.VictimMotion)
+            TrapKnockbackOrigin knockbackOrigin = TrapKnockbackOrigin.VictimMotion,
+            TrapMoneyBagDropSpot moneyBagDropSpot = TrapMoneyBagDropSpot.VictimFeet)
         {
             // 이 검사가 없으면 default(TrapEffect)의 배수 0이 "완전 이동 불가 함정"으로 읽힌다.
             // 중립값은 1(둔화 없음)이지 0이 아니므로, 채워지지 않은 효과 블록이 조용히
@@ -84,10 +84,6 @@ namespace GetOut.Interaction
             {
                 throw new ArgumentOutOfRangeException(nameof(knockbackDistanceMeters), "넉백 거리는 음수일 수 없다 (0 = 넉백 없음).");
             }
-            if (visionBlockSeconds < 0f)
-            {
-                throw new ArgumentOutOfRangeException(nameof(visionBlockSeconds), "시야 차단 시간은 음수일 수 없다 (0 = 차단 없음).");
-            }
 
             AlertsOnTrigger = alertsOnTrigger;
             MoveSpeedMultiplier = moveSpeedMultiplier;
@@ -97,8 +93,8 @@ namespace GetOut.Interaction
             DropsMoneyBag = dropsMoneyBag;
             ConsumedOnTrigger = consumedOnTrigger;
             KnockbackDistanceMeters = knockbackDistanceMeters;
-            VisionBlockSeconds = visionBlockSeconds;
             KnockbackOrigin = knockbackOrigin;
+            MoneyBagDropSpot = moneyBagDropSpot;
         }
     }
 }
