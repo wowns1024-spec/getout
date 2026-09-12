@@ -41,6 +41,12 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _fallbackLength = 3f;
         // 구름 중심을 아래 바닥에서 이만큼 띄운다. 사람 가슴 높이.
         [SerializeField] private float _cloudHeightAboveFloor = 1.3f;
+        // 떨어진 자루가 터지는 높이. 사람 머리 — 위에서 떨어진 물건이 사람에게 닿는 곳이다.
+        // 구름 중심(가슴)과 다른 값인 것이 맞다. 구름은 선 자리이고 이것은 부딪히는 자리다.
+        [SerializeField] private float _impactHeightAboveFloor = 1.7f;
+
+        // 자루가 터지는 지점(월드). 낙하 연출이 도착점으로 읽는다.
+        public Vector3 ImpactPoint { get; private set; }
 
         public override void Spawned()
         {
@@ -48,6 +54,14 @@ namespace GetOut.Interaction.Network
             EnsureColumn();
             ApplyColumn(drop);
             LowerCloud(drop);
+            ImpactPoint = PointAbove(drop, _impactHeightAboveFloor);
+        }
+
+        // 바닥에서 이만큼 띄운 자리. 층고가 그보다 낮으면(기어다니는 공간) 천장 바로 아래다.
+        private Vector3 PointAbove(float drop, float height)
+        {
+            float h = Mathf.Min(height, Mathf.Max(0.1f, drop - 0.1f));
+            return transform.position + Vector3.down * (drop - h);
         }
 
         // 함정 자리에서 아래로 재 바닥까지의 거리. 천장 함정이라 로컬 up이 아래를 보지만
@@ -99,9 +113,7 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            // 바닥 위 가슴 높이. 층고가 그보다 낮으면(기어다니는 공간) 천장에 붙인다.
-            float height = Mathf.Min(_cloudHeightAboveFloor, Mathf.Max(0.2f, drop - 0.2f));
-            _cloudRoot.position = transform.position + Vector3.down * (drop - height);
+            _cloudRoot.position = PointAbove(drop, _cloudHeightAboveFloor);
             _cloudRoot.rotation = Quaternion.identity;
         }
     }
