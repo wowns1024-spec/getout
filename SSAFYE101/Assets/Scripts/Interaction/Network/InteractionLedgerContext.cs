@@ -534,7 +534,10 @@ namespace GetOut.Interaction.Network
                     incapacitationOnTrigger: IncapacitationKind.None,
                     damage: 0f,
                     dropsMoneyBag: true,
-                    consumedOnTrigger: false),
+                    consumedOnTrigger: false,
+                    // 운반자만 떨어지고 화물은 구멍 테두리에 남는다 — 층을 가르는 것이
+                    // 이 함정의 고유값이라, 같이 떨구면 주워서 올라오면 그만이 된다.
+                    moneyBagDropSpot: TrapMoneyBagDropSpot.HoleEdge),
                 requiresSpaceBelow: true));
             // 밀가루 포대 — 국면의 값이 서로 다른 첫 함정이고, 천장을 쓰는 첫 종류다.
             //

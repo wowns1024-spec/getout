@@ -1,4 +1,4 @@
-using NUnit.Framework;
+﻿using NUnit.Framework;
 using GetOut.Core;
 
 namespace GetOut.Interaction.Tests
@@ -231,6 +231,18 @@ namespace GetOut.Interaction.Tests
             // 적지 않으면 바나나의 방식 — 기존 정의가 무변경으로 같은 동작을 낸다.
             Assert.AreEqual(TrapKnockbackOrigin.VictimMotion, banana.KnockbackOrigin);
             Assert.AreEqual(TrapKnockbackOrigin.VictimMotion, lego.KnockbackOrigin);
+
+            // 보따리 자리도 값이다. 적지 않으면 맞은 사람 발밑 — 벽·천장에 붙은 종류도
+            // 이것으로 해결된다(보따리는 함정에 붙는 것이 아니라 사람에게서 떨어진다).
+            Assert.AreEqual(TrapMoneyBagDropSpot.VictimFeet, lego.MoneyBagDropSpot);
+            Assert.AreEqual(TrapMoneyBagDropSpot.VictimFeet, banana.MoneyBagDropSpot);
+
+            // 바닥이 꺼지는 종류만 테두리에 남긴다 — 운반자와 화물을 떼어 놓는 것이
+            // 그 함정의 고유값이다.
+            TrapEffect collapse = new TrapEffect(
+                true, 1f, 0f, IncapacitationKind.None, 0f, true, false,
+                moneyBagDropSpot: TrapMoneyBagDropSpot.HoleEdge);
+            Assert.AreEqual(TrapMoneyBagDropSpot.HoleEdge, collapse.MoneyBagDropSpot);
 
             // 벽에 붙는 종류는 함정 자리에서 밀어낸다 — 원점이 곧 방향이다.
             TrapEffect wallPush = new TrapEffect(

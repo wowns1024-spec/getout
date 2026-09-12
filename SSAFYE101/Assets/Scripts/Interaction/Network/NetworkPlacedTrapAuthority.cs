@@ -158,10 +158,15 @@ namespace GetOut.Interaction.Network
                 TriggerCount++;
             }
             _triggeredInside.Add(victim);
-            // 돈보따리가 떨어졌으면 실물을 함정 자리로. 소모형이면 장부는 코어가 지웠다.
+            // 돈보따리가 떨어졌으면 실물을 옮긴다. 어느 자리인지는 정의가 고른다.
+            //
+            // 여기가 넉백(HostApplyEffect)보다 앞이라는 것이 그대로 규칙이 된다 —
+            // 보따리는 <b>밀려나기 전</b> 자리에 떨어진다. 손에서 놓치는 것은 맞는
+            // 순간이지 착지 지점이 아니다.
             if (result.MoneyBagDropped && Context.MoneyBagAuthority != null)
             {
-                Context.MoneyBagAuthority.transform.position = transform.position;
+                Context.MoneyBagAuthority.transform.position =
+                    ResolveMoneyBagDrop(victim, result.Effect.MoneyBagDropSpot);
                 Context.MoneyBagAuthority.HostSyncReplicatedState();
             }
             HostApplyEffect(victim, in result.Effect);
@@ -172,6 +177,73 @@ namespace GetOut.Interaction.Network
                 Runner.Despawn(Object);
             }
         }
+
+        // 정의가 고른 자리의 좌표를 낸다. 월드를 아는 것은 어댑터뿐이라 계산이 여기 있다.
+        //
+        // 예전에는 함정 실물 위치에 그냥 놓았다. 바닥 함정 셋만 있던 동안은 그것이 곧
+        // 바닥이라 맞았지만, 벽(주먹)·천장(밀가루)·꺼진 바닥(붕괴)이 생기면서 전부
+        // 허공에 떴다 — 보따리는 함정에 붙는 것이 아니라 사람에게서 떨어진다.
+        private Vector3 ResolveMoneyBagDrop(PlayerRef victim, TrapMoneyBagDropSpot spot)
+        {
+            if (spot == TrapMoneyBagDropSpot.HoleEdge && TryFindHoleEdge(out Vector3 edge))
+            {
+                return edge;
+            }
+            // 기본값이자 테두리를 못 찾았을 때의 후퇴값 — 맞은 사람 발밑.
+            if (Runner.TryGetPlayerObject(victim, out NetworkObject avatar) && avatar != null)
+            {
+                return Context.MoneyBagAuthority.HostFloorBelow(avatar.transform.position, VictimFloorRange);
+            }
+            return transform.position;
+        }
+
+        // 꺼질 타일 바깥의, 아직 살아 있는 바닥. 함정 자리에서 여덟 방향으로 점점 넓게
+        // 훑어 가장 먼저 닿는 바닥을 쓴다.
+        //
+        // <b>타일 바깥만 본다</b>는 것이 중요하다. 판정 시점에는 타일 콜라이더가 아직
+        // 살아 있고(표시 층이 렌더에서 끈다) 그 위를 재면 곧 사라질 바닥에 놓게 된다.
+        // 바깥을 재면 순서에 기대지 않는다.
+        private bool TryFindHoleEdge(out Vector3 edge)
+        {
+            edge = default;
+            PhysicsScene physics = Runner.GetPhysicsScene();
+            Collider doomed = null;
+            if (physics.Raycast(transform.position + Vector3.up * 0.1f, Vector3.down,
+                    out RaycastHit under, 1.5f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                doomed = under.collider;
+            }
+            for (int r = 0; r < EdgeRadii.Length; r++)
+            {
+                for (int i = 0; i < EdgeDirections; i++)
+                {
+                    float angle = i * (Mathf.PI * 2f / EdgeDirections);
+                    Vector3 probe = transform.position
+                        + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * EdgeRadii[r]
+                        + Vector3.up * EdgeProbeHeight;
+                    if (!physics.Raycast(probe, Vector3.down, out RaycastHit hit,
+                            EdgeProbeHeight + EdgeProbeDepth, ~0, QueryTriggerInteraction.Ignore))
+                    {
+                        continue;
+                    }
+                    if (hit.collider == doomed)
+                    {
+                        continue;   // 아직 꺼질 타일 위다
+                    }
+                    edge = hit.point;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // 서 있는 사람 발밑이라 짧게 잡아도 닿는다. 길게 잡으면 계단 너머 아래층을 잡는다.
+        private const float VictimFloorRange = 3f;
+        // 타일이 2~4m라 한 바퀴로는 못 넘는다 — 넓혀 가며 훑는다.
+        private static readonly float[] EdgeRadii = { 1.3f, 2.1f, 2.9f };
+        private const int EdgeDirections = 8;
+        private const float EdgeProbeHeight = 0.6f;
+        private const float EdgeProbeDepth = 0.9f;
 
         // 발동 효과 전달 — 이동·행동·피해 축을 피해자 아바타의 IDamageable(Player 계약)로 넘긴다.
         // 배율 갱신·중첩 금지·기절 타이머·체력은 전부 Player가 관리하고 우리는 정의값만 준다.
