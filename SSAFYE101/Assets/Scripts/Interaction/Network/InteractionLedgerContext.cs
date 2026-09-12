@@ -563,6 +563,10 @@ namespace GetOut.Interaction.Network
                     damage: _flourHitDamage,
                     dropsMoneyBag: true,
                     consumedOnTrigger: false),
+                // 뒤 국면은 적용할 값이 없다. 구름이 하는 일은 시야를 가리는 것이고
+                // 그것은 피해자에게 적용하는 수치가 아니라 월드에 실물이 서 있는 결과다
+                // (바닥 붕괴의 낙하와 같은 형태). 이 국면이 존재하는 것 자체가 값이다 —
+                // 구름이 살아 있는 동안 뒤따라 들어온 도둑이 명중 피해를 다시 받지 않는다.
                 new TrapEffect(
                     alertsOnTrigger: false,
                     moveSpeedMultiplier: 1f,
@@ -570,9 +574,7 @@ namespace GetOut.Interaction.Network
                     incapacitationOnTrigger: IncapacitationKind.None,
                     damage: 0f,
                     dropsMoneyBag: false,
-                    consumedOnTrigger: false,
-                    knockbackDistanceMeters: 0f,
-                    visionBlockSeconds: _flourCloudSeconds),
+                    consumedOnTrigger: false),
                 rearmSeconds: _flourCloudSeconds));
             TrapActivation = new TrapActivationRule(TrapPlacements, TrapCatalog, MoneyBag);
         }

@@ -65,9 +65,10 @@ namespace GetOut.Interaction.Tests
         private static TrapEffect LingeringHit() =>
             new TrapEffect(true, 1f, 0f, IncapacitationKind.None, 12f, true, false);
 
+        // 뒤 국면에 적용할 값이 없어도 된다 — 국면이 존재하는 것 자체가 재무장 중
+        // 앞 국면을 막는 역할을 한다(밀가루 구름이 그 모양이다).
         private static TrapEffect LingeringCloud() =>
-            new TrapEffect(false, 1f, 0f, IncapacitationKind.None, 0f, false, false,
-                knockbackDistanceMeters: 0f, visionBlockSeconds: 3f);
+            new TrapEffect(false, 1f, 0f, IncapacitationKind.None, 0f, false, false);
 
         private static TrapDefinition LingeringDefinition() =>
             new TrapDefinition(TrapKind.Banana, 1f, TrapSurfaceKind.Ceiling, 1f,
@@ -295,7 +296,7 @@ namespace GetOut.Interaction.Tests
             TrapActivationResult second = _rule.TryTrigger(id, ActorAt(ThiefB, PlayerRole.Thief, 15f));
             Assert.That(second.Triggered, Is.True);
             Assert.That(second.Effect.Damage, Is.EqualTo(0f), "구름은 피해를 주지 않는다");
-            Assert.That(second.Effect.VisionBlockSeconds, Is.EqualTo(3f), "구름은 시야를 가린다");
+            Assert.That(second.Effect.DropsMoneyBag, Is.False, "구름은 돈보따리를 떨어뜨리지 않는다");
         }
 
         [Test]

@@ -48,10 +48,6 @@ namespace GetOut.Interaction
         // 좌표는 어댑터가 내고 여기서는 자리만 고른다 — 코어는 월드를 모른다.
         public readonly TrapMoneyBagDropSpot MoneyBagDropSpot;
 
-        // 시야 축. 0이면 차단 없음. 화면을 가리는 연출은 UI 층의 일이고 정의는
-        // 지속시간만 공급한다.
-        public readonly float VisionBlockSeconds;
-
         // 생성자를 거쳤으면 항상 참 (중립 배수 1도 0보다 크다) — default 우회 탐지용.
         public bool IsInitialized => MoveSpeedMultiplier > 0f;
 
@@ -66,7 +62,6 @@ namespace GetOut.Interaction
             bool dropsMoneyBag,
             bool consumedOnTrigger,
             float knockbackDistanceMeters = 0f,
-            float visionBlockSeconds = 0f,
             TrapKnockbackOrigin knockbackOrigin = TrapKnockbackOrigin.VictimMotion,
             TrapMoneyBagDropSpot moneyBagDropSpot = TrapMoneyBagDropSpot.VictimFeet)
         {
@@ -89,10 +84,6 @@ namespace GetOut.Interaction
             {
                 throw new ArgumentOutOfRangeException(nameof(knockbackDistanceMeters), "넉백 거리는 음수일 수 없다 (0 = 넉백 없음).");
             }
-            if (visionBlockSeconds < 0f)
-            {
-                throw new ArgumentOutOfRangeException(nameof(visionBlockSeconds), "시야 차단 시간은 음수일 수 없다 (0 = 차단 없음).");
-            }
 
             AlertsOnTrigger = alertsOnTrigger;
             MoveSpeedMultiplier = moveSpeedMultiplier;
@@ -102,7 +93,6 @@ namespace GetOut.Interaction
             DropsMoneyBag = dropsMoneyBag;
             ConsumedOnTrigger = consumedOnTrigger;
             KnockbackDistanceMeters = knockbackDistanceMeters;
-            VisionBlockSeconds = visionBlockSeconds;
             KnockbackOrigin = knockbackOrigin;
             MoneyBagDropSpot = moneyBagDropSpot;
         }
