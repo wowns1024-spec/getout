@@ -154,10 +154,11 @@ namespace GetOut.Interaction
                 //  돈보따리를 즉시 떨어뜨린다" — 운반자가 아니면 ForceDrop이 거짓을 돌려준다.
                 bool dropped = effect.DropsMoneyBag
                     && _moneyBag.ForceDrop(actor.ActorId, MoneyBagDropCause.Trap);
-                return TrapActivationResult.Trigger(effect, dropped);
+                return TrapActivationResult.Trigger(effect, dropped, phase);
             }
 
-            return TrapActivationResult.Trigger(effect, false);
+            // 재무장으로 내려온 국면도 여기로 온다 — 호출자는 result.Phase 를 봐야 한다.
+            return TrapActivationResult.Trigger(effect, false, phase);
         }
     }
 }

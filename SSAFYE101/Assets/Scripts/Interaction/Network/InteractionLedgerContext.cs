@@ -44,9 +44,27 @@ namespace GetOut.Interaction.Network
         // GAME_RULES: "이동속도를 3초 동안 30% 감소" — 배수 0.7이 그 문장이다.
         [SerializeField] private float _legoMoveSpeedMultiplier = 0.7f;
         [SerializeField] private float _legoEffectSeconds = 3f;
+
+        // 부딪힌 순간의 저항. 밟고도 그대로 뛰어 지나가면 함정을 밟았다는 것이 손에 안 남는다 —
+        // 둔화는 지나간 뒤에야 느껴지는 값이라 그 역할을 못 한다.
+        //
+        // 0.5 → 0.3 → 0.1 → 0.3 으로 돌아왔다(2026-09-13~14 플레이). 0.1초가 짧아 보였던 것은
+        // 길이 문제가 아니라 <b>두 번 걸렸기 때문</b>이었다 — 한 사람의 몸이 콜라이더 둘로
+        // 세어져 앞 국면이 두 번 열렸다. 그쪽은 어댑터의 체류 집합에서 닫았다
+        // (NetworkPlacedTrapAuthority). 레고의 값은 둔화 3초 쪽이고 이쪽은 밟았다는 신호만
+        // 준다. 날아가는 주먹은 이 값이 아니라 _punchStunSeconds 를 쓴다.
+        //
+        // <b>이 값은 프리팹(InteractionSystems)에 적혀 있다.</b> [SerializeField] 인데 파일에
+        // 없으면 유니티가 아티팩트에 구워 둔 옛 기본값을 계속 써서, 여기만 고치면 안 먹는다.
+        [SerializeField] private float _trapStumbleSeconds = 0.3f;
         [SerializeField] private float _bananaDetectionRadius = 0.5f;
         [SerializeField] private float _bananaArmingSeconds = 1f;
         [SerializeField] private float _bananaKnockbackMeters = 6f;
+
+        // <b>바나나에는 재무장을 두지 않는다.</b> 넉백이 41.46m/s(6m × 6.91)라 실효 반경
+        // 1.0m(감지 0.5 + 사람 캡슐 0.5)를 0.024초에 벗어난다 — 한 틱도 안 걸리므로 재무장이
+        // 막을 재진입 자체가 없다(사용자 확정 2026-09-14). 두면 다른 도둑이 그 사이에 밟아도
+        // 안 터지는 손해만 남는다. 재무장은 함정 단위라 배우를 가리지 않는다.
         // 거리(m) → Player 넉백 세기(초기 속도 m/s) 변환 계수. Player 넉백은 초기 속도를 1초 잔존율
         // 0.001로 감쇠시키므로 이동 거리 ≈ 초기 속도 ÷ ln(1000) ≈ 속도 ÷ 6.9 — 그 역수가 이 값이다.
         // Player 감쇠 설정의 사본이라 그쪽이 감쇠를 바꾸면 여기도 바꾼다(설정 자산을 직접 읽으려면
@@ -62,12 +80,23 @@ namespace GetOut.Interaction.Network
         // 그 사이에 다른 도둑이 지나면 팔이 이미 나와 있는데 또 때린 것이 되므로, 연출보다
         // 길게 잡아 기계가 제 자리로 돌아온 뒤에만 다시 열리게 한다.
         [SerializeField] private float _punchRearmSeconds = 0.9f;
+
+        // <b>날아가는 내내 조작을 뺏는다.</b> 멈칫(0.5초)으로는 비행 끝에 조작이 돌아와 공중에서
+        // 방향을 틀 수 있었다. 넉백이 멎는 시각에 맞춘 값이다 — 초기 속도는 6m × 6.91 = 41.46m/s,
+        // 감쇠는 Player 의 "1초 후 잔존율" 0.001, 정지 문턱 0.1m/s 라
+        //   t = ln(0.1 / 41.46) / ln(0.001) = 0.873초, 그 사이 이동 5.99m (사양 6m와 일치).
+        // 행동 불가는 넉백을 죽이지 않는다 — 이동 의도만 끊고 넉백은 intent 를 거치지 않는다
+        // (PlayerMovementCalculator: "중력·넉백은 죽이지 않는다"). 그래서 밀리면서 못 움직인다.
+        [SerializeField] private float _punchStunSeconds = 0.9f;
         // 바닥 붕괴 — 타일 하나가 통째로 꺼지므로 감지 반경을 타일보다 작게 잡는다(타일 2~4m).
         // 타일만큼 키우면 가장자리에 서 있어도 터져 "밟았다"가 아니게 된다.
         [SerializeField] private float _collapseDetectionRadius = 0.6f;
         [SerializeField] private float _collapseArmingSeconds = 1f;
         // 밀가루 포대 — 천장 전용. 반경은 "머리 위를 지나면 떨어진다"라 사람 폭보다 조금 넓게.
-        [SerializeField] private float _flourDetectionRadius = 0.9f;
+        // <b>자루의 발자국</b>. 설치 때 이 반경의 구가 벽을 물면 거부되므로 "벽에 반쯤 박힌
+        // 자루"가 안 생긴다. 걸리는 범위가 아니다 — 그쪽은 낙하 기둥(FlourFallColumn)이고,
+        // 둘을 같은 크기로 맞춘 근거는 그쪽 주석에 있다.
+        [SerializeField] private float _flourDetectionRadius = 1.145f;
         [SerializeField] private float _flourArmingSeconds = 1f;
         // 구름 수명. 이 값이 곧 재무장 간격이다 — 남은 효과의 수명이 그 역할을 한다.
         [SerializeField] private float _flourCloudSeconds = 15f;
@@ -466,10 +495,14 @@ namespace GetOut.Interaction.Network
                     alertsOnTrigger: true,
                     moveSpeedMultiplier: _legoMoveSpeedMultiplier,
                     effectSeconds: _legoEffectSeconds,
-                    incapacitationOnTrigger: IncapacitationKind.None,
+                    // "직접 피해나 완전 기절은 주지 않는다"(GAME_RULES 273행)는 그대로다 —
+                    // KnockedOut 이 그 문장이 막는 것이고, 이쪽은 밟은 순간 0.1초 멈칫하는
+                    // 저항이다. 둔화 3초와 길이가 다르므로 축을 따로 적는다.
+                    incapacitationOnTrigger: IncapacitationKind.Disabled,
                     damage: 0f,
                     dropsMoneyBag: true,
-                    consumedOnTrigger: false)));
+                    consumedOnTrigger: false,
+                    incapacitationSeconds: _trapStumbleSeconds)));
             // 바나나 — 넉백 축의 첫 인스턴스. 둔화·피해 없이 밀어내기만 한다.
             TrapCatalog.Register(new TrapDefinition(
                 TrapKind.Banana,
@@ -550,12 +583,17 @@ namespace GetOut.Interaction.Network
                     alertsOnTrigger: true,
                     moveSpeedMultiplier: 1f,
                     effectSeconds: 0f,
-                    incapacitationOnTrigger: IncapacitationKind.None,
+                    // 맞는 순간부터 <b>착지할 때까지</b> 조작이 없다. 없으면 앞으로 달려드는 사람은
+                    // 자기 이동 입력이 넉백을 계속 상쇄해 맞았다는 저항이 없다 — 실측(2026-09-13)에서
+                    // 돌진하면 그대로 밀고 들어갔다. Disabled 는 넉백 면역이 아니라
+                    // (IsKnockbackImmune 은 기절·수면만) 밀림은 그대로 간다.
+                    incapacitationOnTrigger: IncapacitationKind.Disabled,
                     damage: 0f,
                     dropsMoneyBag: true,
                     consumedOnTrigger: false,
                     knockbackDistanceMeters: _punchKnockbackMeters,
-                    knockbackOrigin: TrapKnockbackOrigin.TrapPosition),
+                    knockbackOrigin: TrapKnockbackOrigin.TrapPosition,
+                    incapacitationSeconds: _punchStunSeconds),
                 rearmSeconds: _punchRearmSeconds));
             // 바닥 붕괴 — 밟으면 그 자리 타일이 꺼진다. 효과 축은 거의 비어 있다: 떨어지는 것은
             // 피해자에게 적용하는 값이 아니라 월드가 바뀐 결과이고, 중력이 알아서 한다.
@@ -582,7 +620,8 @@ namespace GetOut.Interaction.Network
                     // 운반자만 떨어지고 화물은 구멍 테두리에 남는다 — 층을 가르는 것이
                     // 이 함정의 고유값이라, 같이 떨구면 주워서 올라오면 그만이 된다.
                     moneyBagDropSpot: TrapMoneyBagDropSpot.HoleEdge),
-                requiresSpaceBelow: true));
+                requiresSpaceBelow: true,
+                removesSurface: true));
             // 밀가루 포대 — 국면의 값이 서로 다른 첫 함정이고, 천장을 쓰는 첫 종류다.
             //
             // 앞 국면(명중)은 맞은 그 한 명에게 피해와 돈보따리 드롭. 뒤 국면(구름)은 값이

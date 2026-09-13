@@ -31,7 +31,37 @@ namespace GetOut.Interaction.Network
         [SerializeField] private Transform _cloudRoot;
 
         // 기둥의 굵기. 루트 구와 같게 두어 "미리보기에 보이는 굵기"와 실제가 맞는다.
-        [SerializeField] private float _columnRadius = 0.9f;
+        // <b>보이는 자루와 같은 크기로 맞춘 값.</b> 걸리는 것은 이 반경이 아니라 여기에 사람
+        // 캡슐 반지름(0.500m 실측)이 더해진 <b>1.145m</b> 다 — 물리는 두 형상의 표면이 닿는
+        // 순간을 겹침으로 치기 때문이다. 자루 반지름도 1.145m 라 둘이 같다.
+        //
+        // <b>자루 치수는 Renderer.bounds 로 재면 안 된다.</b> 자루 메시는 기울어 있어
+        // (로컬 회전 17.2, 357.8, 129.8) 유니티가 로컬 경계 상자를 회전시킨 AABB 를 돌려주는데,
+        // 실측(2026-09-14) 그 값이 높이 2.40m 라고 한 자리에서 <b>실제 버텍스는 0.861m</b> 였다.
+        // 그 차이만큼 자루가 천장에서 떨어져 공중에 떠 있었다. 버텍스를 직접 훑어 잰다.
+        //
+        // 자루 크기를 정한 것은 천장고다(팀 결정 2026-09-14). 실측 4.40m 에서 자루 아랫면이
+        // 사람 키 2.00m 위에서 끝나려면 매달 길이가 2.40m 뿐이다.
+        //
+        // <b>밧줄은 자루 몸통을 감는 띠다.</b> 늘어진 줄로 보고 천장 → 밧줄 → 자루로 세로로
+        // 쌓았더니 자루가 공중에 뜬 것처럼 보였다(2026-09-14). 메시를 층으로 잘라 재면 밧줄은
+        // 위아래 반지름이 0.207~0.259 로 고른 <b>띠</b>이고 천장으로 올라가는 가닥이 없다.
+        // 아트 원본에서 밧줄은 자루 폭의 0.659배다 — <b>자루보다 가늘다.</b> 원본 크기에서는
+        // 자루가 기울어 목 쪽이 좁아 그 띠가 밖으로 보이지만, 3배로 키우면 자루 배가 반경
+        // 1.145m 로 부풀어 띠(0.794m)가 통째로 묻힌다(실측 2026-09-14: 높이 3.8~4.3 전 구간
+        // 묻힘). 상대 배치를 그대로 배율하면 안 되고, <b>띠는 자루가 가장 굵은 높이에서 그보다
+        // 굵어야</b> 감싸는 그림이 나온다. 지금은 자루 최대 반경 + 0.07m 로 두고 그 높이에
+        // 중심을 맞춘다 — 띠가 덮는 12칸 전부가 자루 밖으로 나온다.
+        //
+        // <b>매다는 것은 천장 속에 박아서 한다.</b> 이 자루에는 천장에 거는 부품이 없고, 아트
+        // 원본도 자루 높이의 38%를 천장 위로 올려 두는 짜임이었다. 그런데 우리 천장 슬래브는
+        // 0.2m 라 38%(0.91m)를 그대로 쓰면 윗층 바닥을 뚫고 나온다 — 슬래브 안에서만, 0.15m 만
+        // 박는다. 기울어진 메시라 꼭대기를 천장에 딱 맞추면 모서리 한 점만 닿아 떠 보인다.
+        //
+        // 0.9 였을 때는 실효가 1.4m 라 자루 반지름(0.44m)의 세 배였다 — 도둑이 보기에 한참
+        // 비껴 지나갔는데 터졌다("밀가루 테두리에 닿이니까 발동함"). 실측으로 맞춘 경계
+        // (2026-09-13): 축에서 1.05m 는 안 터지고 0.70m 는 터진다.
+        [SerializeField] private float _columnRadius = 0.645f;
         // 아래 바닥을 찾는 사거리. 실측 최고 층고가 5m라 넉넉히 잡는다.
         [SerializeField] private float _floorProbeRange = 14f;
         // 바닥에서 이만큼 띄운 곳에서 기둥을 끝낸다 — 바닥 콜라이더와 겹쳐 놓으면
@@ -96,19 +126,42 @@ namespace GetOut.Interaction.Network
             return transform.position + Vector3.down * (drop - h);
         }
 
-        // 함정 자리에서 아래로 재 바닥까지의 거리. 천장 함정이라 로컬 up이 아래를 보지만
+        // 함정 자리에서 아래로 재 <b>바닥</b>까지의 거리. 천장 함정이라 로컬 up이 아래를 보지만
         // 기둥은 월드 아래로 내려가야 하므로 월드 축으로 잰다 — 기울어진 천장에서도
         // 사람이 서는 바닥은 수평이다.
+        //
+        // <b>사람과 실물은 세지 않는다.</b> 천장에 설치한 직후 설치자는 반드시 그 아래에 서
+        // 있으므로, 걸러내지 않으면 층고가 아니라 "설치자 머리까지의 거리"가 잡힌다 — 실측
+        // (2026-09-13) 층고 3.56m 자리에서 낙하가 0.14초로 나왔고 자루가 천장 바로 아래
+        // (바닥 위 3.46m)에서 터졌다. 걸러낸 뒤 같은 자리에서 0.616초 · 바닥 위 1.70m.
+        // 값이 설치 순간에 정해지므로 화면에서는 "높은 천장인데 안 떨어진다"로만 보인다.
+        // 바닥은 고정 지형이고 사람·함정·장비는 전부 NetworkObject 아래에 있다.
         private float MeasureDrop()
         {
             Vector3 origin = transform.position + Vector3.down * 0.05f;
-            if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, _floorProbeRange, ~0,
-                    QueryTriggerInteraction.Ignore))
+            // 러너의 물리 씬으로 잰다 — 전역 Physics 는 러너가 여럿인 구성에서 다른 씬을 본다. 전역으로
+            // 재면 바닥을 아예 못 찾아 후퇴값(3m)이 들어가고, 층고와 무관한 낙하·착탄 높이가 나온다.
+            // 씬을 맞추는 것은 TrapSiteProbe·NetworkMatchSpawner 가 이미 쓰는 문법이다.
+            int count = Runner.GetPhysicsScene().Raycast(origin, Vector3.down, FloorHits, _floorProbeRange, ~0,
+                QueryTriggerInteraction.Ignore);
+            float nearest = float.MaxValue;
+            for (int i = 0; i < count; i++)
             {
-                return Mathf.Max(0.2f, hit.distance + 0.05f);
+                Collider hit = FloorHits[i].collider;
+                if (hit == null || hit.GetComponentInParent<NetworkObject>() != null)
+                {
+                    continue;
+                }
+                if (FloorHits[i].distance < nearest)
+                {
+                    nearest = FloorHits[i].distance;
+                }
             }
-            return _fallbackLength;
+            return nearest < float.MaxValue ? Mathf.Max(0.2f, nearest + 0.05f) : _fallbackLength;
         }
+
+        // 한 자리에서 한 번만 쓰는 버퍼 — 층고는 스폰 때 한 번 잰다.
+        private static readonly RaycastHit[] FloorHits = new RaycastHit[16];
 
         private void EnsureColumn()
         {

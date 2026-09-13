@@ -205,6 +205,13 @@ namespace GetOut.Interaction
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.NoSpaceBelowTrap);
             }
+            // 면을 없애는 종류는 그 면이 벽을 받치고 있으면 안 된다 — 받치던 바닥이 사라지면
+            // 벽이 허공에 뜨고 그 아래로 지나갈 수 있다. 요구하는지는 정의가, 그런 면인지는
+            // 지점이 답하므로 여기에도 종류별 조건문이 생기지 않는다.
+            if (definition.RemovesSurface && site.SurfaceCarriesWall)
+            {
+                return HoldRuleVerdict.Deny(HoldDenyReason.TrapWouldUndermineWall);
+            }
             // "하수구의 사용 위치에는 함정을 직접 겹쳐 설치할 수 없는 최소 설치 금지 영역을 둔다."
             if (site.IsInBlockedZone)
             {
@@ -215,6 +222,12 @@ namespace GetOut.Interaction
             if (site.DetectionIntersectsBlockingGeometry)
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.TrapDetectionObstructed);
+            }
+            // 부착면이 함정 발자국을 끝까지 받쳐야 한다 — 가장자리에 걸치면 몸체 일부가
+            // 면 밖 허공에 뜬다. 위 검사와 방향만 반대다("있어야 할 곳에 지형이 없다").
+            if (!site.SurfaceSupportsFootprint)
+            {
+                return HoldRuleVerdict.Deny(HoldDenyReason.TrapOverhangsSurface);
             }
             // "서로 다른 함정의 트리거 경계 사이에는 최소 0.5m 간격을 둔다" —
             // 정확히 최소 간격은 간격을 둔 것이므로 허용하고, 미만만 거부한다.

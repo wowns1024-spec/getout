@@ -26,10 +26,20 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _probeRange = 1.5f;
         [SerializeField] private float _probeClearance = 0.05f;
 
+        // 한 변이 이보다 큰 것은 타일이 아니라 방바닥이다 — 꺼 버리면 구멍이 아니라 층이
+        // 사라진다. 실측(2026-09-13) 맵의 진짜 바닥 타일은 1.96~4.05m 인데, 바닥으로 분류된
+        // 것 중에 12.47×18.53m 짜리(B1_Bath)가 하나 섞여 있다. 그 사이에 선을 긋는다.
+        [SerializeField] private float _maxTileSpan = 6f;
+
         private NetworkPlacedTrapAuthority _trap;
         private bool _applied;
         private Collider _tileCollider;
         private Renderer[] _tileRenderers;
+
+        // 꺼 버리기 <b>전에</b> 재 둔 타일 한 변. 꺼진 콜라이더의 bounds 는 (0,0,0) 이라
+        // 끈 뒤에 읽으면 테두리 배율이 하한으로 떨어진다(실측 2026-09-13: 3.96m 타일에서
+        // 1.98 대신 0.50 이 들어가 테두리가 구멍의 4분의 1만 덮었다).
+        private Vector3 _tileSize;
 
         public override void Spawned()
         {
@@ -60,39 +70,136 @@ namespace GetOut.Interaction.Network
             _applied = true;
             if (!TryFindTile(out _tileCollider))
             {
-                Debug.LogWarning("[FloorCollapseView] 아래에서 타일을 못 찾았다 — 구멍이 뚫리지 않는다");
                 ShowDebris();
                 return;
             }
+            Bounds tileBounds = _tileCollider.bounds;
+            _tileSize = tileBounds.size;
             _tileCollider.enabled = false;
-            _tileRenderers = _tileCollider.GetComponentsInChildren<Renderer>(includeInactive: false);
-            for (int i = 0; i < _tileRenderers.Length; i++)
-            {
-                _tileRenderers[i].enabled = false;
-            }
+            _tileRenderers = CollectTileRenderers(tileBounds);
+            SetTileVisible(false);
             ShowDebris();
         }
 
         private void ShowDebris()
         {
-            if (_debris != null)
+            if (_debris == null)
             {
-                _debris.SetActive(true);
+                return;
+            }
+            HideFallenPieces();
+            FitRimToTile();
+            _debris.SetActive(true);
+            HideLid();
+        }
+
+        // <b>함정 자신의 널빤지 뚜껑을 내린다.</b> 붕괴 전 타일 위에 덮여 있던 가짜 바닥
+        // (View 의 널빤지 다섯 장, 아트 기준 1.96m 각)은 타일과 함께 떨어진 것이다. 그대로
+        // 두면 뚫린 구멍 위에 멀쩡한 바닥이 떠 있고 테두리 잔해와 겹친다 — 2026-09-13
+        // 플레이에서 "붕괴 에셋이 겹쳐져있고"가 이것이다.
+        //
+        // <b>렌더러를 끄는 방법으로는 한 프레임도 못 버틴다.</b> 은닉 뷰
+        // (PlacedTrapConcealmentView)가 매 프레임 자식 렌더러 전체의 enabled 를 자기 판단으로
+        // 되돌린다 — 발동한 함정은 전원에게 보이는 것이 그쪽의 규칙이다. 그래서 오브젝트
+        // 자체를 내린다. 잔해(_debris)는 뚜껑의 형제라 같이 죽지 않는다.
+        private void HideLid()
+        {
+            foreach (Transform child in transform)
+            {
+                if (_debris != null && (child == _debris.transform || _debris.transform.IsChildOf(child)))
+                {
+                    continue;
+                }
+                if (child.GetComponentInChildren<Renderer>(includeInactive: true) == null)
+                {
+                    continue;   // 감지 콜라이더 같은 비표시 자식은 건드리지 않는다
+                }
+                child.gameObject.SetActive(false);
             }
         }
 
+        // <b>아래층에 쌓이는 잔해는 쓰지 않는다(팀 결정 2026-09-13).</b> 아트는 낙차 3m를
+        // 가정해 떨어진 판자·잔해를 로컬 y = -3 에 두었는데, 층고는 자리마다 다르고(실측
+        // 0.1~4.6m) 아래층에 물건이 생기는 것 자체를 원하지 않는다. 구멍 테두리에 남는
+        // 부러진 판자(경첩, y=0)만 보여 준다.
+        private void HideFallenPieces()
+        {
+            foreach (Transform piece in _debris.transform)
+            {
+                if (piece.localPosition.y < -1f)
+                {
+                    piece.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        // 테두리 아트를 <b>실제로 꺼진 타일 크기</b>에 맞춘다.
+        //
+        // 아트는 2m 각 타일을 가정해 경첩을 ±1m 에 박아 두었다. 맵의 바닥 타일은 3.45~4.05m
+        // 라(실측 2026-09-11) 그대로 두면 구멍이 아트보다 커서 테두리가 안쪽에 동동 뜬다 —
+        // "에셋 크기보다 떨어지는 범위가 더 크다"가 이것이다. 타일의 가로·세로에 맞춰 늘린다.
+        private void FitRimToTile()
+        {
+            if (_tileSize.x <= 0.01f || _tileSize.z <= 0.01f)
+            {
+                return;   // 타일을 못 찾은 경우 — 아트 기본 크기 그대로 둔다
+            }
+            float scaleX = Mathf.Clamp(_tileSize.x / ArtTileMeters, 0.5f, 3f);
+            float scaleZ = Mathf.Clamp(_tileSize.z / ArtTileMeters, 0.5f, 3f);
+            _debris.transform.localScale = new Vector3(scaleX, 1f, scaleZ);
+        }
+
+        // 아트가 가정한 타일 한 변(m).
+        private const float ArtTileMeters = 2f;
+
         // 함정 바로 아래의 타일. 자기 트리거는 세지 않는다(Ignore).
+        //
+        // <b>가장 먼저 맞은 것을 그냥 쓰면 안 된다.</b> 설치는 "바닥으로 분류된 타일"을 보고
+        // 허락했는데 여기서는 아무것이나 집었다 — 실측(2026-09-13) 1층 타일 299곳 중 5곳은
+        // 바닥판보다 5cm 위에 지하 천장 슬래브(Basement_Ceiling_Slabs, 최대 25.9×50m)가 걸쳐
+        // 있어 그쪽이 먼저 맞는다. 그걸 끄면 <b>구멍이 아니라 한 층이 통째로 사라진다.</b>
+        //
+        // 그래서 설치가 본 것과 같은 눈으로 고른다 — 법선으로 좁힌 분류가 바닥인 것만.
+        // 분류가 없는 것(슬래브·지형)은 설치 자체가 거부되는 표면이라 여기서도 거부다
+        // ("표시가 없으면 조용한 거부", TrapSurface). 안 맞으면 <b>더 아래를 본다</b> —
+        // 슬래브 밑 5cm 에 진짜 타일이 있는 자리가 그 경우다.
         private bool TryFindTile(out Collider tile)
         {
             Vector3 origin = transform.position + Vector3.up * _probeClearance;
-            if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, _probeRange, ~0, QueryTriggerInteraction.Ignore))
-            {
-                tile = hit.collider;
-                return tile != null;
-            }
+            // 러너의 물리 씬 — 전역 Physics 는 러너가 여럿인 구성에서 다른 씬을 본다(FlourFallColumn 과 같은 자리).
+            int count = Runner.GetPhysicsScene().Raycast(origin, Vector3.down, TileHits, _probeRange, ~0,
+                QueryTriggerInteraction.Ignore);
             tile = null;
-            return false;
+            float nearest = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                Collider candidate = TileHits[i].collider;
+                if (candidate == null || TileHits[i].distance >= nearest)
+                {
+                    continue;
+                }
+                TrapSurfaceKind surface = TrapSurfaceOrientation.Refine(TrapSurface.Resolve(candidate), TileHits[i].normal);
+                if (surface != TrapSurfaceKind.Floor && surface != TrapSurfaceKind.FurnitureTop)
+                {
+                    continue;
+                }
+                Vector3 span = candidate.bounds.size;
+                if (span.x > _maxTileSpan || span.z > _maxTileSpan)
+                {
+                    Debug.LogWarning($"[FloorCollapseView] {candidate.name} 은 {span.x:F1}×{span.z:F1}m — 이만한 바닥을 끄면 구멍이 아니라 방이 사라진다. 맵에서 타일로 쪼개야 한다");
+                    continue;
+                }
+                nearest = TileHits[i].distance;
+                tile = candidate;
+            }
+            if (tile == null)
+            {
+                Debug.LogWarning($"[FloorCollapseView] {transform.position:F1} 아래 {_probeRange}m 안에 바닥으로 분류된 타일이 없다 — 구멍이 뚫리지 않는다");
+            }
+            return tile != null;
         }
+
+        private static readonly RaycastHit[] TileHits = new RaycastHit[16];
 
         // 함정이 회수되거나 판이 끝나 실물이 사라지면 타일을 되돌린다 — 구멍은 함정이
         // 있는 동안의 상태다. 되돌리지 않으면 다음 판에 바닥이 없는 집이 남는다
@@ -107,15 +214,70 @@ namespace GetOut.Interaction.Network
             {
                 _tileCollider.enabled = true;
             }
-            if (_tileRenderers != null)
+            SetTileVisible(true);
+        }
+
+        // 꺼야 할 바닥 렌더러 전부.
+        //
+        // <b>콜라이더가 붙은 오브젝트만 보면 안 된다.</b> 맵의 바닥 한 장은 형제 여럿으로
+        // 되어 있고 콜라이더는 그중 하나에만 붙는다 — 실측(2026-09-13) floor_006_Cube 는
+        // [Visual(두께 0.2m 큐브, 콜라이더는 여기) + FloorPattern_Top + FloorPattern_Bottom]
+        // 셋이다. 그래서 구멍은 뚫려 떨어지는데 무늬 판 두 장이 남아 <b>바닥이 멀쩡해 보였다</b>.
+        //
+        // 형제를 가르는 기준은 구조가 아니라 <b>부피</b>다. 같은 묶음 아래 놓인 탁자·소품까지
+        // 지우면 안 되므로, 꺼진 타일의 경계 안에 들어오는 것만 고른다. 맵이 바닥을 몇 장으로
+        // 쪼개 두든 그 규칙은 그대로 성립한다.
+        private Renderer[] CollectTileRenderers(Bounds tileBounds)
+        {
+            Transform group = _tileCollider.transform.parent != null
+                ? _tileCollider.transform.parent
+                : _tileCollider.transform;
+            Bounds room = tileBounds;
+            room.Expand(TileRendererMargin);
+            var kept = new System.Collections.Generic.List<Renderer>();
+            foreach (Renderer renderer in group.GetComponentsInChildren<Renderer>(includeInactive: false))
             {
-                for (int i = 0; i < _tileRenderers.Length; i++)
+                if (renderer.transform.IsChildOf(_tileCollider.transform)
+                    || room.Contains(renderer.bounds.min) && room.Contains(renderer.bounds.max))
                 {
-                    if (_tileRenderers[i] != null)
-                    {
-                        _tileRenderers[i].enabled = true;
-                    }
+                    kept.Add(renderer);
                 }
+            }
+            return kept.ToArray();
+        }
+
+        // 무늬 판은 타일 윗면·아랫면에 딱 붙어 있어 경계를 조금이라도 넘으면 걸러진다.
+        private const float TileRendererMargin = 0.1f;
+
+        // 타일을 보이게/안 보이게.
+        //
+        // <b>Renderer.enabled 를 쓰면 혼자서는 못 이긴다.</b> 멀티피어에서는 씬의 렌더러마다
+        // Fusion 이 RunnerVisibilityLink 를 붙여 "이 러너에게 보일 것인가"를 자기가 관리하는데,
+        // 가시성이 다시 평가될 때마다(오브젝트 스폰·러너 추가 등) 링크가 자기 DefaultState 를
+        // 렌더러에 도로 써 넣는다. 그래서 구멍을 뚫어 놓고 다른 함정 하나만 더 깔아도 바닥이
+        // 되살아났다 — 2026-09-13 플레이의 "씬에 있는 바닥은 안 사라지네"가 이것이다.
+        // 링크가 있으면 링크에게 말한다(DefaultState 까지 바꿔야 재평가를 견딘다).
+        private void SetTileVisible(bool visible)
+        {
+            if (_tileRenderers == null)
+            {
+                return;
+            }
+            for (int i = 0; i < _tileRenderers.Length; i++)
+            {
+                Renderer renderer = _tileRenderers[i];
+                if (renderer == null)
+                {
+                    continue;
+                }
+                RunnerVisibilityLink link = renderer.GetComponent<RunnerVisibilityLink>();
+                if (link != null)
+                {
+                    link.DefaultState = visible;
+                    link.SetEnabled(visible);
+                    continue;
+                }
+                renderer.enabled = visible;
             }
         }
     }

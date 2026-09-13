@@ -34,8 +34,34 @@ namespace GetOut.Interaction.Network
 
         private TrapRetrieveRule _retrieveRule;
         private float _armingRemaining = -1f;
-        // 남는 함정의 경계 발동용 — 감지 범위 안에서 이미 터뜨린 도둑. 나가면 지운다(OnTriggerExit).
-        private readonly HashSet<PlayerRef> _triggeredInside = new HashSet<PlayerRef>();
+        // 남는 함정의 경계 발동용 — 감지 범위 안에서 이미 터뜨린 도둑.
+        //
+        // <b>나갔다는 보고가 아니라 들어와 있다는 보고로 센다.</b> OnTriggerExit 에 기대면 두 가지가
+        // 깨진다. 하나, 사람 아바타는 같은 오브젝트에 콜라이더를 둘 달고 있어(CapsuleCollider +
+        // CharacterController, 설치 판정이 ClosestPoint 를 쓰려고 요구한 배치) 하나만 경계를 넘어도
+        // 나간 것으로 읽혀 앞 국면이 다시 열린다 — 한 번 밟고 멈칫이 두 번 왔다. 둘, 콤포넌트가
+        // 꺼지거나 순간이동으로 자리가 바뀌면 그 메시지가 아예 오지 않아 영영 "안에 있는" 상태로
+        // 남는다 — 나갔다 들어와도 안 터진다(하네스 J19d).
+        //
+        // 그렇다고 겹침 보고만으로도 안 된다. <b>가만히 서 있으면 유니티가 물리를 재워
+        // OnTriggerStay 를 끊는다</b> — 그것만 보면 안 움직이는 사람이 나간 것으로 읽혀 앞 국면이
+        // 다시 열린다(하네스 J19c: 슬라임 위에서 보따리를 다시 줍자 또 떨어졌다).
+        //
+        // 그래서 둘을 같이 쓴다 — <b>나갔다는 보고를 믿되, 겹침 보고가 그것을 되돌린다.</b>
+        // 콜라이더 하나가 빠져도 다른 하나의 겹침 보고가 뒤이어 오면 여전히 안에 있고, 정말로
+        // 나가면 그 뒤로 겹침 보고가 없어 몇 틱 뒤 확정된다. 재우는 것은 나가는 것과 달리
+        // OnTriggerExit 를 만들지 않으므로 서 있는 사람은 그대로 안에 남는다.
+        private readonly Dictionary<PlayerRef, InsideMark> _lastSeenInside = new Dictionary<PlayerRef, InsideMark>();
+
+        private struct InsideMark
+        {
+            public int Seen;   // 마지막 겹침 보고 틱
+            public int Left;   // 마지막 이탈 보고 틱 (없으면 int.MinValue)
+        }
+
+        // 이탈 보고 뒤 이 틱 수 안에 겹침 보고가 없으면 나간 것으로 확정한다. 한 틱은 짧다 —
+        // 콜라이더 둘의 보고가 같은 틱에 오지 않는 프레임이 있다.
+        private const int InsideGraceTicks = 2;
 
         // 아직 닿지 않은 명중. 밀가루처럼 발동과 명중 사이에 시간이 있는 함정만 쌓인다.
         private struct PendingImpact
@@ -106,7 +132,53 @@ namespace GetOut.Interaction.Network
             base.FixedUpdateNetwork(); // 회수 홀드 생명주기
             TickArming();
             TickPendingImpacts();
+            PruneInside();
         }
+
+        // 나간 것이 확정된 배우를 걷어낸다 — 안 지우면 사전이 판이 끝날 때까지 자란다.
+        private void PruneInside()
+        {
+            if (!HasStateAuthority || _lastSeenInside.Count == 0)
+            {
+                return;
+            }
+            _leaving.Clear();
+            foreach (KeyValuePair<PlayerRef, InsideMark> entry in _lastSeenInside)
+            {
+                InsideMark mark = entry.Value;
+                if (mark.Left > mark.Seen && Runner.Tick - mark.Left > InsideGraceTicks)
+                {
+                    _leaving.Add(entry.Key);
+                }
+            }
+            for (int i = 0; i < _leaving.Count; i++)
+            {
+                _lastSeenInside.Remove(_leaving[i]);
+            }
+        }
+
+        // 이탈 보고 — 콜라이더 하나가 빠졌다. 배우를 바로 지우지 않는다(몸에 콜라이더가 여럿이다).
+        private void OnTriggerExit(Collider other)
+        {
+            if (!HasStateAuthority || _lastSeenInside.Count == 0)
+            {
+                return;
+            }
+            NetworkObject left = other.GetComponentInParent<NetworkObject>();
+            if (left == null || left.InputAuthority == PlayerRef.None)
+            {
+                return;
+            }
+            if (!_lastSeenInside.TryGetValue(left.InputAuthority, out InsideMark mark))
+            {
+                return;
+            }
+            mark.Left = Runner.Tick;
+            _lastSeenInside[left.InputAuthority] = mark;
+        }
+
+        // 순회 중에 지우지 않으려고 쓰는 자리. 매 틱 새로 만들지 않는다.
+        private readonly List<PlayerRef> _leaving = new List<PlayerRef>();
 
         // 떨어지는 중인 명중을 익힌다. 남은 시간을 깎는 것은 작동 준비(TickArming)와 같은
         // 문법이다 — 규칙 층의 재무장이 시각 하나를 쓰는 것과 달리, 이쪽은 함정 하나의
@@ -204,17 +276,14 @@ namespace GetOut.Interaction.Network
             HostReportOverlap(overlapped.InputAuthority);
         }
 
-        private void OnTriggerExit(Collider other)
+        private bool IsInside(PlayerRef victim)
         {
-            if (!HasStateAuthority || _triggeredInside.Count == 0)
+            if (!_lastSeenInside.TryGetValue(victim, out InsideMark mark))
             {
-                return;
+                return false;
             }
-            NetworkObject left = other.GetComponentInParent<NetworkObject>();
-            if (left != null && left.InputAuthority != PlayerRef.None)
-            {
-                _triggeredInside.Remove(left.InputAuthority);
-            }
+            // 나갔다는 보고가 더 최근이고, 그 뒤로 유예가 지났으면 나간 것이다.
+            return mark.Seen >= mark.Left || Runner.Tick - mark.Left <= InsideGraceTicks;
         }
 
         public void HostReportOverlap(PlayerRef victim)
@@ -225,7 +294,7 @@ namespace GetOut.Interaction.Network
             }
             // 이 배우에게 처음인가 — 그것이 곧 국면이다. 뒤 국면이 없는 함정이면 규칙이
             // NoLingeringPhase로 거른다(예전에는 여기서 카탈로그를 뒤져 불리언을 봤다).
-            bool lingering = _triggeredInside.Contains(victim);
+            bool lingering = IsInside(victim);
             TrapPhase phase = lingering ? TrapPhase.Linger : TrapPhase.Trigger;
             if (!TryBuildSnapshot(victim, out ActorSnapshot snapshot))
             {
@@ -238,11 +307,17 @@ namespace GetOut.Interaction.Network
             }
             // 발동 — 은닉이 풀리고(전원 표시) 이 도둑은 나갈 때까지 앞 국면으로 다시 세지 않는다.
             IsRevealed = true;
-            if (phase == TrapPhase.Trigger)
+            // <b>규칙이 내린 국면을 쓴다.</b> 여기서 센 phase 는 "이 배우에게 처음인가"일 뿐이고,
+            // 재무장이 남아 있으면 규칙이 뒤 국면으로 내린다. 그 사실을 안 받으면 재무장 중에도
+            // 발동 횟수가 오르고 연출이 다시 돈다(2026-09-13: 밀가루가 2~3초마다 다시 떨어졌다).
+            if (result.Phase == TrapPhase.Trigger)
             {
                 TriggerCount++;
             }
-            _triggeredInside.Add(victim);
+            _lastSeenInside.TryGetValue(victim, out InsideMark mark);
+            mark.Seen = Runner.Tick;
+            if (mark.Left == 0) { mark.Left = int.MinValue; }
+            _lastSeenInside[victim] = mark;
             // 명중이 닿기까지 시간이 걸리는 함정이 있다 — 밀가루는 자루가 떨어져야 맞는다.
             // 부품이 붙어 있으면 그 시간만큼 미루고, 없으면 곧바로 닿는다. 권한은 함정
             // 종류를 묻지 않는다.
@@ -260,7 +335,7 @@ namespace GetOut.Interaction.Network
                 HostDropMoneyBag(victim, in result.Effect);
             }
             ITrapImpactDelay impactDelay = ImpactDelay;
-            float delay = (phase == TrapPhase.Trigger && impactDelay != null)
+            float delay = (result.Phase == TrapPhase.Trigger && impactDelay != null)
                 ? impactDelay.ImpactDelaySeconds
                 : 0f;
             if (delay > 0f)
@@ -286,7 +361,7 @@ namespace GetOut.Interaction.Network
             // 부품 계약이라 소모형에 붙는 순간 조용히 아무 일도 일어나지 않게 된다.
             //
             // 그림으로도 이쪽이 맞다 — 떨어지는 물건이 닿아 터진 뒤에 함정이 사라진다.
-            if (phase == TrapPhase.Trigger && result.Effect.ConsumedOnTrigger)
+            if (result.Phase == TrapPhase.Trigger && result.Effect.ConsumedOnTrigger)
             {
                 if (_pendingImpacts.Count > 0)
                 {
@@ -439,10 +514,11 @@ namespace GetOut.Interaction.Network
                     Context.MoneyBagAuthority.HostNoteExternalSlow(ActorIds.From(victim), effect.MoveSpeedMultiplier, effect.EffectSeconds);
                 }
             }
-            // 행동 축. 지속시간은 이동 축과 같은 값을 쓴다 — 정의가 축마다 따로 두지 않았다.
+            // 행동 축. 지속시간은 정의가 따로 적은 값을 쓴다 — 안 적었으면 이동 축과 같다
+            // (무기 경로가 이미 쓰는 문법: InteractionInputRelay 의 effect.IncapacitationSeconds).
             if (effect.IncapacitationOnTrigger != IncapacitationKind.None)
             {
-                damageable.ApplyIncapacitation(effect.IncapacitationOnTrigger, effect.EffectSeconds, DamageSourceKind.Trap);
+                damageable.ApplyIncapacitation(effect.IncapacitationOnTrigger, effect.IncapacitationSeconds, DamageSourceKind.Trap);
                 // 상태이상은 진행 중이던 행위를 끊는다 — 매 틱 재검증이 못 잡는 축이다
                 // (GAME_RULES 298행, 금고 절). 둔화만 있는 함정(슬라임)은 끊지 않는다.
                 Context.HostCancelActorActions(victim,
