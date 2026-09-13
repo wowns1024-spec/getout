@@ -442,10 +442,11 @@ namespace GetOut.Interaction.Network
                     Context.MoneyBagAuthority.HostNoteExternalSlow(ActorIds.From(victim), effect.MoveSpeedMultiplier, effect.EffectSeconds);
                 }
             }
-            // 행동 축. 지속시간은 이동 축과 같은 값을 쓴다 — 정의가 축마다 따로 두지 않았다.
+            // 행동 축. 지속시간은 정의가 따로 적은 값을 쓴다 — 안 적었으면 이동 축과 같다
+            // (무기 경로가 이미 쓰는 문법: InteractionInputRelay 의 effect.IncapacitationSeconds).
             if (effect.IncapacitationOnTrigger != IncapacitationKind.None)
             {
-                damageable.ApplyIncapacitation(effect.IncapacitationOnTrigger, effect.EffectSeconds, DamageSourceKind.Trap);
+                damageable.ApplyIncapacitation(effect.IncapacitationOnTrigger, effect.IncapacitationSeconds, DamageSourceKind.Trap);
                 // 상태이상은 진행 중이던 행위를 끊는다 — 매 틱 재검증이 못 잡는 축이다
                 // (GAME_RULES 298행, 금고 절). 둔화만 있는 함정(슬라임)은 끊지 않는다.
                 Context.HostCancelActorActions(victim,

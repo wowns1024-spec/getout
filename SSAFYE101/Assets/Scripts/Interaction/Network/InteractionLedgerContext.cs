@@ -44,6 +44,11 @@ namespace GetOut.Interaction.Network
         // GAME_RULES: "이동속도를 3초 동안 30% 감소" — 배수 0.7이 그 문장이다.
         [SerializeField] private float _legoMoveSpeedMultiplier = 0.7f;
         [SerializeField] private float _legoEffectSeconds = 3f;
+
+        // 부딪힌 순간의 저항. 밟고도 그대로 뛰어 지나가면 함정을 밟았다는 것이 손에 안 남는다 —
+        // 둔화는 지나간 뒤에야 느껴지는 값이라 그 역할을 못 한다. 사람이 "걸렸다"를 알아채는
+        // 최소치이면서 조작을 빼앗겼다고 느끼기에는 짧은 길이다.
+        [SerializeField] private float _trapStumbleSeconds = 0.1f;
         [SerializeField] private float _bananaDetectionRadius = 0.5f;
         [SerializeField] private float _bananaArmingSeconds = 1f;
         [SerializeField] private float _bananaKnockbackMeters = 6f;
@@ -67,7 +72,9 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _collapseDetectionRadius = 0.6f;
         [SerializeField] private float _collapseArmingSeconds = 1f;
         // 밀가루 포대 — 천장 전용. 반경은 "머리 위를 지나면 떨어진다"라 사람 폭보다 조금 넓게.
-        [SerializeField] private float _flourDetectionRadius = 0.9f;
+        // 사람 캡슐 반지름 0.5m 가 더해지므로 실효 사거리는 이 값 + 0.5m 다. 0.9 에서는
+        // 축에서 1.4m 떨어져 지나가도 걸려 "자루 테두리에 스쳤는데 터졌다"가 됐다(실측 2026-09-13).
+        [SerializeField] private float _flourDetectionRadius = 0.7f;
         [SerializeField] private float _flourArmingSeconds = 1f;
         // 구름 수명. 이 값이 곧 재무장 간격이다 — 남은 효과의 수명이 그 역할을 한다.
         [SerializeField] private float _flourCloudSeconds = 15f;
@@ -466,10 +473,14 @@ namespace GetOut.Interaction.Network
                     alertsOnTrigger: true,
                     moveSpeedMultiplier: _legoMoveSpeedMultiplier,
                     effectSeconds: _legoEffectSeconds,
-                    incapacitationOnTrigger: IncapacitationKind.None,
+                    // "직접 피해나 완전 기절은 주지 않는다"(GAME_RULES 273행)는 그대로다 —
+                    // KnockedOut 이 그 문장이 막는 것이고, 이쪽은 밟은 순간 0.1초 멈칫하는
+                    // 저항이다. 둔화 3초와 길이가 다르므로 축을 따로 적는다.
+                    incapacitationOnTrigger: IncapacitationKind.Disabled,
                     damage: 0f,
                     dropsMoneyBag: true,
-                    consumedOnTrigger: false)));
+                    consumedOnTrigger: false,
+                    incapacitationSeconds: _trapStumbleSeconds)));
             // 바나나 — 넉백 축의 첫 인스턴스. 둔화·피해 없이 밀어내기만 한다.
             TrapCatalog.Register(new TrapDefinition(
                 TrapKind.Banana,
@@ -550,12 +561,17 @@ namespace GetOut.Interaction.Network
                     alertsOnTrigger: true,
                     moveSpeedMultiplier: 1f,
                     effectSeconds: 0f,
-                    incapacitationOnTrigger: IncapacitationKind.None,
+                    // 맞는 순간 0.1초 멈칫한다. 없으면 앞으로 달려드는 사람은 자기 이동 입력이
+                    // 넉백을 계속 상쇄해 <b>맞았다는 저항이 없다</b> — 실측(2026-09-13)에서
+                    // 돌진하면 그대로 밀고 들어갔다. Disabled 는 넉백 면역이 아니라
+                    // (IsKnockbackImmune 은 기절·수면만) 밀림은 그대로 간다.
+                    incapacitationOnTrigger: IncapacitationKind.Disabled,
                     damage: 0f,
                     dropsMoneyBag: true,
                     consumedOnTrigger: false,
                     knockbackDistanceMeters: _punchKnockbackMeters,
-                    knockbackOrigin: TrapKnockbackOrigin.TrapPosition),
+                    knockbackOrigin: TrapKnockbackOrigin.TrapPosition,
+                    incapacitationSeconds: _trapStumbleSeconds),
                 rearmSeconds: _punchRearmSeconds));
             // 바닥 붕괴 — 밟으면 그 자리 타일이 꺼진다. 효과 축은 거의 비어 있다: 떨어지는 것은
             // 피해자에게 적용하는 값이 아니라 월드가 바뀐 결과이고, 중력이 알아서 한다.

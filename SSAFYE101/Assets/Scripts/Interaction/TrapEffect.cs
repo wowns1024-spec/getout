@@ -25,6 +25,12 @@ namespace GetOut.Interaction
         // 행동 축. 레고는 "직접 피해나 완전 기절은 주지 않는다"라 None.
         public readonly IncapacitationKind IncapacitationOnTrigger;
 
+        // 행동 불가가 몇 초인가. <b>이동 축과 지속 시간을 나눠 쓴다.</b> 둘이 한 값을 쓰면
+        // "3초 둔화 + 0.1초 흠칫"처럼 길이가 다른 조합을 적을 수 없다 — 레고가 정확히 그
+        // 모양이다(둔화 3초는 규칙이 정한 값이고, 부딪힌 순간의 저항은 그것과 무관하다).
+        // 적지 않으면 EffectSeconds 를 그대로 쓴다(밀가루가 그 경우다).
+        public readonly float IncapacitationSeconds;
+
         // 피해 축. 레고는 0.
         public readonly float Damage;
 
@@ -63,7 +69,8 @@ namespace GetOut.Interaction
             bool consumedOnTrigger,
             float knockbackDistanceMeters = 0f,
             TrapKnockbackOrigin knockbackOrigin = TrapKnockbackOrigin.VictimMotion,
-            TrapMoneyBagDropSpot moneyBagDropSpot = TrapMoneyBagDropSpot.VictimFeet)
+            TrapMoneyBagDropSpot moneyBagDropSpot = TrapMoneyBagDropSpot.VictimFeet,
+            float incapacitationSeconds = 0f)
         {
             // 이 검사가 없으면 default(TrapEffect)의 배수 0이 "완전 이동 불가 함정"으로 읽힌다.
             // 중립값은 1(둔화 없음)이지 0이 아니므로, 채워지지 않은 효과 블록이 조용히
@@ -84,11 +91,16 @@ namespace GetOut.Interaction
             {
                 throw new ArgumentOutOfRangeException(nameof(knockbackDistanceMeters), "넉백 거리는 음수일 수 없다 (0 = 넉백 없음).");
             }
+            if (incapacitationSeconds < 0f)
+            {
+                throw new ArgumentOutOfRangeException(nameof(incapacitationSeconds), "행동 불가 시간은 음수일 수 없다 (0 = 이동 축과 같은 길이).");
+            }
 
             AlertsOnTrigger = alertsOnTrigger;
             MoveSpeedMultiplier = moveSpeedMultiplier;
             EffectSeconds = effectSeconds;
             IncapacitationOnTrigger = incapacitationOnTrigger;
+            IncapacitationSeconds = incapacitationSeconds > 0f ? incapacitationSeconds : effectSeconds;
             Damage = damage;
             DropsMoneyBag = dropsMoneyBag;
             ConsumedOnTrigger = consumedOnTrigger;
