@@ -620,7 +620,7 @@ namespace GetOut.Interaction.Network
                     dropsMoneyBag: false,
                     consumedOnTrigger: false),
                 rearmSeconds: _flourCloudSeconds));
-            TrapActivation = new TrapActivationRule(TrapPlacements, TrapCatalog, MoneyBag);
+            TrapActivation = new TrapActivationRule(TrapPlacements, TrapCatalog, MoneyBag, Restraints);
         }
 
         // [테스트전용] 공급자 미배선이면 도둑 통과값 — 기존 검증 씬(로비 없는 단독 실행)을
