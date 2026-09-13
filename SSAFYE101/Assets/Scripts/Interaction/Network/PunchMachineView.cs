@@ -6,8 +6,12 @@ namespace GetOut.Interaction.Network
     // 주먹 기계 표시 — X자 링크를 펴고 접는다.
     //
     // 판정은 NetworkPlacedTrapAuthority가 하고 이 클래스는 읽기만 한다(SafeOpenView와 같은 문법).
-    // 발동은 복제된 IsRevealed의 상승 에지로 안다 — 그 값이 "한 번이라도 터졌다"의 한 방향 래치라
-    // 따로 복제할 것을 늘리지 않는다.
+    //
+    // 발동은 복제된 <b>TriggerCount의 증가</b>로 안다. 예전에는 IsRevealed의 상승 에지로 읽었는데
+    // 그 값은 "한 번이라도 터졌다"의 한 방향 래치라 <b>두 번째 발동부터 연출이 안 나왔다</b> —
+    // 주먹은 재무장 0.9초로 계속 다시 때리는 종류라 첫 타격만 보이고 그 뒤로는 조용히 밀리기만
+    // 했다(2026-09-13 플레이에서 "주먹 연출이 안 보인다"로 드러났다). 밀가루 구름 뷰가 같은 이유로
+    // 이미 TriggerCount를 쓰고 있다.
     //
     // <b>애니메이션 클립을 쓰지 않는다.</b> 링크의 자세는 바 각도 θ 하나에서 전부 나온다 —
     // 마디 간격도, 바 회전도, 끝점 위치도 그 값의 함수다. 클립으로 구우면 마디 수나 바 길이를
@@ -44,7 +48,7 @@ namespace GetOut.Interaction.Network
         private NetworkPlacedTrapAuthority _trap;
         private Transform[] _segments;
         private Transform _tip;
-        private bool _wasRevealed;
+        private int _seenTriggerCount;
         private float _elapsed = -1f;   // 음수 = 재생 중이 아님
 
         private float FoldedLength => _segmentCount * _barLength * Mathf.Cos(_foldedDegrees * Mathf.Deg2Rad);
@@ -58,7 +62,7 @@ namespace GetOut.Interaction.Network
                 _linkage = FindByName(transform, "Linkage");
             }
             CollectParts();
-            _wasRevealed = _trap.IsRevealed;
+            _seenTriggerCount = _trap.TriggerCount;
             ApplyLength(FoldedLength);
         }
 
@@ -97,12 +101,12 @@ namespace GetOut.Interaction.Network
             }
             // 발동의 상승 에지에서 한 번 시작한다. 이미 재생 중이면 다시 시작하지 않는다 —
             // 연출이 끝나기 전에 다음 보고가 와도 팔이 되감기지 않는다.
-            bool revealed = _trap.IsRevealed;
-            if (revealed && !_wasRevealed && _elapsed < 0f)
+            int triggerCount = _trap.TriggerCount;
+            if (triggerCount != _seenTriggerCount && _elapsed < 0f)
             {
                 _elapsed = 0f;
             }
-            _wasRevealed = revealed;
+            _seenTriggerCount = triggerCount;
 
             if (_elapsed < 0f)
             {
