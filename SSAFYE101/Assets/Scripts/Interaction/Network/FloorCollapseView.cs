@@ -85,7 +85,8 @@ namespace GetOut.Interaction.Network
         private bool TryFindTile(out Collider tile)
         {
             Vector3 origin = transform.position + Vector3.up * _probeClearance;
-            if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, _probeRange, ~0, QueryTriggerInteraction.Ignore))
+            // 러너의 물리 씬 — 전역 Physics 는 러너가 여럿인 구성에서 다른 씬을 본다(FlourFallColumn 과 같은 자리).
+            if (Runner.GetPhysicsScene().Raycast(origin, Vector3.down, out RaycastHit hit, _probeRange, ~0, QueryTriggerInteraction.Ignore))
             {
                 tile = hit.collider;
                 return tile != null;

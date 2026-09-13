@@ -102,7 +102,10 @@ namespace GetOut.Interaction.Network
         private float MeasureDrop()
         {
             Vector3 origin = transform.position + Vector3.down * 0.05f;
-            if (Physics.Raycast(origin, Vector3.down, out RaycastHit hit, _floorProbeRange, ~0,
+            // 러너의 물리 씬으로 잰다 — 전역 Physics 는 러너가 여럿인 구성에서 다른 씬을 본다. 전역으로
+            // 재면 바닥을 아예 못 찾아 후퇴값(3m)이 들어가고, 층고와 무관한 낙하·착탄 높이가 나온다.
+            // 씬을 맞추는 것은 TrapSiteProbe·NetworkMatchSpawner 가 이미 쓰는 문법이다.
+            if (Runner.GetPhysicsScene().Raycast(origin, Vector3.down, out RaycastHit hit, _floorProbeRange, ~0,
                     QueryTriggerInteraction.Ignore))
             {
                 return Mathf.Max(0.2f, hit.distance + 0.05f);
