@@ -96,22 +96,42 @@ namespace GetOut.Interaction.Network
             return transform.position + Vector3.down * (drop - h);
         }
 
-        // 함정 자리에서 아래로 재 바닥까지의 거리. 천장 함정이라 로컬 up이 아래를 보지만
+        // 함정 자리에서 아래로 재 <b>바닥</b>까지의 거리. 천장 함정이라 로컬 up이 아래를 보지만
         // 기둥은 월드 아래로 내려가야 하므로 월드 축으로 잰다 — 기울어진 천장에서도
         // 사람이 서는 바닥은 수평이다.
+        //
+        // <b>사람과 실물은 세지 않는다.</b> 천장에 설치한 직후 설치자는 반드시 그 아래에 서
+        // 있으므로, 걸러내지 않으면 층고가 아니라 "설치자 머리까지의 거리"가 잡힌다 — 실측
+        // (2026-09-13) 층고 3.56m 자리에서 낙하가 0.14초로 나왔고 자루가 천장 바로 아래
+        // (바닥 위 3.46m)에서 터졌다. 걸러낸 뒤 같은 자리에서 0.616초 · 바닥 위 1.70m.
+        // 값이 설치 순간에 정해지므로 화면에서는 "높은 천장인데 안 떨어진다"로만 보인다.
+        // 바닥은 고정 지형이고 사람·함정·장비는 전부 NetworkObject 아래에 있다.
         private float MeasureDrop()
         {
             Vector3 origin = transform.position + Vector3.down * 0.05f;
             // 러너의 물리 씬으로 잰다 — 전역 Physics 는 러너가 여럿인 구성에서 다른 씬을 본다. 전역으로
             // 재면 바닥을 아예 못 찾아 후퇴값(3m)이 들어가고, 층고와 무관한 낙하·착탄 높이가 나온다.
             // 씬을 맞추는 것은 TrapSiteProbe·NetworkMatchSpawner 가 이미 쓰는 문법이다.
-            if (Runner.GetPhysicsScene().Raycast(origin, Vector3.down, out RaycastHit hit, _floorProbeRange, ~0,
-                    QueryTriggerInteraction.Ignore))
+            int count = Runner.GetPhysicsScene().Raycast(origin, Vector3.down, FloorHits, _floorProbeRange, ~0,
+                QueryTriggerInteraction.Ignore);
+            float nearest = float.MaxValue;
+            for (int i = 0; i < count; i++)
             {
-                return Mathf.Max(0.2f, hit.distance + 0.05f);
+                Collider hit = FloorHits[i].collider;
+                if (hit == null || hit.GetComponentInParent<NetworkObject>() != null)
+                {
+                    continue;
+                }
+                if (FloorHits[i].distance < nearest)
+                {
+                    nearest = FloorHits[i].distance;
+                }
             }
-            return _fallbackLength;
+            return nearest < float.MaxValue ? Mathf.Max(0.2f, nearest + 0.05f) : _fallbackLength;
         }
+
+        // 한 자리에서 한 번만 쓰는 버퍼 — 층고는 스폰 때 한 번 잰다.
+        private static readonly RaycastHit[] FloorHits = new RaycastHit[16];
 
         private void EnsureColumn()
         {
