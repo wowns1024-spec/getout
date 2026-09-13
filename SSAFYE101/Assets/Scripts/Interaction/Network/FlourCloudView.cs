@@ -113,7 +113,7 @@ namespace GetOut.Interaction.Network
             {
                 Fall();
             }
-            if (_cloudUntil > 0f && Time.time >= _cloudUntil)
+            if (_cloudUntil > 0f && MatchNow() >= _cloudUntil)
             {
                 _cloudUntil = -1f;
                 // 이미 태어난 알갱이는 제 수명대로 흩어지게 둔다 — 갑자기 사라지면
@@ -200,7 +200,18 @@ namespace GetOut.Interaction.Network
             {
                 _halo.Play(true);
             }
-            _cloudUntil = Time.time + _cloudSeconds;
+            // <b>재무장과 같은 시계를 쓴다.</b> 구름이 걷히는 순간이 곧 재무장이 끝나는
+            // 순간이라(정의의 RearmSeconds = FlourCloudSeconds) 둘이 다른 시계를 보면
+            // "자루는 다시 매달렸는데 아직 안 터진다" 또는 그 반대가 생긴다. 경기 시계는
+            // 틱에서 나오고 Time.time 은 실시간이라 평소엔 같이 흐르지만, 시계를 보정하거나
+            // 점프시키는 순간(검증·재접속) 갈라진다 — 실측 2026-09-13, 9.3초 차이.
+            _cloudUntil = MatchNow() + _cloudSeconds;
+        }
+
+        // 판정이 쓰는 시계. 컨텍스트가 없으면(단독 검증 씬) 실시간으로 물러난다.
+        private float MatchNow()
+        {
+            return _context != null ? _context.MatchElapsedSeconds : Time.time;
         }
 
         private void SetSackVisible(bool visible)
