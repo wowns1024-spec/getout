@@ -107,6 +107,9 @@ namespace GetOut.Interaction.Network
             if (count != _seenTriggerCount)
             {
                 _seenTriggerCount = count;
+                // [실험] 발동·재매달림 시각을 경기 시계로 찍는다 — 재무장 15초 안에 자루가
+                // 다시 생기는지 눈이 아니라 수치로 가린다(2026-09-13 사용자 지적).
+                Debug.Log($"[밀가루] 발동 #{count} 경기 {MatchNow():F1}s — 자루는 {_cloudSeconds:F0}초 뒤 다시 매달린다");
                 BeginFall();
             }
             if (_falling)
@@ -126,6 +129,7 @@ namespace GetOut.Interaction.Network
                 {
                     _halo.Stop(true, ParticleSystemStopBehavior.StopEmitting);
                 }
+                Debug.Log($"[밀가루] 자루 다시 매달림 — 경기 {MatchNow():F1}s");
                 SetSackVisible(true);
             }
         }
