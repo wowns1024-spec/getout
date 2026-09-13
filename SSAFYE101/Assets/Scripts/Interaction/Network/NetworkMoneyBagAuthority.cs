@@ -251,7 +251,14 @@ namespace GetOut.Interaction.Network
             bool dropped = _context.MoneyBag.ForceDrop(actorId, cause);
             if (dropped)
             {
-                transform.position = dropPosition;
+                // <b>바닥으로 내린다.</b> 호출자마다 넘기는 자리가 다르다 — 함정은 발밑을 재서
+                // 넘기지만 무기 명중 경로는 피해자의 몸 중심(가슴 높이)을 넘기고, 운반 중에는
+                // 뿌리가 등 뒤(발밑 +1.1m)에 붙어 있다. 그대로 두면 보따리가 공중에 뜬다
+                // (2026-09-13 실측: 장부는 OnGround 인데 실물 y=2.22, 바닥 0.0).
+                //
+                // 조금 띄운 자리에서 내려 재는 이유는 넘어온 자리가 이미 바닥 위라면 광선이
+                // 그 면에서 시작해 빗나가기 때문이다. 못 찾으면 넘어온 자리를 그대로 쓴다.
+                transform.position = FloorBelow(dropPosition + Vector3.up * 0.5f, 3.5f);
                 SyncReplicatedState();
             }
             return dropped;
