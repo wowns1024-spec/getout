@@ -40,7 +40,7 @@ namespace GetOut.Interaction.Tests
             _catalog.Register(LegoDefinition());
             _restraints = new RestraintLedger();
             _moneyBag = new MoneyBagLedger(_restraints, new MoneyBagSettings(0.5f, 3f));
-            _rule = new TrapActivationRule(_placements, _catalog, _moneyBag);
+            _rule = new TrapActivationRule(_placements, _catalog, _moneyBag, _restraints);
         }
 
         private static ActorSnapshot Actor(int id, PlayerRole role) =>
@@ -143,6 +143,50 @@ namespace GetOut.Interaction.Tests
             Assert.That(_placements.TryGet(id, out _), Is.True);
         }
 
+        // "케이블타이에 묶인 도둑은 추가 피해, 넉백, 테이저건 행동 불가, 마취총 수면 효과에
+        //  면역이다" — 무기가 VictimRestrained로 막는 것과 같은 조항이다.
+        [Test]
+        public void 발동_묶인_도둑에게는_함정이_터지지_않는다()
+        {
+            int id = PlaceArmedLego();
+            _restraints.Restrain(ThiefA);
+
+            TrapActivationResult result = _rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief));
+
+            Assert.That(result.Triggered, Is.False);
+            Assert.That(result.Reason, Is.EqualTo(TrapActivationDenyReason.VictimRestrained));
+        }
+
+        // 거부는 소모가 아니다 — 묶인 동안 헛돌지 않고 그대로 남아 있다가, 가위로 풀려나
+        // 다시 움직이는 순간 정상 발동한다.
+        [Test]
+        public void 발동_묶인_동안_소모되지_않고_풀리면_다시_터진다()
+        {
+            int id = PlaceArmedLego();
+            _restraints.Restrain(ThiefA);
+            _rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief));
+
+            Assert.That(_placements.TryGet(id, out _), Is.True, "묶인 동안 소모되면 안 된다");
+
+            _restraints.Release(ThiefA);
+            TrapActivationResult after = _rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief));
+
+            Assert.That(after.Triggered, Is.True);
+        }
+
+        // 묶인 사람만 면역이다 — 같은 함정에 다른 도둑이 들어오면 그대로 터진다.
+        [Test]
+        public void 발동_묶이지_않은_다른_도둑은_그대로_걸린다()
+        {
+            int id = PlaceArmedLego();
+            _restraints.Restrain(ThiefA);
+            _rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief));
+
+            TrapActivationResult other = _rule.TryTrigger(id, Actor(ThiefB, PlayerRole.Thief));
+
+            Assert.That(other.Triggered, Is.True);
+        }
+
         [Test]
         public void 발동_동시_겹침의_두_번째_보고는_사라진_기록을_만난다()
         {
@@ -192,7 +236,7 @@ namespace GetOut.Interaction.Tests
             TrapCatalog catalog = new TrapCatalog();
             catalog.Register(new TrapDefinition(TrapKind.Lego, 1f, TrapSurfaceKind.Floor, 1f,
                 new TrapEffect(true, 0.7f, 3f, IncapacitationKind.None, 0f, false, false)));
-            TrapActivationRule rule = new TrapActivationRule(_placements, catalog, _moneyBag);
+            TrapActivationRule rule = new TrapActivationRule(_placements, catalog, _moneyBag, _restraints);
             int id = PlaceArmedLego();
 
             Assert.That(rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief)).Triggered, Is.True);
@@ -203,7 +247,7 @@ namespace GetOut.Interaction.Tests
         [Test]
         public void 발동_카탈로그_미등록_종류는_배선_오류로_던진다()
         {
-            TrapActivationRule rule = new TrapActivationRule(_placements, new TrapCatalog(), _moneyBag);
+            TrapActivationRule rule = new TrapActivationRule(_placements, new TrapCatalog(), _moneyBag, _restraints);
             int id = PlaceArmedLego();
 
             Assert.Throws<System.Collections.Generic.KeyNotFoundException>(
@@ -213,9 +257,10 @@ namespace GetOut.Interaction.Tests
         [Test]
         public void 생성자_null_배선은_던진다()
         {
-            Assert.Throws<ArgumentNullException>(() => new TrapActivationRule(null, _catalog, _moneyBag));
-            Assert.Throws<ArgumentNullException>(() => new TrapActivationRule(_placements, null, _moneyBag));
-            Assert.Throws<ArgumentNullException>(() => new TrapActivationRule(_placements, _catalog, null));
+            Assert.Throws<ArgumentNullException>(() => new TrapActivationRule(null, _catalog, _moneyBag, _restraints));
+            Assert.Throws<ArgumentNullException>(() => new TrapActivationRule(_placements, null, _moneyBag, _restraints));
+            Assert.Throws<ArgumentNullException>(() => new TrapActivationRule(_placements, _catalog, null, _restraints));
+            Assert.Throws<ArgumentNullException>(() => new TrapActivationRule(_placements, _catalog, _moneyBag, null));
         }
 
         // --- 재사용형(체류형) 함정 ---
