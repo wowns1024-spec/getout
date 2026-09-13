@@ -45,6 +45,8 @@ namespace GetOut.Interaction.Network
             public float Remaining;
         }
         private readonly List<PendingImpact> _pendingImpacts = new List<PendingImpact>();
+        // 소모가 예약됐지만 아직 닿지 않은 명중이 남아 기다리는 중. 큐가 비면 소멸시킨다.
+        private bool _despawnWhenImpactsLand;
         private ITrapImpactDelay _impactDelay;
         private bool _impactDelayResolved;
 
@@ -126,6 +128,12 @@ namespace GetOut.Interaction.Network
                 }
                 _pendingImpacts.RemoveAt(i);
                 HostApplyImpact(pending.Victim, in pending.Effect);
+            }
+            // 미뤄 뒀던 소멸을 이제 치른다 — 마지막 명중까지 닿은 뒤다.
+            if (_despawnWhenImpactsLand && _pendingImpacts.Count == 0)
+            {
+                _despawnWhenImpactsLand = false;
+                Runner.Despawn(Object);
             }
         }
 
@@ -270,9 +278,24 @@ namespace GetOut.Interaction.Network
             }
             // 소모는 앞 국면에만 — 규칙도 같은 조건으로 장부에서 지운다. 두 곳이 어긋나면
             // 장부에는 남은 함정이 실물만 사라지거나 그 반대가 된다.
+            //
+            // <b>아직 닿지 않은 명중이 있으면 소멸을 미룬다.</b> 대기 큐는 이 컴포넌트의
+            // FixedUpdateNetwork에서 익는데, 여기서 바로 Despawn하면 컴포넌트가 죽어 큐가
+            // 통째로 사라진다 — 밟았는데 피해도 넉백도 안 들어간다. 지금은 지연을 가진
+            // 종류가 소모되지 않아 드러나지 않지만, ITrapImpactDelay는 종류를 묻지 않는
+            // 부품 계약이라 소모형에 붙는 순간 조용히 아무 일도 일어나지 않게 된다.
+            //
+            // 그림으로도 이쪽이 맞다 — 떨어지는 물건이 닿아 터진 뒤에 함정이 사라진다.
             if (phase == TrapPhase.Trigger && result.Effect.ConsumedOnTrigger)
             {
-                Runner.Despawn(Object);
+                if (_pendingImpacts.Count > 0)
+                {
+                    _despawnWhenImpactsLand = true;
+                }
+                else
+                {
+                    Runner.Despawn(Object);
+                }
             }
         }
 
