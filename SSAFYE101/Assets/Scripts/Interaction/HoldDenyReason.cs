@@ -28,7 +28,6 @@ namespace GetOut.Interaction
         TrapTooClose,            // 다른 함정의 트리거 경계와 최소 간격 미만
         PlayerTooClose,          // 다른 플레이어와 최소 설치 거리 이내이거나 충돌 영역 겹침
         TrapDetectionObstructed, // 감지 범위가 통과할 수 없는 고정 지형을 관통
-        TrapOverhangsSurface,    // 부착면이 함정 발자국을 못 받친다 — 가장자리에 걸쳐 몸체가 허공으로 나간다
         OutOfTraps,              // 설치할 함정 보유 수량 0
         TrapLimitReached,        // 맵 동시 설치 한도 도달
         TrapSlotFull,            // 함정 슬롯이 가득 차 회수분을 받을 수 없음
@@ -38,5 +37,6 @@ namespace GetOut.Interaction
         TargetBusy,              // 다른 배우가 이미 이 대상을 잡고 있음 (대상당 홀드 하나)
         CarryingMoneyBag,        // 돈보따리 운반 중 — 함정 설치 불가(일반 장비와 같이 함정 슬롯도 잠긴다, 사용자 확정 2026-09-06)
         AlreadyInProgress,       // 같은 배우의 진행 중 홀드에 다시 시작 요청 (설치 확정 뒤 2초 안의 재클릭 — 게이지가 이미 돌고 있다)
+        TrapOverhangsSurface,    // 부착면이 함정 발자국을 못 받친다 — 가장자리에 걸쳐 몸체가 허공으로 나간다
     }
 }
