@@ -31,6 +31,11 @@ namespace GetOut.Interaction.Network
         private Collider _tileCollider;
         private Renderer[] _tileRenderers;
 
+        // 꺼 버리기 <b>전에</b> 재 둔 타일 한 변. 꺼진 콜라이더의 bounds 는 (0,0,0) 이라
+        // 끈 뒤에 읽으면 테두리 배율이 하한으로 떨어진다(실측 2026-09-13: 3.96m 타일에서
+        // 1.98 대신 0.50 이 들어가 테두리가 구멍의 4분의 1만 덮었다).
+        private Vector3 _tileSize;
+
         public override void Spawned()
         {
             _trap = GetComponent<NetworkPlacedTrapAuthority>();
@@ -64,6 +69,7 @@ namespace GetOut.Interaction.Network
                 ShowDebris();
                 return;
             }
+            _tileSize = _tileCollider.bounds.size;
             _tileCollider.enabled = false;
             _tileRenderers = _tileCollider.GetComponentsInChildren<Renderer>(includeInactive: false);
             for (int i = 0; i < _tileRenderers.Length; i++)
@@ -82,6 +88,32 @@ namespace GetOut.Interaction.Network
             HideFallenPieces();
             FitRimToTile();
             _debris.SetActive(true);
+            HideLid();
+        }
+
+        // <b>함정 자신의 널빤지 뚜껑을 내린다.</b> 붕괴 전 타일 위에 덮여 있던 가짜 바닥
+        // (View 의 널빤지 다섯 장, 아트 기준 1.96m 각)은 타일과 함께 떨어진 것이다. 그대로
+        // 두면 뚫린 구멍 위에 멀쩡한 바닥이 떠 있고 테두리 잔해와 겹친다 — 2026-09-13
+        // 플레이에서 "붕괴 에셋이 겹쳐져있고"가 이것이다.
+        //
+        // <b>렌더러를 끄는 방법으로는 한 프레임도 못 버틴다.</b> 은닉 뷰
+        // (PlacedTrapConcealmentView)가 매 프레임 자식 렌더러 전체의 enabled 를 자기 판단으로
+        // 되돌린다 — 발동한 함정은 전원에게 보이는 것이 그쪽의 규칙이다. 그래서 오브젝트
+        // 자체를 내린다. 잔해(_debris)는 뚜껑의 형제라 같이 죽지 않는다.
+        private void HideLid()
+        {
+            foreach (Transform child in transform)
+            {
+                if (_debris != null && (child == _debris.transform || _debris.transform.IsChildOf(child)))
+                {
+                    continue;
+                }
+                if (child.GetComponentInChildren<Renderer>(includeInactive: true) == null)
+                {
+                    continue;   // 감지 콜라이더 같은 비표시 자식은 건드리지 않는다
+                }
+                child.gameObject.SetActive(false);
+            }
         }
 
         // <b>아래층에 쌓이는 잔해는 쓰지 않는다(팀 결정 2026-09-13).</b> 아트는 낙차 3m를
@@ -106,13 +138,12 @@ namespace GetOut.Interaction.Network
         // "에셋 크기보다 떨어지는 범위가 더 크다"가 이것이다. 타일의 가로·세로에 맞춰 늘린다.
         private void FitRimToTile()
         {
-            if (_tileCollider == null)
+            if (_tileSize.x <= 0.01f || _tileSize.z <= 0.01f)
             {
-                return;
+                return;   // 타일을 못 찾은 경우 — 아트 기본 크기 그대로 둔다
             }
-            Vector3 tile = _tileCollider.bounds.size;
-            float scaleX = Mathf.Clamp(tile.x / ArtTileMeters, 0.5f, 3f);
-            float scaleZ = Mathf.Clamp(tile.z / ArtTileMeters, 0.5f, 3f);
+            float scaleX = Mathf.Clamp(_tileSize.x / ArtTileMeters, 0.5f, 3f);
+            float scaleZ = Mathf.Clamp(_tileSize.z / ArtTileMeters, 0.5f, 3f);
             _debris.transform.localScale = new Vector3(scaleX, 1f, scaleZ);
         }
 
