@@ -79,38 +79,45 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            DropFallenPieces();
+            HideFallenPieces();
+            FitRimToTile();
             _debris.SetActive(true);
         }
 
-        // 떨어진 판자·잔해를 <b>실제 아래 바닥</b>에 앉힌다.
-        //
-        // 아트는 낙차 3m를 가정하고 그 조각들을 로컬 y = -3 에 박아 두었다. 실측(2026-09-13)
-        // 낙차 4.6m 자리에서는 잔해가 바닥보다 1.6m 위 허공에 떠 있고, 구멍 위에서 내려다보면
-        // 아무것도 안 보인다("깨진 에셋이 안 뜬다"). 층고를 스스로 재는 FlourFallColumn 과 같은
-        // 문법으로, 자기 자리의 낙차를 재서 그만큼 내린다. 경첩(테두리 y=0)은 건드리지 않는다.
-        private void DropFallenPieces()
+        // <b>아래층에 쌓이는 잔해는 쓰지 않는다(팀 결정 2026-09-13).</b> 아트는 낙차 3m를
+        // 가정해 떨어진 판자·잔해를 로컬 y = -3 에 두었는데, 층고는 자리마다 다르고(실측
+        // 0.1~4.6m) 아래층에 물건이 생기는 것 자체를 원하지 않는다. 구멍 테두리에 남는
+        // 부러진 판자(경첩, y=0)만 보여 준다.
+        private void HideFallenPieces()
         {
-            Vector3 origin = _tileCollider != null
-                ? new Vector3(transform.position.x, _tileCollider.bounds.min.y - 0.05f, transform.position.z)
-                : transform.position + Vector3.down * 0.25f;
-            if (!Runner.GetPhysicsScene().Raycast(origin, Vector3.down, out RaycastHit below, 30f, ~0,
-                    QueryTriggerInteraction.Ignore))
-            {
-                return;   // 아래가 허공이면 아트가 가정한 자리에 그대로 둔다
-            }
-            float drop = transform.position.y - below.point.y;
             foreach (Transform piece in _debris.transform)
             {
-                if (piece.localPosition.y > -1f)
+                if (piece.localPosition.y < -1f)
                 {
-                    continue;   // 구멍 테두리에 남는 경첩은 그대로
+                    piece.gameObject.SetActive(false);
                 }
-                Vector3 local = piece.localPosition;
-                local.y = -(drop - 0.02f);
-                piece.localPosition = local;
             }
         }
+
+        // 테두리 아트를 <b>실제로 꺼진 타일 크기</b>에 맞춘다.
+        //
+        // 아트는 2m 각 타일을 가정해 경첩을 ±1m 에 박아 두었다. 맵의 바닥 타일은 3.45~4.05m
+        // 라(실측 2026-09-11) 그대로 두면 구멍이 아트보다 커서 테두리가 안쪽에 동동 뜬다 —
+        // "에셋 크기보다 떨어지는 범위가 더 크다"가 이것이다. 타일의 가로·세로에 맞춰 늘린다.
+        private void FitRimToTile()
+        {
+            if (_tileCollider == null)
+            {
+                return;
+            }
+            Vector3 tile = _tileCollider.bounds.size;
+            float scaleX = Mathf.Clamp(tile.x / ArtTileMeters, 0.5f, 3f);
+            float scaleZ = Mathf.Clamp(tile.z / ArtTileMeters, 0.5f, 3f);
+            _debris.transform.localScale = new Vector3(scaleX, 1f, scaleZ);
+        }
+
+        // 아트가 가정한 타일 한 변(m).
+        private const float ArtTileMeters = 2f;
 
         // 함정 바로 아래의 타일. 자기 트리거는 세지 않는다(Ignore).
         private bool TryFindTile(out Collider tile)

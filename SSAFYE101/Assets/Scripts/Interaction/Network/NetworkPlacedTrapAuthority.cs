@@ -238,7 +238,10 @@ namespace GetOut.Interaction.Network
             }
             // 발동 — 은닉이 풀리고(전원 표시) 이 도둑은 나갈 때까지 앞 국면으로 다시 세지 않는다.
             IsRevealed = true;
-            if (phase == TrapPhase.Trigger)
+            // <b>규칙이 내린 국면을 쓴다.</b> 여기서 센 phase 는 "이 배우에게 처음인가"일 뿐이고,
+            // 재무장이 남아 있으면 규칙이 뒤 국면으로 내린다. 그 사실을 안 받으면 재무장 중에도
+            // 발동 횟수가 오르고 연출이 다시 돈다(2026-09-13: 밀가루가 2~3초마다 다시 떨어졌다).
+            if (result.Phase == TrapPhase.Trigger)
             {
                 TriggerCount++;
             }
@@ -260,7 +263,7 @@ namespace GetOut.Interaction.Network
                 HostDropMoneyBag(victim, in result.Effect);
             }
             ITrapImpactDelay impactDelay = ImpactDelay;
-            float delay = (phase == TrapPhase.Trigger && impactDelay != null)
+            float delay = (result.Phase == TrapPhase.Trigger && impactDelay != null)
                 ? impactDelay.ImpactDelaySeconds
                 : 0f;
             if (delay > 0f)
@@ -286,7 +289,7 @@ namespace GetOut.Interaction.Network
             // 부품 계약이라 소모형에 붙는 순간 조용히 아무 일도 일어나지 않게 된다.
             //
             // 그림으로도 이쪽이 맞다 — 떨어지는 물건이 닿아 터진 뒤에 함정이 사라진다.
-            if (phase == TrapPhase.Trigger && result.Effect.ConsumedOnTrigger)
+            if (result.Phase == TrapPhase.Trigger && result.Effect.ConsumedOnTrigger)
             {
                 if (_pendingImpacts.Count > 0)
                 {
