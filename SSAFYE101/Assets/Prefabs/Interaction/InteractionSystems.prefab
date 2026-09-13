@@ -89,6 +89,10 @@ MonoBehaviour:
   _legoArmingSeconds: 1
   _legoMoveSpeedMultiplier: 0.7
   _legoEffectSeconds: 3
+  _trapStumbleSeconds: 0.3
+  _punchStunSeconds: 0.9
+  _punchDetectionRadius: 1.2
+  _flourDetectionRadius: 0.73
   _bananaDetectionRadius: 0.5
   _bananaArmingSeconds: 1
   _bananaKnockbackMeters: 6
