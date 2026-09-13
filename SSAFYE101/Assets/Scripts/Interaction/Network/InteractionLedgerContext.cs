@@ -49,9 +49,9 @@ namespace GetOut.Interaction.Network
         // 둔화는 지나간 뒤에야 느껴지는 값이라 그 역할을 못 한다.
         //
         // 0.1초로 넣었더니 사람 눈에 <b>티가 안 났다</b>(2026-09-13 플레이). 34fps 기준 서너
-        // 프레임이라 넉백과 같은 틱에 묻힌다. 0.5초는 걸렸다는 것이 손에 남으면서도
-        // 조작을 빼앗겼다고 느끼기에는 짧다.
-        [SerializeField] private float _trapStumbleSeconds = 0.5f;
+        // 프레임이라 다른 효과와 같은 틱에 묻힌다. 0.5초는 티가 났지만 밟고 지나가는 함정에는
+        // 길었다 — 0.3초가 "걸렸다"는 것이 손에 남는 최소치다(2026-09-14 플레이).
+        [SerializeField] private float _trapStumbleSeconds = 0.3f;
         [SerializeField] private float _bananaDetectionRadius = 0.5f;
         [SerializeField] private float _bananaArmingSeconds = 1f;
         [SerializeField] private float _bananaKnockbackMeters = 6f;

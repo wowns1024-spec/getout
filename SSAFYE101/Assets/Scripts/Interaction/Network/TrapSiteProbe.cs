@@ -153,26 +153,52 @@ namespace GetOut.Interaction.Network
                 parentObjectId: 0, hasSpaceBelow: spaceBelow);
         }
 
-        // 이 표면 아래에 떨어질 곳이 있는가 — 딛고 선 타일 바로 밑에서 아래로 재서 다른 지형이
-        // 잡히면 참이다. 붙어 있는 표면 자신은 시작점을 그 아래로 내려 제외한다.
+        // 이 표면 아래에 <b>떨어질 만한</b> 공간이 있는가.
         //
-        // 최하층과 야외에서 거짓이 된다. 실측(2026-09-11)으로 Game Main 의 바닥 타일 1160개 중
-        // 523곳이 참이었고, 낙하 거리는 1.5~4m 가 315곳 · 4~8m 가 197곳이었다.
+        // <b>타일 아랫면에서 쏘면 안 된다.</b> 시작점이 이미 다른 지형 안이면 유니티는 그것을
+        // 맞은 것으로 세지 않아 조용히 건너뛰고 그 아래를 읽는다. Game Main 이 정확히 그 모양이다 —
+        // 지하 천장 슬래브(윗면 -0.05, 아랫면 -0.55)가 1층 타일(0.0~-0.2)과 높이가 겹쳐서,
+        // 아랫면에서 쏘면 슬래브를 지나쳐 지하 바닥까지 3.51m 로 읽힌다. <b>실제 낙차는 0.10m다.</b>
+        // 그래서 1층 어디에나 붕괴가 깔렸고 밟으면 10cm 떨어지고 말았다(2026-09-14 플레이).
+        // 윗면 바로 위에서 쏘고 타일 자신만 건너뛴다 — 함정터 도구가 같은 이유로 이미 그렇게 잰다.
+        //
+        // <b>그리고 "뭐라도 있으면 참"이 아니다.</b> 떨어진다는 것이 이 함정의 전부라, 한 층을
+        // 내려가지 못하는 낙차는 함정이 아니라 턱이다. 실측 층 간격은 2층→1층 4.65m, 1층→지하
+        // 3.5m 이고 위의 가짜 자리는 0.10m 였다 — 그 사이에 선을 긋는다.
         private static bool HasSpaceBelow(Vector3 point, Collider surface, PhysicsScene physics)
         {
             if (surface == null)
             {
                 return false;
             }
-            // 타일 아래 면에서 조금 더 내려간 자리가 시작점 — 자기 콜라이더를 다시 맞지 않는다.
-            Vector3 origin = new Vector3(point.x, surface.bounds.min.y - BelowProbeClearance, point.z);
-            return physics.Raycast(origin, Vector3.down, out RaycastHit _, BelowProbeRange, ~0, QueryTriggerInteraction.Ignore);
+            Vector3 origin = new Vector3(point.x, surface.bounds.max.y + BelowProbeClearance, point.z);
+            int count = physics.Raycast(origin, Vector3.down, BelowHits, BelowProbeRange, ~0,
+                QueryTriggerInteraction.Ignore);
+            float nearest = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                if (BelowHits[i].collider == null || BelowHits[i].collider == surface)
+                {
+                    continue;   // 딛고 선 타일 자신은 낙차가 아니다
+                }
+                if (BelowHits[i].distance < nearest)
+                {
+                    nearest = BelowHits[i].distance;
+                }
+            }
+            // 아무것도 없으면 허공 — 떨어지기는 하지만 돌아올 수 없다. 최하층·야외가 이 경우다.
+            return nearest < float.MaxValue && nearest >= MinimumDropMeters;
         }
 
         // 아래 지형 탐색 사거리·시작 여유. 40m 는 층 높이(실측 최대 8m)에 여유를 크게 준 값이고,
         // 야외에서 지면까지 닿을 만큼 길어야 "떨어질 곳이 없다"가 최하층에만 뜬다.
         private const float BelowProbeRange = 40f;
         private const float BelowProbeClearance = 0.05f;
+
+        // 한 층을 내려갔다고 할 수 있는 최소 낙차.
+        private const float MinimumDropMeters = 2f;
+
+        private static readonly RaycastHit[] BelowHits = new RaycastHit[24];
 
         // "부착 대상 표면과 맞닿는 부분을 제외한 함정 감지 범위가 벽, 바닥, 천장 등 통과할 수 없는 고정
         //  지형을 관통하면 설치할 수 없다." — 감지 구를 표면 법선 쪽으로 (반경 + 여유)만큼 띄워 표면과
