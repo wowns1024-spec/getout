@@ -70,6 +70,14 @@ namespace GetOut.Interaction.Network
         // 그 사이에 다른 도둑이 지나면 팔이 이미 나와 있는데 또 때린 것이 되므로, 연출보다
         // 길게 잡아 기계가 제 자리로 돌아온 뒤에만 다시 열리게 한다.
         [SerializeField] private float _punchRearmSeconds = 0.9f;
+
+        // <b>날아가는 내내 조작을 뺏는다.</b> 멈칫(0.5초)으로는 비행 끝에 조작이 돌아와 공중에서
+        // 방향을 틀 수 있었다. 넉백이 멎는 시각에 맞춘 값이다 — 초기 속도는 6m × 6.91 = 41.46m/s,
+        // 감쇠는 Player 의 "1초 후 잔존율" 0.001, 정지 문턱 0.1m/s 라
+        //   t = ln(0.1 / 41.46) / ln(0.001) = 0.873초, 그 사이 이동 5.99m (사양 6m와 일치).
+        // 행동 불가는 넉백을 죽이지 않는다 — 이동 의도만 끊고 넉백은 intent 를 거치지 않는다
+        // (PlayerMovementCalculator: "중력·넉백은 죽이지 않는다"). 그래서 밀리면서 못 움직인다.
+        [SerializeField] private float _punchStunSeconds = 0.9f;
         // 바닥 붕괴 — 타일 하나가 통째로 꺼지므로 감지 반경을 타일보다 작게 잡는다(타일 2~4m).
         // 타일만큼 키우면 가장자리에 서 있어도 터져 "밟았다"가 아니게 된다.
         [SerializeField] private float _collapseDetectionRadius = 0.6f;
@@ -78,7 +86,7 @@ namespace GetOut.Interaction.Network
         // <b>자루의 발자국</b>. 설치 때 이 반경의 구가 벽을 물면 거부되므로 "벽에 반쯤 박힌
         // 자루"가 안 생긴다. 걸리는 범위가 아니다 — 그쪽은 낙하 기둥(FlourFallColumn)이고,
         // 둘을 같은 크기로 맞춘 근거는 그쪽 주석에 있다.
-        [SerializeField] private float _flourDetectionRadius = 0.88f;
+        [SerializeField] private float _flourDetectionRadius = 1.141f;
         [SerializeField] private float _flourArmingSeconds = 1f;
         // 구름 수명. 이 값이 곧 재무장 간격이다 — 남은 효과의 수명이 그 역할을 한다.
         [SerializeField] private float _flourCloudSeconds = 15f;
@@ -565,8 +573,8 @@ namespace GetOut.Interaction.Network
                     alertsOnTrigger: true,
                     moveSpeedMultiplier: 1f,
                     effectSeconds: 0f,
-                    // 맞는 순간 0.1초 멈칫한다. 없으면 앞으로 달려드는 사람은 자기 이동 입력이
-                    // 넉백을 계속 상쇄해 <b>맞았다는 저항이 없다</b> — 실측(2026-09-13)에서
+                    // 맞는 순간부터 <b>착지할 때까지</b> 조작이 없다. 없으면 앞으로 달려드는 사람은
+                    // 자기 이동 입력이 넉백을 계속 상쇄해 맞았다는 저항이 없다 — 실측(2026-09-13)에서
                     // 돌진하면 그대로 밀고 들어갔다. Disabled 는 넉백 면역이 아니라
                     // (IsKnockbackImmune 은 기절·수면만) 밀림은 그대로 간다.
                     incapacitationOnTrigger: IncapacitationKind.Disabled,
@@ -575,7 +583,7 @@ namespace GetOut.Interaction.Network
                     consumedOnTrigger: false,
                     knockbackDistanceMeters: _punchKnockbackMeters,
                     knockbackOrigin: TrapKnockbackOrigin.TrapPosition,
-                    incapacitationSeconds: _trapStumbleSeconds),
+                    incapacitationSeconds: _punchStunSeconds),
                 rearmSeconds: _punchRearmSeconds));
             // 바닥 붕괴 — 밟으면 그 자리 타일이 꺼진다. 효과 축은 거의 비어 있다: 떨어지는 것은
             // 피해자에게 적용하는 값이 아니라 월드가 바뀐 결과이고, 중력이 알아서 한다.
