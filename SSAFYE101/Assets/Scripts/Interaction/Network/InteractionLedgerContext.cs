@@ -46,9 +46,12 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _legoEffectSeconds = 3f;
 
         // 부딪힌 순간의 저항. 밟고도 그대로 뛰어 지나가면 함정을 밟았다는 것이 손에 안 남는다 —
-        // 둔화는 지나간 뒤에야 느껴지는 값이라 그 역할을 못 한다. 사람이 "걸렸다"를 알아채는
-        // 최소치이면서 조작을 빼앗겼다고 느끼기에는 짧은 길이다.
-        [SerializeField] private float _trapStumbleSeconds = 0.1f;
+        // 둔화는 지나간 뒤에야 느껴지는 값이라 그 역할을 못 한다.
+        //
+        // 0.1초로 넣었더니 사람 눈에 <b>티가 안 났다</b>(2026-09-13 플레이). 34fps 기준 서너
+        // 프레임이라 넉백과 같은 틱에 묻힌다. 0.5초는 걸렸다는 것이 손에 남으면서도
+        // 조작을 빼앗겼다고 느끼기에는 짧다.
+        [SerializeField] private float _trapStumbleSeconds = 0.5f;
         [SerializeField] private float _bananaDetectionRadius = 0.5f;
         [SerializeField] private float _bananaArmingSeconds = 1f;
         [SerializeField] private float _bananaKnockbackMeters = 6f;
@@ -72,9 +75,10 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _collapseDetectionRadius = 0.6f;
         [SerializeField] private float _collapseArmingSeconds = 1f;
         // 밀가루 포대 — 천장 전용. 반경은 "머리 위를 지나면 떨어진다"라 사람 폭보다 조금 넓게.
-        // 사람 캡슐 반지름 0.5m 가 더해지므로 실효 사거리는 이 값 + 0.5m 다. 0.9 에서는
-        // 축에서 1.4m 떨어져 지나가도 걸려 "자루 테두리에 스쳤는데 터졌다"가 됐다(실측 2026-09-13).
-        [SerializeField] private float _flourDetectionRadius = 0.7f;
+        // <b>자루의 발자국</b>. 설치 때 이 반경의 구가 벽을 물면 거부되므로 "벽에 반쯤 박힌
+        // 자루"가 안 생긴다. 걸리는 범위가 아니다 — 그쪽은 낙하 기둥(FlourFallColumn)이고,
+        // 둘을 같은 크기로 맞춘 근거는 그쪽 주석에 있다.
+        [SerializeField] private float _flourDetectionRadius = 0.88f;
         [SerializeField] private float _flourArmingSeconds = 1f;
         // 구름 수명. 이 값이 곧 재무장 간격이다 — 남은 효과의 수명이 그 역할을 한다.
         [SerializeField] private float _flourCloudSeconds = 15f;

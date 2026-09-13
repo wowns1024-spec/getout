@@ -26,6 +26,11 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _probeRange = 1.5f;
         [SerializeField] private float _probeClearance = 0.05f;
 
+        // 한 변이 이보다 큰 것은 타일이 아니라 방바닥이다 — 꺼 버리면 구멍이 아니라 층이
+        // 사라진다. 실측(2026-09-13) 맵의 진짜 바닥 타일은 1.96~4.05m 인데, 바닥으로 분류된
+        // 것 중에 12.47×18.53m 짜리(B1_Bath)가 하나 섞여 있다. 그 사이에 선을 긋는다.
+        [SerializeField] private float _maxTileSpan = 6f;
+
         private NetworkPlacedTrapAuthority _trap;
         private bool _applied;
         private Collider _tileCollider;
@@ -65,7 +70,6 @@ namespace GetOut.Interaction.Network
             _applied = true;
             if (!TryFindTile(out _tileCollider))
             {
-                Debug.LogWarning("[FloorCollapseView] 아래에서 타일을 못 찾았다 — 구멍이 뚫리지 않는다");
                 ShowDebris();
                 return;
             }
@@ -149,18 +153,53 @@ namespace GetOut.Interaction.Network
         private const float ArtTileMeters = 2f;
 
         // 함정 바로 아래의 타일. 자기 트리거는 세지 않는다(Ignore).
+        //
+        // <b>가장 먼저 맞은 것을 그냥 쓰면 안 된다.</b> 설치는 "바닥으로 분류된 타일"을 보고
+        // 허락했는데 여기서는 아무것이나 집었다 — 실측(2026-09-13) 1층 타일 299곳 중 5곳은
+        // 바닥판보다 5cm 위에 지하 천장 슬래브(Basement_Ceiling_Slabs, 최대 25.9×50m)가 걸쳐
+        // 있어 그쪽이 먼저 맞는다. 그걸 끄면 <b>구멍이 아니라 한 층이 통째로 사라진다.</b>
+        //
+        // 그래서 설치가 본 것과 같은 눈으로 고른다 — 법선으로 좁힌 분류가 바닥인 것만.
+        // 분류가 없는 것(슬래브·지형)은 설치 자체가 거부되는 표면이라 여기서도 거부다
+        // ("표시가 없으면 조용한 거부", TrapSurface). 안 맞으면 <b>더 아래를 본다</b> —
+        // 슬래브 밑 5cm 에 진짜 타일이 있는 자리가 그 경우다.
         private bool TryFindTile(out Collider tile)
         {
             Vector3 origin = transform.position + Vector3.up * _probeClearance;
             // 러너의 물리 씬 — 전역 Physics 는 러너가 여럿인 구성에서 다른 씬을 본다(FlourFallColumn 과 같은 자리).
-            if (Runner.GetPhysicsScene().Raycast(origin, Vector3.down, out RaycastHit hit, _probeRange, ~0, QueryTriggerInteraction.Ignore))
-            {
-                tile = hit.collider;
-                return tile != null;
-            }
+            int count = Runner.GetPhysicsScene().Raycast(origin, Vector3.down, TileHits, _probeRange, ~0,
+                QueryTriggerInteraction.Ignore);
             tile = null;
-            return false;
+            float nearest = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                Collider candidate = TileHits[i].collider;
+                if (candidate == null || TileHits[i].distance >= nearest)
+                {
+                    continue;
+                }
+                TrapSurfaceKind surface = TrapSurfaceOrientation.Refine(TrapSurface.Resolve(candidate), TileHits[i].normal);
+                if (surface != TrapSurfaceKind.Floor && surface != TrapSurfaceKind.FurnitureTop)
+                {
+                    continue;
+                }
+                Vector3 span = candidate.bounds.size;
+                if (span.x > _maxTileSpan || span.z > _maxTileSpan)
+                {
+                    Debug.LogWarning($"[FloorCollapseView] {candidate.name} 은 {span.x:F1}×{span.z:F1}m — 이만한 바닥을 끄면 구멍이 아니라 방이 사라진다. 맵에서 타일로 쪼개야 한다");
+                    continue;
+                }
+                nearest = TileHits[i].distance;
+                tile = candidate;
+            }
+            if (tile == null)
+            {
+                Debug.LogWarning($"[FloorCollapseView] {transform.position:F1} 아래 {_probeRange}m 안에 바닥으로 분류된 타일이 없다 — 구멍이 뚫리지 않는다");
+            }
+            return tile != null;
         }
+
+        private static readonly RaycastHit[] TileHits = new RaycastHit[16];
 
         // 함정이 회수되거나 판이 끝나 실물이 사라지면 타일을 되돌린다 — 구멍은 함정이
         // 있는 동안의 상태다. 되돌리지 않으면 다음 판에 바닥이 없는 집이 남는다
