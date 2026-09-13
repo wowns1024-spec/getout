@@ -72,10 +72,7 @@ namespace GetOut.Interaction.Network
             _tileSize = _tileCollider.bounds.size;
             _tileCollider.enabled = false;
             _tileRenderers = _tileCollider.GetComponentsInChildren<Renderer>(includeInactive: false);
-            for (int i = 0; i < _tileRenderers.Length; i++)
-            {
-                _tileRenderers[i].enabled = false;
-            }
+            SetTileVisible(false);
             ShowDebris();
         }
 
@@ -177,15 +174,38 @@ namespace GetOut.Interaction.Network
             {
                 _tileCollider.enabled = true;
             }
-            if (_tileRenderers != null)
+            SetTileVisible(true);
+        }
+
+        // 타일을 보이게/안 보이게.
+        //
+        // <b>Renderer.enabled 를 쓰면 혼자서는 못 이긴다.</b> 멀티피어에서는 씬의 렌더러마다
+        // Fusion 이 RunnerVisibilityLink 를 붙여 "이 러너에게 보일 것인가"를 자기가 관리하는데,
+        // 가시성이 다시 평가될 때마다(오브젝트 스폰·러너 추가 등) 링크가 자기 DefaultState 를
+        // 렌더러에 도로 써 넣는다. 그래서 구멍을 뚫어 놓고 다른 함정 하나만 더 깔아도 바닥이
+        // 되살아났다 — 2026-09-13 플레이의 "씬에 있는 바닥은 안 사라지네"가 이것이다.
+        // 링크가 있으면 링크에게 말한다(DefaultState 까지 바꿔야 재평가를 견딘다).
+        private void SetTileVisible(bool visible)
+        {
+            if (_tileRenderers == null)
             {
-                for (int i = 0; i < _tileRenderers.Length; i++)
+                return;
+            }
+            for (int i = 0; i < _tileRenderers.Length; i++)
+            {
+                Renderer renderer = _tileRenderers[i];
+                if (renderer == null)
                 {
-                    if (_tileRenderers[i] != null)
-                    {
-                        _tileRenderers[i].enabled = true;
-                    }
+                    continue;
                 }
+                RunnerVisibilityLink link = renderer.GetComponent<RunnerVisibilityLink>();
+                if (link != null)
+                {
+                    link.DefaultState = visible;
+                    link.SetEnabled(visible);
+                    continue;
+                }
+                renderer.enabled = visible;
             }
         }
     }

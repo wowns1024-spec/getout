@@ -218,14 +218,26 @@ namespace GetOut.Interaction.Network
         }
 
         // 위 = 표면 법선, 앞 = 설치자 정면을 표면에 눕힌 방향(바닥이면 요만 남는다 — 이전의 Euler(0, yaw, 0)과
-        // 같다). 벽을 정면으로 보면 정면이 법선과 평행해 눕힐 것이 없으므로 월드 위쪽을 대신 눕힌다.
+        // 같다).
+        //
+        // <b>벽에서는 설치자 정면을 쓰지 않는다.</b> 벽면은 수직이라 남는 자유도가 법선 둘레의
+        // <b>롤</b> 하나뿐인데, 설치자 정면을 눕혀 그 롤을 정하면 같은 벽의 같은 자리에 깐 함정이
+        // 설치자가 어디를 보고 있었느냐에 따라 90° 씩 굴러 버린다 — 벽을 똑바로 보면 정면이 법선과
+        // 평행해 눕힐 것이 없어 폴백(월드 위)으로 빠지고, 비껴 보면 벽을 따라 눕는다. 실측
+        // (2026-09-13): 주먹 기계가 같은 벽에서 한 번은 똑바로, 한 번은 90° 굴러 글러브 엄지가
+        // 하늘을 보고 섰다.
+        //
+        // 벽에 붙는 물건은 서 있어야 하므로 롤을 <b>월드 위</b>에 못 박는다. 설치자는 어느 벽
+        // 어느 자리인지를 정하고, 그 벽에서 어떻게 서는지는 중력이 정한다.
         public static Quaternion SurfaceRotation(Vector3 normal, Vector3 placerForward)
         {
             if (normal.sqrMagnitude < 1e-6f)
             {
                 normal = Vector3.up;
             }
-            Vector3 forward = Vector3.ProjectOnPlane(placerForward, normal);
+            Vector3 forward = Mathf.Abs(normal.normalized.y) < TrapSurfaceOrientation.UpDot
+                ? Vector3.ProjectOnPlane(Vector3.up, normal)
+                : Vector3.ProjectOnPlane(placerForward, normal);
             if (forward.sqrMagnitude < 1e-4f)
             {
                 forward = Vector3.ProjectOnPlane(Vector3.up, normal);
@@ -236,5 +248,8 @@ namespace GetOut.Interaction.Network
             }
             return Quaternion.LookRotation(forward.normalized, normal.normalized);
         }
+
+        // 벽이냐 아니냐는 표면 분류가 쓰는 기준(TrapSurfaceOrientation.UpDot, 45도)을 그대로
+        // 쓴다 — 같은 면을 두 곳에서 다르게 가르면 "벽으로 분류됐는데 바닥처럼 세워진" 자리가 생긴다.
     }
 }
