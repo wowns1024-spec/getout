@@ -359,7 +359,7 @@ MonoBehaviour:
   - Kind: 5
     Prefab: {fileID: 7042344832467412847, guid: dd72aa383c13d474187c6cba7abe1d2b, type: 3}
   - Kind: 6
-    Prefab: {fileID: 0}
+    Prefab: {fileID: 7042344832467412847, guid: 77e5044a1ad291a40884db554381d462, type: 3}
   _attachPlaceholderPreview: 1
   _IsPlacing:
     RawValue: 0
