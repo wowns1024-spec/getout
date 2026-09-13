@@ -142,6 +142,24 @@ namespace GetOut.Network
         /// <summary>NetworkTransform 경고를 한 번만 내기 위한 표시.</summary>
         private bool _transformWarned;
 
+        /// <summary>
+        /// 같은 역할 칸끼리 자리를 맞바꿀 때 쓰는 씨앗. <b>씬이 바뀔 때 한 번만 새로 뽑는다.</b>
+        ///
+        /// <para>
+        /// <b>이 값이 경기 중에 바뀌면 두 사람이 같은 자리에 선다.</b>
+        /// <see cref="SpawnAssignment.Assign"/> 이 스폰마다 다시 계산되므로(5명이면 5번),
+        /// 계산마다 다른 순서가 나오면 뒤에 오는 사람이 앞사람의 배정과 어긋난다.
+        /// 그래서 스폰 경로에서는 읽기만 한다 — 새로 뽑는 곳은
+        /// <see cref="NotifySceneChanged"/> 하나다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>복제하지 않는다.</b> 스폰은 Host 에서만 돌고(<see cref="Spawn"/> 의 첫 가드)
+        /// 다른 피어는 좌표를 복제로 받으므로, 피어 간에 같은 값일 필요가 없다.
+        /// </para>
+        /// </summary>
+        private int _arrangementSeed = Environment.TickCount;
+
         /// <param name="prefab">Player 담당이 지정한 플레이어 프리팹.</param>
         /// <param name="resolveRole">
         /// 그 사람의 확정 역할을 돌려주는 함수. 모르면 <see cref="FinalRole.Unassigned"/> 다.
@@ -308,7 +326,7 @@ namespace GetOut.Network
         }
 
         /// <summary>
-        /// 씬이 바뀌었다. <b>"이미 세웠다" 는 기억만 지운다.</b>
+        /// 씬이 바뀌었다. <b>"이미 세웠다" 는 기억을 지우고, 자리 배치를 새로 뽑는다.</b>
         ///
         /// <para>
         /// 씬을 바꾸면 그전에 스폰한 오브젝트가 사라진다. 그런데 이 클래스는
@@ -317,8 +335,23 @@ namespace GetOut.Network
         /// </para>
         ///
         /// <para>
-        /// 자리 배정은 남긴다. 같은 사람이 같은 번호를 유지해야
-        /// 씬이 바뀌어도 배치가 뒤섞이지 않는다.
+        /// <b>슬롯 번호는 남긴다.</b> 같은 사람이 같은 번호를 유지해야
+        /// 씬이 바뀌어도 누가 누구 자리로 가는지가 뒤섞이지 않는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>번호가 가리키는 지점은 반대로 여기서 새로 정해진다</b> —
+        /// <c>_arrangementSeed</c> 를 다시 뽑기 때문이다. 그것이 「경기마다 집주인이
+        /// 다른 지점에 선다」다 (S15P21E101-308). 슬롯 번호를 남기는 것과 지점을
+        /// 다시 뽑는 것은 서로 다른 층이고 둘 다 의도된 것이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>⚠️ 씨앗을 여기 말고 다른 데서 뽑으면 안 된다.</b> 스폰 경로로 내리면
+        /// 스폰마다 값이 달라지고, <see cref="SpawnAssignment.Assign"/> 이 스폰마다
+        /// 전체를 재계산하므로 <b>두 사람이 같은 지점에 선다.</b>
+        /// 쓰는 곳은 이 메서드 하나이고 스폰 경로는 읽기만 한다 —
+        /// <c>_arrangementSeed</c> 필드 주석에 같은 내용이 있다.
         /// </para>
         ///
         /// 혹시 오브젝트가 살아남았더라도 <see cref="Spawn"/> 이
@@ -352,6 +385,10 @@ namespace GetOut.Network
 
             // 새 씬에는 표식이 없을 수 있다. 씬마다 한 번씩은 알려야 한다.
             _fallbackWarned = false;
+
+            // 자리 배치를 새로 뽑는다 — 경기마다 집주인이 다른 지점에 서는 것이 이 한 줄이다.
+            // 스폰 경로에서 뽑으면 계산마다 달라져 두 사람이 같은 자리에 선다(-308).
+            _arrangementSeed = Environment.TickCount;
         }
 
         /// <summary>
@@ -426,6 +463,13 @@ namespace GetOut.Network
             {
                 Array.Sort(points, CompareSpawnPoints);
 
+                // 정렬 뒤에 같은 역할 칸끼리만 자리를 맞바꾼다(-308). 씨앗이 씬마다 고정이라
+                // 이 경기의 스폰 다섯 번이 모두 같은 순서를 본다.
+                // 집주인 지점이 하나뿐이면 맞바꿀 상대가 없어 아무 일도 일어나지 않는다.
+                SpawnPointShuffle.Apply(
+                    points,
+                    SpawnPointShuffle.BuildOrder(RolesOf(points), SpawnRole.Homeowner, _arrangementSeed));
+
                 var point = AssignPoint(points, slot);
 
                 position = point.position;
@@ -481,9 +525,7 @@ namespace GetOut.Network
         /// </summary>
         private Transform AssignPoint(PlayerSpawnPoint[] sorted, int slot)
         {
-            var pointRoles = new SpawnRole[sorted.Length];
-
-            for (var i = 0; i < sorted.Length; i++) { pointRoles[i] = sorted[i].Role; }
+            var pointRoles = RolesOf(sorted);
 
             var occupants = new FinalRole?[_slotOccupants.Count];
 
@@ -502,6 +544,22 @@ namespace GetOut.Network
             // -1 은 빈 자리거나 지점이 없을 때다. 여기까지 왔다면 지점은 있으므로
             // 앞자리로 세운다. 겹칠 수는 있어도 아무 데도 못 서는 것보다 낫다.
             return index >= 0 ? sorted[index].transform : sorted[0].transform;
+        }
+
+        /// <summary>
+        /// 지점 배열에서 역할만 뽑는다. <b>순서를 그대로 지킨다</b> — 색인이 곧 자리 번호다.
+        /// </summary>
+        /// <remarks>
+        /// 두 곳이 같은 배열에서 같은 것을 뽑는다 — 자리를 맞바꾸는 쪽과 배정하는 쪽이다.
+        /// 한쪽만 고치면 섞은 순서와 배정이 서로 다른 배열을 보게 되므로 한 곳에 둔다.
+        /// </remarks>
+        private static SpawnRole[] RolesOf(PlayerSpawnPoint[] points)
+        {
+            var roles = new SpawnRole[points.Length];
+
+            for (var i = 0; i < points.Length; i++) { roles[i] = points[i].Role; }
+
+            return roles;
         }
 
         /// <summary>
