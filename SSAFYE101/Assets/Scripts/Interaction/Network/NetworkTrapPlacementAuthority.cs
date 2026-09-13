@@ -288,7 +288,7 @@ namespace GetOut.Interaction.Network
                 facts = TrapSiteProbe.MeasureFacts(position, rotation * Vector3.up, _lastPreviewSurface, transform, radius, in probeSettings, physics);
                 facts = new TrapPlacementSite(_lastPreviewSurfaceKind, facts.IsInBlockedZone, facts.DistanceToNearestTrapBoundary,
                     facts.DistanceToNearestOtherPlayer, facts.DetectionIntersectsBlockingGeometry, facts.ParentObjectId,
-                    facts.HasSpaceBelow, facts.SurfaceSupportsFootprint);
+                    facts.HasSpaceBelow, facts.SurfaceSupportsFootprint, facts.SurfaceCarriesWall);
             }
             else
             {
@@ -345,7 +345,7 @@ namespace GetOut.Interaction.Network
                 // 시작은 되는데 완료가 안 되는 모양이라 화면에서는 게이지만 헛돈다(2026-09-13 실측).
                 site = new TrapPlacementSite(_lockedSite.Facts.Surface, facts.IsInBlockedZone, facts.DistanceToNearestTrapBoundary,
                     facts.DistanceToNearestOtherPlayer, facts.DetectionIntersectsBlockingGeometry, facts.ParentObjectId,
-                    facts.HasSpaceBelow, facts.SurfaceSupportsFootprint);
+                    facts.HasSpaceBelow, facts.SurfaceSupportsFootprint, facts.SurfaceCarriesWall);
                 return true;
             }
             if (!TryMeasureAimed(CurrentKind, out TrapSiteMeasurement measurement) || !measurement.HasSite)

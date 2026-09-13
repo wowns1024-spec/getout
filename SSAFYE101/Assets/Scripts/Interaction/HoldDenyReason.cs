@@ -38,5 +38,6 @@ namespace GetOut.Interaction
         CarryingMoneyBag,        // 돈보따리 운반 중 — 함정 설치 불가(일반 장비와 같이 함정 슬롯도 잠긴다, 사용자 확정 2026-09-06)
         AlreadyInProgress,       // 같은 배우의 진행 중 홀드에 다시 시작 요청 (설치 확정 뒤 2초 안의 재클릭 — 게이지가 이미 돌고 있다)
         TrapOverhangsSurface,    // 부착면이 함정 발자국을 못 받친다 — 가장자리에 걸쳐 몸체가 허공으로 나간다
+        TrapWouldUndermineWall,  // 없앨 면 위에 벽이 서 있다 — 받치던 바닥이 사라지면 벽 밑이 뚫린다
     }
 }

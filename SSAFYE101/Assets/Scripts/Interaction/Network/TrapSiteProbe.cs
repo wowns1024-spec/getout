@@ -150,8 +150,10 @@ namespace GetOut.Interaction.Network
             bool obstructed = IsDetectionObstructed(point, normal, surface, radius, settings.ObstructionClearance, placer, physics);
             bool spaceBelow = HasSpaceBelow(point, surface, physics);
             bool supported = SurfaceSupportsFootprint(point, normal, radius, physics);
+            bool carriesWall = SurfaceCarriesWall(surface, physics);
             return new TrapPlacementSite(surfaceKind, blockedZone, nearestTrapBoundary, nearestPlayer, obstructed,
-                parentObjectId: 0, hasSpaceBelow: spaceBelow, surfaceSupportsFootprint: supported);
+                parentObjectId: 0, hasSpaceBelow: spaceBelow, surfaceSupportsFootprint: supported,
+                surfaceCarriesWall: carriesWall);
         }
 
         // 이 표면 아래에 <b>떨어질 만한</b> 공간이 있는가.
@@ -211,6 +213,43 @@ namespace GetOut.Interaction.Network
         // 면을 <b>맞은 면의 뒤쪽에서</b> 되쏘지 않는다. 표면에서 법선 쪽으로 조금 띄운 자리에서
         // 면 쪽으로 짧게 쏘면, 같은 평면의 이웃 타일도 잡히고(바닥은 타일 여럿으로 쪼개져 있다)
         // 가장자리 밖에서는 아무것도 안 잡힌다.
+        // 이 면 위에 벽이 서 있는가 — 면을 통째로 없애는 종류(붕괴)를 위한 사실.
+        //
+        // <b>반경이 아니라 면 전체로 본다.</b> 붕괴가 없애는 것은 감지 반경(0.6m)이 아니라 딛고 선
+        // 타일 전체이고, 그 크기는 자리마다 다르다(실측 1.96~4.05m). 벽에서 0.69m 떨어져 깔아도
+        // 3.45m 타일이 꺼지면서 벽 밑바닥이 통째로 구멍 안에 들어갔다(2026-09-14 재현).
+        //
+        // 타일 윗면 바로 위를 한 겹 훑어 벽으로 분류된 것이 서 있는지만 본다. 가구·소품은
+        // 벽으로 분류되지 않으므로 걸리지 않는다 — 없애면 안 되는 것은 <b>받치는 구조물</b>이다.
+        private static bool SurfaceCarriesWall(Collider surface, PhysicsScene physics)
+        {
+            if (surface == null)
+            {
+                return false;
+            }
+            Bounds tile = surface.bounds;
+            Vector3 center = new Vector3(tile.center.x, tile.max.y + WallProbeHeight * 0.5f, tile.center.z);
+            Vector3 half = new Vector3(tile.extents.x, WallProbeHeight * 0.5f, tile.extents.z);
+            int count = physics.OverlapBox(center, half, Overlaps, Quaternion.identity, ~0,
+                QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider other = Overlaps[i];
+                if (other == null || other == surface)
+                {
+                    continue;
+                }
+                if (TrapSurface.Resolve(other) == TrapSurfaceKind.Wall)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // 타일 윗면에서 이만큼 위까지를 "이 면이 받치는 것"으로 본다. 벽 밑동만 잡으면 되므로 얕다.
+        private const float WallProbeHeight = 0.5f;
+
         private static bool SurfaceSupportsFootprint(Vector3 point, Vector3 normal, float radius, PhysicsScene physics)
         {
             // 둘레 여덟 방향이면 4m 타일에서도 한 변당 두 점이 걸린다.

@@ -54,6 +54,18 @@ namespace GetOut.Interaction
         // 만들지 않기 위해서다 — 규칙은 정의가 요구하는지와 지점이 만족하는지만 대조한다.
         public readonly bool RequiresSpaceBelow;
 
+        // <b>부착면 자체를 없애는가.</b> 바닥이 꺼지는 종류만 참이다.
+        //
+        // 감지 반경과 다른 축이다 — 감지 반경은 "누가 걸리는가"(붕괴 0.6m)이고 이쪽은 "무엇이
+        // 사라지는가"(딛고 선 타일 전체, 실측 1.96~4.05m)다. 둘을 한 값으로 쓰면 어느 쪽이든
+        // 틀린다: 반경을 타일만큼 키우면 설치 간격·관통 검사까지 커져 방 한가운데밖에 못 깔고,
+        // 반경대로 두면 <b>설치는 허락했는데 그 타일 위에 선 벽의 밑바닥이 사라진다</b>
+        // (실측 2026-09-14: 벽에서 0.69m 에 깔았더니 3.45m 타일이 꺼져 벽 밑이 통째로 뚫렸다).
+        //
+        // 타일 크기는 자리마다 달라 정의에 숫자로 못 넣는다. 그래서 정의는 "없앤다"만 말하고
+        // 무엇이 없어지는지는 지점이 잰다(SurfaceCarriesWall) — RequiresSpaceBelow 와 같은 문법.
+        public readonly bool RemovesSurface;
+
         // 뒤 국면이 있는가. 값이 채워졌는지로만 판단한다(TrapEffect.IsInitialized).
         public bool HasLingering => WhileLingering.IsInitialized;
 
@@ -67,7 +79,8 @@ namespace GetOut.Interaction
             TrapEffect onTrigger,
             TrapEffect whileLingering = default,
             bool requiresSpaceBelow = false,
-            float rearmSeconds = 0f)
+            float rearmSeconds = 0f,
+            bool removesSurface = false)
         {
             if (kind == TrapKind.None)
             {
@@ -103,6 +116,7 @@ namespace GetOut.Interaction
             WhileLingering = whileLingering;
             RequiresSpaceBelow = requiresSpaceBelow;
             RearmSeconds = rearmSeconds;
+            RemovesSurface = removesSurface;
         }
 
         // 국면이 요구하는 효과. 뒤 국면이 없는데 Linger를 물으면 거짓 — 호출자는 아무것도

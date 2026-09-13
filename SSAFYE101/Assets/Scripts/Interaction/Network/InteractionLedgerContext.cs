@@ -620,7 +620,8 @@ namespace GetOut.Interaction.Network
                     // 운반자만 떨어지고 화물은 구멍 테두리에 남는다 — 층을 가르는 것이
                     // 이 함정의 고유값이라, 같이 떨구면 주워서 올라오면 그만이 된다.
                     moneyBagDropSpot: TrapMoneyBagDropSpot.HoleEdge),
-                requiresSpaceBelow: true));
+                requiresSpaceBelow: true,
+                removesSurface: true));
             // 밀가루 포대 — 국면의 값이 서로 다른 첫 함정이고, 천장을 쓰는 첫 종류다.
             //
             // 앞 국면(명중)은 맞은 그 한 명에게 피해와 돈보따리 드롭. 뒤 국면(구름)은 값이
