@@ -85,7 +85,7 @@ CapsuleCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.23
+  m_Radius: 0.536
   m_Height: 3
   m_Direction: 1
   m_Center: {x: 0, y: 0, z: 0}
@@ -9819,8 +9819,8 @@ Transform:
   m_GameObject: {fileID: 7015986572810049934}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.0475, z: 0}
-  m_LocalScale: {x: 2.1613, y: 2.1613, z: 2.1613}
+  m_LocalPosition: {x: 0, y: 0.1043, z: 0}
+  m_LocalScale: {x: 4.7427, y: 4.7427, z: 4.7427}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 8873642071029490393}
@@ -10040,7 +10040,7 @@ SphereCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Radius: 0.73
+  m_Radius: 1.036
   m_Center: {x: 0, y: 1.1, z: 0}
 --- !u!54 &1459742567442076019
 Rigidbody:
@@ -10141,7 +10141,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.FlourFallColumn
   _column: {fileID: 5267835318759697787}
   _cloudRoot: {fileID: 1181545020326473224}
-  _columnRadius: 0.23
+  _columnRadius: 0.536
   _floorProbeRange: 14
   _floorClearance: 0.15
   _fallbackLength: 3
@@ -10274,15 +10274,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: 8c97b340b8ed1c04793df6707d8a1f1e, type: 3}
       propertyPath: m_LocalScale.x
-      value: 1.2315
+      value: 1.7467
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 8c97b340b8ed1c04793df6707d8a1f1e, type: 3}
       propertyPath: m_LocalScale.y
-      value: 1.2315
+      value: 1.7467
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 8c97b340b8ed1c04793df6707d8a1f1e, type: 3}
       propertyPath: m_LocalScale.z
-      value: 1.2315
+      value: 1.7467
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 8c97b340b8ed1c04793df6707d8a1f1e, type: 3}
       propertyPath: m_LocalPosition.x
@@ -10290,7 +10290,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 8c97b340b8ed1c04793df6707d8a1f1e, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.6308
+      value: 1.3053
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 8c97b340b8ed1c04793df6707d8a1f1e, type: 3}
       propertyPath: m_LocalPosition.z

@@ -48,10 +48,13 @@ namespace GetOut.Interaction.Network
         // 부딪힌 순간의 저항. 밟고도 그대로 뛰어 지나가면 함정을 밟았다는 것이 손에 안 남는다 —
         // 둔화는 지나간 뒤에야 느껴지는 값이라 그 역할을 못 한다.
         //
-        // 0.1초로 넣었더니 사람 눈에 <b>티가 안 났다</b>(2026-09-13 플레이). 34fps 기준 서너
-        // 프레임이라 다른 효과와 같은 틱에 묻힌다. 0.5초는 티가 났지만 밟고 지나가는 함정에는
-        // 길었다 — 0.3초가 "걸렸다"는 것이 손에 남는 최소치다(2026-09-14 플레이).
-        [SerializeField] private float _trapStumbleSeconds = 0.3f;
+        // 0.5초 → 0.3 → 0.1 로 내려왔다(2026-09-13~14 플레이). 밟고 지나가는 함정에서는
+        // 멈칫이 길수록 "조작을 빼앗겼다"로 읽힌다 — 레고의 값은 둔화 3초 쪽이고 이쪽은
+        // 밟았다는 신호만 준다. 날아가는 주먹은 이 값이 아니라 _punchStunSeconds 를 쓴다.
+        //
+        // <b>이 값은 프리팹(InteractionSystems)에 적혀 있다.</b> [SerializeField] 인데 파일에
+        // 없으면 유니티가 아티팩트에 구워 둔 옛 기본값을 계속 써서, 여기만 고치면 안 먹는다.
+        [SerializeField] private float _trapStumbleSeconds = 0.1f;
         [SerializeField] private float _bananaDetectionRadius = 0.5f;
         [SerializeField] private float _bananaArmingSeconds = 1f;
         [SerializeField] private float _bananaKnockbackMeters = 6f;
@@ -86,7 +89,7 @@ namespace GetOut.Interaction.Network
         // <b>자루의 발자국</b>. 설치 때 이 반경의 구가 벽을 물면 거부되므로 "벽에 반쯤 박힌
         // 자루"가 안 생긴다. 걸리는 범위가 아니다 — 그쪽은 낙하 기둥(FlourFallColumn)이고,
         // 둘을 같은 크기로 맞춘 근거는 그쪽 주석에 있다.
-        [SerializeField] private float _flourDetectionRadius = 0.73f;
+        [SerializeField] private float _flourDetectionRadius = 1.036f;
         [SerializeField] private float _flourArmingSeconds = 1f;
         // 구름 수명. 이 값이 곧 재무장 간격이다 — 남은 효과의 수명이 그 역할을 한다.
         [SerializeField] private float _flourCloudSeconds = 15f;
