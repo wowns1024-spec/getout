@@ -55,6 +55,7 @@ namespace GetOut.Interaction
                 case HoldDenyReason.TrapTooClose:
                 case HoldDenyReason.PlayerTooClose:
                 case HoldDenyReason.TrapDetectionObstructed:
+                case HoldDenyReason.TrapOverhangsSurface:
                 case HoldDenyReason.TrapLimitReached:
                 case HoldDenyReason.SafeAlreadyOpened:
                 default:

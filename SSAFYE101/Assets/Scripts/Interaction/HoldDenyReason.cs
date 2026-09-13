@@ -28,6 +28,7 @@ namespace GetOut.Interaction
         TrapTooClose,            // 다른 함정의 트리거 경계와 최소 간격 미만
         PlayerTooClose,          // 다른 플레이어와 최소 설치 거리 이내이거나 충돌 영역 겹침
         TrapDetectionObstructed, // 감지 범위가 통과할 수 없는 고정 지형을 관통
+        TrapOverhangsSurface,    // 부착면이 함정 발자국을 못 받친다 — 가장자리에 걸쳐 몸체가 허공으로 나간다
         OutOfTraps,              // 설치할 함정 보유 수량 0
         TrapLimitReached,        // 맵 동시 설치 한도 도달
         TrapSlotFull,            // 함정 슬롯이 가득 차 회수분을 받을 수 없음

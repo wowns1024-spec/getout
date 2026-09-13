@@ -149,8 +149,9 @@ namespace GetOut.Interaction.Network
 
             bool obstructed = IsDetectionObstructed(point, normal, surface, radius, settings.ObstructionClearance, placer, physics);
             bool spaceBelow = HasSpaceBelow(point, surface, physics);
+            bool supported = SurfaceSupportsFootprint(point, normal, radius, physics);
             return new TrapPlacementSite(surfaceKind, blockedZone, nearestTrapBoundary, nearestPlayer, obstructed,
-                parentObjectId: 0, hasSpaceBelow: spaceBelow);
+                parentObjectId: 0, hasSpaceBelow: spaceBelow, surfaceSupportsFootprint: supported);
         }
 
         // 이 표면 아래에 <b>떨어질 만한</b> 공간이 있는가.
@@ -199,6 +200,40 @@ namespace GetOut.Interaction.Network
         private const float MinimumDropMeters = 2f;
 
         private static readonly RaycastHit[] BelowHits = new RaycastHit[24];
+
+        // 부착면이 함정 발자국을 끝까지 받치는가 — 감지 반경 둘레를 훑어 면이 이어지는지 본다.
+        //
+        // 관통 검사와 방향만 반대다. 그쪽은 "있으면 안 될 곳에 지형이 있다"를 보고, 이쪽은
+        // "있어야 할 곳에 지형이 없다"를 본다. 없으면 함정 몸체가 면 밖 허공으로 나간다 —
+        // 실측(2026-09-14) 천장 가장자리에 깔린 밀가루는 둘레 12방향 중 5방향에 천장이 없었고
+        // 자루와 밧줄 한쪽이 허공에 떠 있었다.
+        //
+        // 면을 <b>맞은 면의 뒤쪽에서</b> 되쏘지 않는다. 표면에서 법선 쪽으로 조금 띄운 자리에서
+        // 면 쪽으로 짧게 쏘면, 같은 평면의 이웃 타일도 잡히고(바닥은 타일 여럿으로 쪼개져 있다)
+        // 가장자리 밖에서는 아무것도 안 잡힌다.
+        private static bool SurfaceSupportsFootprint(Vector3 point, Vector3 normal, float radius, PhysicsScene physics)
+        {
+            // 둘레 여덟 방향이면 4m 타일에서도 한 변당 두 점이 걸린다.
+            Vector3 side = Vector3.Cross(normal, Mathf.Abs(normal.y) > 0.9f ? Vector3.forward : Vector3.up).normalized;
+            Vector3 other = Vector3.Cross(normal, side).normalized;
+            for (int i = 0; i < FootprintSamples; i++)
+            {
+                float angle = i * (Mathf.PI * 2f / FootprintSamples);
+                Vector3 offset = (side * Mathf.Cos(angle) + other * Mathf.Sin(angle)) * radius;
+                Vector3 origin = point + offset + normal * FootprintClearance;
+                if (!physics.Raycast(origin, -normal, out RaycastHit _, FootprintClearance * 2f, ~0,
+                        QueryTriggerInteraction.Ignore))
+                {
+                    return false;   // 이 방향은 면이 끊겼다 — 몸체가 허공으로 나간다
+                }
+            }
+            return true;
+        }
+
+        private const int FootprintSamples = 8;
+
+        // 면에서 띄우는 거리. 크면 층을 건너뛰고 작으면 표면 요철에 걸린다.
+        private const float FootprintClearance = 0.25f;
 
         // "부착 대상 표면과 맞닿는 부분을 제외한 함정 감지 범위가 벽, 바닥, 천장 등 통과할 수 없는 고정
         //  지형을 관통하면 설치할 수 없다." — 감지 구를 표면 법선 쪽으로 (반경 + 여유)만큼 띄워 표면과

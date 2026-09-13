@@ -216,6 +216,12 @@ namespace GetOut.Interaction
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.TrapDetectionObstructed);
             }
+            // 부착면이 함정 발자국을 끝까지 받쳐야 한다 — 가장자리에 걸치면 몸체 일부가
+            // 면 밖 허공에 뜬다. 위 검사와 방향만 반대다("있어야 할 곳에 지형이 없다").
+            if (!site.SurfaceSupportsFootprint)
+            {
+                return HoldRuleVerdict.Deny(HoldDenyReason.TrapOverhangsSurface);
+            }
             // "서로 다른 함정의 트리거 경계 사이에는 최소 0.5m 간격을 둔다" —
             // 정확히 최소 간격은 간격을 둔 것이므로 허용하고, 미만만 거부한다.
             if (site.DistanceToNearestTrapBoundary < settings.MinTrapSpacing)

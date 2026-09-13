@@ -29,6 +29,15 @@ namespace GetOut.Interaction
         // 떨어질 곳이 없는 자리에 붕괴를 깔 수 없다.
         public readonly bool HasSpaceBelow;
 
+        // <b>부착면이 함정 발자국을 끝까지 받치는가.</b> 감지 반경만큼 둘레를 훑어 표면이
+        // 이어지는지 본다. 거짓이면 함정 몸체의 일부가 면 밖 허공에 걸린다 — 실측
+        // (2026-09-14) 천장 가장자리에 깔린 밀가루는 둘레 12방향 중 5방향에 천장이 없었고,
+        // 자루와 밧줄 한쪽이 허공에 떠 있었다.
+        //
+        // 관통 검사(DetectionIntersectsBlockingGeometry)와 반대 방향의 사실이다 — 그쪽은
+        // "있으면 안 될 곳에 지형이 있다", 이쪽은 "있어야 할 곳에 지형이 없다".
+        public readonly bool SurfaceSupportsFootprint;
+
         // 종속 설치의 부모 오브젝트 식별자. 0이면 종속 없음(고정 지형에 직접 설치).
         // "문이나 움직일 수 있는 가구에 설치한 함정은 해당 오브젝트에 종속되어 위치와
         //  회전을 함께 따른다."
@@ -41,7 +50,8 @@ namespace GetOut.Interaction
             float distanceToNearestOtherPlayer,
             bool detectionIntersectsBlockingGeometry,
             int parentObjectId = 0,
-            bool hasSpaceBelow = false)
+            bool hasSpaceBelow = false,
+            bool surfaceSupportsFootprint = true)
         {
             Surface = surface;
             IsInBlockedZone = isInBlockedZone;
@@ -50,6 +60,7 @@ namespace GetOut.Interaction
             DetectionIntersectsBlockingGeometry = detectionIntersectsBlockingGeometry;
             ParentObjectId = parentObjectId;
             HasSpaceBelow = hasSpaceBelow;
+            SurfaceSupportsFootprint = surfaceSupportsFootprint;
         }
     }
 }
