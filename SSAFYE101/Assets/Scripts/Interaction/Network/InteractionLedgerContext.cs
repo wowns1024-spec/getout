@@ -96,7 +96,7 @@ namespace GetOut.Interaction.Network
         // <b>자루의 발자국</b>. 설치 때 이 반경의 구가 벽을 물면 거부되므로 "벽에 반쯤 박힌
         // 자루"가 안 생긴다. 걸리는 범위가 아니다 — 그쪽은 낙하 기둥(FlourFallColumn)이고,
         // 둘을 같은 크기로 맞춘 근거는 그쪽 주석에 있다.
-        [SerializeField] private float _flourDetectionRadius = 1.036f;
+        [SerializeField] private float _flourDetectionRadius = 1.145f;
         [SerializeField] private float _flourArmingSeconds = 1f;
         // 구름 수명. 이 값이 곧 재무장 간격이다 — 남은 효과의 수명이 그 역할을 한다.
         [SerializeField] private float _flourCloudSeconds = 15f;

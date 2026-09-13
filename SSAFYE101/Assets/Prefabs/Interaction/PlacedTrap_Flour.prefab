@@ -85,7 +85,7 @@ CapsuleCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 2
-  m_Radius: 0.536
+  m_Radius: 0.645
   m_Height: 3
   m_Direction: 1
   m_Center: {x: 0, y: 0, z: 0}
@@ -9819,7 +9819,7 @@ Transform:
   m_GameObject: {fileID: 7015986572810049934}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.7599, z: 0}
+  m_LocalPosition: {x: 0, y: -0.1121, z: 0}
   m_LocalScale: {x: 3.0655, y: 3.0655, z: 3.0655}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -10040,7 +10040,7 @@ SphereCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Radius: 1.036
+  m_Radius: 1.145
   m_Center: {x: 0, y: 1.1, z: 0}
 --- !u!54 &1459742567442076019
 Rigidbody:
@@ -10141,7 +10141,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.FlourFallColumn
   _column: {fileID: 5267835318759697787}
   _cloudRoot: {fileID: 1181545020326473224}
-  _columnRadius: 0.536
+  _columnRadius: 0.645
   _floorProbeRange: 14
   _floorClearance: 0.15
   _fallbackLength: 3
@@ -10290,7 +10290,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 8c97b340b8ed1c04793df6707d8a1f1e, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.1553
+      value: 0.2833
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 8c97b340b8ed1c04793df6707d8a1f1e, type: 3}
       propertyPath: m_LocalPosition.z

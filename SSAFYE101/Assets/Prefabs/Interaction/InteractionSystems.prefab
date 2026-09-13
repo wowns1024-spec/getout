@@ -92,7 +92,7 @@ MonoBehaviour:
   _trapStumbleSeconds: 0.3
   _punchStunSeconds: 0.9
   _punchDetectionRadius: 1.2
-  _flourDetectionRadius: 1.036
+  _flourDetectionRadius: 1.145
   _bananaDetectionRadius: 0.5
   _bananaArmingSeconds: 1
   _bananaKnockbackMeters: 6
