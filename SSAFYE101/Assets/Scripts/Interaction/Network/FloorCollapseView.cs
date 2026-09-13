@@ -75,9 +75,40 @@ namespace GetOut.Interaction.Network
 
         private void ShowDebris()
         {
-            if (_debris != null)
+            if (_debris == null)
             {
-                _debris.SetActive(true);
+                return;
+            }
+            DropFallenPieces();
+            _debris.SetActive(true);
+        }
+
+        // 떨어진 판자·잔해를 <b>실제 아래 바닥</b>에 앉힌다.
+        //
+        // 아트는 낙차 3m를 가정하고 그 조각들을 로컬 y = -3 에 박아 두었다. 실측(2026-09-13)
+        // 낙차 4.6m 자리에서는 잔해가 바닥보다 1.6m 위 허공에 떠 있고, 구멍 위에서 내려다보면
+        // 아무것도 안 보인다("깨진 에셋이 안 뜬다"). 층고를 스스로 재는 FlourFallColumn 과 같은
+        // 문법으로, 자기 자리의 낙차를 재서 그만큼 내린다. 경첩(테두리 y=0)은 건드리지 않는다.
+        private void DropFallenPieces()
+        {
+            Vector3 origin = _tileCollider != null
+                ? new Vector3(transform.position.x, _tileCollider.bounds.min.y - 0.05f, transform.position.z)
+                : transform.position + Vector3.down * 0.25f;
+            if (!Runner.GetPhysicsScene().Raycast(origin, Vector3.down, out RaycastHit below, 30f, ~0,
+                    QueryTriggerInteraction.Ignore))
+            {
+                return;   // 아래가 허공이면 아트가 가정한 자리에 그대로 둔다
+            }
+            float drop = transform.position.y - below.point.y;
+            foreach (Transform piece in _debris.transform)
+            {
+                if (piece.localPosition.y > -1f)
+                {
+                    continue;   // 구멍 테두리에 남는 경첩은 그대로
+                }
+                Vector3 local = piece.localPosition;
+                local.y = -(drop - 0.02f);
+                piece.localPosition = local;
             }
         }
 
