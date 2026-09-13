@@ -43,14 +43,24 @@ namespace GetOut.Interaction.Network
         // 꺼지거나 순간이동으로 자리가 바뀌면 그 메시지가 아예 오지 않아 영영 "안에 있는" 상태로
         // 남는다 — 나갔다 들어와도 안 터진다(하네스 J19d).
         //
-        // 겹침 보고(OnTriggerStay)는 겹쳐 있는 동안 매 틱 온다. 마지막으로 본 틱만 적어 두고
-        // 몇 틱 넘게 소식이 없으면 나간 것으로 친다 — 콜라이더가 몇 개든, 나갔다는 말을 듣든 말든
-        // 같은 답이 나온다.
-        private readonly Dictionary<PlayerRef, int> _lastSeenInside = new Dictionary<PlayerRef, int>();
+        // 그렇다고 겹침 보고만으로도 안 된다. <b>가만히 서 있으면 유니티가 물리를 재워
+        // OnTriggerStay 를 끊는다</b> — 그것만 보면 안 움직이는 사람이 나간 것으로 읽혀 앞 국면이
+        // 다시 열린다(하네스 J19c: 슬라임 위에서 보따리를 다시 줍자 또 떨어졌다).
+        //
+        // 그래서 둘을 같이 쓴다 — <b>나갔다는 보고를 믿되, 겹침 보고가 그것을 되돌린다.</b>
+        // 콜라이더 하나가 빠져도 다른 하나의 겹침 보고가 뒤이어 오면 여전히 안에 있고, 정말로
+        // 나가면 그 뒤로 겹침 보고가 없어 몇 틱 뒤 확정된다. 재우는 것은 나가는 것과 달리
+        // OnTriggerExit 를 만들지 않으므로 서 있는 사람은 그대로 안에 남는다.
+        private readonly Dictionary<PlayerRef, InsideMark> _lastSeenInside = new Dictionary<PlayerRef, InsideMark>();
 
-        // 이 틱 수만큼 소식이 없으면 나갔다고 본다. 한 틱은 짧다 — 콜라이더 둘의 보고가 같은 틱에
-        // 오지 않는 프레임이 있다. 두 틱이면 그 흔들림을 덮으면서 사람이 걸어 나가는 시간(0.07초)
-        // 보다 짧아 "나갔다 들어오면 다시 터진다"를 해치지 않는다.
+        private struct InsideMark
+        {
+            public int Seen;   // 마지막 겹침 보고 틱
+            public int Left;   // 마지막 이탈 보고 틱 (없으면 int.MinValue)
+        }
+
+        // 이탈 보고 뒤 이 틱 수 안에 겹침 보고가 없으면 나간 것으로 확정한다. 한 틱은 짧다 —
+        // 콜라이더 둘의 보고가 같은 틱에 오지 않는 프레임이 있다.
         private const int InsideGraceTicks = 2;
 
         // 아직 닿지 않은 명중. 밀가루처럼 발동과 명중 사이에 시간이 있는 함정만 쌓인다.
@@ -125,7 +135,7 @@ namespace GetOut.Interaction.Network
             PruneInside();
         }
 
-        // 소식이 끊긴 배우를 걷어낸다 — 안 지우면 사전이 판이 끝날 때까지 자란다.
+        // 나간 것이 확정된 배우를 걷어낸다 — 안 지우면 사전이 판이 끝날 때까지 자란다.
         private void PruneInside()
         {
             if (!HasStateAuthority || _lastSeenInside.Count == 0)
@@ -133,9 +143,10 @@ namespace GetOut.Interaction.Network
                 return;
             }
             _leaving.Clear();
-            foreach (KeyValuePair<PlayerRef, int> entry in _lastSeenInside)
+            foreach (KeyValuePair<PlayerRef, InsideMark> entry in _lastSeenInside)
             {
-                if (Runner.Tick - entry.Value > InsideGraceTicks)
+                InsideMark mark = entry.Value;
+                if (mark.Left > mark.Seen && Runner.Tick - mark.Left > InsideGraceTicks)
                 {
                     _leaving.Add(entry.Key);
                 }
@@ -144,6 +155,26 @@ namespace GetOut.Interaction.Network
             {
                 _lastSeenInside.Remove(_leaving[i]);
             }
+        }
+
+        // 이탈 보고 — 콜라이더 하나가 빠졌다. 배우를 바로 지우지 않는다(몸에 콜라이더가 여럿이다).
+        private void OnTriggerExit(Collider other)
+        {
+            if (!HasStateAuthority || _lastSeenInside.Count == 0)
+            {
+                return;
+            }
+            NetworkObject left = other.GetComponentInParent<NetworkObject>();
+            if (left == null || left.InputAuthority == PlayerRef.None)
+            {
+                return;
+            }
+            if (!_lastSeenInside.TryGetValue(left.InputAuthority, out InsideMark mark))
+            {
+                return;
+            }
+            mark.Left = Runner.Tick;
+            _lastSeenInside[left.InputAuthority] = mark;
         }
 
         // 순회 중에 지우지 않으려고 쓰는 자리. 매 틱 새로 만들지 않는다.
@@ -245,8 +276,15 @@ namespace GetOut.Interaction.Network
             HostReportOverlap(overlapped.InputAuthority);
         }
 
-        private bool IsInside(PlayerRef victim) =>
-            _lastSeenInside.TryGetValue(victim, out int tick) && Runner.Tick - tick <= InsideGraceTicks;
+        private bool IsInside(PlayerRef victim)
+        {
+            if (!_lastSeenInside.TryGetValue(victim, out InsideMark mark))
+            {
+                return false;
+            }
+            // 나갔다는 보고가 더 최근이고, 그 뒤로 유예가 지났으면 나간 것이다.
+            return mark.Seen >= mark.Left || Runner.Tick - mark.Left <= InsideGraceTicks;
+        }
 
         public void HostReportOverlap(PlayerRef victim)
         {
@@ -276,7 +314,10 @@ namespace GetOut.Interaction.Network
             {
                 TriggerCount++;
             }
-            _lastSeenInside[victim] = Runner.Tick;
+            _lastSeenInside.TryGetValue(victim, out InsideMark mark);
+            mark.Seen = Runner.Tick;
+            if (mark.Left == 0) { mark.Left = int.MinValue; }
+            _lastSeenInside[victim] = mark;
             // 명중이 닿기까지 시간이 걸리는 함정이 있다 — 밀가루는 자루가 떨어져야 맞는다.
             // 부품이 붙어 있으면 그 시간만큼 미루고, 없으면 곧바로 닿는다. 권한은 함정
             // 종류를 묻지 않는다.
