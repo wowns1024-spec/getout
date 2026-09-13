@@ -35,7 +35,17 @@ namespace GetOut.Interaction.Network
         private TrapRetrieveRule _retrieveRule;
         private float _armingRemaining = -1f;
         // 남는 함정의 경계 발동용 — 감지 범위 안에서 이미 터뜨린 도둑. 나가면 지운다(OnTriggerExit).
-        private readonly HashSet<PlayerRef> _triggeredInside = new HashSet<PlayerRef>();
+        //
+        // <b>배우가 아니라 콜라이더를 센다.</b> 사람 아바타는 몸에 콜라이더를 둘 달고 있어
+        // (CapsuleCollider + CharacterController) 하나가 범위를 벗어나는 순간 OnTriggerExit 가
+        // 온다. 배우 단위로 지우면 나머지 하나가 아직 겹쳐 있는데도 "이 배우에게 처음"으로
+        // 되돌아가 앞 국면이 다시 열린다 — 2026-09-14 플레이에서 레고를 한 번 밟고 멈칫이
+        // 두 번 왔다. 마지막 하나가 빠질 때 지운다.
+        //
+        // 함정 단위 재무장으로도 막히기는 하지만 그쪽은 <b>배우를 가리지 않아</b> 그 사이에
+        // 들어온 다른 도둑까지 막는다. 한 사람의 몸이 둘로 세어지는 문제는 그 사람 쪽에서 닫는다.
+        private readonly Dictionary<PlayerRef, HashSet<Collider>> _triggeredInside =
+            new Dictionary<PlayerRef, HashSet<Collider>>();
 
         // 아직 닿지 않은 명중. 밀가루처럼 발동과 명중 사이에 시간이 있는 함정만 쌓인다.
         private struct PendingImpact
@@ -106,7 +116,38 @@ namespace GetOut.Interaction.Network
             base.FixedUpdateNetwork(); // 회수 홀드 생명주기
             TickArming();
             TickPendingImpacts();
+            PruneInside();
         }
+
+        // 체류 집합에서 <b>말없이 사라진 콜라이더</b>를 걷어낸다.
+        //
+        // OnTriggerExit 에만 기대면 안 된다 — 컴포넌트가 꺼지거나 오브젝트가 소멸하면 그
+        // 메시지가 오지 않는다. 아바타 이동이 CharacterController 를 껐다 켜는 순간이 그 경우다
+        // (순간이동·리심 복구). 걷어내지 않으면 그 배우는 영영 "안에 있는" 상태로 남아 다시는
+        // 앞 국면을 못 연다 — 나갔다 들어와도 안 터지는 함정이 된다(2026-09-14 실측).
+        private void PruneInside()
+        {
+            if (!HasStateAuthority || _triggeredInside.Count == 0)
+            {
+                return;
+            }
+            _leaving.Clear();
+            foreach (KeyValuePair<PlayerRef, HashSet<Collider>> entry in _triggeredInside)
+            {
+                entry.Value.RemoveWhere(IsGone);
+                if (entry.Value.Count == 0)
+                {
+                    _leaving.Add(entry.Key);
+                }
+            }
+            for (int i = 0; i < _leaving.Count; i++)
+            {
+                _triggeredInside.Remove(_leaving[i]);
+            }
+        }
+
+        // 순회 중에 지우지 않으려고 쓰는 자리. 매 틱 새로 만들지 않는다.
+        private readonly List<PlayerRef> _leaving = new List<PlayerRef>();
 
         // 떨어지는 중인 명중을 익힌다. 남은 시간을 깎는 것은 작동 준비(TickArming)와 같은
         // 문법이다 — 규칙 층의 재무장이 시각 하나를 쓰는 것과 달리, 이쪽은 함정 하나의
@@ -201,7 +242,7 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            HostReportOverlap(overlapped.InputAuthority);
+            HostReportOverlap(overlapped.InputAuthority, other);
         }
 
         private void OnTriggerExit(Collider other)
@@ -211,13 +252,44 @@ namespace GetOut.Interaction.Network
                 return;
             }
             NetworkObject left = other.GetComponentInParent<NetworkObject>();
-            if (left != null && left.InputAuthority != PlayerRef.None)
+            if (left == null || left.InputAuthority == PlayerRef.None)
+            {
+                return;
+            }
+            if (!_triggeredInside.TryGetValue(left.InputAuthority, out HashSet<Collider> inside))
+            {
+                return;
+            }
+            inside.Remove(other);
+            inside.RemoveWhere(IsGone);
+            if (inside.Count == 0)
             {
                 _triggeredInside.Remove(left.InputAuthority);
             }
         }
 
-        public void HostReportOverlap(PlayerRef victim)
+        private void NoteInside(PlayerRef victim, Collider overlapping)
+        {
+            if (!_triggeredInside.TryGetValue(victim, out HashSet<Collider> inside))
+            {
+                inside = new HashSet<Collider>();
+                _triggeredInside[victim] = inside;
+            }
+            if (overlapping != null)
+            {
+                inside.Add(overlapping);
+            }
+        }
+
+        // 나갔다는 보고 없이 사라지는 콜라이더가 있다 — 아바타가 소멸하거나 컴포넌트가 꺼지면
+        // OnTriggerExit 가 오지 않는다. 그것을 안 걸러내면 그 배우는 영영 "안에 있는" 상태로
+        // 남아 다시는 앞 국면을 못 연다.
+        private static bool IsGone(Collider collider) => collider == null || !collider.enabled
+            || !collider.gameObject.activeInHierarchy;
+
+        // overlapping 은 이번에 겹친 그 콜라이더다. 한 배우가 몸에 콜라이더를 여럿 달고 있어서
+        // 몇 개가 들어와 있는지를 세야 한다 — 없이 부르면(테스트·수동 보고) 세지 않고 배우만 남긴다.
+        public void HostReportOverlap(PlayerRef victim, Collider overlapping = null)
         {
             if (!HasStateAuthority || Context == null || !IsArmed)
             {
@@ -225,7 +297,7 @@ namespace GetOut.Interaction.Network
             }
             // 이 배우에게 처음인가 — 그것이 곧 국면이다. 뒤 국면이 없는 함정이면 규칙이
             // NoLingeringPhase로 거른다(예전에는 여기서 카탈로그를 뒤져 불리언을 봤다).
-            bool lingering = _triggeredInside.Contains(victim);
+            bool lingering = _triggeredInside.ContainsKey(victim);
             TrapPhase phase = lingering ? TrapPhase.Linger : TrapPhase.Trigger;
             if (!TryBuildSnapshot(victim, out ActorSnapshot snapshot))
             {
@@ -245,7 +317,7 @@ namespace GetOut.Interaction.Network
             {
                 TriggerCount++;
             }
-            _triggeredInside.Add(victim);
+            NoteInside(victim, overlapping);
             // 명중이 닿기까지 시간이 걸리는 함정이 있다 — 밀가루는 자루가 떨어져야 맞는다.
             // 부품이 붙어 있으면 그 시간만큼 미루고, 없으면 곧바로 닿는다. 권한은 함정
             // 종류를 묻지 않는다.

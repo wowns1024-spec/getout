@@ -49,9 +49,10 @@ namespace GetOut.Interaction.Network
         // 둔화는 지나간 뒤에야 느껴지는 값이라 그 역할을 못 한다.
         //
         // 0.5 → 0.3 → 0.1 → 0.3 으로 돌아왔다(2026-09-13~14 플레이). 0.1초가 짧아 보였던 것은
-        // 길이 문제가 아니라 <b>두 번 걸렸기 때문</b>이었다 — 재무장이 없어 한 번 밟고 두 번
-        // 멈칫했다. 그쪽을 닫고 나니 0.3초가 맞는 길이다. 레고의 값은 둔화 3초 쪽이고 이쪽은
-        // 밟았다는 신호만 준다. 날아가는 주먹은 이 값이 아니라 _punchStunSeconds 를 쓴다.
+        // 길이 문제가 아니라 <b>두 번 걸렸기 때문</b>이었다 — 한 사람의 몸이 콜라이더 둘로
+        // 세어져 앞 국면이 두 번 열렸다. 그쪽은 어댑터의 체류 집합에서 닫았다
+        // (NetworkPlacedTrapAuthority). 레고의 값은 둔화 3초 쪽이고 이쪽은 밟았다는 신호만
+        // 준다. 날아가는 주먹은 이 값이 아니라 _punchStunSeconds 를 쓴다.
         //
         // <b>이 값은 프리팹(InteractionSystems)에 적혀 있다.</b> [SerializeField] 인데 파일에
         // 없으면 유니티가 아티팩트에 구워 둔 옛 기본값을 계속 써서, 여기만 고치면 안 먹는다.
@@ -60,15 +61,10 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _bananaArmingSeconds = 1f;
         [SerializeField] private float _bananaKnockbackMeters = 6f;
 
-        // 다시 밟히기까지의 간격. <b>없으면 한 번 밟고 두 번 먹는다</b> — 사람 아바타는
-        // 콜라이더를 둘 갖고 있어(CapsuleCollider + CharacterController) 겹침 보고가 끊겼다
-        // 이어지고, 어댑터의 배우별 체류 집합은 그 재진입을 못 막는다(TrapDefinition 주석의
-        // 그 자리다). 2026-09-14 플레이에서 레고 멈칫이 두 번 왔다.
-        //
-        // 남기는 효과가 있는 종류는 그 효과의 수명이 곧 이 값이다(밀가루가 구름 15초를 쓴다).
-        // 레고는 둔화 3초, 바나나는 넉백이 멎는 0.9초 — 효과가 살아 있는 동안은 다시 안 터진다.
-        // 슬라임은 뒤 국면이 "위에 있는 동안 갱신"이라 재무장을 두면 설계가 깨진다.
-        [SerializeField] private float _bananaRearmSeconds = 0.9f;
+        // <b>바나나에는 재무장을 두지 않는다.</b> 넉백이 41.46m/s(6m × 6.91)라 실효 반경
+        // 1.0m(감지 0.5 + 사람 캡슐 0.5)를 0.024초에 벗어난다 — 한 틱도 안 걸리므로 재무장이
+        // 막을 재진입 자체가 없다(사용자 확정 2026-09-14). 두면 다른 도둑이 그 사이에 밟아도
+        // 안 터지는 손해만 남는다. 재무장은 함정 단위라 배우를 가리지 않는다.
         // 거리(m) → Player 넉백 세기(초기 속도 m/s) 변환 계수. Player 넉백은 초기 속도를 1초 잔존율
         // 0.001로 감쇠시키므로 이동 거리 ≈ 초기 속도 ÷ ln(1000) ≈ 속도 ÷ 6.9 — 그 역수가 이 값이다.
         // Player 감쇠 설정의 사본이라 그쪽이 감쇠를 바꾸면 여기도 바꾼다(설정 자산을 직접 읽으려면
@@ -506,8 +502,7 @@ namespace GetOut.Interaction.Network
                     damage: 0f,
                     dropsMoneyBag: true,
                     consumedOnTrigger: false,
-                    incapacitationSeconds: _trapStumbleSeconds),
-                rearmSeconds: _legoEffectSeconds));
+                    incapacitationSeconds: _trapStumbleSeconds)));
             // 바나나 — 넉백 축의 첫 인스턴스. 둔화·피해 없이 밀어내기만 한다.
             TrapCatalog.Register(new TrapDefinition(
                 TrapKind.Banana,
@@ -522,8 +517,7 @@ namespace GetOut.Interaction.Network
                     damage: 0f,
                     dropsMoneyBag: true,
                     consumedOnTrigger: false,
-                    knockbackDistanceMeters: _bananaKnockbackMeters),
-                rearmSeconds: _bananaRearmSeconds));
+                    knockbackDistanceMeters: _bananaKnockbackMeters)));
             // 슬라임 — 두 국면을 다 가진 첫 함정이고, 두 국면의 값이 같다. 겹침 보고가 매 틱
             // 들어오고 소모되지 않으므로 "위에 있는 동안 둔화"가 지속시간 갱신으로 성립한다.
             // 효과 시간을 짧게 둔 이유가 그것이다.
