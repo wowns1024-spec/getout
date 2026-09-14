@@ -2408,7 +2408,7 @@ namespace GetOut.Network
                 $"국면 종료 뒤 {ResultPublishGraceSeconds}초를 기다렸습니다.",
                 this);
 
-            MatchResultPublishFailing?.Invoke(failure);
+            RaiseMatchResultPublishFailing(in failure);
         }
 
         /// <summary>
@@ -2505,12 +2505,79 @@ namespace GetOut.Network
 
             if (_resultStore.IsProvisionOpen == false) { return; }
 
-            var closingMatchId = _resultStore.SettledMatchId;
+            // ⚠️ 닫히는 것은 「지금 경기의 제공」이다. SettledMatchId 를 쓰면 안 된다 —
+            // 저장은 경기가 바뀌어도 비우지 않으므로(OnMatchBegan 주석), 이번 판이
+            // 한 번도 확정되지 않으면 지난 판의 번호가 그대로 나간다. 그러면 받는
+            // 쪽은 남의 경기가 닫혔다는 말을 듣고 이번 판의 화면을 안 닫는다.
+            TryGetCurrentMatchId(out var closingMatchId);
+
+            // 원천이 이미 사라졌으면 번호를 읽을 수 없다. 그때만 저장 쪽을 쓴다 —
+            // 다음 경기가 섰다면 위에서 그 번호가 읽혔을 것이므로, 여기까지 오는
+            // 경우의 저장은 마지막으로 섰던 경기의 것이다.
+            if (closingMatchId.IsValid == false)
+            {
+                closingMatchId = _resultStore.SettledMatchId;
+            }
 
             _resultStore.CloseProvision();
             _activePublisher = null;
 
-            MatchResultClosed?.Invoke(closingMatchId);
+            RaiseMatchResultClosed(closingMatchId);
+        }
+
+        /// <summary>
+        /// 제공 종료를 알린다. <b>구독자 예외를 여기서 막는다.</b>
+        ///
+        /// <para>
+        /// <b>이 알림은 Fusion 의 씬 로드 시작 콜백 안에서 나간다.</b> 구독자가 던지면
+        /// 예외가 그 콜백까지 올라가 <b>전환 경로의 남은 일이 실행되지 않는다</b> —
+        /// 2026-09-14 에 같은 경로에서 실측 로그가 던져 <c>SceneLoadDone</c> 이
+        /// 도달하지 못한 적이 있다. <see cref="HandleMatchPhaseChanged"/> 와 같은 방어다.
+        /// </para>
+        /// </summary>
+        private void RaiseMatchResultClosed(MatchId matchId)
+        {
+            try
+            {
+                MatchResultClosed?.Invoke(matchId);
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogError(
+                    $"결과 제공 종료 구독자가 던졌습니다. 경기={matchId} — 결과 화면이 "
+                    + "안 닫혔을 수 있습니다. 아래 예외를 보세요.", this);
+                Debug.LogException(exception, this);
+            }
+        }
+
+        /// <summary>
+        /// 지속 실패를 알린다. <b>구독자 예외를 여기서 막는다.</b>
+        ///
+        /// <para>
+        /// 이쪽은 <see cref="Update"/> 에서 나간다. 막지 않으면 그 프레임의 나머지가
+        /// 끊기고, <b>판정은 한 번만 하므로 다음 프레임에 다시 알리지도 않는다</b> —
+        /// 구독자 하나가 던지면 이 실패가 통째로 사라진다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b><see cref="MatchResultSettled"/> 는 일부러 감싸지 않았다.</b> 그쪽은
+        /// 조립기의 <c>TryPublish</c> 안에서 동기로 나가므로, 예외를 삼키면 부른 쪽이
+        /// 자기 호출이 어디까지 갔는지 모른 채 성공을 돌려받는다.
+        /// </para>
+        /// </summary>
+        private void RaiseMatchResultPublishFailing(in MatchResultPublishFailure failure)
+        {
+            try
+            {
+                MatchResultPublishFailing?.Invoke(failure);
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogError(
+                    $"결과 실패 구독자가 던졌습니다. {failure} — 실패 안내가 "
+                    + "안 떴을 수 있습니다. 아래 예외를 보세요.", this);
+                Debug.LogException(exception, this);
+            }
         }
 
         /// <summary>
@@ -3266,6 +3333,15 @@ namespace GetOut.Network
             _awaitingLobbyBackend = false;
             _partyReturnInFlight = false;
             _matchSceneActive = false;
+
+            // 제공을 「닫고」 나서 비운다. 아래 Clear 도 제공을 내리지만 알림을 안 내서,
+            // 이 경로로만 끝나면 화면이 결과를 띄운 채 남는다 — 씬 전환으로 끝날 때는
+            // 늘 알리는데 세션이 끊겨 끝날 때만 조용했다.
+            //
+            // ReleaseMatchBackend 보다 먼저다. 그 뒤에는 경기 번호를 읽을 수 없어
+            // 알림에 실을 번호가 사라진다.
+            CloseResultProvision();
+
             ReleaseMatchBackend();
 
             // 방이 끝났다. 결과는 저장까지 비운다 — 돌아올 화면이 없다.
