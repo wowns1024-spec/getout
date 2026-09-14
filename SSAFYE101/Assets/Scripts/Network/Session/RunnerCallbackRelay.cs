@@ -200,7 +200,55 @@ namespace GetOut.Network
             ProvideInput?.Invoke(input);
         }
 
-        public void OnSceneLoadDone(NetworkRunner runner) => SceneLoadDone?.Invoke();
+        public void OnSceneLoadDone(NetworkRunner runner)
+        {
+            // ⚠️ 임시 실측 로그 (S15P21E101-343). 이 자리의 대조군이다 —
+            // 완료 시점에는 SceneInfo 가 목적지라는 것이 이미 알려져 있고
+            // (NetworkServices.IsPartyLobbyLoaded 가 그 전제로 돈다),
+            // 시작 시점과 값이 다르면 「시작에는 아직 옛 씬」이 증명된다.
+            // 답을 얻으면 이 줄은 지운다.
+            LogSceneInfoProbe(runner, "SceneLoadDone");
+
+            SceneLoadDone?.Invoke();
+        }
+
+        /// <summary>
+        /// ⚠️ 임시 실측용 (S15P21E101-343). <b>제품 코드가 아니다.</b>
+        ///
+        /// <para>
+        /// 씬 전환 <b>시작</b> 시점에 <c>runner.SceneInfo</c> 가 목적지를 가리키는지
+        /// 출발지를 가리키는지를 잰다. 그 답이 결과 제공을 어디서 닫을지를 정한다 —
+        /// 목적지면 <c>OnSceneLoadStart</c> 에서 닫고, 출발지면 씬 정보 변경 훅으로
+        /// 옮겨야 한다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>인덱스를 뽑지 않고 활성 씬과 비교한다.</b> <c>SceneRef</c> 에서 숫자를
+        /// 꺼내는 방법을 확인하지 않았고, 확인할 필요도 없다 — 「지금 씬과 같은가」가
+        /// 곧 답이다.
+        /// </para>
+        /// </summary>
+        private static void LogSceneInfoProbe(NetworkRunner runner, string where)
+        {
+            if (runner == null)
+            {
+                UnityEngine.Debug.Log($"[343-실측] {where} · runner 가 null 이다");
+                return;
+            }
+
+            var info = runner.SceneInfo;
+            var active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+
+            var sameAsActive =
+                info.SceneCount > 0 &&
+                info.Scenes[0] == SceneRef.FromIndex(active.buildIndex);
+
+            UnityEngine.Debug.Log(
+                $"[343-실측] {where} · SceneCount={info.SceneCount} · " +
+                $"Scenes[0]={(info.SceneCount > 0 ? info.Scenes[0].ToString() : "없음")} · " +
+                $"활성씬={active.buildIndex}({active.name}) · " +
+                $"활성씬과같음={sameAsActive} · IsServer={runner.IsServer}");
+        }
 
         // ────────────────────────────────────────────────────────────
         //  쓰지 않는 콜백 — 인터페이스가 요구해서 비워둔다
@@ -226,7 +274,12 @@ namespace GetOut.Network
         public void OnReliableDataReceived(
             NetworkRunner runner, PlayerRef player, ReliableKey key, ReadOnlySpan<byte> data) { }
 
-        public void OnSceneLoadStart(NetworkRunner runner) { }
+        // ⚠️ 임시 실측 로그 (S15P21E101-343). 원래 빈 몸이었고, 이 자리가
+        // 결과 제공을 닫을 후보다. 재는 것이 끝나면 실제 구현으로 덮는다.
+        public void OnSceneLoadStart(NetworkRunner runner)
+        {
+            LogSceneInfoProbe(runner, "SceneLoadStart");
+        }
 
         public void OnSessionListUpdated(NetworkRunner runner, List<SessionInfo> sessionList) { }
 
