@@ -4,7 +4,8 @@
     "references": [
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
-        "GetOut.Network"
+        "GetOut.Network",
+        "GUID:213af7b90e2771f419903ebab9de14ef"
     ],
     "includePlatforms": [
         "Editor"

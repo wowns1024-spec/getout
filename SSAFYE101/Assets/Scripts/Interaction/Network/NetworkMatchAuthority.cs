@@ -11,7 +11,7 @@ namespace GetOut.Interaction.Network
     // 탈출 확정은 언제나 ① 개인 결과 확정 → ② 탈출로 소진 마킹 → ③ 종료 판정이
     // 한 호출 안에서 원자적으로 끝난다 — 그 순서는 코어의 Resolve* 안에 있고, 어댑터는
     // 순서를 다시 만들지 않는다(만들면 순서 계약이 두 곳이 된다).
-    public sealed class NetworkMatchAuthority : NetworkBehaviour
+    public sealed class NetworkMatchAuthority : NetworkBehaviour, IMatchResultSource
     {
         [SerializeField] private InteractionLedgerContext _context;
 
@@ -26,6 +26,9 @@ namespace GetOut.Interaction.Network
         [Networked] public NetworkBool HomeownerWins { get; private set; }
 
         public MatchEndReason EndReason => (MatchEndReason)EndReasonState;
+
+        // 결과 조립(IMatchResultSource)이 읽는 승패 — 복제 값 그대로다.
+        public bool HomeownerWon => HomeownerWins;
 
         // 배우별 복제 — 결과 화면용(개인 결과·속박 통계). 색인은 도둑 명부 순서(코어와 동일)이고
         // 값은 Host 장부의 사본이다. 판정과 집계는 전부 코어가 하고 여기는 옮겨 적기만 한다.
