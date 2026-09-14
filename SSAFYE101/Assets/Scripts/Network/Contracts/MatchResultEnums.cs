@@ -61,8 +61,9 @@ namespace GetOut.Network
     /// </code>
     ///
     /// <para>
-    /// <b>마지막 둘이 계약 5절 목록과 반대다.</b> 같은 계약 8절 표가
-    /// 「완전성에 걸린다 → <see cref="Incomplete"/>」로 갈랐고 UX/UI 가 검증 8 에서
+    /// <b>마지막 둘의 앞뒤는 계약 5절과 같다.</b> 계약이 처음에는
+    /// <see cref="AlreadySettled"/> 를 앞에 뒀다가 같은 문서 8절 표와 어긋나는 것이
+    /// 드러나 2026-09-14 에 고쳤고, 이 구현이 고친 쪽이다. UX/UI 가 검증 8 에서
     /// 그 동작을 요청했다. 이유는
     /// <c>MatchResultStore.EvaluatePublish</c> 의 해당 검사 자리에 적어 뒀다.
     /// </para>
