@@ -1,0 +1,217 @@
+namespace GetOut.Network
+{
+    /// <summary>
+    /// 확정된 경기 결과를 한 판분 보관하고, <b>언제 내줄지</b>를 판정한다.
+    ///
+    /// <para>
+    /// <b>저장과 제공이 다른 시점에 끝난다.</b> 이것이 이 클래스가 있는 이유다 —
+    /// 새 경기가 서는 순간 저장까지 비우면 <b>바꿔 넣을 값이 아직 없어 그 사이
+    /// 조회가 빈손이 된다.</b> 그래서 저장은 다음 결과가 확정될 때까지 두고,
+    /// 「현재 결과로 줄 수 있는가」만 따로 닫는다.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>바깥 상태를 들고 있지 않다.</b> 세션이 있는지, 지금 경기 번호가 무엇인지는
+    /// 부르는 쪽이 넘긴다 — 그래야 이 판정을 <b>값만 넣어 표로 시험할 수 있다.</b>
+    /// </para>
+    /// </summary>
+    public sealed class MatchResultStore
+    {
+        private bool _hasSettled;
+        private MatchResultSnapshot _settled;
+
+        /// <summary>
+        /// 지금이 결과를 현재 것으로 내줄 구간인가.
+        ///
+        /// <para>
+        /// <b>경기마다 다시 열린다.</b> 「한 번 닫히면 다시 열리지 않는다」는
+        /// <b>같은 경기 안에서의 이야기</b>다 — 지연 게시가 닫힌 구간을 되살리지
+        /// 못한다는 뜻이지, 다음 경기에도 닫혀 있다는 뜻이 아니다.
+        /// </para>
+        /// </summary>
+        private bool _provisionOpen;
+
+        /// <summary>보관 중인 결과가 있는가. <b>제공 가능 여부와는 별개다.</b></summary>
+        public bool HasSettled => _hasSettled;
+
+        /// <summary>보관 중인 결과의 경기 번호. 없으면 <see cref="MatchId.None"/>.</summary>
+        public MatchId SettledMatchId => _hasSettled ? _settled.MatchId : MatchId.None;
+
+        /// <summary>지금이 제공 구간인가.</summary>
+        public bool IsProvisionOpen => _provisionOpen;
+
+        /// <summary>
+        /// 새 경기가 섰다. <b>제공을 다시 연다. 저장은 건드리지 않는다.</b>
+        ///
+        /// <para>
+        /// 저장을 여기서 비우지 않는 이유가 9절 표의 핵심이다 — 새 경기가 서는 순간
+        /// 비우면 <b>그 경기의 결과가 확정되기 전까지 조회가 빈손</b>이고, 그때는
+        /// 「아직 안 나왔다」와 「지난 경기 것이다」를 구분할 수 없다. 남겨 두면
+        /// 번호 대조로 <c>MatchChanged</c> 를 답할 수 있다.
+        /// </para>
+        /// </summary>
+        public void OnMatchBegan()
+        {
+            _provisionOpen = true;
+        }
+
+        /// <summary>
+        /// 제공을 닫는다. <b>같은 경기 안에서는 다시 열리지 않는다.</b>
+        ///
+        /// <para>
+        /// 씬 전환이 시작되면 여기로 온다. <b>저장은 그대로 둔다</b> — 화면이 아직
+        /// 떠 있을 수 있고, 그때 조회는 <c>ResultClosed</c> 로 답해야지 빈손이면 안 된다.
+        /// </para>
+        /// </summary>
+        public void CloseProvision()
+        {
+            _provisionOpen = false;
+        }
+
+        /// <summary>
+        /// 세션이 끝났다. <b>저장까지 비운다.</b> 돌아올 화면이 없다.
+        /// </summary>
+        public void Clear()
+        {
+            _hasSettled = false;
+            _settled = default;
+            _provisionOpen = false;
+        }
+
+        /// <summary>
+        /// 확정 결과를 보관한다. <b>이미 있으면 덮는다</b> — 새 경기의 결과다.
+        ///
+        /// <para>
+        /// <b>같은 경기의 재게시는 여기까지 오지 않는다.</b> 게시 경로가
+        /// <c>AlreadySettled</c> 로 가르거나 「내용이 같으니 그대로 둔다」로 처리한다.
+        /// </para>
+        /// </summary>
+        public void Settle(in MatchResultSnapshot snapshot)
+        {
+            _settled = snapshot;
+            _hasSettled = true;
+        }
+
+        /// <summary>
+        /// 보관 중인 결과와 <paramref name="candidate"/> 의 내용이 같은가.
+        ///
+        /// <para>
+        /// <b>같으면 재게시를 받아들이되 아무것도 바꾸지 않는다.</b> 다르면
+        /// <c>AlreadySettled</c> 로 거절하고 최초 확정을 지킨다 —
+        /// <b>확정된 값만 올라와야 하는데 달라졌다는 것 자체가 신호</b>라, 조용히
+        /// 버리지 않고 로그로 남긴다.
+        /// </para>
+        ///
+        /// <para>
+        /// 비교 기준은 경기 번호 · 종료 사유 · 집주인 승패 · 명부 · 도둑 결과 전부다.
+        /// </para>
+        /// </summary>
+        public bool SettledEquals(in MatchResultSnapshot candidate)
+        {
+            if (_hasSettled == false) { return false; }
+
+            if (_settled.MatchId != candidate.MatchId) { return false; }
+            if (_settled.EndReason != candidate.EndReason) { return false; }
+            if (_settled.HomeownerWins != candidate.HomeownerWins) { return false; }
+
+            if (_settled.Participants.Count != candidate.Participants.Count) { return false; }
+            if (_settled.ThiefOutcomes.Count != candidate.ThiefOutcomes.Count) { return false; }
+
+            for (var i = 0; i < _settled.Participants.Count; i++)
+            {
+                var a = _settled.Participants[i];
+                var b = candidate.Participants[i];
+
+                // IsSelf 는 비교하지 않는다 — 피어마다 다른 값이라 여기 넣으면
+                // 같은 내용도 보는 쪽에 따라 다르다고 판정된다.
+                if (a.Id != b.Id) { return false; }
+                if (a.IsHost != b.IsHost) { return false; }
+                if (a.Role != b.Role) { return false; }
+                if (a.DisplayName != b.DisplayName) { return false; }
+            }
+
+            for (var i = 0; i < _settled.ThiefOutcomes.Count; i++)
+            {
+                var a = _settled.ThiefOutcomes[i];
+                var b = candidate.ThiefOutcomes[i];
+
+                if (a.Id != b.Id) { return false; }
+                if (a.Outcome != b.Outcome) { return false; }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// 지금 화면에 내줄 결과를 답한다.
+        ///
+        /// <para>
+        /// <b>판정 순서가 규칙이다.</b> 뒤로 갈수록 「덜 치명적인」 사유라, 앞엣것을
+        /// 건너뛰면 화면이 더 나쁜 상태를 좋게 읽는다.
+        /// </para>
+        ///
+        /// <code>
+        /// NoSession  &gt;  MatchChanged  &gt;  ResultClosed  &gt;  (캐시 있음 → 반환)
+        ///            &gt;  NotSettledYet
+        /// </code>
+        ///
+        /// <para>
+        /// <b><c>MatchChanged</c> 가 <c>ResultClosed</c> 보다 앞인 것이 중요하다.</b>
+        /// 새 경기가 선 뒤에도 제공이 닫혀 있을 수 있는데, 그때 <c>ResultClosed</c> 를
+        /// 내면 화면은 「지난 경기 결과를 잠깐 못 주는 것」으로 읽는다 —
+        /// 실제로는 <b>그 결과가 이미 남의 경기 것</b>이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b><c>Incomplete</c> 는 여기서 나오지 않는다.</b> 마지막 게시가 완전성에
+        /// 걸렸다는 것은 <b>게시 경로의 사실</b>이고, 멀쩡한 캐시가 있으면 그것과
+        /// 무관하게 캐시를 내줘야 한다. 캐시가 없을 때만 게시 경로가 그 사유를 얹는다.
+        /// </para>
+        /// </summary>
+        /// <param name="hasSession">세션이 살아 있는가.</param>
+        /// <param name="currentMatchId">
+        /// 지금 경기 번호. <b>읽지 못하면 <see cref="MatchId.None"/> 을 넘긴다</b> —
+        /// 그것은 「다른 경기다」가 아니다. 결과 표시 중에 원천이 사라지면 번호를
+        /// 못 읽는데, 그때 <c>MatchChanged</c> 로 처리하면 <b>화면이 그 순간 빈손이 된다.</b>
+        /// </param>
+        public bool TryGetCurrent(
+            bool hasSession,
+            MatchId currentMatchId,
+            out MatchResultSnapshot snapshot,
+            out MatchResultUnavailableReason reason)
+        {
+            snapshot = default;
+
+            if (hasSession == false)
+            {
+                reason = MatchResultUnavailableReason.NoSession;
+                return false;
+            }
+
+            if (_hasSettled == false)
+            {
+                reason = MatchResultUnavailableReason.NotSettledYet;
+                return false;
+            }
+
+            // 새 경기의 번호가 실제로 나타났을 때만 지난 것으로 본다.
+            // 번호를 못 읽는다는 사실만으로는 아니다 — 위 currentMatchId 주석 참고.
+            if (currentMatchId.IsValid && currentMatchId != _settled.MatchId)
+            {
+                reason = MatchResultUnavailableReason.MatchChanged;
+                return false;
+            }
+
+            if (_provisionOpen == false)
+            {
+                reason = MatchResultUnavailableReason.ResultClosed;
+                return false;
+            }
+
+            snapshot = _settled;
+            reason = default;
+
+            return true;
+        }
+    }
+}

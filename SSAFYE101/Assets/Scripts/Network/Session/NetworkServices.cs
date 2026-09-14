@@ -1981,6 +1981,291 @@ namespace GetOut.Network
             return true;
         }
 
+        // ────────────────────────────────────────────────────────────
+        //  경기 결과 — 받아 두고 조회로 내준다 (S15P21E101-343)
+        // ────────────────────────────────────────────────────────────
+
+        /// <summary>확정 결과 한 판분. 수명 규칙은 이 클래스가 아니라 저쪽에 있다.</summary>
+        private readonly MatchResultStore _resultStore = new MatchResultStore();
+
+        /// <summary>
+        /// 지금 등록된 조립기의 핸들. <b>하나뿐이다.</b>
+        ///
+        /// <para>
+        /// 나중 등록이 먼저 것을 밀어내지 않는다 — 밀어내면 먼저 등록한 쪽은 자기
+        /// 핸들이 죽은 것을 게시할 때에야 안다.
+        /// </para>
+        /// </summary>
+        private MatchResultPublisherHandle _activePublisher;
+
+        /// <summary>
+        /// 결과가 확정됐다. <b>한 경기에 한 번만 나간다.</b>
+        ///
+        /// <para>
+        /// 같은 내용 재게시로는 다시 나가지 않는다 — 화면이 같은 알림을 여러 번 받아
+        /// 결과창을 다시 열지 않게 하는 자리다.
+        /// </para>
+        /// </summary>
+        public event Action<MatchId> MatchResultSettled;
+
+        /// <summary>
+        /// 결과 제공이 닫혔다. <b>화면을 바꾸라는 신호가 아니다</b> —
+        /// 「이 값을 현재 결과로 쓰지 말라」는 뜻이고 화면 흐름은 UX/UI 가 정한다.
+        /// </summary>
+        public event Action<MatchId> MatchResultClosed;
+
+        /// <summary>
+        /// 지금 화면에 내줄 확정 결과.
+        ///
+        /// <para>
+        /// <b>이 조회가 성공했다는 것 자체가 「확정됐다」는 뜻이다.</b> 미확정·부분
+        /// 결과는 여기로 나오지 않고 사유와 함께 실패한다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>현재 경기 번호를 못 읽어도 실패하지 않는다.</b> 결과 표시 중에 원천이
+        /// 사라지면 번호를 읽을 수 없는데, 그것은 「다른 경기다」가 아니다 —
+        /// 그렇게 처리하면 <b>이 계약이 캐시를 둔 이유인 바로 그 경우에 화면이 빈손이 된다.</b>
+        /// </para>
+        /// </summary>
+        public bool TryGetCurrentMatchResult(
+            out MatchResultSnapshot snapshot, out MatchResultUnavailableReason reason)
+        {
+            TryGetCurrentMatchId(out var currentMatchId);
+
+            return _resultStore.TryGetCurrent(
+                HasLiveSession, currentMatchId, out snapshot, out reason);
+        }
+
+        /// <summary>
+        /// 결과를 올릴 통로를 받는다. <b>조립기(Interaction)만 부른다.</b>
+        ///
+        /// <para>
+        /// <b>등록도 실패한다.</b> 핸들을 그냥 돌려주면 실패를 알릴 통로가 없어서,
+        /// 조립기가 「등록은 됐겠지」로 게시까지 가서야 막힌다.
+        /// </para>
+        /// </summary>
+        public bool TryRegisterMatchResultPublisher(
+            out IMatchResultPublisher publisher, out MatchResultRegisterRejected rejection)
+        {
+            publisher = null;
+
+            if (HasLiveSession == false)
+            {
+                rejection = MatchResultRegisterRejected.NoSession;
+                return false;
+            }
+
+            if (_resultStore.IsProvisionOpen == false)
+            {
+                rejection = MatchResultRegisterRejected.ProvisionClosed;
+                return false;
+            }
+
+            if (TryGetCurrentMatchId(out var matchId) == false)
+            {
+                rejection = MatchResultRegisterRejected.MatchIdNotSet;
+                return false;
+            }
+
+            if (_activePublisher != null)
+            {
+                rejection = MatchResultRegisterRejected.AlreadyRegistered;
+                return false;
+            }
+
+            _activePublisher = new MatchResultPublisherHandle(this, matchId);
+            publisher = _activePublisher;
+            rejection = default;
+
+            return true;
+        }
+
+        /// <summary>
+        /// 세션이 살아 있는가. <b>러너가 있는지로 본다.</b>
+        ///
+        /// <para>
+        /// 파괴된 러너는 유니티가 진짜 <c>null</c> 로 만들지 않으므로 <c>?.</c> 를
+        /// 쓰지 않는다 — <c>HandleLobbyExited</c> 가 같은 이유를 적어 뒀다.
+        /// </para>
+        /// </summary>
+        private bool HasLiveSession
+        {
+            get
+            {
+                if (_sessionBackend == null) { return false; }
+
+                var runner = _sessionBackend.ActiveRunner;
+
+                return runner != null;
+            }
+        }
+
+        /// <summary>
+        /// 핸들이 게시를 요청했다. <b>거절 우선순위가 여기 한 곳에 있다.</b>
+        ///
+        /// <code>
+        /// NoSession &gt; ProvisionClosed &gt; MatchIdMismatch &gt; NotRegistered
+        ///           &gt; MatchIdNotSet &gt; AlreadySettled &gt; Incomplete
+        /// </code>
+        ///
+        /// <para>
+        /// <b>중단 사유가 앞에 온다.</b> 제공이 닫히면 핸들도 무효가 되어
+        /// <c>NotRegistered</c> 와 <c>ProvisionClosed</c> 가 같이 성립하는데,
+        /// 「NotRegistered 면 재등록」을 그대로 따르면 <b>닫힌 구간에서 등록을 반복한다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// <b>이 순서를 표로 따로 두지 않는다.</b> 아래 검사 순서가 곧 규칙이고,
+        /// 고정하는 것은 테스트 몫이다 — 표를 만들면 검사를 하나 끼워 넣을 때
+        /// 한 곳만 고치게 된다.
+        /// </para>
+        /// </summary>
+        private bool PublishFromHandle(
+            MatchResultPublisherHandle handle,
+            in MatchResultSnapshot snapshot,
+            out MatchResultRejected rejection)
+        {
+            if (HasLiveSession == false)
+            {
+                rejection = MatchResultRejected.NoSession;
+                return false;
+            }
+
+            if (_resultStore.IsProvisionOpen == false)
+            {
+                rejection = MatchResultRejected.ProvisionClosed;
+                return false;
+            }
+
+            // 현재 번호를 못 읽는 경우에는 대조를 건너뛴다. 「못 읽는다」와
+            // 「다른 경기다」는 다르고, 앞엣것을 뒤엣것으로 처리하면 결과 표시 중에
+            // 원천이 사라진 판의 지연 게시가 전부 Mismatch 가 된다.
+            if (TryGetCurrentMatchId(out var currentMatchId)
+                && snapshot.MatchId.IsValid
+                && snapshot.MatchId != currentMatchId)
+            {
+                rejection = MatchResultRejected.MatchIdMismatch;
+                return false;
+            }
+
+            if (ReferenceEquals(_activePublisher, handle) == false)
+            {
+                rejection = MatchResultRejected.NotRegistered;
+                return false;
+            }
+
+            if (snapshot.MatchId.IsValid == false)
+            {
+                rejection = MatchResultRejected.MatchIdNotSet;
+                return false;
+            }
+
+            if (_resultStore.HasSettled && _resultStore.SettledMatchId == snapshot.MatchId)
+            {
+                // 같은 내용이면 받아들이되 아무것도 바꾸지 않는다. 캐시도 그대로고
+                // 알림도 다시 내지 않는다.
+                if (_resultStore.SettledEquals(snapshot))
+                {
+                    rejection = default;
+                    return true;
+                }
+
+                // 확정된 값만 올라와야 하는데 달라졌다 — 그 자체가 신호라 조용히
+                // 버리지 않고 남긴다.
+                Debug.LogWarning(
+                    $"확정된 결과와 내용이 다른 재게시를 거절했습니다. 경기={snapshot.MatchId}", this);
+
+                rejection = MatchResultRejected.AlreadySettled;
+                return false;
+            }
+
+            if (MatchResultCompleteness.IsComplete(snapshot, out var detail) == false)
+            {
+                // 조립기는 Incomplete 만 본다. 무엇이 모자랐는지는 여기에만 남는다 —
+                // 그게 없으면 재시도가 왜 계속 실패하는지 알 방법이 없다.
+                Debug.LogWarning($"결과 게시를 거절했습니다 — {detail}. 경기={snapshot.MatchId}", this);
+
+                rejection = MatchResultRejected.Incomplete;
+                return false;
+            }
+
+            _resultStore.Settle(snapshot);
+
+            rejection = default;
+
+            // 알림은 저장이 끝난 뒤에 낸다. 중간에 내면 구독자가 되물었을 때
+            // 아직 없는 결과를 본다.
+            MatchResultSettled?.Invoke(snapshot.MatchId);
+
+            return true;
+        }
+
+        /// <summary>핸들이 스스로 놓았다. 이미 바뀐 핸들이면 아무 일도 없다.</summary>
+        private void ReleaseHandle(MatchResultPublisherHandle handle)
+        {
+            if (ReferenceEquals(_activePublisher, handle)) { _activePublisher = null; }
+        }
+
+        /// <summary>
+        /// 결과 제공을 닫는다. <b>같은 경기 안에서는 다시 열리지 않는다.</b>
+        ///
+        /// <para>
+        /// <b>방어를 둘 단다.</b> 살아 있는 핸들을 무효로 만들고, 게시 경로에서도
+        /// 제공 상태를 본다. 하나만 두면 <b>닫는 것과 게시가 같은 틱에 겹치는 구간</b>이
+        /// 남는다.
+        /// </para>
+        /// </summary>
+        private void CloseResultProvision()
+        {
+            if (_resultStore.IsProvisionOpen == false) { return; }
+
+            var closingMatchId = _resultStore.SettledMatchId;
+
+            _resultStore.CloseProvision();
+            _activePublisher = null;
+
+            MatchResultClosed?.Invoke(closingMatchId);
+        }
+
+        /// <summary>
+        /// 조립기가 들고 다니는 핸들. <b>밖에서 만들 수 없다.</b>
+        ///
+        /// <para>
+        /// 판정을 이 클래스가 하지 않고 전부 <see cref="NetworkServices"/> 로 되돌리는
+        /// 이유는, <b>유효성의 근거가 전부 그쪽에 있기 때문</b>이다. 여기서 미리
+        /// 「나는 아직 유효한가」를 들고 있으면 그 값이 실제 상태와 갈린다.
+        /// </para>
+        /// </summary>
+        private sealed class MatchResultPublisherHandle : IMatchResultPublisher
+        {
+            private readonly NetworkServices _owner;
+
+            /// <summary>등록 시점의 경기. <b>진단용이다</b> — 판정은 소유자가 한다.</summary>
+            private readonly MatchId _matchId;
+
+            public MatchResultPublisherHandle(NetworkServices owner, MatchId matchId)
+            {
+                _owner = owner;
+                _matchId = matchId;
+            }
+
+            public bool TryPublish(in MatchResultSnapshot snapshot, out MatchResultRejected rejection)
+            {
+                if (_owner == null)
+                {
+                    rejection = MatchResultRejected.NoSession;
+                    return false;
+                }
+
+                return _owner.PublishFromHandle(this, in snapshot, out rejection);
+            }
+
+            public void Release() => _owner?.ReleaseHandle(this);
+
+            public override string ToString() => $"결과게시핸들({_matchId})";
+        }
+
         /// <summary>
         /// <b>지금 이 사람을 관전해도 되는가.</b> 모르면 언제나 거짓이다.
         ///
@@ -2561,6 +2846,15 @@ namespace GetOut.Network
                     _matchBackend = backend;
                     _awaitingMatchBackend = false;
 
+                    // 결과 제공을 연다. 경기마다 다시 열려야 한다 —
+                    // 「한 번 닫히면 다시 열리지 않는다」는 같은 경기 안에서의 규칙이고,
+                    // 다음 경기까지 닫아 두면 그 판의 결과를 아무도 못 받는다.
+                    //
+                    // 저장은 건드리지 않는다. 지난 경기 결과가 남아 있어야 이 사이의
+                    // 조회가 MatchChanged 로 답할 수 있다 — 비우면 「아직 안 나왔다」와
+                    // 구분이 안 된다.
+                    _resultStore.OnMatchBegan();
+
                     // 등록이 백엔드보다 먼저 올 수 있다. 들고 있던 검사를 여기서 넘긴다.
                     _matchBackend.SetStartCheck(_matchStartCheck);
 
@@ -2674,6 +2968,11 @@ namespace GetOut.Network
             _partyReturnInFlight = false;
             _matchSceneActive = false;
             ReleaseMatchBackend();
+
+            // 방이 끝났다. 결과는 저장까지 비운다 — 돌아올 화면이 없다.
+            // 제공 종료(ResultClosed)와 달리 여기서는 남겨 둘 이유가 없다.
+            _resultStore.Clear();
+            _activePublisher = null;
 
             ReleaseSpawnState();
         }
