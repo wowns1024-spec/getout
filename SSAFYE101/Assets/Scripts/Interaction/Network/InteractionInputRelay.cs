@@ -148,6 +148,21 @@ namespace GetOut.Interaction.Network
         private readonly List<TrapLoadoutEntry> _loadoutSnapshot = new List<TrapLoadoutEntry>();
         public bool IsOperatingSafe => OperatingSafeState;
 
+        // 무기 두 칸의 실물·잔탄 복제(Host, 매 틱) — 무기·탄약 HUD 가 읽는 자리(WeaponLoadoutFeed).
+        //
+        // 탄약 장부(WeaponAmmoLedger)는 Host 것만 채워진다 — 클라이언트는 자기 잔탄도 모른다. 함정 수량과 같은
+        // 이유로 자기 배우의 두 칸만 복제한다. 손이 아니라 칸을 복제하는 이유: "맵에서 별도로 획득한 마취총과
+        // 테이저건은 드롭, 전달, 자동 교환 후에도 해당 무기 인스턴스의 남은 탄약을 그대로 유지한다" — 든 칸만
+        // 보내면 그 유지가 UI 기억에 기대게 된다. 종류는 +1(0 = 빈 칸, EquipmentKind 에 None 이 없어서),
+        // 잔탄은 원거리만 실제 값이고 근접·도구는 0 이다(탄약 개념이 없다 — 표시는 UsesAmmo 가 가른다).
+        // 기본 무기 ItemId 가 0 이면 아직 지급 전이다 — 표면은 그때 Hidden 이다.
+        [Networked] public int BasicWeaponItemIdState { get; private set; }
+        [Networked] public byte BasicWeaponKindState { get; private set; }
+        [Networked] public byte BasicWeaponAmmoState { get; private set; }
+        [Networked] public int FreeSlotItemIdState { get; private set; }
+        [Networked] public byte FreeSlotKindState { get; private set; }
+        [Networked] public byte FreeSlotAmmoState { get; private set; }
+
         // 손에 든 것 — Player가 손 소켓에 붙일 모델을 고르는 조회(IInteractionStateQuery, Core).
         // 우리 값 셋(손 칸·장비 종류·함정 종류)을 하나로 접어 낸다. 전부 복제값이라 모든 피어에서 읽힌다.
         public HeldItemKind HeldItem
@@ -236,6 +251,7 @@ namespace GetOut.Interaction.Network
             {
                 AimStateFeed.Clear(SceneHandle);
                 TrapLoadoutFeed.Clear(SceneHandle);
+                WeaponLoadoutFeed.Clear(SceneHandle);
             }
         }
 
@@ -252,6 +268,7 @@ namespace GetOut.Interaction.Network
             SyncHeldEquipmentKind();
             SyncOperatingSafe();
             SyncTrapCounts();
+            SyncWeaponLoadout();
             // 입력 권한자의 입력만 도착한다(Host는 전원 것을 받는다). 이 틱에 없으면 끝.
             if (!GetInput(out PlayerInputData input))
             {
@@ -1085,6 +1102,71 @@ namespace GetOut.Interaction.Network
             // UI가 읽는 자리로 흘린다 — UI는 Fusion을 물지 않는 GetOut.Interaction만 참조한다.
             AimStateFeed.Publish(SceneHandle, Aim);
             PublishTrapLoadout();
+            PublishWeaponLoadout();
+        }
+
+        // 무기·탄약 HUD 가 읽는 자리(입력 권한자 피어, 매 프레임). 복제된 두 칸을 표시값으로 접어 낸다.
+        // 기본 무기가 아직 지급 전(ItemId 0)이면 Hidden 을 발행한다 — 이전 판의 값이 남아 있어도 덮인다.
+        // 최대 탄 수는 복제하지 않는다 — 탄 수 설정은 코드 상수라 모든 피어가 같고, 십자선이 이미 같은 설정에서
+        // 사거리를 읽는다(TrapLoadout.MaxCarried 와 같은 판단).
+        private void PublishWeaponLoadout()
+        {
+            if (_context == null || BasicWeaponItemIdState == 0)
+            {
+                WeaponLoadoutFeed.Publish(SceneHandle, WeaponLoadout.Hidden);
+                return;
+            }
+            WeaponSettings settings = _context.WeaponRule.Settings;
+            EquipmentSlotView basic = SlotViewOf(BasicWeaponItemIdState, BasicWeaponKindState, BasicWeaponAmmoState, true, in settings);
+            EquipmentSlotView free = SlotViewOf(FreeSlotItemIdState, FreeSlotKindState, FreeSlotAmmoState, false, in settings);
+            WeaponLoadoutFeed.Publish(SceneHandle, new WeaponLoadout(true, HeldSlot, in basic, in free));
+        }
+
+        private static EquipmentSlotView SlotViewOf(int itemId, byte kindState, byte ammoState, bool isBasicIssue, in WeaponSettings settings)
+        {
+            if (itemId == 0 || kindState == 0)
+            {
+                return EquipmentSlotView.Empty;
+            }
+            var item = new EquipmentItem(itemId, (EquipmentKind)(kindState - 1), isBasicIssue);
+            return EquipmentSlotView.Of(in item, ammoState, in settings);
+        }
+
+        // 무기 두 칸 복제(Host, 매 틱) — 바뀔 때만 쓴다. 잔탄은 장부에서 읽는다 — Host 가 발사를 승인해 소모한
+        // 다음 틱에 이 값이 따라간다. 클라이언트는 이 값만 본다(발사 입력 횟수로 빼지 않는다).
+        private void SyncWeaponLoadout()
+        {
+            int actorId = ActorIds.From(Object.InputAuthority);
+            EquipmentItem basic = default;
+            bool hasBasic = _context != null && _context.Equipment.TryGetBasicWeapon(actorId, out basic);
+            SlotStateOf(hasBasic, in basic, out int basicId, out byte basicKind, out byte basicAmmo);
+            if (BasicWeaponItemIdState != basicId) { BasicWeaponItemIdState = basicId; }
+            if (BasicWeaponKindState != basicKind) { BasicWeaponKindState = basicKind; }
+            if (BasicWeaponAmmoState != basicAmmo) { BasicWeaponAmmoState = basicAmmo; }
+
+            EquipmentItem free = default;
+            bool hasFree = _context != null && _context.Equipment.TryGetDroppableItem(actorId, out free);
+            SlotStateOf(hasFree, in free, out int freeId, out byte freeKind, out byte freeAmmo);
+            if (FreeSlotItemIdState != freeId) { FreeSlotItemIdState = freeId; }
+            if (FreeSlotKindState != freeKind) { FreeSlotKindState = freeKind; }
+            if (FreeSlotAmmoState != freeAmmo) { FreeSlotAmmoState = freeAmmo; }
+        }
+
+        private void SlotStateOf(bool has, in EquipmentItem item, out int itemId, out byte kind, out byte ammo)
+        {
+            if (!has || item.ItemId == 0)
+            {
+                itemId = 0;
+                kind = 0;
+                ammo = 0;
+                return;
+            }
+            itemId = item.ItemId;
+            kind = (byte)((int)item.Kind + 1);
+            // 근접·도구는 장부가 int.MaxValue 를 답한다 — 탄약 개념이 없으니 0 으로 눕힌다.
+            ammo = WeaponUseRule.IsRanged(item.Kind)
+                ? (byte)Mathf.Clamp(_context.WeaponAmmo.Remaining(in item), 0, byte.MaxValue)
+                : (byte)0;
         }
 
         // 함정 휠이 읽는 자리(입력 권한자 피어, 매 프레임). 복제된 수량을 목록으로 접어 낸다 —

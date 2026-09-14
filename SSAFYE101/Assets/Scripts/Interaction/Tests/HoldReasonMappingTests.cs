@@ -72,6 +72,8 @@ namespace GetOut.Interaction.Tests
             HoldDenyReason.TrapTooClose,
             HoldDenyReason.PlayerTooClose,
             HoldDenyReason.TrapDetectionObstructed,
+            HoldDenyReason.TrapOverhangsSurface,
+            HoldDenyReason.TrapWouldUndermineWall,
             HoldDenyReason.TrapLimitReached,
             HoldDenyReason.SafeAlreadyOpened,
         };
