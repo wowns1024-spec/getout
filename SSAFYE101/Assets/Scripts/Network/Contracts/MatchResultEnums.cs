@@ -57,12 +57,26 @@ namespace GetOut.Network
     ///
     /// <code>
     /// NoSession &gt; ProvisionClosed &gt; MatchIdMismatch &gt; NotRegistered
-    ///           &gt; MatchIdNotSet &gt; AlreadySettled &gt; Incomplete
+    ///           &gt; MatchIdNotSet &gt; Incomplete &gt; AlreadySettled
     /// </code>
     ///
     /// <para>
-    /// <b>이 순서를 표로 따로 두지 않는다.</b> 게시 경로의 검사 순서가 그대로
-    /// 순서다 — 표를 만들면 같은 규칙이 두 곳이 되고, 검사를 하나 끼워 넣을 때
+    /// <b>마지막 둘이 계약 5절 목록과 반대다.</b> 같은 계약 8절 표가
+    /// 「완전성에 걸린다 → <see cref="Incomplete"/>」로 갈랐고 UX/UI 가 검증 8 에서
+    /// 그 동작을 요청했다. 이유는
+    /// <c>MatchResultStore.EvaluatePublish</c> 의 해당 검사 자리에 적어 뒀다.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>⚠️ 이 블록은 그 검사 순서의 사본이다.</b> 아래 문단이 「표를 따로 두지
+    /// 않는다」고 적어 놓고도 여기 한 벌이 더 있었고, 실제로 순서를 뒤집을 때
+    /// <b>구현만 고치고 이 줄이 옛 순서로 남았다</b> (코드 리뷰 2026-09-14).
+    /// <b>검사를 끼워 넣거나 순서를 바꾸면 이 줄도 같이 고친다.</b>
+    /// </para>
+    ///
+    /// <para>
+    /// <b>이 순서를 별도의 판정 표로 만들지 않는다.</b> 게시 경로의 검사 순서가
+    /// 그대로 규칙이다 — 판정하는 코드가 두 벌이 되면 검사를 하나 끼워 넣을 때
     /// 한 곳만 고치게 된다. <b>순서를 고정하는 것은 테스트 몫이다.</b>
     /// </para>
     ///
