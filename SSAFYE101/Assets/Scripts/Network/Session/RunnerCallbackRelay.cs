@@ -223,31 +223,49 @@ namespace GetOut.Network
         /// </para>
         ///
         /// <para>
-        /// <b>인덱스를 뽑지 않고 활성 씬과 비교한다.</b> <c>SceneRef</c> 에서 숫자를
-        /// 꺼내는 방법을 확인하지 않았고, 확인할 필요도 없다 — 「지금 씬과 같은가」가
-        /// 곧 답이다.
+        /// <b>값을 그대로 찍고 판단은 사람이 한다.</b> 처음에는 활성 씬과 비교하려고
+        /// <c>SceneRef.FromIndex(active.buildIndex)</c> 를 불렀다가
+        /// <c>ArgumentOutOfRangeException</c> 으로 <b>제품 흐름을 끊었다</b> —
+        /// 활성 씬이 빌드 목록 밖(-1)일 수 있다. <c>NetworkServices.IsPartyLobbyLoaded</c>
+        /// 주석이 「로컬 활성 씬을 쓰지 않는다」고 이미 적어 둔 자리다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>통째로 try-catch 로 감싼다.</b> 실측용 코드가 콜백 체인을 끊으면
+        /// 그 뒤의 <c>SceneLoadDone</c> 구독자가 돌지 않는다 — 실제로 한 번 그랬다.
         /// </para>
         /// </summary>
         private static void LogSceneInfoProbe(NetworkRunner runner, string where)
         {
-            if (runner == null)
+            try
             {
-                UnityEngine.Debug.Log($"[343-실측] {where} · runner 가 null 이다");
-                return;
+                if (runner == null)
+                {
+                    UnityEngine.Debug.Log($"[343-실측] {where} · runner 가 null 이다");
+                    return;
+                }
+
+                var info = runner.SceneInfo;
+                var active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+
+                var scenes = new System.Text.StringBuilder();
+
+                for (var i = 0; i < info.SceneCount; i++)
+                {
+                    if (i > 0) { scenes.Append(", "); }
+                    scenes.Append(info.Scenes[i].ToString());
+                }
+
+                UnityEngine.Debug.Log(
+                    $"[343-실측] {where} · SceneCount={info.SceneCount} · " +
+                    $"Scenes=[{scenes}] · " +
+                    $"활성씬 buildIndex={active.buildIndex} 이름={active.name} · " +
+                    $"IsServer={runner.IsServer}");
             }
-
-            var info = runner.SceneInfo;
-            var active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
-
-            var sameAsActive =
-                info.SceneCount > 0 &&
-                info.Scenes[0] == SceneRef.FromIndex(active.buildIndex);
-
-            UnityEngine.Debug.Log(
-                $"[343-실측] {where} · SceneCount={info.SceneCount} · " +
-                $"Scenes[0]={(info.SceneCount > 0 ? info.Scenes[0].ToString() : "없음")} · " +
-                $"활성씬={active.buildIndex}({active.name}) · " +
-                $"활성씬과같음={sameAsActive} · IsServer={runner.IsServer}");
+            catch (Exception e)
+            {
+                UnityEngine.Debug.Log($"[343-실측] {where} · 재다가 던졌다: {e.GetType().Name} {e.Message}");
+            }
         }
 
         // ────────────────────────────────────────────────────────────
