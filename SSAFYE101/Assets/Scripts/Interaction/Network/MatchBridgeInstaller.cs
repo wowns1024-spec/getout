@@ -46,6 +46,9 @@ namespace GetOut.Interaction.Network
                 return;
             }
             _context.MatchPhaseBridge = new NetworkServicesMatchBridge(_services);
+            // 경기 결과 조립·게시 — 모든 피어에서 돈다(명부의 「나」가 피어마다 다르다). 세션이 있어야
+            // 올릴 곳이 있으므로 위의 단독 검증 조기 반환 뒤에 붙인다.
+            MatchResultAssemblerDriver.GetOrAttach(gameObject, _context, new NetworkServicesResultSurface(_services));
             _services.RegisterMatchStartCheck(CheckMatchStart);
             _services.PlayerLeftSession += HandleLeft;
         }
