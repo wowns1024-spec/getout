@@ -36,7 +36,6 @@ namespace GetOut.Player
         [Networked] private Vector2 AnimMoveDir { get; set; }
         [Networked] private NetworkBool AnimIsRunning{ get; set; }
         [Networked] private NetworkBool AnimIsGrounded { get; set; }
-        [Networked] private float AnimVerticalVelocity { get; set; }
 
         private Animator animator;
         private static readonly int HorId = Animator.StringToHash("Hor");
@@ -171,7 +170,6 @@ namespace GetOut.Player
             VerticalVelocity = state.verticalVelocity;
             TimeSinceRun = state.timeSinceRun;
             KnockbackVelocity = state.knockbackVelocity;
-            AnimVerticalVelocity = state.verticalVelocity;   
 
             controller.Move(transform.TransformDirection(displacement)
                 + state.knockbackVelocity * Runner.DeltaTime);
@@ -220,7 +218,7 @@ namespace GetOut.Player
             animator.SetFloat(VertId, AnimMoveDir.y, 0.1f, Time.deltaTime);
             animator.SetFloat(StateId, AnimIsRunning ? 1f : 0f, 0.1f, Time.deltaTime);
             animator.SetBool(IsJumpId, !AnimIsGrounded);
-            animator.SetFloat(VertSpeedId, AnimVerticalVelocity);
+            animator.SetFloat(VertSpeedId, VerticalVelocity);
             //       damping 없이 그대로 — 부호가 바뀌는 순간이 중요하므로 보간하면 전환이 늦는다
         }
         private void OnGUI()
