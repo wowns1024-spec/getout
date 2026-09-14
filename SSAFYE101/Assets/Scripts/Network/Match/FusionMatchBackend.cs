@@ -62,6 +62,39 @@ namespace GetOut.Network
         private int SessionStartTick => MatchClock.FromStored(StoredSessionStartTick);
 
         /// <summary>
+        /// 이 경기의 식별 번호. <b>0 은 「아직 안 찍힘」이다</b> —
+        /// <see cref="StoredSessionStartTick"/> 과 같은 규약이고,
+        /// <c>MatchId</c> 의 미설정과도 같은 값이다.
+        ///
+        /// <para>
+        /// <b>왜 결과에 번호가 필요한가.</b> 결과 조립은 명부·개인 결과·종료 사유를
+        /// 각각 다른 곳에서 읽어 모은다. 그 사이에 경기가 바뀌면 <b>서로 다른 경기의
+        /// 조각이 한 결과로 묶인다</b> — 예외도 로그도 없이 남의 경기 결과가 화면에 뜬다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>⚠️ <see cref="StoredSessionStartTick"/> 과 값이 같아진다. 그래도 합치지 않는다.</b>
+        /// 둘 다 <c>Spawned</c> 에서 같은 <c>Tick</c> 으로 찍히지만 <b>뜻이 다르다</b> —
+        /// 하나는 시계의 기준점이고 하나는 「이 데이터가 이 경기 것인가」의 답이다.
+        /// 합쳐 두면 <b>시계만 다시 맞춰야 하는 날(준비 시간 재시작 같은) 경기 번호가
+        /// 같이 바뀌어</b>, 이미 나간 결과가 지난 경기 것으로 판정된다.
+        /// </para>
+        /// </summary>
+        [Networked]
+        private int StoredMatchNumber { get; set; }
+
+        /// <summary>
+        /// 이 경기의 번호. <b>스폰 전에는 <see cref="GetOut.Network.MatchId.None"/> 이다.</b>
+        ///
+        /// <para>
+        /// <see cref="IsReady"/> 를 먼저 보는 이유는 디스폰된 뒤 <c>[Networked]</c>
+        /// 접근 자체가 터지기 때문이다 — <see cref="IsHost"/> 와 같은 방어다.
+        /// </para>
+        /// </summary>
+        public MatchId MatchId
+            => IsReady ? MatchId.FromNetworkValue(StoredMatchNumber) : MatchId.None;
+
+        /// <summary>
         /// 경기 시작이 막힌 사유. 비어 있으면 막히지 않았다.
         ///
         /// <para>
@@ -222,6 +255,15 @@ namespace GetOut.Network
                 // 준비 시작이 여기다. 이 백엔드는 본게임 씬을 다 읽은 뒤에 뜨므로
                 // 스폰 시점이 곧 경기 세션의 0초다.
                 StoredSessionStartTick = MatchClock.ToStored(Runner.Tick);
+
+                // 경기 번호도 같은 자리에서 찍는다. 값은 같지만 뜻이 다르다 —
+                // StoredMatchNumber 주석에 합치면 안 되는 이유를 적어 뒀다.
+                //
+                // Tick 을 쓰는 이유는 세션 안에서 유일하고 단조 증가하기 때문이다.
+                // 같은 Tick 에 경기 백엔드가 둘 스폰될 수 없으므로 충돌하지 않고,
+                // 별도 카운터를 두면 그 카운터를 어디에 보관할지가 문제가 된다 —
+                // 백엔드는 경기가 끝나면 디스폰된다.
+                StoredMatchNumber = MatchClock.ToStored(Runner.Tick);
 
                 // Fusion 은 네트워크 오브젝트를 재사용한다. 지난 경기의 차단 사유가
                 // 남으면 새 판이 시작부터 막힌다 — 여기서 비우는 것이 유일한 자리다.

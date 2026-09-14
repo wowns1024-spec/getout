@@ -1925,6 +1925,63 @@ namespace GetOut.Network
         public IReadOnlyList<MatchParticipant> MatchParticipants => _participants;
 
         /// <summary>
+        /// 지금 경기의 번호. <b>경기 백엔드가 붙어 있을 때만 답한다.</b>
+        ///
+        /// <para>
+        /// <b>값을 갖고 있어도 백엔드가 없으면 내주지 않는다.</b> 이것이 이 표면의
+        /// 핵심이다 — 씬이 바뀌면 백엔드를 놓으므로, <b>다음 경기의 명부가 서는 동안
+        /// 지난 경기의 번호가 나오는 창이 없어진다.</b> 그 창이 열려 있으면 조립기가
+        /// 「유효한 값이니 쓰자」로 새 명부에 옛 번호를 찍는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>결과에 붙은 번호를 여기서 가져오면 안 된다.</b> 조립기는 자기가 복제해
+        /// 둔 번호를 읽어야 하고, 이 조회는 <b>그 번호가 아직 현재 경기의 것인지를
+        /// 대조할 때</b> 쓴다. 현재 번호를 옛 결과에 붙이면 대조 자체가 무의미해진다.
+        /// </para>
+        /// </summary>
+        /// <returns>백엔드가 붙어 있고 번호가 찍혀 있으면 <c>true</c>.</returns>
+        public bool TryGetCurrentMatchId(out MatchId matchId)
+        {
+            // 백엔드의 MatchId 가 IsReady 를 먼저 보므로 디스폰된 뒤에도 안전하다.
+            matchId = _matchBackend != null ? _matchBackend.MatchId : MatchId.None;
+
+            return matchId.IsValid;
+        }
+
+        /// <summary>
+        /// <b>그 경기의</b> 명부. 번호가 현재 경기의 것이 아니면 <c>false</c> 다.
+        ///
+        /// <para>
+        /// <b><see cref="MatchParticipants"/> 와 다른 점이 번호 대조 하나다.</b>
+        /// 그쪽은 「지금 명부」를 그냥 내주고, 이쪽은 <b>부르는 쪽이 들고 있는 번호와
+        /// 같을 때만</b> 내준다. 결과 조립이 이쪽을 쓰는 이유는
+        /// <b>명부와 결과가 각각 다른 경기를 가리키는 것을 막기 위해서</b>다 —
+        /// 두 조회 사이에 경기가 바뀌면 그냥 내주는 쪽은 그것을 알 방법이 없다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>실패해도 <paramref name="participants"/> 는 <c>null</c> 이 아니다.</b>
+        /// 빈 목록이 나간다 — 부르는 쪽이 <c>false</c> 를 보고도 목록을 만지는
+        /// 경로가 있을 때 그 자리에서 터지지 않게 한다.
+        /// </para>
+        /// </summary>
+        public bool TryGetParticipants(MatchId matchId, out IReadOnlyList<MatchParticipant> participants)
+        {
+            participants = System.Array.Empty<MatchParticipant>();
+
+            if (matchId.IsValid == false) { return false; }
+
+            if (TryGetCurrentMatchId(out var current) == false) { return false; }
+
+            if (current != matchId) { return false; }
+
+            participants = _participants;
+
+            return true;
+        }
+
+        /// <summary>
         /// <b>지금 이 사람을 관전해도 되는가.</b> 모르면 언제나 거짓이다.
         ///
         /// <para>
