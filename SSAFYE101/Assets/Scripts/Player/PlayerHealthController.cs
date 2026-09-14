@@ -128,8 +128,11 @@ namespace GetOut.Player
                         {
                             var reader = GetPropertyReader<float>(nameof(Health));
                             var (prev, curr) = reader.Read(previousBuffer, currentBuffer);
-                            if (curr < prev)                      // 줄었을 때만 — 부활 회복은 제외
+                            if (curr < prev)
+                            {// 줄었을 때만 — 부활 회복은 제외
                                 OnDamaged?.Invoke(prev, curr);
+                                movement?.PlayHitReaction();
+                            }
                             break;
                         }
                     case nameof(Kind):
