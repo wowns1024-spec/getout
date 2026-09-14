@@ -18,11 +18,57 @@ public class PlayerMovementCalculatorTests
         float dt = 0.1f;
 
         // 실행
-        PlayerMovementCalculator.Calculate(state, intent, settings, dt,1f,false, out Vector3 displacement);
+        PlayerMovementCalculator.Calculate(state, intent, settings, dt,1f,false, out Vector3 displacement,out bool isRunning);
 
         // 검증
         Assert.AreEqual(settings.WalkSpeed * dt, displacement.z, 0.001f);
         Assert.AreEqual(0f, displacement.x, 0.001f);
+    }
+
+    [Test]
+    public void 대각선_입력도_직선과_같은_속도로_이동한다()
+    {
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = new MoveState { isGrounded = true, stamina = settings.MaxStamina };
+        MoveIntent intent = new MoveIntent { moveX = 1f, moveZ = 1f };
+        float dt = 0.1f;
+
+        PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, false,
+            out Vector3 displacement, out bool isRunning);
+
+        Vector2 horizontal = new Vector2(displacement.x, displacement.z);
+        Assert.AreEqual(settings.WalkSpeed * dt, horizontal.magnitude, 0.0001f);
+        Assert.AreEqual(horizontal.x, horizontal.y, 0.0001f);
+    }
+
+    [Test]
+    public void 접지면_GroundedSnap이_적용된다()
+    {
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = new MoveState { isGrounded = true, stamina = settings.MaxStamina };
+        MoveIntent intent = default;
+        float dt = 0.1f;
+
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, false,
+            out Vector3 displacement, out bool isRunning);
+
+        Assert.AreEqual(settings.GroundedSnap, next.verticalVelocity, 0.0001f);
+        Assert.AreEqual(settings.GroundedSnap * dt, displacement.y, 0.0001f);
+    }
+
+    [Test]
+    public void 접지면에서_점프하면_JumpImpulse가_적용된다()
+    {
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = new MoveState { isGrounded = true, stamina = settings.MaxStamina };
+        MoveIntent intent = new MoveIntent { jumpPressed = true };
+        float dt = 0.1f;
+
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, false,
+            out Vector3 displacement, out bool isRunning);
+
+        Assert.AreEqual(settings.JumpImpulse, next.verticalVelocity, 0.0001f);
+        Assert.AreEqual(settings.JumpImpulse * dt, displacement.y, 0.0001f);
     }
     [Test]
     public void 공중에서_수직속도가_중력만큼_증가한다()
@@ -34,7 +80,7 @@ public class PlayerMovementCalculatorTests
         float dt = 0.1f;
 
         //실행
-        MoveState result = PlayerMovementCalculator.Calculate(state, intent, settings, dt,1f, false, out Vector3 displacement);
+        MoveState result = PlayerMovementCalculator.Calculate(state, intent, settings, dt,1f, false, out Vector3 displacement, out bool isRunning);
 
         //검증
         Assert.AreEqual(-9.81f * dt,result.verticalVelocity);   //기대값,실제값 순서
@@ -52,7 +98,7 @@ public class PlayerMovementCalculatorTests
         float dt = 0.1f;
 
         //실행
-        MoveState result = PlayerMovementCalculator.Calculate(state, intent, settings, dt,1f, false, out Vector3 displacement);
+        MoveState result = PlayerMovementCalculator.Calculate(state, intent, settings, dt,1f, false, out Vector3 displacement, out bool isRunning);
 
         //검증
         Assert.AreEqual(state.stamina - settings.StaminaDrainPerSecond * dt, result.stamina, 0.001f); //dt만큼 달린 후 남을 스태미나 계산결과와 테스트 결과값이 같은지
@@ -68,10 +114,11 @@ public class PlayerMovementCalculatorTests
         float dt = 0.1f;
 
         //실행
-        MoveState result = PlayerMovementCalculator.Calculate(state, intent, settings, dt,1f, false, out Vector3 displacement);
+        MoveState result = PlayerMovementCalculator.Calculate(state, intent, settings, dt,1f, false, out Vector3 displacement, out bool isRunning);
 
         //검증
         Assert.AreEqual(settings.WalkSpeed * dt, displacement.z, 0.001f); //걷었을때 거리계산값과 테스트 거리가 같은지
+        Assert.AreEqual(0f, result.stamina, 0.001f);
     }
 
     [Test]
@@ -84,7 +131,7 @@ public class PlayerMovementCalculatorTests
         float dt = 0.1f;
 
         //실행
-        MoveState result = PlayerMovementCalculator.Calculate(state, intent, settings, dt,1f, false, out Vector3 displacement);
+        MoveState result = PlayerMovementCalculator.Calculate(state, intent, settings, dt,1f, false, out Vector3 displacement, out bool isRunning);
 
         //검증
         Assert.AreEqual(settings.Gravity * dt, result.verticalVelocity, 0.001f);  //수직 속도가 jumpimpulse와 같지 않은지
@@ -110,7 +157,7 @@ public class PlayerMovementCalculatorTests
 
         // 실행
         // Calculate 1회 호출
-        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt,1f, false, out Vector3 displacement);
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt,1f, false, out Vector3 displacement, out bool isRunning);
 
         // 검증
         // Assert.AreEqual(dt, next.timeSinceRun, 0.0001f)
@@ -130,7 +177,7 @@ public class PlayerMovementCalculatorTests
 
         // 실행
         // Calculate 1회
-        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt,1f, false, out Vector3 displacement);
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt,1f, false, out Vector3 displacement, out bool isRunning);
 
         // 검증
         // Assert.Greater(next.stamina, 시작값)
@@ -153,7 +200,7 @@ public class PlayerMovementCalculatorTests
 
         // 실행
         // Calculate 1회
-        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt,1f, false, out Vector3 displacement);
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt,1f, false, out Vector3 displacement, out bool isRunning);
 
         // 검증
         // Assert.AreEqual(settings.MaxStamina, next.stamina, 0.0001f)
@@ -177,7 +224,7 @@ public class PlayerMovementCalculatorTests
 
         // 실행
         // Calculate 1회
-        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt,1f, false, out Vector3 displacement);
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt,1f, false, out Vector3 displacement, out bool isRunning);
 
         // 검증
         // next.timeSinceRun == 0f
@@ -194,7 +241,7 @@ public class PlayerMovementCalculatorTests
         float dt = 0.02f;
         float mul = 0.5f;
         //실행
-        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, mul, false, out Vector3 displacement);
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, mul, false, out Vector3 displacement, out bool isRunning);
 
         //검증
         Assert.AreEqual(settings.WalkSpeed * mul * dt, displacement.x, 0.0001f);
@@ -209,7 +256,7 @@ public class PlayerMovementCalculatorTests
         float dt = 0.1f;
 
         //실행
-        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 0.5f, false, out Vector3 displacement);
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 0.5f, false, out Vector3 displacement, out bool isRunning);
 
         //검증
         Assert.AreEqual(settings.Gravity * dt, next.verticalVelocity);
@@ -224,7 +271,7 @@ public class PlayerMovementCalculatorTests
         MoveIntent intent = default;          // 1·2번 테스트
         float dt = 0.1f;
         //실행
-        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, false, out Vector3 displacement);
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, false, out Vector3 displacement, out bool isRunning);
 
         //검증
         float expected = 10f * Mathf.Pow(settings.KnockbackDamping, dt);
@@ -245,7 +292,7 @@ public class PlayerMovementCalculatorTests
    
         float dt = 0.1f;
         //실행
-        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, false, out Vector3 displacement);
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, false, out Vector3 displacement, out bool isRunning);
 
         //검증
         Assert.AreEqual(0f, next.knockbackVelocity.magnitude, 0.0001f);
@@ -261,7 +308,7 @@ public class PlayerMovementCalculatorTests
         float dt = 0.1f;
 
         // 실행
-        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, false, out Vector3 displacement);
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, false, out Vector3 displacement, out bool isRunning);
 
         // 검증
         Assert.Greater(next.knockbackVelocity.magnitude, settings.KnockbackStopThreshold);
@@ -276,7 +323,7 @@ public class PlayerMovementCalculatorTests
         MoveIntent intent = new MoveIntent { moveZ = 1f };
         float dt = 0.1f;
         //실행
-        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, false, out Vector3 displacement);
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, false, out Vector3 displacement, out bool isRunning);
 
         //검증
         Assert.AreEqual(0f, displacement.x, 0.0001f);
@@ -294,7 +341,7 @@ public class PlayerMovementCalculatorTests
         bool movementBlocked = true;
         float dt = 0.1f;
 
-        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, movementBlocked, out Vector3 displacement);
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, movementBlocked, out Vector3 displacement, out bool isRunning);
 
         Assert.AreEqual(0, displacement.x);
         Assert.AreEqual(0, displacement.z);
@@ -312,9 +359,35 @@ public class PlayerMovementCalculatorTests
         bool movementBlocked = true;
         float dt = 0.1f;
 
-        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, movementBlocked, out Vector3 displacement);
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, movementBlocked, out Vector3 displacement, out bool isRunning);
 
         Assert.AreEqual(settings.Gravity * dt, next.verticalVelocity);
 
+    }
+
+
+    [Test]
+    public void 장시간_낙하해도_수직속도가_종단속도_밑으로_안_내려간다()
+    {
+        var settings= ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = new MoveState { verticalVelocity = settings.TerminalVelocity + 0.01f, isGrounded = false };
+        MoveIntent intent = default;
+        float dt = 10f;
+
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, false, out Vector3 displacement, out bool isRunning);
+
+        Assert.AreEqual(settings.TerminalVelocity, next.verticalVelocity);
+    }
+    [Test]
+    public void 종단속도보다_느리면_clamp가_개입하지_않는다()
+    {
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = new MoveState { verticalVelocity = 0f, isGrounded = false };
+        MoveIntent intent = default;
+        float dt = 0.1f;
+
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, false, out Vector3 displacement, out bool isRunning);
+
+        Assert.AreEqual(settings.Gravity*dt, next.verticalVelocity,0.001f);
     }
 }

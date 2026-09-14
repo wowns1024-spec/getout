@@ -40,9 +40,10 @@ namespace GetOut.Interaction.Network
     //
     // 손(HeldSlot·HeldTrapKind)은 여기 복제된다 — HUD가 "든 것"을 읽는 자리. 확정은 Host. 재고가 바뀌면
     // (드롭·자동 교환·설치 완료·이탈) 매 틱 재검증으로 손을 되돌린다(HandSelection.Revalidate).
-    // 숫자키 비트는 계약 v1.2 요청분(Slot1~4 = 6~9, Network가 append)이다. 착륙 전에는 그 비트를 읽지 않는다 —
-    // 이름으로 착륙을 확인한다(SlotButtonMask). 그동안은 RequestHoldSlot(RPC)이 숫자키의 길이다. 휠 홀드 비트(G)는
-    // UI만 읽으니 여기서는 쓰지 않는다.
+    // 숫자키 비트는 계약 v1.2 요청분(Slot1~4 = 6~9, Network가 append)이다. <b>이름과 도착을 따로 본다</b> —
+    // 읽어도 되는 자리인지는 이름으로 정하고(SlotButtonMask), 임시 숫자키를 내릴지는 비트가 실제로 온 적이
+    // 있는지로 정한다(SlotBitsArrivedState). 둘을 한 기준으로 묶었더니 이름만 오고 비트는 안 와서 두 경로가
+    // 같이 죽었다(2026-09-14). 임시는 RequestHoldSlot(RPC)이고 휠 홀드 비트(G)는 UI만 읽으니 여기서는 안 쓴다.
     //
     // 대상 식별은 조준층(AimProbe — 눈→시선 구 캐스트, 거리순 히트) 한 프리미티브로 한다(조준층 통일, 사용자 확정
     // 2026-09-06 밤): 원거리는 두께 0·사거리, 근접은 두께 0.5·2m, E는 두께 0.35·4m. 히트의 분류(대상/통과/막힘)와
@@ -83,6 +84,11 @@ namespace GetOut.Interaction.Network
         // 같은 양을 되쏘는 증폭이 생긴다. 사람 손은 한 틱(≈16ms)에 두 번 못 누르므로 정상 입력은 안 잘린다.
         private int _lastHandRequestTick = -1;
 
+        // 마지막으로 본 자유 칸의 인스턴스 번호(0 = 빈 칸). Host 전용 — 손 전환의 결과만 복제되면 되고
+        // 이 값은 "바뀌었나"를 재는 자에 불과하다. 번호로 보는 이유는 <b>자동 교환이 종류를 안 바꿀 수도
+        // 있어서</b>다(프라이팬을 들고 있다가 다른 프라이팬을 주우면 종류는 그대로고 번호만 바뀐다).
+        private int _lastFreeSlotItemId;
+
         // 계약 v1.2 요청분 — PlayerInputButton에 append될 자리(Slot1 = 6, Slot2 = 7, Slot3 = 8, Slot4 = 9).
         //
         // 착륙 전에는 이 비트를 읽지 않는다. NetworkButtons는 32비트 묶음이고 enum 값은 비트의 "자리 번호"라,
@@ -94,6 +100,18 @@ namespace GetOut.Interaction.Network
         private const int SlotButtonCount = 4;
         private static readonly int SlotButtonMask =
             SlotButtonContract.DetectMask(typeof(PlayerInputButton), Slot1Button, SlotButtonCount);
+
+        // <b>이름은 "읽어도 되는가"만 답한다. "오고 있는가"는 답하지 못한다.</b>
+        //
+        // 이름이 착륙해도 입력 어댑터가 그 비트를 채우지 않으면 값은 영영 0이다. 실제로 그랬다 —
+        // 계약 v1.2 enum 이 들어온 뒤에도 PlayerInputAdapter 는 여섯 버튼만 싣고 있었고, 임시 숫자키가
+        // 이름만 보고 스스로 내려가는 바람에 <b>두 경로가 동시에 죽어 손이 기본 무기에 고정됐다</b>
+        // (근접 무기를 주워도 좌클릭이 총을 쏜다는 신고로 드러났다, 2026-09-14).
+        //
+        // 그래서 임시를 내리는 조건은 이름이 아니라 <b>비트가 실제로 도착한 적이 있는가</b>다. 복제 값인
+        // 이유는 비트를 보는 쪽과 임시 키를 읽는 쪽이 다른 피어이기 때문이다 — 비트는 Host 의
+        // FixedUpdateNetwork 에만 오고, 임시 키는 입력 권한자의 Render 에서 읽는다.
+        [Networked] public NetworkBool SlotBitsArrivedState { get; private set; }
 
         // 손 — 좌클릭의 뜻. 기본값 0 = 기본 무기(경기 시작에 전원 지급). 함정일 때만 종류가 있다.
         [Networked] public byte HeldSlotState { get; private set; }
@@ -112,7 +130,38 @@ namespace GetOut.Interaction.Network
         // 금고 조작 중인가 — Player가 점프(스페이스바)를 무시할지 묻는 조회(IInteractionStateQuery, Core). 금고 장부는 Host 것이라
         // Host가 매 틱 다시 계산해 복제한다(SyncOperatingSafe) — 클라이언트의 자기 아바타에서도 읽힌다.
         [Networked] public NetworkBool OperatingSafeState { get; private set; }
+
+        // 함정 보유 수량 복제(Host, 매 틱) — 인덱스가 곧 TrapKind 값이다(0번 = None, 안 쓴다).
+        //
+        // 장부(TrapInventory)는 Host 것만 채워진다. 집주인이 Host 가 아니면 자기 화면이 자기 수량을
+        // 모르므로 UI 휠이 그릴 것이 없다 — 그래서 자기 것만 여기로 복제한다. 남의 수량은 UI 가 알 필요가 없다.
+        // 한도가 28 이라 byte 로 충분하다. 칸은 종류 수(4)보다 넉넉히 둔다 — 종류가 늘어도 계약이 안 바뀐다.
+        private const int TrapCountCapacity = 8;
+
+        [Networked, Capacity(TrapCountCapacity)] private NetworkArray<byte> TrapCountsState { get; }
+
+        // 함정을 쓸 수 있는 역할인가(Host, 매 틱). 수량이 0 인 것과 "애초에 쓸 수 없다"는 다른 화면이라
+        // 수량으로 대신하지 않는다.
+        [Networked] public NetworkBool CanUseTrapsState { get; private set; }
+
+        // 발행용 스냅샷 — 매 프레임 새로 만들지 않는다(금고 화면의 추측 기록과 같은 문법).
+        private readonly List<TrapLoadoutEntry> _loadoutSnapshot = new List<TrapLoadoutEntry>();
         public bool IsOperatingSafe => OperatingSafeState;
+
+        // 무기 두 칸의 실물·잔탄 복제(Host, 매 틱) — 무기·탄약 HUD 가 읽는 자리(WeaponLoadoutFeed).
+        //
+        // 탄약 장부(WeaponAmmoLedger)는 Host 것만 채워진다 — 클라이언트는 자기 잔탄도 모른다. 함정 수량과 같은
+        // 이유로 자기 배우의 두 칸만 복제한다. 손이 아니라 칸을 복제하는 이유: "맵에서 별도로 획득한 마취총과
+        // 테이저건은 드롭, 전달, 자동 교환 후에도 해당 무기 인스턴스의 남은 탄약을 그대로 유지한다" — 든 칸만
+        // 보내면 그 유지가 UI 기억에 기대게 된다. 종류는 +1(0 = 빈 칸, EquipmentKind 에 None 이 없어서),
+        // 잔탄은 원거리만 실제 값이고 근접·도구는 0 이다(탄약 개념이 없다 — 표시는 UsesAmmo 가 가른다).
+        // 기본 무기 ItemId 가 0 이면 아직 지급 전이다 — 표면은 그때 Hidden 이다.
+        [Networked] public int BasicWeaponItemIdState { get; private set; }
+        [Networked] public byte BasicWeaponKindState { get; private set; }
+        [Networked] public byte BasicWeaponAmmoState { get; private set; }
+        [Networked] public int FreeSlotItemIdState { get; private set; }
+        [Networked] public byte FreeSlotKindState { get; private set; }
+        [Networked] public byte FreeSlotAmmoState { get; private set; }
 
         // 손에 든 것 — Player가 손 소켓에 붙일 모델을 고르는 조회(IInteractionStateQuery, Core).
         // 우리 값 셋(손 칸·장비 종류·함정 종류)을 하나로 접어 낸다. 전부 복제값이라 모든 피어에서 읽힌다.
@@ -146,6 +195,9 @@ namespace GetOut.Interaction.Network
                 return;
             }
             _context?.RegisterRelay(Object.InputAuthority, this);
+            // 스폰 시점의 자유 칸을 이미 본 것으로 친다 — 안 그러면 첫 틱이 "새로 들어왔다"로 읽혀
+            // 경기 시작에 손이 자유 칸으로 튄다(지금은 빈 칸이지만 시작 지급이 늘면 바로 드러난다).
+            _lastFreeSlotItemId = CurrentFreeSlotItemId();
             HookFeedFailureLog();
         }
 
@@ -161,11 +213,13 @@ namespace GetOut.Interaction.Network
             {
                 InteractionInputRequests.HoldTrapRequested += HandleUiHoldTrap;
                 InteractionInputRequests.SafeDialGuessRequested += HandleUiSafeDialGuess;
+                InteractionInputRequests.ReleaseSafeOperationRequested += HandleUiReleaseSafeOperation;
             }
             else
             {
                 InteractionInputRequests.HoldTrapRequested -= HandleUiHoldTrap;
                 InteractionInputRequests.SafeDialGuessRequested -= HandleUiSafeDialGuess;
+                InteractionInputRequests.ReleaseSafeOperationRequested -= HandleUiReleaseSafeOperation;
             }
         }
 
@@ -177,6 +231,11 @@ namespace GetOut.Interaction.Network
         private void HandleUiSafeDialGuess(int sceneHandle, string guess)
         {
             if (sceneHandle == SceneHandle) { RequestSafeDialGuess(guess); }
+        }
+
+        private void HandleUiReleaseSafeOperation(int sceneHandle)
+        {
+            if (sceneHandle == SceneHandle) { RequestReleaseSafeOperation(); }
         }
 
         public override void Despawned(NetworkRunner runner, bool hasState)
@@ -191,6 +250,8 @@ namespace GetOut.Interaction.Network
             if (Object != null && Object.HasInputAuthority)
             {
                 AimStateFeed.Clear(SceneHandle);
+                TrapLoadoutFeed.Clear(SceneHandle);
+                WeaponLoadoutFeed.Clear(SceneHandle);
             }
         }
 
@@ -203,8 +264,11 @@ namespace GetOut.Interaction.Network
             }
             // 재고 변화(드롭·자동 교환·설치 완료·이탈)는 입력과 무관한 사건이라 입력 도착 전에 손부터 맞춘다.
             RevalidateHand();
+            AdoptNewFreeSlotItem();
             SyncHeldEquipmentKind();
             SyncOperatingSafe();
+            SyncTrapCounts();
+            SyncWeaponLoadout();
             // 입력 권한자의 입력만 도착한다(Host는 전원 것을 받는다). 이 틱에 없으면 끝.
             if (!GetInput(out PlayerInputData input))
             {
@@ -232,6 +296,20 @@ namespace GetOut.Interaction.Network
             {
                 // 스페이스바 = 금고 미니게임 키(조작 중일 때만). 입력 틱을 함께 넘긴다 — 2단계 바 판정의 기준 시각.
                 HandleMinigameKey();
+            }
+            // 비트가 실제로 온 적이 있는가 — 임시 숫자키 경로를 내리는 유일한 근거다(선언부 주석).
+            // 에지가 아니라 눌림 상태로 본다: 에지는 한 틱뿐이라 그 틱을 놓치면 영영 못 보지만,
+            // 상태는 누르고 있는 동안 매 틱 참이다. 한 번 참이면 되돌리지 않는다.
+            if (!SlotBitsArrivedState)
+            {
+                for (int i = 0; i < SlotButtonCount; i++)
+                {
+                    if (SlotButtonContract.IsLanded(SlotButtonMask, i) && input.Buttons.IsSet(Slot1Button + i))
+                    {
+                        SlotBitsArrivedState = true;
+                        break;
+                    }
+                }
             }
             // 숫자키 — 같은 틱에 둘이 오면 작은 번호가 이긴다(한 틱에 한 손). 착륙한 비트만 읽는다.
             for (int i = 0; i < SlotButtonCount; i++)
@@ -700,6 +778,58 @@ namespace GetOut.Interaction.Network
             }
         }
 
+        // 자유 칸에 새 장비가 들어오면 손이 그쪽으로 넘어간다 (사용자 확정 2026-09-14).
+        //
+        // <b>원문에는 없던 것이다.</b> GAME_RULES 380~391행은 칸 수와 자동 교환을 상세히 적으면서도
+        // "획득하면 손에 든다"는 말을 하지 않는다 — 정해진 적이 없는 자리라 사용자 결정으로 채운다.
+        // 근거는 하나다: 주운 것을 쓰려고 숫자키를 한 번 더 눌러야 하는데, 추격 중에는 그 한 번이 늦다.
+        //
+        // <b>획득과 자동 교환을 가르지 않는다.</b> 둘 다 "자유 칸의 실물이 바뀌었다"는 같은 사건이고,
+        // 쓰려고 집었다는 뜻도 같다. 그래서 종류가 아니라 인스턴스 번호로 본다 — 자동 교환은 종류가
+        // 같아도(프라이팬 → 다른 프라이팬) 번호가 바뀐다.
+        //
+        // 함정을 든 손도 빼앗는다. 획득은 E를 눌러야 일어나는 의도된 행동이라, 설치하려던 참에
+        // 사고로 뺏기는 경우가 없다. 기본 무기로 돌아가려면 숫자키 1이다.
+        //
+        // RevalidateHand 뒤에 선다 — 먼저 성립하지 않는 손을 되돌리고, 그다음에 새 실물을 든다.
+        private void AdoptNewFreeSlotItem()
+        {
+            if (_context == null)
+            {
+                return;
+            }
+            int itemId = CurrentFreeSlotItemId();
+            if (itemId == _lastFreeSlotItemId)
+            {
+                return;
+            }
+            _lastFreeSlotItemId = itemId;
+            if (itemId == 0 || HeldSlot == HandSlot.FreeSlot)
+            {
+                return; // 빈 칸이 된 것은 Revalidate 의 일이고, 이미 그 손이면 할 일이 없다
+            }
+            int actorId = ActorIds.From(Object.InputAuthority);
+            // 손을 바꿀 수 있는 상태인지는 숫자키와 같은 문을 지난다. 획득 자체가 상태이상·속박·돈보따리
+            // 운반 중에 막히므로(원문 387·388행) 여기 걸릴 일은 없지만, 막는 조건이 한 곳에 모여 있어야
+            // 나중에 획득 쪽 조건이 느슨해져도 손이 따라 새지 않는다.
+            if (!HandSelection.CanChangeHand(_context.IncapacitationSource, _context.Restraints, actorId, out _))
+            {
+                return;
+            }
+            SetHand(HandSlot.FreeSlot, TrapKind.None);
+        }
+
+        // 자유 칸의 인스턴스 번호. 빈 칸이면 0 — EquipmentItem 의 "0 = 없음"과 같은 뜻이다.
+        private int CurrentFreeSlotItemId()
+        {
+            if (_context == null)
+            {
+                return 0;
+            }
+            int actorId = ActorIds.From(Object.InputAuthority);
+            return _context.Equipment.TryGetDroppableItem(actorId, out EquipmentItem item) ? item.ItemId : 0;
+        }
+
         // --- 손 선택 요청 (요청자 → Host) ---
 
         // 함정 휠(UI)이 G를 뗀 순간 고른 종류를 보낸다. 숫자키도 Player 비트가 착륙하기 전까지는 이 길로 검증한다.
@@ -766,6 +896,26 @@ namespace GetOut.Interaction.Network
                 return;
             }
             RpcSafeDialGuess(guess);
+        }
+
+        // 조작 이탈(UI의 Esc·닫기) — 우클릭과 같은 곳으로 들어간다. 조작 중이 아니면 Host가 멱등 무시한다.
+        // 틱당 1건 제한을 걸지 않는다: 나가기는 증폭시켜도 결과가 같고(멱등), 급할 때 막히면 안 되는 입력이다.
+        public void RequestReleaseSafeOperation()
+        {
+            if (Object == null || !Object.HasInputAuthority)
+            {
+                return;
+            }
+            RpcReleaseSafeOperation();
+        }
+
+        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
+        private void RpcReleaseSafeOperation()
+        {
+            if (TryGetOperatedSafe(out NetworkSafeAuthority safe))
+            {
+                safe.HostRequestReleaseOperation(Object.InputAuthority);
+            }
         }
 
         private const int SafeGuessMaxLength = 16;
@@ -951,6 +1101,96 @@ namespace GetOut.Interaction.Network
             Aim = ComputeAimState();
             // UI가 읽는 자리로 흘린다 — UI는 Fusion을 물지 않는 GetOut.Interaction만 참조한다.
             AimStateFeed.Publish(SceneHandle, Aim);
+            PublishTrapLoadout();
+            PublishWeaponLoadout();
+        }
+
+        // 무기·탄약 HUD 가 읽는 자리(입력 권한자 피어, 매 프레임). 복제된 두 칸을 표시값으로 접어 낸다.
+        // 기본 무기가 아직 지급 전(ItemId 0)이면 Hidden 을 발행한다 — 이전 판의 값이 남아 있어도 덮인다.
+        // 최대 탄 수는 복제하지 않는다 — 탄 수 설정은 코드 상수라 모든 피어가 같고, 십자선이 이미 같은 설정에서
+        // 사거리를 읽는다(TrapLoadout.MaxCarried 와 같은 판단).
+        private void PublishWeaponLoadout()
+        {
+            if (_context == null || BasicWeaponItemIdState == 0)
+            {
+                WeaponLoadoutFeed.Publish(SceneHandle, WeaponLoadout.Hidden);
+                return;
+            }
+            WeaponSettings settings = _context.WeaponRule.Settings;
+            EquipmentSlotView basic = SlotViewOf(BasicWeaponItemIdState, BasicWeaponKindState, BasicWeaponAmmoState, true, in settings);
+            EquipmentSlotView free = SlotViewOf(FreeSlotItemIdState, FreeSlotKindState, FreeSlotAmmoState, false, in settings);
+            WeaponLoadoutFeed.Publish(SceneHandle, new WeaponLoadout(true, HeldSlot, in basic, in free));
+        }
+
+        private static EquipmentSlotView SlotViewOf(int itemId, byte kindState, byte ammoState, bool isBasicIssue, in WeaponSettings settings)
+        {
+            if (itemId == 0 || kindState == 0)
+            {
+                return EquipmentSlotView.Empty;
+            }
+            var item = new EquipmentItem(itemId, (EquipmentKind)(kindState - 1), isBasicIssue);
+            return EquipmentSlotView.Of(in item, ammoState, in settings);
+        }
+
+        // 무기 두 칸 복제(Host, 매 틱) — 바뀔 때만 쓴다. 잔탄은 장부에서 읽는다 — Host 가 발사를 승인해 소모한
+        // 다음 틱에 이 값이 따라간다. 클라이언트는 이 값만 본다(발사 입력 횟수로 빼지 않는다).
+        private void SyncWeaponLoadout()
+        {
+            int actorId = ActorIds.From(Object.InputAuthority);
+            EquipmentItem basic = default;
+            bool hasBasic = _context != null && _context.Equipment.TryGetBasicWeapon(actorId, out basic);
+            SlotStateOf(hasBasic, in basic, out int basicId, out byte basicKind, out byte basicAmmo);
+            if (BasicWeaponItemIdState != basicId) { BasicWeaponItemIdState = basicId; }
+            if (BasicWeaponKindState != basicKind) { BasicWeaponKindState = basicKind; }
+            if (BasicWeaponAmmoState != basicAmmo) { BasicWeaponAmmoState = basicAmmo; }
+
+            EquipmentItem free = default;
+            bool hasFree = _context != null && _context.Equipment.TryGetDroppableItem(actorId, out free);
+            SlotStateOf(hasFree, in free, out int freeId, out byte freeKind, out byte freeAmmo);
+            if (FreeSlotItemIdState != freeId) { FreeSlotItemIdState = freeId; }
+            if (FreeSlotKindState != freeKind) { FreeSlotKindState = freeKind; }
+            if (FreeSlotAmmoState != freeAmmo) { FreeSlotAmmoState = freeAmmo; }
+        }
+
+        private void SlotStateOf(bool has, in EquipmentItem item, out int itemId, out byte kind, out byte ammo)
+        {
+            if (!has || item.ItemId == 0)
+            {
+                itemId = 0;
+                kind = 0;
+                ammo = 0;
+                return;
+            }
+            itemId = item.ItemId;
+            kind = (byte)((int)item.Kind + 1);
+            // 근접·도구는 장부가 int.MaxValue 를 답한다 — 탄약 개념이 없으니 0 으로 눕힌다.
+            ammo = WeaponUseRule.IsRanged(item.Kind)
+                ? (byte)Mathf.Clamp(_context.WeaponAmmo.Remaining(in item), 0, byte.MaxValue)
+                : (byte)0;
+        }
+
+        // 함정 휠이 읽는 자리(입력 권한자 피어, 매 프레임). 복제된 수량을 목록으로 접어 낸다 —
+        // 수량 0인 종류는 넣지 않는다. 무엇을 그릴지는 UI가 정하고 여기는 사실만 낸다.
+        private void PublishTrapLoadout()
+        {
+            _loadoutSnapshot.Clear();
+            int total = 0;
+            for (int kind = 1; kind < TrapCountCapacity; kind++)
+            {
+                int count = TrapCountsState[kind];
+                if (count <= 0)
+                {
+                    continue;
+                }
+                _loadoutSnapshot.Add(new TrapLoadoutEntry((TrapKind)kind, count));
+                total += count;
+            }
+            TrapLoadoutFeed.Publish(SceneHandle, new TrapLoadout(
+                CanUseTrapsState,
+                _loadoutSnapshot,
+                HeldSlot == HandSlot.Trap ? HeldTrapKind : TrapKind.None,
+                total,
+                _context != null ? _context.TrapMaxCarried : 0));
         }
 
         // 손 전환의 정식 경로는 매 틱 입력 비트다(Slot1 = 6 … Slot4 = 9 — Network에 요청한 계약 v1.2).
@@ -958,7 +1198,7 @@ namespace GetOut.Interaction.Network
         // RequestHoldSlot으로 보낸다. RPC는 틱에 실리지 않아 전환이 한 틱 늦거나 롤백 중 어긋날 수 있고
         // 증폭 방지로 틱당 1건만 받는다 — 그래서 임시다.
         //
-        // 비트가 착륙하면 SlotButtonMask가 켜지면서 <b>숫자키 쪽만</b> 스스로 꺼진다. 두 경로가 같이 도는
+        // 비트가 도착하면(이름 착륙이 아니라 실제 도착) <b>숫자키 쪽만</b> 스스로 꺼진다. 두 경로가 같이 도는
         // 사고가 나지 않으므로 그 코드의 삭제는 정리 시점에 해도 된다.
         //
         // <b>두 임시의 끝나는 조건이 다르다</b> — 숫자키는 비트(계약 v1.2)가, T는 함정 휠(UI)이 대신한다.
@@ -976,7 +1216,8 @@ namespace GetOut.Interaction.Network
             }
             // 숫자키만 비트에 자리를 내준다. T는 함정 휠(UI)이 대신하는 것이라 여기서 죽으면
             // 함정 종류를 고를 길이 통째로 사라진다 — 두 임시의 끝나는 조건이 다르다.
-            for (int i = 0; SlotButtonMask == 0 && i < SlotButtonCount; i++)
+            // 첫 누름에서는 이 경로와 비트가 같이 돌 수 있다(둘 다 같은 칸을 고르므로 결과가 같다).
+            for (int i = 0; !SlotBitsArrivedState && i < SlotButtonCount; i++)
             {
                 if (Input.GetKeyDown(KeyCode.Alpha1 + i))
                 {
@@ -1066,6 +1307,32 @@ namespace GetOut.Interaction.Network
             if (HeldEquipmentKindState != state)
             {
                 HeldEquipmentKindState = state;
+            }
+        }
+
+        // 함정 보유 수량·자격 복제(Host, 매 틱) — 바뀔 때만 쓴다.
+        // 쓸 수 없는 역할이면 수량을 0으로 눕힌다. 남의 인벤토리를 읽지 않는다(자기 배우 것만).
+        private void SyncTrapCounts()
+        {
+            int actorId = ActorIds.From(Object.InputAuthority);
+            bool canUse = _context != null
+                && _context.TryGetRole(actorId, out PlayerRole role)
+                && TrapPlacementRule.CanUseTraps(role);
+            if (CanUseTrapsState != canUse)
+            {
+                CanUseTrapsState = canUse;
+            }
+            // 0번은 TrapKind.None 이라 늘 0이다. 정의되지 않은 칸도 장부가 0으로 답한다.
+            for (int kind = 1; kind < TrapCountCapacity; kind++)
+            {
+                int count = canUse && _context != null
+                    ? _context.TrapInventory.CountOf(actorId, (TrapKind)kind)
+                    : 0;
+                byte state = (byte)Mathf.Clamp(count, 0, byte.MaxValue);
+                if (TrapCountsState[kind] != state)
+                {
+                    TrapCountsState.Set(kind, state);
+                }
             }
         }
 

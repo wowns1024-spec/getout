@@ -19,6 +19,9 @@ GameObject:
   - component: {fileID: 526941750774876052}
   - component: {fileID: -970546212984388829}
   - component: {fileID: -2077922930802831361}
+  - component: {fileID: -3545032080813394412}
+  - component: {fileID: -1853522402987096077}
+  - component: {fileID: -823976348402935742}
   m_Layer: 0
   m_Name: Capsule
   m_TagString: Untagged
@@ -218,6 +221,9 @@ MonoBehaviour:
   - {fileID: 9000578250202027770}
   - {fileID: 4433578025599098476}
   - {fileID: -2077922930802831361}
+  - {fileID: -3545032080813394412}
+  - {fileID: -1853522402987096077}
+  - {fileID: -823976348402935742}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &-970546212984388829
 MonoBehaviour:
@@ -272,6 +278,88 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: GetOut.Player::GetOut.Player.PlayerHealthController
   settings: {fileID: 11400000, guid: 4d0f373ca86a7964ea5c7381c666ffbe, type: 2}
+--- !u!114 &-3545032080813394412
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2777249658496398403}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f8f12f58cb5a49598effeb54d16a74c6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.InteractionInputRelay
+  _temporaryHandKeys: 1
+  _interactCastRadius: 0.35
+  _interactCastRange: 4
+  _context: {fileID: 0}
+  _groundLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  _forwardDropDistance: 1
+  _groundProbeHeight: 1
+  _groundProbeDepth: 3
+  _HeldSlotState: 0
+  _HeldTrapKindState: 0
+  _HeldEquipmentKindState: 0
+  _OperatingSafeState:
+    RawValue: 0
+  _CanUseTrapsState:
+    RawValue: 0
+--- !u!114 &-1853522402987096077
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2777249658496398403}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6cf503451f3c4507b9ec3012de4b43fc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.NetworkRestraintAuthority
+  _context: {fileID: 0}
+  _sightBlockingLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  _sightProbeHeight: 1
+  _ReplicatedElapsedSeconds: 0
+  _rescueHoldSeconds: 3
+  _restrainHoldSeconds: 3
+  _maxInteractDistance: 3
+  _IsRestrained:
+    RawValue: 0
+--- !u!114 &-823976348402935742
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2777249658496398403}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6f6c8336190543ce87f22a7b95273beb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.NetworkTrapPlacementAuthority
+  _context: {fileID: 0}
+  _sightBlockingLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  _sightProbeHeight: 1
+  _placedTrapPrefabs:
+  - Kind: 1
+    Prefab: {fileID: 7042344832467412847, guid: a349cab534ea8724e9653ebed4772a0b, type: 3}
+  - Kind: 2
+    Prefab: {fileID: 6159803966052039404, guid: bc064a2eee1c73f41a05805f48bca57f, type: 3}
+  - Kind: 3
+    Prefab: {fileID: 6931517795406786562, guid: 0995835ac3173844db6cc61666446734, type: 3}
+  _attachPlaceholderPreview: 1
+  _IsPlacing:
+    RawValue: 0
+  _PlacementElapsed: 0
+  _LockedPosition: {x: 0, y: 0, z: 0}
+  _LockedRotation: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &6649927193334400313
 GameObject:
   m_ObjectHideFlags: 0
@@ -338,7 +426,7 @@ Camera:
     y: 0
     width: 1
     height: 1
-  near clip plane: 0.3
+  near clip plane: 0.1
   far clip plane: 1000
   field of view: 60
   orthographic: 0
@@ -434,6 +522,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 2960719690447516211}
     m_Modifications:
+    - target: {fileID: 2294868071191944469, guid: 1f201ea586d14d1b8f8051958182a69d, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 9100000, guid: 981433136ec29584589f9b1371e038a9, type: 2}
+    - target: {fileID: 2294868071191944469, guid: 1f201ea586d14d1b8f8051958182a69d, type: 3}
+      propertyPath: m_ApplyRootMotion
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2812004023831726623, guid: 1f201ea586d14d1b8f8051958182a69d, type: 3}
       propertyPath: m_Name
       value: Base_Model

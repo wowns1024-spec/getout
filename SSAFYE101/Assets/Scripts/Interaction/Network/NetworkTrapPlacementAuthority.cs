@@ -287,7 +287,8 @@ namespace GetOut.Interaction.Network
                 // 잠긴 뒤 표면 분류가 바뀌는 일은 없고(고정 지형), 지연으로 한 프레임 어긋나도 같은 바닥이다.
                 facts = TrapSiteProbe.MeasureFacts(position, rotation * Vector3.up, _lastPreviewSurface, transform, radius, in probeSettings, physics);
                 facts = new TrapPlacementSite(_lastPreviewSurfaceKind, facts.IsInBlockedZone, facts.DistanceToNearestTrapBoundary,
-                    facts.DistanceToNearestOtherPlayer, facts.DetectionIntersectsBlockingGeometry, facts.ParentObjectId);
+                    facts.DistanceToNearestOtherPlayer, facts.DetectionIntersectsBlockingGeometry, facts.ParentObjectId,
+                    facts.HasSpaceBelow, facts.SurfaceSupportsFootprint, facts.SurfaceCarriesWall);
             }
             else
             {
@@ -339,8 +340,12 @@ namespace GetOut.Interaction.Network
                 TrapPlacementSite facts = TrapSiteProbe.MeasureFacts(_lockedSite.Point, _lockedSite.Normal, _lockedSite.Surface,
                     transform, DetectionRadiusFor(_lockedKind, in definition), _context.TrapSiteProbeSettings, physics);
                 // 표면 분류는 잠금 시점 값 — 잠긴 뒤 콜라이더가 사라졌어도(디스폰) 분류는 그대로다.
+                // 아래 공간은 다시 잰 값을 그대로 실어야 한다 — 빠뜨리면 생성자 기본값 false 가 들어가
+                // "아래 공간을 요구하는 종류"(붕괴)가 잠긴 뒤 매 틱 NoSpaceBelowTrap 으로 취소된다.
+                // 시작은 되는데 완료가 안 되는 모양이라 화면에서는 게이지만 헛돈다(2026-09-13 실측).
                 site = new TrapPlacementSite(_lockedSite.Facts.Surface, facts.IsInBlockedZone, facts.DistanceToNearestTrapBoundary,
-                    facts.DistanceToNearestOtherPlayer, facts.DetectionIntersectsBlockingGeometry, facts.ParentObjectId);
+                    facts.DistanceToNearestOtherPlayer, facts.DetectionIntersectsBlockingGeometry, facts.ParentObjectId,
+                    facts.HasSpaceBelow, facts.SurfaceSupportsFootprint, facts.SurfaceCarriesWall);
                 return true;
             }
             if (!TryMeasureAimed(CurrentKind, out TrapSiteMeasurement measurement) || !measurement.HasSite)

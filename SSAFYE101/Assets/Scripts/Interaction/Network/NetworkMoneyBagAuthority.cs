@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Fusion;
 using GetOut.Core;
 using UnityEngine;
@@ -128,9 +128,15 @@ namespace GetOut.Interaction.Network
 
         // 아바타 원점은 캡슐 중심이라 그 자리에 놓으면 허공에 뜬다 — 바로 아래 바닥으로 내린다. 광선이
         // 캡슐 안에서 출발하므로 아바타 자신은 맞지 않는다. 바닥이 없으면(허공) 원점 그대로.
-        private Vector3 FloorBelow(Vector3 position)
+        private Vector3 FloorBelow(Vector3 position) => FloorBelow(position, 3f);
+
+        // 함정 어댑터도 같은 계산을 쓴다 — 드롭 자리를 두 곳에서 따로 구하면 경로마다
+        // 답이 달라진다(실제로 함정 경로는 바닥을 재지 않아 벽·천장 함정에서 허공에 떴다).
+        public Vector3 HostFloorBelow(Vector3 position, float range) => FloorBelow(position, range);
+
+        private Vector3 FloorBelow(Vector3 position, float range)
         {
-            int count = Runner.GetPhysicsScene().Raycast(position, Vector3.down, FloorHits, 3f, ~0, QueryTriggerInteraction.Ignore);
+            int count = Runner.GetPhysicsScene().Raycast(position, Vector3.down, FloorHits, range, ~0, QueryTriggerInteraction.Ignore);
             float best = float.MaxValue;
             Vector3 floor = position;
             for (int i = 0; i < count; i++)
@@ -245,7 +251,14 @@ namespace GetOut.Interaction.Network
             bool dropped = _context.MoneyBag.ForceDrop(actorId, cause);
             if (dropped)
             {
-                transform.position = dropPosition;
+                // <b>바닥으로 내린다.</b> 호출자마다 넘기는 자리가 다르다 — 함정은 발밑을 재서
+                // 넘기지만 무기 명중 경로는 피해자의 몸 중심(가슴 높이)을 넘기고, 운반 중에는
+                // 뿌리가 등 뒤(발밑 +1.1m)에 붙어 있다. 그대로 두면 보따리가 공중에 뜬다
+                // (2026-09-13 실측: 장부는 OnGround 인데 실물 y=2.22, 바닥 0.0).
+                //
+                // 조금 띄운 자리에서 내려 재는 이유는 넘어온 자리가 이미 바닥 위라면 광선이
+                // 그 면에서 시작해 빗나가기 때문이다. 못 찾으면 넘어온 자리를 그대로 쓴다.
+                transform.position = FloorBelow(dropPosition + Vector3.up * 0.5f, 3.5f);
                 SyncReplicatedState();
             }
             return dropped;

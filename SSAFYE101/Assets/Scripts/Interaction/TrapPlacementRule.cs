@@ -67,6 +67,10 @@ namespace GetOut.Interaction
         // 설치는 시작 조건과 지속 조건이 같다. 원문이 완료 시점에 같은 항목을 다시 검사하도록
         // 요구하므로("Host는 2초 설치 완료 시점에 설치 표면, 금지 영역, 다른 함정과의 겹침,
         // 주변 플레이어 거리를 다시 검증한다") 갈래를 나누지 않는 편이 검증 누락을 막는다.
+        // "맵에서 획득하는 추가 함정은 집주인 전용 장비다. 도둑은 추가 함정을 줍거나 옮기거나
+        // 사용할 수 없다." — 판정과 UI 표시(휠을 띄울 자격)가 같은 문장을 봐야 해서 여기 한 곳에 둔다.
+        public static bool CanUseTraps(PlayerRole role) => role == PlayerRole.Homeowner;
+
         public HoldRuleVerdict CanBegin(in ActorSnapshot actor) => CanContinue(actor);
 
         public HoldRuleVerdict CanContinue(in ActorSnapshot actor)
@@ -156,9 +160,7 @@ namespace GetOut.Interaction
         // 배우 쪽 조건 — 지점을 읽기 전에 답할 수 있는 것들.
         private HoldRuleVerdict JudgeActor(in ActorSnapshot actor)
         {
-            // "맵에서 획득하는 추가 함정은 집주인 전용 장비다. 도둑은 추가 함정을 줍거나
-            //  옮기거나 사용할 수 없다."
-            if (actor.Role != PlayerRole.Homeowner)
+            if (!CanUseTraps(actor.Role))
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.WrongRole);
             }
@@ -197,6 +199,19 @@ namespace GetOut.Interaction
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.InvalidTrapSurface);
             }
+            // 바닥이 꺼지는 종류는 떨어질 곳이 있어야 한다. 요구하는지는 정의가, 만족하는지는
+            // 지점이 답하므로 여기에 종류별 조건문이 생기지 않는다.
+            if (definition.RequiresSpaceBelow && !site.HasSpaceBelow)
+            {
+                return HoldRuleVerdict.Deny(HoldDenyReason.NoSpaceBelowTrap);
+            }
+            // 면을 없애는 종류는 그 면이 벽을 받치고 있으면 안 된다 — 받치던 바닥이 사라지면
+            // 벽이 허공에 뜨고 그 아래로 지나갈 수 있다. 요구하는지는 정의가, 그런 면인지는
+            // 지점이 답하므로 여기에도 종류별 조건문이 생기지 않는다.
+            if (definition.RemovesSurface && site.SurfaceCarriesWall)
+            {
+                return HoldRuleVerdict.Deny(HoldDenyReason.TrapWouldUndermineWall);
+            }
             // "하수구의 사용 위치에는 함정을 직접 겹쳐 설치할 수 없는 최소 설치 금지 영역을 둔다."
             if (site.IsInBlockedZone)
             {
@@ -207,6 +222,12 @@ namespace GetOut.Interaction
             if (site.DetectionIntersectsBlockingGeometry)
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.TrapDetectionObstructed);
+            }
+            // 부착면이 함정 발자국을 끝까지 받쳐야 한다 — 가장자리에 걸치면 몸체 일부가
+            // 면 밖 허공에 뜬다. 위 검사와 방향만 반대다("있어야 할 곳에 지형이 없다").
+            if (!site.SurfaceSupportsFootprint)
+            {
+                return HoldRuleVerdict.Deny(HoldDenyReason.TrapOverhangsSurface);
             }
             // "서로 다른 함정의 트리거 경계 사이에는 최소 0.5m 간격을 둔다" —
             // 정확히 최소 간격은 간격을 둔 것이므로 허용하고, 미만만 거부한다.

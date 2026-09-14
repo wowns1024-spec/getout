@@ -8,6 +8,7 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
+  - component: {fileID: 3986388883281526417}
   - component: {fileID: 1905584718849336080}
   m_Layer: 0
   m_Name: Leaf
@@ -105,6 +106,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 0
   _sightProbeHeight: 1
+  _matchElapsedSecondsStub: 330
   _IsOpen:
     RawValue: 0
   _OpenerPosition: {x: 0, y: 0, z: 0}
@@ -189,3 +191,16 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1090380395078487331, guid: 8443366242fa54c4895e91b6de6aee1a, type: 3}
   m_PrefabInstance: {fileID: 6906746552369578689}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &3986388883281526417
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 250810205338168533}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f1e75b5b0249d764eba81c00c0903a2d, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _kind: 64

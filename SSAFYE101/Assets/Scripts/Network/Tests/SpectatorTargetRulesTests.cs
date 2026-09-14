@@ -25,7 +25,12 @@ namespace GetOut.Network.Tests
     public sealed class SpectatorTargetRulesTests
     {
         private static MatchParticipant Person(int id)
-            => new MatchParticipant(new PlayerId(id), $"Player {id}", FinalRole.Thief);
+            => new MatchParticipant(
+                new PlayerId(id),
+                $"Player {id}",
+                isHost: false,
+                isSelf: false,
+                FinalRole.Thief);
 
         private static IReadOnlyList<MatchParticipant> Roster(params int[] ids)
         {
@@ -83,7 +88,11 @@ namespace GetOut.Network.Tests
         [Test]
         public void 식별자만_맞으면_명부에_있는_것이다()
         {
-            var roster = new[] { new MatchParticipant(new PlayerId(2), "다른 이름", FinalRole.Homeowner) };
+            var roster = new[]
+            {
+                new MatchParticipant(
+                    new PlayerId(2), "다른 이름", isHost: false, isSelf: false, FinalRole.Homeowner),
+            };
 
             var result = SpectatorTargetRules.CanSpectate(roster, AlwaysTrue, new PlayerId(2));
 

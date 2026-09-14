@@ -1,0 +1,641 @@
+{
+  "issues": [],
+  "tokenIssues": [],
+  "tokenCount": 23,
+  "variants": [
+    {
+      "id": "977:8198",
+      "state": {
+        "Selected": "False",
+        "Interaction": "Default",
+        "Focus": "False"
+      },
+      "size": [
+        240,
+        56
+      ],
+      "label": [
+        52,
+        14,
+        172,
+        28
+      ],
+      "font": "Regular",
+      "ring": [
+        -4,
+        -4,
+        248,
+        64,
+        2,
+        false
+      ],
+      "marker": [
+        4,
+        32,
+        false
+      ],
+      "overlay": [
+        false,
+        0
+      ],
+      "boundCount": 12
+    },
+    {
+      "id": "977:8207",
+      "state": {
+        "Selected": "False",
+        "Interaction": "Hover",
+        "Focus": "False"
+      },
+      "size": [
+        240,
+        56
+      ],
+      "label": [
+        52,
+        14,
+        172,
+        28
+      ],
+      "font": "Regular",
+      "ring": [
+        -4,
+        -4,
+        248,
+        64,
+        2,
+        false
+      ],
+      "marker": [
+        4,
+        32,
+        false
+      ],
+      "overlay": [
+        true,
+        0.03999999910593033
+      ],
+      "boundCount": 12
+    },
+    {
+      "id": "977:8216",
+      "state": {
+        "Selected": "False",
+        "Interaction": "Pressed",
+        "Focus": "False"
+      },
+      "size": [
+        240,
+        56
+      ],
+      "label": [
+        52,
+        14,
+        172,
+        28
+      ],
+      "font": "Regular",
+      "ring": [
+        -4,
+        -4,
+        248,
+        64,
+        2,
+        false
+      ],
+      "marker": [
+        4,
+        32,
+        false
+      ],
+      "overlay": [
+        true,
+        0.07999999821186066
+      ],
+      "boundCount": 12
+    },
+    {
+      "id": "977:8225",
+      "state": {
+        "Selected": "False",
+        "Interaction": "Default",
+        "Focus": "True"
+      },
+      "size": [
+        240,
+        56
+      ],
+      "label": [
+        52,
+        14,
+        172,
+        28
+      ],
+      "font": "Regular",
+      "ring": [
+        -4,
+        -4,
+        248,
+        64,
+        2,
+        true
+      ],
+      "marker": [
+        4,
+        32,
+        false
+      ],
+      "overlay": [
+        false,
+        0
+      ],
+      "boundCount": 12
+    },
+    {
+      "id": "977:8234",
+      "state": {
+        "Selected": "False",
+        "Interaction": "Hover",
+        "Focus": "True"
+      },
+      "size": [
+        240,
+        56
+      ],
+      "label": [
+        52,
+        14,
+        172,
+        28
+      ],
+      "font": "Regular",
+      "ring": [
+        -4,
+        -4,
+        248,
+        64,
+        2,
+        true
+      ],
+      "marker": [
+        4,
+        32,
+        false
+      ],
+      "overlay": [
+        true,
+        0.03999999910593033
+      ],
+      "boundCount": 12
+    },
+    {
+      "id": "977:8243",
+      "state": {
+        "Selected": "False",
+        "Interaction": "Pressed",
+        "Focus": "True"
+      },
+      "size": [
+        240,
+        56
+      ],
+      "label": [
+        52,
+        14,
+        172,
+        28
+      ],
+      "font": "Regular",
+      "ring": [
+        -4,
+        -4,
+        248,
+        64,
+        2,
+        true
+      ],
+      "marker": [
+        4,
+        32,
+        false
+      ],
+      "overlay": [
+        true,
+        0.07999999821186066
+      ],
+      "boundCount": 12
+    },
+    {
+      "id": "977:8252",
+      "state": {
+        "Selected": "True",
+        "Interaction": "Default",
+        "Focus": "False"
+      },
+      "size": [
+        240,
+        56
+      ],
+      "label": [
+        52,
+        14,
+        172,
+        28
+      ],
+      "font": "Bold",
+      "ring": [
+        -4,
+        -4,
+        248,
+        64,
+        2,
+        false
+      ],
+      "marker": [
+        4,
+        32,
+        true
+      ],
+      "overlay": [
+        false,
+        0
+      ],
+      "boundCount": 12
+    },
+    {
+      "id": "977:8261",
+      "state": {
+        "Selected": "True",
+        "Interaction": "Hover",
+        "Focus": "False"
+      },
+      "size": [
+        240,
+        56
+      ],
+      "label": [
+        52,
+        14,
+        172,
+        28
+      ],
+      "font": "Bold",
+      "ring": [
+        -4,
+        -4,
+        248,
+        64,
+        2,
+        false
+      ],
+      "marker": [
+        4,
+        32,
+        true
+      ],
+      "overlay": [
+        true,
+        0.03999999910593033
+      ],
+      "boundCount": 12
+    },
+    {
+      "id": "977:8270",
+      "state": {
+        "Selected": "True",
+        "Interaction": "Pressed",
+        "Focus": "False"
+      },
+      "size": [
+        240,
+        56
+      ],
+      "label": [
+        52,
+        14,
+        172,
+        28
+      ],
+      "font": "Bold",
+      "ring": [
+        -4,
+        -4,
+        248,
+        64,
+        2,
+        false
+      ],
+      "marker": [
+        4,
+        32,
+        true
+      ],
+      "overlay": [
+        true,
+        0.07999999821186066
+      ],
+      "boundCount": 12
+    },
+    {
+      "id": "977:8279",
+      "state": {
+        "Selected": "True",
+        "Interaction": "Default",
+        "Focus": "True"
+      },
+      "size": [
+        240,
+        56
+      ],
+      "label": [
+        52,
+        14,
+        172,
+        28
+      ],
+      "font": "Bold",
+      "ring": [
+        -4,
+        -4,
+        248,
+        64,
+        2,
+        true
+      ],
+      "marker": [
+        4,
+        32,
+        true
+      ],
+      "overlay": [
+        false,
+        0
+      ],
+      "boundCount": 12
+    },
+    {
+      "id": "977:8288",
+      "state": {
+        "Selected": "True",
+        "Interaction": "Hover",
+        "Focus": "True"
+      },
+      "size": [
+        240,
+        56
+      ],
+      "label": [
+        52,
+        14,
+        172,
+        28
+      ],
+      "font": "Bold",
+      "ring": [
+        -4,
+        -4,
+        248,
+        64,
+        2,
+        true
+      ],
+      "marker": [
+        4,
+        32,
+        true
+      ],
+      "overlay": [
+        true,
+        0.03999999910593033
+      ],
+      "boundCount": 12
+    },
+    {
+      "id": "977:8297",
+      "state": {
+        "Selected": "True",
+        "Interaction": "Pressed",
+        "Focus": "True"
+      },
+      "size": [
+        240,
+        56
+      ],
+      "label": [
+        52,
+        14,
+        172,
+        28
+      ],
+      "font": "Bold",
+      "ring": [
+        -4,
+        -4,
+        248,
+        64,
+        2,
+        true
+      ],
+      "marker": [
+        4,
+        32,
+        true
+      ],
+      "overlay": [
+        true,
+        0.07999999821186066
+      ],
+      "boundCount": 12
+    }
+  ],
+  "baseline": [
+    {
+      "id": "949:7756",
+      "hash": "1db4fbd0"
+    },
+    {
+      "id": "965:7891",
+      "hash": "713360e4"
+    }
+  ],
+  "boards": [
+    {
+      "id": "977:8307",
+      "w": 1184,
+      "h": 732,
+      "clips": false,
+      "navItems": [],
+      "longNames": []
+    },
+    {
+      "id": "977:10660",
+      "w": 880,
+      "h": 596,
+      "clips": false,
+      "navItems": [
+        {
+          "id": "977:10670",
+          "size": [
+            240,
+            56
+          ],
+          "selected": "False",
+          "focus": "False"
+        },
+        {
+          "id": "977:10682",
+          "size": [
+            240,
+            56
+          ],
+          "selected": "True",
+          "focus": "False"
+        },
+        {
+          "id": "977:10694",
+          "size": [
+            240,
+            56
+          ],
+          "selected": "False",
+          "focus": "True"
+        },
+        {
+          "id": "977:10712",
+          "size": [
+            240,
+            56
+          ],
+          "selected": "False",
+          "focus": "False"
+        }
+      ],
+      "longNames": []
+    },
+    {
+      "id": "977:10665",
+      "w": 880,
+      "h": 596,
+      "clips": false,
+      "navItems": [
+        {
+          "id": "977:10767",
+          "size": [
+            240,
+            56
+          ],
+          "selected": "False",
+          "focus": "False"
+        },
+        {
+          "id": "977:10779",
+          "size": [
+            240,
+            56
+          ],
+          "selected": "True",
+          "focus": "False"
+        },
+        {
+          "id": "977:10791",
+          "size": [
+            240,
+            56
+          ],
+          "selected": "False",
+          "focus": "True"
+        },
+        {
+          "id": "977:10809",
+          "size": [
+            240,
+            56
+          ],
+          "selected": "False",
+          "focus": "False"
+        }
+      ],
+      "longNames": []
+    },
+    {
+      "id": "977:10880",
+      "w": 880,
+      "h": 484,
+      "clips": false,
+      "navItems": [],
+      "longNames": [
+        {
+          "id": "I977:10884;977:8228",
+          "text": "고급 그래픽 및 디스플레이 설정",
+          "w": 172,
+          "h": 28,
+          "truncation": "ENDING"
+        },
+        {
+          "id": "I977:10898;977:8282",
+          "text": "Advanced graphics and display settings",
+          "w": 172,
+          "h": 28,
+          "truncation": "ENDING"
+        }
+      ]
+    }
+  ],
+  "axes": {
+    "Selected": {
+      "values": [
+        "False",
+        "True"
+      ]
+    },
+    "Interaction": {
+      "values": [
+        "Default",
+        "Hover",
+        "Pressed"
+      ]
+    },
+    "Focus": {
+      "values": [
+        "False",
+        "True"
+      ]
+    }
+  },
+  "properties": {
+    "Label#977:0": {
+      "type": "TEXT",
+      "defaultValue": "그래픽"
+    },
+    "Icon#977:13": {
+      "type": "INSTANCE_SWAP",
+      "defaultValue": "977:8174",
+      "preferredValues": []
+    },
+    "Selected": {
+      "type": "VARIANT",
+      "defaultValue": "False",
+      "variantOptions": [
+        "False",
+        "True"
+      ]
+    },
+    "Interaction": {
+      "type": "VARIANT",
+      "defaultValue": "Default",
+      "variantOptions": [
+        "Default",
+        "Hover",
+        "Pressed"
+      ]
+    },
+    "Focus": {
+      "type": "VARIANT",
+      "defaultValue": "False",
+      "variantOptions": [
+        "False",
+        "True"
+      ]
+    }
+  }
+}

@@ -1,5 +1,6 @@
 
 using Fusion;
+using GetOut.Core;
 using GetOut.Network;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -27,15 +28,21 @@ namespace GetOut.Player
         // Update 는 프레임마다, OnInput 은 틱마다 호출되므로
         // 짧은 입력이 틱 사이에 끼어 사라지는 것을 막는다.(Jump전용)
         private bool jumpQueued;
-
         //누적 필드 추가
         //         private Vector2 lookAccumulated;
         //         jumpQueued 옆에 두면 성격이 같아 읽기 좋다
         private Vector2 lookAccumulated;
 
-        private void OnEnable()
+        // 액션은 공용 에셋 객체라 아바타 5개가 같은 인스턴스를 공유한다(-306).
+        // OnEnable/OnDisable로 켜고 끄면 남의 아바타가 디스폰될 때 내 입력까지 꺼진다.
+        // 켜고 끄는 시점은 소유자(PlayerMovementController)가 입력 권한을 확인한 뒤 지정한다.
+        private bool actionsEnabled;
+
+        public void EnableActions()
         {
-            // 모든 액션 Enable
+            if (actionsEnabled) return;
+            actionsEnabled = true;
+
             moveAction.action.Enable();
             sprintAction.action.Enable();
             jumpAction.action.Enable();
@@ -45,10 +52,12 @@ namespace GetOut.Player
             altFireAction.action.Enable();
             dropAction.action.Enable();
         }
-
-        private void OnDisable()
+        public void DisableActions()
         {
-            // 모든 액션 Disable
+            // 내가 켜지 않았으면 남의 액션이다 — 끄지 않는다. 이 가드가 -306의 핵심
+            if (!actionsEnabled) return;
+            actionsEnabled = false;
+
             moveAction.action.Disable();
             sprintAction.action.Disable();
             jumpAction.action.Disable();
@@ -58,7 +67,11 @@ namespace GetOut.Player
             altFireAction.action.Disable();
             dropAction.action.Disable();
         }
-
+        private void OnDestroy()
+        {
+            // 씬 전환 등 Despawned가 오지 않는 파괴 경로 대비. 플래그 가드로 남의 것은 건드리지 않는다
+            DisableActions();
+        }
         private void Update()
         {
             // 눌림 감지해서 큐에 세우기 — 순간 입력인 Jump 전용.
@@ -79,6 +92,16 @@ namespace GetOut.Player
         // 여기에 Set() 으로 구조체를 담으면 네트워크로 나간다.
         public void CollectInput(NetworkInput input)
         {
+            // UI 포커스 중엔 빈 입력 — 이동·시점·버튼 전부 0. 호스트는 "입력 없음"으로 보고 멈춤.
+            // 누적값도 비운다 — 안 비우면 모달 닫는 순간 쌓인 마우스 델타가 한 번에 터진다
+            if (InputFocus.IsUiFocused(gameObject.scene.handle))
+            {
+                jumpQueued = false;
+                lookAccumulated = Vector2.zero;
+                input.Set(new PlayerInputData());       // 기본값 = 전부 0/false
+                return;
+            }
+
             // PlayerInputData 인스턴스 생성
             //         var data = new PlayerInputData();
             var data = new PlayerInputData();

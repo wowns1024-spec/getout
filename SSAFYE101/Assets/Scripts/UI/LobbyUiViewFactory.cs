@@ -110,7 +110,9 @@ namespace GetOut.UI
         private static TMP_FontAsset _font;
         private static Sprite _roundedSprite;
 
-        public static LobbyUiView Build(Transform owner)
+        public static LobbyUiView Build(Transform owner) => BuildWithSceneEnvironment(owner, false);
+
+        public static LobbyUiView BuildWithSceneEnvironment(Transform owner, bool useSceneEnvironment)
         {
             // TMP 컴포넌트의 Awake보다 먼저 리소스를 검사한다.
             if (!LobbyUiResources.TryLoad(out _font, out _roundedSprite))
@@ -123,7 +125,9 @@ namespace GetOut.UI
             EnsureEventSystem(owner);
 
             RectTransform canvasRoot = canvas.transform as RectTransform;
-            BuildBackdrop(canvasRoot, view);
+            // 씬이 환경 카메라를 명시적으로 공급할 때만 불투명한 미리보기 배경을 생략한다.
+            // UI Prefab 단독 검증과 기존 호출자의 배경은 그대로 유지한다.
+            if (!useSceneEnvironment) BuildBackdrop(canvasRoot, view);
             view.MainMenuScreen = BuildMainMenu(canvasRoot, view);
             view.JoinRoomScreen = BuildJoinRoom(canvasRoot, view);
             view.PartyLobbyScreen = BuildPartyLobby(canvasRoot, view);

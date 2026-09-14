@@ -44,7 +44,7 @@ namespace GetOut.UI.Editor
             var settings = new SerializedObject(loader);
             settings.FindProperty("lobbySceneBuildIndex").intValue = 1;
             settings.FindProperty("gameSceneBuildIndex").intValue = 2;
-            settings.FindProperty("spawnPlayersInLobby").boolValue = false;
+            settings.FindProperty("spawnPlayersInLobby").boolValue = true;
             settings.FindProperty("showForceTransitionButton").boolValue = false;
             settings.ApplyModifiedPropertiesWithoutUndo();
 
@@ -90,7 +90,8 @@ namespace GetOut.UI.Editor
                 var loader = new SerializedObject(root.GetComponent<BootstrapSceneLoader>());
                 Require(loader.FindProperty("lobbySceneBuildIndex").intValue == 1, "로비 인덱스는 1이어야 합니다.");
                 Require(loader.FindProperty("gameSceneBuildIndex").intValue == 2, "게임 인덱스는 2여야 합니다.");
-                Require(!loader.FindProperty("spawnPlayersInLobby").boolValue, "로비 스폰은 아직 꺼두어야 합니다.");
+                Require(loader.FindProperty("spawnPlayersInLobby").boolValue,
+                    "S136 통합 로비에서는 플레이어 스폰이 활성화되어야 합니다.");
                 Require(!loader.FindProperty("showForceTransitionButton").boolValue, "강제 전환 디버그 버튼은 꺼두어야 합니다.");
 
                 LobbySceneValidator.ValidateLobbyScene();
