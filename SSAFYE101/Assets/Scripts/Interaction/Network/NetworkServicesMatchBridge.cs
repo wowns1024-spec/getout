@@ -37,6 +37,17 @@ namespace GetOut.Interaction.Network
 
         public bool TryEndMatch() => _services.TryEndMatch();
 
+        // 경기 번호 — 경기 결과 표면(Network 343)이 내는 NetworkServices.TryGetCurrentMatchId 와
+        // MatchId.ToNetworkValue 를 여기서 int 로 옮긴다. 그 API 가 아직 이쪽 기준 브랜치에 없어
+        // (Network 구현 완료·병합 전, 2026-09-14) 지금은 언제나 거짓이다 — 명부는 번호 없이 서고
+        // 보류가 열린 채 경기가 끝난다. API 가 들어오면 잇는 곳은 이 메서드 하나다:
+        // 백엔드가 붙어 있어 조회가 참이면 그 번호의 ToNetworkValue() 를 내준다.
+        public bool TryGetCurrentMatchId(out int networkValue)
+        {
+            networkValue = MatchIdStamp.NotSet;
+            return false;
+        }
+
         private static MatchStage Translate(MatchPhase phase)
         {
             switch (phase)
