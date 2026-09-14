@@ -22,7 +22,7 @@ namespace GetOut.Network
     public static class MatchResultCompleteness
     {
         /// <summary>
-        /// 계약 7절의 조건들을 본다. <b>일곱 중 여섯이다</b> —
+        /// 계약 7절의 조건들을 본다. <b>여덟 중 일곱이다</b> —
         /// 「명부와 결과가 같은 경기에서 나왔다」는 여기서 볼 수 없다.
         ///
         /// <code>
@@ -32,6 +32,7 @@ namespace GetOut.Network
         /// ④ 결과 항목에 집주인이 없고, 명부 밖 ID 도 없다
         /// ⑤ 미확정 결과가 없다 — PersonalOutcome.Undetermined 는 거절한다
         /// ⑦ EndReason 이 None 이 아니다
+        /// ⑧ 역할이 확정되지 않은 사람이 없다 — FinalRole.Unassigned 는 거절한다
         /// </code>
         ///
         /// <para>
@@ -41,7 +42,7 @@ namespace GetOut.Network
         /// </para>
         ///
         /// <para>
-        /// <b>⚠️ 계약에 없는 조건을 하나 더 본다 — 역할 미상(<c>Unassigned</c>)이 있으면 거절한다.</b>
+        /// <b>⑧은 구현 중에 찾아 계약에 더한 조건이다</b>(2026-09-14, 7절 일곱 → 여덟).
         /// ③이 「모든 도둑」을 세는데, 역할이 확정되지 않은 사람은 <b>도둑인지 아닌지를
         /// 셀 수가 없다.</b> 그 사람을 도둑이 아닌 쪽으로 밀면 결과가 빠진 채로 통과하고,
         /// 도둑 쪽으로 밀면 없는 결과를 요구한다. <b>둘 다 틀리므로 판정을 미룬다.</b>
