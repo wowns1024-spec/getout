@@ -2223,23 +2223,17 @@ namespace GetOut.Network
         }
 
         /// <summary>
-        /// 게시를 받아들일지 판정한다. <b>거절 우선순위가 여기 한 곳에 있다.</b>
-        ///
-        /// <code>
-        /// NoSession &gt; ProvisionClosed &gt; MatchIdMismatch &gt; NotRegistered
-        ///           &gt; MatchIdNotSet &gt; AlreadySettled &gt; Incomplete
-        /// </code>
+        /// 게시를 받아들일지 판정하고, 받아들였으면 저장과 알림까지 한다.
         ///
         /// <para>
-        /// <b>중단 사유가 앞에 온다.</b> 제공이 닫히면 핸들도 무효가 되어
-        /// <c>NotRegistered</c> 와 <c>ProvisionClosed</c> 가 같이 성립하는데,
-        /// 「NotRegistered 면 재등록」을 그대로 따르면 <b>닫힌 구간에서 등록을 반복한다.</b>
+        /// <b>판정은 <see cref="MatchResultStore.EvaluatePublish"/> 가 한다.</b>
+        /// 거절 우선순위가 그쪽 한 곳에 있고, 여기는 <b>세션·핸들·현재 번호처럼
+        /// 이 클래스만 아는 값을 모아 넘기고</b> 결과에 따라 저장·알림·로그를 낸다.
         /// </para>
         ///
         /// <para>
-        /// <b>이 순서를 표로 따로 두지 않는다.</b> 아래 검사 순서가 곧 규칙이고,
-        /// 고정하는 것은 테스트 몫이다 — 표를 만들면 검사를 하나 끼워 넣을 때
-        /// 한 곳만 고치게 된다.
+        /// <b>가른 이유는 시험이다.</b> 판정이 이 안에 있으면 세션과 러너를 다 세워야
+        /// 한 줄을 확인할 수 있는데, 저쪽은 값만 넣어 표로 돌릴 수 있다.
         /// </para>
         /// </summary>
         private bool EvaluatePublish(
@@ -2247,79 +2241,63 @@ namespace GetOut.Network
             in MatchResultSnapshot snapshot,
             out MatchResultRejected rejection)
         {
-            if (HasLiveSession == false)
+            TryGetCurrentMatchId(out var currentMatchId);
+
+            var accepted = _resultStore.EvaluatePublish(
+                HasLiveSession,
+                ReferenceEquals(_activePublisher, handle),
+                currentMatchId,
+                in snapshot,
+                out rejection,
+                out var isNewSettlement,
+                out var incompleteDetail);
+
+            if (accepted == false)
             {
-                rejection = MatchResultRejected.NoSession;
+                LogPublishRejection(rejection, snapshot.MatchId, incompleteDetail);
+
                 return false;
             }
 
-            if (_resultStore.IsProvisionOpen == false)
-            {
-                rejection = MatchResultRejected.ProvisionClosed;
-                return false;
-            }
-
-            // 현재 번호를 못 읽는 경우에는 대조를 건너뛴다. 「못 읽는다」와
-            // 「다른 경기다」는 다르고, 앞엣것을 뒤엣것으로 처리하면 결과 표시 중에
-            // 원천이 사라진 판의 지연 게시가 전부 Mismatch 가 된다.
-            if (TryGetCurrentMatchId(out var currentMatchId)
-                && snapshot.MatchId.IsValid
-                && snapshot.MatchId != currentMatchId)
-            {
-                rejection = MatchResultRejected.MatchIdMismatch;
-                return false;
-            }
-
-            if (ReferenceEquals(_activePublisher, handle) == false)
-            {
-                rejection = MatchResultRejected.NotRegistered;
-                return false;
-            }
-
-            if (snapshot.MatchId.IsValid == false)
-            {
-                rejection = MatchResultRejected.MatchIdNotSet;
-                return false;
-            }
-
-            if (_resultStore.HasSettled && _resultStore.SettledMatchId == snapshot.MatchId)
-            {
-                // 같은 내용이면 받아들이되 아무것도 바꾸지 않는다. 캐시도 그대로고
-                // 알림도 다시 내지 않는다.
-                if (_resultStore.SettledEquals(snapshot))
-                {
-                    rejection = default;
-                    return true;
-                }
-
-                // 확정된 값만 올라와야 하는데 달라졌다 — 그 자체가 신호라 조용히
-                // 버리지 않고 남긴다.
-                Debug.LogWarning(
-                    $"확정된 결과와 내용이 다른 재게시를 거절했습니다. 경기={snapshot.MatchId}", this);
-
-                rejection = MatchResultRejected.AlreadySettled;
-                return false;
-            }
-
-            if (MatchResultCompleteness.IsComplete(snapshot, out var detail) == false)
-            {
-                // 조립기는 Incomplete 만 본다. 무엇이 모자랐는지는 여기에만 남는다 —
-                // 그게 없으면 재시도가 왜 계속 실패하는지 알 방법이 없다.
-                Debug.LogWarning($"결과 게시를 거절했습니다 — {detail}. 경기={snapshot.MatchId}", this);
-
-                rejection = MatchResultRejected.Incomplete;
-                return false;
-            }
+            // 동일 내용 재게시다. 캐시도 알림도 건드리지 않는다 — 화면이 같은 알림을
+            // 여러 번 받아 결과창을 다시 열지 않게 하는 자리다.
+            if (isNewSettlement == false) { return true; }
 
             _resultStore.Settle(snapshot);
-
-            rejection = default;
 
             // 알림은 저장이 끝난 뒤에 낸다. 중간에 내면 구독자가 되물었을 때
             // 아직 없는 결과를 본다.
             MatchResultSettled?.Invoke(snapshot.MatchId);
 
             return true;
+        }
+
+        /// <summary>
+        /// 거절을 로그로 남긴다. <b>조립기가 보는 것은 사유 하나뿐이라</b>
+        /// 「무엇이 모자랐나」는 여기에만 남는다.
+        ///
+        /// <para>
+        /// <b>전부 남기지는 않는다.</b> 재시도·재등록으로 이어지는 사유
+        /// (<c>MatchIdNotSet</c>·<c>NotRegistered</c>)는 정상 흐름에서 반복되므로
+        /// 남기면 로그가 그것으로 덮인다. <b>남기는 둘은 「일어나면 안 되는 것」이다.</b>
+        /// </para>
+        /// </summary>
+        private void LogPublishRejection(
+            MatchResultRejected rejection, MatchId matchId, string incompleteDetail)
+        {
+            switch (rejection)
+            {
+                case MatchResultRejected.AlreadySettled:
+                    // 확정된 값만 올라와야 하는데 달라졌다 — 그 자체가 신호다.
+                    Debug.LogWarning(
+                        $"확정된 결과와 내용이 다른 재게시를 거절했습니다. 경기={matchId}", this);
+                    break;
+
+                case MatchResultRejected.Incomplete:
+                    Debug.LogWarning(
+                        $"결과 게시를 거절했습니다 — {incompleteDetail}. 경기={matchId}", this);
+                    break;
+            }
         }
 
         /// <summary>핸들이 스스로 놓았다. 이미 바뀐 핸들이면 아무 일도 없다.</summary>

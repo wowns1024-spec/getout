@@ -233,6 +233,125 @@ namespace GetOut.Network
         }
 
         /// <summary>
+        /// 올라온 게시를 받아들일지 판정한다. <b>거절 우선순위가 여기 한 곳에 있다.</b>
+        ///
+        /// <code>
+        /// NoSession  &gt;  ProvisionClosed  &gt;  MatchIdMismatch  &gt;  NotRegistered
+        ///            &gt;  MatchIdNotSet   &gt;  Incomplete       &gt;  AlreadySettled
+        /// </code>
+        ///
+        /// <para>
+        /// <b>⚠️ 마지막 둘이 계약 5절 목록과 반대다.</b> 같은 계약 8절 표가
+        /// 「완전성에 걸린다 → <c>Incomplete</c>」로 갈랐고 UX/UI 가 검증 8 에서 그
+        /// 동작을 요청했다. 아래 해당 검사 자리에 이유를 적어 뒀다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>중단 사유가 앞에 온다.</b> 제공이 닫히면 핸들도 무효가 되어
+        /// <c>NotRegistered</c> 와 <c>ProvisionClosed</c> 가 같이 성립하는데,
+        /// 「NotRegistered 면 재등록」을 그대로 따르면 <b>닫힌 구간에서 등록을 반복한다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// <b>순서를 표로 따로 두지 않는다.</b> 아래 검사 순서가 곧 규칙이고,
+        /// 고정하는 것은 테스트 몫이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>여기서 저장하지 않는다.</b> 판정과 저장을 가른 것은, 부르는 쪽이 알림을
+        /// 낼 시점을 정해야 하기 때문이다 — 저장 전에 알리면 구독자가 되물었을 때
+        /// 아직 없는 결과를 본다.
+        /// </para>
+        /// </summary>
+        /// <param name="handleIsActive">부른 핸들이 지금 등록된 그것인가.</param>
+        /// <param name="isNewSettlement">
+        /// <c>true</c> 를 돌려줄 때만 뜻이 있다. <b>동일 내용 재게시면 <c>false</c></b> —
+        /// 받아들이되 캐시도 알림도 건드리지 않는다.
+        /// </param>
+        /// <param name="incompleteDetail">
+        /// <c>Incomplete</c> 일 때 무엇이 모자랐는지. <b>로그 전용</b>이다.
+        /// </param>
+        public bool EvaluatePublish(
+            bool hasSession,
+            bool handleIsActive,
+            MatchId currentMatchId,
+            in MatchResultSnapshot snapshot,
+            out MatchResultRejected rejection,
+            out bool isNewSettlement,
+            out string incompleteDetail)
+        {
+            isNewSettlement = false;
+            incompleteDetail = string.Empty;
+
+            if (hasSession == false)
+            {
+                rejection = MatchResultRejected.NoSession;
+                return false;
+            }
+
+            if (_provisionOpen == false)
+            {
+                rejection = MatchResultRejected.ProvisionClosed;
+                return false;
+            }
+
+            // 현재 번호를 못 읽는 경우에는 대조를 건너뛴다. 「못 읽는다」와
+            // 「다른 경기다」는 다르고, 앞엣것을 뒤엣것으로 처리하면 결과 표시 중에
+            // 원천이 사라진 판의 지연 게시가 전부 Mismatch 가 된다.
+            if (currentMatchId.IsValid
+                && snapshot.MatchId.IsValid
+                && snapshot.MatchId != currentMatchId)
+            {
+                rejection = MatchResultRejected.MatchIdMismatch;
+                return false;
+            }
+
+            if (handleIsActive == false)
+            {
+                rejection = MatchResultRejected.NotRegistered;
+                return false;
+            }
+
+            if (snapshot.MatchId.IsValid == false)
+            {
+                rejection = MatchResultRejected.MatchIdNotSet;
+                return false;
+            }
+
+            // ⚠️ 완전성이 AlreadySettled 보다 앞이다. 계약 5절의 우선순위 목록은
+            // 반대로 적혀 있는데, 같은 계약 8절의 표가 「완전성에 걸린다 → Incomplete」로
+            // 가르고 UX/UI 가 검증 8 에서 그 동작을 명시적으로 요청했다.
+            //
+            // 논리도 이쪽이다 — 불완전한 데이터는 내용 비교 자체가 뜻이 없다.
+            // 확정된 것과 「다르다」고 답해 봐야, 다른 이유가 내용인지 빠진 항목인지
+            // 구분되지 않는다. 5절 목록의 목적은 재등록 루프를 막는 것이고
+            // (중단 사유를 앞에 둔다), 이 두 사유의 앞뒤는 그 목적과 무관하다.
+            if (MatchResultCompleteness.IsComplete(snapshot, out incompleteDetail) == false)
+            {
+                rejection = MatchResultRejected.Incomplete;
+                return false;
+            }
+
+            if (_hasSettled && _settled.MatchId == snapshot.MatchId)
+            {
+                // 같은 내용이면 받아들이되 아무것도 바꾸지 않는다.
+                if (SettledEquals(snapshot))
+                {
+                    rejection = default;
+                    return true;
+                }
+
+                rejection = MatchResultRejected.AlreadySettled;
+                return false;
+            }
+
+            rejection = default;
+            isNewSettlement = true;
+
+            return true;
+        }
+
+        /// <summary>
         /// 지금 화면에 내줄 결과를 답한다.
         ///
         /// <para>
