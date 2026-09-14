@@ -34,6 +34,23 @@ namespace GetOut.Network
         private bool _hasFailure;
         private MatchResultPublishFailure _failure;
 
+        /// <summary>
+        /// 마지막 게시가 완전성에 걸렸는가. <b>확정 캐시가 없을 때만 뜻이 있다.</b>
+        ///
+        /// <para>
+        /// <b>이 값이 없으면 조회가 <c>Incomplete</c> 를 영영 못 낸다.</b> 확정이 없는
+        /// 상태는 둘인데 — 아직 아무도 안 올렸거나, 올렸는데 완전성에 걸렸거나 —
+        /// 이것을 기록하지 않으면 둘이 같은 <c>NotSettledYet</c> 으로 뭉친다.
+        /// 그러면 화면은 「기다리면 나온다」와 「올라오는 것이 잘못됐다」를 구분할 수 없다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>확정 캐시가 생기면 뜻을 잃는다.</b> 「마지막 게시가 실패했다」가 멀쩡한
+        /// 캐시를 조회 불가로 바꾸지 않기 때문에, 조회는 캐시를 먼저 본다.
+        /// </para>
+        /// </summary>
+        private bool _lastPublishIncomplete;
+
         /// <summary>보관 중인 결과가 있는가. <b>제공 가능 여부와는 별개다.</b></summary>
         public bool HasSettled => _hasSettled;
 
@@ -72,6 +89,11 @@ namespace GetOut.Network
             // 남겨 둘 이유가 없다 — 「지난 경기가 실패했다」를 새 경기 화면에
             // 내줄 자리가 없고, 번호로 가리려 해도 조회하는 쪽이 그 번호를 모른다.
             ClearFailure();
+
+            // 지난 경기의 불완전 게시도 같이 지운다. 남겨 두면 새 판이 시작하자마자
+            // 조회가 Incomplete 를 내서, 아직 아무도 안 올린 상태를 「올라온 게 잘못됐다」로
+            // 보여 준다.
+            _lastPublishIncomplete = false;
         }
 
         /// <summary>
@@ -100,6 +122,7 @@ namespace GetOut.Network
             _hasSettled = false;
             _settled = default;
             _provisionOpen = false;
+            _lastPublishIncomplete = false;
 
             ClearFailure();
         }
@@ -177,6 +200,10 @@ namespace GetOut.Network
         {
             _settled = snapshot;
             _hasSettled = true;
+
+            // 확정이 생겼으니 「마지막 게시가 걸렸다」는 뜻을 잃는다. 안 지우면 이 캐시가
+            // 어떤 이유로 비워졌을 때 옛 실패가 되살아난다.
+            _lastPublishIncomplete = false;
 
             // 늦게라도 성공했으면 실패는 사라진다. 화면은 결과로 대체된다.
             ClearFailure();
@@ -328,6 +355,10 @@ namespace GetOut.Network
             // (중단 사유를 앞에 둔다), 이 두 사유의 앞뒤는 그 목적과 무관하다.
             if (MatchResultCompleteness.IsComplete(snapshot, out incompleteDetail) == false)
             {
+                // 조회가 Incomplete 를 낼 수 있게 남긴다. 이 자리에서 기록하지 않으면
+                // 「아직 아무도 안 올렸다」와 「올렸는데 걸렸다」가 한 사유로 뭉친다.
+                _lastPublishIncomplete = true;
+
                 rejection = MatchResultRejected.Incomplete;
                 return false;
             }
@@ -405,9 +436,20 @@ namespace GetOut.Network
                 return false;
             }
 
+            // 여기가 「확정 캐시 부재」 분기다. 「현재 경기가 미확정이다」라는 넓은 조건이
+            // 아니라, 내줄 캐시가 아예 없는 경우만 여기로 온다 — 지난 경기 캐시를 들고
+            // 있으면 아래 MatchChanged 로 간다.
             if (_hasSettled == false)
             {
-                reason = MatchResultUnavailableReason.NotSettledYet;
+                // 그 안에서 둘로 나뉜다. 제공이 열려 있는데 마지막 게시가 완전성에
+                // 걸렸으면 「올라오는 것이 잘못됐다」이고, 그 밖은 「아직 안 나왔다」다.
+                //
+                // 제공이 닫힌 뒤에는 Incomplete 를 내지 않는다 — 고칠 수 있는 구간이
+                // 아니라서, 화면이 할 수 있는 일이 「기다린다」와 같아진다.
+                reason = _provisionOpen && _lastPublishIncomplete
+                    ? MatchResultUnavailableReason.Incomplete
+                    : MatchResultUnavailableReason.NotSettledYet;
+
                 return false;
             }
 

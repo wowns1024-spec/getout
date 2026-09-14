@@ -174,6 +174,110 @@ namespace GetOut.Network.Tests
         }
 
         /// <summary>
+        /// <b>UX/UI 확인 사례 1</b> — 확정 캐시가 전혀 없고 제공이 닫혔으면
+        /// <c>NotSettledYet</c> 이다.
+        ///
+        /// <para>
+        /// <c>ResultClosed</c> 가 아니다. 그 사유는 「확정은 있는데 줄 구간이 아니다」라서,
+        /// 나온 적 없는 결과를 「있었다」고 말하게 된다.
+        /// </para>
+        /// </summary>
+        [Test]
+        public void 확정이_없는_채_제공이_닫히면_NotSettledYet이다()
+        {
+            var store = new MatchResultStore();
+
+            store.OnMatchBegan();
+            store.CloseProvision();
+
+            store.TryGetCurrent(HasSession, MatchOne, out _, out var reason);
+
+            Assert.That(reason, Is.EqualTo(MatchResultUnavailableReason.NotSettledYet));
+        }
+
+        /// <summary>
+        /// <b>UX/UI 확인 사례 2</b> — 확정 캐시가 없고 제공이 열려 있으며 마지막 게시가
+        /// 불완전했으면 조회 사유가 <c>Incomplete</c> 다.
+        ///
+        /// <para>
+        /// <b>이 갈래가 없으면 조회는 <c>Incomplete</c> 를 영영 안 낸다.</b> 확정이 없는
+        /// 상태 둘 — 아직 아무도 안 올렸거나, 올렸는데 걸렸거나 — 이 한 사유로 뭉쳐서
+        /// 화면이 「기다리면 나온다」와 「올라오는 것이 잘못됐다」를 구분할 수 없다.
+        /// </para>
+        /// </summary>
+        [Test]
+        public void 확정이_없고_마지막_게시가_불완전하면_Incomplete다()
+        {
+            var store = new MatchResultStore();
+
+            store.OnMatchBegan();
+
+            store.EvaluatePublish(
+                HasSession, HandleActive, MatchOne, Incomplete(MatchOne),
+                out var rejection, out _, out _);
+
+            Assert.That(rejection, Is.EqualTo(MatchResultRejected.Incomplete));
+
+            store.TryGetCurrent(HasSession, MatchOne, out _, out var reason);
+
+            Assert.That(reason, Is.EqualTo(MatchResultUnavailableReason.Incomplete));
+        }
+
+        /// <summary>
+        /// 그 뒤 제공이 닫히면 <c>NotSettledYet</c> 으로 돌아간다.
+        /// <b>고칠 수 있는 구간이 아니라</b> 화면이 할 수 있는 일이 「기다린다」와 같아진다.
+        /// </summary>
+        [Test]
+        public void 불완전_게시_뒤_제공이_닫히면_NotSettledYet이다()
+        {
+            var store = new MatchResultStore();
+
+            store.OnMatchBegan();
+            store.EvaluatePublish(
+                HasSession, HandleActive, MatchOne, Incomplete(MatchOne), out _, out _, out _);
+
+            store.CloseProvision();
+
+            store.TryGetCurrent(HasSession, MatchOne, out _, out var reason);
+
+            Assert.That(reason, Is.EqualTo(MatchResultUnavailableReason.NotSettledYet));
+        }
+
+        /// <summary>
+        /// <b>UX/UI 확인 사례 3</b> — 지난 경기의 확정 캐시를 든 채 새 경기가 서면
+        /// <c>MatchChanged</c> 다. <b>확정 캐시 부재 분기로 가지 않는다.</b>
+        /// </summary>
+        [Test]
+        public void 지난_확정을_든_채_새_경기가_서면_MatchChanged다()
+        {
+            var store = Settled(MatchOne);
+
+            store.OnMatchBegan();
+
+            store.TryGetCurrent(HasSession, MatchTwo, out _, out var reason);
+
+            Assert.That(reason, Is.EqualTo(MatchResultUnavailableReason.MatchChanged));
+        }
+
+        /// <summary>새 경기가 서면 지난 판의 불완전 게시 기록도 사라진다.</summary>
+        [Test]
+        public void 새_경기가_서면_지난_불완전_기록이_사라진다()
+        {
+            var store = new MatchResultStore();
+
+            store.OnMatchBegan();
+            store.EvaluatePublish(
+                HasSession, HandleActive, MatchOne, Incomplete(MatchOne), out _, out _, out _);
+
+            store.OnMatchBegan();
+
+            store.TryGetCurrent(HasSession, MatchId.None, out _, out var reason);
+
+            Assert.That(reason, Is.EqualTo(MatchResultUnavailableReason.NotSettledYet),
+                "새 판이 시작하자마자 Incomplete 가 나오면 안 된다");
+        }
+
+        /// <summary>
         /// <b>MatchChanged 가 ResultClosed 보다 앞이다.</b> 새 경기가 선 뒤에도 제공이
         /// 닫혀 있을 수 있는데, 그때 <c>ResultClosed</c> 를 내면 화면은 「지난 경기 결과를
         /// 잠깐 못 주는 것」으로 읽는다 — 실제로는 그 결과가 이미 남의 경기 것이다.
