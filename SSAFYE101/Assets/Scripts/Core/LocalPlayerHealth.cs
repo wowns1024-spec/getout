@@ -11,8 +11,8 @@ namespace GetOut.Core
     ///       여기서 float 비교로 다시 거르지 않는다.
     public static class LocalPlayerHealth
     {
-      
-        private static readonly Dictionary<int, (float current, float max)> values = new();
+
+        private static readonly Dictionary<int, (object publisher, float current, float max)> values = new();
         /// (sceneHandle, current, max)
         public static event Action<int, float, float> Changed;
 
@@ -32,15 +32,17 @@ namespace GetOut.Core
             return false;
         }
 
-        public static void Publish(int sceneHandle, float current, float max)
+        public static void Publish(int sceneHandle, object publisher, float current, float max)
         {
-            values[sceneHandle] = (current, max);
+            values[sceneHandle] = (publisher, current, max);   // 새 게시자가 소유권을 가져간다
             Changed?.Invoke(sceneHandle, current, max);
         }
 
-        public static void Clear(int sceneHandle)
+        public static void Clear(int sceneHandle,object publisher)
         {
-            if (!values.Remove(sceneHandle)) return;   // 없었으면 조용히
+            if (!values.TryGetValue(sceneHandle, out var v)) return;        // 없으면 조용히
+            if (!ReferenceEquals(v.publisher, publisher)) return;           // 내 것이 아니면 조용히
+            values.Remove(sceneHandle);
             Cleared?.Invoke(sceneHandle);
         }
 
