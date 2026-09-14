@@ -40,9 +40,10 @@ namespace GetOut.Interaction.Network
     //
     // 손(HeldSlot·HeldTrapKind)은 여기 복제된다 — HUD가 "든 것"을 읽는 자리. 확정은 Host. 재고가 바뀌면
     // (드롭·자동 교환·설치 완료·이탈) 매 틱 재검증으로 손을 되돌린다(HandSelection.Revalidate).
-    // 숫자키 비트는 계약 v1.2 요청분(Slot1~4 = 6~9, Network가 append)이다. 착륙 전에는 그 비트를 읽지 않는다 —
-    // 이름으로 착륙을 확인한다(SlotButtonMask). 그동안은 RequestHoldSlot(RPC)이 숫자키의 길이다. 휠 홀드 비트(G)는
-    // UI만 읽으니 여기서는 쓰지 않는다.
+    // 숫자키 비트는 계약 v1.2 요청분(Slot1~4 = 6~9, Network가 append)이다. <b>이름과 도착을 따로 본다</b> —
+    // 읽어도 되는 자리인지는 이름으로 정하고(SlotButtonMask), 임시 숫자키를 내릴지는 비트가 실제로 온 적이
+    // 있는지로 정한다(SlotBitsArrivedState). 둘을 한 기준으로 묶었더니 이름만 오고 비트는 안 와서 두 경로가
+    // 같이 죽었다(2026-09-14). 임시는 RequestHoldSlot(RPC)이고 휠 홀드 비트(G)는 UI만 읽으니 여기서는 안 쓴다.
     //
     // 대상 식별은 조준층(AimProbe — 눈→시선 구 캐스트, 거리순 히트) 한 프리미티브로 한다(조준층 통일, 사용자 확정
     // 2026-09-06 밤): 원거리는 두께 0·사거리, 근접은 두께 0.5·2m, E는 두께 0.35·4m. 히트의 분류(대상/통과/막힘)와
@@ -94,6 +95,18 @@ namespace GetOut.Interaction.Network
         private const int SlotButtonCount = 4;
         private static readonly int SlotButtonMask =
             SlotButtonContract.DetectMask(typeof(PlayerInputButton), Slot1Button, SlotButtonCount);
+
+        // <b>이름은 "읽어도 되는가"만 답한다. "오고 있는가"는 답하지 못한다.</b>
+        //
+        // 이름이 착륙해도 입력 어댑터가 그 비트를 채우지 않으면 값은 영영 0이다. 실제로 그랬다 —
+        // 계약 v1.2 enum 이 들어온 뒤에도 PlayerInputAdapter 는 여섯 버튼만 싣고 있었고, 임시 숫자키가
+        // 이름만 보고 스스로 내려가는 바람에 <b>두 경로가 동시에 죽어 손이 기본 무기에 고정됐다</b>
+        // (근접 무기를 주워도 좌클릭이 총을 쏜다는 신고로 드러났다, 2026-09-14).
+        //
+        // 그래서 임시를 내리는 조건은 이름이 아니라 <b>비트가 실제로 도착한 적이 있는가</b>다. 복제 값인
+        // 이유는 비트를 보는 쪽과 임시 키를 읽는 쪽이 다른 피어이기 때문이다 — 비트는 Host 의
+        // FixedUpdateNetwork 에만 오고, 임시 키는 입력 권한자의 Render 에서 읽는다.
+        [Networked] public NetworkBool SlotBitsArrivedState { get; private set; }
 
         // 손 — 좌클릭의 뜻. 기본값 0 = 기본 무기(경기 시작에 전원 지급). 함정일 때만 종류가 있다.
         [Networked] public byte HeldSlotState { get; private set; }
@@ -257,6 +270,20 @@ namespace GetOut.Interaction.Network
             {
                 // 스페이스바 = 금고 미니게임 키(조작 중일 때만). 입력 틱을 함께 넘긴다 — 2단계 바 판정의 기준 시각.
                 HandleMinigameKey();
+            }
+            // 비트가 실제로 온 적이 있는가 — 임시 숫자키 경로를 내리는 유일한 근거다(선언부 주석).
+            // 에지가 아니라 눌림 상태로 본다: 에지는 한 틱뿐이라 그 틱을 놓치면 영영 못 보지만,
+            // 상태는 누르고 있는 동안 매 틱 참이다. 한 번 참이면 되돌리지 않는다.
+            if (!SlotBitsArrivedState)
+            {
+                for (int i = 0; i < SlotButtonCount; i++)
+                {
+                    if (SlotButtonContract.IsLanded(SlotButtonMask, i) && input.Buttons.IsSet(Slot1Button + i))
+                    {
+                        SlotBitsArrivedState = true;
+                        break;
+                    }
+                }
             }
             // 숫자키 — 같은 틱에 둘이 오면 작은 번호가 이긴다(한 틱에 한 손). 착륙한 비트만 읽는다.
             for (int i = 0; i < SlotButtonCount; i++)
@@ -1028,7 +1055,7 @@ namespace GetOut.Interaction.Network
         // RequestHoldSlot으로 보낸다. RPC는 틱에 실리지 않아 전환이 한 틱 늦거나 롤백 중 어긋날 수 있고
         // 증폭 방지로 틱당 1건만 받는다 — 그래서 임시다.
         //
-        // 비트가 착륙하면 SlotButtonMask가 켜지면서 <b>숫자키 쪽만</b> 스스로 꺼진다. 두 경로가 같이 도는
+        // 비트가 도착하면(이름 착륙이 아니라 실제 도착) <b>숫자키 쪽만</b> 스스로 꺼진다. 두 경로가 같이 도는
         // 사고가 나지 않으므로 그 코드의 삭제는 정리 시점에 해도 된다.
         //
         // <b>두 임시의 끝나는 조건이 다르다</b> — 숫자키는 비트(계약 v1.2)가, T는 함정 휠(UI)이 대신한다.
@@ -1046,7 +1073,8 @@ namespace GetOut.Interaction.Network
             }
             // 숫자키만 비트에 자리를 내준다. T는 함정 휠(UI)이 대신하는 것이라 여기서 죽으면
             // 함정 종류를 고를 길이 통째로 사라진다 — 두 임시의 끝나는 조건이 다르다.
-            for (int i = 0; SlotButtonMask == 0 && i < SlotButtonCount; i++)
+            // 첫 누름에서는 이 경로와 비트가 같이 돌 수 있다(둘 다 같은 칸을 고르므로 결과가 같다).
+            for (int i = 0; !SlotBitsArrivedState && i < SlotButtonCount; i++)
             {
                 if (Input.GetKeyDown(KeyCode.Alpha1 + i))
                 {
