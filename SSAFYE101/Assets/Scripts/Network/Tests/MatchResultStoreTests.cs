@@ -138,6 +138,28 @@ namespace GetOut.Network.Tests
                 "세션 없음이 경기 변경·제공 종료보다 앞이다");
         }
 
+        /// <summary>
+        /// <b>조회가 실패해도 목록이 <c>null</c> 이 아니어야 한다.</b>
+        ///
+        /// <para>
+        /// 구조체 기본값은 생성자를 안 지나므로 <c>default</c> 를 그대로 내보내면
+        /// 목록이 <c>null</c> 이다. 실패한 조회의 값을 만지지 않는 것이 맞지만,
+        /// 방어적으로 <c>Count</c> 를 읽거나 로그에 찍는 경로가 실제로 있고
+        /// <b>조회 실패는 경기 중 내내 나오는 정상 흐름</b>이라 자주 지나간다.
+        /// </para>
+        /// </summary>
+        [Test]
+        public void 조회가_실패해도_스냅샷의_목록은_null이_아니다()
+        {
+            var store = new MatchResultStore();
+
+            store.TryGetCurrent(NoSession, MatchOne, out var snapshot, out _);
+
+            Assert.That(snapshot.Participants, Is.Not.Null);
+            Assert.That(snapshot.ThiefOutcomes, Is.Not.Null);
+            Assert.That(snapshot.ToString(), Is.Not.Empty, "ToString 도 Count 를 읽는다");
+        }
+
         [Test]
         public void 확정이_없으면_NotSettledYet이다()
         {

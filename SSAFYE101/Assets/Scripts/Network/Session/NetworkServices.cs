@@ -2197,11 +2197,20 @@ namespace GetOut.Network
             in MatchResultSnapshot snapshot,
             out MatchResultRejected rejection)
         {
-            // 조립기가 부른 횟수가 곧 시도 횟수다. 어느 검사에서 걸리든 센다 —
-            // 진단에서 보고 싶은 값은 「몇 번 두드렸나」다.
-            _publishAttemptsThisMatch++;
-
             var accepted = EvaluatePublish(handle, in snapshot, out rejection);
+
+            // 「이 경기에 대한 시도」만 센다. 아래 둘은 호출 자체가 이 판의 것이 아니라는
+            // 뜻이라, 세면 지난 경기 핸들이 남기고 간 호출이 새 판의 진단에 섞인다 —
+            // 실제로 하지 않은 재시도를 찾게 만든다.
+            //
+            // 나머지는 전부 센다. 어느 검사에서 걸리든 「몇 번 두드렸나」가 진단에서
+            // 보고 싶은 값이다.
+            if (accepted
+                || (rejection != MatchResultRejected.MatchIdMismatch
+                    && rejection != MatchResultRejected.NotRegistered))
+            {
+                _publishAttemptsThisMatch++;
+            }
 
             if (accepted)
             {
@@ -2322,6 +2331,11 @@ namespace GetOut.Network
         private void BeginFailureWatch(MatchId matchId)
         {
             if (_failureWatchActive) { return; }
+
+            // 제공이 닫힌 뒤에는 시작하지 않는다. 판정이 제공 구간 안에서만 일어난다는
+            // 보장을 「멈추는 쪽」 한 자리에만 걸어 두면, 그 자리가 어긋날 때 보장이
+            // 통째로 사라진다 — 여기서도 막아 두 겹으로 만든다.
+            if (_resultStore.IsProvisionOpen == false) { return; }
 
             // 번호가 없으면 셀 수 없다. 실패를 만들어도 어느 경기 것인지 말할 수 없고,
             // 조회하는 쪽이 번호로 가리므로 아무도 못 읽는다.
@@ -2481,16 +2495,20 @@ namespace GetOut.Network
         /// </summary>
         private void CloseResultProvision()
         {
+            // ⚠️ 시계를 아래 early return 보다 먼저 멈춘다. 뒤에 두면 이미 닫힌 구간에서
+            // 돌던 시계가 살아남아 5초 뒤에 알림을 낸다 — 조회는 제공 상태로 막히지만
+            // 알림은 그대로 나가서, 이미 로비로 돌아간 화면이 실패 알림을 받는다.
+            //
+            // 「멈추면 아무것도 만들지 않는다」가 이 계약의 보장이고, 그 보장이
+            // 이 한 줄의 위치에 걸려 있다.
+            StopFailureWatch();
+
             if (_resultStore.IsProvisionOpen == false) { return; }
 
             var closingMatchId = _resultStore.SettledMatchId;
 
             _resultStore.CloseProvision();
             _activePublisher = null;
-
-            // 시계도 같이 멈춘다. 멈추면 아무것도 만들지 않으므로, 결과 화면을 보다가
-            // 로비로 돌아간 사람에게 뒤늦은 실패 알림이 도착하지 않는다.
-            StopFailureWatch();
 
             MatchResultClosed?.Invoke(closingMatchId);
         }

@@ -146,8 +146,27 @@ namespace GetOut.Network
             return copy;
         }
 
+        /// <summary>
+        /// 조회가 실패했을 때 내주는 값. <b>목록이 비어 있을 뿐 <c>null</c> 이 아니다.</b>
+        ///
+        /// <para>
+        /// <b><c>default</c> 를 그대로 내보내면 안 된다.</b> 구조체 기본값은 생성자를
+        /// 지나지 않아 <see cref="Participants"/> 와 <see cref="ThiefOutcomes"/> 가
+        /// <c>null</c> 이고, 위 주석이 약속한 「<c>null</c> 이 아니다」가 그 자리에서 깨진다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>실패한 조회의 값을 만지지 않는 것이 맞지만</b>, 방어적으로 <c>Count</c> 를
+        /// 읽거나 로그에 통째로 찍는 경로가 실제로 있다 — <see cref="ToString"/> 도
+        /// <c>Count</c> 를 쓴다. 조회 실패는 경기 중 내내 나오는 정상 흐름이라
+        /// 그 경로가 자주 지나간다.
+        /// </para>
+        /// </summary>
+        public static MatchResultSnapshot Empty { get; }
+            = new MatchResultSnapshot(MatchId.None, MatchEndReason.None, false, null, null);
+
         public override string ToString()
             => $"MatchResult({MatchId}, {EndReason}, 집주인승리={HomeownerWins}, " +
-               $"참가자={Participants.Count}, 도둑결과={ThiefOutcomes.Count})";
+               $"참가자={Participants?.Count ?? 0}, 도둑결과={ThiefOutcomes?.Count ?? 0})";
     }
 }

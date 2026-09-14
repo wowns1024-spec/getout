@@ -360,9 +360,15 @@ namespace GetOut.Network
         /// </para>
         ///
         /// <code>
-        /// NoSession  &gt;  MatchChanged  &gt;  ResultClosed  &gt;  (캐시 있음 → 반환)
-        ///            &gt;  NotSettledYet
+        /// NoSession  &gt;  NotSettledYet  &gt;  MatchChanged  &gt;  ResultClosed  →  반환
         /// </code>
+        ///
+        /// <para>
+        /// <b>⚠️ <c>NotSettledYet</c> 의 자리가 계약 8절 목록과 다르다.</b> 그쪽은
+        /// 맨 뒤에 두는데, <b>확정이 없을 때 <c>ResultClosed</c> 를 내면 거짓말이 된다</b> —
+        /// 그 사유의 뜻이 「확정은 있는데 현재 결과로 줄 구간이 아니다」라서, 받는 쪽은
+        /// 「결과가 있었는데 지금 못 준다」로 읽는다. 실제로는 나온 적이 없다.
+        /// </para>
         ///
         /// <para>
         /// <b><c>MatchChanged</c> 가 <c>ResultClosed</c> 보다 앞인 것이 중요하다.</b>
@@ -389,7 +395,9 @@ namespace GetOut.Network
             out MatchResultSnapshot snapshot,
             out MatchResultUnavailableReason reason)
         {
-            snapshot = default;
+            // default 가 아니라 Empty 다. 구조체 기본값은 생성자를 안 지나 목록이
+            // null 이고, 받는 쪽이 실패 경로에서 Count 를 읽거나 로그에 찍으면 터진다.
+            snapshot = MatchResultSnapshot.Empty;
 
             if (hasSession == false)
             {
