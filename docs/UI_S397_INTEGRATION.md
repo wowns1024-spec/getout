@@ -41,15 +41,31 @@ S299와 S393의 릴레이 게시/정리 호출은 모두 유지한다. S363 원�
 
 - 통합 사본 전체 EditMode **1077/1077 통과**, 실패/스킵 0.
 - 제품 코드 컴파일 오류 없음.
-- 최초 휠 표시 실행 2회는 UnityEditor.Search.SearchDatabase 초기화 예외로 실패했다. 실패 로그와 캡처를 보존했으며 오류 제외 필터를 추가하지 않았다. 기존 WarmEditor 경로로 Editor 초기화를 분리한 후 재검증한다.
-- 화면 회귀·Windows 빌드의 최종 결과는 아래 후속 기록에 추가한다.
+- 최초 휠 표시 실행 2회는 UnityEditor.Search.SearchDatabase 초기화 예외로 실패했다. 실패 로그와 캡처를 보존했으며 오류 제외 필터를 추가하지 않았다. 기존 WarmEditor 경로로 Editor 초기화를 분리한 후 최종 **34개 확인·36장 캡처 통과**.
+- 설정 통합 **62개 확인·25장 캡처 통과**. 실제 Bootstrap Play와 Localization/QualitySettings를 사용했다. 게임 상태·휠 문맥은 주입했고, 설정 화면 전환은 지연 플랫폼 계약을 사용했다. 실제 G/Esc·마우스·OS 화면 전환 검증이 아니다.
+- 최종 검사 합계 **1173건**, 화면 캡처 **61장**. 전체 EditMode와 별도 실행 검사 수의 합계이며, 1173건 모두 단위 테스트라는 의미는 아니다. [휠 검사](ui_ux/S397_review/overlay-checks.txt), [설정 검사](ui_ux/S397_review/preferences-checks.txt).
+- Windows 64비트 Development 빌드 **Succeeded, errors=0**. 검증 소스 `bb68d3edc`, Bootstrap/Lobby/Game Main 포함, 상태 주입용 컴파일 기호 미사용. 실행 파일 `C:/w397-build-20260915/GetOut.exe`; 폴더 전체를 함께 배포해야 한다. 빌드 성공은 실행·네트워크 검증 성공과 다르다.
+- 이 통합 후보의 Windows 실제 입력·Host/Client·5인·로비 복귀/다음 경기 회귀는 미실행. 이전 개별 검증 결과를 이번 빌드의 검증으로 대신하지 않는다.
+- 원본 작업 사본 596개 출처 참조와 테스트 사본의 비교 대상 440행을 다시 해시 대조해 변경 0건을 확인했다. `SSAFYE101/test/`는 접근하지 않았다. 새 w397에서만 실행·빌드가 만든 폰트/렌더/프로젝트 설정 차이를 별도 diff로 보관한 뒤 HEAD로 복원했다. 자동 생성 Addressables link/meta는 미추적 상태로 보존했다.
 - 기존 개별 작업의 오프라인/주입 검사와 실제 네트워크 검증 범위를 섞지 않는다. 이번 통합만으로 Host/Client·5인 검증 완료를 선언하지 않는다.
+
+대표 실제 Editor 실행 캡처(주입 상태 포함):
+
+![한국어 휠 표시](ui_ux/S397_review/ko-open-1920.png)
+
+![영어 그래픽 설정](ui_ux/S397_review/en-graphics-1440.png)
 
 ## 아침 테스트와 남은 작업
 
-1. 검증된 main 반영 커밋을 확인한 뒤 Bootstrap.unity를 열어 실행한다.
+1. 현재는 main 반영 전 통합 후보다. 우선 제공한 빌드 폴더 또는 `C:/w397/SSAFYE101`의 Bootstrap.unity로 후보를 검증한다. main을 사용할 때는 실제 병합 커밋부터 확인한다.
 2. 메인 메뉴 → 방 생성/참가 → 로비 머리 마커 → 게임 진입의 공통 HUD·체력/무기 → Esc 메뉴·그래픽/언어 저장을 확인한다.
 3. 집주인 실제 G/함정 데이터·미리보기는 후속 S362에서 연결한다.
 4. 개인 결과·관전, 나머지 상태 공급, 장비 입력, 전체 HUD 시각/다중 참가자, 볼륨/감도 계약을 순서대로 이어간다.
 
-모듈 dev/main 및 전체 main MR은 저장소의 리뷰 조건을 확인한 뒤 병합한다. 제출/병합 상태는 최종 보고에서 정확한 MR·커밋과 함께 기록한다.
+## 원격 반영 상태와 병합 게이트
+
+- Jira S396/S397, S397 진행 중.
+- [MR !358](https://lab.ssafy.com/s15-metaverse-game-sub1/S15P21E101/-/merge_requests/358): 통합 기능 브랜치 → UX/UI/dev, Draft. 코드·검증 자료 제출 완료, 병합 전.
+- UX/UI/dev → UX/UI/main → main은 아직 반영되지 않았다. 다른 팀원 리뷰/승인과 미실행 실제 플레이 회귀의 처리 합의가 남아 있다. 개인 GIT_RULES.md의 모듈 main 리뷰 및 미실행 검증 보류 조건을 임의로 면제하지 않았다.
+- Git 전송은 가능했지만 GitLab API 인증은 실패했다. 브라우저 UI 자동화는 현재 URL 확인 제한으로 이번 실행에서 중단됐다. 따라서 MR 상태 변경/승인/병합을 실행했다고 보고하지 않는다.
+- 다음 순서: MR !358 검토·Ready/병합 → 모듈 main MR 리뷰/병합 → 전체 main MR 리뷰/병합 → 최종 main SHA로 아침 플레이테스트 → S362 실제 G/함정 데이터 연결.
