@@ -31,8 +31,22 @@ namespace GetOut.Network
         /// </summary>
         private bool _provisionOpen;
 
+        private bool _hasFailure;
+        private MatchResultPublishFailure _failure;
+
         /// <summary>보관 중인 결과가 있는가. <b>제공 가능 여부와는 별개다.</b></summary>
         public bool HasSettled => _hasSettled;
+
+        /// <summary>
+        /// 지금 화면에 내줄 실패가 서 있는가.
+        ///
+        /// <para>
+        /// <b>이것은 런타임 상태다.</b> 무슨 일이 있었는지를 적는 진단 기록은 로그로만
+        /// 남고 여기 실리지 않는다 — 같은 「남는다」가 둘을 가리키면 읽는 쪽이
+        /// 「제공이 끝났는데 왜 아직 실패가 조회되나」를 묻게 된다.
+        /// </para>
+        /// </summary>
+        public bool HasFailure => _hasFailure;
 
         /// <summary>보관 중인 결과의 경기 번호. 없으면 <see cref="MatchId.None"/>.</summary>
         public MatchId SettledMatchId => _hasSettled ? _settled.MatchId : MatchId.None;
@@ -53,6 +67,11 @@ namespace GetOut.Network
         public void OnMatchBegan()
         {
             _provisionOpen = true;
+
+            // 지난 경기의 실패는 여기서 사라진다. 저장(확정 결과)과 달리 실패는
+            // 남겨 둘 이유가 없다 — 「지난 경기가 실패했다」를 새 경기 화면에
+            // 내줄 자리가 없고, 번호로 가리려 해도 조회하는 쪽이 그 번호를 모른다.
+            ClearFailure();
         }
 
         /// <summary>
@@ -66,6 +85,11 @@ namespace GetOut.Network
         public void CloseProvision()
         {
             _provisionOpen = false;
+
+            // 실패는 여기서 비운다. 내줄 구간이 아니고 다시 열리지도 않으므로
+            // 들고 있을 이유가 없다 — 확정 결과와 다른 점이다. 그쪽은 ResultClosed
+            // 라는 답을 내야 해서 남기지만, 실패는 조회가 그냥 false 다.
+            ClearFailure();
         }
 
         /// <summary>
@@ -76,6 +100,69 @@ namespace GetOut.Network
             _hasSettled = false;
             _settled = default;
             _provisionOpen = false;
+
+            ClearFailure();
+        }
+
+        /// <summary>
+        /// 지속 실패를 세운다. <b>판정은 부르는 쪽이 한다.</b>
+        ///
+        /// <para>
+        /// 이 클래스는 「언제 실패인가」를 모른다 — 그것은 국면과 시계를 보는 쪽의
+        /// 일이고, 여기는 <b>세워진 실패를 언제까지 내주는가</b>만 답한다.
+        /// </para>
+        /// </summary>
+        public void SetFailure(in MatchResultPublishFailure failure)
+        {
+            _failure = failure;
+            _hasFailure = true;
+        }
+
+        /// <summary>
+        /// 런타임 실패 상태를 비운다. <b>진단 기록은 로그에 남고 여기와 무관하다.</b>
+        ///
+        /// <para>
+        /// 비우는 때는 넷이다 — 게시 성공 · 제공 종료 · 경기 변경 · 세션 종료.
+        /// 넷 다 이 클래스 안에서 불린다.
+        /// </para>
+        /// </summary>
+        public void ClearFailure()
+        {
+            _hasFailure = false;
+            _failure = default;
+        }
+
+        /// <summary>
+        /// 지금 화면에 내줄 실패를 답한다.
+        ///
+        /// <code>
+        /// true    지금이 제공 구간이고, 이번 경기의 실패가 판정돼 있다
+        /// false   제공이 닫혔다 · 경기가 바뀌었다 · 세션이 없다 · 실패가 없다
+        /// </code>
+        ///
+        /// <para>
+        /// <b>앞의 셋은 이미 <see cref="ClearFailure"/> 로 비워져 있다.</b> 그래도
+        /// 여기서 다시 보는 것은, <b>비우는 자리를 하나라도 빠뜨렸을 때 조회가
+        /// 옛 실패를 내주지 않게</b> 하기 위해서다 — 비우기는 사건마다 불러야 하고
+        /// 그 사건을 놓치면 조용히 새지만, 이 검사는 매번 돈다.
+        /// </para>
+        /// </summary>
+        public bool TryGetFailure(
+            bool hasSession, MatchId currentMatchId, out MatchResultPublishFailure failure)
+        {
+            failure = default;
+
+            if (_hasFailure == false) { return false; }
+            if (hasSession == false) { return false; }
+            if (_provisionOpen == false) { return false; }
+
+            // 새 경기의 번호가 실제로 나타났을 때만 지난 것으로 본다 —
+            // 번호를 못 읽는다는 사실만으로는 아니다. 확정 결과 조회와 같은 규칙이다.
+            if (currentMatchId.IsValid && currentMatchId != _failure.MatchId) { return false; }
+
+            failure = _failure;
+
+            return true;
         }
 
         /// <summary>
@@ -90,6 +177,9 @@ namespace GetOut.Network
         {
             _settled = snapshot;
             _hasSettled = true;
+
+            // 늦게라도 성공했으면 실패는 사라진다. 화면은 결과로 대체된다.
+            ClearFailure();
         }
 
         /// <summary>
