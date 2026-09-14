@@ -920,7 +920,8 @@ namespace GetOut.Network
                 PlayerLeft = HandlePlayerLeft,
                 HostLost = HandleHostLost,
                 Disconnected = HandleDisconnected,
-                SceneLoadDone = HandleSceneLoadDone
+                SceneLoadDone = HandleSceneLoadDone,
+                SceneLoadStarting = HandleSceneLoadStarting
             };
 
             // 프리팹이 없으면 스포너를 만들지 않는다.
@@ -2205,6 +2206,51 @@ namespace GetOut.Network
         private void ReleaseHandle(MatchResultPublisherHandle handle)
         {
             if (ReferenceEquals(_activePublisher, handle)) { _activePublisher = null; }
+        }
+
+        /// <summary>
+        /// 씬 전환이 <b>시작됐다.</b> 결과 제공을 닫는다.
+        ///
+        /// <para>
+        /// <b>완료가 아니라 시작이다.</b> 완료에서 닫으면 전환 시작과 완료 사이가
+        /// 뚫린다 — 그 구간에 조회가 오면 다음 씬으로 가는 중인데도 지난 경기
+        /// 결과가 현재 값으로 나간다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>지금은 모든 목적지에서 닫는다.</b> 계약은 「목적지를 보고 가른다」로
+        /// 적었고 그 판정 자리가 여기인데, <b>우리 씬 셋 사이의 전환은 전부 닫아야
+        /// 하는 것들이다</b> — 파티 로비 복귀도, 다음 경기도. 「결과 표시를 유지하는
+        /// 씬 이동」은 아직 없다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>그래도 목적지를 읽어 로그로 남긴다.</b> 그런 이동이 생기면 여기에 예외를
+        /// 더하게 되는데, 그때 <b>어떤 목적지들이 실제로 지나갔는지</b>를 알아야 무엇을
+        /// 예외로 둘지 정할 수 있다. <b>조건문을 미리 만들어 두지 않는 이유는 아무것도
+        /// 가르지 않는 조건이 「판정이 있다」는 착각을 주기 때문이다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// <b>씬 개수가 1 이 아니어도 닫는다.</b> 우리 전이는 단일 로드라 그것은
+        /// 모르는 경로인데, <b>모를 때는 닫는 쪽이 안전하다</b> — 안 닫으면 결과가
+        /// 조용히 새어 나가고 예외도 로그도 안 남는다. 개수는 로그에 적어 둔다.
+        /// </para>
+        /// </summary>
+        private void HandleSceneLoadStarting(SceneRef destination, int sceneCount)
+        {
+            var isPartyLobby = _partyLobbyScene.IsValid && destination == _partyLobbyScene;
+            var wasOpen = _resultStore.IsProvisionOpen;
+
+            // 완료 기준에 있는 로그다 — Host·Client 각각에서 목적지와 종료 시점이
+            // 남아야 피어별로 대조할 수 있다. 한쪽만 찍히면 「언제 닫혔나」를
+            // 비교할 대상이 없다.
+            Debug.Log(
+                $"씬 전환이 시작됐습니다 — 목적지={destination} 씬수={sceneCount} " +
+                $"파티로비={isPartyLobby} 제공열림이었나={wasOpen}",
+                this);
+
+            CloseResultProvision();
         }
 
         /// <summary>

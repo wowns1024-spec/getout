@@ -6,11 +6,15 @@ using Fusion.Sockets;
 namespace GetOut.Network
 {
     /// <summary>
-    /// <see cref="INetworkRunnerCallbacks"/> 중 우리가 쓰는 넷만 델리게이트로 넘기는 중계기.
+    /// <see cref="INetworkRunnerCallbacks"/> 중 우리가 쓰는 것만 델리게이트로 넘기는 중계기.
     ///
-    /// 인터페이스가 19개를 요구하는데 그중 넷만 필요하다.
-    /// <see cref="NetworkServices"/> 에 직접 구현하면 빈 메서드 열다섯 개가 섞여
+    /// 인터페이스가 19개를 요구하는데 몸을 채운 것은 여덟이고 나머지 열하나는 비어 있다.
+    /// <see cref="NetworkServices"/> 에 직접 구현하면 그 빈 메서드들이 섞여
     /// "얇은 래퍼" 라는 그 파일의 목적이 흐려진다. 그래서 여기로 뺐다.
+    ///
+    /// <b>이 개수는 콜백을 채우거나 비울 때마다 어긋난다.</b> 실제로 「넷 · 열다섯」으로
+    /// 적혀 있다가 2026-09-14 에 세어 고쳤다 — 그 사이 입력과 씬 로드가 늘었는데
+    /// 숫자를 안 고쳤다.
     ///
     /// 러너에는 <c>runner.AddCallbacks(relay)</c> 로 등록한다.
     /// </summary>
@@ -71,6 +75,34 @@ namespace GetOut.Network
         /// 그래서 여기서 다시 세워야 한다.
         /// </summary>
         public Action SceneLoadDone;
+
+        /// <summary>
+        /// 네트워크 씬 전환이 <b>시작됐다.</b> 모든 피어에서 불린다.
+        ///
+        /// <para>
+        /// <b>완료가 아니라 시작이어야 하는 자리가 있다.</b> 결과 제공을 완료에서
+        /// 닫으면 전환 시작과 완료 사이가 뚫린다 — 그 구간에 조회가 오면
+        /// 다음 씬으로 가는 중인데도 지난 경기 결과가 현재 값으로 나간다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>목적지를 같이 넘긴다.</b> 2026-09-14 실측에서 이 시점의
+        /// <c>runner.SceneInfo</c> 가 <b>이미 목적지</b>였다 — 출발지가 아니다.
+        /// 받는 쪽이 그 값으로 「어디로 가는 전환인가」를 가린다.
+        /// </para>
+        ///
+        /// <para>
+        /// 씬 개수도 같이 넘긴다. 우리 전이는 단일 로드이므로 <b>1 이 아니면 우리가
+        /// 모르는 경로</b>이고, 받는 쪽이 그것을 로그로 남길 수 있어야 한다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>세션의 첫 씬 로드에는 오지 않는다</b> — Fusion 이 그 로드에는 콜백을
+        /// 내지 않는다(2026-09-09 측정). 돌고 있는 러너에 <c>LoadScene</c> 을 부를
+        /// 때만 온다.
+        /// </para>
+        /// </summary>
+        public Action<SceneRef, int> SceneLoadStarting;
 
         public void OnPlayerJoined(NetworkRunner runner, PlayerRef player)
         {
@@ -200,74 +232,37 @@ namespace GetOut.Network
             ProvideInput?.Invoke(input);
         }
 
-        public void OnSceneLoadDone(NetworkRunner runner)
-        {
-            // ⚠️ 임시 실측 로그 (S15P21E101-343). 이 자리의 대조군이다 —
-            // 완료 시점에는 SceneInfo 가 목적지라는 것이 이미 알려져 있고
-            // (NetworkServices.IsPartyLobbyLoaded 가 그 전제로 돈다),
-            // 시작 시점과 값이 다르면 「시작에는 아직 옛 씬」이 증명된다.
-            // 답을 얻으면 이 줄은 지운다.
-            LogSceneInfoProbe(runner, "SceneLoadDone");
-
-            SceneLoadDone?.Invoke();
-        }
+        public void OnSceneLoadDone(NetworkRunner runner) => SceneLoadDone?.Invoke();
 
         /// <summary>
-        /// ⚠️ 임시 실측용 (S15P21E101-343). <b>제품 코드가 아니다.</b>
+        /// 씬 전환이 시작됐다. <b>목적지를 읽어 넘긴다.</b>
         ///
         /// <para>
-        /// 씬 전환 <b>시작</b> 시점에 <c>runner.SceneInfo</c> 가 목적지를 가리키는지
-        /// 출발지를 가리키는지를 잰다. 그 답이 결과 제공을 어디서 닫을지를 정한다 —
-        /// 목적지면 <c>OnSceneLoadStart</c> 에서 닫고, 출발지면 씬 정보 변경 훅으로
-        /// 옮겨야 한다.
+        /// <b>이 자리는 원래 빈 몸이었다.</b> 2026-09-14 실측으로 이 시점의
+        /// <c>SceneInfo</c> 가 <b>이미 목적지</b>임을 확인하고 채웠다 — 출발지였다면
+        /// 여기서는 「어디로 가는가」를 알 수 없어 다른 훅을 써야 했다.
         /// </para>
         ///
         /// <para>
-        /// <b>값을 그대로 찍고 판단은 사람이 한다.</b> 처음에는 활성 씬과 비교하려고
-        /// <c>SceneRef.FromIndex(active.buildIndex)</c> 를 불렀다가
-        /// <c>ArgumentOutOfRangeException</c> 으로 <b>제품 흐름을 끊었다</b> —
-        /// 활성 씬이 빌드 목록 밖(-1)일 수 있다. <c>NetworkServices.IsPartyLobbyLoaded</c>
-        /// 주석이 「로컬 활성 씬을 쓰지 않는다」고 이미 적어 둔 자리다.
+        /// <b>판정하지 않고 값만 넘긴다.</b> 「이 목적지가 결과 제공을 닫을 대상인가」는
+        /// 로비 씬이 무엇인지 아는 쪽의 일이고, 이 중계기는 그것을 모른다.
         /// </para>
         ///
         /// <para>
-        /// <b>통째로 try-catch 로 감싼다.</b> 실측용 코드가 콜백 체인을 끊으면
-        /// 그 뒤의 <c>SceneLoadDone</c> 구독자가 돌지 않는다 — 실제로 한 번 그랬다.
+        /// <b>개수가 0 이어도 부른다.</b> 목적지가 없는 전환은 우리 경로에 없지만,
+        /// 여기서 조용히 삼키면 <b>받는 쪽이 「전환이 있었다」는 사실조차 못 본다</b> —
+        /// 결과 제공이 열린 채 남는 쪽이 더 위험하다.
         /// </para>
         /// </summary>
-        private static void LogSceneInfoProbe(NetworkRunner runner, string where)
+        public void OnSceneLoadStart(NetworkRunner runner)
         {
-            try
-            {
-                if (runner == null)
-                {
-                    UnityEngine.Debug.Log($"[343-실측] {where} · runner 가 null 이다");
-                    return;
-                }
+            if (runner == null) { return; }
 
-                var info = runner.SceneInfo;
-                var active = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            var info = runner.SceneInfo;
+            var destination = info.SceneCount > 0 ? info.Scenes[0] : default;
 
-                var scenes = new System.Text.StringBuilder();
-
-                for (var i = 0; i < info.SceneCount; i++)
-                {
-                    if (i > 0) { scenes.Append(", "); }
-                    scenes.Append(info.Scenes[i].ToString());
-                }
-
-                UnityEngine.Debug.Log(
-                    $"[343-실측] {where} · SceneCount={info.SceneCount} · " +
-                    $"Scenes=[{scenes}] · " +
-                    $"활성씬 buildIndex={active.buildIndex} 이름={active.name} · " +
-                    $"IsServer={runner.IsServer}");
-            }
-            catch (Exception e)
-            {
-                UnityEngine.Debug.Log($"[343-실측] {where} · 재다가 던졌다: {e.GetType().Name} {e.Message}");
-            }
+            SceneLoadStarting?.Invoke(destination, info.SceneCount);
         }
-
         // ────────────────────────────────────────────────────────────
         //  쓰지 않는 콜백 — 인터페이스가 요구해서 비워둔다
         // ────────────────────────────────────────────────────────────
@@ -291,13 +286,6 @@ namespace GetOut.Network
 
         public void OnReliableDataReceived(
             NetworkRunner runner, PlayerRef player, ReliableKey key, ReadOnlySpan<byte> data) { }
-
-        // ⚠️ 임시 실측 로그 (S15P21E101-343). 원래 빈 몸이었고, 이 자리가
-        // 결과 제공을 닫을 후보다. 재는 것이 끝나면 실제 구현으로 덮는다.
-        public void OnSceneLoadStart(NetworkRunner runner)
-        {
-            LogSceneInfoProbe(runner, "SceneLoadStart");
-        }
 
         public void OnSessionListUpdated(NetworkRunner runner, List<SessionInfo> sessionList) { }
 
