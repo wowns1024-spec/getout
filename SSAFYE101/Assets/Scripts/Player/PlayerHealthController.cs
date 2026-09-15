@@ -210,7 +210,7 @@ namespace GetOut.Player
         {
 
             if (!isLocalAvatar) return;
-            LocalPlayerHealth.Clear(mySceneHandle,this);
+            LocalPlayerHealth.Clear(mySceneHandle, this);
         }
     }
 }
