@@ -20,6 +20,11 @@ namespace GetOut.Interaction.Network
         // 붙은 대상"을 후보에서 제외하는 데 쓴다(자기 자신이 항상 최근접이 되는 문제).
         PlayerRef InputAuthority { get; }
 
+        // 십자선이 UI 에 알리는 이름표 — 종류와 식별값(함정 = PlacementId, 바닥 장비 = ItemId, 그 밖엔 0).
+        // 판정이 아니다: 후보 자격(IsCandidateFor)이 통과한 대상에만 붙는다.
+        InteractableKind Interactable { get; }
+        int InteractableId { get; }
+
         // 지금 이 요청자(역할 포함)의 후보가 될 수 있는가 — 릴레이의 최근접 경쟁에 들어갈 자격이다.
         // 판정이 아니라 탐색 컷이고, 기준은 역할 분리다(사용자 확정 2026-09-06): 내 역할로 어떤 행위도
         // 성립하지 않는 대상은 후보가 아니다 — 집주인에게 금고·하수구·자동차·도둑 전용 장비, 도둑에게
