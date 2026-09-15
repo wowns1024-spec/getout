@@ -1,0 +1,88 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9620f8c34305754d8cc9a7e49e852d9, type: 3}
+  m_Name: MenuEn
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.StringTable
+  m_LocaleId:
+    m_Code: en
+  m_SharedData: {fileID: 11400000, guid: 749aec620d501f246a0c8e260d821346, type: 2}
+  m_Metadata:
+    m_Items: []
+  m_TableData:
+  - m_Id: 1292226560
+    m_Localized: Game menu
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1338363904
+    m_Localized: 'The match continues
+
+      while this menu is open.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1342558208
+    m_Localized: Continue
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1342558209
+    m_Localized: Settings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1342558210
+    m_Localized: Leave match
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1342558211
+    m_Localized: Quit game
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1342558212
+    m_Localized: Close
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1342558213
+    m_Localized: Cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1342558214
+    m_Localized: Leave this match?
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1342558215
+    m_Localized: Quit the game?
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1342558216
+    m_Localized: 'If the host leaves, the current session ends.
+
+      If results
+      are not finalized, currency and ranking rewards may not be granted to any player.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1342558217
+    m_Localized: 'If the homeowner leaves, the match is interrupted.
+
+      Other
+      players return to the party lobby. No currency or ranking rewards are granted
+      for this match.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1342558218
+    m_Localized: 'Leave this session and return to the main menu.
+
+      Leaving
+      before your personal result is finalized counts as a disconnect and grants
+      no personal rewards.'
+    m_Metadata:
+      m_Items: []
+  references:
+    version: 2
+    RefIds: []

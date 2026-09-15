@@ -51,6 +51,9 @@ namespace GetOut.Interaction
             return byKind.TryGetValue(kind, out int count) ? count : 0;
         }
 
+        // 총 소지 한도. UI 휠이 "몇 개 중 몇 개"를 그리려면 필요하다.
+        public int MaxCarried => _maxCarried;
+
         public bool IsFull(int ownerId) => TotalCount(ownerId) >= _maxCarried;
 
         // 획득·회수 반환의 유일한 입구. 한도에 도달했으면 거부한다 —

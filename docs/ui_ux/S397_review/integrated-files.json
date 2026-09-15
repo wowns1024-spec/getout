@@ -1,0 +1,3678 @@
+[
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData.meta",
+    "task": 325,
+    "sha256": "e7b55910fd7479d9e6b1eaed91a0da3e6541c1bcb9abad9f2b4e58d868e8a6b6",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AddressableAssetSettings.asset",
+    "task": 325,
+    "sha256": "8c6794f9b38df46fc6c1120eb18ff9deeafa9291b0ab747ba5519c4eee78c5a3",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AddressableAssetSettings.asset.meta",
+    "task": 325,
+    "sha256": "fb26df9978bcfb0a3196a53e6af7314d3ddcf5043433d1460452b17ac3c90e42",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroupTemplates.meta",
+    "task": 325,
+    "sha256": "2c11dafeb895948afb25de9fc07dec5bb59acc8dc8345a5da7d40fcbcad3f017",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroupTemplates/Packed Assets.asset",
+    "task": 325,
+    "sha256": "1ae0cb737e71360d8a8ea5fecb88bf19cb11bd5cdc6fd5fe30b2120cc82be93c",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroupTemplates/Packed Assets.asset.meta",
+    "task": 325,
+    "sha256": "28aac79d0ee1f42c7481fb87c7683ad4bd769f0a63bc5c6fdbe16b585a2607e4",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups.meta",
+    "task": 325,
+    "sha256": "e76cc2ce5a247d3928b0a9c328fec1b26b486552f57c4781e5b47ea4426f2cb3",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Default Local Group.asset",
+    "task": 325,
+    "sha256": "679cbce492b023d723c8274081767887842b7e8dd96ea6cc5b8409253f10bc55",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Default Local Group.asset.meta",
+    "task": 325,
+    "sha256": "ece1d393f120d5edd3475c7996d14f46417c3763e8cbe0ebd90f56293ba5d69e",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Localization-Assets-Shared.asset",
+    "task": 325,
+    "sha256": "148ee93f87acd7342ce446ead6cb7c3defb35785affc13fecc49928a2a29c1ab",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Localization-Assets-Shared.asset.meta",
+    "task": 325,
+    "sha256": "5cdf77a94b20980bdeac77bf765926cab487c2e4ed762b7c6e76d549b6e4cc4f",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Localization-Locales.asset",
+    "task": 325,
+    "sha256": "7650756b8bdff715bb66ecf47bd59ebab32df02b9d619e32f9819763210836fd",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Localization-Locales.asset.meta",
+    "task": 325,
+    "sha256": "3578e8db8955550c49c8aa51387cadf4cbb80db41090dff1bad9a8b783d6ec58",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Localization-String-Tables-en.asset",
+    "task": 325,
+    "sha256": "e15bdf6e2aae46099979d2c0097f1a03f6cad781b52e182e188e3bc8f27e530c",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Localization-String-Tables-en.asset.meta",
+    "task": 325,
+    "sha256": "c9053d40da4b83770df2c1672efa08c35d927830b82cba2eda9eefbd80ab2445",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Localization-String-Tables-ko.asset",
+    "task": 325,
+    "sha256": "4ece305be1846b50073a6dc9d1e20eca5f0edf7e29f020528bc8a29fd3ada902",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Localization-String-Tables-ko.asset.meta",
+    "task": 325,
+    "sha256": "a2a05b47b2f4b0ae5de1130d628d4071e75e26b274fea9c2d10126c9fb297f0a",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas.meta",
+    "task": 325,
+    "sha256": "d8e7481dd3c09e87e1b795f2d8123b61345b6c8661fa528d103ae2a60aa1a58d",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Default Local Group_BundledAssetGroupSchema.asset",
+    "task": 325,
+    "sha256": "fcc13d482312ab400bd845660355aa76aa72bb04271fdbcd5de779454a4628f5",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Default Local Group_BundledAssetGroupSchema.asset.meta",
+    "task": 325,
+    "sha256": "4f2d44d8c725ce516f98e9a640dc8717bef22ffb14c2ab5c6cb3d9eea197d557",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Default Local Group_ContentUpdateGroupSchema.asset",
+    "task": 325,
+    "sha256": "cf472347d9c2526b6c4365cb099513c4adf3ba47af9158a09201c36aa1d9e9aa",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Default Local Group_ContentUpdateGroupSchema.asset.meta",
+    "task": 325,
+    "sha256": "6188fee8e3e314b0010cf399a79da0805787f182a541161f3307b42c887a0d7e",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-Assets-Shared_BundledAssetGroupSchema.asset",
+    "task": 325,
+    "sha256": "bd7a555a1754016c4ebe9c8e1817a4a5330fea888460e082ad3b1f6028aec709",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-Assets-Shared_BundledAssetGroupSchema.asset.meta",
+    "task": 325,
+    "sha256": "edf1839e23b61ca04f987498da3a66b8d9cd52f2774e72954444388c40d0f015",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-Assets-Shared_ContentUpdateGroupSchema.asset",
+    "task": 325,
+    "sha256": "70cec22a3f006d0d9fb79535d92f084a392694e1f1feaaa7612ad5f585b0c040",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-Assets-Shared_ContentUpdateGroupSchema.asset.meta",
+    "task": 325,
+    "sha256": "39395ead4c0f3d818917aecf4d09b375fd069bbe2ed2b87a191caccf327f0ed1",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-Assets-Shared_LocalizationGroupSchema.asset",
+    "task": 325,
+    "sha256": "c27a876081087f287186f39be72fde63ded1e50be3c5e3ad3777edbaba1b28eb",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-Assets-Shared_LocalizationGroupSchema.asset.meta",
+    "task": 325,
+    "sha256": "4f551a7c201e3c48e095eac4e7f7031611c0f402f266216623ae8b137d3f100b",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-Locales_BundledAssetGroupSchema.asset",
+    "task": 325,
+    "sha256": "9bfb99865372cd13f7d8ad451d5ec0170dfb38aa2660e40294733142b195d587",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-Locales_BundledAssetGroupSchema.asset.meta",
+    "task": 325,
+    "sha256": "515b0277465760eaf01eeca65c104b90cee21bd94f4bff4e8feb36e6f210bd33",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-Locales_ContentUpdateGroupSchema.asset",
+    "task": 325,
+    "sha256": "9f14bb3d462c167c4e6fbc078842a72451c4a2418673eeabc3f8c79c4cdfb43f",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-Locales_ContentUpdateGroupSchema.asset.meta",
+    "task": 325,
+    "sha256": "0b252ecfc52ab89bad3ada3f0243365c3b4f4232636854e4ab936f501591c06c",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-Locales_LocalizationGroupSchema.asset",
+    "task": 325,
+    "sha256": "31c21390578cdbed5b97278189a88ba77c83f290d97cd75ca02541e9add17c01",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-Locales_LocalizationGroupSchema.asset.meta",
+    "task": 325,
+    "sha256": "3c5a996ea0b25711a68834d4cdc3dcb2ea62dee6e0f4c36de01bc5edd204097d",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-String-Tables-en_BundledAssetGroupSchema.asset",
+    "task": 325,
+    "sha256": "c357a25ce1ab36413fca4a05c20e92f8a904c3469fd697cb0bfa8ff45d7163e8",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-String-Tables-en_BundledAssetGroupSchema.asset.meta",
+    "task": 325,
+    "sha256": "0ff8c24539019e42c676b1a510f136a989949eb571fff7ea48333ed9e12d3df9",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-String-Tables-en_ContentUpdateGroupSchema.asset",
+    "task": 325,
+    "sha256": "866103b6668a2b493fa0b5f29640c577c7951d0f9f9fa221c25b97fbcc91240b",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-String-Tables-en_ContentUpdateGroupSchema.asset.meta",
+    "task": 325,
+    "sha256": "b067015188c92a1dcd9beaed60404544225b1ec72611cb9cd4d2d38a1316238d",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-String-Tables-en_LocalizationGroupSchema.asset",
+    "task": 325,
+    "sha256": "acb0183052bb3bf98f1d8edda0a8dc91a3363cc5373c3191077b637f770cd318",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-String-Tables-en_LocalizationGroupSchema.asset.meta",
+    "task": 325,
+    "sha256": "882be5255b0175ccb46a30d978f1b8c18c030bf51d7bbea74798e4646bf7e130",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-String-Tables-ko_BundledAssetGroupSchema.asset",
+    "task": 325,
+    "sha256": "ed1ec8ead5c990eb2441a45fd3c9fd3a0302f908fd127be2c7228b11950f50c8",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-String-Tables-ko_BundledAssetGroupSchema.asset.meta",
+    "task": 325,
+    "sha256": "a2075b82f6cdf017c029ace84c5fe6bcca6f875750da5364e9784f479c5ce719",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-String-Tables-ko_ContentUpdateGroupSchema.asset",
+    "task": 325,
+    "sha256": "bc7503b4e6a935517349b1d505ea45b5d6a703016a1a9e55088edbdfa30a39a8",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-String-Tables-ko_ContentUpdateGroupSchema.asset.meta",
+    "task": 325,
+    "sha256": "c645d5c6bb4b676b8aa4ad364462131f456f75bc374d5028a573cef12b519ac7",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-String-Tables-ko_LocalizationGroupSchema.asset",
+    "task": 325,
+    "sha256": "6e57c50db939abef6c7b9585160cdab710627cbbba6dfb9341986a326c2caf10",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/AssetGroups/Schemas/Localization-String-Tables-ko_LocalizationGroupSchema.asset.meta",
+    "task": 325,
+    "sha256": "902a45add82152eb2df12db8ffd78f67ddeca341cb214de0ad361b33ebb53a2a",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/DataBuilders.meta",
+    "task": 325,
+    "sha256": "7fe7c41f7e6839961b1b35673f5313ce507053bcc3ad32f68fa39bf788c8d6af",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/DataBuilders/BuildScriptFastMode.asset",
+    "task": 325,
+    "sha256": "ec8fa6f7f04687b1ea742863ca9312cc48c78708d3bd04f5a80ee1c4289fa550",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/DataBuilders/BuildScriptFastMode.asset.meta",
+    "task": 325,
+    "sha256": "61cc0e415062486bd5006e91f578367ece9b625795dbba53e35edf730205389a",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/DataBuilders/BuildScriptPackedMode.asset",
+    "task": 325,
+    "sha256": "ca98b03b4bd46044981893af422aad5ec947f6b4923d5e7d732074ac0cf2d58c",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/DataBuilders/BuildScriptPackedMode.asset.meta",
+    "task": 325,
+    "sha256": "eeb9c617709d6a6ffd7f007a4e291b3db41685b12c08bfd6e349d81b62629a4a",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/DataBuilders/BuildScriptPackedPlayMode.asset",
+    "task": 325,
+    "sha256": "40aec021cfef83513030f6622569c31b4dc2eed74b6024c9ea8762ee981fd3bd",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/DataBuilders/BuildScriptPackedPlayMode.asset.meta",
+    "task": 325,
+    "sha256": "8efff134c69d372de3731401501f27955d9664902048b9437aab573b80c35082",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/DefaultObject.asset",
+    "task": 325,
+    "sha256": "e02e7f10a2b237676d501d6f4e8b1bd7825be3e6cc926c3cd50dea535d7fabbd",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/DefaultObject.asset.meta",
+    "task": 325,
+    "sha256": "d65a3bd93a05f350c67b98ef268824ccff646cb16f714d30bdbdc02651930869",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/ProfileDataSourceSettings.asset",
+    "task": 325,
+    "sha256": "f8de3d32f69bdd89cd640986e03089048c2254d92b7067f6d649e084d360fdfb",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/AddressableAssetsData/ProfileDataSourceSettings.asset.meta",
+    "task": 325,
+    "sha256": "b75d0793d3cc49e12936c79c53522db367eeb9c3a747039ec03db0c20c738430",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Prefabs/UI/MatchPhaseHud.prefab",
+    "task": 325,
+    "sha256": "f70162acf829a96b0866e7611eb59b121cfe80cb9a2b68893e7887a009c4cf2f",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Prefabs/UI/MatchPhaseHud.prefab.meta",
+    "task": 325,
+    "sha256": "9ecc5ea246673c0ad602bdd5437c760b70ffbae4fc5f883e47518fb0c21f271d",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scenes/UI/MatchHudGameProbe.unity",
+    "task": 325,
+    "sha256": "01722acbafd688df63e06c85d3ca1a1c8cf741508d1e900fec8b72cf3e7e3ab9",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scenes/UI/MatchHudGameProbe.unity.meta",
+    "task": 325,
+    "sha256": "a57cdeb9af6ff35d3a034816fab3fbdf4e9d6a1bfa4de4936e1caa64ee62065b",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scenes/UI/MatchPhaseHudPreview.unity",
+    "task": 325,
+    "sha256": "854344ba8fcebb5dc4ceb6dcd4a6f8528009e535d38b4a15724bb263b07c05ce",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scenes/UI/MatchPhaseHudPreview.unity.meta",
+    "task": 325,
+    "sha256": "390b9c558e0caa1a117628430d5008f44d69c1cdf4293880c5f8c42664a141f3",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/CombatEquipmentSource.cs",
+    "task": 346,
+    "sha256": "a5bc2744bb1748e2c917dfc981308d5ba16fcf0538a4ad11d2c2514d8e5a6bd1",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/CombatEquipmentSource.cs.meta",
+    "task": 346,
+    "sha256": "965db9d702b3fd912f3241c2cd43a6c888496141694c50f88fc60c5c6354c8e0",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/CombatHealthInstaller.cs",
+    "task": 346,
+    "sha256": "66120a1596031a3cc9d8d2ac2a46952fb3f718f22b56d3ffc8ea5ba35c2dc72b",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/CombatHealthInstaller.cs.meta",
+    "task": 346,
+    "sha256": "cbb95cdd9a90bc7e0ee5116026725accc154a6d307efdd2efd4dd877627ef2d3",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/CombatHealthPeerProbe.cs",
+    "task": 346,
+    "sha256": "25fd68d95483ab9f1b2fc7092aadbfa4304523b877865d18913fcc6e738f47e9",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/CombatHealthPeerProbe.cs.meta",
+    "task": 346,
+    "sha256": "a8a6a1b882a1bdf97e66b76a1765398dd507e35cb6ee0b1b1799b0b1a5a54fc7",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/CombatHealthRuntime.cs",
+    "task": 346,
+    "sha256": "08dcb8521782dba5dee0c1b885818f2b6f663e72080cb821dd1c59706990f1f2",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/CombatHealthRuntime.cs.meta",
+    "task": 346,
+    "sha256": "d51822e1a984dec66a33af37f5008fe24ff6c288fca66f0795cb0bc2c3a79c4c",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/CombatHealthSource.cs",
+    "task": 346,
+    "sha256": "8489ae031499f0d42adeb596eedf7e0a869b1cc1599a2d76208a7bfdd2b74387",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/CombatHealthSource.cs.meta",
+    "task": 346,
+    "sha256": "0278889a29e9f95c7b02b44cc07e4eaef71c992763729c7ee25db3043d3d5f86",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/CombatHudCopy.cs",
+    "task": 346,
+    "sha256": "4e1528a7bca8c1b950b47c544beaddfc889a60598b0d08f1a960b810a6932278",
+    "source_tasks": [
+      345,
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/CombatHudCopy.cs.meta",
+    "task": 346,
+    "sha256": "97cdf7a9a968fe70195c521dbcd997f04602ffecf3529eaba90712c918b5f712",
+    "source_tasks": [
+      345,
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/CombatHudCrosshairState.cs",
+    "task": 346,
+    "sha256": "3612898f1cd6bc0f926c6b8fc6f45bf1dde1552b14fdbe2b0e9a6761a5bc93e1",
+    "source_tasks": [
+      345,
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/CombatHudCrosshairState.cs.meta",
+    "task": 346,
+    "sha256": "f48e7230614e7735b5048195429bfd2793491a3cc401c18224f2e21ec2fa602c",
+    "source_tasks": [
+      345,
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/CombatHudSnapshot.cs",
+    "task": 346,
+    "sha256": "dc9375689d0c565b59d84c90e8bf8dfa2f29d9416ab5cf48387cb384ddd0371a",
+    "source_tasks": [
+      345,
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/CombatHudSnapshot.cs.meta",
+    "task": 346,
+    "sha256": "204fbca98125e5004dedc97eefa2ba4afba730f0314605ff717d2f387742b77a",
+    "source_tasks": [
+      345,
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/CombatHudView.cs",
+    "task": 362,
+    "sha256": "1f63b817f583f849006751649e3c6dad2f0ef48abed60ba7f17daa4c83d4b9ed",
+    "source_tasks": [
+      345,
+      346,
+      362
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/CombatHudView.cs.meta",
+    "task": 362,
+    "sha256": "acef095e27fd6bfa82dcb28ab57a8a90f83d28482baf2d503eef9f773e930ce5",
+    "source_tasks": [
+      345,
+      346,
+      362
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/CombatHudWeaponState.cs",
+    "task": 346,
+    "sha256": "e005cc47331e5784de37833171997904db11d21a5b8f9f178c1cc401fc0479f6",
+    "source_tasks": [
+      345,
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/CombatHudWeaponState.cs.meta",
+    "task": 346,
+    "sha256": "e0f5396ded8313d2cbc77d86de35ec8613a6c9cbfe912d162dcd28ea673792e1",
+    "source_tasks": [
+      345,
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/BootstrapLobbySmokeCheck.cs",
+    "task": 342,
+    "sha256": "7da3416d5dd1bb39bb39f94fcd5a783ea348e2a1b1360fce0dff8f554a59d5c1",
+    "source_tasks": [
+      342
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/CombatEquipmentCheck.cs",
+    "task": 346,
+    "sha256": "f92ad849cdf75359951aae6d94bfa598a4629b316e5742ae2bdccf6715b9837f",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/CombatEquipmentCheck.cs.meta",
+    "task": 346,
+    "sha256": "9d78ceb25a464266bf3e2794f6fe23864d1196f11e41a1b03f8528aae9185974",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/CombatEquipmentIconCheck.cs",
+    "task": 346,
+    "sha256": "9f1b80f7087d7151e2a62923b76caba9c3b4b86b62ad8590e9f50c6587f03276",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/CombatEquipmentIconCheck.cs.meta",
+    "task": 346,
+    "sha256": "45860cc86d5bef079cea03715df395e1521a9afa6a9cba16a0bd6e168862c46e",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/CombatHealthCheck.cs",
+    "task": 346,
+    "sha256": "ab5df792324062bb2867a204b31040c1c9592bc4fad790708c2db3a04781cc3f",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/CombatHealthCheck.cs.meta",
+    "task": 346,
+    "sha256": "694699517eae48b94728e0faa25eb1aee1fccff8d2a2e168e64da938966829aa",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/CombatHealthPeerBuild.cs",
+    "task": 346,
+    "sha256": "274495a86143ca279633ac9fc04e700800bb4a85a7a079bd0887dd555e0016e1",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/CombatHealthPeerBuild.cs.meta",
+    "task": 346,
+    "sha256": "6d1e825cc73620013b341bb89123b8b916bae3e7e2e5743c816268c95b193420",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/CombatHudCheck.cs",
+    "task": 346,
+    "sha256": "0b86640009b9f45610a7bd6cd3dd91853fcf6804169154260f8d904668eb4d4a",
+    "source_tasks": [
+      345,
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/CombatHudCheck.cs.meta",
+    "task": 346,
+    "sha256": "a428e777172ebf1803087f5fa3bcef1dbb0e891749ec16e385b5851415cdd214",
+    "source_tasks": [
+      345,
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/CombatHudIconImporter.cs",
+    "task": 346,
+    "sha256": "6f23a81f388d72c1cf792629ba409dc381bf7b41e113cdb8bc21a30bab334d08",
+    "source_tasks": [
+      345,
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/CombatHudIconImporter.cs.meta",
+    "task": 346,
+    "sha256": "06c432deb0247e626bf958f296dbd63e2f1f9654155e301095bd79f4ff51978e",
+    "source_tasks": [
+      345,
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/CombatVisibilityCheck.cs",
+    "task": 346,
+    "sha256": "eea21b95065f5f94bfed50f02b33ccbe342d8e27a794f522b971338ae88fbc6c",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/CombatVisibilityCheck.cs.meta",
+    "task": 346,
+    "sha256": "c9822a90375c58e8467fe77f429490e510c44567d7f2372cb48c0e12e7d6e98e",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/EscapeObjectiveHudCheck.cs",
+    "task": 370,
+    "sha256": "2251408972dfafcb38a186be55e3c48336877b56b2c2310cdfe1014c6132efbd",
+    "source_tasks": [
+      370
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/EscapeObjectiveHudCheck.cs.meta",
+    "task": 370,
+    "sha256": "ebb13ca68b64f774a5d12bb960124151ba2131de633b34a481552ee0625d9b8c",
+    "source_tasks": [
+      370
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/GetOut.UI.Editor.asmdef",
+    "task": 397,
+    "sha256": "9a6c236511f1999668e0f231691f4a3b71c5a306ddc51f76f37b77a7bde0de24",
+    "source_tasks": [
+      325,
+      346,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/HomeownerTrapHudCheck.cs",
+    "task": 361,
+    "sha256": "3c0b94c7f7c1f7f439049c2d35556ffa898390655e05cde83e40854f0c9725a1",
+    "source_tasks": [
+      361
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/HomeownerTrapHudCheck.cs.meta",
+    "task": 361,
+    "sha256": "99f9a1136fd9879f9bd07f8c9c2f7a253e5506caf68215214650f62924c6768e",
+    "source_tasks": [
+      361
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/HudLocalizationCheck.cs",
+    "task": 325,
+    "sha256": "ea0fca89e2c26d44f239c980551724bfc892529ce5eef5629bc1e8da6dbc924a",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/HudLocalizationCheck.cs.meta",
+    "task": 325,
+    "sha256": "f009f5e5fa66590691a4f451e6db30a231f1a2d85b145897b8e266b44dbde942",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/HudLocalizationSetup.cs",
+    "task": 325,
+    "sha256": "14a3799b4ddede202569b3c2c8e1908e221ccf3e0d0eea6d344c050493705ea6",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/HudLocalizationSetup.cs.meta",
+    "task": 325,
+    "sha256": "eaa566c08941fecb4472aee9ad301bf822a8b9deed2b6f105854d543ec4dc3e4",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/InGameMenuCheck.cs",
+    "task": 384,
+    "sha256": "28ba4641e7d3edbfe659156e376cba0c91f2199eaf3ed4306d00cefdd4a740a8",
+    "source_tasks": [
+      382,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/InGameMenuCheck.cs.meta",
+    "task": 384,
+    "sha256": "030107dbd312c6643415e8da484a09dc044f1e52dd3a0fdc1a4a62ceed5eaf3f",
+    "source_tasks": [
+      382,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/InGameMenuConnectionCheck.cs",
+    "task": 384,
+    "sha256": "39586f1a92015d582075a4921a634f7656f615fa0f12e8e4b52758194b5856d1",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/InGameMenuConnectionCheck.cs.meta",
+    "task": 384,
+    "sha256": "8d5dbd7b8710b4bda649bf6d3796d7eb4c31a27d849b886b7e2030309f2a27c8",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/InGameSettingsCheck.cs",
+    "task": 384,
+    "sha256": "168f9571fff3fb705111faa19355b1b2d6e19ac3a02408aab022136e124f1934",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/InGameSettingsCheck.cs.meta",
+    "task": 384,
+    "sha256": "3e0c5aa4f93922ab75f44eb1c27077a0820d60b570150c4fca9a7a01ae9eb3c6",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/InteractionPromptCheck.cs",
+    "task": 358,
+    "sha256": "6bd452e3057863de3c99efbd85a9757203c9a819ef315e0cf6590de5fd2f9f15",
+    "source_tasks": [
+      358
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/InteractionPromptCheck.cs.meta",
+    "task": 358,
+    "sha256": "7df7032ff232d845dd6bd1749514ec78af7fcfc13e771691fd4e0328bf43aaa3",
+    "source_tasks": [
+      358
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/LobbyPlayerMarkerCheck.cs",
+    "task": 342,
+    "sha256": "5d4e34515d41e0ebbeb1a4d5e10e6a3691bc376e1230ba5647f7d3d427cfad51",
+    "source_tasks": [
+      342
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/LobbyPlayerMarkerCheck.cs.meta",
+    "task": 342,
+    "sha256": "e10bca945db5afbf57e477c76dffaa5b38e37d49df1408799cae2c205190033a",
+    "source_tasks": [
+      342
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/MatchHudBackgroundCheck.cs",
+    "task": 325,
+    "sha256": "d780d6b207ec885d1418a8d16f60000dc1d0a93117b13ba05804a5df42c50545",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/MatchHudBackgroundCheck.cs.meta",
+    "task": 325,
+    "sha256": "07b94e989193b507a62d73b48a3f0446bdaf5a7821d53a8bb7eb4729d7546f38",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/MatchHudIntegrationCheck.cs",
+    "task": 325,
+    "sha256": "ecbdcff2df5ee447e79423d65bbc07324f1c8353aa5370b2ec62226543c47720",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/MatchHudIntegrationCheck.cs.meta",
+    "task": 325,
+    "sha256": "5b93100fbd2a74d951d6e5735563c19d576c173bb2d88a0d3b2191a5fc7ead17",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/MatchHudIntegrationSetup.cs",
+    "task": 325,
+    "sha256": "051d033dcc0a2f45326ec763558de2ce9de0e8cbe718bc1854e08e9c976ee1aa",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/MatchHudIntegrationSetup.cs.meta",
+    "task": 325,
+    "sha256": "4332edc132da0a351825a652d32da9b8b04eb3192ce95e27375a2d62eae4536e",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/MatchHudLifecycleCheck.cs",
+    "task": 325,
+    "sha256": "548dc3ef3a09c85f055e6386417a4c10269bd755636a972b1e11da80427dc129",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/MatchHudLifecycleCheck.cs.meta",
+    "task": 325,
+    "sha256": "b26f3cec39f1c0408bd6d9b757fe9d8774acb44920390c29adf0e609891d407b",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/MatchHudPeerBuild.cs",
+    "task": 325,
+    "sha256": "69fae45261eabbec1e591ce5c3dce4628788eb8b3ad0f00c92e113aad63b6cf7",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/MatchHudPeerBuild.cs.meta",
+    "task": 325,
+    "sha256": "d871769b1b994a094114044905d62ce88fecc6c7896c4e3c7c283b1d5edb27e8",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/MatchHudPreviewSetup.cs",
+    "task": 325,
+    "sha256": "c4b9e8b67cfbaa2be3eac2a0e4c55cab274f18e5ce71787487c85a7a26b3ce49",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/MatchHudPreviewSetup.cs.meta",
+    "task": 325,
+    "sha256": "1079bd9ba4b443061939bce5cc900eeb6ef1bb0d495b154dcd13bd1af22c5c4c",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/MatchHudPreviewWindow.cs",
+    "task": 325,
+    "sha256": "ad5dbb01a9631cb5dbe308430720121fc435a2eceeba4af5e61a2abdceaf2052",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/MatchHudPreviewWindow.cs.meta",
+    "task": 325,
+    "sha256": "180876bc84dce2f30218ce776e88a78464db36b2923bce71e0d9788d41b3c88f",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/MatchPhaseHudCheck.cs",
+    "task": 325,
+    "sha256": "b3f2906ee56763a59266a363171408d48738abe657fe71afafdcbf9e17da2d82",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/MatchPhaseHudCheck.cs.meta",
+    "task": 325,
+    "sha256": "4beafaa0d3a6cb56e6085df9da87e88ff794699ec57acabaf7b96cfa0c6ab1ac",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/PersonalStatusHudCheck.cs",
+    "task": 373,
+    "sha256": "941c4e292bd25f8133d301ac78f76a24aa127830623aa413b2dec0f0d3f123a0",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/PersonalStatusHudCheck.cs.meta",
+    "task": 373,
+    "sha256": "d831f3e06da2e14763f4560cfde2b98de2e58e28cab35530deb59afee94583d8",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/SpectatorHudCheck.cs",
+    "task": 378,
+    "sha256": "98cf1b44613dbb9a8c6448ae62d650d138410e43450d193fac4edb306d11bd4a",
+    "source_tasks": [
+      378
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/SpectatorHudCheck.cs.meta",
+    "task": 378,
+    "sha256": "8ab5372494a01e7d6340e6561dab0dd2ca4b7d2e2454953563c2ff04c13ee546",
+    "source_tasks": [
+      378
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/ThiefHudCheck.cs",
+    "task": 367,
+    "sha256": "1bc1deba419026149a2dd41ef05f8897520cd6e09d87e93f46a5afe49d963e18",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/ThiefHudCheck.cs.meta",
+    "task": 367,
+    "sha256": "4a9920250dd2a25db6bc282f0bc632fbc5438c7ab3b3895e64ff549bb4c1bd7b",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapWheelPresentationCheck.cs",
+    "task": 362,
+    "sha256": "0c6d62d418b924b39978a6a1f7ff8f37c2682f257aadeb3803ce64c3e3b90c71",
+    "source_tasks": [
+      362
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapWheelPresentationCheck.cs.meta",
+    "task": 362,
+    "sha256": "ed3aaa2bbc06680b6911a28d650ceb09554ef74691f0f3e52e2b3718f2f6de6d",
+    "source_tasks": [
+      362
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/UiPreferencesCheck.cs",
+    "task": 384,
+    "sha256": "d27397995d554a66c2c47671ac0d24c56892212e08cdba3eb2151efb7685008f",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/UiPreferencesCheck.cs.meta",
+    "task": 384,
+    "sha256": "07a37d3d58ba329791b85f34aba84dfbf10b6bc863bd8d21a8e0fbfb19aac5de",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/UiPreferencesWindowsBuild.cs",
+    "task": 384,
+    "sha256": "1dc2dbb01ba5ab4f0d6860f23d10d5a155c1e208a74eb6cd3e2404c3f94112e9",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/Editor/UiPreferencesWindowsBuild.cs.meta",
+    "task": 384,
+    "sha256": "32bdc368f3dccf0730c1f77174525e3e53e7b3fbc7ae6b7975996474a406515c",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/EscapeNoticeMotion.cs",
+    "task": 370,
+    "sha256": "89d9b20835f7ca0b81b6cb50c433499aa539dbd3d7158482529d22e5321c35af",
+    "source_tasks": [
+      370
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/EscapeNoticeMotion.cs.meta",
+    "task": 370,
+    "sha256": "f52376b13f943f754fce7f3bbaffdd46e4c1c4cba00f028c971f30986f1981c6",
+    "source_tasks": [
+      370
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/EscapeObjectiveHudSnapshot.cs",
+    "task": 370,
+    "sha256": "cfa22adc7079145b4c95982e056e76aaec7c450e09cb36959ac59d6a05833e13",
+    "source_tasks": [
+      370
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/EscapeObjectiveHudSnapshot.cs.meta",
+    "task": 370,
+    "sha256": "05fbf2ca8b317156ae5ca5c9b00ba03fa604b55f787ab1cc67622d66ed5d0bc3",
+    "source_tasks": [
+      370
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/EscapeObjectiveHudView.cs",
+    "task": 370,
+    "sha256": "1b2439dff7eda9f6345feb256c7e2d1f1c7c96a4045e6c52a8c7e5685dfdaab5",
+    "source_tasks": [
+      370
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/EscapeObjectiveHudView.cs.meta",
+    "task": 370,
+    "sha256": "3a19c57c3c7e2cde1f24cb09dd99b52f894e7c10327a74fd935ba6388c3c8ccb",
+    "source_tasks": [
+      370
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/GetOut.UI.asmdef",
+    "task": 397,
+    "sha256": "283b21505e781cada07279cc682fc97cbb371b511257f07a24905003dcf68b11",
+    "source_tasks": [
+      325,
+      346,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapHudItem.cs",
+    "task": 361,
+    "sha256": "0a3efa4e98666f6c24658792028892595a482227f9085a4fb0d624e8dd8258d0",
+    "source_tasks": [
+      361
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapHudItem.cs.meta",
+    "task": 361,
+    "sha256": "40b497728ccf666659e686e2ba701e088957012aa47d83428a22421bc281279d",
+    "source_tasks": [
+      361
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapHudSnapshot.cs",
+    "task": 361,
+    "sha256": "0be39f8839dd429e0c03b2f422e268b7843dfc338447fd0f9b05140fcfc5e6ad",
+    "source_tasks": [
+      361
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapHudSnapshot.cs.meta",
+    "task": 361,
+    "sha256": "8e330d33fceff7fbb89d978698503bb10308efc63b3f0fcee728b4488651d9d9",
+    "source_tasks": [
+      361
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapHudState.cs",
+    "task": 361,
+    "sha256": "ecb2caed76929b7665851d1f615e1aa5a0cc4e09ca06062d26ec1883e9c307e4",
+    "source_tasks": [
+      361
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapHudState.cs.meta",
+    "task": 361,
+    "sha256": "6b687c76a2873cfbcac8c695444e34b42fce29ba38c39752f72dfcd1e9d7ced7",
+    "source_tasks": [
+      361
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapHudView.cs",
+    "task": 362,
+    "sha256": "86a49888dc7723acc1cc9039dea9707775c0543eff55dbf13b14e9d9db0d9a32",
+    "source_tasks": [
+      361,
+      362
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapHudView.cs.meta",
+    "task": 362,
+    "sha256": "28f772d7e93db8a33863472608a9e4041a7c0ac8c002010560c1fd88f48f787d",
+    "source_tasks": [
+      361,
+      362
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapRadialLayout.cs",
+    "task": 361,
+    "sha256": "4b928256aa599d22a61d4adf8122e6fcb7231500e83e95aaa3c5d14dea59e81e",
+    "source_tasks": [
+      361
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapRadialLayout.cs.meta",
+    "task": 361,
+    "sha256": "4117898ad1b1dff1490fb0b6aeebb3de8d0a4d1a416ed76daf47666c53cf702f",
+    "source_tasks": [
+      361
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/HudLocalizedLabel.cs",
+    "task": 325,
+    "sha256": "a3b2bbb66d3091fefed560f9432861f2101e376c8b0d106e9c77a58079a68fab",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/HudLocalizedLabel.cs.meta",
+    "task": 325,
+    "sha256": "89af1b2474c5d543632f768ad543881b4057e392027479aea063fd1e45285535",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/HudTextKeys.cs",
+    "task": 325,
+    "sha256": "a4d8731496dd759ff418202009f97639b7eb1cea3ddfb7232ecd3d37abe5e17b",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/HudTextKeys.cs.meta",
+    "task": 325,
+    "sha256": "916d3604aa3b319e0ba56ce538770816267ca1202e60a137e4bcb5da741e1c74",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/ICombatHudSource.cs",
+    "task": 346,
+    "sha256": "40e0a202bae273e5c08f9f2a16fc310abb15fdb98cf08d58c70c3c9e09abb39b",
+    "source_tasks": [
+      345,
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/ICombatHudSource.cs.meta",
+    "task": 346,
+    "sha256": "00d19118061318256e1565374b2fda1914b8fcaf853eefb2e8dd0fdfe4952625",
+    "source_tasks": [
+      345,
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/IEscapeObjectiveHudSource.cs",
+    "task": 370,
+    "sha256": "f697518b1e1063a4fc4b5b39716338686aa6dd40cec83a7f153d4807a323db22",
+    "source_tasks": [
+      370
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/IEscapeObjectiveHudSource.cs.meta",
+    "task": 370,
+    "sha256": "85087832b1ff8f381d712babd03052c58add96e454d0b2e3cb0c92a81d9184b7",
+    "source_tasks": [
+      370
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/IHomeownerTrapHudSource.cs",
+    "task": 361,
+    "sha256": "85c7ab7cbb78d414d85895fc7cffbf6a8608f01681158cfe995ec66e5f79d143",
+    "source_tasks": [
+      361
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/IHomeownerTrapHudSource.cs.meta",
+    "task": 361,
+    "sha256": "ff51f7a9b78984b7cb907827933487ba56f302048f602b86ef4aa24bdaa1030f",
+    "source_tasks": [
+      361
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/IInGameMenuRuntimeContext.cs",
+    "task": 384,
+    "sha256": "7c7cac42ff246e8ecd1df02295ef5b8275b97640d27fb6bf9d29ed1c8aa519e6",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/IInGameMenuRuntimeContext.cs.meta",
+    "task": 384,
+    "sha256": "ace3b9748aa1501ccc67410f8f97e7a34534234c845bc67b660c11304b06989c",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/IInGameMenuSource.cs",
+    "task": 384,
+    "sha256": "1488ed0178ca1f7d00d203f95b608525682157591d1d2d32096cc1e671b0967b",
+    "source_tasks": [
+      382,
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/IInGameMenuSource.cs.meta",
+    "task": 384,
+    "sha256": "1ce6358235176e819c4bfb5b2346f1a8b50b4b39b1d64b05236b1d76b16b2f7b",
+    "source_tasks": [
+      382,
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/IInGameSettingsSource.cs",
+    "task": 384,
+    "sha256": "00b7004c71e833bcccec15b337b50c8804108fe56c5d577e6a76d31eb3826a94",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/IInGameSettingsSource.cs.meta",
+    "task": 384,
+    "sha256": "ced70155b85efec5a963b1ff555c2eda6ef49d2647ce8a725155f6bcc84b4490",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/IInteractionPromptSource.cs",
+    "task": 373,
+    "sha256": "48f64d8890dc8bf92f3e3d8157cb1de688d7ec853c0dce925428db80a89d7025",
+    "source_tasks": [
+      358,
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/IInteractionPromptSource.cs.meta",
+    "task": 373,
+    "sha256": "266da89539999c0ed3d141579851f63130dedd9bc9afa06e2e4b4c32df8c8017",
+    "source_tasks": [
+      358,
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/IMatchHudSource.cs",
+    "task": 325,
+    "sha256": "d1f5544f8b2aeec2ff8db8b38e2c975e6ebcf03f562d44378e3a50c959b21029",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/IMatchHudSource.cs.meta",
+    "task": 325,
+    "sha256": "0edab21049c36f477fe4d669f28acd1daf5ee1508d35dba4171cfb24023d8868",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/IPersonalStatusHudSource.cs",
+    "task": 373,
+    "sha256": "d6590309e6c72aa0b7f661a1c800e153c0359db9c59c60d1cee1319c2972a19c",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/IPersonalStatusHudSource.cs.meta",
+    "task": 373,
+    "sha256": "d9abbe86cf44b4ebabb53b30824b46e7d3d320a55f0dda54153b1e1264693fde",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/ISpectatorHudSource.cs",
+    "task": 378,
+    "sha256": "10ef88c7c4b1d3fb751d59937b218b8e07bd3a10abce6e6ac77f5885d5a27886",
+    "source_tasks": [
+      378
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/ISpectatorHudSource.cs.meta",
+    "task": 378,
+    "sha256": "cb370372a024540963b705b07f120ee9b84090bed8038041d5911b0594eaecec",
+    "source_tasks": [
+      378
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/IThiefHudSource.cs",
+    "task": 367,
+    "sha256": "7e744ae6873a069d2032506ea5b8c93b58f7f79f4f9c60fe591d6070ff815d29",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/IThiefHudSource.cs.meta",
+    "task": 367,
+    "sha256": "4765b562448524a0b6e2fbcaa4790e1773a32c8e1861b9b5da96cf24684e9900",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/IUiPreferencesPlatform.cs",
+    "task": 384,
+    "sha256": "790aa17f17e89a5bf4413e23e94b2b6195e27a2645db8e840dbb16543964f403",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/IUiPreferencesPlatform.cs.meta",
+    "task": 384,
+    "sha256": "24c751e6b1d5eaa4e1c94b85375e013882c5bed83d89656d0ac992ab50468832",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameMenuAction.cs",
+    "task": 384,
+    "sha256": "af1d73aa2005062a6f2c808ee0962a218402562411b7df50ae367b1846f64d09",
+    "source_tasks": [
+      382,
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameMenuAction.cs.meta",
+    "task": 384,
+    "sha256": "01b7f556fc83a80eaa634e646134294c3a92e11381cfccb733cbe0f67d16a15e",
+    "source_tasks": [
+      382,
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameMenuElements.cs",
+    "task": 384,
+    "sha256": "7fc97b89ef94553d69cb79ca13cfae2efe351811e686d3e06fcee13dd37451b6",
+    "source_tasks": [
+      382,
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameMenuElements.cs.meta",
+    "task": 384,
+    "sha256": "c8e2eec181e330fb280f57b6f2e0487bf34b2be39cbb7b7e8d3c671b1085368e",
+    "source_tasks": [
+      382,
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameMenuFrameGraphic.cs",
+    "task": 384,
+    "sha256": "d85285b01563d88453d4202a255e3961d3044a5595e110a9ef776942d45adab1",
+    "source_tasks": [
+      382,
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameMenuFrameGraphic.cs.meta",
+    "task": 384,
+    "sha256": "0ed51445a68d72fb509e1986da5ab32a178466764c0c9216593b8dd7e460b2f0",
+    "source_tasks": [
+      382,
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameMenuInstaller.cs",
+    "task": 384,
+    "sha256": "8b513b11eb16b9afb82a4684fdcff80e0df670b8fc3c05258513c3965cad6dfa",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameMenuInstaller.cs.meta",
+    "task": 384,
+    "sha256": "792b5f27f6ec17b1bd4353b95490547beb4e7fd89a8c3b377ab35f338ad71fa2",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameMenuNetworkContext.cs",
+    "task": 384,
+    "sha256": "ce7e7636b889cc6920d535e5a846b1cdadeb8b0e26c369a964d4c868937a9c21",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameMenuNetworkContext.cs.meta",
+    "task": 384,
+    "sha256": "4431d9b065fea8e0cb4807d673889f454b767062b4bf733939dcc352a1966863",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameMenuRuntime.cs",
+    "task": 384,
+    "sha256": "c4c31bfd9528336c0ba8ab796c2f87dfbcf5e273489bc4af0a513e527653950e",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameMenuRuntime.cs.meta",
+    "task": 384,
+    "sha256": "83ed05d257d1f5dc103a296e9bc79c82b35cdf9a3b8358e4ba62dd250ae9f85f",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameMenuSnapshot.cs",
+    "task": 384,
+    "sha256": "ac051dd73731183d5ba5f41f3f98cd50a510255748e430799e2240192e76159f",
+    "source_tasks": [
+      382,
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameMenuSnapshot.cs.meta",
+    "task": 384,
+    "sha256": "2d19e094e68da42b37a8c892e1704d777ed6a108a07466dbd6db9bfab55ac1f8",
+    "source_tasks": [
+      382,
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameMenuView.cs",
+    "task": 384,
+    "sha256": "4d276e89daa40d99dd6b8808272d059afde07c1db50181bbf4aff9ba592f9f1d",
+    "source_tasks": [
+      382,
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameMenuView.cs.meta",
+    "task": 384,
+    "sha256": "92664ad4cfcd67a4bf873ea8ba9462a14711579e659ac0ace657a91ee22d0c4c",
+    "source_tasks": [
+      382,
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameSettingKind.cs",
+    "task": 384,
+    "sha256": "5a9f9709269753e782623dfd25a68bbfa2cf839a85306e4ea6728706545473ef",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameSettingKind.cs.meta",
+    "task": 384,
+    "sha256": "231c678779bb252bfc236d72d1405b613ca01d1e99036a0e7a24e8ad7b8c7205",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameSettingRow.cs",
+    "task": 384,
+    "sha256": "bce552a1b0ee43d31d45d29ece70bd86dbc83d5311a0e508600b137484cd40d1",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameSettingRow.cs.meta",
+    "task": 384,
+    "sha256": "ab80c2e44c1e7129b4be5b1b827b6728a26cf48f87bb7c56ed968f8919c1f88f",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameSettingsAction.cs",
+    "task": 384,
+    "sha256": "79a09ac1524533628dae7e6d3956f12825a0b49457bc5efcc6938e86fd1dac6b",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameSettingsAction.cs.meta",
+    "task": 384,
+    "sha256": "86032d4b3db90e433318667a85179298d0cb09b4acf14004c550a799c19012d6",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameSettingsCategory.cs",
+    "task": 384,
+    "sha256": "f87ee3d2fce5d15414eeff6ac7aea180976b83b27b8ccc52c0c889d162feb0d6",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameSettingsCategory.cs.meta",
+    "task": 384,
+    "sha256": "3d58e1638c8cbce25fd8f9c6931a9be5aef4289a77118b332b059c69f2982d9a",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameSettingsDialog.cs",
+    "task": 384,
+    "sha256": "9f40d9da544f1ded8e5eff21e2377aeb3ba107f0fcad9bf0911e52a29288c024",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameSettingsDialog.cs.meta",
+    "task": 384,
+    "sha256": "9d06452d285339c117d97fd628696a2b48f15bc39676a8931c055cff34ebdf45",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameSettingsRequest.cs",
+    "task": 384,
+    "sha256": "8914bdb57bed2658199f0f3cd68877a599d9a15ba40b64217dd76eedc7d60f98",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameSettingsRequest.cs.meta",
+    "task": 384,
+    "sha256": "606402d00e47a7cae5d86bd1c97d9622f3e57801a16c5247668f2955af93656b",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameSettingsRuntimeSource.cs",
+    "task": 384,
+    "sha256": "a11d57baa8e7a2973bee053d0916d674755200a7ba301ad18318d9fdc67ba2c9",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameSettingsRuntimeSource.cs.meta",
+    "task": 384,
+    "sha256": "c4e774646ba9428bf7b7e6e3172ac5b77244e26f2f13f4a58918fdf39f462b37",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameSettingsSnapshot.cs",
+    "task": 384,
+    "sha256": "25b46b82f68ff99339a565e8ffa5bffec23622e36fba5dd73429c02e2106e752",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameSettingsSnapshot.cs.meta",
+    "task": 384,
+    "sha256": "186334c0476fe08ba150de8bafb1cd0383bbb5745ea7b529670d21dfc8343e8b",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameSettingsView.cs",
+    "task": 384,
+    "sha256": "ebcea8e7434f730673c316f116a4a5dcfaa037b806189c5a52279414eee7de46",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InGameSettingsView.cs.meta",
+    "task": 384,
+    "sha256": "4171675f7a5d791d18a0b093dcd3fd2346a5810127d0e516a11b015e1b799148",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InteractionPromptPresentation.cs",
+    "task": 373,
+    "sha256": "3fed494937739e81966c8518d3f53cdd86d187bb80ba917010ee91c9d56224fb",
+    "source_tasks": [
+      358,
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InteractionPromptPresentation.cs.meta",
+    "task": 373,
+    "sha256": "4108e1553b226f31ff350186a355b9e94aa9e727d71958318504fea568074092",
+    "source_tasks": [
+      358,
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InteractionPromptSnapshot.cs",
+    "task": 373,
+    "sha256": "5889eee0957c8008c1ca1b68ebd90810c86435b350b2e56100ef4ecf9949820b",
+    "source_tasks": [
+      358,
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InteractionPromptSnapshot.cs.meta",
+    "task": 373,
+    "sha256": "8456402678c392e3207ba263b9f664255bb6e1b8a43373b60fd6d89d791e593c",
+    "source_tasks": [
+      358,
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InteractionPromptState.cs",
+    "task": 373,
+    "sha256": "d90ac6ea4a0131324f3ac443eb4b1090534301cccbb331043f97f89a493b169c",
+    "source_tasks": [
+      358,
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InteractionPromptState.cs.meta",
+    "task": 373,
+    "sha256": "133f22653d3dcded6ac2a005dde42cbebe520d02c739761b63a47edcca7ef500",
+    "source_tasks": [
+      358,
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InteractionPromptView.cs",
+    "task": 358,
+    "sha256": "5db4acf48d010f982bf309425921054d2c370d8f430f04878670e92d3061f6ca",
+    "source_tasks": [
+      358
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/InteractionPromptView.cs.meta",
+    "task": 358,
+    "sha256": "a2d74bf97a91d26066857dabd0278c780ab5afaf7bbda6f287b11d2910b0c849",
+    "source_tasks": [
+      358
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/LobbyPlayerMarkerProjection.cs",
+    "task": 342,
+    "sha256": "36e351a1ef270859482ce06dbca3ba80018804b0dc093e8df0a4908a5cca57e4",
+    "source_tasks": [
+      342
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/LobbyPlayerMarkerProjection.cs.meta",
+    "task": 342,
+    "sha256": "909cc7bae98ee5cf378c2734437201c98a4042efdbfee890d47db9437339fd2c",
+    "source_tasks": [
+      342
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/LobbyPlayerMarkerSource.cs",
+    "task": 342,
+    "sha256": "03ca7caf4f84c1e5bcab6f0c3776b60358ea81027cccfd3df12149aec9f1a796",
+    "source_tasks": [
+      342
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/LobbyPlayerMarkerSource.cs.meta",
+    "task": 342,
+    "sha256": "99cdcd5cbe51f73a9bafd8bfa1a43598a151d20a901a7727295409b84048065d",
+    "source_tasks": [
+      342
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/LobbyUiController.cs",
+    "task": 397,
+    "sha256": "14b7d46bd4a26cc6769090b39288451fc3526d0a69c9830691d30f6a56053dbb",
+    "source_tasks": [
+      325,
+      342
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/LobbyUiViewFactory.cs",
+    "task": 342,
+    "sha256": "e29cd4eb9cabcc42d5e15f840138f44891a533a1877b2cf72409238421c60eae",
+    "source_tasks": [
+      342
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/MatchHudBinding.cs",
+    "task": 325,
+    "sha256": "3cbb4a29b1204b19955ddda7fea43382cdb3133c967e25a1113affbf367202e3",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/MatchHudBinding.cs.meta",
+    "task": 325,
+    "sha256": "f514446409b3d5bbb115a9336f1b38f6d49e829b3e08f373112fbecdfc684ed7",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/MatchHudSceneBinding.cs",
+    "task": 325,
+    "sha256": "ccdfe286d88a65e116fbb7c834917824fe08c01f6e08a026297e2a7b6a248462",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/MatchHudSceneBinding.cs.meta",
+    "task": 325,
+    "sha256": "5fea76ce595e78a24b313ca2af85241a0e5cf6a8797aa3e37d77c03cf637f710",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/MatchHudSceneInstaller.cs",
+    "task": 325,
+    "sha256": "de701a5e4cca7ea3c4765f6360b466c49de5bd33f8eb3f512e07c3fbe560fbdc",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/MatchHudSceneInstaller.cs.meta",
+    "task": 325,
+    "sha256": "a006a3cba2797cfdc5c90c9c5c4a5472beb36650f51fdb242b3121b46e7c1a98",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/MatchHudState.cs",
+    "task": 325,
+    "sha256": "4dea6e2395276ca6b221fd7120089947bef61f69ebfff0afa1e233f9d6c0dc25",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/MatchHudState.cs.meta",
+    "task": 325,
+    "sha256": "e8e3ca1fbbf692b24d0e2acb42b902a3b69e5a6c893771759d62044c73a9f30d",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/MatchPhaseHud.cs",
+    "task": 325,
+    "sha256": "0033542773d614a5798cebae9be67757426eba67fee3241dbd82fc49cfbed35a",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/MatchPhaseHud.cs.meta",
+    "task": 325,
+    "sha256": "078ec4492bece7c389a97bc23a21b3719c968397a71c0ff8b9410d5afbbf1f74",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/NetworkMatchHudSource.cs",
+    "task": 325,
+    "sha256": "3a38745346dadb4231a3ce49b7af4d2332c05c16b7d17b79894b89344b974ef6",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/NetworkMatchHudSource.cs.meta",
+    "task": 325,
+    "sha256": "81eae799671e3f20caa646b9d0c845924c391f6dac3b6531f627ecd2a96f0471",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/PersonalStatusBorderGraphic.cs",
+    "task": 373,
+    "sha256": "d9e8001a20877d955beb59c0ff0e5541e4dd199dd12e3e882a9e540299a3430d",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/PersonalStatusBorderGraphic.cs.meta",
+    "task": 373,
+    "sha256": "54cd6661e5cf2f413f6eec5d5b8d6ccfc9109dd2fe5eb4f8d0b5e4a17478706c",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/PersonalStatusEffect.cs",
+    "task": 373,
+    "sha256": "2581034523fb53e73512993f0d0d1ee7680adb6f9e14f34a05f55b8eb6b5ae34",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/PersonalStatusEffect.cs.meta",
+    "task": 373,
+    "sha256": "68f6321eed5b5b940c9e0156e00fa79d95094fd4ea7b5d06021b4051dae98510",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/PersonalStatusHudElements.cs",
+    "task": 384,
+    "sha256": "934f8ea7bba175eda8dac580e5aab31937249c389441ad1b16d1ed7b4377e0d0",
+    "source_tasks": [
+      373,
+      378,
+      382,
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/PersonalStatusHudElements.cs.meta",
+    "task": 384,
+    "sha256": "e184a25e53c40ac3ddcd8e482e290ac803f0a64529a07c75987473650d108036",
+    "source_tasks": [
+      373,
+      378,
+      382,
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/PersonalStatusHudSnapshot.cs",
+    "task": 373,
+    "sha256": "3cab0e0e40c6b9865b69a903bb76902df5d60f5e578a823296212470ce0d2c80",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/PersonalStatusHudSnapshot.cs.meta",
+    "task": 373,
+    "sha256": "96d80d20f043f720dbd0f2e3f228e830e0368f6013250da5563ec0258d60f18d",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/PersonalStatusHudView.cs",
+    "task": 373,
+    "sha256": "7682b371dee5d6d3ffe4d2f9d8ee571962f380ca6be0ae33cc895f435f0bca70",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/PersonalStatusHudView.cs.meta",
+    "task": 373,
+    "sha256": "328eeba6d76428f823229b42a86ab33f4e9e72dffa43495c400f374cf5878af6",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/PersonalStatusVfxView.cs",
+    "task": 373,
+    "sha256": "244232c5f0e510b4ca8b48ac51330f46582f8a131130c03a0ea3615671e50e1f",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/PersonalStatusVfxView.cs.meta",
+    "task": 373,
+    "sha256": "17d8a329bc427a82148db7bd6df9489e48a6d70ea28f9d1a70c55b9452380ad8",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/RescueHudView.cs",
+    "task": 373,
+    "sha256": "e5c889cc5d495ff79c2f0699ce21bdbec72e93aa47e89c99198757cf9ebe2d3e",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/RescueHudView.cs.meta",
+    "task": 373,
+    "sha256": "394840e235ec759d36bb7963971944968bcfaa4158df9f4ed3405d57816c1712",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/SettingsControl.cs",
+    "task": 384,
+    "sha256": "0508374168cadb1bac7b0f6fa34497c2976196d604590fbea909ed784be0953f",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/SettingsControl.cs.meta",
+    "task": 384,
+    "sha256": "ee51e0c8d7699781a979d152f1101525f073a86735291739460eb1a19186cd68",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/SettingsNavigationFeedback.cs",
+    "task": 384,
+    "sha256": "5542c77ece8967b7316f7434490a70f4d867bfb28b6959674155690c57c2e5cd",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/SettingsNavigationFeedback.cs.meta",
+    "task": 384,
+    "sha256": "c5230efc662f9c7a69f4e83898d3cd30ab6ae2c4af3a54b9cdc7231b475368fa",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/SettingsOptionFeedback.cs",
+    "task": 384,
+    "sha256": "7ab0bcd504839e8939d8fccabee200b584cda57a07068ac201fe53e22b24d44f",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/SettingsOptionFeedback.cs.meta",
+    "task": 384,
+    "sha256": "cd51b7263852731dcb5aa951e9c6d1bd7bb9115262f6b13a0948bcda468ed3ef",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/SettingsRowView.cs",
+    "task": 384,
+    "sha256": "c07c71412f20859bfed7de2bd0199595707913147275b1f8f0b95955ab67b021",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/SettingsRowView.cs.meta",
+    "task": 384,
+    "sha256": "ee57117ac6d6027e4dd8c2d630a2e54b28916d9477e0a3e7d8a773e5ed7713b4",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/SettingsScrollbar.cs",
+    "task": 384,
+    "sha256": "6d4fb39ada665ba5e975f11c26fd3b7d6552d2b2d1bed2182a8c1e909c1a8c63",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/SettingsScrollbar.cs.meta",
+    "task": 384,
+    "sha256": "7eb57c646e8e76b7fe22e0138d05598208692d89a1668a9f3d104a0d8c5e1279",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/SettingsShapeGraphic.cs",
+    "task": 384,
+    "sha256": "b1fe1bbcf2ad296c63af34bbd4c7ebb69dc201bc28ad452ce8bc1bbc7e9ecfc0",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/SettingsShapeGraphic.cs.meta",
+    "task": 384,
+    "sha256": "ae81bd465d64cc850fda7f797a656cad25d04450547338f2d389480c6918ee09",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/SpectatorBarGraphic.cs",
+    "task": 378,
+    "sha256": "f2ea68af9a9c0414d4e26fbc5449d4c925e14cca5c71ce0ff286eb05ff281338",
+    "source_tasks": [
+      378
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/SpectatorBarGraphic.cs.meta",
+    "task": 378,
+    "sha256": "fc4016d3893366adbe9fae2abca1d45eb71fd79864a13fc274c7d99edae17e3d",
+    "source_tasks": [
+      378
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/SpectatorHudSnapshot.cs",
+    "task": 378,
+    "sha256": "41fd75c082e294090b9b55711a6f61a03f60536f21d4b9be05f9d5b0d1f189c0",
+    "source_tasks": [
+      378
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/SpectatorHudSnapshot.cs.meta",
+    "task": 378,
+    "sha256": "00c557534603d8d88301a51038e4ec3851ae6416755ef5dc2917ebc684d7a878",
+    "source_tasks": [
+      378
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/SpectatorHudView.cs",
+    "task": 378,
+    "sha256": "5e7f31144c1dd522cc4c5325ebd9c2cb383cc2972aa5effb672d11af101a40e1",
+    "source_tasks": [
+      378
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/SpectatorHudView.cs.meta",
+    "task": 378,
+    "sha256": "5d9c2550c4609589dee31cb30232cf50029ebcd7a691d24c27db3362b412afa1",
+    "source_tasks": [
+      378
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/SpectatorSwitchDirection.cs",
+    "task": 378,
+    "sha256": "4968b967796889d2e693771bab85074a35b761a8de1796a8414f5311653037a4",
+    "source_tasks": [
+      378
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/SpectatorSwitchDirection.cs.meta",
+    "task": 378,
+    "sha256": "cc24c7c6c1ed4c563d0f38aec3d8babf8110f6cd5e55d22b50959847b8428879",
+    "source_tasks": [
+      378
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/SpectatorTargetAvailability.cs",
+    "task": 378,
+    "sha256": "07a52e5a108495eb4e688e2e76f9d2a12989f0c1bc3a00da5dc78307df87880e",
+    "source_tasks": [
+      378
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/SpectatorTargetAvailability.cs.meta",
+    "task": 378,
+    "sha256": "6d8942a286d6a5c0bcf04600dd72f84a87b6c58bf0414be72d867b7eaa321193",
+    "source_tasks": [
+      378
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/ThiefEquipmentSnapshot.cs",
+    "task": 367,
+    "sha256": "2400dd301bdbda5ed730068c73540b35f489724a36e954741489f712e2337994",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/ThiefEquipmentSnapshot.cs.meta",
+    "task": 367,
+    "sha256": "87c50eb45ead639c6a1f78bf2638820283dbc6a4f54a68b93691d295c9894b44",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/ThiefHudSnapshot.cs",
+    "task": 367,
+    "sha256": "3ff6ccde251e997dae95186d701405a9c59f87ada5296fe1dcfd992c6128a59a",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/ThiefHudSnapshot.cs.meta",
+    "task": 367,
+    "sha256": "d05a16e4e1db5dcd052babba4d05209e393e16582cb97e6d2125494129c9f8cb",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/ThiefHudView.cs",
+    "task": 367,
+    "sha256": "9aed88f83708e0df2a7be1be15904e01fc4da57520d4c2cf3ca4e5df1cf7bdc9",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/ThiefHudView.cs.meta",
+    "task": 367,
+    "sha256": "8e409388fe626e35dc4b243410a4a48b075a8578a871184f82006c7f54d3be9c",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/ThiefTeammateSnapshot.cs",
+    "task": 367,
+    "sha256": "adbcbc92e1040df0273b203849cdda6466a14a30ea57606e9de2397664b58548",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/ThiefTeammateSnapshot.cs.meta",
+    "task": 367,
+    "sha256": "8d28dd99d7f05e2d7c0fe70bad2ec17c802bad8c674d479995563b81c7d68268",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/ThiefTeammateState.cs",
+    "task": 367,
+    "sha256": "612636ee4e983c3a1eff87000a5a3a5a19e9fbbfad59c93068cdc53a1a8c95d0",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/ThiefTeammateState.cs.meta",
+    "task": 367,
+    "sha256": "550caf13ed1178fa1e91b6512c4333f8e7a566889d3619b18947acf5409ae65e",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/TrapWheelPresentation.cs",
+    "task": 362,
+    "sha256": "26afb9bf16afa631f5ae2d14849ab62458b2552649986f4117c3844e0ad5090f",
+    "source_tasks": [
+      362
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/TrapWheelPresentation.cs.meta",
+    "task": 362,
+    "sha256": "7083e043064835c6110ebb296cdcdfde10edf7d9c862773ca40682a4c1f8cd51",
+    "source_tasks": [
+      362
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/UiLanguage.cs",
+    "task": 384,
+    "sha256": "21c6267b1ede2e48e1591b3f3af8328d0d8efb1a3d2db312cbcb05e2720b4b41",
+    "source_tasks": [
+      325,
+      346,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/UiLanguage.cs.meta",
+    "task": 384,
+    "sha256": "5a684bc9506bb62d6c5a36d57f7d3e299e90a9cf18b588619b27ca43582f4667",
+    "source_tasks": [
+      325,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/UiPreferencesBootstrap.cs",
+    "task": 397,
+    "sha256": "fa1e4ad1f117fa242a4037d6d2ba42d10627974404fa507e61515604d702549e",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/UiPreferencesBootstrap.cs.meta",
+    "task": 384,
+    "sha256": "fec73606697132beb1bb6c4b60cd3a67098b10ccbcb862d09fec66ead6670fc8",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/UiPreferencesData.cs",
+    "task": 384,
+    "sha256": "1a22d386a0779e6fcb33a9e9e1101092ba82a3a72d554a98c7f599e3e4e8b28b",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/UiPreferencesData.cs.meta",
+    "task": 384,
+    "sha256": "f565985507a1ea589ca2c74fad54bbf54358fe678bd67baf8e0b9038ef611361",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/UiPreferencesService.cs",
+    "task": 384,
+    "sha256": "5475f484223f8ba4797e92d87690e719e9c2f17a133afd6ac172f45360638af2",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/UiPreferencesService.cs.meta",
+    "task": 384,
+    "sha256": "7388e26566a25074e939ecff3448c68ade6549b99076569cc017e1df3d512b0a",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/UiPreferencesStore.cs",
+    "task": 384,
+    "sha256": "9bdcd36ab6fe899066e5346d77e6a4ba0a423e286961bb35d39590f6f6bf1bb0",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/UiPreferencesStore.cs.meta",
+    "task": 384,
+    "sha256": "97529a26646706489edf85805822cffd11bc0b3ee036b96eca894a518308991f",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/UiPreferencesWindowsProbe.cs",
+    "task": 384,
+    "sha256": "cd9ab75d1a95f726c4461f95b444e20a319581a643c4fe39590cdeea9c252cfd",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/UiPreferencesWindowsProbe.cs.meta",
+    "task": 384,
+    "sha256": "1d64424524decb9dd2548fbe806e4c063b48fe27274247ac04b9bde61ffaad06",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/UnityUiPreferencesPlatform.cs",
+    "task": 384,
+    "sha256": "d574191eafda17662f677c3b1f44faa398c328b640f6f32759b90c3e5f259e83",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/Scripts/UI/UnityUiPreferencesPlatform.cs.meta",
+    "task": 384,
+    "sha256": "878b6ac53d00e0b5ca24b905647c9b7473d177b42a4af6655441ebf6762d6e9e",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Localization.meta",
+    "task": 325,
+    "sha256": "ed7cb4cee37062a223251821b8badad5823f636e6e223ac0d2125fafa7863ef7",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Localization/GetOut.Hud Shared Data.asset",
+    "task": 325,
+    "sha256": "8e198aa355c2b42c47d050e0109b9c71b6db67a159866e97d175bde70fca7a21",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Localization/GetOut.Hud Shared Data.asset.meta",
+    "task": 325,
+    "sha256": "c0b10f720f7eaab04dde5f8bc5db7a39f1b8abf29a0721d7296bbf969a7250cc",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Localization/GetOut.Hud.asset",
+    "task": 325,
+    "sha256": "68c88066967ce6f98cff19435f1acb914d44457da806fc9622995e0de66c58ef",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Localization/GetOut.Hud.asset.meta",
+    "task": 325,
+    "sha256": "6233d17018d87d1633490784363b1aed975668d24c3c9d92c482ae3efbe7c09b",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Localization/GetOut.Hud_en.asset",
+    "task": 325,
+    "sha256": "4cfaa2dcba45b99d09c3912ca248653ef4f7b5c9e74aace7a60cc4d43751a2ab",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Localization/GetOut.Hud_en.asset.meta",
+    "task": 325,
+    "sha256": "67fab9bb0aede10844e8e2c150891927cb77a4b64c345494654176c596039e98",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Localization/GetOut.Hud_ko.asset",
+    "task": 325,
+    "sha256": "61f80f1d57c58587708b56d16767c3ecff3f4950378c7dd6d94317091a9e66ff",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Localization/GetOut.Hud_ko.asset.meta",
+    "task": 325,
+    "sha256": "a679a51f5dc2337d476b9f6e3d44480fb7f4d2ada17b0956300c07b70cdd8192",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Localization/LocalizationSettings.asset",
+    "task": 325,
+    "sha256": "cbfea641f60d9ba808b99aed577513724a24f46cb2cb7f6a8c2b415e811b6c72",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Localization/LocalizationSettings.asset.meta",
+    "task": 325,
+    "sha256": "02f721c4a535d4f468d9b5d2dc46fcf49dd98af0e4469c28b62fc8ecf0a78cc8",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Localization/en.asset",
+    "task": 325,
+    "sha256": "61979545defc35457c4476f8e44b12d1a32543845c041638807938f2b68165d9",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Localization/en.asset.meta",
+    "task": 325,
+    "sha256": "e9c9d26bea3805f7ca24230c897d28ebbb7159b4b7131646674a890a41016a4f",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Localization/ko.asset",
+    "task": 325,
+    "sha256": "5306d3770eee3d1b208bbefb5307451e71959daf36c065eed9b65c2e1f90bfab",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Localization/ko.asset.meta",
+    "task": 325,
+    "sha256": "fe9c0fe34fe636e46e971b41e9a64d15561ef6241ed05bcdedba2e1ba45bdd20",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/CombatEn.asset",
+    "task": 346,
+    "sha256": "0aed428b5a4943c9f0a4bfae6bc59d63b6547e9a59d5c944b42b96c4a2d722a5",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/CombatEn.asset.meta",
+    "task": 346,
+    "sha256": "8fab1ab60d9a322b4cc41c00d33c043d8d971323ac070b6178fd9e34af65fb89",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/CombatHealthScene.txt",
+    "task": 346,
+    "sha256": "92409eddabf92dce35511c49b2c06fc41b649d48311896a5687f3db3a3a258c1",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/CombatHealthScene.txt.meta",
+    "task": 346,
+    "sha256": "4ba8631cda829b1150bde721a5ecbae4ad90743688c7a926c8496d1a444ee5c9",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/CombatKo.asset",
+    "task": 346,
+    "sha256": "d730e698462f503ff111abb34c6977c038458045f7f332142f5d7c28cc2ff156",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/CombatKo.asset.meta",
+    "task": 346,
+    "sha256": "5dfbfc194e9df4637866a5f3bcb73c6a8bc4f839d744b990df875551f82aa6ea",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/CombatShared.asset",
+    "task": 346,
+    "sha256": "eef8b7c9b818c8ebf5bd19c5031bf701d43c1c02b440246f9d41ec2714f9fd5c",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/CombatShared.asset.meta",
+    "task": 346,
+    "sha256": "20d6c4b1da84e2433181c7d8a8c0dcd9c2dc1d3df7ac7fd1860f6cf9f8641c18",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/PersonalStatusBackdrop.shader",
+    "task": 373,
+    "sha256": "730d9bec7d39cb302ebaba3bd805db893c074adf0a60f0ef66fc3b86f991ce90",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/PersonalStatusBackdrop.shader.meta",
+    "task": 373,
+    "sha256": "b79470a7e2b858e3ecd19b0815695d38d0f0e464faced448c961fe918a8cedda",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/PersonalStatusBlur.shader",
+    "task": 373,
+    "sha256": "198d815d71046e671239f543d769d97a2989acf365ed3ddd74e7e683d01245e0",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/PersonalStatusBlur.shader.meta",
+    "task": 373,
+    "sha256": "5992eee8e952ba9c2ed7447b9c4b23bae10f621060b31cd583fff004c5d25d38",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/crosshair-blocked.png",
+    "task": 346,
+    "sha256": "793fd4453826e1578b2a6b997dba7b20562e11ead3c6470efa0e867be6d3d0ac",
+    "source_tasks": [
+      345,
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/crosshair-blocked.png.meta",
+    "task": 346,
+    "sha256": "46221c82faed9c780c52ba2fc349701eaad2502022bbe78cf450cc5fb242f4c0",
+    "source_tasks": [
+      345,
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/crosshair-default.png",
+    "task": 346,
+    "sha256": "fe1ed4b742eeb410b1f83e3aa22eadf04eedb0f936cd7d42f53166eed6785aff",
+    "source_tasks": [
+      345,
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/crosshair-default.png.meta",
+    "task": 346,
+    "sha256": "5afc32ab9d5e65f2e3edca0323b20068da1d09edfef0ddf2b3f26052fa32b498",
+    "source_tasks": [
+      345,
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/crosshair-interactable.png",
+    "task": 346,
+    "sha256": "741154cfc0d8b3c4a86d9d4d331369f1b7602a4abaaafd826525931dc23f9be9",
+    "source_tasks": [
+      345,
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/crosshair-interactable.png.meta",
+    "task": 346,
+    "sha256": "4d8c26ff75dc7bedce2da707ca1994e88f54cf0b146c50cc4950592aa124f30c",
+    "source_tasks": [
+      345,
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/escape-hud-exit.png",
+    "task": 370,
+    "sha256": "30f3d7866c60258e500f7a2ef84d3cdb7b510b4a520290e7f4ccc390f1400e03",
+    "source_tasks": [
+      370
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/escape-hud-exit.png.meta",
+    "task": 370,
+    "sha256": "d2e2906325ca54dc458acfaf7fe50a978010eec886272d617ee77ec3f718f27d",
+    "source_tasks": [
+      370
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/hud-empty-equipment.png",
+    "task": 367,
+    "sha256": "1b713435d36af7ab01439b6c7aa2edf050163943f87d31a7fcac0377ae33bffb",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/hud-empty-equipment.png.meta",
+    "task": 367,
+    "sha256": "ec679e14d134b4547bfb6af68be1ccfd6b9a2b4a9c778f4776cee8fbecf5f6b6",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/hud-prohibited.png",
+    "task": 367,
+    "sha256": "40fad429acc7465fbc482afaa0e7ee54205953d4a43677dd15954cc9e532c3b7",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/hud-prohibited.png.meta",
+    "task": 367,
+    "sha256": "19c63e8fe98cff39f2a6c0a18e1282e197b502e7ca9a2d0eacebcd42b2e2ee97",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/hud-walking.png",
+    "task": 367,
+    "sha256": "38a26cad5c4f32f783a9161828b818b783e16a371640fee51c6fcd166d8be31c",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/hud-walking.png.meta",
+    "task": 367,
+    "sha256": "3f9550033d055a9cf002144f1e7d743c6282ad4d9b01e90010a7ddaf8ae895ce",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/prompt-error.png",
+    "task": 384,
+    "sha256": "ab7912d15d3541ebbc4324ddfbfc1395911a319bbbd84077e939a0d74e26a89b",
+    "source_tasks": [
+      358,
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/prompt-error.png.meta",
+    "task": 384,
+    "sha256": "768dbc34ac2fd298146f73ad94e7687d51d2369b9c16c684888ca1c985688765",
+    "source_tasks": [
+      358,
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/prompt-success.png",
+    "task": 384,
+    "sha256": "d0fc15f7d605111c056f32a9678889b0c9d118892f3027082834b9aaf4143215",
+    "source_tasks": [
+      358,
+      373,
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/prompt-success.png.meta",
+    "task": 384,
+    "sha256": "d3dacab59fad93d20f60c52966080bcac89e5d1d1553c901ceade4437f6b4dde",
+    "source_tasks": [
+      358,
+      373,
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/settings-close.png",
+    "task": 384,
+    "sha256": "2ea1a97d5b23a13bc3051ecc5c4d4d9bca21e9b27c1854c184bd345bb604abe6",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/settings-close.png.meta",
+    "task": 384,
+    "sha256": "6e2f33c134ed62b2f8923d83b84f703bc6628a7eb1a74767786f96cc08c9598b",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/settings-gamepad-2.png",
+    "task": 384,
+    "sha256": "c565b1680c20e024aa9a854a10c3125994eb480ebd556638b0b542f5d31e57cc",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/settings-gamepad-2.png.meta",
+    "task": 384,
+    "sha256": "4db8dd575ff6edc1f727515fcbd8e1ae22646bd398a2c947e4baca1c5394a8eb",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/settings-info.png",
+    "task": 384,
+    "sha256": "5716f66af02660f14e7767a50a9b16aff8cb7a12c417c4ff68c84d830a21ace9",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/settings-info.png.meta",
+    "task": 384,
+    "sha256": "8a3188ad08f92602aa8b76302f16df56bd803123dd40a2bfcf017a0d51bd05a4",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/settings-keyboard.png",
+    "task": 384,
+    "sha256": "e648beb935730bcb4326f4e1670afb3b75566c8f3441225adac8708e79863f3f",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/settings-keyboard.png.meta",
+    "task": 384,
+    "sha256": "833384b033e13687620cbc9e2b0b0d897a85f08cff865ef029cd8f5bf7cfca46",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/settings-monitor.png",
+    "task": 384,
+    "sha256": "c7d3eb1562ea904a4d12ec1f9646ef1f16a8a35aed3404cf0e9e045f1d260836",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/settings-monitor.png.meta",
+    "task": 384,
+    "sha256": "cd046c5af644291f813ab39560e75dce6a637aa528e79fdf5690faa786959b1d",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/settings-volume-2.png",
+    "task": 384,
+    "sha256": "6cca30eb2744ae05c5656f99bdaac13af0b837394b437878555f6d769c38cf3a",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/settings-volume-2.png.meta",
+    "task": 384,
+    "sha256": "5567bd7fc950126229cab676c2bf48470e96e79b511b5fdf1a26d48788364a9c",
+    "source_tasks": [
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/spectator-chevron.png",
+    "task": 384,
+    "sha256": "e4c48c351478e18d464d2c3f378f40f06834567b04fd58a1ec8b40dee745204b",
+    "source_tasks": [
+      378,
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/spectator-chevron.png.meta",
+    "task": 384,
+    "sha256": "9828ae8d702718f3862babb1ea705ce4bac82ae5c1828106d0698b2356c17a7c",
+    "source_tasks": [
+      378,
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/spectator-eye.png",
+    "task": 378,
+    "sha256": "5fe38afb5b5f4da8e5c469bcd8ad6c0284d45d0536c392962e07f744f2ea5ae6",
+    "source_tasks": [
+      378
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/spectator-eye.png.meta",
+    "task": 378,
+    "sha256": "6a73dcfedc267645c13659e447153f3e1c1f546acf596b7015f65ca9e40b07e4",
+    "source_tasks": [
+      378
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/status-taser.png",
+    "task": 373,
+    "sha256": "6323d21972e4e9431ba7c92a2e11200ef22c3065e872286b0bafbd3a11a9e7a5",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/status-taser.png.meta",
+    "task": 373,
+    "sha256": "14a437f6c5e6dfb70ade2f11b9669861fd57ff9cc9b680abf931acd9e80d7c1d",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/status-vfx-cable-tie.png",
+    "task": 373,
+    "sha256": "4ebf7c42772fc010d433e42300d3af0e299145b62e7c5243de20e9b02c8a5513",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/status-vfx-cable-tie.png.meta",
+    "task": 373,
+    "sha256": "3467bddf4f9a16c35d80464f87856239174ff8126cc4ff31e59815388a758439",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/status-vfx-electric.png",
+    "task": 373,
+    "sha256": "9efe6ae23456c1cb4261adfdc609ce17e78e64f2f393e6669125351395f16cfb",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/status-vfx-electric.png.meta",
+    "task": 373,
+    "sha256": "5ea33016f1b88c06b230ddc262731e0dd1cbd28d712fd7c77e9ac1d1a9b56449",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/status-vfx-impact.png",
+    "task": 373,
+    "sha256": "12ae480aedfc866fedac0dcb6f0010a23be5a23a19d78358c24dc51ea8c1e9d2",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/status-vfx-impact.png.meta",
+    "task": 373,
+    "sha256": "a10f49448bc0905a552ff7222d9dc612633f00d06bac0b370e37d809e4f19172",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/status-vfx-sleep-z.png",
+    "task": 373,
+    "sha256": "62987f9ac8b3af8bb148591c40ef069fb784721bde82a9c556517823002b5530",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/status-vfx-sleep-z.png.meta",
+    "task": 373,
+    "sha256": "8e298109e99cd26add60fffe82d6a6f6985e7769f55fd54dfa178c430bd0b20d",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/status-vfx-star.png",
+    "task": 373,
+    "sha256": "851b68c7c1cffd7bed366118271b06c715e4cd48a6d814215f56fb96a8144328",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/status-vfx-star.png.meta",
+    "task": 373,
+    "sha256": "d99f86f93b49894a3de4ac518152496505f520ebaf7706989a2773c0f89c416a",
+    "source_tasks": [
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/thief-hud-bound.png",
+    "task": 373,
+    "sha256": "9fdb4ec664e94b9baded9a63659c817b6f507508aa89a4bb3bc3c354d43805f3",
+    "source_tasks": [
+      367,
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/thief-hud-bound.png.meta",
+    "task": 373,
+    "sha256": "c6e6aac364893b7e0480c91a24e3a02a4e71794e0c00f5b65c16a84c5035d2fd",
+    "source_tasks": [
+      367,
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/thief-hud-crowbar.png",
+    "task": 367,
+    "sha256": "57181c6690800233d5817da2fd0ebbe2315aa172c3d79c375885a74e90986b29",
+    "source_tasks": [
+      346,
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/thief-hud-crowbar.png.meta",
+    "task": 367,
+    "sha256": "a28d488b03220ae3a670b58cbd8747357418bbe65bc9165a61ee16184ad39b84",
+    "source_tasks": [
+      346,
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/thief-hud-escaped.png",
+    "task": 367,
+    "sha256": "d02440c80fa39150dc283fa5b59a39964b24c81da53da57d3f38534ada398b4d",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/thief-hud-escaped.png.meta",
+    "task": 367,
+    "sha256": "2735d8d38ec42573d6d954dab58b18ab2f6523d72ffe3fbfc5eb3957636d542c",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/thief-hud-knockdown.png",
+    "task": 373,
+    "sha256": "a9604bf77eeb013ddb19bf67491ed7f2a5f2416fc374f09752b39806faf30a85",
+    "source_tasks": [
+      367,
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/thief-hud-knockdown.png.meta",
+    "task": 373,
+    "sha256": "c53ba73255a700c0b756acae1082c63e15bbb50caabd22720216aa87274b14e1",
+    "source_tasks": [
+      367,
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/thief-hud-left.png",
+    "task": 367,
+    "sha256": "fe5a994ca03d8bcaa90b13289b4ecbb91bd4b5c891b9a41739781c56572abd27",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/thief-hud-left.png.meta",
+    "task": 367,
+    "sha256": "55e2072a8ca799f1b0e8cecf3e126d9c48f77f86a8202e8efafc7686dd0e99c8",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/thief-hud-lockpick.png",
+    "task": 367,
+    "sha256": "59602713dc2b07340b97226aa6d910fb37264e5e832d22a129028f7410dc5e1c",
+    "source_tasks": [
+      346,
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/thief-hud-lockpick.png.meta",
+    "task": 367,
+    "sha256": "dd222d00c9f9616053d2d00db421f053f3ad918f59e1c696801f2297e564d764",
+    "source_tasks": [
+      346,
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/thief-hud-money-bag.png",
+    "task": 367,
+    "sha256": "6dac5c1775b875cb3d44aa6f51a77bbbad978482acd36ead3c4fcbbddeda9fd7",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/thief-hud-money-bag.png.meta",
+    "task": 367,
+    "sha256": "8f95107eb2d004a7b984494cc1c4f3af0d534e80e139139e3a09a98ca9730456",
+    "source_tasks": [
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/thief-hud-scissors.png",
+    "task": 367,
+    "sha256": "8848faf46655c9540e32580db4465c9903381b882244e4155a709f982834f1ca",
+    "source_tasks": [
+      346,
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/thief-hud-scissors.png.meta",
+    "task": 367,
+    "sha256": "c65021eef8d89718ca3d32894ea9a4d8b94576ccbe167e12b111f7da774d0711",
+    "source_tasks": [
+      346,
+      367
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/thief-hud-sleep.png",
+    "task": 373,
+    "sha256": "a128f8db66c14f3f108a6d8dcd612c44763f016bced26988336864f13a258050",
+    "source_tasks": [
+      367,
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/thief-hud-sleep.png.meta",
+    "task": 373,
+    "sha256": "7e38860e0a2fe45229ae87693c97c85d6052c5ed539320199e563e378a63ca97",
+    "source_tasks": [
+      367,
+      373
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/trap-hud-cable-tie.png",
+    "task": 361,
+    "sha256": "674407b0e4912d6609b8749cdae17f1004268539e30cbb4120a4774ba75d0d5d",
+    "source_tasks": [
+      346,
+      361
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/trap-hud-cable-tie.png.meta",
+    "task": 361,
+    "sha256": "ae4c22cbe8d93edae65b83820c1a8dea85057572364375257e0c0a2c96f0a4f4",
+    "source_tasks": [
+      346,
+      361
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/trap-hud-success.png",
+    "task": 361,
+    "sha256": "d0fc15f7d605111c056f32a9678889b0c9d118892f3027082834b9aaf4143215",
+    "source_tasks": [
+      361
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/trap-hud-success.png.meta",
+    "task": 361,
+    "sha256": "3e01e228a5603f37eafb814b31f948ae5a2baa7bb401956a8748a86864e42027",
+    "source_tasks": [
+      361
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/trap-hud-unknown.png",
+    "task": 361,
+    "sha256": "6042e7e539dda449f88a16caf092c8b7c0ba55ff3ad2fcfdc289ba90e6a2ac8a",
+    "source_tasks": [
+      361
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/trap-hud-unknown.png.meta",
+    "task": 361,
+    "sha256": "6792013afafafa435df67c73d5c24eb474426a8a3660031eb3947037bffe95e3",
+    "source_tasks": [
+      361
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/trap-hud-warning.png",
+    "task": 384,
+    "sha256": "2e97d309f9e3a2b3db5a40e0e6339b8acac5c25a20a4ac4dec1218886a671edb",
+    "source_tasks": [
+      361,
+      382,
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/trap-hud-warning.png.meta",
+    "task": 384,
+    "sha256": "83a6e741def44a196d5fb72d9ce7228aa0c07aeecb1e4718f634ca4cf04bc1db",
+    "source_tasks": [
+      361,
+      382,
+      383,
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/weapon-baseball-bat-item-v1.png",
+    "task": 346,
+    "sha256": "a138fc483b1a254f330fa77e471006865d1e332d637a7cc21159bc25e570392f",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/weapon-baseball-bat-item-v1.png.meta",
+    "task": 346,
+    "sha256": "242b1d83939777464ac30c9853ed53a41404accc2a172521297cb8b2d58bd0c1",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/weapon-frying-pan-item-v1.png",
+    "task": 346,
+    "sha256": "648b5c5c375a8afd643ab385ee31973499d8f9c171c0f1955475f08735873ed5",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/weapon-frying-pan-item-v1.png.meta",
+    "task": 346,
+    "sha256": "ae10b639375917f2032aa3bcd4d7ee122612360a81dea198e6366a0bf8238e8a",
+    "source_tasks": [
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/weapon-taser-item-v1.png",
+    "task": 346,
+    "sha256": "d3071f4edd4415cb7dfe60a7c0555fee5aedd3c24e113dece008e3f182ebf787",
+    "source_tasks": [
+      345,
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/weapon-taser-item-v1.png.meta",
+    "task": 346,
+    "sha256": "4672a40cdac698a9bc8335d312b59f631fe4ced70b87885ba3c173d8b3d222b5",
+    "source_tasks": [
+      345,
+      346
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/InGameMenuInput.json",
+    "task": 384,
+    "sha256": "40d8e96f15f0f1b75f4a6d8c77cdef309b647fe9c3b4b24f974e1094bea28c02",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/InGameMenuInput.json.meta",
+    "task": 384,
+    "sha256": "8787cc472175c8c573935c88aa120ce2c854bd6f6b9681183f1e55170d7b8335",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/InGameMenuScene.txt",
+    "task": 384,
+    "sha256": "1b5007c550d12c6e8c9cf242a46d421d53d55b6f24da889bd008ac5413e3f4bb",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/InGameMenuScene.txt.meta",
+    "task": 384,
+    "sha256": "ca9ade71a6eab28b337e036f8b41a042b7a73c8f3aed13d3e41cd74fdf74bdf1",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/MatchHudSceneBinding.asset",
+    "task": 325,
+    "sha256": "e4fdb69f6188e310e6c50b5549b802e508afd5466ccf369da248c4944d206053",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/MatchHudSceneBinding.asset.meta",
+    "task": 325,
+    "sha256": "9143f59186939d77a651e0efe6a227e9d173d68c1fc52ad6fc39e3588217d939",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/MenuEn.asset",
+    "task": 384,
+    "sha256": "0f64ea859507dcc5a9d5c324fdd3f36e5bfd68aad7a9cd063f09026bbf67381e",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/MenuEn.asset.meta",
+    "task": 384,
+    "sha256": "1b23fecd000fa91662fa42acb3ff7548683a6b949260882ca013cf63b9e27282",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/MenuKo.asset",
+    "task": 384,
+    "sha256": "b001dd0ded5d1dd204c92cf7def9f6f8a1ddf7e62f830de185928c99e1538090",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/MenuKo.asset.meta",
+    "task": 384,
+    "sha256": "25d5733b6fe1ed58b273e48da2d421d80de78c518c7ae0ab6c03f1cbbeb8b8b9",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/MenuShared.asset",
+    "task": 384,
+    "sha256": "d25492ba7b0126454d94d64de1ec30a386a473adc422acfe589e82799c75146f",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/MenuShared.asset.meta",
+    "task": 384,
+    "sha256": "946d26de723c38690e3652c838c2a52a185238a8a998db17b080e0af15fbc7cc",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/SettingsEn.asset",
+    "task": 384,
+    "sha256": "d4aeb7987ee4728700056aee93e256152e9c5483557dc53ac96d9df76214a571",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/SettingsEn.asset.meta",
+    "task": 384,
+    "sha256": "8b686248d001203405345e7dadbd7356b0754375d5d40da0478f5e89aa695f8a",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/SettingsKo.asset",
+    "task": 384,
+    "sha256": "15b293e05b0be7c47fc164bbd2791f736acc1325adddc450c010373d5cc5ffad",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/SettingsKo.asset.meta",
+    "task": 384,
+    "sha256": "87ec9d6d3f9d5f4293f08fdd25cfa7d3634cf8a4e997b6e6e0aa0be034ae7307",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/SettingsShared.asset",
+    "task": 384,
+    "sha256": "ac778e650b216eca70dc24f81c24d206f30454513fd78eb54dc79b02fd8b5588",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/SettingsShared.asset.meta",
+    "task": 384,
+    "sha256": "1cdaf2a43b961fca0cb7cfe86f2401d9035a424fcb47b3d63ca09ac53fe20710",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/UiPreferencesBootstrapScene.txt",
+    "task": 384,
+    "sha256": "84e6c5c508201bcc9e30286c4467946ee5120f80f87f6fdc274bb3f5d9f1feef",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Assets/UI/Resources/UI/UiPreferencesBootstrapScene.txt.meta",
+    "task": 384,
+    "sha256": "320c5f190e82fbce1b39517e90bf455322ed9d911945cf8b2838c4b46002d036",
+    "source_tasks": [
+      384
+    ]
+  },
+  {
+    "path": "SSAFYE101/Packages/manifest.json",
+    "task": 325,
+    "sha256": "e76c065bc074bc0a42cbf984320be5c0151ec1558ea61dc40303f129f5a5c49a",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/Packages/packages-lock.json",
+    "task": 325,
+    "sha256": "83c9ef33d469edccc59f9def9b9d47df8b49e6f1c6560c69476302a3c30b3469",
+    "source_tasks": [
+      325
+    ]
+  },
+  {
+    "path": "SSAFYE101/ProjectSettings/EditorBuildSettings.asset",
+    "task": 325,
+    "sha256": "f5f850cef859dd687ad8e66c4800594a519c66d8ceed525ec9ea06984adcfa88",
+    "source_tasks": [
+      325
+    ]
+  }
+]

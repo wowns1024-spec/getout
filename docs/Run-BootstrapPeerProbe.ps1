@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory = $true)][string]$Executable,
     [Parameter(Mandatory = $true)][string]$RunDirectory,
     [ValidateSet(2, 5)][int]$Peers = 2,
-    [switch]$HostLeavesFirst
+    [switch]$HostLeavesFirst,
+    [switch]$RequireAvatars
 )
 
 $ErrorActionPreference = 'Stop'
@@ -69,6 +70,12 @@ function Test-ConsistentLobby($States, [int]$Expected) {
         $_.players.Count -ne $Expected -or @($_.players | Where-Object host).Count -ne 1 -or
         @($_.players | Where-Object self).Count -ne 1
     }).Count -ne 0) { return $false }
+    if ($RequireAvatars -and @($States | Where-Object {
+        $_.avatarCount -ne $Expected -or $_.localAvatarCount -ne 1 -or
+        -not $_.avatarPositionsDistinct -or -not $_.avatarAboveGround -or
+        -not $_.localAvatarCameraReady -or $_.enabledCameraCount -ne 1 -or
+        $_.enabledAudioListenerCount -ne 1 -or $_.environmentCameraEnabled
+    }).Count -ne 0) { return $false }
     if (@($States.roomHash | Select-Object -Unique).Count -ne 1) { return $false }
     if (@($States.rosterHash | Select-Object -Unique).Count -ne 1) { return $false }
     $selfIds = @($States | ForEach-Object { ($_.players | Where-Object self).id })
@@ -77,7 +84,10 @@ function Test-ConsistentLobby($States, [int]$Expected) {
 
 function Test-RestoredMenu($State) {
     return -not $State.inLobby -and $State.sessionReady -and $State.uiControllers -eq 1 -and
-        -not $State.localPreview -and $State.uiMainMenu -and $State.uiCreateEnabled -and $State.uiJoinEnabled
+        -not $State.localPreview -and $State.uiMainMenu -and $State.uiCreateEnabled -and $State.uiJoinEnabled -and
+        (-not $RequireAvatars -or ($State.avatarCount -eq 0 -and $State.localAvatarCount -eq 0 -and
+        -not $State.localAvatarCameraReady -and $State.environmentCameraEnabled -and
+        $State.enabledCameraCount -eq 1 -and $State.enabledAudioListenerCount -eq 1))
 }
 
 try {
@@ -154,6 +164,10 @@ try {
         $target = $s[$reentryPeer]
         $target.inLobby -and $target.count -eq 1 -and $target.uiControllers -eq 1 -and
         -not $target.localPreview -and $target.uiExitToastReason -eq '' -and
+        (-not $RequireAvatars -or ($target.avatarCount -eq 1 -and $target.localAvatarCount -eq 1 -and
+        $target.avatarPositionsDistinct -and $target.avatarAboveGround -and
+        $target.localAvatarCameraReady -and -not $target.environmentCameraEnabled -and
+        $target.enabledCameraCount -eq 1 -and $target.enabledAudioListenerCount -eq 1)) -and
         $target.sequence -eq $commandSequence
     } 90
     Send-Command @($reentryPeer) 'leave'
@@ -191,7 +205,8 @@ finally {
     $secretPath = Join-Path $probeRunPath 'session.secret'
     if (Test-Path -LiteralPath $secretPath) { Remove-Item -LiteralPath $secretPath }
     @{
-        peers = $Peers; hostLeavesFirst = [bool]$HostLeavesFirst; passed = [string]::IsNullOrEmpty($runFailure); failure = $runFailure
+        peers = $Peers; hostLeavesFirst = [bool]$HostLeavesFirst; requireAvatars = [bool]$RequireAvatars
+        passed = [string]::IsNullOrEmpty($runFailure); failure = $runFailure
         checkpoints = $checkpoints; knownSeparateIssue = $null
         processes = @($peerProcesses | ForEach-Object { @{ pid = $_.Id; exited = $_.HasExited; exitCode = $(if ($_.HasExited) { $_.ExitCode } else { $null }) } })
     } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $probeRunPath 'summary.json') -Encoding utf8

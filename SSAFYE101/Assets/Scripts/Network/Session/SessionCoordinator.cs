@@ -54,6 +54,12 @@ namespace GetOut.Network
         public event Action<AsyncOperationState> CreateRoomStateChanged;
         public event Action<AsyncOperationState> JoinRoomStateChanged;
         public event Action<JoinRoomResult> JoinRoomCompleted;
+        /// <summary>
+        /// 지금 로비 안인가. <c>LobbyEntered</c> 의 현재값 짝이다 —
+        /// 늦게 켜진 화면이 그 이벤트를 놓쳤을 때 물어볼 곳이다.
+        /// </summary>
+        public bool IsInLobby => _isInLobby;
+
         public event Action LobbyEntered;
 
         /// <summary>진행 중인 작업이 없고 아직 로비에 들어가지 않은 상태.</summary>

@@ -198,7 +198,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: GetOut.Network::GetOut.Network.BootstrapSceneLoader
   lobbySceneBuildIndex: 1
   gameSceneBuildIndex: 2
-  spawnPlayersInLobby: 0
+  spawnPlayersInLobby: 1
   showForceTransitionButton: 0
 --- !u!1660057539 &9223372036854775807
 SceneRoots:

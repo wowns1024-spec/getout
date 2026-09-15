@@ -1,0 +1,372 @@
+{
+  "date": "2026-09-09",
+  "task": "S15P21E101-279",
+  "fileKey": "wVisIs5Xb5BGX0bP80dK7Z",
+  "status": "static-qa-passed-user-approved",
+  "userApproval": { "date": "2026-09-09", "scope": "final-design", "message": "확정할게" },
+  "structure": {
+    "passed": [
+      "1018:10023"
+    ],
+    "failed": []
+  },
+  "nodeCount": 985,
+  "textCount": 228,
+  "missingFonts": [],
+  "missingStyles": [],
+  "paintIssues": [],
+  "outside": [
+    {
+      "id": "I1022:10306;1018:9916;254:400",
+      "name": "Focus Support",
+      "parent": "Retry",
+      "x": -6,
+      "y": -6,
+      "w": 172,
+      "h": 68,
+      "pw": 160,
+      "ph": 56,
+      "clip": false
+    },
+    {
+      "id": "I1022:10306;1018:9916;254:401",
+      "name": "Focus Ring",
+      "parent": "Retry",
+      "x": -6,
+      "y": -6,
+      "w": 172,
+      "h": 68,
+      "pw": 160,
+      "ph": 56,
+      "clip": false
+    },
+    {
+      "id": "I1022:10356;1017:9863;948:7829",
+      "name": "Focus ring",
+      "parent": "Control",
+      "x": -4,
+      "y": -4,
+      "w": 440,
+      "h": 72,
+      "pw": 432,
+      "ph": 64,
+      "clip": false
+    },
+    {
+      "id": "I1022:10482;1018:10001;254:400",
+      "name": "Focus Support",
+      "parent": "Retry",
+      "x": -6,
+      "y": -6,
+      "w": 172,
+      "h": 68,
+      "pw": 160,
+      "ph": 56,
+      "clip": false
+    },
+    {
+      "id": "I1022:10482;1018:10001;254:401",
+      "name": "Focus Ring",
+      "parent": "Retry",
+      "x": -6,
+      "y": -6,
+      "w": 172,
+      "h": 68,
+      "pw": 160,
+      "ph": 56,
+      "clip": false
+    },
+    {
+      "id": "I1022:10532;1018:9945;948:7829",
+      "name": "Focus ring",
+      "parent": "Control",
+      "x": -4,
+      "y": -4,
+      "w": 440,
+      "h": 72,
+      "pw": 432,
+      "ph": 64,
+      "clip": false
+    }
+  ],
+  "positions": [
+    {
+      "id": "1017:9856",
+      "name": "Layout=Horizontal, Feedback=None",
+      "w": 800,
+      "h": 88,
+      "control": {
+        "x": 256,
+        "y": 12,
+        "w": 432,
+        "h": 64
+      },
+      "saved": {
+        "w": 96,
+        "opacity": 0
+      },
+      "error": false
+    },
+    {
+      "id": "1018:9877",
+      "name": "Layout=Horizontal, Feedback=Success",
+      "w": 800,
+      "h": 88,
+      "control": {
+        "x": 256,
+        "y": 12,
+        "w": 432,
+        "h": 64
+      },
+      "saved": {
+        "w": 96,
+        "opacity": 1
+      },
+      "error": false
+    },
+    {
+      "id": "1018:9901",
+      "name": "Layout=Horizontal, Feedback=Error",
+      "w": 800,
+      "h": 156,
+      "control": {
+        "x": 256,
+        "y": 12,
+        "w": 432,
+        "h": 64
+      },
+      "saved": {
+        "w": 96,
+        "opacity": 0
+      },
+      "error": true
+    },
+    {
+      "id": "1018:9938",
+      "name": "Layout=Vertical, Feedback=None",
+      "w": 544,
+      "h": 154,
+      "control": {
+        "x": 0,
+        "y": 78,
+        "w": 432,
+        "h": 64
+      },
+      "saved": {
+        "w": 96,
+        "opacity": 0
+      },
+      "error": false
+    },
+    {
+      "id": "1018:9962",
+      "name": "Layout=Vertical, Feedback=Success",
+      "w": 544,
+      "h": 154,
+      "control": {
+        "x": 0,
+        "y": 78,
+        "w": 432,
+        "h": 64
+      },
+      "saved": {
+        "w": 96,
+        "opacity": 1
+      },
+      "error": false
+    },
+    {
+      "id": "1018:9986",
+      "name": "Layout=Vertical, Feedback=Error",
+      "w": 544,
+      "h": 222,
+      "control": {
+        "x": 0,
+        "y": 78,
+        "w": 432,
+        "h": 64
+      },
+      "saved": {
+        "w": 96,
+        "opacity": 0
+      },
+      "error": true
+    }
+  ],
+  "originals": [
+    {
+      "id": "949:7756",
+      "hash": "fbb37054"
+    },
+    {
+      "id": "948:7866",
+      "hash": "484415ca"
+    },
+    {
+      "id": "404:2392",
+      "hash": "b843b0c9"
+    },
+    {
+      "id": "254:369",
+      "hash": "f58699fe"
+    }
+  ],
+  "colors": [
+    {
+      "id": "VariableID:218:25",
+      "name": "Color/Ink Navy",
+      "values": {
+        "218:0": {
+          "r": 0.10588235408067703,
+          "g": 0.13333334028720856,
+          "b": 0.1882352977991104,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:218:28",
+      "name": "Surface",
+      "values": {
+        "218:1": {
+          "type": "VARIABLE_ALIAS",
+          "id": "VariableID:218:26"
+        }
+      }
+    },
+    {
+      "id": "VariableID:410:2396",
+      "name": "Color/Success Dark",
+      "values": {
+        "218:0": {
+          "r": 0.1411764770746231,
+          "g": 0.47843137383461,
+          "b": 0.22745098173618317,
+          "a": 1
+        }
+      }
+    },
+    {
+      "id": "VariableID:410:2398",
+      "name": "Color/Error Dark",
+      "values": {
+        "218:0": {
+          "r": 0.7215686440467834,
+          "g": 0.21960784494876862,
+          "b": 0.16862745583057404,
+          "a": 1
+        }
+      }
+    }
+  ],
+  "rootSizes": [
+    {
+      "id": "1018:10023",
+      "w": 2528,
+      "h": 518
+    },
+    {
+      "id": "1016:9856",
+      "w": 1440,
+      "h": 380
+    },
+    {
+      "id": "1019:9930",
+      "w": 1568,
+      "h": 980
+    },
+    {
+      "id": "1020:9930",
+      "w": 1568,
+      "h": 980
+    },
+    {
+      "id": "1021:10242",
+      "w": 1568,
+      "h": 976
+    }
+  ],
+  "properties": {
+    "Label#1018:5": {
+      "type": "TEXT",
+      "defaultValue": "전체 음량"
+    },
+    "Description#1018:6": {
+      "type": "TEXT",
+      "defaultValue": "전체 소리 크기를 조절합니다."
+    },
+    "Success Label#1018:7": {
+      "type": "TEXT",
+      "defaultValue": "저장됨"
+    },
+    "Show Description#1018:8": {
+      "type": "BOOLEAN",
+      "defaultValue": true
+    },
+    "Control#1018:9": {
+      "type": "INSTANCE_SWAP",
+      "defaultValue": "948:7677",
+      "preferredValues": []
+    },
+    "Layout": {
+      "type": "VARIANT",
+      "defaultValue": "Horizontal",
+      "variantOptions": [
+        "Horizontal",
+        "Vertical"
+      ]
+    },
+    "Feedback": {
+      "type": "VARIANT",
+      "defaultValue": "None",
+      "variantOptions": [
+        "None",
+        "Success",
+        "Error"
+      ]
+    }
+  },
+  "originalHashSameScope": {
+    "skipInvisibleInstanceChildren": true,
+    "hashes": [
+      {
+        "id": "949:7756",
+        "before": "9cf8077e",
+        "after": "9cf8077e"
+      },
+      {
+        "id": "948:7866",
+        "before": "484415ca",
+        "after": "484415ca"
+      },
+      {
+        "id": "404:2392",
+        "before": "b843b0c9",
+        "after": "b843b0c9"
+      },
+      {
+        "id": "254:369",
+        "before": "f58699fe",
+        "after": "f58699fe"
+      }
+    ],
+    "allMatch": true
+  },
+  "contrastOnWarmIvory": {
+    "inkNavy": 13.89,
+    "successDark": 4.67,
+    "errorDark": 5.03
+  },
+  "outsideClassification": {
+    "expectedFocusDecorationCount": 6,
+    "unexpectedContentCount": 0
+  },
+  "visualReview": {
+    "guide": true,
+    "variants": true,
+    "ko": true,
+    "en": true,
+    "qa": true
+  },
+  "runtimeTested": false
+}
