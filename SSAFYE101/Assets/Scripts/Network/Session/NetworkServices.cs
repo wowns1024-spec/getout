@@ -2276,7 +2276,7 @@ namespace GetOut.Network
 
             // 알림은 저장이 끝난 뒤에 낸다. 중간에 내면 구독자가 되물었을 때
             // 아직 없는 결과를 본다.
-            MatchResultSettled?.Invoke(snapshot.MatchId);
+            RaiseMatchResultSettled(snapshot.MatchId);
 
             return true;
         }
@@ -2485,12 +2485,82 @@ namespace GetOut.Network
         }
 
         /// <summary>
+        /// 결과 확정을 알린다. <b>구독자 예외를 여기서 막는다.</b>
+        ///
+        /// <para>
+        /// <b>이 알림은 조립기의 <c>TryPublish</c> 안에서 동기로 나간다.</b> 막지 않으면
+        /// 구독자가 던진 예외가 <b>게시 호출로 그대로 올라간다</b> — 계약이
+        /// 「거절은 예외가 아니라 사유와 함께 <c>false</c>」로 못 박은 통로에서
+        /// 예외가 나오는 것이고, 조립기가 그것을 잡을 이유가 생긴다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>처음에는 일부러 안 감쌌다.</b> 「삼키면 부른 쪽이 자기 호출이 어디까지
+        /// 갔는지 모른 채 성공을 돌려받는다」가 이유였는데, <b>MR !352 리뷰의 반론이
+        /// 더 맞다</b> — 저장은 이미 끝났으므로 게시는 실제로 성공한 것이고, 화면이
+        /// 못 그린 것은 로그에 남는다. 부른 쪽이 받는 <c>true</c> 는 거짓이 아니다.
+        /// </para>
+        /// </summary>
+        private void RaiseMatchResultSettled(MatchId matchId)
+        {
+            try
+            {
+                MatchResultSettled?.Invoke(matchId);
+            }
+            catch (System.Exception exception)
+            {
+                Debug.LogError(
+                    $"결과 확정 구독자가 던졌습니다. 경기={matchId} — 결과 화면이 "
+                    + "안 떴을 수 있습니다. 게시 자체는 성공했습니다. 아래 예외를 보세요.",
+                    this);
+
+                Debug.LogException(exception, this);
+            }
+        }
+
+        /// <summary>
+        /// 이 제공 구간의 경기 번호를 <b>처음 읽히는 순간에 건다.</b>
+        ///
+        /// <para>
+        /// <b>왜 여는 자리에서 끝나지 않나.</b> 제공은 경기 백엔드가 준비되는 순간
+        /// 열리는데, 번호는 그 백엔드의 <c>Spawned</c> 에서 찍혀 클라이언트에는
+        /// <b>복제로</b> 온다. 여는 프레임에 아직 안 왔을 수 있다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>왜 닫는 자리에서 물으면 안 되나.</b> 파티 로비 복귀는 백엔드를 먼저
+        /// 놓고 씬 전환을 시작한다 — 닫을 때는 읽을 원천이 이미 없다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>이미 걸렸으면 매 프레임 아무 일도 안 한다.</b> 저장 쪽이 먼저 거른다.
+        /// </para>
+        /// </summary>
+        private void LatchProvisionMatchId()
+        {
+            if (_resultStore.IsProvisionOpen == false) { return; }
+            if (_resultStore.ProvisionMatchId.IsValid) { return; }
+
+            if (TryGetCurrentMatchId(out var matchId) == false) { return; }
+
+            if (_resultStore.LatchProvisionMatchId(matchId))
+            {
+                Debug.Log($"결과 제공 구간의 경기 번호를 걸었습니다. 경기={matchId}", this);
+            }
+        }
+
+        /// <summary>
         /// 결과 제공을 닫는다. <b>같은 경기 안에서는 다시 열리지 않는다.</b>
         ///
         /// <para>
         /// <b>방어를 둘 단다.</b> 살아 있는 핸들을 무효로 만들고, 게시 경로에서도
         /// 제공 상태를 본다. 하나만 두면 <b>닫는 것과 게시가 같은 틱에 겹치는 구간</b>이
         /// 남는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>실을 번호는 여기서 묻지 않는다.</b> 구간이 열릴 때 걸어 둔 것을 쓴다 —
+        /// 이유는 <see cref="LatchProvisionMatchId"/> 에 적었다.
         /// </para>
         /// </summary>
         private void CloseResultProvision()
@@ -2505,22 +2575,25 @@ namespace GetOut.Network
 
             if (_resultStore.IsProvisionOpen == false) { return; }
 
-            // ⚠️ 닫히는 것은 「지금 경기의 제공」이다. SettledMatchId 를 쓰면 안 된다 —
-            // 저장은 경기가 바뀌어도 비우지 않으므로(OnMatchBegan 주석), 이번 판이
-            // 한 번도 확정되지 않으면 지난 판의 번호가 그대로 나간다. 그러면 받는
-            // 쪽은 남의 경기가 닫혔다는 말을 듣고 이번 판의 화면을 안 닫는다.
-            TryGetCurrentMatchId(out var closingMatchId);
-
-            // 원천이 이미 사라졌으면 번호를 읽을 수 없다. 그때만 저장 쪽을 쓴다 —
-            // 다음 경기가 섰다면 위에서 그 번호가 읽혔을 것이므로, 여기까지 오는
-            // 경우의 저장은 마지막으로 섰던 경기의 것이다.
-            if (closingMatchId.IsValid == false)
-            {
-                closingMatchId = _resultStore.SettledMatchId;
-            }
+            // ⚠️ 닫히는 것은 「이 제공 구간의 경기」다. 그 번호는 구간이 열릴 때
+            // 걸어 둔 것을 쓴다.
+            //
+            // ⚠️ SettledMatchId 로 물러나지 않는다. 저장은 경기가 바뀌어도 비우지
+            //    않으므로(OnMatchBegan 주석), 이번 판이 한 번도 확정되지 않으면
+            //    지난 판의 번호가 나간다 — 실패 판정이 나는 판이 정확히 그 경우다.
+            //    2026-09-14 에 그렇게 돼 있었고 UX/UI 가 잡았다 (티켓 394).
+            //
+            // ⚠️ 여기서 현재 번호를 물어서도 안 된다. 파티 로비 복귀는
+            //    RestorePreGameScene 이 경기 백엔드를 먼저 놓고 그다음에 씬 전환을
+            //    시작하므로, 이 자리에서 번호를 못 읽는 것이 예외가 아니라 정상 경로다.
+            var closingMatchId = _resultStore.ProvisionMatchId;
 
             _resultStore.CloseProvision();
             _activePublisher = null;
+
+            // 이 값이 안 보이면 틀려도 못 잡는다. 실제로 못 잡았다 — 9/14 실측에서
+            // 「번호 없음」이 세 번 나갔는데 찍는 곳이 없어 아무도 못 봤다.
+            Debug.Log($"결과 제공을 닫았습니다. 경기={closingMatchId}", this);
 
             RaiseMatchResultClosed(closingMatchId);
         }
@@ -2559,11 +2632,6 @@ namespace GetOut.Network
         /// 구독자 하나가 던지면 이 실패가 통째로 사라진다.
         /// </para>
         ///
-        /// <para>
-        /// <b><see cref="MatchResultSettled"/> 는 일부러 감싸지 않았다.</b> 그쪽은
-        /// 조립기의 <c>TryPublish</c> 안에서 동기로 나가므로, 예외를 삼키면 부른 쪽이
-        /// 자기 호출이 어디까지 갔는지 모른 채 성공을 돌려받는다.
-        /// </para>
         /// </summary>
         private void RaiseMatchResultPublishFailing(in MatchResultPublishFailure failure)
         {
@@ -3215,11 +3283,41 @@ namespace GetOut.Network
                     // 저장은 건드리지 않는다. 지난 경기 결과가 남아 있어야 이 사이의
                     // 조회가 MatchChanged 로 답할 수 있다 — 비우면 「아직 안 나왔다」와
                     // 구분이 안 된다.
-                    _resultStore.OnMatchBegan();
+                    //
+                    // 번호는 여기서 이미 읽히는 것이 보통이다 — 백엔드가 IsReady 여야
+                    // 여기 오고, 번호는 그 백엔드의 Spawned 에서 찍힌다. 그래도 복제가
+                    // 늦을 수 있으므로 못 읽으면 MatchId.None 으로 열고, Update 가
+                    // 처음 읽히는 순간에 건다(LatchProvisionMatchId).
+                    TryGetCurrentMatchId(out var beganMatchId);
+
+                    _resultStore.OnMatchBegan(beganMatchId);
 
                     // 지난 경기의 시도 횟수·거절 사유가 남으면 새 판의 실패가 옛 값을
                     // 달고 나간다.
                     ResetFailureTracking();
+
+                    // 새 경기가 섰으니 지난 판의 게시 핸들은 죽는다.
+                    //
+                    // 여기가 「누군가 끝냈다」가 아니라 「새 경기가 섰다」로 비우는
+                    // 유일한 자리다. 나머지 셋(핸들 자진 반납·제공 종료·방 종료)은
+                    // 전부 앞쪽 뜻이다.
+                    //
+                    // ⚠️ 지금은 이 줄이 실제로 무언가를 비우는 경우가 없다.
+                    //    _matchBackend 를 null 로 만드는 곳이 ReleaseMatchBackend
+                    //    하나인데, 그걸 부르는 파티 복귀와 방 종료가 둘 다
+                    //    CloseResultProvision 을 먼저 부른다 — 그래서 여기 올 때는
+                    //    _activePublisher 가 이미 null 이다.
+                    //
+                    //    즉 이것은 불변 조건이지 지금 나는 결함을 막는 코드가 아니다.
+                    //    「새 경기가 서면 옛 핸들은 죽는다」를 한 자리에 모아, 나중에
+                    //    씬 전환 없이 백엔드가 새로 서는 경로가 생겨도 조용히 새지
+                    //    않게 하는 것이 목적이다.
+                    //
+                    //    2026-09-14 실측: DebugBeginMatchBackend 로는 재현되지 않는다.
+                    //    BeginLookingForMatchBackend 가 「이미 붙어 있으면」 돌아가서
+                    //    이 블록에 도달하지 못한다. 백엔드를 놓았다가 다시 붙이는
+                    //    일회용 훅을 따로 만들어 9·10 을 확인했다 (티켓 394).
+                    _activePublisher = null;
 
                     // 등록이 백엔드보다 먼저 올 수 있다. 들고 있던 검사를 여기서 넘긴다.
                     _matchBackend.SetStartCheck(_matchStartCheck);
@@ -3409,6 +3507,8 @@ namespace GetOut.Network
             if (_awaitingLobbyBackend) { PumpLobbyBackend(); }
 
             if (_awaitingMatchBackend) { PumpMatchBackend(); }
+
+            LatchProvisionMatchId();
 
             TickFailureWatch();
         }

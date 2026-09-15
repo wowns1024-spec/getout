@@ -51,6 +51,18 @@ namespace GetOut.Network
         /// </summary>
         private bool _lastPublishIncomplete;
 
+        /// <summary>
+        /// 이 제공 구간의 경기 번호. 걸리기 전에는 <see cref="MatchId.None"/>.
+        ///
+        /// <para>
+        /// <b>제공이 열리는 순간에 이미 유효하다는 보장이 없다.</b> 번호는 경기 백엔드가
+        /// 스폰될 때 찍히고 클라이언트에는 복제로 오므로, 여는 시점에 아직 안 왔을 수
+        /// 있다. 그래서 <see cref="LatchProvisionMatchId"/> 로 <b>처음 읽히는 순간에
+        /// 건다.</b>
+        /// </para>
+        /// </summary>
+        private MatchId _provisionMatchId;
+
         /// <summary>보관 중인 결과가 있는가. <b>제공 가능 여부와는 별개다.</b></summary>
         public bool HasSettled => _hasSettled;
 
@@ -68,6 +80,24 @@ namespace GetOut.Network
         /// <summary>보관 중인 결과의 경기 번호. 없으면 <see cref="MatchId.None"/>.</summary>
         public MatchId SettledMatchId => _hasSettled ? _settled.MatchId : MatchId.None;
 
+        /// <summary>
+        /// <b>이 제공 구간이 어느 경기의 것인가.</b> 확정 여부와 무관하다.
+        ///
+        /// <para>
+        /// <b><see cref="SettledMatchId"/> 로 대신할 수 없다.</b> 저장은 경기가 바뀌어도
+        /// 비우지 않으므로(<see cref="OnMatchBegan"/>), 이번 판이 한 번도 확정되지
+        /// 않으면 그쪽은 <b>지난 판의 번호</b>를 들고 있다. 제공이 닫힐 때 그 값을 쓰면
+        /// <b>남의 경기가 닫혔다는 알림</b>이 나간다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>닫을 때 현재 번호를 물어서도 안 된다.</b> 파티 로비 복귀는 경기 백엔드를
+        /// 먼저 놓고 그다음에 씬 전환을 시작하므로, <b>닫는 순간에는 번호를 읽을 수
+        /// 없는 것이 정상 경로</b>다. 그래서 열릴 때 걸어 두고 여기서 들고 있는다.
+        /// </para>
+        /// </summary>
+        public MatchId ProvisionMatchId => _provisionMatchId;
+
         /// <summary>지금이 제공 구간인가.</summary>
         public bool IsProvisionOpen => _provisionOpen;
 
@@ -81,9 +111,17 @@ namespace GetOut.Network
         /// 번호 대조로 <c>MatchChanged</c> 를 답할 수 있다.
         /// </para>
         /// </summary>
-        public void OnMatchBegan()
+        /// <param name="matchId">
+        /// 이 경기의 번호. <b>아직 안 읽혔으면 <see cref="MatchId.None"/> 을 넘겨도 된다</b> —
+        /// <see cref="LatchProvisionMatchId"/> 가 나중에 건다.
+        /// </param>
+        public void OnMatchBegan(MatchId matchId)
         {
             _provisionOpen = true;
+
+            // ⚠️ 조건 없이 덮는다. 지난 구간의 번호가 남으면 이번 판이 닫힐 때
+            // 남의 번호가 나가고, 그것이 이 필드를 만든 이유였던 결함 그대로다.
+            _provisionMatchId = matchId;
 
             // 지난 경기의 실패는 여기서 사라진다. 저장(확정 결과)과 달리 실패는
             // 남겨 둘 이유가 없다 — 「지난 경기가 실패했다」를 새 경기 화면에
@@ -97,6 +135,32 @@ namespace GetOut.Network
         }
 
         /// <summary>
+        /// 이 구간의 경기 번호를 <b>처음 읽히는 순간에 건다.</b>
+        ///
+        /// <para>
+        /// <b>이미 걸렸으면 아무 일도 안 한다.</b> 한 구간의 번호는 하나이고, 나중에
+        /// 다른 값이 보이면 그것은 <b>다음 경기</b>이지 이 구간의 정정이 아니다 —
+        /// 덮으면 닫힐 때 다음 경기 번호가 나간다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>제공이 닫힌 뒤에는 걸지 않는다.</b> 닫힌 구간의 번호를 뒤늦게 바꾸면
+        /// 이미 나간 알림과 저장된 값이 어긋난다.
+        /// </para>
+        /// </summary>
+        /// <returns>이 호출이 실제로 걸었으면 <c>true</c>.</returns>
+        public bool LatchProvisionMatchId(MatchId matchId)
+        {
+            if (_provisionOpen == false) { return false; }
+            if (_provisionMatchId.IsValid) { return false; }
+            if (matchId.IsValid == false) { return false; }
+
+            _provisionMatchId = matchId;
+
+            return true;
+        }
+
+        /// <summary>
         /// 제공을 닫는다. <b>같은 경기 안에서는 다시 열리지 않는다.</b>
         ///
         /// <para>
@@ -107,6 +171,10 @@ namespace GetOut.Network
         public void CloseProvision()
         {
             _provisionOpen = false;
+
+            // ⚠️ _provisionMatchId 는 여기서 비우지 않는다. 부르는 쪽이 닫고 나서
+            // 알림을 내므로, 여기서 지우면 실을 번호가 사라진다. 다음 경기의
+            // OnMatchBegan 이 덮고, 세션이 끝나면 Clear 가 지운다.
 
             // 실패는 여기서 비운다. 내줄 구간이 아니고 다시 열리지도 않으므로
             // 들고 있을 이유가 없다 — 확정 결과와 다른 점이다. 그쪽은 ResultClosed
@@ -123,6 +191,7 @@ namespace GetOut.Network
             _settled = default;
             _provisionOpen = false;
             _lastPublishIncomplete = false;
+            _provisionMatchId = MatchId.None;
 
             ClearFailure();
         }

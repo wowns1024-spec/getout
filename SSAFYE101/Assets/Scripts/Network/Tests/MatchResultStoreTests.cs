@@ -56,7 +56,7 @@ namespace GetOut.Network.Tests
         {
             var store = new MatchResultStore();
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(matchId);
             store.Settle(Snapshot(matchId));
 
             return store;
@@ -82,7 +82,7 @@ namespace GetOut.Network.Tests
         {
             var store = Settled(MatchOne);
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchTwo);
 
             Assert.That(store.HasSettled, Is.True);
             Assert.That(store.SettledMatchId, Is.EqualTo(MatchOne));
@@ -122,7 +122,7 @@ namespace GetOut.Network.Tests
             var store = Settled(MatchOne);
 
             store.CloseProvision();
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchTwo);
 
             Assert.That(store.IsProvisionOpen, Is.True);
         }
@@ -172,7 +172,7 @@ namespace GetOut.Network.Tests
         {
             var store = new MatchResultStore();
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchOne);
 
             var ok = store.TryGetCurrent(HasSession, MatchOne, out _, out var reason);
 
@@ -194,7 +194,7 @@ namespace GetOut.Network.Tests
         {
             var store = new MatchResultStore();
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchOne);
             store.CloseProvision();
 
             store.TryGetCurrent(HasSession, MatchOne, out _, out var reason);
@@ -217,7 +217,7 @@ namespace GetOut.Network.Tests
         {
             var store = new MatchResultStore();
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchOne);
 
             store.EvaluatePublish(
                 HasSession, HandleActive, MatchOne, Incomplete(MatchOne),
@@ -239,7 +239,7 @@ namespace GetOut.Network.Tests
         {
             var store = new MatchResultStore();
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchOne);
             store.EvaluatePublish(
                 HasSession, HandleActive, MatchOne, Incomplete(MatchOne), out _, out _, out _);
 
@@ -259,7 +259,7 @@ namespace GetOut.Network.Tests
         {
             var store = Settled(MatchOne);
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchTwo);
 
             store.TryGetCurrent(HasSession, MatchTwo, out _, out var reason);
 
@@ -272,11 +272,11 @@ namespace GetOut.Network.Tests
         {
             var store = new MatchResultStore();
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchOne);
             store.EvaluatePublish(
                 HasSession, HandleActive, MatchOne, Incomplete(MatchOne), out _, out _, out _);
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchTwo);
 
             store.TryGetCurrent(HasSession, MatchId.None, out _, out var reason);
 
@@ -347,7 +347,7 @@ namespace GetOut.Network.Tests
         {
             var store = new MatchResultStore();
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchOne);
             store.CloseProvision();
 
             var ok = store.EvaluatePublish(
@@ -370,7 +370,7 @@ namespace GetOut.Network.Tests
         {
             var store = new MatchResultStore();
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchOne);
             store.CloseProvision();
 
             store.EvaluatePublish(
@@ -385,7 +385,7 @@ namespace GetOut.Network.Tests
         {
             var store = new MatchResultStore();
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchOne);
 
             store.EvaluatePublish(
                 HasSession, HandleActive, MatchTwo, Snapshot(MatchOne),
@@ -403,7 +403,7 @@ namespace GetOut.Network.Tests
         {
             var store = new MatchResultStore();
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchOne);
 
             var ok = store.EvaluatePublish(
                 HasSession, HandleActive, MatchId.None, Snapshot(MatchOne),
@@ -418,7 +418,7 @@ namespace GetOut.Network.Tests
         {
             var store = new MatchResultStore();
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchOne);
 
             store.EvaluatePublish(
                 HasSession, HandleDead, MatchOne, Snapshot(MatchOne),
@@ -432,7 +432,7 @@ namespace GetOut.Network.Tests
         {
             var store = new MatchResultStore();
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchOne);
 
             store.EvaluatePublish(
                 HasSession, HandleActive, MatchId.None, Snapshot(MatchId.None),
@@ -531,7 +531,7 @@ namespace GetOut.Network.Tests
         {
             var store = new MatchResultStore();
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchOne);
 
             var ok = store.EvaluatePublish(
                 HasSession, HandleActive, MatchOne, Incomplete(MatchOne),
@@ -552,7 +552,7 @@ namespace GetOut.Network.Tests
         {
             var store = new MatchResultStore();
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchOne);
             store.SetFailure(MatchResultPublishFailure.NeverPublished(MatchOne));
 
             store.Settle(Snapshot(MatchOne));
@@ -570,7 +570,7 @@ namespace GetOut.Network.Tests
         {
             var store = new MatchResultStore();
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchOne);
             store.SetFailure(MatchResultPublishFailure.NeverRegistered(MatchOne));
 
             store.CloseProvision();
@@ -584,10 +584,10 @@ namespace GetOut.Network.Tests
         {
             var store = new MatchResultStore();
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchOne);
             store.SetFailure(MatchResultPublishFailure.NeverRegistered(MatchOne));
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchTwo);
 
             Assert.That(store.HasFailure, Is.False);
         }
@@ -597,7 +597,7 @@ namespace GetOut.Network.Tests
         {
             var store = new MatchResultStore();
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchOne);
             store.SetFailure(MatchResultPublishFailure.NeverRegistered(MatchOne));
 
             store.Clear();
@@ -614,7 +614,7 @@ namespace GetOut.Network.Tests
         {
             var store = new MatchResultStore();
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchOne);
             store.SetFailure(MatchResultPublishFailure.NeverRegistered(MatchOne));
 
             var ok = store.TryGetFailure(HasSession, MatchOne, out var failure);
@@ -630,10 +630,130 @@ namespace GetOut.Network.Tests
         {
             var store = new MatchResultStore();
 
-            store.OnMatchBegan();
+            store.OnMatchBegan(MatchOne);
             store.SetFailure(MatchResultPublishFailure.NeverRegistered(MatchOne));
 
             Assert.That(store.TryGetFailure(NoSession, MatchOne, out _), Is.False);
+        }
+
+        // ────────────────────────────────────────────────────────────
+        //  제공 구간의 경기 번호 (티켓 394)
+        //
+        //  닫힘 알림이 실을 번호다. 확정 캐시로 대신하면 이번 판이 한 번도
+        //  확정되지 않았을 때 지난 판의 번호가 나간다 — UX/UI 가 잡은 결함이다.
+        // ────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// ㉠ 지난 경기의 확정 캐시가 있어도 닫히는 것은 이번 경기다.
+        ///
+        /// <para><b>이 판이 없으면 결함이 그대로 돌아온다.</b> 확정 캐시가 MatchOne 을
+        /// 들고 있고 이번 판(MatchTwo)이 미확정이라, <c>SettledMatchId</c> 로 물러나면
+        /// 지난 판의 번호가 나간다.</para>
+        /// </summary>
+        [Test]
+        public void 지난_확정이_있어도_닫히는_것은_이번_경기다()
+        {
+            var store = Settled(MatchOne);
+
+            store.OnMatchBegan(MatchTwo);
+            store.CloseProvision();
+
+            Assert.That(store.ProvisionMatchId, Is.EqualTo(MatchTwo));
+            Assert.That(store.SettledMatchId, Is.EqualTo(MatchOne), "저장은 그대로다");
+        }
+
+        /// <summary>
+        /// ㉡ 첫 경기부터 미확정이어도 그 경기의 번호가 남는다.
+        ///
+        /// <para>확정이 한 번도 없으면 <c>SettledMatchId</c> 가 <c>None</c> 이라,
+        /// 물러나는 구현에서는 <b>「번호 없음」이 나갔다.</b> 9/14 실측에서 실제로
+        /// 세 번 그랬다.</para>
+        /// </summary>
+        [Test]
+        public void 확정이_한_번도_없어도_그_경기_번호가_남는다()
+        {
+            var store = new MatchResultStore();
+
+            store.OnMatchBegan(MatchOne);
+            store.CloseProvision();
+
+            Assert.That(store.ProvisionMatchId, Is.EqualTo(MatchOne));
+            Assert.That(store.SettledMatchId, Is.EqualTo(MatchId.None));
+        }
+
+        /// <summary>
+        /// 여는 순간에 번호가 없어도 처음 읽히는 순간에 걸린다.
+        ///
+        /// <para>번호는 경기 백엔드가 스폰될 때 찍혀 클라이언트에는 복제로 오므로,
+        /// <b>제공이 열리는 프레임에 아직 없을 수 있다.</b></para>
+        /// </summary>
+        [Test]
+        public void 번호가_늦게_와도_걸린다()
+        {
+            var store = new MatchResultStore();
+
+            store.OnMatchBegan(MatchId.None);
+
+            Assert.That(store.ProvisionMatchId, Is.EqualTo(MatchId.None));
+
+            Assert.That(store.LatchProvisionMatchId(MatchOne), Is.True);
+            Assert.That(store.ProvisionMatchId, Is.EqualTo(MatchOne));
+        }
+
+        /// <summary>
+        /// 한 번 걸린 번호는 안 바뀐다.
+        ///
+        /// <para><b>나중에 다른 값이 보이면 그것은 다음 경기다.</b> 덮으면 닫힐 때
+        /// 다음 경기의 번호가 나간다.</para>
+        /// </summary>
+        [Test]
+        public void 걸린_번호는_안_바뀐다()
+        {
+            var store = new MatchResultStore();
+
+            store.OnMatchBegan(MatchOne);
+
+            Assert.That(store.LatchProvisionMatchId(MatchTwo), Is.False);
+            Assert.That(store.ProvisionMatchId, Is.EqualTo(MatchOne));
+        }
+
+        /// <summary>닫힌 뒤에는 걸지 않는다. 이미 나간 알림과 어긋난다.</summary>
+        [Test]
+        public void 닫힌_뒤에는_번호를_안_건다()
+        {
+            var store = new MatchResultStore();
+
+            store.OnMatchBegan(MatchId.None);
+            store.CloseProvision();
+
+            Assert.That(store.LatchProvisionMatchId(MatchOne), Is.False);
+            Assert.That(store.ProvisionMatchId, Is.EqualTo(MatchId.None));
+        }
+
+        /// <summary>새 경기가 서면 지난 구간의 번호는 조건 없이 덮인다.</summary>
+        [Test]
+        public void 새_경기가_서면_구간_번호가_덮인다()
+        {
+            var store = new MatchResultStore();
+
+            store.OnMatchBegan(MatchOne);
+            store.CloseProvision();
+
+            store.OnMatchBegan(MatchTwo);
+
+            Assert.That(store.ProvisionMatchId, Is.EqualTo(MatchTwo));
+        }
+
+        /// <summary>세션이 끝나면 구간 번호도 사라진다.</summary>
+        [Test]
+        public void 세션이_끝나면_구간_번호가_사라진다()
+        {
+            var store = new MatchResultStore();
+
+            store.OnMatchBegan(MatchOne);
+            store.Clear();
+
+            Assert.That(store.ProvisionMatchId, Is.EqualTo(MatchId.None));
         }
     }
 }
