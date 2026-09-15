@@ -171,6 +171,12 @@ MonoBehaviour:
   fireAction: {fileID: -7052390548588474128, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   altFireAction: {fileID: -2495312157513261965, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   dropAction: {fileID: -5865596241785478681, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  slotActions:
+  - {fileID: -6093386032224044402, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  - {fileID: 3044677197113702819, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  - {fileID: -8035125699349343646, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  - {fileID: 6915389025797975891, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  trapWheelAction: {fileID: -5990704614097979062, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   settings: {fileID: 11400000, guid: 2149c53761b43cc4088fb8bca048b52b, type: 2}
 --- !u!114 &9000578250202027770
 MonoBehaviour:
@@ -345,6 +351,12 @@ MonoBehaviour:
     Prefab: {fileID: 7042344832467412847, guid: a349cab534ea8724e9653ebed4772a0b, type: 3}
   - Kind: 2
     Prefab: {fileID: 6159803966052039404, guid: bc064a2eee1c73f41a05805f48bca57f, type: 3}
+  - Kind: 3
+    Prefab: {fileID: 6931517795406786562, guid: 0995835ac3173844db6cc61666446734, type: 3}
+  - Kind: 3
+    Prefab: {fileID: 6931517795406786562, guid: 0995835ac3173844db6cc61666446734, type: 3}
+  - Kind: 3
+    Prefab: {fileID: 6931517795406786562, guid: 0995835ac3173844db6cc61666446734, type: 3}
   - Kind: 3
     Prefab: {fileID: 6931517795406786562, guid: 0995835ac3173844db6cc61666446734, type: 3}
   _IsPlacing:
