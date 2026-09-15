@@ -80,3 +80,16 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -481943036942557576, guid: aae0d9bccc6b743438e4b26e9941604c, type: 3}
+--- !u!114 &2930357389627495651
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8707105985697674214}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f1e75b5b0249d764eba81c00c0903a2d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _kind: 4

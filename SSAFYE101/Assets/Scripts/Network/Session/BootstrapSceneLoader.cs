@@ -70,6 +70,10 @@ namespace GetOut.Network
 
             _services.LobbyAvailable += HandleLobbyAvailable;
 
+            // 복귀는 다른 알림으로 온다. 아래 HandleLobbyAvailable 은 이미 들고 있으면
+            // 반환하므로 복귀를 그 함수로 받을 수 없다.
+            _services.LobbyRebuilt += HandleLobbyRebuilt;
+
             // 늦게 붙었을 수 있다. 구독 직후에 한 번 더 본다.
             HandleLobbyAvailable();
 
@@ -78,7 +82,11 @@ namespace GetOut.Network
 
         private void OnDestroy()
         {
-            if (_services != null) { _services.LobbyAvailable -= HandleLobbyAvailable; }
+            if (_services != null)
+            {
+                _services.LobbyAvailable -= HandleLobbyAvailable;
+                _services.LobbyRebuilt -= HandleLobbyRebuilt;
+            }
 
             DetachLobby();
         }
@@ -137,6 +145,34 @@ namespace GetOut.Network
 
             _lobby.GameSceneTransitionRequested += HandleGameSceneTransitionRequested;
             _lobby.LobbyExited += HandleLobbyExited;
+        }
+
+        /// <summary>
+        /// 파티로 돌아와 로비가 <b>새 객체로 다시 세워졌다.</b> 들고 있던 것을 버리고 새로 붙는다.
+        ///
+        /// <para>
+        /// <b>왜 <see cref="HandleLobbyAvailable"/> 로는 안 되나.</b>
+        /// 그 함수는 <c>_lobby != null</c> 이면 반환한다 — 늦게 붙는 구독자를 위해
+        /// 여러 번 불려도 되게 만든 가드다. 복귀 시점에는 죽은 코디네이터가 들어 있어
+        /// 그 가드에 걸려 아무 일도 하지 않는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>안 붙으면 두 번째 경기가 시작되지 않는다.</b> 카운트다운이 끝났다는 신호는
+        /// <c>GameSceneTransitionRequested</c> 로 오는데, 그 구독이 죽은 객체에 걸려 있으면
+        /// 아무도 <see cref="LoadGameScene"/> 를 부르지 않는다. 예외도 로그도 나지 않는다.
+        /// </para>
+        ///
+        /// <para>
+        /// 퇴장 경로는 이 문제가 없다 — <see cref="HandleLobbyExited"/> 가
+        /// <see cref="DetachLobby"/> 로 비워두고 다음 <c>LobbyAvailable</c> 이 붙인다.
+        /// 복귀는 <b>퇴장 없이</b> 교체하므로 그 통로를 타지 않는다 (S15P21E101-238).
+        /// </para>
+        /// </summary>
+        private void HandleLobbyRebuilt()
+        {
+            DetachLobby();
+            HandleLobbyAvailable();
         }
 
         private void DetachLobby()

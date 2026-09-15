@@ -1,0 +1,561 @@
+{
+  "task": "S15P21E101-291",
+  "latestStaticQa": "GetOut_InGameSettingsScreen_QA_v1_validation.json",
+  "date": "2026-09-10",
+  "userApproved": true,
+  "approvalDate": "2026-09-10",
+  "runtimeTested": false,
+  "pngCount": 8,
+  "allPngsVisuallyReviewed": true,
+  "frames": [
+    {
+      "state": "confirm",
+      "lang": "ko",
+      "frame": "1088:18556",
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "horizontalOverflow": [],
+      "canvas": [
+        1920,
+        1080
+      ],
+      "resetState": "Default",
+      "controls": [
+        {
+          "value": "100%",
+          "position": "Max",
+          "state": "Default",
+          "focusInside": null
+        },
+        {
+          "value": "50%",
+          "position": "Mid",
+          "state": "Default",
+          "focusInside": null
+        },
+        {
+          "value": "50%",
+          "position": "Mid",
+          "state": "Default",
+          "focusInside": null
+        }
+      ],
+      "viewport": {
+        "height": 676,
+        "contentBottom": 546
+      },
+      "modal": {
+        "id": "1088:22270",
+        "focus": "Cancel",
+        "size": [
+          640,
+          264
+        ],
+        "copy": [
+          "오디오 설정을 기본값으로 복원할까요?",
+          "이 카테고리의 변경 사항이 기본값으로 바뀌고 저장됩니다.\n다른 카테고리는 유지됩니다.",
+          "취소",
+          "기본값 복원"
+        ],
+        "belowWarning": true,
+        "insidePanel": true
+      },
+      "feedback": []
+    },
+    {
+      "state": "confirm",
+      "lang": "en",
+      "frame": "1088:18704",
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "horizontalOverflow": [],
+      "canvas": [
+        1920,
+        1080
+      ],
+      "resetState": "Default",
+      "controls": [
+        {
+          "value": "100%",
+          "position": "Max",
+          "state": "Default",
+          "focusInside": null
+        },
+        {
+          "value": "50%",
+          "position": "Mid",
+          "state": "Default",
+          "focusInside": null
+        },
+        {
+          "value": "50%",
+          "position": "Mid",
+          "state": "Default",
+          "focusInside": null
+        }
+      ],
+      "viewport": {
+        "height": 676,
+        "contentBottom": 546
+      },
+      "modal": {
+        "id": "1088:22317",
+        "focus": "Cancel",
+        "size": [
+          640,
+          264
+        ],
+        "copy": [
+          "Restore audio defaults?",
+          "Changes in this category will be replaced with defaults and saved. Other categories stay unchanged.",
+          "Cancel",
+          "Restore defaults"
+        ],
+        "belowWarning": true,
+        "insidePanel": true
+      },
+      "feedback": []
+    },
+    {
+      "state": "cancel_return",
+      "lang": "ko",
+      "frame": "1088:18852",
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "horizontalOverflow": [],
+      "canvas": [
+        1920,
+        1080
+      ],
+      "resetState": "Focus",
+      "controls": [
+        {
+          "value": "100%",
+          "position": "Max",
+          "state": "Default",
+          "focusInside": null
+        },
+        {
+          "value": "50%",
+          "position": "Mid",
+          "state": "Default",
+          "focusInside": null
+        },
+        {
+          "value": "50%",
+          "position": "Mid",
+          "state": "Default",
+          "focusInside": null
+        }
+      ],
+      "viewport": {
+        "height": 676,
+        "contentBottom": 546
+      },
+      "modal": null,
+      "feedback": []
+    },
+    {
+      "state": "cancel_return",
+      "lang": "en",
+      "frame": "1088:19000",
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "horizontalOverflow": [],
+      "canvas": [
+        1920,
+        1080
+      ],
+      "resetState": "Focus",
+      "controls": [
+        {
+          "value": "100%",
+          "position": "Max",
+          "state": "Default",
+          "focusInside": null
+        },
+        {
+          "value": "50%",
+          "position": "Mid",
+          "state": "Default",
+          "focusInside": null
+        },
+        {
+          "value": "50%",
+          "position": "Mid",
+          "state": "Default",
+          "focusInside": null
+        }
+      ],
+      "viewport": {
+        "height": 676,
+        "contentBottom": 546
+      },
+      "modal": null,
+      "feedback": []
+    },
+    {
+      "state": "restored",
+      "lang": "ko",
+      "frame": "1088:19148",
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "horizontalOverflow": [],
+      "canvas": [
+        1920,
+        1080
+      ],
+      "resetState": "Disabled",
+      "controls": [
+        {
+          "value": "50%",
+          "position": "Mid",
+          "state": "Focus",
+          "focusInside": true
+        },
+        {
+          "value": "50%",
+          "position": "Mid",
+          "state": "Default",
+          "focusInside": null
+        },
+        {
+          "value": "50%",
+          "position": "Mid",
+          "state": "Default",
+          "focusInside": null
+        }
+      ],
+      "viewport": {
+        "height": 646,
+        "contentBottom": 546
+      },
+      "modal": null,
+      "feedback": [
+        {
+          "id": "1088:22337",
+          "text": "기본값으로 복원됨 · 이미 기본값입니다",
+          "tone": "Success",
+          "bounds": {
+            "x": 1512,
+            "y": 23556,
+            "width": 544,
+            "height": 22
+          }
+        }
+      ]
+    },
+    {
+      "state": "restored",
+      "lang": "en",
+      "frame": "1088:19296",
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "horizontalOverflow": [],
+      "canvas": [
+        1920,
+        1080
+      ],
+      "resetState": "Disabled",
+      "controls": [
+        {
+          "value": "50%",
+          "position": "Mid",
+          "state": "Focus",
+          "focusInside": true
+        },
+        {
+          "value": "50%",
+          "position": "Mid",
+          "state": "Default",
+          "focusInside": null
+        },
+        {
+          "value": "50%",
+          "position": "Mid",
+          "state": "Default",
+          "focusInside": null
+        }
+      ],
+      "viewport": {
+        "height": 646,
+        "contentBottom": 546
+      },
+      "modal": null,
+      "feedback": [
+        {
+          "id": "1088:22345",
+          "text": "Defaults restored · Already at defaults",
+          "tone": "Success",
+          "bounds": {
+            "x": 3632,
+            "y": 23556,
+            "width": 544,
+            "height": 22
+          }
+        }
+      ]
+    },
+    {
+      "state": "partial_failure",
+      "lang": "ko",
+      "frame": "1088:19444",
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "horizontalOverflow": [],
+      "canvas": [
+        1920,
+        1080
+      ],
+      "resetState": "Focus",
+      "controls": [
+        {
+          "value": "100%",
+          "position": "Max",
+          "state": "Default",
+          "focusInside": null
+        },
+        {
+          "value": "50%",
+          "position": "Mid",
+          "state": "Default",
+          "focusInside": null
+        },
+        {
+          "value": "50%",
+          "position": "Mid",
+          "state": "Default",
+          "focusInside": null
+        }
+      ],
+      "viewport": {
+        "height": 676,
+        "contentBottom": 678
+      },
+      "modal": null,
+      "feedback": [
+        {
+          "id": "I1088:19464;965:7895;1055:382",
+          "text": "전체 음량을 저장하지 못했습니다.",
+          "tone": "Error",
+          "bounds": {
+            "x": 1520,
+            "y": 25103,
+            "width": 316,
+            "height": 22
+          }
+        },
+        {
+          "id": "I1088:22352;1055:372",
+          "text": "기본값 저장됨",
+          "tone": "Success",
+          "bounds": {
+            "x": 1520,
+            "y": 25308,
+            "width": 496,
+            "height": 22
+          }
+        },
+        {
+          "id": "I1088:22374;1055:372",
+          "text": "기본값 저장됨",
+          "tone": "Success",
+          "bounds": {
+            "x": 1520,
+            "y": 25496,
+            "width": 496,
+            "height": 22
+          }
+        }
+      ]
+    },
+    {
+      "state": "partial_failure",
+      "lang": "en",
+      "frame": "1088:19608",
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "horizontalOverflow": [],
+      "canvas": [
+        1920,
+        1080
+      ],
+      "resetState": "Focus",
+      "controls": [
+        {
+          "value": "100%",
+          "position": "Max",
+          "state": "Default",
+          "focusInside": null
+        },
+        {
+          "value": "50%",
+          "position": "Mid",
+          "state": "Default",
+          "focusInside": null
+        },
+        {
+          "value": "50%",
+          "position": "Mid",
+          "state": "Default",
+          "focusInside": null
+        }
+      ],
+      "viewport": {
+        "height": 676,
+        "contentBottom": 678
+      },
+      "modal": null,
+      "feedback": [
+        {
+          "id": "I1088:19628;965:7895;1055:382",
+          "text": "Could not save master volume.",
+          "tone": "Error",
+          "bounds": {
+            "x": 3640,
+            "y": 25103,
+            "width": 316,
+            "height": 22
+          }
+        },
+        {
+          "id": "I1088:22402;1055:372",
+          "text": "Defaults saved",
+          "tone": "Success",
+          "bounds": {
+            "x": 3640,
+            "y": 25308,
+            "width": 496,
+            "height": 22
+          }
+        },
+        {
+          "id": "I1088:22424;1055:372",
+          "text": "Defaults saved",
+          "tone": "Success",
+          "bounds": {
+            "x": 3640,
+            "y": 25496,
+            "width": 496,
+            "height": 22
+          }
+        }
+      ]
+    }
+  ],
+  "finalBoundaries": [
+    {
+      "frame": "1088:18556",
+      "headerFocusUnclipped": null,
+      "headerFocusInsidePanel": true,
+      "viewportClips": true,
+      "scrollVisible": false,
+      "thumbY": null,
+      "thumbHeight": null
+    },
+    {
+      "frame": "1088:18704",
+      "headerFocusUnclipped": null,
+      "headerFocusInsidePanel": true,
+      "viewportClips": true,
+      "scrollVisible": false,
+      "thumbY": null,
+      "thumbHeight": null
+    },
+    {
+      "frame": "1088:18852",
+      "headerFocusUnclipped": true,
+      "headerFocusInsidePanel": true,
+      "viewportClips": true,
+      "scrollVisible": false,
+      "thumbY": null,
+      "thumbHeight": null
+    },
+    {
+      "frame": "1088:19000",
+      "headerFocusUnclipped": true,
+      "headerFocusInsidePanel": true,
+      "viewportClips": true,
+      "scrollVisible": false,
+      "thumbY": null,
+      "thumbHeight": null
+    },
+    {
+      "frame": "1088:19148",
+      "headerFocusUnclipped": null,
+      "headerFocusInsidePanel": true,
+      "viewportClips": true,
+      "scrollVisible": false,
+      "thumbY": null,
+      "thumbHeight": null
+    },
+    {
+      "frame": "1088:19296",
+      "headerFocusUnclipped": null,
+      "headerFocusInsidePanel": true,
+      "viewportClips": true,
+      "scrollVisible": false,
+      "thumbY": null,
+      "thumbHeight": null
+    },
+    {
+      "frame": "1088:19444",
+      "headerFocusUnclipped": true,
+      "headerFocusInsidePanel": true,
+      "viewportClips": true,
+      "scrollVisible": true,
+      "thumbY": 0,
+      "thumbHeight": 666.145751953125
+    },
+    {
+      "frame": "1088:19608",
+      "headerFocusUnclipped": true,
+      "headerFocusInsidePanel": true,
+      "viewportClips": true,
+      "scrollVisible": true,
+      "thumbY": 0,
+      "thumbHeight": 666.145751953125
+    }
+  ],
+  "partialFailureScroll": [
+    {
+      "frame": "1088:19444",
+      "mutatedNodeIds": [
+        "1088:19467",
+        "I1088:19467;982:8317",
+        "I1088:19467;982:8318"
+      ],
+      "contentHeight": 686,
+      "viewportHeight": 676,
+      "scrollRange": 10,
+      "thumbHeight": 666.145751953125,
+      "thumbY": 0
+    },
+    {
+      "frame": "1088:19608",
+      "mutatedNodeIds": [
+        "1088:19631",
+        "I1088:19631;982:8317",
+        "I1088:19631;982:8318"
+      ],
+      "contentHeight": 686,
+      "viewportHeight": 676,
+      "scrollRange": 10,
+      "thumbHeight": 666.145751953125,
+      "thumbY": 0
+    }
+  ],
+  "limitations": [
+    "정적 시안: 실제 초기화·저장·재시도·입력·포커스 이동 미검증",
+    "중립 배경: 실제 경기 배경 대비 미검증",
+    "Disabled 호출 버튼의 첫 활성 Slider 포커스 대체안은 디자인 승인 완료, 실제 입력 검증은 별도"
+  ]
+}

@@ -1,0 +1,42 @@
+using UnityEngine;
+
+namespace GetOut.Interaction
+{
+    // 십자선 상태 — 입력 권한자 클라이언트가 매 프레임 계산해 UI(십자선 색·아이콘)가 읽는다.
+    //
+    // 순수 어셈블리(GetOut.Interaction)에 둔다. 계산은 Fusion 쪽(InteractionInputRelay)이 하지만 이 값 자체는
+    // bool·enum·float·Vector3 뿐이라 Fusion을 물지 않는다. Network 어셈블리에 두면 UI가 읽으려고 그것을
+    // 참조해야 하고, 그러면 UI 계층에 Fusion 타입이 노출된다(계약 v1 불변조건 3 위반). UI는 이 어셈블리만
+    // 참조하고 AimStateFeed로 최신값을 읽는다 — 거부 통지(InteractionDenialFeed)와 같은 분담이다.
+    // 판정·값은 Interaction, 표시 에셋은 UI(설치 미리보기 TrapPlacementPreview와 같은 분담).
+    //
+    // Host의 판정과 같은 조준층(AimProbe)·같은 분류표(AimClassification)·같은 명중 효과 규칙(WeaponUseRule.ResolveHit
+    // 정적)을 클라이언트 물리와 복제 상태로 돌린 결과다 — 십자선이 초록인데 Host가 빗나감으로 판정하는 어긋남이
+    // 지연 말고는 없게 한다. 함정을 든 손은 여기 없다 — 설치 어댑터의 Preview가 맡는다.
+    public readonly struct AimState
+    {
+        public readonly bool IsShown;              // 내 아바타(입력 권한자)에서만 참
+        public readonly bool HasInteractable;      // 십자선 아래 내 역할로 E가 성립하는 대상이 있다(E 아이콘)
+        public readonly bool HasWeapon;            // 좌클릭이 무기를 쓴다. 거짓 = 함정·도구·빈손(HeldWeapon 무의미)
+        public readonly EquipmentKind HeldWeapon;  // 좌클릭이 쏠/휘두를 무기(HasWeapon일 때만)
+        public readonly AimWeaponTarget WeaponTarget; // 사거리 안 첫 몸의 유효성(초록/빨강/중립)
+        public readonly float TargetDistance;      // 무기 대상까지 거리(없으면 +∞)
+        public readonly int TargetActorId;         // 무기 대상 배우(없으면 0)
+        public readonly Vector3 AimPoint;          // 십자선이 닿은 지점(대상이 없으면 사거리 끝) — 히트 마커·투사체 연출용
+
+        public AimState(bool isShown, bool hasInteractable, bool hasWeapon, EquipmentKind heldWeapon, AimWeaponTarget weaponTarget,
+            float targetDistance, int targetActorId, Vector3 aimPoint)
+        {
+            IsShown = isShown;
+            HasInteractable = hasInteractable;
+            HasWeapon = hasWeapon;
+            HeldWeapon = heldWeapon;
+            WeaponTarget = weaponTarget;
+            TargetDistance = targetDistance;
+            TargetActorId = targetActorId;
+            AimPoint = aimPoint;
+        }
+
+        public static AimState Hidden => default;
+    }
+}

@@ -21,6 +21,9 @@ namespace GetOut.Interaction.Network
 
         public PlayerRef InputAuthority => Object != null ? Object.InputAuthority : PlayerRef.None;
 
+        // 문은 역할 제한 없음(도둑의 준비 시간 잠금은 시작 판정의 사유다 — 후보 컷이 아니다).
+        public bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole) => true;
+
         private int DoorId => unchecked((int)Object.Id.Raw);
 
         // 같은 틱의 두 번째 요청이 첫 요청의 결과를 뒤집지 않게, 목표 상태는 "이 틱 시작

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using GetOut.Core;
 using GetOut.Network;
 using TMPro;
 using UnityEngine;
@@ -13,11 +14,16 @@ namespace GetOut.UI
     /// Lobby 씬의 정적 UI 프로토타입을 소유한다.
     /// 네트워크 사실을 만들거나 추론하지 않으며, 현재 버튼 동작은 화면 검증용 로컬 흐름이다.
     /// </summary>
+    [DefaultExecutionOrder(100)]
     public sealed class LobbyUiController : MonoBehaviour
     {
         [Header("Network Integration")]
         [SerializeField, Tooltip("Network 없이 화면 흐름을 검증할 때만 사용합니다. 실제 바인더 연결 시 해제합니다.")]
         private bool localPreviewEnabled = true;
+
+        [Header("Scene Environment")]
+        [SerializeField, Tooltip("UI 로비에 조립한 환경 카메라입니다. 미지정 시 기존 2D 미리보기 배경을 유지합니다.")]
+        private Camera sceneEnvironmentCamera;
 
         private enum ScreenId
         {
@@ -40,13 +46,38 @@ namespace GetOut.UI
         private LobbyRoomInfo presentedRoom;
         private LobbyPermissions presentedPermissions;
         private LobbyPlayerInfo[] presentedPlayers = Array.Empty<LobbyPlayerInfo>();
+        private WeaponSlotState[] presentedWeapons = Array.Empty<WeaponSlotState>();
+        private TrapSlotState[] presentedTraps = Array.Empty<TrapSlotState>();
         private AsyncOperationState createRoomState = AsyncOperationState.Idle;
         private AsyncOperationState joinRoomState = AsyncOperationState.Idle;
         private JoinRoomResult presentedJoinRoomResult;
         private FinalRole presentedFinalRole = FinalRole.Unassigned;
         private bool wasFinalRoleRandomlyAssigned;
         private int selectedTrapIndex;
+        private int radialHoverIndex = -1;
         private Selectable _pendingSessionFocus;
+        private bool _lobbyUiMode;
+        private int _focusSceneHandle;
+        private bool _hasInputFocus;
+        private CanvasGroup _partyInputGroup;
+        private AudioListener _environmentListener;
+        private ILobbyPlayerMarkerSource _playerMarkerSource;
+
+        private static readonly WeaponSlotState[] PreviewWeapons =
+        {
+            new WeaponSlotState(0, "TranquilizerGun", 6, 6, false)
+        };
+
+        private static readonly TrapSlotState[] PreviewTraps =
+        {
+            new TrapSlotState(0, "Lego", 4, 4, false),
+            new TrapSlotState(1, "Banana", 4, 4, false),
+            new TrapSlotState(2, "Slime", 4, 4, false)
+        };
+
+        // 아바타가 없는 메뉴/미리보기에서도 버튼을 조작할 수 있어야 한다.
+        private bool CanUseLobbyButtons => _lobbyUiMode ||
+            !LocalAvatarCamera.IsReady(gameObject.scene.handle);
 
         public bool LocalPreviewEnabled => localPreviewEnabled;
 
@@ -59,7 +90,7 @@ namespace GetOut.UI
 
         private void Awake()
         {
-            view = LobbyUiViewFactory.Build(transform);
+            view = LobbyUiViewFactory.BuildWithSceneEnvironment(transform, sceneEnvironmentCamera != null);
             if (view == null)
             {
                 // 불완전한 UI를 바인더가 갱신하거나 Update가 반복 호출하지 않도록 중단한다.
@@ -69,21 +100,184 @@ namespace GetOut.UI
             }
 
             WireActions();
-            SetLanguage(true);
+            SetLanguage(UiLanguage.IsKorean);
             ShowScreen(ScreenId.MainMenu);
+        }
+
+        private void OnEnable()
+        {
+            if (view == null) return;
+            UiLanguage.Changed += HandleLanguageChanged;
+            HandleLanguageChanged(UiLanguage.IsKorean);
+            _environmentListener = sceneEnvironmentCamera != null
+                ? sceneEnvironmentCamera.GetComponent<AudioListener>() : null;
+            LocalAvatarCamera.Ready += HandleAvatarCameraChanged;
+            LocalAvatarCamera.Lost += HandleAvatarCameraChanged;
+            // 구독 전에 Spawned가 끝난 경우도 현재값으로 복원한다.
+            RefreshEnvironmentCamera();
+            RefreshInputFocus();
+        }
+
+        private void OnDisable()
+        {
+            UiLanguage.Changed -= HandleLanguageChanged;
+            _playerMarkerSource?.Clear();
+            LocalAvatarCamera.Ready -= HandleAvatarCameraChanged;
+            LocalAvatarCamera.Lost -= HandleAvatarCameraChanged;
+            // 비활성 중 G를 놓으면 KeyUp을 받지 못하므로 일시적인 휠은 닫는다.
+            if (view != null) view.RadialWheel.SetActive(false);
+            ReleaseInputFocus();
+            // UI만 비활성화되어도 준비된 아바타와 카메라가 중복되지 않게 한다.
+            RefreshEnvironmentCamera();
+        }
+
+        private void OnDestroy()
+        {
+            ReleaseInputFocus();
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus && view != null) SetRadialVisible(false);
+        }
+
+        private void LateUpdate()
+        {
+            // Fusion의 씬 처리 순서가 카메라 상태를 다시 켜더라도 프레임 끝에 UI 계약을 복구한다.
+            RefreshEnvironmentCamera();
+            if (view != null) LobbyUiViewFactory.RefreshLobbyLayout(view);
+            RefreshPlayerMarkerPositions();
+        }
+
+        private void RefreshPlayerMarkerPositions()
+        {
+            if (view == null || localPreviewEnabled) return;
+            if (_playerMarkerSource == null)
+                _playerMarkerSource = new LobbyPlayerMarkerSource(gameObject, sceneEnvironmentCamera);
+            bool inLobby = currentScreen == ScreenId.PartyLobby;
+            Camera camera = inLobby ? _playerMarkerSource.ViewCamera : null;
+            if (!inLobby) _playerMarkerSource.Clear();
+            for (int index = 0; index < view.PlayerStatuses.Count; index++)
+            {
+                GameObject root = view.PlayerStatuses[index].Root;
+                var marker = (RectTransform)root.transform;
+                marker.pivot = new Vector2(0.5f, 0);
+                Vector2 point = default;
+                bool visible = camera != null && index < presentedPlayers.Length && !presentedPlayers[index].IsSelf &&
+                    _playerMarkerSource.TryGetHeadPosition(presentedPlayers[index].Id, out Vector3 head) &&
+                    LobbyPlayerMarkerProjection.TryProject(marker, camera, head, out point);
+                if (visible) marker.anchoredPosition = point;
+                root.SetActive(visible);
+            }
+        }
+
+        private void HandleAvatarCameraChanged(int sceneHandle)
+        {
+            if (sceneHandle != gameObject.scene.handle) return;
+            RefreshEnvironmentCamera();
+            RefreshInputFocus();
+        }
+
+        private void RefreshEnvironmentCamera()
+        {
+            if (sceneEnvironmentCamera == null) return;
+            bool useEnvironment = !LocalAvatarCamera.IsReady(gameObject.scene.handle);
+            // 환경 루트 전체가 아니라 UI가 소유한 두 컴포넌트만 전환한다.
+            if (sceneEnvironmentCamera.enabled != useEnvironment)
+                sceneEnvironmentCamera.enabled = useEnvironment;
+            if (_environmentListener != null && _environmentListener.enabled != useEnvironment)
+                _environmentListener.enabled = useEnvironment;
+        }
+
+        private void RefreshInputFocus()
+        {
+            if (view == null || !isActiveAndEnabled) return;
+            bool wantsFocus = currentScreen != ScreenId.PartyLobby || CanUseLobbyButtons ||
+                view.ExitModal.activeSelf || view.RadialWheel.activeSelf ||
+                isCountdownRunning || view.TransitionOverlay.activeSelf;
+            int sceneHandle = gameObject.scene.handle;
+            if (_hasInputFocus && _focusSceneHandle != sceneHandle) ReleaseInputFocus();
+            if (wantsFocus && !_hasInputFocus)
+            {
+                _focusSceneHandle = sceneHandle;
+                _hasInputFocus = true;
+                InputFocus.Acquire(sceneHandle, this);
+            }
+            else if (!wantsFocus)
+            {
+                ReleaseInputFocus();
+            }
+
+            // HUD 표시와 버튼 조작을 분리해 Space/Enter로 요청이 잘못 전송되지 않게 한다.
+            if (_partyInputGroup == null)
+            {
+                _partyInputGroup = view.PartyLobbyScreen.GetComponent<CanvasGroup>();
+                if (_partyInputGroup == null) _partyInputGroup = view.PartyLobbyScreen.AddComponent<CanvasGroup>();
+            }
+            bool canInteract = CanUseLobbyButtons && !isCountdownRunning &&
+                !view.TransitionOverlay.activeSelf && !view.ExitModal.activeSelf && !view.RadialWheel.activeSelf;
+            _partyInputGroup.interactable = canInteract;
+            _partyInputGroup.blocksRaycasts = canInteract;
+            if (currentScreen == ScreenId.PartyLobby && !canInteract)
+                EventSystem.current?.SetSelectedGameObject(null);
+        }
+
+        private void ReleaseInputFocus()
+        {
+            if (!_hasInputFocus) return;
+            _hasInputFocus = false;
+            // 다른 모달/Player가 취득한 요청은 해제하지 않는다.
+            InputFocus.Release(_focusSceneHandle, this);
+        }
+
+        private void SetRadialVisible(bool visible)
+        {
+            if (visible)
+            {
+                TrapSlotState[] traps = DisplayedTraps;
+                if (traps.Length < 2)
+                {
+                    return;
+                }
+
+                radialHoverIndex = Mathf.Clamp(selectedTrapIndex, 0, traps.Length - 1);
+                LobbyUiViewFactory.ConfigureRadialSlots(view, traps.Length, radialHoverIndex, selectedTrapIndex);
+                RefreshRadialCenter(traps[radialHoverIndex]);
+            }
+            else
+            {
+                radialHoverIndex = -1;
+            }
+
+            view.RadialWheel.SetActive(visible);
+            RefreshInputFocus();
         }
 
         private void Update()
         {
-            if (Input.GetKeyDown(KeyCode.Tab))
-            {
-                MoveTabFocus(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
-                return;
-            }
-
+            if (view == null) return;
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 HandleBackInput();
+                return;
+            }
+
+            if (view.RadialWheel.activeSelf)
+            {
+                UpdateRadialHoverFromPointer();
+
+                // 같은 프레임의 Tab보다 홀드 해제를 먼저 처리해 휠 포커스가 남지 않게 한다.
+                if (Input.GetKeyUp(KeyCode.G) || !Input.GetKey(KeyCode.G))
+                {
+                    CommitRadialSelection();
+                    SetRadialVisible(false);
+                    return;
+                }
+            }
+
+            if (Input.GetKeyDown(KeyCode.Tab))
+            {
+                MoveTabFocus(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
                 return;
             }
 
@@ -95,25 +289,28 @@ namespace GetOut.UI
                 return;
             }
 
-            if (currentScreen != ScreenId.PartyLobby || isCountdownRunning)
+            if (currentScreen != ScreenId.PartyLobby || isCountdownRunning || view.ExitModal.activeSelf)
             {
                 return;
             }
 
             if (Input.GetKeyDown(KeyCode.G))
             {
-                view.RadialWheel.SetActive(true);
-            }
-
-            if (Input.GetKeyUp(KeyCode.G) && view.RadialWheel.activeSelf)
-            {
-                SelectTrapFromPointer();
-                view.RadialWheel.SetActive(false);
+                if (DisplayedTraps.Length == 1)
+                {
+                    selectedTrapIndex = 0;
+                    RefreshSelectedTrap();
+                }
+                else
+                {
+                    SetRadialVisible(true);
+                }
             }
         }
 
         private void MoveTabFocus(bool backwards)
         {
+            if (currentScreen == ScreenId.PartyLobby && !CanUseLobbyButtons && !view.ExitModal.activeSelf) return;
             if (EventSystem.current == null || isCountdownRunning || view.TransitionOverlay.activeSelf ||
                 view.RadialWheel.activeSelf) return;
             Selectable[] order = view.ExitModal.activeSelf
@@ -150,7 +347,7 @@ namespace GetOut.UI
 
             if (view.RadialWheel.activeSelf)
             {
-                view.RadialWheel.SetActive(false);
+                SetRadialVisible(false);
                 return;
             }
 
@@ -163,6 +360,15 @@ namespace GetOut.UI
             if (currentScreen == ScreenId.MainMenu)
             {
                 OpenExitModal();
+                return;
+            }
+
+            if (currentScreen == ScreenId.PartyLobby && !isCountdownRunning && !view.TransitionOverlay.activeSelf)
+            {
+                _lobbyUiMode = !_lobbyUiMode;
+                RefreshInputFocus();
+                if (CanUseLobbyButtons)
+                    EventSystem.current?.SetSelectedGameObject(view.RoleButton.gameObject);
             }
         }
 
@@ -197,6 +403,7 @@ namespace GetOut.UI
         {
             _pendingSessionFocus = null;
             view.ExitModal.SetActive(true);
+            RefreshInputFocus();
             // 마우스로 열 때도 안전한 취소에 Focus를 두고 배경의 키보드 탐색을 차단한다.
             var group = view.MainMenuScreen.GetComponent<CanvasGroup>();
             if (group == null) group = view.MainMenuScreen.AddComponent<CanvasGroup>();
@@ -207,9 +414,12 @@ namespace GetOut.UI
         private void CloseExitModal()
         {
             view.ExitModal.SetActive(false);
+            RefreshInputFocus();
             var group = view.MainMenuScreen.GetComponent<CanvasGroup>();
             if (group != null) group.interactable = true;
-            EventSystem.current?.SetSelectedGameObject(view.ExitButton.gameObject);
+            GameObject nextSelection = currentScreen == ScreenId.MainMenu ? view.ExitButton.gameObject :
+                currentScreen == ScreenId.PartyLobby && CanUseLobbyButtons ? view.RoleButton.gameObject : null;
+            EventSystem.current?.SetSelectedGameObject(nextSelection);
         }
 
         public void SetLocalPreviewEnabled(bool enabled)
@@ -226,6 +436,7 @@ namespace GetOut.UI
             RefreshLobbyRoom();
             RefreshPlayers();
             RefreshLobbyActions();
+            RefreshLoadout();
         }
 
         public void PresentRoom(LobbyRoomInfo room)
@@ -237,6 +448,7 @@ namespace GetOut.UI
 
         public void PresentPlayers(IReadOnlyList<LobbyPlayerInfo> players)
         {
+            _playerMarkerSource?.Clear();
             int count = players?.Count ?? 0;
             presentedPlayers = new LobbyPlayerInfo[count];
             for (int index = 0; index < count; index++)
@@ -267,6 +479,33 @@ namespace GetOut.UI
             presentedPermissions = permissions;
             hasPresentedPermissions = true;
             SetLobbyInteractable(!permissions.IsInputLocked && !isCountdownRunning);
+            RefreshLobbyRoom();
+        }
+
+        public void PresentLoadout(
+            IReadOnlyList<WeaponSlotState> weapons,
+            IReadOnlyList<TrapSlotState> traps)
+        {
+            presentedWeapons = Copy(weapons);
+            presentedTraps = Copy(traps);
+            if (presentedTraps.Length == 0)
+            {
+                selectedTrapIndex = 0;
+            }
+            else
+            {
+                selectedTrapIndex = Mathf.Clamp(selectedTrapIndex, 0, presentedTraps.Length - 1);
+            }
+
+            RefreshLoadout();
+
+            static T[] Copy<T>(IReadOnlyList<T> source)
+            {
+                int count = source?.Count ?? 0;
+                T[] values = new T[count];
+                for (int index = 0; index < count; index++) values[index] = source[index];
+                return values;
+            }
         }
 
         public void PresentFinalRole(FinalRole role, bool wasRandomlyAssigned)
@@ -352,7 +591,9 @@ namespace GetOut.UI
             isCountdownRunning = true;
             view.CountdownOverlay.SetActive(true);
             view.RadialWheel.SetActive(false);
+            view.LobbyInteractiveHud.SetActive(false);
             SetLobbyInteractable(false);
+            RefreshInputFocus();
             view.CountdownNumber.text = Mathf.Max(0, remainingSeconds).ToString();
             RefreshFinalRole();
         }
@@ -361,7 +602,9 @@ namespace GetOut.UI
         {
             isCountdownRunning = false;
             view.CountdownOverlay.SetActive(false);
+            view.LobbyInteractiveHud.SetActive(true);
             SetLobbyInteractable(true);
+            RefreshInputFocus();
             (string koreanReason, string englishReason) = GetCountdownAbortMessage(reason);
             ShowToast(koreanReason, englishReason);
         }
@@ -371,6 +614,8 @@ namespace GetOut.UI
             isCountdownRunning = true;
             view.CountdownOverlay.SetActive(false);
             view.TransitionOverlay.SetActive(true);
+            view.LobbyInteractiveHud.SetActive(false);
+            SetRadialVisible(false);
             view.TransitionLabel.text = Localize("본게임으로 이동 중…", "Moving to the match…");
         }
 
@@ -385,10 +630,12 @@ namespace GetOut.UI
             _pendingSessionFocus = null;
             isCountdownRunning = false;
             currentScreen = screen;
+            _lobbyUiMode = false;
 
             view.MainMenuScreen.SetActive(screen == ScreenId.MainMenu);
             view.JoinRoomScreen.SetActive(screen == ScreenId.JoinRoom);
             view.PartyLobbyScreen.SetActive(screen == ScreenId.PartyLobby);
+            view.LobbyInteractiveHud.SetActive(screen == ScreenId.PartyLobby);
             view.CountdownOverlay.SetActive(false);
             view.TransitionOverlay.SetActive(false);
             view.ExitModal.SetActive(false);
@@ -421,20 +668,28 @@ namespace GetOut.UI
 
                 EventSystem.current?.SetSelectedGameObject(view.RoleButton.gameObject);
             }
+            RefreshInputFocus();
         }
 
         private void SetLanguage(bool korean)
         {
             isKorean = korean;
+            UiLanguage.SetKorean(korean);
             view.SetLanguage(korean);
             view.LanguageLabel.text = korean ? "언어  한국어  ▼" : "Language  English  ▼";
             RefreshSelectedTrap();
+            RefreshLoadout();
             RefreshSessionActions();
             RefreshJoinStatus();
             RefreshLobbyRoom();
             RefreshPlayers();
             RefreshLobbyActions();
             RefreshFinalRole();
+        }
+
+        private void HandleLanguageChanged(bool korean)
+        {
+            if (view != null && isKorean != korean) SetLanguage(korean);
         }
 
         private void OnRoomCodeChanged(string value)
@@ -643,7 +898,8 @@ namespace GetOut.UI
             string roleKo = prefersHomeowner ? "집주인" : "도둑";
             string roleEn = prefersHomeowner ? "Homeowner" : "Thief";
             view.CurrentRoleLabel.text = Localize($"현재 희망 역할\n{roleKo}", $"Preferred role\n{roleEn}");
-            view.RoleButtonLabel.text = Localize("희망 역할 전환", "Switch preferred role");
+            view.CurrentRoleIcon.texture = LobbyUiResources.LoadRoleIcon(prefersHomeowner);
+            view.RoleButtonLabel.text = Localize("역할 전환", "Switch");
             view.ReadyButtonLabel.text = isReady ? Localize("준비 해제", "Unready") : Localize("준비", "Ready");
 
             bool inputLocked = isCountdownRunning ||
@@ -789,9 +1045,14 @@ namespace GetOut.UI
             }
             else if (presentedRoom.AllPlayersReady)
             {
-                view.LobbyNoticeLabel.text = Localize(
-                    "모두 준비되었습니다. 방장이 경기를 시작할 수 있습니다.",
-                    "Everyone is ready. The host can start the match.");
+                if (hasPresentedPermissions && presentedPermissions.StartBlockedReason == StartBlockedReason.NotEnoughPlayers)
+                {
+                    (string korean, string english) = GetStartBlockedMessage(presentedPermissions);
+                    view.LobbyNoticeLabel.text = Localize(korean, english);
+                }
+                else view.LobbyNoticeLabel.text = Localize(
+                    "모두 준비되었습니다. 방장의 시작을 기다립니다.",
+                    "Everyone is ready. Waiting for the host.");
             }
             else
             {
@@ -830,6 +1091,10 @@ namespace GetOut.UI
                     : player.DisplayName;
                 slots[index].StatusLabel.text = BuildPlayerStatus(player);
                 slots[index].RoleAccent.color = GetRoleColor(player);
+                slots[index].RoleIcon.texture = LobbyUiResources.LoadRoleIcon(
+                    player.FinalRole != FinalRole.Unassigned ? player.FinalRole == FinalRole.Homeowner :
+                    player.PreferredRole == RolePreference.Homeowner, true);
+                slots[index].ReadyIcon.texture = LobbyUiResources.LoadUiIcon(player.Ready == ReadyState.Ready ? "ready-on" : "ready-off");
             }
         }
 
@@ -837,18 +1102,23 @@ namespace GetOut.UI
         {
             IReadOnlyList<LobbyPlayerStatusView> slots = view.PlayerStatuses;
             string[] names = { "Player1", Localize("나", "You"), "Player3", "Player4", "Player5" };
-            string homeownerStatus = Localize("집주인 희망\n방장  ·  ✓ 준비", "Prefers Homeowner\nRoom Host  ·  ✓ Ready");
+            string homeownerStatus = Localize("집주인 희망\n방장  ·  준비", "Homeowner\nHost  ·  Ready");
             string selfRoleKo = prefersHomeowner ? "집주인" : "도둑";
             string selfRoleEn = prefersHomeowner ? "Homeowner" : "Thief";
             string selfStatus = isReady
-                ? Localize($"{selfRoleKo} 희망\n✓ 준비", $"Prefers {selfRoleEn}\n✓ Ready")
-                : Localize($"{selfRoleKo} 희망\n○ 대기", $"Prefers {selfRoleEn}\n○ Waiting");
-            string thiefStatus = Localize("도둑 희망\n✓ 준비", "Prefers Thief\n✓ Ready");
+                ? Localize($"{selfRoleKo} 희망\n준비", $"{selfRoleEn}\nReady")
+                : Localize($"{selfRoleKo} 희망\n대기", $"{selfRoleEn}\nWaiting");
+            string thiefStatus = Localize("도둑 희망\n준비", "Thief\nReady");
 
             for (int index = 0; index < slots.Count; index++)
             {
+                var marker = (RectTransform)slots[index].Root.transform;
+                marker.pivot = new Vector2(0.5f, 0.5f);
+                marker.anchoredPosition = slots[index].PreviewPosition;
                 slots[index].Root.SetActive(true);
                 slots[index].NameLabel.text = names[index];
+                slots[index].RoleIcon.texture = LobbyUiResources.LoadRoleIcon(index == 0 || index == 1 && prefersHomeowner, true);
+                slots[index].ReadyIcon.texture = LobbyUiResources.LoadUiIcon(index == 1 && !isReady ? "ready-off" : "ready-on");
                 slots[index].StatusLabel.text = index switch
                 {
                     0 => homeownerStatus,
@@ -867,21 +1137,21 @@ namespace GetOut.UI
         private string BuildPlayerStatus(LobbyPlayerInfo player)
         {
             string hostKo = player.IsHost ? "방장  ·  " : string.Empty;
-            string hostEn = player.IsHost ? "Room Host  ·  " : string.Empty;
+            string hostEn = player.IsHost ? "Host  ·  " : string.Empty;
             bool hasFinalRole = player.FinalRole != FinalRole.Unassigned;
             string roleKo = hasFinalRole
                 ? GetFinalRoleName(player.FinalRole, true)
                 : GetPreferredRoleName(player.PreferredRole, true) + " 희망";
             string roleEn = hasFinalRole
                 ? GetFinalRoleName(player.FinalRole, false)
-                : "Prefers " + GetPreferredRoleName(player.PreferredRole, false);
-            string randomKo = hasFinalRole && player.WasRandomlyAssigned ? "\n무작위 배정" : string.Empty;
-            string randomEn = hasFinalRole && player.WasRandomlyAssigned ? "\nRandomly assigned" : string.Empty;
-            string readyKo = player.Ready == ReadyState.Ready ? "✓ 준비" : "○ 대기";
-            string readyEn = player.Ready == ReadyState.Ready ? "✓ Ready" : "○ Waiting";
+                : "Pref: " + GetPreferredRoleName(player.PreferredRole, false);
+            string randomKo = hasFinalRole && player.WasRandomlyAssigned ? "무작위  ·  " : string.Empty;
+            string randomEn = hasFinalRole && player.WasRandomlyAssigned ? "Random  ·  " : string.Empty;
+            string readyKo = player.Ready == ReadyState.Ready ? "준비" : "대기";
+            string readyEn = player.Ready == ReadyState.Ready ? "Ready" : "Waiting";
             return Localize(
-                $"{roleKo}\n{hostKo}{readyKo}{randomKo}",
-                $"{roleEn}\n{hostEn}{readyEn}{randomEn}");
+                $"{roleKo}\n{hostKo}{randomKo}{readyKo}",
+                $"{roleEn}\n{hostEn}{randomEn}{readyEn}");
         }
 
         private Color GetRoleColor(LobbyPlayerInfo player)
@@ -914,17 +1184,27 @@ namespace GetOut.UI
 
             if (presentedFinalRole == FinalRole.Unassigned)
             {
-                view.CountdownRole.text = Localize("최종 역할을 확인하세요.", "Check your final role.");
+                view.CountdownRole.text = Localize("확인 중", "Checking");
+                view.CountdownRolePanel.color = LobbyUiTokens.ThiefTeal;
+                view.CountdownAssignmentHint.text = Localize("최종 역할을 확인하고 있습니다.", "Checking your final role.");
+                view.CountdownObjective.text = Localize(
+                    "최종 역할과 목표를 확인하세요",
+                    "Check your final role and objective");
                 return;
             }
 
             string roleKo = GetFinalRoleName(presentedFinalRole, true);
             string roleEn = GetFinalRoleName(presentedFinalRole, false);
-            string randomKo = wasFinalRoleRandomlyAssigned ? "  ·  무작위 배정" : string.Empty;
-            string randomEn = wasFinalRoleRandomlyAssigned ? "  ·  Randomly assigned" : string.Empty;
-            view.CountdownRole.text = Localize(
-                $"당신의 역할  ·  {roleKo}{randomKo}",
-                $"Your role  ·  {roleEn}{randomEn}");
+            view.CountdownRole.text = Localize(roleKo, roleEn);
+            view.CountdownRolePanel.color = presentedFinalRole == FinalRole.Homeowner
+                ? LobbyUiTokens.HomeownerAmber
+                : LobbyUiTokens.ThiefTeal;
+            view.CountdownAssignmentHint.text = wasFinalRoleRandomlyAssigned
+                ? Localize("최종 역할이 무작위로\n배정되었습니다.", "Your final role was\nassigned randomly.")
+                : Localize("희망한 역할로\n배정되었습니다.", "Your preferred role\nwas assigned.");
+            view.CountdownObjective.text = presentedFinalRole == FinalRole.Homeowner
+                ? Localize("도둑을 막고 돈보따리를 지키세요", "Stop the thieves and protect the money bag")
+                : Localize("돈보따리를 가지고 탈출하세요", "Escape with the money bag");
         }
 
         private IEnumerator CountdownPreview()
@@ -939,7 +1219,9 @@ namespace GetOut.UI
             wasFinalRoleRandomlyAssigned = false;
             view.CountdownOverlay.SetActive(true);
             view.RadialWheel.SetActive(false);
+            view.LobbyInteractiveHud.SetActive(false);
             SetLobbyInteractable(false);
+            RefreshInputFocus();
 
             for (int remaining = 5; remaining >= 1; remaining--)
             {
@@ -979,37 +1261,178 @@ namespace GetOut.UI
             ShowToast("방 코드를 복사했습니다.", "Room code copied.");
         }
 
-        private void SelectTrapFromPointer()
-        {
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(
-                view.RadialWheel.transform as RectTransform,
-                Input.mousePosition,
-                null,
-                out Vector2 localPoint);
+        private WeaponSlotState[] DisplayedWeapons =>
+            localPreviewEnabled && presentedWeapons.Length == 0 ? PreviewWeapons : presentedWeapons;
 
-            float angle = Mathf.Atan2(localPoint.y, localPoint.x) * Mathf.Rad2Deg;
-            selectedTrapIndex = angle switch
+        private TrapSlotState[] DisplayedTraps =>
+            localPreviewEnabled && presentedTraps.Length == 0 ? PreviewTraps : presentedTraps;
+
+        private void RefreshLoadout()
+        {
+            if (view == null) return;
+
+            WeaponSlotState[] weapons = DisplayedWeapons;
+            view.WeaponHud.Root.SetActive(weapons.Length > 0);
+            if (weapons.Length > 0)
             {
-                >= -45f and < 45f => 0,
-                >= 45f and < 135f => 1,
-                >= -135f and < -45f => 2,
-                _ => 3
-            };
-            string trap = RefreshSelectedTrap();
-            ShowToast(Localize($"{trap} 선택!", $"{trap} selected!"), Localize($"{trap} 선택!", $"{trap} selected!"));
+                WeaponSlotState weapon = weapons[0];
+                view.WeaponHud.NameLabel.text = GetWeaponName(weapon.WeaponId);
+                view.WeaponHud.CountLabel.text = $"{weapon.CurrentAmmo} / {weapon.MaxAmmo}";
+                view.WeaponHud.AvailabilityLabel.text = weapon.CanUse
+                    ? Localize("사용 가능", "Available")
+                    : Localize("사용 불가", "Unavailable");
+                view.WeaponHud.AvailabilityLabel.color = weapon.CanUse
+                    ? LobbyUiTokens.Success
+                    : LobbyUiTokens.DisabledSurface;
+                SetIcon(view.WeaponHud.Icon, view.WeaponHud.FallbackIcon,
+                    LobbyUiResources.LoadWeaponIcon(weapon.WeaponId));
+                LobbyUiViewFactory.RefreshLoadoutLayout(view.WeaponHud);
+            }
+
+            TrapSlotState[] traps = DisplayedTraps;
+            view.SelectedTrapHud.KeyHint.SetActive(traps.Length > 1);
+            view.TrapHintRoot.SetActive(traps.Length > 0);
+            // 선택지가 사라지면 화면뿐 아니라 이 휠이 취득한 입력 포커스도 정리한다.
+            if (traps.Length < 2) SetRadialVisible(false);
+            if (traps.Length == 0)
+            {
+                LobbyUiViewFactory.ConfigureRadialSlots(view, 0, -1);
+                return;
+            }
+
+            selectedTrapIndex = Mathf.Clamp(selectedTrapIndex, 0, traps.Length - 1);
+            int visibleCount = traps.Length;
+            LobbyUiViewFactory.EnsureRadialSlotCapacity(view, visibleCount);
+            if (radialHoverIndex >= visibleCount) radialHoverIndex = -1;
+            for (int index = 0; index < visibleCount; index++)
+            {
+                TrapSlotState trap = traps[index];
+                LobbyRadialSlotView slot = view.RadialSlots[index];
+                slot.NameLabel.text = GetTrapName(trap.TrapId);
+                slot.CountLabel.text = $"{trap.RemainingCount} / {trap.MaxCount}";
+                SetIcon(slot.Icon, slot.FallbackIcon, LobbyUiResources.LoadTrapIcon(trap.TrapId));
+            }
+
+            LobbyUiViewFactory.ConfigureRadialSlots(view, visibleCount,
+                view.RadialWheel.activeSelf ? radialHoverIndex : selectedTrapIndex, selectedTrapIndex);
+            RefreshSelectedTrap();
+            if (view.RadialWheel.activeSelf) RefreshRadialHoverContent();
         }
 
         private string RefreshSelectedTrap()
         {
-            string trap = selectedTrapIndex switch
+            TrapSlotState[] traps = DisplayedTraps;
+            if (traps.Length == 0)
             {
-                1 => Localize("양동이 함정", "Bucket trap"),
-                2 => Localize("스프링 함정", "Spring trap"),
-                3 => Localize("소음 함정", "Noise trap"),
-                _ => Localize("미끄럼 함정", "Slip trap")
+                view.TrapHintRoot.SetActive(false);
+                return Localize("함정 정보 없음", "No trap data");
+            }
+
+            selectedTrapIndex = Mathf.Clamp(selectedTrapIndex, 0, traps.Length - 1);
+            TrapSlotState selected = traps[selectedTrapIndex];
+            string trapName = GetTrapName(selected.TrapId);
+            view.SelectedTrapHud.NameLabel.text = trapName;
+            view.SelectedTrapHud.CountLabel.text = $"{selected.RemainingCount} / {selected.MaxCount}";
+            view.SelectedTrapHud.AvailabilityLabel.text = selected.CanPlace
+                ? Localize("설치 가능", "Available")
+                : Localize("설치 불가", "Unavailable");
+            view.SelectedTrapHud.AvailabilityLabel.color = selected.CanPlace
+                ? LobbyUiTokens.Success
+                : LobbyUiTokens.DisabledSurface;
+            SetIcon(view.SelectedTrapHud.Icon, view.SelectedTrapHud.FallbackIcon,
+                LobbyUiResources.LoadTrapIcon(selected.TrapId));
+            LobbyUiViewFactory.RefreshLoadoutLayout(view.SelectedTrapHud);
+            RefreshRadialCenter(selected);
+            return trapName;
+        }
+
+        private void UpdateRadialHoverFromPointer()
+        {
+            TrapSlotState[] traps = DisplayedTraps;
+            int count = traps.Length;
+            if (count < 2) return;
+
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                view.RadialWheelHitArea,
+                Input.mousePosition,
+                null,
+                out Vector2 localPoint);
+
+            int nextIndex = LobbyRadialLayout.HitTest(localPoint, count, selectedTrapIndex);
+
+            if (nextIndex == radialHoverIndex) return;
+            radialHoverIndex = nextIndex;
+            LobbyUiViewFactory.ConfigureRadialSlots(view, count, radialHoverIndex, selectedTrapIndex);
+            RefreshRadialHoverContent();
+        }
+
+        private void RefreshRadialHoverContent()
+        {
+            TrapSlotState[] traps = DisplayedTraps;
+            if (radialHoverIndex >= 0)
+            {
+                RefreshRadialCenter(traps[radialHoverIndex]);
+            }
+            else
+            {
+                view.RadialCenterName.text = Localize("선택 취소", "Cancel");
+                view.RadialCenterCount.text = string.Empty;
+                view.RadialCenterAvailability.text = Localize("중앙에서 놓기", "Release in center");
+            }
+        }
+
+        private void CommitRadialSelection()
+        {
+            if (radialHoverIndex < 0) return;
+
+            TrapSlotState[] traps = DisplayedTraps;
+            if (radialHoverIndex >= traps.Length) return;
+            selectedTrapIndex = radialHoverIndex;
+            string trap = RefreshSelectedTrap();
+            ShowToast(Localize($"{trap} 선택!", $"{trap} selected!"),
+                Localize($"{trap} 선택!", $"{trap} selected!"));
+        }
+
+        private void RefreshRadialCenter(TrapSlotState trap)
+        {
+            view.RadialCenterName.text = GetTrapName(trap.TrapId);
+            view.RadialCenterCount.text = Localize(
+                $"보유 {trap.RemainingCount} / {trap.MaxCount}",
+                $"Owned {trap.RemainingCount} / {trap.MaxCount}");
+            view.RadialCenterAvailability.text = trap.CanPlace
+                ? Localize("설치 가능", "Available")
+                : Localize("설치 불가", "Unavailable");
+            view.RadialCenterAvailability.color = trap.CanPlace
+                ? LobbyUiTokens.Success
+                : LobbyUiTokens.DisabledSurface;
+        }
+
+        private string GetWeaponName(string weaponId)
+        {
+            return weaponId switch
+            {
+                "TranquilizerGun" => Localize("마취총", "Tranquilizer"),
+                "TaserGun" => Localize("테이저건", "Taser"),
+                _ => Localize("알 수 없는 무기", "Unknown weapon")
             };
-            view.SelectedTrapLabel.text = Localize($"선택된 함정  ·  {trap}", $"Selected trap  ·  {trap}");
-            return trap;
+        }
+
+        private string GetTrapName(string trapId)
+        {
+            return trapId switch
+            {
+                "Lego" => Localize("레고 함정", "Lego"),
+                "Banana" => Localize("바나나", "Banana"),
+                "Slime" => Localize("슬라임", "Slime"),
+                _ => Localize("알 수 없는 함정", "Unknown trap")
+            };
+        }
+
+        private static void SetIcon(RawImage image, TMP_Text fallback, Texture2D texture)
+        {
+            image.texture = texture;
+            image.gameObject.SetActive(texture != null);
+            fallback.gameObject.SetActive(texture == null);
         }
 
         private static string GetPreferredRoleName(RolePreference role, bool korean)
