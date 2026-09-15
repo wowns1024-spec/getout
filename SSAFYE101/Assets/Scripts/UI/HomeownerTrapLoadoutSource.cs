@@ -1,0 +1,88 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using GetOut.Interaction;
+using UnityEngine.Localization.Tables;
+
+namespace GetOut.UI
+{
+    /// <summary>S299의 로컬 씬별 최신값만 읽는다. 장부·수량·선택 요청을 변경하지 않는다.</summary>
+    public sealed class HomeownerTrapLoadoutSource : IHomeownerTrapHudSource, IDisposable
+    {
+        private readonly int _sceneHandle;
+        private readonly List<TrapLoadoutEntry> _previous = new();
+        private TrapKind _selected;
+        private bool _shown, _allowed, _dirty = true, _disposed;
+        private StringTable _copy;
+        private string _binding = string.Empty;
+        private bool _wheelOpen;
+        private int _anchor, _candidate = -1;
+        public HomeownerTrapHudSnapshot CurrentSnapshot { get; private set; } = new();
+        public event Action Changed;
+
+        public HomeownerTrapLoadoutSource(int sceneHandle) => _sceneHandle = sceneHandle;
+        public void SetCopy(StringTable table) { _copy = table; _dirty = true; Refresh(); }
+        public void SetPresentationAllowed(bool allowed)
+        {
+            if (_allowed == allowed) return;
+            _allowed = allowed; _dirty = true; Refresh();
+        }
+        private string Text(string key) => _copy?.GetEntry(key)?.LocalizedValue ?? string.Empty;
+        public void SetInputPresentation(string binding, bool open, int anchor, int candidate)
+        {
+            if (_binding == binding && _wheelOpen == open && _anchor == anchor && _candidate == candidate) return;
+            _binding = binding; _wheelOpen = open; _anchor = anchor; _candidate = candidate;
+            _dirty = true; Refresh();
+        }
+
+        // Feed는 이벤트 없는 최신값 계약이다. 변경되지 않은 프레임에는 표시 객체를 다시 만들지 않는다.
+        public void Refresh()
+        {
+            if (_disposed) return;
+            var data = TrapLoadoutFeed.Get(_sceneHandle);
+            bool visible = _allowed && _copy != null && data.IsShown;
+            var entries = data.Entries;
+            int count = visible ? entries?.Count ?? 0 : 0;
+            var selected = visible ? data.Selected : TrapKind.None;
+            bool same = !_dirty && _shown == visible && _selected == selected && _previous.Count == count;
+            for (int i = 0; same && i < count; i++)
+                same = _previous[i].Kind == entries[i].Kind && _previous[i].Count == entries[i].Count;
+            if (same) return;
+            _dirty = false; _shown = visible; _selected = selected; _previous.Clear();
+            var items = new List<HomeownerTrapHudItem>(count);
+            int selectedIndex = -1;
+            for (int i = 0; i < count; i++)
+            {
+                var entry = entries[i]; _previous.Add(entry);
+                if (entry.Kind == TrapKind.None || entry.Count <= 0) continue;
+                string id = entry.Kind.ToString();
+                string name = Text("trap-" + id);
+                if (string.IsNullOrEmpty(name)) name = Text("unknown");
+                if (entry.Kind == selected) selectedIndex = items.Count;
+                // MaxCarried는 총 소지 한도다. 종류별 최대나 설치 가능 여부로 해석하지 않는다.
+                items.Add(new HomeownerTrapHudItem(id, name, entry.Count.ToString(CultureInfo.InvariantCulture),
+                    string.Empty, LobbyUiResources.LoadTrapIcon(id)));
+            }
+            var next = new HomeownerTrapHudSnapshot
+            {
+                Visible = visible, Items = items.ToArray(), SelectedIndex = selectedIndex,
+                RoleLabel = Text("homeowner"), EmptyLabel = Text(items.Count == 0 ? "empty" : "not-selected"),
+                State = HomeownerTrapHudState.Idle
+            };
+            next.SelectionBinding = _binding;
+            next.SelectionHint = Text("selection"); next.ReleaseHint = Text("release"); next.CancelHint = Text("cancel");
+            next.WheelOpen = visible && _wheelOpen; next.WheelAnchorIndex = _anchor; next.CandidateIndex = _candidate;
+            // 후보는 로컬 표시다. SelectedIndex와 수량은 계속 확정 피드만 따른다.
+            next.AccessibleText = visible ? next.RoleLabel + " " + (items.Count == 0 ? next.EmptyLabel :
+                string.Join(", ", items.ConvertAll(item => item.Name + " " + item.Quantity))) : string.Empty;
+            CurrentSnapshot = next;
+            Changed?.Invoke();
+        }
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true; _previous.Clear(); CurrentSnapshot = new HomeownerTrapHudSnapshot();
+            Changed?.Invoke(); Changed = null;
+        }
+    }
+}

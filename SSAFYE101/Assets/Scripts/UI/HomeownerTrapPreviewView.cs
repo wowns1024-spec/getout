@@ -1,0 +1,216 @@
+using System.Collections.Generic;
+using GetOut.Core;
+using GetOut.Interaction;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace GetOut.UI
+{
+    /// <summary>S399 미리보기만 소비한다. 형상/유효성/설치 진행은 판정하지 않는다.</summary>
+    [DisallowMultipleComponent, DefaultExecutionOrder(-100)]
+    public sealed class HomeownerTrapPreviewView : MonoBehaviour
+    {
+        private static readonly Dictionary<int, HomeownerTrapPreviewView> Owners = new();
+        private readonly Dictionary<TrapKind, GameObject> _models = new();
+        private int? _scene;
+        private bool _prepared, _owns, _allowed;
+        private GameObject _root;
+        private Transform _pose, _sphere, _cut;
+        private Material _ghostMaterial, _rangeMaterial, _cutMaterial, _badgeMaterial;
+        private Mesh _sphereMesh, _cutMesh;
+        private SpriteRenderer _badge;
+        private Sprite _valid, _invalid;
+        private Camera _camera;
+        private ILobbyPlayerMarkerSource _cameraSource;
+        public bool IsVisible => _root != null && _root.activeSelf;
+        public bool IsPrepared => _prepared;
+        public TrapPlacementPreview Displayed { get; private set; }
+
+        public void Initialize(int sceneHandle)
+        {
+            if (_scene.HasValue || gameObject.scene.handle != sceneHandle) throw new System.InvalidOperationException("미리보기 씬 수명 불일치");
+            _scene = sceneHandle;
+            // 기존 UI 어댑터의 Runner/LocalPlayer 카메라 조회를 재사용한다.
+            _cameraSource = new LobbyPlayerMarkerSource(gameObject, null);
+            var catalog = Resources.Load<TrapPreviewVisualCatalog>("UI/TrapPreviewVisualCatalog");
+            var shader = Resources.Load<Shader>("UI/TrapPreview");
+            var valid = LobbyUiResources.LoadUiIcon("trap-hud-success");
+            var invalid = LobbyUiResources.LoadUiIcon("hud-prohibited");
+            if (catalog == null || shader == null || valid == null || invalid == null || catalog.Entries == null) return;
+            foreach (var entry in catalog.Entries)
+            {
+                if (entry.Parts == null || entry.Parts.Length == 0) return;
+                foreach (var part in entry.Parts) if (part.Mesh == null) return;
+            }
+            _ghostMaterial = new Material(shader); _ghostMaterial.SetFloat("_Edge", .65f);
+            _rangeMaterial = new Material(shader); _cutMaterial = new Material(shader);
+            _root = new GameObject("LocalTrapPreview"); _root.transform.SetParent(transform, false); _root.SetActive(false);
+            _pose = Child("TrapAppearance", _root.transform);
+            foreach (var entry in catalog.Entries)
+            {
+                var model = Child(entry.Kind.ToString(), _pose); _models.Add(entry.Kind, model.gameObject);
+                foreach (var part in entry.Parts)
+                {
+                    var target = Child("VisualMesh", model);
+                    target.localPosition = part.Position; target.localRotation = part.Rotation; target.localScale = part.Scale;
+                    Render(target, part.Mesh, _ghostMaterial);
+                }
+            }
+            // 단위 구의 위도/경도 선을 그린다. 실제 경계는 shader의 공급 평면으로 절단한다.
+            _sphereMesh = WireSphere(); _sphere = Child("DetectionSphere", _root.transform); Render(_sphere, _sphereMesh, _rangeMaterial);
+            _cutMesh = Circle(); _cut = Child("DetectionCutBoundary", _root.transform); Render(_cut, _cutMesh, _cutMaterial);
+            _valid = Sprite.Create(valid, new Rect(0, 0, valid.width, valid.height), new Vector2(.5f, .5f), valid.width);
+            _invalid = Sprite.Create(invalid, new Rect(0, 0, invalid.width, invalid.height), new Vector2(.5f, .5f), invalid.width);
+            _badge = Child("PlacementValidity", _root.transform).gameObject.AddComponent<SpriteRenderer>();
+            // 상태 아이콘만 지형 깊이 검사를 생략한다. 함정 외형과 감지 범위는 지형에 가려진다.
+            _badgeMaterial = new Material(shader) { renderQueue = 3990 };
+            _badgeMaterial.SetFloat("_Badge", 1);
+            _badgeMaterial.SetFloat("_DepthTest", (float)CompareFunction.Always);
+            _badgeMaterial.SetColor("_Color", Color.white);
+            _badgeMaterial.SetColor("_OutlineColor", LobbyUiTokens.InkNavy);
+            _badge.sharedMaterial = _badgeMaterial;
+            _prepared = _models.ContainsKey(TrapKind.Lego) && _models.ContainsKey(TrapKind.Banana) && _models.ContainsKey(TrapKind.Slime);
+            // 실제 준비가 끝난 뒤 OnEnable을 통해 억제 소유권을 취득한다.
+            enabled = false; enabled = _prepared;
+        }
+        private static Transform Child(string name, Transform parent)
+        {
+            var result = new GameObject(name).transform; result.SetParent(parent, false); return result;
+        }
+        private static void Render(Transform target, Mesh mesh, Material material)
+        {
+            target.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var renderer = target.gameObject.AddComponent<MeshRenderer>();
+            var materials = new Material[mesh.subMeshCount];
+            for (int i = 0; i < materials.Length; i++) materials[i] = material;
+            renderer.sharedMaterials = materials; renderer.shadowCastingMode = ShadowCastingMode.Off; renderer.receiveShadows = false;
+        }
+        public void SetPresentationAllowed(bool allowed) { _allowed = allowed; if (!allowed) Hide(); }
+        private void OnEnable()
+        {
+            if (!_prepared || !_scene.HasValue) return;
+            if (Owners.TryGetValue(_scene.Value, out var owner) && owner != null && owner != this) { enabled = false; return; }
+            Owners[_scene.Value] = this; _owns = true;
+            TrapPreviewFeed.SuppressPlaceholder(_scene.Value, true);
+        }
+        private void OnDisable()
+        {
+            Hide();
+            _cameraSource?.Clear(); _camera = null;
+            if (!_owns || !_scene.HasValue) return;
+            TrapPreviewFeed.SuppressPlaceholder(_scene.Value, false);
+            if (Owners.TryGetValue(_scene.Value, out var owner) && owner == this) Owners.Remove(_scene.Value);
+            _owns = false;
+        }
+        private void Hide() { if (_root != null) _root.SetActive(false); Displayed = default; }
+        private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+        private static bool Finite(Vector3 value) => Finite(value.x) && Finite(value.y) && Finite(value.z);
+        private void LateUpdate()
+        {
+            if (!_owns || !_scene.HasValue) return;
+            if (gameObject.scene.handle != _scene.Value) { enabled = false; return; }
+            var p = TrapPreviewFeed.Get(_scene.Value);
+            if (!_allowed || !p.IsShown || InputFocus.IsUiFocused(_scene.Value) || !_models.ContainsKey(p.Kind) ||
+                !Finite(p.Position) || !Finite(p.DetectionCenter) || !Finite(p.DetectionRadius) || p.DetectionRadius <= 0 ||
+                !Finite(p.SurfaceNormal) || p.SurfaceNormal.sqrMagnitude < .5f)
+            { Hide(); return; }
+            Displayed = p; _root.SetActive(true);
+            _pose.SetPositionAndRotation(p.Position, p.Rotation);
+            foreach (var model in _models) model.Value.SetActive(model.Key == p.Kind);
+            _sphere.position = p.DetectionCenter; _sphere.rotation = p.Rotation; _sphere.localScale = Vector3.one * p.DetectionRadius;
+            var normal = p.SurfaceNormal.normalized;
+            var planePoint = p.Position - normal * TrapSurfaceSide.Tolerance;
+            _rangeMaterial.SetFloat("_ClipEnabled", p.DetectionFrontOnly ? 1 : 0);
+            _rangeMaterial.SetVector("_ClipPlane", new Vector4(normal.x, normal.y, normal.z, -Vector3.Dot(normal, planePoint)));
+            float distance = Vector3.Dot(p.DetectionCenter - planePoint, normal);
+            bool intersects = p.DetectionFrontOnly && Mathf.Abs(distance) < p.DetectionRadius;
+            _cut.gameObject.SetActive(intersects);
+            if (intersects)
+            {
+                _cut.SetPositionAndRotation(p.DetectionCenter - normal * distance, p.Rotation);
+                _cut.localScale = Vector3.one * Mathf.Sqrt(p.DetectionRadius * p.DetectionRadius - distance * distance);
+            }
+            Color color = p.IsValid ? LobbyUiTokens.Success : LobbyUiTokens.Error;
+            _camera = _cameraSource.ViewCamera;
+#if UNITY_EDITOR
+            // 오프라인 렌더 검사에는 아바타가 없다. 실제 경기 준비 후에는 맵 카메라로 대체하지 않는다.
+            if (_camera == null && !LocalAvatarCamera.IsReady(_scene.Value)) _camera = Camera.main;
+#endif
+            if (_camera == null) { Hide(); return; }
+            // 근접 시 여러 반투명 면이 중첩되는 문제만 완화한다. 외형/감지 형상의 크기는 유지한다.
+            float distanceToPreview = _camera == null ? float.MaxValue :
+                Mathf.Min(Vector3.Distance(_camera.transform.position, p.Position), Vector3.Distance(_camera.transform.position, p.DetectionCenter));
+            float readability = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(1.25f, 3f, distanceToPreview / p.DetectionRadius));
+            _ghostMaterial.SetColor("_Color", new Color(color.r, color.g, color.b, Mathf.Lerp(.035f, .2f, readability)));
+            _ghostMaterial.SetFloat("_Edge", Mathf.Lerp(.12f, .65f, readability));
+            _rangeMaterial.SetColor("_Color", new Color(color.r, color.g, color.b, Mathf.Lerp(.35f, .8f, readability)));
+            _cutMaterial.SetColor("_Color", new Color(color.r, color.g, color.b, Mathf.Lerp(.6f, 1, readability)));
+            _badge.sprite = p.IsValid ? _valid : _invalid; _badge.color = p.IsValid ? Color.white : color;
+            UpdateBadge(p.Position);
+        }
+        private void UpdateBadge(Vector3 position)
+        {
+            _badge.enabled = _camera != null;
+            if (!_badge.enabled) return;
+            Vector3 screen = _camera.WorldToScreenPoint(position);
+            // 카메라 뒤/근평면 안의 설치점에 화면 앞 표식을 만들어 내지 않는다.
+            _badge.enabled = screen.z > _camera.nearClipPlane;
+            if (!_badge.enabled) return;
+            Rect viewport = _camera.pixelRect;
+            float unit = viewport.height / 1080f;
+            float size = 48 * unit, margin = 24 * unit + size * .5f;
+            // 반경 대신 화면상의 설치점에 붙인다. 상단 타이머와 하단 HUD 영역을 비워 둔다.
+            screen.x = Mathf.Clamp(screen.x, viewport.xMin + margin, viewport.xMax - margin);
+            screen.y = Mathf.Clamp(screen.y + 64 * unit, viewport.yMin + viewport.height * .18f + size * .5f,
+                viewport.yMax - viewport.height * .16f - size * .5f);
+            Vector3 world = _camera.ScreenToWorldPoint(screen);
+            Vector3 top = _camera.ScreenToWorldPoint(screen + Vector3.up * size);
+            _badge.transform.SetPositionAndRotation(world, _camera.transform.rotation);
+            _badge.transform.localScale = Vector3.one * (Vector3.Distance(world, top) / _badge.sprite.bounds.size.y);
+        }
+        private static Mesh Circle()
+        {
+            var points = new List<Vector3>(); var indices = new List<int>();
+            AddCircle(points, indices, Vector3.zero, Vector3.right, Vector3.forward, 1);
+            return Lines(points, indices, "PreviewCircle");
+        }
+        private static Mesh WireSphere()
+        {
+            var points = new List<Vector3>(); var indices = new List<int>();
+            for (int i = 1; i < 6; i++)
+            {
+                float angle = Mathf.PI * i / 6;
+                AddCircle(points, indices, Vector3.up * Mathf.Cos(angle), Vector3.right, Vector3.forward, Mathf.Sin(angle));
+            }
+            for (int i = 0; i < 6; i++)
+            {
+                float angle = Mathf.PI * i / 6;
+                AddCircle(points, indices, Vector3.zero, new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)), Vector3.up, 1);
+            }
+            return Lines(points, indices, "PreviewSphere");
+        }
+        private static void AddCircle(List<Vector3> points, List<int> indices, Vector3 center, Vector3 x, Vector3 y, float radius)
+        {
+            const int segments = 96; int start = points.Count;
+            for (int i = 0; i < segments; i++)
+            {
+                float angle = Mathf.PI * 2 * i / segments;
+                points.Add(center + (x * Mathf.Cos(angle) + y * Mathf.Sin(angle)) * radius);
+                indices.Add(start + i); indices.Add(start + (i + 1) % segments);
+            }
+        }
+        private static Mesh Lines(List<Vector3> points, List<int> indices, string name)
+        {
+            var mesh = new Mesh { name = name }; mesh.SetVertices(points); mesh.SetIndices(indices, MeshTopology.Lines, 0);
+            var normals = new Vector3[points.Count]; for (int i = 0; i < normals.Length; i++) normals[i] = Vector3.up;
+            mesh.normals = normals; mesh.RecalculateBounds(); return mesh;
+        }
+        private void OnDestroy()
+        {
+            // OnDisable이 억제를 반환한다. 리소스 소유권은 이 View에만 있다.
+            if (_root != null) Destroy(_root);
+            foreach (var resource in new Object[] { _ghostMaterial, _rangeMaterial, _cutMaterial, _badgeMaterial, _sphereMesh, _cutMesh, _valid, _invalid })
+                if (resource != null) Destroy(resource);
+        }
+    }
+}

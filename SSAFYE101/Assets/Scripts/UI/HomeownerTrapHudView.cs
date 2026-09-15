@@ -103,6 +103,10 @@ namespace GetOut.UI
         }
         public int CandidateAt(Vector2 localWheelPoint) => _snapshot?.ShowWheel != true ? -1 :
             HomeownerTrapRadialLayout.HitTest(localWheelPoint, _snapshot.Items.Count, _snapshot.WheelAnchorIndex);
+        public Vector2 WheelScreenCenter => RectTransformUtility.WorldToScreenPoint(HudCanvas.worldCamera, _wheel.position);
+        public int CandidateAtScreenPoint(Vector2 point) =>
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(_wheel, point, HudCanvas.worldCamera, out var local)
+                ? CandidateAt(local) : -1;
 
         private void RenderStrip()
         {
@@ -115,11 +119,12 @@ namespace GetOut.UI
             _trapIcon.gameObject.SetActive(valid);
             if (valid) _trapIcon.texture = Icon(item);
             float details = Mathf.Max(70, Mathf.Max(_name.preferredWidth, Mathf.Max(_quantity.preferredWidth, _availability.preferredWidth))) + 4;
-            _selection.gameObject.SetActive(s.Items?.Count > 1);
+            bool showSelection = s.Items?.Count > 1 && !string.IsNullOrEmpty(s.SelectionBinding);
+            _selection.gameObject.SetActive(showSelection);
             _selectionHint.text = s.SelectionHint;
             float bindingWidth = Key(_selectionKey, s.SelectionBinding, false);
             Set(_selectionHint.rectTransform, bindingWidth + 12, 0, _selectionHint.preferredWidth, 40);
-            float selectWidth = s.Items?.Count > 1 ? bindingWidth + 12 + _selectionHint.preferredWidth + 16 : 0;
+            float selectWidth = showSelection ? bindingWidth + 12 + _selectionHint.preferredWidth + 16 : 0;
             float iconWidth = valid ? 64 : 0;
             float width = selectWidth + iconWidth + details;
             Set(_strip, -48, 44, width, 124);
