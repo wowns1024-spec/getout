@@ -30,6 +30,7 @@ namespace GetOut.Interaction.Network
 
         private SewerEscapeRule _sewerRule;
 
+        public override InteractableKind Interactable => InteractableKind.Sewer;
         // 하수구는 도둑의 탈출로다 — 집주인에게는 후보가 아니다(역할 분리 2026-09-06).
         public override bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole) => requesterRole == PlayerRole.Thief;
 

@@ -24,8 +24,20 @@ namespace GetOut.Interaction
         public readonly int TargetActorId;         // 무기 대상 배우(없으면 0)
         public readonly Vector3 AimPoint;          // 십자선이 닿은 지점(대상이 없으면 사거리 끝) — 히트 마커·투사체 연출용
 
+        // E 대상의 종류와 식별값(HasInteractable 일 때만). 회수할 함정이면 PlacedTrap + PlacementId, 바닥 장비면
+        // GroundEquipment + ItemId. "누르면 성공하는가"는 여전히 Host 몫이다 — 종류를 준다고 판정이 달라지지 않는다.
+        public readonly InteractableKind Interactable;
+        public readonly int InteractableId;
+
         public AimState(bool isShown, bool hasInteractable, bool hasWeapon, EquipmentKind heldWeapon, AimWeaponTarget weaponTarget,
             float targetDistance, int targetActorId, Vector3 aimPoint)
+            : this(isShown, hasInteractable, hasWeapon, heldWeapon, weaponTarget, targetDistance, targetActorId, aimPoint,
+                InteractableKind.None, 0)
+        {
+        }
+
+        public AimState(bool isShown, bool hasInteractable, bool hasWeapon, EquipmentKind heldWeapon, AimWeaponTarget weaponTarget,
+            float targetDistance, int targetActorId, Vector3 aimPoint, InteractableKind interactable, int interactableId)
         {
             IsShown = isShown;
             HasInteractable = hasInteractable;
@@ -35,6 +47,8 @@ namespace GetOut.Interaction
             TargetDistance = targetDistance;
             TargetActorId = targetActorId;
             AimPoint = aimPoint;
+            Interactable = interactable;
+            InteractableId = interactableId;
         }
 
         public static AimState Hidden => default;

@@ -23,5 +23,12 @@ namespace GetOut.Interaction.Network
         // 시간으로는 알 수 없다. 국면 주인은 이 통보로 종료 국면으로 옮긴다.
         // 이미 종료였으면 거짓(멱등).
         bool TryEndMatch();
+
+        // 지금 경기의 번호 — Network 가 정한 복제용 int(MatchId.ToNetworkValue). 경기 백엔드가
+        // 붙어 있을 때만 참이다. 백엔드가 없거나 놓였으면(씬 전환 뒤) 값을 갖고 있어도 거짓 —
+        // 낡은 번호가 새 명부에 붙지 않게 하는 Network 쪽 약속이고, 이쪽은 명부가 설 때 한 번
+        // 찍고 그때 없으면 보류로 들고 매 틱 다시 본다(NetworkMatchAuthority·MatchIdStamp).
+        // 유효한 번호는 0 이 아니다 — 0 은 복제 기본값이자 「미설정」이다.
+        bool TryGetCurrentMatchId(out int networkValue);
     }
 }

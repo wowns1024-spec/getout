@@ -2,7 +2,8 @@
     "name": "GetOut.Network",
     "rootNamespace": "GetOut.Network",
     "references": [
-        "GUID:1baf1ffff1031e948b3b228ab3453251"
+        "GUID:1baf1ffff1031e948b3b228ab3453251",
+        "GUID:213af7b90e2771f419903ebab9de14ef"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

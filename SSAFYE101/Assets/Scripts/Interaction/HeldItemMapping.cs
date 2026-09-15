@@ -1,4 +1,4 @@
-using GetOut.Core;
+﻿using GetOut.Core;
 
 namespace GetOut.Interaction
 {
@@ -35,6 +35,9 @@ namespace GetOut.Interaction
                 case TrapKind.Lego: return HeldItemKind.TrapLego;
                 case TrapKind.Banana: return HeldItemKind.TrapBanana;
                 case TrapKind.Slime: return HeldItemKind.TrapSlime;
+                case TrapKind.Punch: return HeldItemKind.TrapPunch;
+                case TrapKind.Collapse: return HeldItemKind.TrapCollapse;
+                case TrapKind.Flour: return HeldItemKind.TrapFlour;
                 default: return HeldItemKind.None;
             }
         }
