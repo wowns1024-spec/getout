@@ -1,0 +1,148 @@
+{
+  "source": "3f16a9a44",
+  "main": "0e1c4629",
+  "run": "C:/w397-main-promotion-review/main-0e1c/live-clean",
+  "renderedPeers": [
+    0,
+    1
+  ],
+  "headlessPeers": [
+    2,
+    3,
+    4
+  ],
+  "input": "user physical keyboard/mouse",
+  "selected": [
+    {
+      "kind": "Lego",
+      "requestCount": 1,
+      "observed": true,
+      "hostAuthority": true,
+      "hostHeld": "Lego",
+      "uiSelected": "Lego",
+      "total": 24,
+      "cursor": "Locked",
+      "focus": false,
+      "time": 129.64356550232426
+    },
+    {
+      "kind": "Banana",
+      "requestCount": 2,
+      "observed": true,
+      "hostAuthority": true,
+      "hostHeld": "Banana",
+      "uiSelected": "Banana",
+      "total": 24,
+      "cursor": "Locked",
+      "focus": false,
+      "time": 136.53965770232426
+    },
+    {
+      "kind": "Slime",
+      "requestCount": 3,
+      "observed": true,
+      "hostAuthority": true,
+      "hostHeld": "Slime",
+      "uiSelected": "Slime",
+      "total": 24,
+      "cursor": "Locked",
+      "focus": false,
+      "time": 144.34120490232428
+    },
+    {
+      "kind": "Punch",
+      "requestCount": 4,
+      "observed": true,
+      "hostAuthority": true,
+      "hostHeld": "Punch",
+      "uiSelected": "Punch",
+      "total": 24,
+      "cursor": "Locked",
+      "focus": false,
+      "time": 151.81959080232426
+    },
+    {
+      "kind": "Collapse",
+      "requestCount": 5,
+      "observed": true,
+      "hostAuthority": true,
+      "hostHeld": "Collapse",
+      "uiSelected": "Collapse",
+      "total": 24,
+      "cursor": "Locked",
+      "focus": false,
+      "time": 159.23231780232427
+    },
+    {
+      "kind": "Flour",
+      "requestCount": 6,
+      "observed": true,
+      "hostAuthority": true,
+      "hostHeld": "Flour",
+      "uiSelected": "Flour",
+      "total": 24,
+      "cursor": "Locked",
+      "focus": false,
+      "time": 167.01570870232428
+    }
+  ],
+  "cancel": {
+    "userConfirmed": true,
+    "time": 308.0156649023243,
+    "g": true,
+    "esc": true,
+    "requests": 6,
+    "wheel": false,
+    "menu": false,
+    "focus": false,
+    "cursor": "Locked"
+  },
+  "finalReplication": [
+    {
+      "peer": 0,
+      "phase": "Intrusion",
+      "matchReady": true,
+      "homeownerHeld": "Flour",
+      "homeownerAuthority": true,
+      "error": ""
+    },
+    {
+      "peer": 1,
+      "phase": "Intrusion",
+      "matchReady": true,
+      "homeownerHeld": "Flour",
+      "homeownerAuthority": false,
+      "error": ""
+    },
+    {
+      "peer": 2,
+      "phase": "Intrusion",
+      "matchReady": true,
+      "homeownerHeld": "Flour",
+      "homeownerAuthority": false,
+      "error": ""
+    },
+    {
+      "peer": 3,
+      "phase": "Intrusion",
+      "matchReady": true,
+      "homeownerHeld": "Flour",
+      "homeownerAuthority": false,
+      "error": ""
+    },
+    {
+      "peer": 4,
+      "phase": "Intrusion",
+      "matchReady": true,
+      "homeownerHeld": "Flour",
+      "homeownerAuthority": false,
+      "error": ""
+    }
+  ],
+  "clientRequest": {
+    "input": "test harness public UI request, not physical",
+    "kind": "Lego",
+    "denial": "Input:3 NoTrapCarried",
+    "selection": "None"
+  }
+}
