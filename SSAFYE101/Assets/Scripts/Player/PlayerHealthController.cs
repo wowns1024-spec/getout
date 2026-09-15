@@ -72,7 +72,7 @@ namespace GetOut.Player
             isLocalAvatar = HasInputAuthority;
 
             if (isLocalAvatar)
-                LocalPlayerHealth.Publish(mySceneHandle, this,Health, settings.MaxHealth);
+                LocalPlayerHealth.Publish(mySceneHandle, this, Health, settings.MaxHealth);
         }
 
         public override void FixedUpdateNetwork()
@@ -202,11 +202,11 @@ namespace GetOut.Player
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
 
-            if (isLocalAvatar) LocalPlayerHealth.Clear(mySceneHandle,this);
+            if (isLocalAvatar) LocalPlayerHealth.Clear(mySceneHandle, this);
             base.Despawned(runner, hasState);
         }
 
-        public void OnDestroy()
+        private void OnDestroy()
         {
 
             if (!isLocalAvatar) return;

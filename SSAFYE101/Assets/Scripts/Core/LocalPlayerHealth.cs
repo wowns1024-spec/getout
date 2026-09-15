@@ -1,4 +1,5 @@
 ﻿using System;
+using UnityEngine;
 using System.Collections.Generic;
 
 namespace GetOut.Core
@@ -35,7 +36,12 @@ namespace GetOut.Core
         public static void Publish(int sceneHandle, object publisher, float current, float max)
         {
             values[sceneHandle] = (publisher, current, max);   // 새 게시자가 소유권을 가져간다
-            Changed?.Invoke(sceneHandle, current, max);
+            try { Changed?.Invoke(sceneHandle, current, max); }
+            catch(Exception e)
+            {
+                // 구독자 예외가 게시자(Render 루프)로 번지면 뒤따르는 변경 감지가 통째로 끊긴다
+                Debug.LogException(e);
+            }
         }
 
         public static void Clear(int sceneHandle,object publisher)
