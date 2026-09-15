@@ -148,8 +148,131 @@ namespace GetOut.Interaction.Network
             }
 
             bool obstructed = IsDetectionObstructed(point, normal, surface, radius, settings.ObstructionClearance, placer, physics);
-            return new TrapPlacementSite(surfaceKind, blockedZone, nearestTrapBoundary, nearestPlayer, obstructed, parentObjectId: 0);
+            bool spaceBelow = HasSpaceBelow(point, surface, physics);
+            bool supported = SurfaceSupportsFootprint(point, normal, radius, physics);
+            bool carriesWall = SurfaceCarriesWall(surface, physics);
+            return new TrapPlacementSite(surfaceKind, blockedZone, nearestTrapBoundary, nearestPlayer, obstructed,
+                parentObjectId: 0, hasSpaceBelow: spaceBelow, surfaceSupportsFootprint: supported,
+                surfaceCarriesWall: carriesWall);
         }
+
+        // 이 표면 아래에 <b>떨어질 만한</b> 공간이 있는가.
+        //
+        // <b>타일 아랫면에서 쏘면 안 된다.</b> 시작점이 이미 다른 지형 안이면 유니티는 그것을
+        // 맞은 것으로 세지 않아 조용히 건너뛰고 그 아래를 읽는다. Game Main 이 정확히 그 모양이다 —
+        // 지하 천장 슬래브(윗면 -0.05, 아랫면 -0.55)가 1층 타일(0.0~-0.2)과 높이가 겹쳐서,
+        // 아랫면에서 쏘면 슬래브를 지나쳐 지하 바닥까지 3.51m 로 읽힌다. <b>실제 낙차는 0.10m다.</b>
+        // 그래서 1층 어디에나 붕괴가 깔렸고 밟으면 10cm 떨어지고 말았다(2026-09-14 플레이).
+        // 윗면 바로 위에서 쏘고 타일 자신만 건너뛴다 — 함정터 도구가 같은 이유로 이미 그렇게 잰다.
+        //
+        // <b>그리고 "뭐라도 있으면 참"이 아니다.</b> 떨어진다는 것이 이 함정의 전부라, 한 층을
+        // 내려가지 못하는 낙차는 함정이 아니라 턱이다. 실측 층 간격은 2층→1층 4.65m, 1층→지하
+        // 3.5m 이고 위의 가짜 자리는 0.10m 였다 — 그 사이에 선을 긋는다.
+        private static bool HasSpaceBelow(Vector3 point, Collider surface, PhysicsScene physics)
+        {
+            if (surface == null)
+            {
+                return false;
+            }
+            Vector3 origin = new Vector3(point.x, surface.bounds.max.y + BelowProbeClearance, point.z);
+            int count = physics.Raycast(origin, Vector3.down, BelowHits, BelowProbeRange, ~0,
+                QueryTriggerInteraction.Ignore);
+            float nearest = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                if (BelowHits[i].collider == null || BelowHits[i].collider == surface)
+                {
+                    continue;   // 딛고 선 타일 자신은 낙차가 아니다
+                }
+                if (BelowHits[i].distance < nearest)
+                {
+                    nearest = BelowHits[i].distance;
+                }
+            }
+            // 아무것도 없으면 허공 — 떨어지기는 하지만 돌아올 수 없다. 최하층·야외가 이 경우다.
+            return nearest < float.MaxValue && nearest >= MinimumDropMeters;
+        }
+
+        // 아래 지형 탐색 사거리·시작 여유. 40m 는 층 높이(실측 최대 8m)에 여유를 크게 준 값이고,
+        // 야외에서 지면까지 닿을 만큼 길어야 "떨어질 곳이 없다"가 최하층에만 뜬다.
+        private const float BelowProbeRange = 40f;
+        private const float BelowProbeClearance = 0.05f;
+
+        // 한 층을 내려갔다고 할 수 있는 최소 낙차.
+        private const float MinimumDropMeters = 2f;
+
+        private static readonly RaycastHit[] BelowHits = new RaycastHit[24];
+
+        // 부착면이 함정 발자국을 끝까지 받치는가 — 감지 반경 둘레를 훑어 면이 이어지는지 본다.
+        //
+        // 관통 검사와 방향만 반대다. 그쪽은 "있으면 안 될 곳에 지형이 있다"를 보고, 이쪽은
+        // "있어야 할 곳에 지형이 없다"를 본다. 없으면 함정 몸체가 면 밖 허공으로 나간다 —
+        // 실측(2026-09-14) 천장 가장자리에 깔린 밀가루는 둘레 12방향 중 5방향에 천장이 없었고
+        // 자루와 밧줄 한쪽이 허공에 떠 있었다.
+        //
+        // 면을 <b>맞은 면의 뒤쪽에서</b> 되쏘지 않는다. 표면에서 법선 쪽으로 조금 띄운 자리에서
+        // 면 쪽으로 짧게 쏘면, 같은 평면의 이웃 타일도 잡히고(바닥은 타일 여럿으로 쪼개져 있다)
+        // 가장자리 밖에서는 아무것도 안 잡힌다.
+        // 이 면 위에 벽이 서 있는가 — 면을 통째로 없애는 종류(붕괴)를 위한 사실.
+        //
+        // <b>반경이 아니라 면 전체로 본다.</b> 붕괴가 없애는 것은 감지 반경(0.6m)이 아니라 딛고 선
+        // 타일 전체이고, 그 크기는 자리마다 다르다(실측 1.96~4.05m). 벽에서 0.69m 떨어져 깔아도
+        // 3.45m 타일이 꺼지면서 벽 밑바닥이 통째로 구멍 안에 들어갔다(2026-09-14 재현).
+        //
+        // 타일 윗면 바로 위를 한 겹 훑어 벽으로 분류된 것이 서 있는지만 본다. 가구·소품은
+        // 벽으로 분류되지 않으므로 걸리지 않는다 — 없애면 안 되는 것은 <b>받치는 구조물</b>이다.
+        private static bool SurfaceCarriesWall(Collider surface, PhysicsScene physics)
+        {
+            if (surface == null)
+            {
+                return false;
+            }
+            Bounds tile = surface.bounds;
+            Vector3 center = new Vector3(tile.center.x, tile.max.y + WallProbeHeight * 0.5f, tile.center.z);
+            Vector3 half = new Vector3(tile.extents.x, WallProbeHeight * 0.5f, tile.extents.z);
+            int count = physics.OverlapBox(center, half, Overlaps, Quaternion.identity, ~0,
+                QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider other = Overlaps[i];
+                if (other == null || other == surface)
+                {
+                    continue;
+                }
+                if (TrapSurface.Resolve(other) == TrapSurfaceKind.Wall)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // 타일 윗면에서 이만큼 위까지를 "이 면이 받치는 것"으로 본다. 벽 밑동만 잡으면 되므로 얕다.
+        private const float WallProbeHeight = 0.5f;
+
+        private static bool SurfaceSupportsFootprint(Vector3 point, Vector3 normal, float radius, PhysicsScene physics)
+        {
+            // 둘레 여덟 방향이면 4m 타일에서도 한 변당 두 점이 걸린다.
+            Vector3 side = Vector3.Cross(normal, Mathf.Abs(normal.y) > 0.9f ? Vector3.forward : Vector3.up).normalized;
+            Vector3 other = Vector3.Cross(normal, side).normalized;
+            for (int i = 0; i < FootprintSamples; i++)
+            {
+                float angle = i * (Mathf.PI * 2f / FootprintSamples);
+                Vector3 offset = (side * Mathf.Cos(angle) + other * Mathf.Sin(angle)) * radius;
+                Vector3 origin = point + offset + normal * FootprintClearance;
+                if (!physics.Raycast(origin, -normal, out RaycastHit _, FootprintClearance * 2f, ~0,
+                        QueryTriggerInteraction.Ignore))
+                {
+                    return false;   // 이 방향은 면이 끊겼다 — 몸체가 허공으로 나간다
+                }
+            }
+            return true;
+        }
+
+        private const int FootprintSamples = 8;
+
+        // 면에서 띄우는 거리. 크면 층을 건너뛰고 작으면 표면 요철에 걸린다.
+        private const float FootprintClearance = 0.25f;
 
         // "부착 대상 표면과 맞닿는 부분을 제외한 함정 감지 범위가 벽, 바닥, 천장 등 통과할 수 없는 고정
         //  지형을 관통하면 설치할 수 없다." — 감지 구를 표면 법선 쪽으로 (반경 + 여유)만큼 띄워 표면과
@@ -195,14 +318,26 @@ namespace GetOut.Interaction.Network
         }
 
         // 위 = 표면 법선, 앞 = 설치자 정면을 표면에 눕힌 방향(바닥이면 요만 남는다 — 이전의 Euler(0, yaw, 0)과
-        // 같다). 벽을 정면으로 보면 정면이 법선과 평행해 눕힐 것이 없으므로 월드 위쪽을 대신 눕힌다.
+        // 같다).
+        //
+        // <b>벽에서는 설치자 정면을 쓰지 않는다.</b> 벽면은 수직이라 남는 자유도가 법선 둘레의
+        // <b>롤</b> 하나뿐인데, 설치자 정면을 눕혀 그 롤을 정하면 같은 벽의 같은 자리에 깐 함정이
+        // 설치자가 어디를 보고 있었느냐에 따라 90° 씩 굴러 버린다 — 벽을 똑바로 보면 정면이 법선과
+        // 평행해 눕힐 것이 없어 폴백(월드 위)으로 빠지고, 비껴 보면 벽을 따라 눕는다. 실측
+        // (2026-09-13): 주먹 기계가 같은 벽에서 한 번은 똑바로, 한 번은 90° 굴러 글러브 엄지가
+        // 하늘을 보고 섰다.
+        //
+        // 벽에 붙는 물건은 서 있어야 하므로 롤을 <b>월드 위</b>에 못 박는다. 설치자는 어느 벽
+        // 어느 자리인지를 정하고, 그 벽에서 어떻게 서는지는 중력이 정한다.
         public static Quaternion SurfaceRotation(Vector3 normal, Vector3 placerForward)
         {
             if (normal.sqrMagnitude < 1e-6f)
             {
                 normal = Vector3.up;
             }
-            Vector3 forward = Vector3.ProjectOnPlane(placerForward, normal);
+            Vector3 forward = Mathf.Abs(normal.normalized.y) < TrapSurfaceOrientation.UpDot
+                ? Vector3.ProjectOnPlane(Vector3.up, normal)
+                : Vector3.ProjectOnPlane(placerForward, normal);
             if (forward.sqrMagnitude < 1e-4f)
             {
                 forward = Vector3.ProjectOnPlane(Vector3.up, normal);
@@ -213,5 +348,8 @@ namespace GetOut.Interaction.Network
             }
             return Quaternion.LookRotation(forward.normalized, normal.normalized);
         }
+
+        // 벽이냐 아니냐는 표면 분류가 쓰는 기준(TrapSurfaceOrientation.UpDot, 45도)을 그대로
+        // 쓴다 — 같은 면을 두 곳에서 다르게 가르면 "벽으로 분류됐는데 바닥처럼 세워진" 자리가 생긴다.
     }
 }

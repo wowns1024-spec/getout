@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using GetOut.Core;
 
 namespace GetOut.Interaction
@@ -25,6 +25,12 @@ namespace GetOut.Interaction
         // 행동 축. 레고는 "직접 피해나 완전 기절은 주지 않는다"라 None.
         public readonly IncapacitationKind IncapacitationOnTrigger;
 
+        // 행동 불가가 몇 초인가. <b>이동 축과 지속 시간을 나눠 쓴다.</b> 둘이 한 값을 쓰면
+        // "3초 둔화 + 0.1초 흠칫"처럼 길이가 다른 조합을 적을 수 없다 — 레고가 정확히 그
+        // 모양이다(둔화 3초는 규칙이 정한 값이고, 부딪힌 순간의 저항은 그것과 무관하다).
+        // 적지 않으면 EffectSeconds 를 그대로 쓴다(밀가루가 그 경우다).
+        public readonly float IncapacitationSeconds;
+
         // 피해 축. 레고는 0.
         public readonly float Damage;
 
@@ -36,19 +42,17 @@ namespace GetOut.Interaction
         // GAME_RULES 289·305행("발동하면 즉시 소모")은 개정 대상. 값으로 남겨 종류별로 되돌릴 수 있다.
         public readonly bool ConsumedOnTrigger;
 
-        // 남는 함정의 재발동 문법. 거짓이면 같은 도둑이 감지 범위를 나갔다 다시 들어와야 다시 터진다
-        // (레고·바나나 — 넉백이 틱마다 반복되면 안 된다). 참이면 겹쳐 있는 동안 매 틱 다시 적용한다
-        // (슬라임 — "위에 있는 동안 둔화"). 소모형에는 의미가 없다.
-        public readonly bool RepeatsWhileOverlapping;
-
-        // 넉백 축. 0이면 밀려나지 않는다. "밟으면 일정거리 밀려나가는" 계열(바나나 후보)의
-        // 자리 — 정의는 거리만 공급하고, 방향(함정→도둑)과 실제 밀어내는 이동은 효과를
-        // 적용하는 층의 일이다.
+        // 넉백 축. 0이면 밀려나지 않는다. "밟으면 일정거리 밀려나가는" 계열(바나나)의 자리 —
+        // 정의는 거리와 방향을 공급하고, 실제 밀어내는 이동은 효과를 적용하는 층의 일이다.
         public readonly float KnockbackDistanceMeters;
 
-        // 시야 축. 0이면 차단 없음. 화면을 가리는 연출은 UI 층의 일이고 정의는
-        // 지속시간만 공급한다.
-        public readonly float VisionBlockSeconds;
+        // 어디에서 밀어내는가. 기본값은 바나나의 방식(피해자 진행 방향 반대)이라
+        // 기존 정의는 이 값을 적지 않아도 동작이 같다.
+        public readonly TrapKnockbackOrigin KnockbackOrigin;
+
+        // 돈보따리를 어디에 떨어뜨리는가. DropsMoneyBag이 거짓이면 쓰이지 않는다.
+        // 좌표는 어댑터가 내고 여기서는 자리만 고른다 — 코어는 월드를 모른다.
+        public readonly TrapMoneyBagDropSpot MoneyBagDropSpot;
 
         // 생성자를 거쳤으면 항상 참 (중립 배수 1도 0보다 크다) — default 우회 탐지용.
         public bool IsInitialized => MoveSpeedMultiplier > 0f;
@@ -64,8 +68,9 @@ namespace GetOut.Interaction
             bool dropsMoneyBag,
             bool consumedOnTrigger,
             float knockbackDistanceMeters = 0f,
-            float visionBlockSeconds = 0f,
-            bool repeatsWhileOverlapping = false)
+            TrapKnockbackOrigin knockbackOrigin = TrapKnockbackOrigin.VictimMotion,
+            TrapMoneyBagDropSpot moneyBagDropSpot = TrapMoneyBagDropSpot.VictimFeet,
+            float incapacitationSeconds = 0f)
         {
             // 이 검사가 없으면 default(TrapEffect)의 배수 0이 "완전 이동 불가 함정"으로 읽힌다.
             // 중립값은 1(둔화 없음)이지 0이 아니므로, 채워지지 않은 효과 블록이 조용히
@@ -86,21 +91,22 @@ namespace GetOut.Interaction
             {
                 throw new ArgumentOutOfRangeException(nameof(knockbackDistanceMeters), "넉백 거리는 음수일 수 없다 (0 = 넉백 없음).");
             }
-            if (visionBlockSeconds < 0f)
+            if (incapacitationSeconds < 0f)
             {
-                throw new ArgumentOutOfRangeException(nameof(visionBlockSeconds), "시야 차단 시간은 음수일 수 없다 (0 = 차단 없음).");
+                throw new ArgumentOutOfRangeException(nameof(incapacitationSeconds), "행동 불가 시간은 음수일 수 없다 (0 = 이동 축과 같은 길이).");
             }
 
             AlertsOnTrigger = alertsOnTrigger;
             MoveSpeedMultiplier = moveSpeedMultiplier;
             EffectSeconds = effectSeconds;
             IncapacitationOnTrigger = incapacitationOnTrigger;
+            IncapacitationSeconds = incapacitationSeconds > 0f ? incapacitationSeconds : effectSeconds;
             Damage = damage;
             DropsMoneyBag = dropsMoneyBag;
             ConsumedOnTrigger = consumedOnTrigger;
             KnockbackDistanceMeters = knockbackDistanceMeters;
-            VisionBlockSeconds = visionBlockSeconds;
-            RepeatsWhileOverlapping = repeatsWhileOverlapping;
+            KnockbackOrigin = knockbackOrigin;
+            MoneyBagDropSpot = moneyBagDropSpot;
         }
     }
 }

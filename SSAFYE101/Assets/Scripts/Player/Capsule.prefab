@@ -296,9 +296,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f8f12f58cb5a49598effeb54d16a74c6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.InteractionInputRelay
-  _candidateRadius: 6
-  _aimConeDegrees: 45
-  _candidateMaxHeightDifference: 2
+  _temporaryHandKeys: 1
+  _interactCastRadius: 0.35
+  _interactCastRange: 4
   _context: {fileID: 0}
   _groundLayers:
     serializedVersion: 2
@@ -306,6 +306,13 @@ MonoBehaviour:
   _forwardDropDistance: 1
   _groundProbeHeight: 1
   _groundProbeDepth: 3
+  _HeldSlotState: 0
+  _HeldTrapKindState: 0
+  _HeldEquipmentKindState: 0
+  _OperatingSafeState:
+    RawValue: 0
+  _CanUseTrapsState:
+    RawValue: 0
 --- !u!114 &-1853522402987096077
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -353,15 +360,12 @@ MonoBehaviour:
     Prefab: {fileID: 6159803966052039404, guid: bc064a2eee1c73f41a05805f48bca57f, type: 3}
   - Kind: 3
     Prefab: {fileID: 6931517795406786562, guid: 0995835ac3173844db6cc61666446734, type: 3}
-  - Kind: 3
-    Prefab: {fileID: 6931517795406786562, guid: 0995835ac3173844db6cc61666446734, type: 3}
-  - Kind: 3
-    Prefab: {fileID: 6931517795406786562, guid: 0995835ac3173844db6cc61666446734, type: 3}
-  - Kind: 3
-    Prefab: {fileID: 6931517795406786562, guid: 0995835ac3173844db6cc61666446734, type: 3}
+  _attachPlaceholderPreview: 1
   _IsPlacing:
     RawValue: 0
   _PlacementElapsed: 0
+  _LockedPosition: {x: 0, y: 0, z: 0}
+  _LockedRotation: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &6649927193334400313
 GameObject:
   m_ObjectHideFlags: 0

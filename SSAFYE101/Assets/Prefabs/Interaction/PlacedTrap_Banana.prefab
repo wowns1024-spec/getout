@@ -82,6 +82,10 @@ MonoBehaviour:
   _KindState: 0
   _IsArmed:
     RawValue: 0
+  _IsRevealed:
+    RawValue: 0
+  _TriggerCount: 0
+  _OwnerActorId: 0
 --- !u!114 &5332410392671266161
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -250,6 +254,10 @@ PrefabInstance:
     - target: {fileID: 4372221508558416817, guid: ef5cb5bd24a584add82be5b98bc3a76a, type: 3}
       propertyPath: m_Name
       value: View
+      objectReference: {fileID: 0}
+    - target: {fileID: 5427844863428507912, guid: ef5cb5bd24a584add82be5b98bc3a76a, type: 3}
+      propertyPath: m_IsTrigger
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

@@ -36,7 +36,7 @@ namespace GetOut.Interaction.Tests
             Assert.That(_operation.TryBeginOperation(WithCrowbar(ThiefA)).Allowed, Is.True);
 
             // 권한 없는 도둑은 빠루를 들고 있어도 거부된다.
-            Assert.That(_crowbar.CanBegin(WithCrowbar(ThiefB)).Reason, Is.EqualTo(HoldDenyReason.NotSafeOperator));
+            Assert.That(_crowbar.CanUse(WithCrowbar(ThiefB)).Reason, Is.EqualTo(HoldDenyReason.NotSafeOperator));
             Assert.That(_crowbar.TryCompleteUse(WithCrowbar(ThiefB)), Is.False);
 
             Assert.That(_crowbar.TryCompleteUse(WithCrowbar(ThiefA)), Is.True);
@@ -51,7 +51,7 @@ namespace GetOut.Interaction.Tests
             _operation.ReleaseOperation(ThiefA);
             _operation.TryBeginOperation(WithCrowbar(ThiefB));
 
-            Assert.That(_crowbar.CanBegin(WithCrowbar(ThiefA)).Reason, Is.EqualTo(HoldDenyReason.NotSafeOperator));
+            Assert.That(_crowbar.CanUse(WithCrowbar(ThiefA)).Reason, Is.EqualTo(HoldDenyReason.NotSafeOperator));
             Assert.That(_crowbar.TryCompleteUse(WithCrowbar(ThiefB)), Is.True);
         }
 
