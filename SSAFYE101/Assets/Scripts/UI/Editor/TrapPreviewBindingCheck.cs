@@ -32,14 +32,16 @@ namespace GetOut.UI.Editor
         }
         public static void PrepareAndWarm()
         {
+            TrapLoadoutBindingCheck.Prepare();
             const string path = "Assets/UI/Resources/UI/TrapPreviewVisualCatalog.asset";
             var catalog = AssetDatabase.LoadAssetAtPath<TrapPreviewVisualCatalog>(path);
             if (catalog == null) { catalog = ScriptableObject.CreateInstance<TrapPreviewVisualCatalog>(); AssetDatabase.CreateAsset(catalog, path); }
             var entries = new System.Collections.Generic.List<TrapPreviewVisualCatalog.Entry>();
-            foreach (var kind in new[] { TrapKind.Lego, TrapKind.Banana, TrapKind.Slime })
+            foreach (var kind in new[] { TrapKind.Lego, TrapKind.Banana, TrapKind.Slime, TrapKind.Punch, TrapKind.Collapse, TrapKind.Flour })
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Interaction/PlacedTrap_" + kind + ".prefab");
-                var parts = prefab.GetComponentsInChildren<MeshFilter>(true).Where(f => f.GetComponent<MeshRenderer>() != null).Select(f =>
+                // 비활성 Debris와 파티클은 설치 전 외형이 아니다. 스크립트를 실행하지 않고 시각 메시만 읽는다.
+                var parts = prefab.GetComponentsInChildren<MeshFilter>(true).Where(f => IsPlacementVisual(f, prefab.transform)).Select(f =>
                 {
                     var matrix = prefab.transform.worldToLocalMatrix * f.transform.localToWorldMatrix;
                     var part = new TrapPreviewVisualCatalog.Part { Mesh = f.sharedMesh, Position = matrix.GetColumn(3), Rotation = matrix.rotation, Scale = matrix.lossyScale };
@@ -48,10 +50,19 @@ namespace GetOut.UI.Editor
                     return part;
                 }).ToArray();
                 if (parts.Length == 0) throw new InvalidOperationException("실물 메시 없음: " + kind);
-                entries.Add(new TrapPreviewVisualCatalog.Entry { Kind = kind, Parts = parts });
+                entries.Add(new TrapPreviewVisualCatalog.Entry { Kind = kind, Parts = parts,
+                    ShowsDetectionSphere = kind is TrapKind.Lego or TrapKind.Banana or TrapKind.Slime or TrapKind.Collapse });
             }
             catalog.SetEntries(entries.ToArray()); EditorUtility.SetDirty(catalog); AssetDatabase.SaveAssets();
             HudLocalizationCheck.WarmEditor();
+        }
+        internal static bool IsPlacementVisual(MeshFilter filter, Transform root)
+        {
+            var renderer = filter.GetComponent<MeshRenderer>();
+            if (renderer == null || !renderer.enabled || filter.sharedMesh == null) return false;
+            for (var current = filter.transform; current != root; current = current.parent)
+                if (!current.gameObject.activeSelf) return false;
+            return true;
         }
         public static void RunBatch()
         {
@@ -187,6 +198,45 @@ namespace GetOut.UI.Editor
                 ((Behaviour)placeholder).enabled = false; Check(!PlaceholderVisible(), "임시 View OnDisable 원반 숨김");
                 ((Behaviour)placeholder).enabled = true; await Frames(); Check(PlaceholderVisible(), "임시 View 재활성 복원");
                 runtime.enabled = true; await Frames(); Check(view.IsVisible && !PlaceholderVisible(), "제품 UI 재활성 후 임시 원반 숨김");
+                foreach (var kind in new[] { TrapKind.Punch, TrapKind.Collapse, TrapKind.Flour })
+                {
+                    var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Interaction/PlacedTrap_" + kind + ".prefab");
+                    var trigger = prefab.GetComponentsInChildren<SphereCollider>(true).First(c => c.isTrigger);
+                    var localCenter = prefab.transform.InverseTransformPoint(trigger.transform.TransformPoint(trigger.center));
+                    float radius = trigger.radius * Mathf.Max(trigger.transform.lossyScale.x, Mathf.Max(trigger.transform.lossyScale.y, trigger.transform.lossyScale.z));
+                    var rotation = kind == TrapKind.Flour ? Quaternion.Euler(180, 0, 0) : kind == TrapKind.Punch ? Quaternion.Euler(90, 0, 0) : Quaternion.identity;
+                    position = camera.transform.position + camera.transform.forward * 6;
+                    foreach (bool valid in new[] { true, false })
+                    {
+                        var p = new TrapPlacementPreview(true, valid, false, valid ? HoldDenyReason.None : HoldDenyReason.NoPlacementSite,
+                            kind, position, rotation, radius, position + rotation * localCenter, true);
+                        TrapPreviewFeed.Publish(scene, p); authorityType.GetProperty("Preview").SetValue(authority, p); await Frames();
+                        Check(view.IsVisible && view.Displayed.Kind == kind && !PlaceholderVisible(), "신규 외형·유효성 표시 및 원반 중복 없음 " + kind + "/" + valid);
+                        var appearance = Part(view, kind.ToString());
+                        Check(appearance.GetComponentsInChildren<MeshFilter>().Length == prefab.GetComponentsInChildren<MeshFilter>(true).Count(f => IsPlacementVisual(f, prefab.transform)),
+                            "설치 전 활성 메시만 재사용·비활성 잔해 제외 " + kind);
+                        Check(Part(view, "DetectionSphere").gameObject.activeSelf == (kind == TrapKind.Collapse) &&
+                            (kind == TrapKind.Collapse || !Part(view, "DetectionCutBoundary").gameObject.activeSelf), "계약 없는 박스·낙하 기둥을 구로 오표기하지 않음 " + kind);
+                        Capture(camera, Path.Combine(directory, kind + "-" + (valid ? "valid" : "invalid") + ".png"), 1920, 1080, view);
+                    }
+                }
+                var unsupported = new TrapPlacementPreview(true, true, false, HoldDenyReason.None, (TrapKind)99,
+                    whole.Position, whole.Rotation, whole.DetectionRadius, whole.DetectionCenter, true);
+                foreach (var p in new[] { unsupported, whole, unsupported, whole })
+                {
+                    TrapPreviewFeed.Publish(scene, p); authorityType.GetProperty("Preview").SetValue(authority, p);
+                    // 제품 실행 순서대로 같은 프레임에 대조한다. 다음 프레임 보정을 성공으로 세지 않는다.
+                    view.SendMessage("LateUpdate"); placeholder.SendMessage("LateUpdate");
+                    Check(view.IsVisible != PlaceholderVisible() && view.IsVisible == (p.Kind != (TrapKind)99),
+                        "미지원↔지원 같은 프레임 전환 중복·공백 없음 " + p.Kind);
+                }
+                TrapPreviewFeed.Publish(scene, unsupported); authorityType.GetProperty("Preview").SetValue(authority, unsupported); await Frames();
+                var fallbackFocus = new object(); InputFocus.Acquire(scene, fallbackFocus); await Frames();
+                Check(!view.IsVisible && !PlaceholderVisible(), "미지원 종류도 UI 포커스 중 양쪽 숨김");
+                InputFocus.Release(scene, fallbackFocus); await Frames(); Check(!view.IsVisible && PlaceholderVisible(), "미지원 종류 포커스 반환 후 원반 복원");
+                runtime.enabled = false; Check(!TrapPreviewFeed.IsPlaceholderSuppressed(scene), "미지원 상태 비활성 억제 반환");
+                runtime.enabled = true;
+                TrapPreviewFeed.Publish(scene, whole); authorityType.GetProperty("Preview").SetValue(authority, whole); await Frames();
                 var other = new object(); InputFocus.Acquire(scene, other); await Frames(); Check(!view.IsVisible && TrapPreviewFeed.IsPlaceholderSuppressed(scene), "메뉴/휠 포커스 중 양쪽 미리보기 숨김");
                 InputFocus.Release(scene, other); await Frames(); Check(view.IsVisible, "포커스 반환 최신 피드 복원");
                 var duplicate = new GameObject("DuplicatePreview"); var second = duplicate.AddComponent<HomeownerTrapPreviewView>(); second.Initialize(scene); await Frames();

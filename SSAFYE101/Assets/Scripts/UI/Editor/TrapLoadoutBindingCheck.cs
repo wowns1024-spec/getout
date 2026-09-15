@@ -60,9 +60,9 @@ namespace GetOut.UI.Editor
                 shared = ScriptableObject.CreateInstance<SharedTableData>(); shared.TableCollectionName = "TrapLoadoutHud";
                 AssetDatabase.CreateAsset(shared, root + "TrapLoadoutShared.asset");
             }
-            string[] keys = { "homeowner", "empty", "not-selected", "unknown", "trap-Lego", "trap-Banana", "trap-Slime", "selection", "release", "cancel" };
-            string[] korean = { "집주인", "보유 함정 없음", "함정 미선택", "알 수 없는 함정", "레고 함정", "바나나", "슬라임", "길게 눌러 선택", "놓아서 선택", "중앙 또는 Esc로 취소" };
-            string[] english = { "Homeowner", "No traps owned", "No trap selected", "Unknown trap", "Lego trap", "Banana", "Slime", "Hold to select", "Release to select", "Center or Esc to cancel" };
+            string[] keys = { "homeowner", "empty", "not-selected", "unknown", "trap-Lego", "trap-Banana", "trap-Slime", "selection", "release", "cancel", "trap-Punch", "trap-Collapse", "trap-Flour" };
+            string[] korean = { "집주인", "보유 함정 없음", "함정 미선택", "알 수 없는 함정", "레고 함정", "바나나", "슬라임", "길게 눌러 선택", "놓아서 선택", "중앙 또는 Esc로 취소", "주먹 기계", "바닥 붕괴", "밀가루 포대" };
+            string[] english = { "Homeowner", "No traps owned", "No trap selected", "Unknown trap", "Lego trap", "Banana", "Slime", "Hold to select", "Release to select", "Center or Esc to cancel", "Punch machine", "Floor collapse", "Flour sack" };
             foreach (bool ko in new[] { true, false })
             {
                 string path = root + (ko ? "TrapLoadoutKo.asset" : "TrapLoadoutEn.asset");
@@ -187,6 +187,55 @@ namespace GetOut.UI.Editor
                 entries = Array.Empty<TrapLoadoutEntry>(); Publish(); await Frames(); await Keys(UnityEngine.InputSystem.Key.G);
                 Check(!runtime.View.WheelVisible, "0종은 휠 열기 차단");
                 await Keys();
+                entries = Enum.GetValues(typeof(TrapKind)).Cast<TrapKind>().Where(k => k != TrapKind.None)
+                    .Select(k => new TrapLoadoutEntry(k, 4)).ToArray();
+                Publish(); await Frames();
+                int beforeSix = requests;
+                for (int i = 0; i < entries.Length; i++)
+                {
+                    await Keys(UnityEngine.InputSystem.Key.G);
+                    HomeownerTrapRadialLayout.GetAngles(entries.Length, 0, i, out float angle, out float span);
+                    var localPoint = new Vector3(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad)) * 220;
+                    await Point(RectTransformUtility.WorldToScreenPoint(runtime.View.HudCanvas.worldCamera, wheel.TransformPoint(localPoint)));
+                    Check(Mathf.Abs(span - 60) < .001f && runtime.CurrentSnapshot.CandidateIndex == i,
+                        "6종 균등 조각 중심의 실제 입력 후보 " + entries[i].Kind);
+                    if (i == 3)
+                    {
+                        foreach (bool ko in new[] { true, false })
+                        {
+                            UiLanguage.SetKorean(ko); await Frames();
+                            foreach (var size in new[] { new Vector2Int(1920, 1080), new Vector2Int(1280, 720), new Vector2Int(1440, 1080) })
+                            {
+                                await (Task)capture.Invoke(null, new object[] { new[] { runtime.View.HudCanvas }, Camera.main, size.x, size.y,
+                                    Path.Combine(directory, (ko ? "ko" : "en") + "-six-wheel-" + size.x + ".png") });
+                                _captures++;
+                                for (int slotIndex = 0; slotIndex < entries.Length; slotIndex++)
+                                {
+                                    var slotRoot = Part(runtime.View, "TrapSlot" + slotIndex).transform;
+                                    foreach (var labelName in new[] { "Name", "Quantity" })
+                                    {
+                                        var label = Part(runtime.View, labelName + slotIndex).GetComponent<TMP_Text>();
+                                        label.ForceMeshUpdate();
+                                        bool inside = !label.isTextOverflowing;
+                                        foreach (var character in label.textInfo.characterInfo.Take(label.textInfo.characterCount).Where(c => c.isVisible))
+                                        foreach (var corner in new[] { character.bottomLeft, character.topLeft, character.topRight, character.bottomRight })
+                                        {
+                                            Vector2 local = slotRoot.InverseTransformPoint(label.transform.TransformPoint(corner));
+                                            inside &= local.magnitude > 128 && local.magnitude < 288 && HomeownerTrapRadialLayout.HitTest(local, entries.Length, 0) == slotIndex;
+                                        }
+                                        Check(inside, "6종 글리프가 자기 조각 내부 유지 " + ko + "/" + size + "/" + labelName + slotIndex);
+                                    }
+                                }
+                            }
+                        }
+                        await Point(RectTransformUtility.WorldToScreenPoint(runtime.View.HudCanvas.worldCamera, wheel.TransformPoint(localPoint)));
+                    }
+                    await Keys();
+                    Check(requests == beforeSix + i + 1 && requestedKind == entries[i].Kind && requestedScene == scene,
+                        "6종 release 공개 요청 정확히 1회 " + entries[i].Kind);
+                    Check(runtime.CurrentSnapshot.SelectedIndex == 0 && runtime.CurrentSnapshot.Items.All(item => item.Quantity == "4"),
+                        "6종 Host 승인 전 수량·선택 보존 " + entries[i].Kind);
+                }
             }
             finally
             {
@@ -229,6 +278,20 @@ namespace GetOut.UI.Editor
                 TrapLoadoutFeed.Publish(self, new TrapLoadout(true, Array.Empty<TrapLoadoutEntry>(), TrapKind.None, 0, 28)); source.Refresh();
                 Check(source.CurrentSnapshot.Visible && source.CurrentSnapshot.EmptyLabel == "No traps owned", "자격 있음·재고 없음 구분");
                 TrapLoadoutFeed.Clear(self); source.Refresh(); Check(!source.CurrentSnapshot.Visible, "피드 정리 후 잔상 없음");
+                var six = Enum.GetValues(typeof(TrapKind)).Cast<TrapKind>().Where(k => k != TrapKind.None)
+                    .Select(k => new TrapLoadoutEntry(k, 4)).ToArray();
+                foreach (bool ko in new[] { true, false })
+                {
+                    source.SetCopy(Resources.Load<StringTable>(ko ? "UI/TrapLoadoutKo" : "UI/TrapLoadoutEn"));
+                    foreach (var entry in six)
+                    {
+                        TrapLoadoutFeed.Publish(self, new TrapLoadout(true, six, entry.Kind, 24, 28)); source.Refresh();
+                        var selectedItem = source.CurrentSnapshot.Items[source.CurrentSnapshot.SelectedIndex];
+                        Check(selectedItem.Id == entry.Kind.ToString() && !string.IsNullOrEmpty(selectedItem.Name) &&
+                            selectedItem.Name != (ko ? "알 수 없는 함정" : "Unknown trap"), "6종 한영 명칭·확정 선택 " + ko + "/" + entry.Kind);
+                        Check(selectedItem.Icon != null, "6종 실제 아이콘 리소스 연결 " + entry.Kind);
+                    }
+                }
                 TrapLoadoutFeed.Publish(self, data); source.Dispose(); source.Refresh();
                 Check(!source.CurrentSnapshot.Visible && TrapLoadoutFeed.Get(self).IsShown, "소비자 Dispose는 게시자 피드를 지우지 않음");
             }
@@ -238,7 +301,7 @@ namespace GetOut.UI.Editor
         {
             bool input = SessionState.GetBool(Key + "Input", false); SessionState.SetBool(Key + "Input", false);
             string output = SessionState.GetString(Key + "Output", ""); SessionState.SetString(Key + "Output", "");
-            string directory = Path.GetFullPath("../docs/ui_ux/" + (string.IsNullOrEmpty(output) ? (input ? "S362_input_review" : "S362_loadout_review") : output)); Directory.CreateDirectory(directory);
+            string directory = Path.GetFullPath(Environment.GetEnvironmentVariable("GETOUT_UI_INPUT_REVIEW") ?? "../docs/ui_ux/" + (string.IsNullOrEmpty(output) ? (input ? "S362_input_review" : "S362_loadout_review") : output)); Directory.CreateDirectory(directory);
             string error = null; GameObject root = null; int scene = -1;
             Application.LogCallback log = (message, stack, type) => { if (type == LogType.Error || type == LogType.Exception || type == LogType.Assert) error ??= message; };
             Application.logMessageReceived += log;

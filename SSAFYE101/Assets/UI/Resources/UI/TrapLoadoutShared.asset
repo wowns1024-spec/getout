@@ -55,6 +55,18 @@ MonoBehaviour:
     m_Key: cancel
     m_Metadata:
       m_Items: []
+  - m_Id: 99034010603520
+    m_Key: trap-Punch
+    m_Metadata:
+      m_Items: []
+  - m_Id: 99034039963648
+    m_Key: trap-Collapse
+    m_Metadata:
+      m_Items: []
+  - m_Id: 99034039963649
+    m_Key: trap-Flour
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

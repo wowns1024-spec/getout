@@ -160,7 +160,17 @@ namespace GetOut.UI
                 slot.Root.anchoredPosition = selected ? direction * 24 : Vector2.zero;
                 slot.Fill.Configure(angle - span / 2, angle + span / 2, 128, 288, LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, .81f));
                 slot.Border.Configure(angle - span / 2, angle + span / 2, 126, 290, selected ? LobbyUiTokens.PlayfulYellow : LobbyUiTokens.WithAlpha(LobbyUiTokens.WarmIvory, .78f), true, !selected);
-                slot.Content.anchoredPosition = direction * 220 + new Vector2(0, direction.y < -.5f ? 92 : 80);
+                bool compact = count >= 6;
+                float contentWidth = compact ? 144 : 180;
+                slot.Content.sizeDelta = new Vector2(contentWidth, compact ? 132 : 172);
+                slot.Content.anchoredPosition = compact ? direction * 208 + Vector2.up * 64 :
+                    direction * 220 + new Vector2(0, direction.y < -.5f ? 92 : 80);
+                float iconSize = compact ? 64 : 72;
+                Set(slot.Icon.rectTransform, (contentWidth - iconSize) * .5f, 0, iconSize, iconSize);
+                slot.Name.enableAutoSizing = compact; slot.Name.fontSizeMin = 16; slot.Name.fontSizeMax = compact ? 20 : 22;
+                slot.Name.fontSize = compact ? 20 : 22; slot.Count.fontSize = compact ? 20 : 22;
+                Set(slot.Name.rectTransform, 0, compact ? -68 : -78, contentWidth, compact ? 32 : 36);
+                Set(slot.Count.rectTransform, 0, compact ? -98 : -118, contentWidth, compact ? 34 : 58);
                 slot.Icon.texture = Icon(s.Items[i]); slot.Name.text = s.Items[i].Name; slot.Count.text = s.Items[i].Quantity;
                 slot.Name.color = selected ? LobbyUiTokens.PlayfulYellow : LobbyUiTokens.WarmIvory;
                 slot.Arrow.gameObject.SetActive(selected);

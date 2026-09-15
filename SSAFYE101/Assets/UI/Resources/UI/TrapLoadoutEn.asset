@@ -58,6 +58,18 @@ MonoBehaviour:
     m_Localized: Center or Esc to cancel
     m_Metadata:
       m_Items: []
+  - m_Id: 99034010603520
+    m_Localized: Punch machine
+    m_Metadata:
+      m_Items: []
+  - m_Id: 99034039963648
+    m_Localized: Floor collapse
+    m_Metadata:
+      m_Items: []
+  - m_Id: 99034039963649
+    m_Localized: Flour sack
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

@@ -13,7 +13,13 @@ namespace GetOut.UI
             public Vector3 Position, Scale;
             public Quaternion Rotation;
         }
-        [Serializable] public struct Entry { public TrapKind Kind; public Part[] Parts; }
+        [Serializable] public struct Entry
+        {
+            public TrapKind Kind;
+            public Part[] Parts;
+            // 구 계약이 실제 발동 형상을 설명하는 종류만 표시한다.
+            public bool ShowsDetectionSphere;
+        }
         [SerializeField] private Entry[] _entries;
         public Entry[] Entries => _entries;
 #if UNITY_EDITOR

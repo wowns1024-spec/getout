@@ -12,6 +12,8 @@ namespace GetOut.UI
     {
         private static readonly Dictionary<int, HomeownerTrapPreviewView> Owners = new();
         private readonly Dictionary<TrapKind, GameObject> _models = new();
+        private readonly HashSet<TrapKind> _sphereKinds = new();
+        private HomeownerTrapPreviewLease _lease;
         private int? _scene;
         private bool _prepared, _owns, _allowed;
         private GameObject _root;
@@ -49,6 +51,7 @@ namespace GetOut.UI
             foreach (var entry in catalog.Entries)
             {
                 var model = Child(entry.Kind.ToString(), _pose); _models.Add(entry.Kind, model.gameObject);
+                if (entry.ShowsDetectionSphere) _sphereKinds.Add(entry.Kind);
                 foreach (var part in entry.Parts)
                 {
                     var target = Child("VisualMesh", model);
@@ -69,6 +72,8 @@ namespace GetOut.UI
             _badgeMaterial.SetColor("_Color", Color.white);
             _badgeMaterial.SetColor("_OutlineColor", LobbyUiTokens.InkNavy);
             _badge.sharedMaterial = _badgeMaterial;
+            _lease = Child("PlaceholderLease", transform).gameObject.AddComponent<HomeownerTrapPreviewLease>();
+            _lease.Initialize(sceneHandle);
             _prepared = _models.ContainsKey(TrapKind.Lego) && _models.ContainsKey(TrapKind.Banana) && _models.ContainsKey(TrapKind.Slime);
             // 실제 준비가 끝난 뒤 OnEnable을 통해 억제 소유권을 취득한다.
             enabled = false; enabled = _prepared;
@@ -91,14 +96,14 @@ namespace GetOut.UI
             if (!_prepared || !_scene.HasValue) return;
             if (Owners.TryGetValue(_scene.Value, out var owner) && owner != null && owner != this) { enabled = false; return; }
             Owners[_scene.Value] = this; _owns = true;
-            TrapPreviewFeed.SuppressPlaceholder(_scene.Value, true);
+            _lease.enabled = true;
         }
         private void OnDisable()
         {
             Hide();
             _cameraSource?.Clear(); _camera = null;
             if (!_owns || !_scene.HasValue) return;
-            TrapPreviewFeed.SuppressPlaceholder(_scene.Value, false);
+            _lease.enabled = false;
             if (Owners.TryGetValue(_scene.Value, out var owner) && owner == this) Owners.Remove(_scene.Value);
             _owns = false;
         }
@@ -110,7 +115,12 @@ namespace GetOut.UI
             if (!_owns || !_scene.HasValue) return;
             if (gameObject.scene.handle != _scene.Value) { enabled = false; return; }
             var p = TrapPreviewFeed.Get(_scene.Value);
-            if (!_allowed || !p.IsShown || InputFocus.IsUiFocused(_scene.Value) || !_models.ContainsKey(p.Kind) ||
+            bool gated = !_allowed || !p.IsShown || InputFocus.IsUiFocused(_scene.Value);
+            bool supported = _models.ContainsKey(p.Kind);
+            // 임시 View보다 먼저 교체한다. 미지원 종류에서 양쪽 표시가 모두 사라지지 않게 한다.
+            // 억제 API 호출은 Lease의 OnEnable/OnDisable 짝으로만 이루어진다.
+            _lease.enabled = gated || supported;
+            if (gated || !supported ||
                 !Finite(p.Position) || !Finite(p.DetectionCenter) || !Finite(p.DetectionRadius) || p.DetectionRadius <= 0 ||
                 !Finite(p.SurfaceNormal) || p.SurfaceNormal.sqrMagnitude < .5f)
             { Hide(); return; }
@@ -118,12 +128,14 @@ namespace GetOut.UI
             _pose.SetPositionAndRotation(p.Position, p.Rotation);
             foreach (var model in _models) model.Value.SetActive(model.Key == p.Kind);
             _sphere.position = p.DetectionCenter; _sphere.rotation = p.Rotation; _sphere.localScale = Vector3.one * p.DetectionRadius;
+            bool showsSphere = _sphereKinds.Contains(p.Kind);
+            _sphere.gameObject.SetActive(showsSphere);
             var normal = p.SurfaceNormal.normalized;
             var planePoint = p.Position - normal * TrapSurfaceSide.Tolerance;
             _rangeMaterial.SetFloat("_ClipEnabled", p.DetectionFrontOnly ? 1 : 0);
             _rangeMaterial.SetVector("_ClipPlane", new Vector4(normal.x, normal.y, normal.z, -Vector3.Dot(normal, planePoint)));
             float distance = Vector3.Dot(p.DetectionCenter - planePoint, normal);
-            bool intersects = p.DetectionFrontOnly && Mathf.Abs(distance) < p.DetectionRadius;
+            bool intersects = showsSphere && p.DetectionFrontOnly && Mathf.Abs(distance) < p.DetectionRadius;
             _cut.gameObject.SetActive(intersects);
             if (intersects)
             {
