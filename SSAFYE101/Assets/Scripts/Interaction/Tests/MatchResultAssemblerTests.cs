@@ -92,7 +92,7 @@ namespace GetOut.Interaction.Tests
             private object _active;
             public int SettledEvents;
 
-            public StoreSurface() { Store.OnMatchBegan(); }
+            public StoreSurface() { Store.OnMatchBegan(Current); }
             public bool TryGetCurrentMatchId(out MatchId matchId) { matchId = Current; return Current.IsValid; }
             public bool TryGetParticipants(MatchId matchId, out IReadOnlyList<MatchParticipant> participants)
             {
