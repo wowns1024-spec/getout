@@ -115,6 +115,28 @@ namespace GetOut.Interaction.Network
         [Networked] public byte HeldEquipmentKindState { get; private set; }
         public bool HasHeldEquipment => HeldEquipmentKindState != 0;
         public EquipmentKind HeldEquipmentKind => (EquipmentKind)(HeldEquipmentKindState - 1);
+
+        // 공격 승인 신호 — Player가 공격 모션을 쏘는 자리(IInteractionStateQuery, Core). 순번은 Host가 좌클릭을
+        // 허가할 때마다 올리고(HandleAttack), 무기는 그 승인에 쓴 것을 같이 싣는다. 둘 다 복제값이라 한 스냅샷에
+        // 같이 도착하고 남의 아바타에서도 읽힌다(3인칭 모션).
+        //
+        // 왜 사건(RPC)이 아니라 상태인가: 거부·취소 통지는 요청자 한 명에게만 가는 RPC지만, 공격 모션은 모든 피어가
+        // 그려야 한다. 피격 모션이 Health 감소를 보고 도는 것과 같은 문법으로 두면 Player 쪽에 새 개념이 안 는다.
+        // 순번이 byte 인 이유도 같다 — Player는 "값이 바뀌었다"만 보면 되고, 래핑해도 바뀐 것은 바뀐 것이다.
+        [Networked] public byte AttackSequenceState { get; private set; }
+        [Networked] public byte AttackWeaponState { get; private set; }
+        public byte AttackSequence => AttackSequenceState;
+        public HeldItemKind AttackWeapon => (HeldItemKind)AttackWeaponState;
+
+        // 그 공격의 재사용 대기(초) — Player가 클립 재생 속도를 대기 시간에 맞추는 데 쓴다.
+        // 복제하지 않는다: 무기 설정은 씬이 들고 있어 모든 피어가 같고, 십자선이 이미 같은 설정에서 사거리를 읽는다
+        // (최대 탄 수를 복제하지 않는 것과 같은 판단). 컨텍스트가 아직 없거나 공격 전이면 0이다.
+        public float AttackRecoverySeconds =>
+            _context != null && HeldItemMapping.TryToEquipment(AttackWeapon, out EquipmentKind attackKind)
+            && WeaponUseRule.IsWeapon(attackKind)
+                ? _context.WeaponRule.Settings.ReuseSecondsFor(attackKind)
+                : 0f;
+
         // 금고 조작 중인가 — Player가 점프(스페이스바)를 무시할지 묻는 조회(IInteractionStateQuery, Core). 금고 장부는 Host 것이라
         // Host가 매 틱 다시 계산해 복제한다(SyncOperatingSafe) — 클라이언트의 자기 아바타에서도 읽힌다.
         [Networked] public NetworkBool OperatingSafeState { get; private set; }
@@ -444,6 +466,11 @@ namespace GetOut.Interaction.Network
                 HostNotifyDenied(InteractionDenial.WeaponUse(verdict.Reason));
                 return;
             }
+            // 승인됐다 — 이 자리에서 탄약과 쿨다운이 이미 찍혔다(TryBeginUse). 명중 판정 <b>앞에서</b> 순번을 올린다:
+            // 뒤로 미루면 빗나간 스윙에 모션이 안 난다(J2 요청 2026-09-15). 무기를 먼저 싣고 순번을 올리지만
+            // 둘은 같은 틱의 한 스냅샷으로 나가므로 읽는 쪽에서는 동시다. 거부는 위에서 돌아갔으니 여기 안 온다.
+            AttackWeaponState = (byte)HeldItemMapping.FromEquipment(weapon.Kind);
+            AttackSequenceState = unchecked((byte)(AttackSequenceState + 1));
             if (_aim == null)
             {
                 _aim = AimProbe.GetOrAttach(gameObject);
