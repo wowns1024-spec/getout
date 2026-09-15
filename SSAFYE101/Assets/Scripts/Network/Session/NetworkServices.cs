@@ -2422,7 +2422,13 @@ namespace GetOut.Network
 
             var failure = BuildFailure(_failureWatchMatchId);
 
-            _resultStore.SetFailure(failure);
+            // 저장소가 막으면 여기서 끝난다 (S15P21E101-410).
+            //
+            // ⚠️ 막고도 아래 둘을 내면 저장소만 깨끗하고 화면에는 거짓 실패가 뜬다.
+            // 사람 눈에 보이는 증상은 저장 상태가 아니라 이 알림 쪽이다 —
+            // 실측에서 본 「결과가 올라오지 않았습니다」도 아래 로그였다.
+            // 그래서 막는 판정과 알리는 판정을 같은 값으로 묶는다.
+            if (_resultStore.SetFailure(failure) == false) { return; }
 
             // 진단은 로그로만 남는다. 조회 표면에 안 실린다 — 「무슨 일이 있었나」와
             // 「지금 화면에 내줄 것이 있나」는 다른 물건이다.

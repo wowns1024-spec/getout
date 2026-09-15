@@ -833,18 +833,63 @@ namespace GetOut.Network.Tests
         }
 
         /// <summary>
-        /// <b>확정 뒤에 막힌 실패는 나중에도 되살아나지 않는다.</b>
+        /// <b>확정 뒤에 막힌 실패는 조회로도 안 나온다.</b>
         /// 세우지 않은 것과 세웠다가 비운 것은 다르다 — 앞쪽이어야 한다.
         /// </summary>
         [Test]
-        public void 확정_뒤에_막힌_실패는_되살아나지_않는다()
+        public void 확정_뒤에_막힌_실패는_조회로도_안_나온다()
         {
             var store = Settled(MatchOne);
 
             store.SetFailure(MatchResultPublishFailure.NeverPublished(MatchOne));
-            store.SetFailure(MatchResultPublishFailure.NeverPublished(MatchOne));
 
             Assert.That(store.HasFailure, Is.False);
+            Assert.That(store.TryGetFailure(HasSession, MatchOne, out _), Is.False);
+        }
+
+        /// <summary>
+        /// <b>막았으면 <c>false</c> 를 돌려준다 — 부르는 쪽이 알림을 가르는 값이다.</b>
+        ///
+        /// <para>
+        /// 이 반환값이 없으면 저장소만 막히고 구독자에게는 거짓 실패가 그대로 간다.
+        /// 사람 눈에 보이는 증상은 저장 상태가 아니라 알림 쪽이라,
+        /// <b>막는 판정과 알리는 판정이 같은 값이어야 한다</b> (S15P21E101-410).
+        /// </para>
+        /// </summary>
+        [Test]
+        public void 막았으면_false_를_돌려준다()
+        {
+            var store = Settled(MatchOne);
+
+            var stored = store.SetFailure(MatchResultPublishFailure.NeverPublished(MatchOne));
+
+            Assert.That(stored, Is.False, "막혔으면 부르는 쪽이 알림을 안 내야 한다");
+        }
+
+        /// <summary>안 막았으면 <c>true</c> 다. 그때는 알림이 나가야 한다.</summary>
+        [Test]
+        public void 세웠으면_true_를_돌려준다()
+        {
+            var store = new MatchResultStore();
+
+            store.OnMatchBegan(MatchOne);
+
+            var stored = store.SetFailure(MatchResultPublishFailure.NeverPublished(MatchOne));
+
+            Assert.That(stored, Is.True);
+        }
+
+        /// <summary>지난 경기 확정이 남아 있어도 이번 판 실패는 세우고 <c>true</c> 다.</summary>
+        [Test]
+        public void 다른_경기면_세우고_true_를_돌려준다()
+        {
+            var store = Settled(MatchOne);
+
+            store.OnMatchBegan(MatchTwo);
+
+            var stored = store.SetFailure(MatchResultPublishFailure.NeverPublished(MatchTwo));
+
+            Assert.That(stored, Is.True);
         }
 
         private static MatchResultPublishFailure FailureOf(

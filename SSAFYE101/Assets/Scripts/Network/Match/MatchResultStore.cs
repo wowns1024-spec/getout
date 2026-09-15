@@ -220,12 +220,23 @@ namespace GetOut.Network
         /// 이번 판이 실패하는 것은 정상이고, 그때는 실패가 서야 한다.
         /// </para>
         /// </summary>
-        public void SetFailure(in MatchResultPublishFailure failure)
+        /// <returns>
+        /// 실제로 세웠으면 <c>true</c>, 확정이 있어 막았으면 <c>false</c>.
+        ///
+        /// <para>
+        /// <b>부르는 쪽은 이 값을 보고 알림을 낸다.</b> 여기서 막고도 알림이 나가면
+        /// 저장소만 깨끗하고 화면에는 거짓 실패가 뜬다 — 사람 눈에 보이는 증상은
+        /// 저장 상태가 아니라 알림 쪽이라, <b>막는 판정과 알리는 판정이 같아야 한다.</b>
+        /// </para>
+        /// </returns>
+        public bool SetFailure(in MatchResultPublishFailure failure)
         {
-            if (_hasSettled && _settled.MatchId == failure.MatchId) { return; }
+            if (_hasSettled && _settled.MatchId == failure.MatchId) { return false; }
 
             _failure = failure;
             _hasFailure = true;
+
+            return true;
         }
 
         /// <summary>
