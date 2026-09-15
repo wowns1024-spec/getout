@@ -17,6 +17,13 @@ namespace GetOut.Interaction.Network
         [SerializeField] private LayerMask _sightBlockingLayers;
         [SerializeField] private float _sightProbeHeight = 1f;
 
+        // 종류별 외형을 빌려 쓰는 곳이 하나 더 있다 — 손에 든 것 3인칭 표시(HeldItemHandView, -416).
+        // 바닥에 떨어진 프라이팬과 손에 든 프라이팬은 같은 물건이라 모형도 한 곳에서 나와야 한다.
+        // 이 컴포넌트는 컨텍스트와 같은 오브젝트(InteractionSystems)라 모든 피어가 들고 있다 —
+        // Host 전용인 Context.EquipmentManager 와 달리 클라에서도 읽힌다.
+        public GameObject GroundItemModelSource =>
+            _groundItemPrefab != null ? _groundItemPrefab.gameObject : null;
+
         private readonly Dictionary<int, NetworkGroundItemAuthority> _groundItems =
             new Dictionary<int, NetworkGroundItemAuthority>();
 
