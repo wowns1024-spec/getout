@@ -45,15 +45,14 @@ namespace GetOut.Player
         private static readonly int HitId = Animator.StringToHash("Hit");
         private static readonly int IsDownId = Animator.StringToHash("IsDown");
         private static readonly int AttackId = Animator.StringToHash("Attack");
-        private static readonly int AttackWeaponId = Animator.StringToHash("AttackWeapon");
         private static readonly int AttackSpeedId = Animator.StringToHash("AttackSpeed");
         // 공격 승인 신호(-412). 같은 오브젝트의 Interaction 컴포넌트가 구현한다.
         // 남의 컴포넌트라 ChangeDetector가 못 보므로 Render에서 직접 비교한다 (-414)
         private IInteractionStateQuery interaction;
         private byte lastAttackSequence;
         // 배속 계산용. 상수 대신 클립에서 길이를 읽는다 — 클립을 갈아도 코드가 안 바뀌게
-        [SerializeField] private AnimationClip attackPunchClip;
-        [SerializeField] private AnimationClip attackKickClip;
+        [SerializeField] private AnimationClip attackSwingClip;
+   
 
         private void Awake()
         {
@@ -274,22 +273,16 @@ namespace GetOut.Player
         }
         private void PlayAttack(HeldItemKind weapon, float recoverySeconds)
         {
-           
-            AnimationClip clip;
-            int weaponParam;
-            switch (weapon)
-            {
-                case HeldItemKind.FryingPan: clip = attackPunchClip; weaponParam = 0; break;
-                case HeldItemKind.BaseballBat: clip = attackKickClip; weaponParam = 1; break;
-                default: return;   // 원거리 등 — 이번 범위 밖
-            }
+            // 근접만 재생. 원거리(마취총·테이저건)는 발사 클립이 없어 이번 범위 밖 (-414)
+            if (weapon != HeldItemKind.FryingPan && weapon != HeldItemKind.BaseballBat) return;
+
             // 클립이 쿨다운보다 길면 배속으로 맞춘다. 짧으면 1×로 두고 남는 시간은 idle (J3 합의, 하한 1×)
-            float speed = clip != null && recoverySeconds > 0f
-                ? Mathf.Max(1f, clip.length / recoverySeconds)
+            // 팬 0.35s → 2.19×, 방망이 1.2s → 1× (Punch 0.767s 기준)
+            float speed = attackSwingClip != null && recoverySeconds > 0f
+                ? Mathf.Max(1f, attackSwingClip.length / recoverySeconds)
                 : 1f;
 
-            // 전이가 일어나는 프레임에 무기·배속이 이미 들어가 있어야 하므로 Trigger를 마지막에
-            animator.SetInteger(AttackWeaponId, weaponParam);
+            // 전이 프레임에 배속이 이미 들어가 있어야 하므로 Trigger를 마지막에
             animator.SetFloat(AttackSpeedId, speed);
             animator.SetTrigger(AttackId);
         }
