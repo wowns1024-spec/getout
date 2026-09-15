@@ -25,6 +25,10 @@ namespace GetOut.Interaction.Network
 
         public PlayerRef InputAuthority => Object != null ? Object.InputAuthority : PlayerRef.None;
 
+        // 역할별 후보 자격 — 추상이라 어댑터마다 반드시 답한다(완료 커밋 훅과 같은 이유: 관례에 맡기면 빠뜨린
+        // 어댑터가 반대 역할의 E를 가로챈다). 하수구·자동차·금고는 도둑, 설치된 함정은 설치자, 속박은 대상 상태.
+        public abstract bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole);
+
         // Host 전용 코어. 클라이언트에서는 만들지 않는다 — 판정 코드가 두 곳에서 도는 것을 막는다.
         private LocalHoldAuthority _reservations;
         private HoldInteractionTracker _tracker;

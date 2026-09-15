@@ -103,23 +103,40 @@ namespace GetOut.Network
         /// <summary>들고 있는 아이템 내려놓기.</summary>
         Drop = 5,
 
-        // 이하 계약 v1.2 — 맨 뒤 append, 기존 숫자 보존 (S15P21E101-403, Interaction 요청)
-        // 전송은 v1.1과 같이 "눌려 있음" 상태다. Slot1~4는 소비자가
-        // GetPressed(previousButtons)로 에지를 검출해 쓰고, TrapWheel은 눌림 자체를 읽는다.
-        // 한 틱 펄스(큐)로 보내지 않는 이유: Slot 전환은 Host 확정이라 왕복이 필수인데,
-        // 입력이 한 번이라도 유실되면 전환이 통째로 사라진다. 상태로 보내면 누르고 있는
-        // 여러 틱 중 하나만 닿아도 에지가 선다 (J3 실측: 짧은 누름 2~6틱은 Host에 자주 못 닿음)
+        // 이하 계약 v1.2 — 맨 뒤 append, 기존 숫자 보존 (S15P21E101-245, Interaction 요청)
         //
-        // 이름이 계약이다. Interaction이 Enum.GetName으로 확인하므로
-        // 이름 변경·순서 변경 시 손 전환이 예외 없이 꺼진 채 남는다.
+        // 이름이 계약이다. Interaction 은 값이 아니라 자리의 이름으로 이 비트가 도착했는지를
+        // 감지한다 — Enum.GetName(typeof(PlayerInputButton), 6) 이 "Slot1" 일 때만 6번 비트를
+        // 읽는다. 그래서 아래 다섯 이름을 바꾸거나 자리를 옮기면 예외도 로그도 없이 손 전환이
+        // 꺼진 채 남는다. 값만 맞추는 것으로는 부족하다.
+        //
+        // 그쪽이 이름으로 감지하는 이유는, 다른 모듈이 6번을 먼저 다른 버튼으로 쓰면 그 키가
+        // 조용히 손을 1번으로 바꾸기 때문이다. 이름 검사가 그것을 막는다.
 
-        /// <summary>1~4. 손에 들 슬롯 선택. 소비자가 에지로 판정.</summary>
+        /// <summary>
+        /// 숫자키 1 — 손에 들 무기 칸 1번.
+        /// <b>에지로 쓴다</b> — 누른 순간 한 번 전환한다. <c>GetPressed(previousButtons)</c> 로 검출할 것.
+        /// </summary>
         Slot1 = 6,
+
+        /// <summary>숫자키 2 — 무기 칸 2번. <see cref="Slot1"/> 과 같은 규약.</summary>
         Slot2 = 7,
+
+        /// <summary>숫자키 3 — 무기 칸 3번(예약). <see cref="Slot1"/> 과 같은 규약.</summary>
         Slot3 = 8,
+
+        /// <summary>숫자키 4 — 무기 칸 4번(예약). <see cref="Slot1"/> 과 같은 규약.</summary>
         Slot4 = 9,
 
-        /// <summary>G. 함정 휠. 누르고 있는 동안 참.</summary>
-        TrapWheel = 10,
+        /// <summary>
+        /// 함정 휠을 누르고 있다. <b>상태로 쓴다</b> — 위 넷과 달리 에지가 아니다.
+        ///
+        /// <para>
+        /// <b>소비자는 UI 다.</b> Interaction 은 이 비트를 읽지 않으며 앞으로도 읽지 않는다 —
+        /// 비트에는 "누르고 있다" 만 담기고 어떤 함정을 골랐는지는 담을 수 없어서, 종류는
+        /// RPC 로 온다. 임시 배선이 아니라 정식 설계다 (Interaction 확인, 2026-09-07).
+        /// </para>
+        /// </summary>
+        TrapWheel = 10
     }
 }

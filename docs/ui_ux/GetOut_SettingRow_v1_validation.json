@@ -1,0 +1,317 @@
+{
+  "initialAudit": {
+    "rows": [
+      {
+        "id": "950:7715",
+        "label": "화면 흔들림",
+        "width": 800,
+        "height": 78,
+        "labelHeight": 54,
+        "controlX": 368,
+        "controlWidth": 105,
+        "controlHeight": 48,
+        "focusCount": 0
+      },
+      {
+        "id": "950:10080",
+        "label": "전체 음량",
+        "width": 800,
+        "height": 88,
+        "labelHeight": 54,
+        "controlX": 368,
+        "controlWidth": 432,
+        "controlHeight": 64,
+        "focusCount": 1
+      },
+      {
+        "id": "950:10103",
+        "label": "목록에 포함",
+        "width": 800,
+        "height": 72,
+        "labelHeight": 28,
+        "controlX": 368,
+        "controlWidth": 52,
+        "controlHeight": 48,
+        "focusCount": 0
+      },
+      {
+        "id": "950:10123",
+        "label": "표시 언어",
+        "width": 800,
+        "height": 78,
+        "labelHeight": 54,
+        "controlX": 368,
+        "controlWidth": 105,
+        "controlHeight": 48,
+        "focusCount": 0
+      },
+      {
+        "id": "951:7761",
+        "label": "Master volume",
+        "width": 544,
+        "height": 154,
+        "labelHeight": 54,
+        "controlX": 0,
+        "controlWidth": 432,
+        "controlHeight": 64,
+        "focusCount": 1
+      },
+      {
+        "id": "951:10126",
+        "label": "Camera shake during intense action",
+        "width": 544,
+        "height": 160,
+        "labelHeight": 76,
+        "controlX": 0,
+        "controlWidth": 113,
+        "controlHeight": 48,
+        "focusCount": 0
+      },
+      {
+        "id": "951:10149",
+        "label": "Include in the list",
+        "width": 544,
+        "height": 112,
+        "labelHeight": 28,
+        "controlX": 0,
+        "controlWidth": 52,
+        "controlHeight": 48,
+        "focusCount": 1
+      },
+      {
+        "id": "952:10143",
+        "label": "게임 플레이 중 배경 음악과 효과음의 전체 음량 조절",
+        "width": 800,
+        "height": 150,
+        "labelHeight": 126,
+        "controlX": 368,
+        "controlWidth": 432,
+        "controlHeight": 64,
+        "focusCount": 0
+      },
+      {
+        "id": "952:10166",
+        "label": "표시 언어 선택",
+        "width": 800,
+        "height": 78,
+        "labelHeight": 54,
+        "controlX": 368,
+        "controlWidth": 105,
+        "controlHeight": 48,
+        "focusCount": 2
+      }
+    ],
+    "issues": [],
+    "sets": [
+      {
+        "id": "948:7676",
+        "count": 14,
+        "duplicateNames": 0
+      },
+      {
+        "id": "948:7866",
+        "count": 21,
+        "duplicateNames": 0
+      },
+      {
+        "id": "948:7952",
+        "count": 14,
+        "duplicateNames": 0
+      },
+      {
+        "id": "949:7756",
+        "count": 4,
+        "duplicateNames": 0
+      }
+    ],
+    "unboundPaint": []
+  },
+  "finalAudit": {
+    "results": [
+      {
+        "id": "950:7715",
+        "height": 78,
+        "width": 800,
+        "label": "화면 흔들림",
+        "controlX": 368,
+        "controlWidth": 105,
+        "controlHeight": 48
+      },
+      {
+        "id": "950:10080",
+        "height": 88,
+        "width": 800,
+        "label": "전체 음량",
+        "controlX": 368,
+        "controlWidth": 432,
+        "controlHeight": 64
+      },
+      {
+        "id": "950:10103",
+        "height": 72,
+        "width": 800,
+        "label": "목록에 포함",
+        "controlX": 368,
+        "controlWidth": 52,
+        "controlHeight": 48
+      },
+      {
+        "id": "950:10123",
+        "height": 80,
+        "width": 800,
+        "label": "표시 언어",
+        "controlX": 368,
+        "controlWidth": 320,
+        "controlHeight": 56
+      },
+      {
+        "id": "951:7761",
+        "height": 154,
+        "width": 544,
+        "label": "Master volume",
+        "controlX": 0,
+        "controlWidth": 432,
+        "controlHeight": 64
+      },
+      {
+        "id": "951:10126",
+        "height": 160,
+        "width": 544,
+        "label": "Camera shake during intense action",
+        "controlX": 0,
+        "controlWidth": 113,
+        "controlHeight": 48
+      },
+      {
+        "id": "951:10149",
+        "height": 112,
+        "width": 544,
+        "label": "Include in the list",
+        "controlX": 0,
+        "controlWidth": 52,
+        "controlHeight": 48
+      },
+      {
+        "id": "952:10143",
+        "height": 150,
+        "width": 800,
+        "label": "게임 플레이 중 배경 음악과 효과음의 전체 음량 조절",
+        "controlX": 368,
+        "controlWidth": 432,
+        "controlHeight": 64
+      },
+      {
+        "id": "952:10166",
+        "height": 80,
+        "width": 800,
+        "label": "표시 언어 선택",
+        "controlX": 368,
+        "controlWidth": 320,
+        "controlHeight": 56
+      }
+    ],
+    "textOverflow": [],
+    "rowMasters": [
+      {
+        "id": "949:7683",
+        "name": "Layout=Horizontal, State=Default",
+        "control": {
+          "Off Label#948:15": {
+            "type": "TEXT",
+            "value": "끔"
+          },
+          "On Label#948:0": {
+            "type": "TEXT",
+            "value": "켬"
+          },
+          "Value": {
+            "value": "Off",
+            "type": "VARIANT",
+            "boundVariables": {}
+          },
+          "State": {
+            "value": "Disabled",
+            "type": "VARIANT",
+            "boundVariables": {}
+          }
+        }
+      },
+      {
+        "id": "949:7697",
+        "name": "Layout=Horizontal, State=Disabled",
+        "control": {
+          "Off Label#948:15": {
+            "type": "TEXT",
+            "value": "끔"
+          },
+          "On Label#948:0": {
+            "type": "TEXT",
+            "value": "켬"
+          },
+          "Value": {
+            "value": "Off",
+            "type": "VARIANT",
+            "boundVariables": {}
+          },
+          "State": {
+            "value": "Disabled",
+            "type": "VARIANT",
+            "boundVariables": {}
+          }
+        }
+      },
+      {
+        "id": "949:7719",
+        "name": "Layout=Vertical, State=Default",
+        "control": {
+          "Off Label#948:15": {
+            "type": "TEXT",
+            "value": "끔"
+          },
+          "On Label#948:0": {
+            "type": "TEXT",
+            "value": "켬"
+          },
+          "Value": {
+            "value": "Off",
+            "type": "VARIANT",
+            "boundVariables": {}
+          },
+          "State": {
+            "value": "Disabled",
+            "type": "VARIANT",
+            "boundVariables": {}
+          }
+        }
+      },
+      {
+        "id": "949:7733",
+        "name": "Layout=Vertical, State=Disabled",
+        "control": {
+          "Off Label#948:15": {
+            "type": "TEXT",
+            "value": "끔"
+          },
+          "On Label#948:0": {
+            "type": "TEXT",
+            "value": "켬"
+          },
+          "Value": {
+            "value": "Off",
+            "type": "VARIANT",
+            "boundVariables": {}
+          },
+          "State": {
+            "value": "Disabled",
+            "type": "VARIANT",
+            "boundVariables": {}
+          }
+        }
+      }
+    ],
+    "regression": {
+      "checked": 49,
+      "failures": []
+    }
+  }
+}

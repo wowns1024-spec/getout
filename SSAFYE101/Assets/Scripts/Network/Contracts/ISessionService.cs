@@ -70,6 +70,26 @@ namespace GetOut.Network
         /// </summary>
         event Action<JoinRoomResult> JoinRoomCompleted;
 
+        /// <summary>
+        /// 지금 로비 안인가. <b><c>LobbyEntered</c> 의 현재값 짝이다.</b>
+        ///
+        /// <para>
+        /// <b>왜 값이 따로 있어야 하나.</b> 늦게 켜진 화면은 그 이벤트를 이미 놓쳤을 수
+        /// 있다. 값이 없으면 「구독하고 지금 값으로 한 번 채운다」를 할 수 없어
+        /// <b>기본 화면에 머문다.</b> 이 계약의 다른 이벤트에는 그 짝이 다 있는데
+        /// (<see cref="CanCreateRoom"/> · <c>CreateRoomState</c> · <c>JoinRoomState</c>)
+        /// 이것만 없었다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>파티 로비 복귀에서 실제로 걸렸다.</b> 복귀는 로비 씬을 다시 로드하므로
+        /// 그 씬의 화면이 새 인스턴스로 기본 상태에 서는데, 세션은 로비를 떠난 적이
+        /// 없어 <c>LobbyEntered</c> 가 다시 나지 않는다. 2피어 실측에서 화면이
+        /// 메인 메뉴에 머무는 것을 봤다 (S15P21E101-259, 2026-09-09).
+        /// </para>
+        /// </summary>
+        bool IsInLobby { get; }
+
         /// <summary>방 생성 또는 참가로 로비에 진입했을 때. UI 화면 전환 신호.</summary>
         event Action LobbyEntered;
 
