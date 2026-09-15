@@ -32,6 +32,9 @@ namespace GetOut.Player
         public float CurrentHealth => Health;
         public IncapacitationKind CurrentIncapacitation => Kind;
 
+        private int mySceneHandle;   // 파괴 후 gameObject 접근은 NRE (-306)
+        private bool isLocalAvatar;  // Spawned에서 한 번 계산
+
         // [Networked] 7필드 ↔ HealthState 왕복 — 필드 대응 실수를 이 두 곳에 격리
         private HealthState ReadState() => new HealthState
         {
@@ -65,6 +68,11 @@ namespace GetOut.Player
                 Health = settings.MaxHealth;
                 SpeedMultiplier = 1f;
             }
+            mySceneHandle = gameObject.scene.handle;
+            isLocalAvatar = HasInputAuthority;
+
+            if (isLocalAvatar)
+                LocalPlayerHealth.Publish(mySceneHandle, this, Health, settings.MaxHealth);
         }
 
         public override void FixedUpdateNetwork()
@@ -128,13 +136,21 @@ namespace GetOut.Player
                         {
                             var reader = GetPropertyReader<float>(nameof(Health));
                             var (prev, curr) = reader.Read(previousBuffer, currentBuffer);
-                            if (curr < prev)
-                            {// 줄었을 때만 — 부활 회복은 제외
+
+                            if (curr < prev)   // 줄었을 때만 — 부활 회복은 제외
+                            {
                                 OnDamaged?.Invoke(prev, curr);
                                 movement?.PlayHitReaction();
                             }
+
+                            // 게시는 감소 조건 밖 — 부활 회복도 HUD에 반영돼야 한다
+                            if (isLocalAvatar)
+                                LocalPlayerHealth.Publish(mySceneHandle, this, curr, settings.MaxHealth);
+
                             break;
                         }
+
+
                     case nameof(Kind):
                         {
                             var reader = GetPropertyReader<IncapacitationKind>(nameof(Kind));
@@ -182,5 +198,19 @@ namespace GetOut.Player
         }
         /// 현재 이동속도 배율 (1 = 정상). MovementController가 매 틱 읽는다.
         public float CurrentSpeedMultiplier => SpeedMultiplier;
+
+        public override void Despawned(NetworkRunner runner, bool hasState)
+        {
+
+            if (isLocalAvatar) LocalPlayerHealth.Clear(mySceneHandle, this);
+            base.Despawned(runner, hasState);
+        }
+
+        private void OnDestroy()
+        {
+
+            if (!isLocalAvatar) return;
+            LocalPlayerHealth.Clear(mySceneHandle, this);
+        }
     }
 }
