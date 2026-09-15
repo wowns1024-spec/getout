@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Fusion;
 using GetOut.Core;
@@ -13,7 +13,7 @@ namespace GetOut.Interaction.Network
     //   ② 빠루(3초 홀드, 베이스 재사용): "현재 금고 조작 권한을 가진 도둑만" — 같은 E를
     //      권한자+빠루 보유일 때만 홀드로 분기한다(자동차의 탑승/출발과 같은 문법).
     //   ③ 개방 연쇄: 조작 완료든 빠루의 마지막 단계 생략이든, 열리는 순간 돈보따리가
-    //      금고 앞 바닥으로 해방된다. 돈보따리는 장부 컨텍스트에 스스로 등록하므로
+    //      금고 안 바닥으로 해방된다. 돈보따리는 장부 컨텍스트에 스스로 등록하므로
     //      (NetworkMoneyBagAuthority.Spawned) 인스펙터 참조 없이 Context에서 읽는다 —
     //      금고와 돈보따리가 둘 다 스폰형이라 프리팹에 서로를 담을 수도 없다.
     //
@@ -53,7 +53,9 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _lockBarPeriodSeconds = 1.6f;
         [SerializeField] private float[] _lockZoneHalfWidths01 = { 0.10f, 0.08f, 0.06f, 0.045f };
         [SerializeField] private int _lockPressToleranceTicks = 1;
-        // 개방 시 돈보따리가 나올 자리(금고 앞) — 프리팹 안의 자식. 비우면 금고 위치.
+        // 개방 시 돈이 나올 자리 — 프리팹 안의 자식으로 금고 내부 바닥 한가운데에 둔다(안쪽 바닥 윗면, 좌우·앞뒤 중앙).
+        // 미운반 상태의 돈 더미는 이 자리를 밑면 한가운데로 삼아 쌓인다(MoneyBag 프리팹의 UntouchedView).
+        // 비우면 금고 위치 — 그러면 더미가 바닥 아래로 절반 잠긴다.
         [SerializeField] private Transform _moneyBagDropPoint;
 
         // 복제 상태 — 클라이언트 표시용. 확정은 Host의 진행도가 한다.
