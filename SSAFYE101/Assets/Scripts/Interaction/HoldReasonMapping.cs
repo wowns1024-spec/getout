@@ -50,10 +50,13 @@ namespace GetOut.Interaction
                 case HoldDenyReason.TargetKnockoutTooShort:
                 case HoldDenyReason.NoPlacementSite:
                 case HoldDenyReason.InvalidTrapSurface:
+                case HoldDenyReason.NoSpaceBelowTrap:
                 case HoldDenyReason.TrapZoneBlocked:
                 case HoldDenyReason.TrapTooClose:
                 case HoldDenyReason.PlayerTooClose:
                 case HoldDenyReason.TrapDetectionObstructed:
+                case HoldDenyReason.TrapOverhangsSurface:
+                case HoldDenyReason.TrapWouldUndermineWall:
                 case HoldDenyReason.TrapLimitReached:
                 case HoldDenyReason.SafeAlreadyOpened:
                 default:

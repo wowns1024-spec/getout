@@ -84,5 +84,29 @@ namespace GetOut.Interaction.Tests
             Assert.DoesNotThrow(() => InteractionInputRequests.RequestHoldTrap(PeerA, TrapKind.Lego));
             Assert.DoesNotThrow(() => InteractionInputRequests.RequestSafeDialGuess(PeerA, "1234"));
         }
-    }
+    
+        [Test]
+        public void 금고_이탈_요청도_자기_씬만_받는다()
+        {
+            // Esc·닫기 버튼의 통로. 우클릭과 같은 곳으로 들어가므로 경로가 늘지 않는다.
+            int seen = -1;
+            InteractionInputRequests.ReleaseSafeOperationRequested += handle => seen = handle;
+
+            InteractionInputRequests.RequestReleaseSafeOperation(PeerB);
+
+            Assert.AreEqual(PeerB, seen);
+        }
+
+        [Test]
+        public void 구독_정리가_금고_이탈_통로도_끊는다()
+        {
+            int calls = 0;
+            InteractionInputRequests.ReleaseSafeOperationRequested += _ => calls++;
+
+            InteractionInputRequests.ClearSubscribers();
+            InteractionInputRequests.RequestReleaseSafeOperation(PeerA);
+
+            Assert.AreEqual(0, calls);
+        }
+}
 }

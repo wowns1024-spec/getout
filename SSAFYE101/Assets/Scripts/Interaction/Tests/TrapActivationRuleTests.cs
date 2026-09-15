@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using NUnit.Framework;
 using GetOut.Core;
 
@@ -28,8 +28,9 @@ namespace GetOut.Interaction.Tests
         private static TrapEffect SlimeEffect() =>
             new TrapEffect(true, 0.5f, 1.5f, IncapacitationKind.None, 0f, false, false);
 
+        // 두 국면의 값이 같은 첫 사례 — "위에 있는 동안 둔화"가 뒤 국면으로 성립한다.
         private static TrapDefinition SlimeDefinition() =>
-            new TrapDefinition(TrapKind.Slime, 1f, TrapSurfaceKind.Floor, 1f, SlimeEffect());
+            new TrapDefinition(TrapKind.Slime, 1f, TrapSurfaceKind.Floor, 1f, SlimeEffect(), SlimeEffect());
 
         [SetUp]
         public void SetUp()
@@ -39,7 +40,7 @@ namespace GetOut.Interaction.Tests
             _catalog.Register(LegoDefinition());
             _restraints = new RestraintLedger();
             _moneyBag = new MoneyBagLedger(_restraints, new MoneyBagSettings(0.5f, 3f));
-            _rule = new TrapActivationRule(_placements, _catalog, _moneyBag);
+            _rule = new TrapActivationRule(_placements, _catalog, _moneyBag, _restraints);
         }
 
         private static ActorSnapshot Actor(int id, PlayerRole role) =>
@@ -54,6 +55,32 @@ namespace GetOut.Interaction.Tests
 
         private static ActorSnapshot ActorAt(int id, PlayerRole role, float matchElapsedSeconds) =>
             new ActorSnapshot(id, role, 0f, true, IncapacitationKind.None, matchElapsedSeconds);
+
+        // 잔존형 시험 정의 — 함정 단위 잔존을 쓰는 첫 종류(밀가루 포대)가 가질 모양을
+        // 미리 세운다. 종류 값은 SetUp이 등록하지 않는 바나나를 빌려 쓴다. 이 티켓의
+        // 관심사는 재무장 문법이지 특정 종류가 아니다.
+        //
+        // 앞 국면은 맞은 한 명에게 피해만, 뒤 국면은 지나는 모두에게 시야 차단만.
+        // 15초 동안은 앞 국면이 다시 열리지 않는다 — 그 수명이 곧 쿨다운이다.
+        private static TrapEffect LingeringHit() =>
+            new TrapEffect(true, 1f, 0f, IncapacitationKind.None, 12f, true, false);
+
+        // 뒤 국면에 적용할 값이 없어도 된다 — 국면이 존재하는 것 자체가 재무장 중
+        // 앞 국면을 막는 역할을 한다(밀가루 구름이 그 모양이다).
+        private static TrapEffect LingeringCloud() =>
+            new TrapEffect(false, 1f, 0f, IncapacitationKind.None, 0f, false, false);
+
+        private static TrapDefinition LingeringDefinition() =>
+            new TrapDefinition(TrapKind.Banana, 1f, TrapSurfaceKind.Ceiling, 1f,
+                LingeringHit(), LingeringCloud(), requiresSpaceBelow: false, rearmSeconds: 15f);
+
+        private int PlaceArmedLingering()
+        {
+            _catalog.Register(LingeringDefinition());
+            int id = _placements.Place(Homeowner, TrapKind.Banana, 0);
+            _placements.MarkArmed(id);
+            return id;
+        }
 
         // "준비 시간에는 양측의 공격과 피해 판정을 비활성화한다" — 도둑 문 잠금과 같은 맥락(사용자 확정 2026-09-07).
         [Test]
@@ -116,6 +143,50 @@ namespace GetOut.Interaction.Tests
             Assert.That(_placements.TryGet(id, out _), Is.True);
         }
 
+        // "케이블타이에 묶인 도둑은 추가 피해, 넉백, 테이저건 행동 불가, 마취총 수면 효과에
+        //  면역이다" — 무기가 VictimRestrained로 막는 것과 같은 조항이다.
+        [Test]
+        public void 발동_묶인_도둑에게는_함정이_터지지_않는다()
+        {
+            int id = PlaceArmedLego();
+            _restraints.Restrain(ThiefA);
+
+            TrapActivationResult result = _rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief));
+
+            Assert.That(result.Triggered, Is.False);
+            Assert.That(result.Reason, Is.EqualTo(TrapActivationDenyReason.VictimRestrained));
+        }
+
+        // 거부는 소모가 아니다 — 묶인 동안 헛돌지 않고 그대로 남아 있다가, 가위로 풀려나
+        // 다시 움직이는 순간 정상 발동한다.
+        [Test]
+        public void 발동_묶인_동안_소모되지_않고_풀리면_다시_터진다()
+        {
+            int id = PlaceArmedLego();
+            _restraints.Restrain(ThiefA);
+            _rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief));
+
+            Assert.That(_placements.TryGet(id, out _), Is.True, "묶인 동안 소모되면 안 된다");
+
+            _restraints.Release(ThiefA);
+            TrapActivationResult after = _rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief));
+
+            Assert.That(after.Triggered, Is.True);
+        }
+
+        // 묶인 사람만 면역이다 — 같은 함정에 다른 도둑이 들어오면 그대로 터진다.
+        [Test]
+        public void 발동_묶이지_않은_다른_도둑은_그대로_걸린다()
+        {
+            int id = PlaceArmedLego();
+            _restraints.Restrain(ThiefA);
+            _rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief));
+
+            TrapActivationResult other = _rule.TryTrigger(id, Actor(ThiefB, PlayerRole.Thief));
+
+            Assert.That(other.Triggered, Is.True);
+        }
+
         [Test]
         public void 발동_동시_겹침의_두_번째_보고는_사라진_기록을_만난다()
         {
@@ -165,7 +236,7 @@ namespace GetOut.Interaction.Tests
             TrapCatalog catalog = new TrapCatalog();
             catalog.Register(new TrapDefinition(TrapKind.Lego, 1f, TrapSurfaceKind.Floor, 1f,
                 new TrapEffect(true, 0.7f, 3f, IncapacitationKind.None, 0f, false, false)));
-            TrapActivationRule rule = new TrapActivationRule(_placements, catalog, _moneyBag);
+            TrapActivationRule rule = new TrapActivationRule(_placements, catalog, _moneyBag, _restraints);
             int id = PlaceArmedLego();
 
             Assert.That(rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief)).Triggered, Is.True);
@@ -176,7 +247,7 @@ namespace GetOut.Interaction.Tests
         [Test]
         public void 발동_카탈로그_미등록_종류는_배선_오류로_던진다()
         {
-            TrapActivationRule rule = new TrapActivationRule(_placements, new TrapCatalog(), _moneyBag);
+            TrapActivationRule rule = new TrapActivationRule(_placements, new TrapCatalog(), _moneyBag, _restraints);
             int id = PlaceArmedLego();
 
             Assert.Throws<System.Collections.Generic.KeyNotFoundException>(
@@ -186,9 +257,10 @@ namespace GetOut.Interaction.Tests
         [Test]
         public void 생성자_null_배선은_던진다()
         {
-            Assert.Throws<ArgumentNullException>(() => new TrapActivationRule(null, _catalog, _moneyBag));
-            Assert.Throws<ArgumentNullException>(() => new TrapActivationRule(_placements, null, _moneyBag));
-            Assert.Throws<ArgumentNullException>(() => new TrapActivationRule(_placements, _catalog, null));
+            Assert.Throws<ArgumentNullException>(() => new TrapActivationRule(null, _catalog, _moneyBag, _restraints));
+            Assert.Throws<ArgumentNullException>(() => new TrapActivationRule(_placements, null, _moneyBag, _restraints));
+            Assert.Throws<ArgumentNullException>(() => new TrapActivationRule(_placements, _catalog, null, _restraints));
+            Assert.Throws<ArgumentNullException>(() => new TrapActivationRule(_placements, _catalog, _moneyBag, null));
         }
 
         // --- 재사용형(체류형) 함정 ---
@@ -206,13 +278,134 @@ namespace GetOut.Interaction.Tests
             // "재사용형 함정(정의값 false)이 생긴다" — 소모되지 않으므로 기록이 남는다.
             Assert.That(_placements.TryGet(id, out _), Is.True);
 
-            // 겹침 보고는 체류하는 동안 매 틱 들어온다 — 두 번째도 그대로 발동해야
-            // "위에 있는 동안 둔화"가 지속시간 갱신으로 성립한다.
-            TrapActivationResult second = _rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief));
+            // 겹침 보고는 체류하는 동안 매 틱 들어온다 — 이미 걸린 배우이므로 뒤 국면이고,
+            // 그 국면이 있어야 "위에 있는 동안 둔화"가 지속시간 갱신으로 성립한다.
+            TrapActivationResult second = _rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief), TrapPhase.Linger);
 
             Assert.That(second.Triggered, Is.True);
             Assert.That(second.Effect.MoveSpeedMultiplier, Is.EqualTo(0.5f));
             Assert.That(_placements.TryGet(id, out _), Is.True);
+        }
+
+        [Test]
+        public void 뒤_국면이_없으면_체류_보고는_아무_일도_하지_않는다()
+        {
+            // 레고는 밟는 순간만 있다 — 그 위에 계속 서 있어도 둔화가 갱신되지 않는다.
+            // (SetUp이 이미 레고를 등록해 둔다)
+            int id = PlaceArmedLego();
+
+            TrapActivationResult result = _rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief), TrapPhase.Linger);
+
+            Assert.That(result.Triggered, Is.False);
+            Assert.That(result.Reason, Is.EqualTo(TrapActivationDenyReason.NoLingeringPhase));
+            // 거부됐으므로 소모도 일어나지 않는다 — 레고는 소모형인데 기록이 남아야 한다.
+            Assert.That(_placements.TryGet(id, out _), Is.True);
+        }
+
+        [Test]
+        public void 체류_국면은_소모하지도_돈보따리를_떨어뜨리지도_않는다()
+        {
+            // 두 국면이 다른 함정: 밟는 순간은 소모·드롭, 남아 있는 동안은 둔화만.
+            TrapEffect onTrigger = new TrapEffect(true, 1f, 0f, IncapacitationKind.None, 0f, true, true);
+            TrapEffect lingering = new TrapEffect(true, 0.5f, 1f, IncapacitationKind.None, 0f, false, false);
+            _catalog.Register(new TrapDefinition(TrapKind.Slime, 1f, TrapSurfaceKind.Floor, 1f, onTrigger, lingering));
+            _moneyBag.ReleaseFromSafe();
+            Assert.That(_moneyBag.TryPickUp(Actor(ThiefA, PlayerRole.Thief)).Allowed, Is.True);
+            int id = _placements.Place(Homeowner, TrapKind.Slime, 0);
+            _placements.MarkArmed(id);
+
+            TrapActivationResult result = _rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief), TrapPhase.Linger);
+
+            Assert.That(result.Triggered, Is.True);
+            Assert.That(result.Effect.MoveSpeedMultiplier, Is.EqualTo(0.5f), "뒤 국면 값이 와야 한다");
+            // 앞 국면이 소모형·드롭이어도 체류 중에는 둘 다 일어나지 않는다.
+            Assert.That(_placements.TryGet(id, out _), Is.True);
+            Assert.That(result.MoneyBagDropped, Is.False);
+            Assert.That(_moneyBag.CarrierId, Is.EqualTo(ThiefA));
+        }
+
+        // ④ 재무장은 별도 시계를 두지 않는다 — 남은 효과의 수명이 곧 쿨다운이다.
+        [Test]
+        public void 잔존_중에는_다른_도둑이_들어와도_앞_국면이_열리지_않는다()
+        {
+            int id = PlaceArmedLingering();
+
+            // 첫 도둑이 포대를 터뜨린다 — 명중이므로 피해가 들어간다.
+            TrapActivationResult first = _rule.TryTrigger(id, ActorAt(ThiefA, PlayerRole.Thief, 10f));
+            Assert.That(first.Triggered, Is.True);
+            Assert.That(first.Effect.Damage, Is.EqualTo(12f), "명중은 피해를 준다");
+
+            // 아직 한 번도 겹치지 않은 두 번째 도둑이 5초 뒤에 구름으로 들어온다.
+            // 호출자는 이 배우에게 처음이므로 앞 국면을 요청하지만, 구름이 살아 있으므로
+            // 규칙이 뒤 국면으로 덮어쓴다.
+            TrapActivationResult second = _rule.TryTrigger(id, ActorAt(ThiefB, PlayerRole.Thief, 15f));
+            Assert.That(second.Triggered, Is.True);
+            Assert.That(second.Effect.Damage, Is.EqualTo(0f), "구름은 피해를 주지 않는다");
+            Assert.That(second.Effect.DropsMoneyBag, Is.False, "구름은 돈보따리를 떨어뜨리지 않는다");
+        }
+
+        [Test]
+        public void 잔존이_끝나면_다시_앞_국면이_열린다()
+        {
+            int id = PlaceArmedLingering();
+            _rule.TryTrigger(id, ActorAt(ThiefA, PlayerRole.Thief, 10f));
+
+            // 15초 수명이 끝난 뒤 — 구름이 걷히는 것이 곧 재무장이다.
+            TrapActivationResult again = _rule.TryTrigger(id, ActorAt(ThiefB, PlayerRole.Thief, 25.1f));
+
+            Assert.That(again.Triggered, Is.True);
+            Assert.That(again.Effect.Damage, Is.EqualTo(12f), "재무장 후에는 다시 명중이다");
+        }
+
+        // 재무장을 두지 않은 종류는 이 문을 지나지 않는다 — 국면은 호출자가 정한 그대로다.
+        [Test]
+        public void 재무장이_없으면_국면은_호출자가_준_그대로다()
+        {
+            _catalog.Register(SlimeDefinition());
+            int id = _placements.Place(Homeowner, TrapKind.Slime, 0);
+            _placements.MarkArmed(id);
+
+            _rule.TryTrigger(id, ActorAt(ThiefA, PlayerRole.Thief, 10f));
+            TrapActivationResult other = _rule.TryTrigger(id, ActorAt(ThiefB, PlayerRole.Thief, 11f));
+
+            Assert.That(other.Triggered, Is.True);
+            Assert.That(_placements.TryGet(id, out TrapPlacement placement), Is.True);
+            Assert.That(placement.RearmAtSeconds, Is.EqualTo(0f), "재무장 시각을 적지 않는다");
+        }
+
+        // 남기는 효과가 없어도 재무장은 성립한다 — 어떤 함정도 발동으로 소모되지 않으므로
+        // "다시 터지기까지의 간격"은 뒤 국면과 별개의 축이다(주먹 기계는 팔이 들어와야 한다).
+        [Test]
+        public void 뒤_국면이_없어도_재무장만_둘_수_있다()
+        {
+            TrapDefinition armOnly = new TrapDefinition(
+                TrapKind.Banana, 1f, TrapSurfaceKind.Wall, 1f,
+                LingeringHit(), default, requiresSpaceBelow: false, rearmSeconds: 0.9f);
+            Assert.That(armOnly.HasRearm, Is.True);
+            Assert.That(armOnly.HasLingering, Is.False);
+
+            _catalog.Register(armOnly);
+            int id = _placements.Place(Homeowner, TrapKind.Banana, 0);
+            _placements.MarkArmed(id);
+
+            Assert.That(_rule.TryTrigger(id, ActorAt(ThiefA, PlayerRole.Thief, 10f)).Triggered, Is.True);
+
+            // 재무장 중에는 다른 도둑이 들어와도 아무 일이 없다 — 뒤 국면이 없으므로
+            // 국면이 Linger로 덮이는 순간 적용할 값 자체가 사라진다.
+            TrapActivationResult during = _rule.TryTrigger(id, ActorAt(ThiefB, PlayerRole.Thief, 10.5f));
+            Assert.That(during.Triggered, Is.False);
+            Assert.That(during.Reason, Is.EqualTo(TrapActivationDenyReason.NoLingeringPhase));
+
+            // 시간이 지나면 다시 열린다.
+            Assert.That(_rule.TryTrigger(id, ActorAt(ThiefB, PlayerRole.Thief, 11f)).Triggered, Is.True);
+        }
+
+        [Test]
+        public void 재무장_시간은_음수일_수_없다()
+        {
+            Assert.Throws<System.ArgumentOutOfRangeException>(() =>
+                new TrapDefinition(TrapKind.Banana, 1f, TrapSurfaceKind.Wall, 1f,
+                    LingeringHit(), default, requiresSpaceBelow: false, rearmSeconds: -1f));
         }
 
         [Test]

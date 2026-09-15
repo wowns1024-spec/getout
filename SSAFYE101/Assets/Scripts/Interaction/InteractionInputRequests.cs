@@ -26,6 +26,14 @@ namespace GetOut.Interaction
         // 금고 1단계 숫자야구 입력(UI 키패드). 형식 불량은 Host가 통지 없이 버린다.
         public static event Action<int, string> SafeDialGuessRequested;
 
+        // 금고 조작 이탈 — UI의 Esc·닫기 버튼. 우클릭(AltFire 비트)과 <b>같은 곳</b>으로 들어가므로
+        // 권한 해제 경로가 하나로 유지된다. 버튼 클릭은 비트로 표현할 수 없어 이 통로가 필요하다.
+        //
+        // 2·3단계 스페이스바는 여기 없다(의도). 그쪽은 <b>누른 틱이 곧 판정 기준</b>이라(SafeLockBar가
+        // 그 틱의 바 위치로 맞았는지 본다) RPC로 보내면 "도착한 틱"이 되어 지연·지터가 판정에 섞인다.
+        // 핑이 높을수록 정확히 쳐도 빗나가는 종류의 손해라, 그 입력만은 입력 비트로 남긴다.
+        public static event Action<int> ReleaseSafeOperationRequested;
+
         public static void RequestHoldTrap(int sceneHandle, TrapKind kind)
         {
             HoldTrapRequested?.Invoke(sceneHandle, kind);
@@ -36,11 +44,17 @@ namespace GetOut.Interaction
             SafeDialGuessRequested?.Invoke(sceneHandle, guess);
         }
 
+        public static void RequestReleaseSafeOperation(int sceneHandle)
+        {
+            ReleaseSafeOperationRequested?.Invoke(sceneHandle);
+        }
+
         // 테스트·씬 전환용. 정적 이벤트라 구독이 새면 다음 판까지 살아남는다.
         public static void ClearSubscribers()
         {
             HoldTrapRequested = null;
             SafeDialGuessRequested = null;
+            ReleaseSafeOperationRequested = null;
         }
     }
 }

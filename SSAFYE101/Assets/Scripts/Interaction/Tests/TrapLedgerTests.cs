@@ -1,4 +1,4 @@
-using NUnit.Framework;
+﻿using NUnit.Framework;
 using GetOut.Core;
 
 namespace GetOut.Interaction.Tests
@@ -123,12 +123,12 @@ namespace GetOut.Interaction.Tests
             Assert.AreEqual(0.75f, found.DetectionRadius);
             Assert.AreEqual(1f, found.ArmingSeconds);
             // 레고 효과 축: 피해 0, 둔화 30%, 3초, 기절 없음, 돈보따리 드롭, 발동 시 소모
-            Assert.AreEqual(0f, found.Effect.Damage);
-            Assert.AreEqual(0.7f, found.Effect.MoveSpeedMultiplier);
-            Assert.AreEqual(3f, found.Effect.EffectSeconds);
-            Assert.AreEqual(IncapacitationKind.None, found.Effect.IncapacitationOnTrigger);
-            Assert.IsTrue(found.Effect.DropsMoneyBag);
-            Assert.IsTrue(found.Effect.ConsumedOnTrigger);
+            Assert.AreEqual(0f, found.OnTrigger.Damage);
+            Assert.AreEqual(0.7f, found.OnTrigger.MoveSpeedMultiplier);
+            Assert.AreEqual(3f, found.OnTrigger.EffectSeconds);
+            Assert.AreEqual(IncapacitationKind.None, found.OnTrigger.IncapacitationOnTrigger);
+            Assert.IsTrue(found.OnTrigger.DropsMoneyBag);
+            Assert.IsTrue(found.OnTrigger.ConsumedOnTrigger);
 
             Assert.IsFalse(catalog.TryGet(TrapKind.None, out _));
         }
@@ -149,7 +149,7 @@ namespace GetOut.Interaction.Tests
         [Test]
         public void Definition_RejectsInvalidValues()
         {
-            TrapEffect effect = TrapPlacementRuleTests.LegoDefinition().Effect;
+            TrapEffect effect = TrapPlacementRuleTests.LegoDefinition().OnTrigger;
             Assert.Throws<System.ArgumentException>(
                 () => new TrapDefinition(TrapKind.None, 0.75f, TrapSurfaceKind.All, 1f, effect));
             Assert.Throws<System.ArgumentOutOfRangeException>(
@@ -169,6 +169,32 @@ namespace GetOut.Interaction.Tests
                 () => new TrapDefinition(TrapKind.Lego, 0.75f, TrapSurfaceKind.All, 1f, default));
         }
 
+        // 주먹 기계 — 벽에서 바깥으로 미는 첫 종류. 원점이 함정 자리여야 그 방향이 나온다.
+        [Test]
+        public void Definition_PunchPushesFromTrapAndHasNoLingering()
+        {
+            TrapEffect punch = new TrapEffect(
+                true, 1f, 0f, IncapacitationKind.None, 0f, true, false,
+                knockbackDistanceMeters: 4.5f,
+                knockbackOrigin: TrapKnockbackOrigin.TrapPosition);
+            TrapDefinition def = new TrapDefinition(
+                TrapKind.Punch, 1.2f,
+                TrapSurfaceKind.Wall | TrapSurfaceKind.FurnitureSide, 1f, punch);
+
+            // 벽·가구 측면에만 붙는다 — 바닥은 거부해야 벽 함정의 뜻이 산다.
+            Assert.IsTrue(def.Allows(TrapSurfaceKind.Wall));
+            Assert.IsTrue(def.Allows(TrapSurfaceKind.FurnitureSide));
+            Assert.IsFalse(def.Allows(TrapSurfaceKind.Floor));
+            Assert.IsFalse(def.Allows(TrapSurfaceKind.Ceiling));
+
+            // 원점이 진행 방향 반대면 벽을 따라 앞으로 미끄러져 벽 함정이 아니게 된다.
+            Assert.AreEqual(TrapKnockbackOrigin.TrapPosition, def.OnTrigger.KnockbackOrigin);
+            // 기절을 주지 않는다 — 밀려난 곳이 값이라 기절까지 주면 그 조합을 볼 수 없다.
+            Assert.AreEqual(IncapacitationKind.None, def.OnTrigger.IncapacitationOnTrigger);
+            // 팔이 들어간 뒤 같은 자리에 서 있어도 다시 맞지 않는다.
+            Assert.IsFalse(def.HasLingering);
+        }
+
         [Test]
         public void Effect_RejectsInvalidValues()
         {
@@ -180,28 +206,46 @@ namespace GetOut.Interaction.Tests
                 () => new TrapEffect(true, 0.7f, 3f, IncapacitationKind.None, -1f, true, true));
             Assert.Throws<System.ArgumentOutOfRangeException>(
                 () => new TrapEffect(true, 0.7f, 3f, IncapacitationKind.None, 0f, true, true, knockbackDistanceMeters: -1f));
-            Assert.Throws<System.ArgumentOutOfRangeException>(
-                () => new TrapEffect(true, 0.7f, 3f, IncapacitationKind.None, 0f, true, true, visionBlockSeconds: -1f));
 
             // 둔화가 없는 함정(배수 1)은 정상 — 정보만 만드는 함정이 있을 수 있다
             Assert.DoesNotThrow(
                 () => new TrapEffect(true, 1f, 0f, IncapacitationKind.None, 0f, false, true));
         }
 
-        // 넉백·시야 차단 축 — 중립값 0이 기본이라 기존 정의는 무변경으로 성립하고,
+        // 넉백 축 — 중립값 0이 기본이라 기존 정의는 무변경으로 성립하고,
         // 값을 준 정의만 그 값을 나른다.
         [Test]
-        public void Effect_CarriesKnockbackAndVisionBlock()
+        public void Effect_CarriesKnockbackAndDropSpot()
         {
-            TrapEffect lego = TrapPlacementRuleTests.LegoDefinition().Effect;
+            TrapEffect lego = TrapPlacementRuleTests.LegoDefinition().OnTrigger;
             Assert.AreEqual(0f, lego.KnockbackDistanceMeters);
-            Assert.AreEqual(0f, lego.VisionBlockSeconds);
 
             TrapEffect banana = new TrapEffect(
                 true, 1f, 0f, IncapacitationKind.None, 0f, true, true,
-                knockbackDistanceMeters: 2f, visionBlockSeconds: 1.5f);
+                knockbackDistanceMeters: 2f);
             Assert.AreEqual(2f, banana.KnockbackDistanceMeters);
-            Assert.AreEqual(1.5f, banana.VisionBlockSeconds);
+            // 적지 않으면 바나나의 방식 — 기존 정의가 무변경으로 같은 동작을 낸다.
+            Assert.AreEqual(TrapKnockbackOrigin.VictimMotion, banana.KnockbackOrigin);
+            Assert.AreEqual(TrapKnockbackOrigin.VictimMotion, lego.KnockbackOrigin);
+
+            // 보따리 자리도 값이다. 적지 않으면 맞은 사람 발밑 — 벽·천장에 붙은 종류도
+            // 이것으로 해결된다(보따리는 함정에 붙는 것이 아니라 사람에게서 떨어진다).
+            Assert.AreEqual(TrapMoneyBagDropSpot.VictimFeet, lego.MoneyBagDropSpot);
+            Assert.AreEqual(TrapMoneyBagDropSpot.VictimFeet, banana.MoneyBagDropSpot);
+
+            // 바닥이 꺼지는 종류만 테두리에 남긴다 — 운반자와 화물을 떼어 놓는 것이
+            // 그 함정의 고유값이다.
+            TrapEffect collapse = new TrapEffect(
+                true, 1f, 0f, IncapacitationKind.None, 0f, true, false,
+                moneyBagDropSpot: TrapMoneyBagDropSpot.HoleEdge);
+            Assert.AreEqual(TrapMoneyBagDropSpot.HoleEdge, collapse.MoneyBagDropSpot);
+
+            // 벽에 붙는 종류는 함정 자리에서 밀어낸다 — 원점이 곧 방향이다.
+            TrapEffect wallPush = new TrapEffect(
+                true, 1f, 0f, IncapacitationKind.None, 0f, true, false,
+                knockbackDistanceMeters: 3f,
+                knockbackOrigin: TrapKnockbackOrigin.TrapPosition);
+            Assert.AreEqual(TrapKnockbackOrigin.TrapPosition, wallPush.KnockbackOrigin);
         }
 
         [Test]

@@ -1,4 +1,5 @@
 ﻿using System;
+using UnityEngine;
 using System.Collections.Generic;
 
 namespace GetOut.Core
@@ -35,15 +36,28 @@ namespace GetOut.Core
         public static void Publish(int sceneHandle, object publisher, float current, float max)
         {
             values[sceneHandle] = (publisher, current, max);   // 새 게시자가 소유권을 가져간다
-            Changed?.Invoke(sceneHandle, current, max);
+            try { Changed?.Invoke(sceneHandle, current, max); }
+            catch(Exception e)
+            {
+                // 구독자 예외가 게시자(Render 루프)로 번지면 뒤따르는 변경 감지가 통째로 끊긴다
+                Debug.LogException(e);
+            }
         }
 
-        public static void Clear(int sceneHandle,object publisher)
+        public static void Clear(int sceneHandle, object publisher)
         {
-            if (!values.TryGetValue(sceneHandle, out var v)) return;        // 없으면 조용히
-            if (!ReferenceEquals(v.publisher, publisher)) return;           // 내 것이 아니면 조용히
-            values.Remove(sceneHandle);
-            Cleared?.Invoke(sceneHandle);
+            if (!values.TryGetValue(sceneHandle, out var v)) return;
+            if (!ReferenceEquals(v.publisher, publisher)) return;
+
+            values.Remove(sceneHandle);   // 제거가 먼저 — 정리는 실제로 성공한 것
+
+            try { Cleared?.Invoke(sceneHandle); }
+            catch (Exception e)
+            {
+                // Despawned에서 불린다. 구독자 예외가 여기로 새면 Fusion 디스폰 콜백이 끊겨
+                // 같은 오브젝트의 다른 NetworkBehaviour 정리까지 멈춘다
+                Debug.LogException(e);
+            }
         }
 
         public static void ResetForTests()
