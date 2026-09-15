@@ -2430,6 +2430,24 @@ namespace GetOut.Network
             // 그래서 막는 판정과 알리는 판정을 같은 값으로 묶는다.
             if (_resultStore.SetFailure(failure) == false) { return; }
 
+            // 여기부터는 실제로 나가는 실패다. 사유가 못 미더운 경우를 여기서
+            // 짚는다 (S15P21E101-410).
+            //
+            // 거절이 한 번도 없었는데 RepeatedlyRejected 까지 온 판이 실측 두 벌에서
+            // 나왔고, 그때 default 가 실려 「마지막사유=Incomplete」로 보였다 —
+            // MatchResultRejected 의 첫 멤버가 Incomplete = 0 이라 default 와 같다.
+            // 그 거짓 사유를 보고 조립기가 불완전한 결과를 올린 줄 알고 남의 모듈을
+            // 뒤졌다. 사유 자체가 못 미더운 값이라는 것이 로그에 같이 보여야 한다.
+            if (failure.Kind == MatchResultPublishFailureKind.RepeatedlyRejected
+                && _hasLastPublishRejection == false)
+            {
+                Debug.LogWarning(
+                    $"실패 사유를 믿지 마십시오 — 시도는 {_publishAttemptsThisMatch}회인데 " +
+                    $"거절 기록이 없습니다. 경기={_failureWatchMatchId}. " +
+                    $"실린 사유({default(MatchResultRejected)})는 「사유 없음」이지 실제 판정이 아닙니다.",
+                    this);
+            }
+
             // 진단은 로그로만 남는다. 조회 표면에 안 실린다 — 「무슨 일이 있었나」와
             // 「지금 화면에 내줄 것이 있나」는 다른 물건이다.
             Debug.LogWarning(
@@ -2470,17 +2488,10 @@ namespace GetOut.Network
             //
             // 값은 바꾸지 않는다. LastRejection 은 계약 표면이고 거절 사유 표가
             // 계약 5절·8절에 있어서, 열거형에 멤버를 더하면 그쪽 문서와 구현이
-            // 같이 움직인다. 대신 그 조합을 만나면 경고로 남긴다 —
-            // 사유 자체가 못 미더운 값이라는 것이 로그에 보여야 한다.
-            if (_hasLastPublishRejection == false)
-            {
-                Debug.LogWarning(
-                    $"실패 사유를 만들 수 없습니다 — 시도는 {_publishAttemptsThisMatch}회인데 " +
-                    $"거절 기록이 없습니다. 경기={matchId}. " +
-                    $"실리는 사유({default(MatchResultRejected)})는 「사유 없음」이지 실제 판정이 아닙니다.",
-                    this);
-            }
-
+            // 같이 움직인다. 대신 그 조합을 만나면 경고를 남기는데,
+            // ⚠️ 그 경고는 여기가 아니라 TickFailureWatch 가 실제로 알림을 낼 때 낸다 —
+            // 이 함수는 값만 만들고, 막혀서 안 나갈 수도 있다. 안 나간 사유에
+            // 「못 미덥다」를 찍으면 로그를 읽는 쪽이 거짓 사유가 난 줄로 읽는다.
             return MatchResultPublishFailure.RepeatedlyRejected(
                 matchId,
                 _hasLastPublishRejection ? _lastPublishRejection : default,
