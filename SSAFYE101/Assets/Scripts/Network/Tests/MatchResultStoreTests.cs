@@ -755,5 +755,114 @@ namespace GetOut.Network.Tests
 
             Assert.That(store.ProvisionMatchId, Is.EqualTo(MatchId.None));
         }
+
+        // ────────────────────────────────────────────────────────────
+        //  확정된 판을 실패로 덮지 않는다 — S15P21E101-410
+        //
+        //  앞 절의 「게시가 성공하면 실패가 풀린다」와 방향이 반대다.
+        //  그쪽은 실패 → 성공이고 여기는 성공 → 실패다. 두 상태를 오가는
+        //  검증인데 한 방향만 있어서 이 결함이 통합판까지 갔다.
+        // ────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// <b>확정이 있으면 같은 경기의 실패를 세우지 않는다.</b>
+        ///
+        /// <para>
+        /// 실전에서 이 순서가 나는 이유는 실패 시계가 국면 종료 전이에서 켜지기
+        /// 때문이다 — 조립기 게시가 그 알림보다 먼저 오면 성공으로 멈춘 시계가
+        /// 그 뒤에 다시 켜지고, 5초 뒤 확정 결과를 옆에 두고 실패가 나간다.
+        /// </para>
+        /// </summary>
+        [Test]
+        public void 확정이_있으면_같은_경기의_실패를_세우지_않는다()
+        {
+            var store = Settled(MatchOne);
+
+            store.SetFailure(MatchResultPublishFailure.NeverPublished(MatchOne));
+
+            Assert.That(store.HasFailure, Is.False);
+            Assert.That(store.TryGetFailure(HasSession, MatchOne, out _), Is.False);
+        }
+
+        /// <summary>갈래가 달라도 막는다 — 막는 기준은 실패의 모양이 아니라 확정의 유무다.</summary>
+        [Test]
+        [TestCase(MatchResultPublishFailureKind.NeverRegistered)]
+        [TestCase(MatchResultPublishFailureKind.NeverPublished)]
+        [TestCase(MatchResultPublishFailureKind.RepeatedlyRejected)]
+        public void 확정이_있으면_어느_갈래든_안_세운다(MatchResultPublishFailureKind kind)
+        {
+            var store = Settled(MatchOne);
+
+            store.SetFailure(FailureOf(kind, MatchOne));
+
+            Assert.That(store.HasFailure, Is.False);
+        }
+
+        /// <summary>
+        /// <b>지난 경기의 확정은 이번 판의 실패를 막지 않는다.</b>
+        ///
+        /// <para>
+        /// 확정을 들고 있는 동안 다음 경기가 서고 그 판이 실패하는 것은 정상이다.
+        /// 번호를 안 보고 막으면 그 실패가 영영 안 선다.
+        /// </para>
+        /// </summary>
+        [Test]
+        public void 다른_경기의_확정은_실패를_막지_않는다()
+        {
+            var store = Settled(MatchOne);
+
+            store.OnMatchBegan(MatchTwo);
+            store.SetFailure(MatchResultPublishFailure.NeverPublished(MatchTwo));
+
+            Assert.That(store.HasFailure, Is.True);
+            Assert.That(store.TryGetFailure(HasSession, MatchTwo, out var failure), Is.True);
+            Assert.That(failure.MatchId, Is.EqualTo(MatchTwo));
+        }
+
+        /// <summary>확정이 없으면 지금처럼 선다 — 막느라 기능을 죽이지 않는다.</summary>
+        [Test]
+        public void 확정이_없으면_실패가_그대로_선다()
+        {
+            var store = new MatchResultStore();
+
+            store.OnMatchBegan(MatchOne);
+            store.SetFailure(MatchResultPublishFailure.NeverPublished(MatchOne));
+
+            Assert.That(store.HasFailure, Is.True);
+            Assert.That(store.TryGetFailure(HasSession, MatchOne, out _), Is.True);
+        }
+
+        /// <summary>
+        /// <b>확정 뒤에 막힌 실패는 나중에도 되살아나지 않는다.</b>
+        /// 세우지 않은 것과 세웠다가 비운 것은 다르다 — 앞쪽이어야 한다.
+        /// </summary>
+        [Test]
+        public void 확정_뒤에_막힌_실패는_되살아나지_않는다()
+        {
+            var store = Settled(MatchOne);
+
+            store.SetFailure(MatchResultPublishFailure.NeverPublished(MatchOne));
+            store.SetFailure(MatchResultPublishFailure.NeverPublished(MatchOne));
+
+            Assert.That(store.HasFailure, Is.False);
+        }
+
+        private static MatchResultPublishFailure FailureOf(
+            MatchResultPublishFailureKind kind,
+            MatchId matchId)
+        {
+            switch (kind)
+            {
+                case MatchResultPublishFailureKind.NeverRegistered:
+                    return MatchResultPublishFailure.NeverRegistered(matchId);
+
+                case MatchResultPublishFailureKind.NeverPublished:
+                    return MatchResultPublishFailure.NeverPublished(matchId);
+
+                default:
+                    return MatchResultPublishFailure.RepeatedlyRejected(
+                        matchId, MatchResultRejected.MatchIdMismatch, 3);
+            }
+        }
     }
 }
