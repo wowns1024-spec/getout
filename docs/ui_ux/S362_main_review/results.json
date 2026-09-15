@@ -1,0 +1,63 @@
+{
+  "base": "c90ebdc6b",
+  "ui_commit": "8ee58d512",
+  "main_editmode": {
+    "id": "2",
+    "testcasecount": "1206",
+    "result": "Passed",
+    "total": "1206",
+    "passed": "1206",
+    "failed": "0",
+    "inconclusive": "0",
+    "skipped": "0",
+    "asserts": "0",
+    "engine-version": "3.5.0.0",
+    "clr-version": "4.0.30319.42000",
+    "start-time": "2026-09-15 06:37:19Z",
+    "end-time": "2026-09-15 06:37:20Z",
+    "duration": "0.707065"
+  },
+  "ui_editmode": {
+    "id": "2",
+    "testcasecount": "1206",
+    "result": "Passed",
+    "total": "1206",
+    "passed": "1206",
+    "failed": "0",
+    "inconclusive": "0",
+    "skipped": "0",
+    "asserts": "0",
+    "engine-version": "3.5.0.0",
+    "clr-version": "4.0.30319.42000",
+    "start-time": "2026-09-15 06:40:49Z",
+    "end-time": "2026-09-15 06:40:50Z",
+    "duration": "0.6230398"
+  },
+  "input": {
+    "checks": 65,
+    "captures": 20,
+    "mode": "Bootstrap Play, offline, synthetic Input System"
+  },
+  "preview": {
+    "checks": 148,
+    "captures": 32,
+    "mode": "Bootstrap Play, offline, injected public feed"
+  },
+  "build": {
+    "result": "Succeeded",
+    "errors": 0,
+    "state_injection_defines": false
+  },
+  "restored_generated_paths": [
+    "SSAFYE101/Assets/Settings/PC_RPAsset.asset",
+    "SSAFYE101/Assets/Settings/UniversalRenderPipelineGlobalSettings.asset",
+    "SSAFYE101/Assets/UI/Resources/UI/Fonts/NotoSansKR-Bold SDF.asset",
+    "SSAFYE101/Assets/UI/Resources/UI/Fonts/NotoSansKR-Medium SDF.asset",
+    "SSAFYE101/Assets/UI/Resources/UI/Fonts/NotoSansKR-Regular SDF.asset",
+    "SSAFYE101/ProjectSettings/ProjectSettings.asset",
+    "SSAFYE101/ProjectSettings/UnityConnectSettings.asset"
+  ],
+  "source_files_unchanged": 33,
+  "current_candidate_multiplayer": "not run",
+  "known_gap": "main grants six trap kinds; UI assets cover three"
+}
