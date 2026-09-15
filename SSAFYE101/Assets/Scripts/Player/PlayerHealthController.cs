@@ -72,7 +72,7 @@ namespace GetOut.Player
             isLocalAvatar = HasInputAuthority;
 
             if (isLocalAvatar)
-                LocalPlayerHealth.Publish(mySceneHandle, this,Health, settings.MaxHealth);
+                LocalPlayerHealth.Publish(mySceneHandle, this, Health, settings.MaxHealth);
         }
 
         public override void FixedUpdateNetwork()
@@ -136,11 +136,17 @@ namespace GetOut.Player
                         {
                             var reader = GetPropertyReader<float>(nameof(Health));
                             var (prev, curr) = reader.Read(previousBuffer, currentBuffer);
-                            if (curr < prev)                      // 줄었을 때만 — 부활 회복은 제외
-                                OnDamaged?.Invoke(prev, curr);
 
+                            if (curr < prev)   // 줄었을 때만 — 부활 회복은 제외
+                            {
+                                OnDamaged?.Invoke(prev, curr);
+                                movement?.PlayHitReaction();
+                            }
+
+                            // 게시는 감소 조건 밖 — 부활 회복도 HUD에 반영돼야 한다
                             if (isLocalAvatar)
-                                LocalPlayerHealth.Publish(mySceneHandle, this,curr, settings.MaxHealth);
+                                LocalPlayerHealth.Publish(mySceneHandle, this, curr, settings.MaxHealth);
+
                             break;
                         }
 
@@ -196,15 +202,15 @@ namespace GetOut.Player
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
 
-            if (isLocalAvatar) LocalPlayerHealth.Clear(mySceneHandle,this);
+            if (isLocalAvatar) LocalPlayerHealth.Clear(mySceneHandle, this);
             base.Despawned(runner, hasState);
         }
 
-        public void OnDestroy()
+        private void OnDestroy()
         {
 
             if (!isLocalAvatar) return;
-            LocalPlayerHealth.Clear(mySceneHandle,this);
+            LocalPlayerHealth.Clear(mySceneHandle, this);
         }
     }
 }
