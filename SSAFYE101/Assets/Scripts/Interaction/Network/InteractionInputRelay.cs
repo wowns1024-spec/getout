@@ -247,11 +247,12 @@ namespace GetOut.Interaction.Network
             }
             // 내 아바타가 내려가면 십자선도 내린다 — 안 지우면 죽은 값이 화면에 남는다
             // (탈출로 몸이 제거되는 경로가 실제로 있다).
+            // 게시자(this)를 넘긴다 — 같은 씬에 새 릴레이가 이미 게시했으면 이 늦은 정리는 그 값을 건드리지 않는다.
             if (Object != null && Object.HasInputAuthority)
             {
-                AimStateFeed.Clear(SceneHandle);
-                TrapLoadoutFeed.Clear(SceneHandle);
-                WeaponLoadoutFeed.Clear(SceneHandle);
+                AimStateFeed.Clear(SceneHandle, this);
+                TrapLoadoutFeed.Clear(SceneHandle, this);
+                WeaponLoadoutFeed.Clear(SceneHandle, this);
             }
         }
 
@@ -269,12 +270,25 @@ namespace GetOut.Interaction.Network
             SyncOperatingSafe();
             SyncTrapCounts();
             SyncWeaponLoadout();
-            // 입력 권한자의 입력만 도착한다(Host는 전원 것을 받는다). 이 틱에 없으면 끝.
-            if (!GetInput(out PlayerInputData input))
+            // 입력 권한자의 입력만 도착한다(Host는 전원 것을 받는다).
+            if (GetInput(out PlayerInputData input))
             {
-                return;
+                ProcessInput(in input);
             }
+            // 입력이 손·재고·잔탄을 바꿨을 수 있다(SetHand·HandleDrop·획득·HandleAttack). <b>같은 틱의 스냅샷</b>에
+            // 실리도록 여기서 한 번 더 맞춘다 — 클라이언트의 십자선(HeldEquipmentKind)과 무기 표면(HeldSlot·잔탄)이
+            // 한 틱도 어긋나지 않게(UI 지적 2026-09-15: 틱 앞에서만 맞추면 손을 바꾼 틱에 새 손·옛 종류가 섞여 나갔다).
+            // 틱 앞의 동기화는 입력 없는 틱과 RPC 로 바뀐 손을 위해 남긴다. 바뀔 때만 쓰므로 두 번 돌아도 싸다.
+            RevalidateHand();
+            AdoptNewFreeSlotItem();
+            SyncHeldEquipmentKind();
+            SyncOperatingSafe();
+            SyncTrapCounts();
+            SyncWeaponLoadout();
+        }
 
+        private void ProcessInput(in PlayerInputData input)
+        {
             // 계약 v1.1: 버튼은 전부 "눌려 있음" 상태로 온다. 상승·하강 에지는 여기서 검출한다.
             NetworkButtons pressed = input.Buttons.GetPressed(_previousButtons);
             NetworkButtons released = input.Buttons.GetReleased(_previousButtons);
@@ -1100,7 +1114,7 @@ namespace GetOut.Interaction.Network
             ReadTemporaryHandKeys();
             Aim = ComputeAimState();
             // UI가 읽는 자리로 흘린다 — UI는 Fusion을 물지 않는 GetOut.Interaction만 참조한다.
-            AimStateFeed.Publish(SceneHandle, Aim);
+            AimStateFeed.Publish(SceneHandle, Aim, this);
             PublishTrapLoadout();
             PublishWeaponLoadout();
         }
@@ -1113,13 +1127,13 @@ namespace GetOut.Interaction.Network
         {
             if (_context == null || BasicWeaponItemIdState == 0)
             {
-                WeaponLoadoutFeed.Publish(SceneHandle, WeaponLoadout.Hidden);
+                WeaponLoadoutFeed.Publish(SceneHandle, WeaponLoadout.Hidden, this);
                 return;
             }
             WeaponSettings settings = _context.WeaponRule.Settings;
             EquipmentSlotView basic = SlotViewOf(BasicWeaponItemIdState, BasicWeaponKindState, BasicWeaponAmmoState, true, in settings);
             EquipmentSlotView free = SlotViewOf(FreeSlotItemIdState, FreeSlotKindState, FreeSlotAmmoState, false, in settings);
-            WeaponLoadoutFeed.Publish(SceneHandle, new WeaponLoadout(true, HeldSlot, in basic, in free));
+            WeaponLoadoutFeed.Publish(SceneHandle, new WeaponLoadout(true, HeldSlot, in basic, in free), this);
         }
 
         private static EquipmentSlotView SlotViewOf(int itemId, byte kindState, byte ammoState, bool isBasicIssue, in WeaponSettings settings)
@@ -1132,8 +1146,9 @@ namespace GetOut.Interaction.Network
             return EquipmentSlotView.Of(in item, ammoState, in settings);
         }
 
-        // 무기 두 칸 복제(Host, 매 틱) — 바뀔 때만 쓴다. 잔탄은 장부에서 읽는다 — Host 가 발사를 승인해 소모한
-        // 다음 틱에 이 값이 따라간다. 클라이언트는 이 값만 본다(발사 입력 횟수로 빼지 않는다).
+        // 무기 두 칸 복제(Host, 틱 앞과 입력 처리 뒤) — 바뀔 때만 쓴다. 잔탄은 장부에서 읽는다 — Host 가 발사를
+        // 승인해 소모한 <b>같은 틱</b>의 끝에 이 값이 따라간다(FixedUpdateNetwork 끝의 동기화). 클라이언트는 이 값만
+        // 본다(발사 입력 횟수로 빼지 않는다).
         private void SyncWeaponLoadout()
         {
             int actorId = ActorIds.From(Object.InputAuthority);
@@ -1190,7 +1205,7 @@ namespace GetOut.Interaction.Network
                 _loadoutSnapshot,
                 HeldSlot == HandSlot.Trap ? HeldTrapKind : TrapKind.None,
                 total,
-                _context != null ? _context.TrapMaxCarried : 0));
+                _context != null ? _context.TrapMaxCarried : 0), this);
         }
 
         // 손 전환의 정식 경로는 매 틱 입력 비트다(Slot1 = 6 … Slot4 = 9 — Network에 요청한 계약 v1.2).
