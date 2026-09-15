@@ -1,4 +1,4 @@
-using GetOut.Core;
+﻿using GetOut.Core;
 
 namespace GetOut.Interaction
 {
@@ -27,6 +27,25 @@ namespace GetOut.Interaction
             }
         }
 
+        // 표시 어휘 → 우리 어휘(장비만). 복제된 표시값에서 규칙 설정을 되찾을 때 쓴다 — 공격 승인 신호의
+        // AttackWeapon(HeldItemKind)으로 그 무기의 재사용 대기를 조회하는 자리가 그것이다.
+        // 맨손·함정은 장비가 아니므로 거짓이다. 위 표의 역이라 왕복 정합을 테스트가 고정한다.
+        public static bool TryToEquipment(HeldItemKind kind, out EquipmentKind equipment)
+        {
+            switch (kind)
+            {
+                case HeldItemKind.TranquilizerGun: equipment = EquipmentKind.TranquilizerGun; return true;
+                case HeldItemKind.TaserGun: equipment = EquipmentKind.TaserGun; return true;
+                case HeldItemKind.Scissors: equipment = EquipmentKind.Scissors; return true;
+                case HeldItemKind.Crowbar: equipment = EquipmentKind.Crowbar; return true;
+                case HeldItemKind.Lockpick: equipment = EquipmentKind.Lockpick; return true;
+                case HeldItemKind.FryingPan: equipment = EquipmentKind.FryingPan; return true;
+                case HeldItemKind.BaseballBat: equipment = EquipmentKind.BaseballBat; return true;
+                case HeldItemKind.CableTie: equipment = EquipmentKind.CableTie; return true;
+                default: equipment = default; return false;
+            }
+        }
+
         // TrapKind.None은 "손에 함정이 없다"는 뜻이라 맨손으로 떨어진다.
         public static HeldItemKind FromTrap(TrapKind kind)
         {
@@ -35,6 +54,9 @@ namespace GetOut.Interaction
                 case TrapKind.Lego: return HeldItemKind.TrapLego;
                 case TrapKind.Banana: return HeldItemKind.TrapBanana;
                 case TrapKind.Slime: return HeldItemKind.TrapSlime;
+                case TrapKind.Punch: return HeldItemKind.TrapPunch;
+                case TrapKind.Collapse: return HeldItemKind.TrapCollapse;
+                case TrapKind.Flour: return HeldItemKind.TrapFlour;
                 default: return HeldItemKind.None;
             }
         }

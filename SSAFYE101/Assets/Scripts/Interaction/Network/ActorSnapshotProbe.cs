@@ -20,8 +20,12 @@ namespace GetOut.Interaction.Network
             LayerMask sightBlockingLayers,
             float sightProbeHeight,
             float matchElapsedSeconds,
-            out ActorSnapshot snapshot)
+            out ActorSnapshot snapshot,
+            Vector3 sightTargetNormal = default)
         {
+            // 대상점을 어느 방향으로 올려 쏠지. 기본은 월드 up(문·금고 등 바닥 원점 대상). 설치된 함정처럼 대상이
+            // 천장·벽에 붙으면 부착면 법선(방을 향한 쪽)을 넘겨 준다 — 안 그러면 목표점이 천장 위로 나가 천장에 막힌다.
+            Vector3 targetNormal = sightTargetNormal == Vector3.zero ? Vector3.up : sightTargetNormal;
             int actorId = ActorIds.From(player);
             // 거리 실측. 아바타가 없으면(접속 종료 등) 거리 무한대 → 거리 이탈로 수렴.
             float distance = float.MaxValue;
@@ -40,7 +44,7 @@ namespace GetOut.Interaction.Network
                 // 대상점도 같은 높이로 올린다 — 어댑터의 transform.position은 바닥 원점(문 경첩·
                 // 금고 밑면)이라 눈높이에서 바닥점으로 내려 쏘면 바닥이나 대상 자기 몸에 걸린다.
                 // 대상 자신의 콜라이더(문짝·금고 몸체)는 시야를 막는 장애물이 아니다 — 무시한다.
-                hasLineOfSight = HasLineOfSight(runner, eye, targetPosition + Vector3.up * sightProbeHeight,
+                hasLineOfSight = HasLineOfSight(runner, eye, targetPosition + targetNormal * sightProbeHeight,
                     ignoreRoot, avatar.transform, sightBlockingLayers);
             }
 

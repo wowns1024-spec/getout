@@ -16,29 +16,43 @@ namespace GetOut.Interaction
     // 구독자가 마지막 값을 따로 들고 있어야 하고, 프레임을 건너뛰면 낡은 색이 남는다.
     //
     // 발행이 없거나 내 아바타가 없으면 Hidden이다(IsShown 거짓) — UI는 그때 십자선을 감춘다.
+    // 게시자 소유권(Clear 는 마지막 게시자만)은 FeedOwnership 참조.
     public static class AimStateFeed
     {
         private static readonly Dictionary<int, AimState> States = new Dictionary<int, AimState>();
+        private static readonly Dictionary<int, object> Publishers = new Dictionary<int, object>();
 
         public static AimState Get(int sceneHandle) =>
             States.TryGetValue(sceneHandle, out AimState state) ? state : AimState.Hidden;
 
-        // 입력 권한자 피어의 릴레이가 매 프레임 부른다.
-        public static void Publish(int sceneHandle, in AimState state)
+        public static void Publish(int sceneHandle, in AimState state) => Publish(sceneHandle, in state, null);
+
+        // 입력 권한자 피어의 릴레이가 매 프레임 부른다. publisher 는 그 릴레이 자신이다.
+        public static void Publish(int sceneHandle, in AimState state, object publisher)
         {
             States[sceneHandle] = state;
+            FeedOwnership.Record(Publishers, sceneHandle, publisher);
         }
 
+        public static void Clear(int sceneHandle) => Clear(sceneHandle, null);
+
         // 아바타가 내려가거나 씬이 바뀌면 십자선도 내린다 — 안 지우면 죽은 값이 화면에 남는다.
-        public static void Clear(int sceneHandle)
+        // 마지막 게시자와 같을 때만 지운다 — 옛 릴레이의 늦은 정리가 새 값을 지우지 않게.
+        public static void Clear(int sceneHandle, object publisher)
         {
+            if (!FeedOwnership.MayClear(Publishers, sceneHandle, publisher))
+            {
+                return;
+            }
             States.Remove(sceneHandle);
+            Publishers.Remove(sceneHandle);
         }
 
         // 테스트·검증 리셋. 정적이라 안 지우면 다음 판까지 살아남는다.
         public static void ClearAll()
         {
             States.Clear();
+            Publishers.Clear();
         }
     }
 }

@@ -40,9 +40,10 @@ namespace GetOut.Interaction.Network
     //
     // 손(HeldSlot·HeldTrapKind)은 여기 복제된다 — HUD가 "든 것"을 읽는 자리. 확정은 Host. 재고가 바뀌면
     // (드롭·자동 교환·설치 완료·이탈) 매 틱 재검증으로 손을 되돌린다(HandSelection.Revalidate).
-    // 숫자키 비트는 계약 v1.2 요청분(Slot1~4 = 6~9, Network가 append)이다. 착륙 전에는 그 비트를 읽지 않는다 —
-    // 이름으로 착륙을 확인한다(SlotButtonMask). 그동안은 RequestHoldSlot(RPC)이 숫자키의 길이다. 휠 홀드 비트(G)는
-    // UI만 읽으니 여기서는 쓰지 않는다.
+    // 숫자키(1~4)는 <b>Player 의 입력 비트로만 온다</b>(계약 v1.2, Slot1~4 = 6~9, Network가 append). 릴레이가
+    // 키보드를 직접 읽던 임시 경로는 지웠다(사용자 결정 2026-09-15 — 경로는 하나만). 읽어도 되는 자리인지는
+    // 이름으로 정한다(SlotButtonMask). 휠 홀드 비트(G)는 UI만 읽으니 여기서는 안 쓴다. RequestHoldSlot(RPC)은
+    // 하네스·UI 가 쓰는 통로라 남는다.
     //
     // 대상 식별은 조준층(AimProbe — 눈→시선 구 캐스트, 거리순 히트) 한 프리미티브로 한다(조준층 통일, 사용자 확정
     // 2026-09-06 밤): 원거리는 두께 0·사거리, 근접은 두께 0.5·2m, E는 두께 0.35·4m. 히트의 분류(대상/통과/막힘)와
@@ -55,7 +56,8 @@ namespace GetOut.Interaction.Network
         // E 조준의 두께(구 캐스트 반경, m)와 사거리(m). 사거리는 심판 유효 거리(3m, 아바타 원점↔대상 원점)보다
         // 넉넉하게 — 여기서 잘리면 무응답(NoTarget)이고, 심판에서 잘리면 "거리 밖" 사유가 나온다. 손맛(두께)은
         // 다중 아바타 하네스에서 조정한다.
-        // 임시 — 계약 v1.2(Slot1 = 6 … Slot4 = 9) 착륙 전까지 숫자키 1~4와 T를 여기서 직접 읽는다. ReadTemporaryHandKeys 참조.
+        // 임시 — 함정 휠(UI)이 오기 전까지 T(함정 종류 순환)를 여기서 직접 읽는다. ReadTemporaryTrapKey 참조.
+        // 숫자키 1~4는 더 이상 여기서 읽지 않는다 — Player 비트만이 손을 바꾼다.
         [SerializeField] private bool _temporaryHandKeys = true;
         [SerializeField] private float _interactCastRadius = 0.35f;
         [SerializeField] private float _interactCastRange = 4f;
@@ -89,7 +91,11 @@ namespace GetOut.Interaction.Network
         // Network가 6번을 Slot1이 아닌 다른 버튼(앉기 등)으로 먼저 append하면 그 키가 조용히 손을 1번으로 바꾼다 —
         // 컴파일도 되고 경고도 없다. 그래서 값이 아니라 **이름**으로 착륙을 확인한다(SlotButtonContract — 순수 규칙,
         // EditMode 고정): enum의 6번 자리 이름이 "Slot1"일 때만 그 비트를 읽는다. Network가 요청대로 append하면
-        // 코드 수정 없이 켜지고, 다른 뜻으로 쓰면 꺼진 채로 남는다. 착륙 전 숫자키는 RequestHoldSlot(RPC)로 온다.
+        // 코드 수정 없이 켜지고, 다른 뜻으로 쓰면 꺼진 채로 남는다.
+        //
+        // <b>이름은 "읽어도 되는가"만 답한다. "오고 있는가"는 답하지 못한다.</b> 이름이 착륙해도 입력 어댑터가
+        // 그 비트를 채우지 않으면 값은 영영 0이고, 그러면 숫자키 손 전환은 그냥 안 된다 — 다른 우회로는 없다
+        // (2026-09-15 사용자 결정: 경로는 Player 비트 하나만. 비트가 오는지는 하네스 I 가 잰다).
         private const int Slot1Button = 6;
         private const int SlotButtonCount = 4;
         private static readonly int SlotButtonMask =
@@ -109,6 +115,28 @@ namespace GetOut.Interaction.Network
         [Networked] public byte HeldEquipmentKindState { get; private set; }
         public bool HasHeldEquipment => HeldEquipmentKindState != 0;
         public EquipmentKind HeldEquipmentKind => (EquipmentKind)(HeldEquipmentKindState - 1);
+
+        // 공격 승인 신호 — Player가 공격 모션을 쏘는 자리(IInteractionStateQuery, Core). 순번은 Host가 좌클릭을
+        // 허가할 때마다 올리고(HandleAttack), 무기는 그 승인에 쓴 것을 같이 싣는다. 둘 다 복제값이라 한 스냅샷에
+        // 같이 도착하고 남의 아바타에서도 읽힌다(3인칭 모션).
+        //
+        // 왜 사건(RPC)이 아니라 상태인가: 거부·취소 통지는 요청자 한 명에게만 가는 RPC지만, 공격 모션은 모든 피어가
+        // 그려야 한다. 피격 모션이 Health 감소를 보고 도는 것과 같은 문법으로 두면 Player 쪽에 새 개념이 안 는다.
+        // 순번이 byte 인 이유도 같다 — Player는 "값이 바뀌었다"만 보면 되고, 래핑해도 바뀐 것은 바뀐 것이다.
+        [Networked] public byte AttackSequenceState { get; private set; }
+        [Networked] public byte AttackWeaponState { get; private set; }
+        public byte AttackSequence => AttackSequenceState;
+        public HeldItemKind AttackWeapon => (HeldItemKind)AttackWeaponState;
+
+        // 그 공격의 재사용 대기(초) — Player가 클립 재생 속도를 대기 시간에 맞추는 데 쓴다.
+        // 복제하지 않는다: 무기 설정은 씬이 들고 있어 모든 피어가 같고, 십자선이 이미 같은 설정에서 사거리를 읽는다
+        // (최대 탄 수를 복제하지 않는 것과 같은 판단). 컨텍스트가 아직 없거나 공격 전이면 0이다.
+        public float AttackRecoverySeconds =>
+            _context != null && HeldItemMapping.TryToEquipment(AttackWeapon, out EquipmentKind attackKind)
+            && WeaponUseRule.IsWeapon(attackKind)
+                ? _context.WeaponRule.Settings.ReuseSecondsFor(attackKind)
+                : 0f;
+
         // 금고 조작 중인가 — Player가 점프(스페이스바)를 무시할지 묻는 조회(IInteractionStateQuery, Core). 금고 장부는 Host 것이라
         // Host가 매 틱 다시 계산해 복제한다(SyncOperatingSafe) — 클라이언트의 자기 아바타에서도 읽힌다.
         [Networked] public NetworkBool OperatingSafeState { get; private set; }
@@ -192,11 +220,13 @@ namespace GetOut.Interaction.Network
             {
                 InteractionInputRequests.HoldTrapRequested += HandleUiHoldTrap;
                 InteractionInputRequests.SafeDialGuessRequested += HandleUiSafeDialGuess;
+                InteractionInputRequests.ReleaseSafeOperationRequested += HandleUiReleaseSafeOperation;
             }
             else
             {
                 InteractionInputRequests.HoldTrapRequested -= HandleUiHoldTrap;
                 InteractionInputRequests.SafeDialGuessRequested -= HandleUiSafeDialGuess;
+                InteractionInputRequests.ReleaseSafeOperationRequested -= HandleUiReleaseSafeOperation;
             }
         }
 
@@ -210,6 +240,11 @@ namespace GetOut.Interaction.Network
             if (sceneHandle == SceneHandle) { RequestSafeDialGuess(guess); }
         }
 
+        private void HandleUiReleaseSafeOperation(int sceneHandle)
+        {
+            if (sceneHandle == SceneHandle) { RequestReleaseSafeOperation(); }
+        }
+
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
             SubscribeUiRequests(false);
@@ -219,11 +254,13 @@ namespace GetOut.Interaction.Network
             }
             // 내 아바타가 내려가면 십자선도 내린다 — 안 지우면 죽은 값이 화면에 남는다
             // (탈출로 몸이 제거되는 경로가 실제로 있다).
+            // 게시자(this)를 넘긴다 — 같은 씬에 새 릴레이가 이미 게시했으면 이 늦은 정리는 그 값을 건드리지 않는다.
             if (Object != null && Object.HasInputAuthority)
             {
-                AimStateFeed.Clear(SceneHandle);
-                TrapLoadoutFeed.Clear(SceneHandle);
-                WeaponLoadoutFeed.Clear(SceneHandle);
+                AimStateFeed.Clear(SceneHandle, this);
+                TrapLoadoutFeed.Clear(SceneHandle, this);
+                WeaponLoadoutFeed.Clear(SceneHandle, this);
+                TrapWorkFeed.Clear(SceneHandle, this);
             }
         }
 
@@ -240,12 +277,24 @@ namespace GetOut.Interaction.Network
             SyncOperatingSafe();
             SyncTrapCounts();
             SyncWeaponLoadout();
-            // 입력 권한자의 입력만 도착한다(Host는 전원 것을 받는다). 이 틱에 없으면 끝.
-            if (!GetInput(out PlayerInputData input))
+            // 입력 권한자의 입력만 도착한다(Host는 전원 것을 받는다).
+            if (GetInput(out PlayerInputData input))
             {
-                return;
+                ProcessInput(in input);
             }
+            // 입력이 손·재고·잔탄을 바꿨을 수 있다(SetHand·HandleDrop·획득·HandleAttack). <b>같은 틱의 스냅샷</b>에
+            // 실리도록 여기서 한 번 더 맞춘다 — 클라이언트의 십자선(HeldEquipmentKind)과 무기 표면(HeldSlot·잔탄)이
+            // 한 틱도 어긋나지 않게(UI 지적 2026-09-15: 틱 앞에서만 맞추면 손을 바꾼 틱에 새 손·옛 종류가 섞여 나갔다).
+            // 틱 앞의 동기화는 입력 없는 틱과 RPC 로 바뀐 손을 위해 남긴다. 바뀔 때만 쓰므로 두 번 돌아도 싸다.
+            RevalidateHand();
+            SyncHeldEquipmentKind();
+            SyncOperatingSafe();
+            SyncTrapCounts();
+            SyncWeaponLoadout();
+        }
 
+        private void ProcessInput(in PlayerInputData input)
+        {
             // 계약 v1.1: 버튼은 전부 "눌려 있음" 상태로 온다. 상승·하강 에지는 여기서 검출한다.
             NetworkButtons pressed = input.Buttons.GetPressed(_previousButtons);
             NetworkButtons released = input.Buttons.GetReleased(_previousButtons);
@@ -269,6 +318,7 @@ namespace GetOut.Interaction.Network
                 HandleMinigameKey();
             }
             // 숫자키 — 같은 틱에 둘이 오면 작은 번호가 이긴다(한 틱에 한 손). 착륙한 비트만 읽는다.
+            // 이것이 숫자키의 유일한 경로다(릴레이가 키보드를 직접 읽던 임시는 2026-09-15 에 지웠다).
             for (int i = 0; i < SlotButtonCount; i++)
             {
                 if (SlotButtonContract.IsLanded(SlotButtonMask, i) && pressed.IsSet(Slot1Button + i))
@@ -416,6 +466,11 @@ namespace GetOut.Interaction.Network
                 HostNotifyDenied(InteractionDenial.WeaponUse(verdict.Reason));
                 return;
             }
+            // 승인됐다 — 이 자리에서 탄약과 쿨다운이 이미 찍혔다(TryBeginUse). 명중 판정 <b>앞에서</b> 순번을 올린다:
+            // 뒤로 미루면 빗나간 스윙에 모션이 안 난다(J2 요청 2026-09-15). 무기를 먼저 싣고 순번을 올리지만
+            // 둘은 같은 틱의 한 스냅샷으로 나가므로 읽는 쪽에서는 동시다. 거부는 위에서 돌아갔으니 여기 안 온다.
+            AttackWeaponState = (byte)HeldItemMapping.FromEquipment(weapon.Kind);
+            AttackSequenceState = unchecked((byte)(AttackSequenceState + 1));
             if (_aim == null)
             {
                 _aim = AimProbe.GetOrAttach(gameObject);
@@ -803,6 +858,26 @@ namespace GetOut.Interaction.Network
             RpcSafeDialGuess(guess);
         }
 
+        // 조작 이탈(UI의 Esc·닫기) — 우클릭과 같은 곳으로 들어간다. 조작 중이 아니면 Host가 멱등 무시한다.
+        // 틱당 1건 제한을 걸지 않는다: 나가기는 증폭시켜도 결과가 같고(멱등), 급할 때 막히면 안 되는 입력이다.
+        public void RequestReleaseSafeOperation()
+        {
+            if (Object == null || !Object.HasInputAuthority)
+            {
+                return;
+            }
+            RpcReleaseSafeOperation();
+        }
+
+        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
+        private void RpcReleaseSafeOperation()
+        {
+            if (TryGetOperatedSafe(out NetworkSafeAuthority safe))
+            {
+                safe.HostRequestReleaseOperation(Object.InputAuthority);
+            }
+        }
+
         private const int SafeGuessMaxLength = 16;
 
         [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority)]
@@ -882,6 +957,33 @@ namespace GetOut.Interaction.Network
         private void RpcDenied(byte kind, byte code)
         {
             InteractionDenialFeed.Publish(SceneHandle, new InteractionDenial((InteractionDenialKind)kind, code));
+        }
+
+        // 함정 작업 결과 — 거부 통지와 같은 길(Host → 입력 권한자). 순번은 Host 가 이 배우 기준으로 붙인다: 같은 종류의
+        // 작업이 연달아 끝나도 UI 가 한 번씩 세고, 늦게 구독해도 "이미 본 결과"를 가릴 수 있다.
+        private int _trapWorkSequence;
+
+        public void HostNotifyTrapWork(TrapWorkKind kind, TrapKind trap, int placementId, TrapWorkOutcome outcome,
+            HoldDenyReason denyReason, HoldCancelReason cancelReason)
+        {
+            if (!HasStateAuthority)
+            {
+                return;
+            }
+            int sequence = ++_trapWorkSequence;
+            if (Object.InputAuthority == Runner.LocalPlayer)
+            {
+                TrapWorkFeed.Raise(SceneHandle, new TrapWorkResult(sequence, kind, trap, placementId, outcome, denyReason, cancelReason));
+                return;
+            }
+            RpcTrapWork(sequence, (byte)kind, (byte)trap, placementId, (byte)outcome, (byte)denyReason, (byte)cancelReason);
+        }
+
+        [Rpc(RpcSources.StateAuthority, RpcTargets.InputAuthority, InvokeLocal = false)]
+        private void RpcTrapWork(int sequence, byte kind, byte trap, int placementId, byte outcome, byte denyReason, byte cancelReason)
+        {
+            TrapWorkFeed.Raise(SceneHandle, new TrapWorkResult(sequence, (TrapWorkKind)kind, (TrapKind)trap, placementId,
+                (TrapWorkOutcome)outcome, (HoldDenyReason)denyReason, (HoldCancelReason)cancelReason));
         }
 
         // 피드 구독자(UI)가 던지면 코어는 UnityEngine을 몰라 삼키기만 한다 — 로그는 여기서 붙인다.
@@ -982,12 +1084,42 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            ReadTemporaryHandKeys();
+            ReadTemporaryTrapKey();
             Aim = ComputeAimState();
             // UI가 읽는 자리로 흘린다 — UI는 Fusion을 물지 않는 GetOut.Interaction만 참조한다.
-            AimStateFeed.Publish(SceneHandle, Aim);
+            AimStateFeed.Publish(SceneHandle, Aim, this);
             PublishTrapLoadout();
             PublishWeaponLoadout();
+            PublishTrapWork();
+        }
+
+        // 내 함정 작업(설치·회수)의 진행을 UI 가 읽는 자리(입력 권한자 피어, 매 프레임). 경과는 Host 가 복제한 값이다 —
+        // 설치는 내 설치 어댑터(IsPlacing·PlacementElapsed), 회수는 내가 예약자(Holder)인 실물 함정(ReplicatedElapsedSeconds).
+        // 결과(LastResult)는 Raise 가 남긴 것을 그대로 잇는다.
+        private void PublishTrapWork()
+        {
+            int actorId = ActorIds.From(Object.InputAuthority);
+            if (_context == null || !_context.TryGetRole(actorId, out PlayerRole role) || !TrapPlacementRule.CanUseTraps(role))
+            {
+                TrapWorkFeed.Publish(SceneHandle, TrapWork.Hidden, this);
+                return;
+            }
+            TrapWorkResult last = TrapWorkFeed.Get(SceneHandle).LastResult;
+            TrapPlacementSettings settings = _context.TrapPlacementSettings;
+            if (_trapPlacement != null && _trapPlacement.IsPlacing)
+            {
+                TrapWorkFeed.Publish(SceneHandle, new TrapWork(true, TrapWorkKind.Placing, HeldTrapKind, 0,
+                    _trapPlacement.PlacementElapsed, settings.PlaceHoldSeconds, in last), this);
+                return;
+            }
+            NetworkPlacedTrapAuthority retrieving = NetworkPlacedTrapAuthority.FindHeldBy(Runner, Object.InputAuthority);
+            if (retrieving != null)
+            {
+                TrapWorkFeed.Publish(SceneHandle, new TrapWork(true, TrapWorkKind.Retrieving, retrieving.Kind, retrieving.PlacementId,
+                    retrieving.ReplicatedElapsedSeconds, settings.RetrieveHoldSeconds, in last), this);
+                return;
+            }
+            TrapWorkFeed.Publish(SceneHandle, new TrapWork(true, TrapWorkKind.None, TrapKind.None, 0, 0f, 0f, in last), this);
         }
 
         // 무기·탄약 HUD 가 읽는 자리(입력 권한자 피어, 매 프레임). 복제된 두 칸을 표시값으로 접어 낸다.
@@ -998,13 +1130,13 @@ namespace GetOut.Interaction.Network
         {
             if (_context == null || BasicWeaponItemIdState == 0)
             {
-                WeaponLoadoutFeed.Publish(SceneHandle, WeaponLoadout.Hidden);
+                WeaponLoadoutFeed.Publish(SceneHandle, WeaponLoadout.Hidden, this);
                 return;
             }
             WeaponSettings settings = _context.WeaponRule.Settings;
             EquipmentSlotView basic = SlotViewOf(BasicWeaponItemIdState, BasicWeaponKindState, BasicWeaponAmmoState, true, in settings);
             EquipmentSlotView free = SlotViewOf(FreeSlotItemIdState, FreeSlotKindState, FreeSlotAmmoState, false, in settings);
-            WeaponLoadoutFeed.Publish(SceneHandle, new WeaponLoadout(true, HeldSlot, in basic, in free));
+            WeaponLoadoutFeed.Publish(SceneHandle, new WeaponLoadout(true, HeldSlot, in basic, in free), this);
         }
 
         private static EquipmentSlotView SlotViewOf(int itemId, byte kindState, byte ammoState, bool isBasicIssue, in WeaponSettings settings)
@@ -1017,8 +1149,9 @@ namespace GetOut.Interaction.Network
             return EquipmentSlotView.Of(in item, ammoState, in settings);
         }
 
-        // 무기 두 칸 복제(Host, 매 틱) — 바뀔 때만 쓴다. 잔탄은 장부에서 읽는다 — Host 가 발사를 승인해 소모한
-        // 다음 틱에 이 값이 따라간다. 클라이언트는 이 값만 본다(발사 입력 횟수로 빼지 않는다).
+        // 무기 두 칸 복제(Host, 틱 앞과 입력 처리 뒤) — 바뀔 때만 쓴다. 잔탄은 장부에서 읽는다 — Host 가 발사를
+        // 승인해 소모한 <b>같은 틱</b>의 끝에 이 값이 따라간다(FixedUpdateNetwork 끝의 동기화). 클라이언트는 이 값만
+        // 본다(발사 입력 횟수로 빼지 않는다).
         private void SyncWeaponLoadout()
         {
             int actorId = ActorIds.From(Object.InputAuthority);
@@ -1075,39 +1208,21 @@ namespace GetOut.Interaction.Network
                 _loadoutSnapshot,
                 HeldSlot == HandSlot.Trap ? HeldTrapKind : TrapKind.None,
                 total,
-                _context != null ? _context.TrapMaxCarried : 0));
+                _context != null ? _context.TrapMaxCarried : 0), this);
         }
 
-        // 손 전환의 정식 경로는 매 틱 입력 비트다(Slot1 = 6 … Slot4 = 9 — Network에 요청한 계약 v1.2).
-        // 그 자리가 비어 있는 동안은 손을 바꿀 길이 RPC뿐이라 입력 권한자 피어에서 키보드를 직접 읽어
-        // RequestHoldSlot으로 보낸다. RPC는 틱에 실리지 않아 전환이 한 틱 늦거나 롤백 중 어긋날 수 있고
-        // 증폭 방지로 틱당 1건만 받는다 — 그래서 임시다.
-        //
-        // 비트가 착륙하면 SlotButtonMask가 켜지면서 <b>숫자키 쪽만</b> 스스로 꺼진다. 두 경로가 같이 도는
-        // 사고가 나지 않으므로 그 코드의 삭제는 정리 시점에 해도 된다.
-        //
-        // <b>두 임시의 끝나는 조건이 다르다</b> — 숫자키는 비트(계약 v1.2)가, T는 함정 휠(UI)이 대신한다.
-        // 한 조건으로 묶으면 비트가 휠보다 먼저 왔을 때 T까지 죽어 함정 종류를 고를 길이 사라진다.
-        //
-        // T의 종류 순환은 함정 휠(UI)이 오기 전의 임시다. 정식 키는 G 길게(휠, 떼면 확정)인데 인풋 에셋의
-        // Drop이 아직 G에 묶여 있어 겹친다 — Drop이 Q로 옮겨지면 그때 G로 바꾸거나 휠이 이 자리를 대신한다.
-        // RequestHoldTrap 자체는 임시가 아니다 — 비트는 "휠을 누르고 있다"만 담을 수 있고 어떤 종류를
+        // T의 종류 순환은 함정 휠(UI)이 오기 전의 임시다. 정식은 G 길게(휠, 떼면 확정)이고 휠이 오면 이 자리를
+        // 대신한다. RequestHoldTrap 자체는 임시가 아니다 — 비트는 "휠을 누르고 있다"만 담을 수 있고 어떤 종류를
         // 골랐는지는 못 담아서 종류는 앞으로도 RPC로 온다.
-        private void ReadTemporaryHandKeys()
+        //
+        // 숫자키(1~4)는 여기서 읽지 않는다. 한때 계약 v1.2 비트가 비어 있는 동안 키보드를 직접 읽어
+        // RequestHoldSlot 으로 보내는 우회로가 있었고(비트 도착을 보고 스스로 꺼지는 구조, 티켓-375), 2026-09-15
+        // 사용자 결정으로 지웠다 — 경로는 Player 의 입력 비트 하나만. 비트가 안 오면 숫자키는 안 되는 것이 맞다.
+        private void ReadTemporaryTrapKey()
         {
             if (!_temporaryHandKeys)
             {
                 return;
-            }
-            // 숫자키만 비트에 자리를 내준다. T는 함정 휠(UI)이 대신하는 것이라 여기서 죽으면
-            // 함정 종류를 고를 길이 통째로 사라진다 — 두 임시의 끝나는 조건이 다르다.
-            for (int i = 0; SlotButtonMask == 0 && i < SlotButtonCount; i++)
-            {
-                if (Input.GetKeyDown(KeyCode.Alpha1 + i))
-                {
-                    RequestHoldSlot(i + 1);
-                    return;
-                }
             }
             if (Input.GetKeyDown(KeyCode.T))
             {
@@ -1133,7 +1248,8 @@ namespace GetOut.Interaction.Network
             {
                 return AimState.Hidden;
             }
-            bool interactable = FindAimedInteractable(role) != null;
+            IHostInteractable aimed = FindAimedInteractable(role);
+            bool interactable = aimed != null;
             bool hasWeapon = HeldSlot != HandSlot.Trap && HasHeldEquipment && WeaponUseRule.IsWeapon(HeldEquipmentKind);
             EquipmentKind weapon = hasWeapon ? HeldEquipmentKind : default;
             AimWeaponTarget target = AimWeaponTarget.None;
@@ -1175,7 +1291,8 @@ namespace GetOut.Interaction.Network
                     aimPoint = AimHits[0].Point;
                 }
             }
-            return new AimState(true, interactable, hasWeapon, weapon, target, distance, targetId, aimPoint);
+            return new AimState(true, interactable, hasWeapon, weapon, target, distance, targetId, aimPoint,
+                aimed != null ? aimed.Interactable : InteractableKind.None, aimed != null ? aimed.InteractableId : 0);
         }
 
         // 손의 장비 종류 복제(Host, 매 틱) — 손이 바뀌거나 재고가 바뀌면 값이 따라간다. 바뀔 때만 쓴다.

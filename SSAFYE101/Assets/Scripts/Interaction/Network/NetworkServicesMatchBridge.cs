@@ -37,6 +37,20 @@ namespace GetOut.Interaction.Network
 
         public bool TryEndMatch() => _services.TryEndMatch();
 
+        // 경기 번호 — Network 의 MatchId 를 복제용 int 로 옮기는 자리. 백엔드가 붙어 있을 때만 참이고,
+        // 유효한 번호의 ToNetworkValue() 는 0 이 아니다(Network 확인 2026-09-14: IsValid 가 곧 값≠0).
+        // 그래서 0 을 「미설정」으로 쓰는 MatchIdStamp 와 어긋나지 않는다.
+        public bool TryGetCurrentMatchId(out int networkValue)
+        {
+            if (_services.TryGetCurrentMatchId(out MatchId matchId))
+            {
+                networkValue = matchId.ToNetworkValue();
+                return true;
+            }
+            networkValue = MatchIdStamp.NotSet;
+            return false;
+        }
+
         private static MatchStage Translate(MatchPhase phase)
         {
             switch (phase)

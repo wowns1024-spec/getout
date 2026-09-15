@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Fusion;
+using GetOut.Core;
 using UnityEngine;
 
 namespace GetOut.Interaction.Network
@@ -39,18 +40,19 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _openGaugeAmount = 3f;
         // [테스트전용] 실값 미정 — 조작 유효 거리.
         [SerializeField] private float _maxInteractDistance = 3f;
-        // 빠루는 단계 하나를 통째로 건너뛴다. 그 대가는 멈춰 선 시간이 아니라 사용음이다 —
-        // 홀드는 "실수로 눌렀다"를 걸러낼 만큼만 짧게 둔다.
-        [SerializeField] private float _crowbarHoldSeconds = 0.5f;
         // [테스트전용] 3단계 연타 — 탭 1회의 게이지 증가량(게이지 3.0 = 12회)과 탭 최소 간격(틱; 64틱 기준 6 ≈ 초당 10회 상한).
         // 양은 Host가 정한다 — 클라이언트는 "탭했다"만 보낸다. 스크립트 스팸이 한 틱에 게이지를 채우지 못하게(SafeOpenTapRule).
         [SerializeField] private float _openTapAmount = 0.25f;
         [SerializeField] private int _openTapMinIntervalTicks = 6;
-        // [테스트전용] 2단계 자물쇠(스타포스형 타이밍 바) — 바 주기(0→1→0), 존 반폭(바 길이 1 기준), 누른 틱 허용 오차.
+        // [테스트전용] 2단계 자물쇠(스타포스형 타이밍 바) — 바 주기(0→1→0), 연속 성공 수별 존 반폭(바 길이 1 기준), 누른 틱 허용 오차.
         // 판정은 Host(SafeLockBar) — 클라이언트는 스페이스바(Jump 비트)로 "눌렀다"만 보낸다(사용자 확정 2026-09-07).
+        //
+        // 반폭은 연속이 쌓일수록 좁아진다(사용자 확정 2026-09-15). 첫 회는 예전(0.08)보다 넓히고 마지막에 조인다 —
+        // 고정 폭일 때는 침착한 플레이어의 회당 성공률이 99.9%라 관문이 아니었다. 허용 오차가 난이도의 하한이라
+        // (앞뒤 틱을 훑으므로 반폭 0에서도 ±오차만큼은 맞는다) 곡선과 함께 2틱에서 1틱으로 내렸다.
         [SerializeField] private float _lockBarPeriodSeconds = 1.6f;
-        [SerializeField] private float _lockZoneHalfWidth01 = 0.08f;
-        [SerializeField] private int _lockPressToleranceTicks = 2;
+        [SerializeField] private float[] _lockZoneHalfWidths01 = { 0.10f, 0.08f, 0.06f, 0.045f };
+        [SerializeField] private int _lockPressToleranceTicks = 1;
         // 개방 시 돈보따리가 나올 자리(금고 앞) — 프리팹 안의 자식. 비우면 금고 위치.
         [SerializeField] private Transform _moneyBagDropPoint;
 
@@ -75,9 +77,12 @@ namespace GetOut.Interaction.Network
         // LockBarPeriodSeconds)로 바를 그리고 존은 [center ± LockZoneHalfWidth01]. 시도마다(성공·실수) 바가 다시 출발하고 존이 바뀐다.
         [Networked] public int LockBarStartTick { get; private set; }
         [Networked] public float LockZoneCenter01 { get; private set; }
+        // 이번 시도의 존 반폭. <b>상수가 아니라 복제값인 이유</b>: 연속 수에 따라 시도마다 달라지므로, 클라이언트가
+        // 설정에서 같은 값을 다시 계산할 수 없다(설정 배열은 Host 안에만 있고 연속 수는 한 틱 어긋날 수 있다).
+        // UI가 그린 폭과 Host가 판정한 폭이 반드시 같아야 하므로 값 하나를 그대로 내려보낸다.
+        [Networked] public float LockZoneHalfWidth01 { get; private set; }
 
         public float LockBarPeriodSeconds => _lockBarPeriodSeconds;
-        public float LockZoneHalfWidth01 => _lockZoneHalfWidth01;
 
         // 이 피어의 현재 틱에서 바 위치(0~1) — UI용.
         public float LockBarPosition01 =>
@@ -119,7 +124,7 @@ namespace GetOut.Interaction.Network
             SafeMinigameFeed.Publish(gameObject.scene.handle, new SafeMinigameState(
                 true, Stage, OperatorActorId,
                 _dialSnapshot, DialTotalGuessCount, DialMissCount,
-                LockBarPosition01, LockZoneCenter01, _lockZoneHalfWidth01, LockStreakState,
+                LockBarPosition01, LockZoneCenter01, LockZoneHalfWidth01, LockStreakState,
                 OpenProgress01, BeepCount));
         }
 
@@ -141,6 +146,7 @@ namespace GetOut.Interaction.Network
             return true;
         }
 
+        public override InteractableKind Interactable => InteractableKind.Safe;
         // "집주인은 금고 미니게임을 조작하거나 금고를 직접 열 수 없다" — 집주인에게는 후보가 아니다(역할 분리 2026-09-06).
         // 안 빼면 금고 옆 문을 열려는 집주인의 E를 금고가 가로챈다.
         public override bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole) => requesterRole == PlayerRole.Thief;
@@ -165,7 +171,7 @@ namespace GetOut.Interaction.Network
                 _dialDigitCount, _dialPoolMin, _dialPoolMax,
                 _dialMissesPerBeep, _lockRequiredStreak, _openGaugeAmount);
             _crackingSettings = crackingSettings;
-            _lockBarSettings = new SafeLockBarSettings(_lockBarPeriodSeconds, _lockZoneHalfWidth01, _lockPressToleranceTicks);
+            _lockBarSettings = new SafeLockBarSettings(_lockBarPeriodSeconds, _lockZoneHalfWidths01, _lockPressToleranceTicks);
             // 문제(정답 코드)는 Host가 만들고 팀 공유로 지속된다 — 조작자가 바뀌어도 유지.
             _progress = new SafeCrackingProgress(
                 crackingSettings, SafeCrackingProgress.CreateSecret(crackingSettings, new System.Random()));
@@ -173,12 +179,21 @@ namespace GetOut.Interaction.Network
                 _progress, Context.Restraints, new SafeOperationSettings(_maxInteractDistance));
             _crowbarRule = new CrowbarUseRule(
                 _progress, _operationRule, Context.Restraints,
-                new CrowbarSettings(_crowbarHoldSeconds, _maxInteractDistance));
+                new CrowbarSettings(_maxInteractDistance));
             SyncReplicatedState();
-            return _crowbarRule; // 베이스 홀드 = 빠루. 조작 모드는 자체 루프.
+            // 금고에는 홀드형 기믹이 없다 — 빠루는 즉시형이고 조작 모드는 자체 루프다.
+            // 베이스는 규칙이 null이면 홀드 요청을 전부 무시한다.
+            return null;
         }
 
-        // 같은 E의 분기: 권한자 본인 + 빠루 보유 = 빠루 홀드, 그 외 = 조작 모드 진입 시도.
+        // E 하나로 끝난다: 조작 권한이 없으면 먼저 잡고, 손에 빠루를 들었으면 그 자리에서 쓴다.
+        //
+        // 순서가 규칙이다. "현재 금고 조작 권한을 가진 도둑만 빠루와 락픽을 사용할 수 있다"라
+        // 권한이 먼저다. 그런데 조작에 들어가면 미니게임 화면이 뜨고 UI가 입력 포커스를 잡으므로
+        // <b>두 번째 E가 오지 않는다</b> — 그래서 같은 E 안에서 이어 붙인다(사용자 확정 2026-09-10).
+        //
+        // 빠루를 "손에 들었을 때만" 쓴다. 보유만으로 갈랐더니 빠루를 가진 도둑은 금고를 손으로
+        // 풀 길이 없었다 — 손 전환(숫자키)이 곧 "빠루를 쓸까 말까"의 선택이 된다.
         // 자격 상세(도둑 전용·미개방·속박 아님 등)는 각 규칙의 판정이 거른다.
         public override void HostInteractPressed(PlayerRef requester)
         {
@@ -186,30 +201,62 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            bool isOperator = _operationRule.TryGetOperator(out int operatorId)
-                && operatorId == ActorIds.From(requester);
-            if (isOperator && (Context.Equipment.GetEquipmentFlags(ActorIds.From(requester)) & EquipmentFlags.Crowbar) != 0)
-            {
-                base.HostInteractPressed(requester); // 빠루 3초 홀드
-                return;
-            }
-
             if (!TryBuildSnapshot(requester, out ActorSnapshot snapshot))
             {
                 return;
             }
-            SafeOperationResult result = _operationRule.TryBeginOperation(in snapshot);
-            if (result.Allowed)
+            bool isOperator = _operationRule.TryGetOperator(out int operatorId)
+                && operatorId == ActorIds.From(requester);
+            if (!isOperator)
             {
+                SafeOperationResult result = _operationRule.TryBeginOperation(in snapshot);
+                if (!result.Allowed)
+                {
+                    Context.NotifyDenied(requester, InteractionDenial.SafeOperation(result.Reason));
+                    return;
+                }
                 _operatorRef = requester;
                 if (_progress.Stage == SafeStage.Lock)
                 {
                     HostRestartLockBar(); // 교대·재진입 — 새 조작자는 새 바·새 존으로 시작한다
                 }
-                SyncReplicatedState();
+            }
+            if (Context.GetHeldItem(requester) == HeldItemKind.Crowbar)
+            {
+                HostUseCrowbar(requester, in snapshot);
+            }
+            SyncReplicatedState();
+        }
+
+        // 빠루 사용 확정 — 즉시형이라 판정과 커밋이 한 자리다.
+        // "빠루와 락픽은 Host가 지정된 금고 단계의 생략 성공을 확정한 뒤 보유 수량 하나를 소모한다."
+        private void HostUseCrowbar(PlayerRef requester, in ActorSnapshot snapshot)
+        {
+            HoldRuleVerdict verdict = _crowbarRule.CanUse(in snapshot);
+            if (!verdict.Allowed)
+            {
+                // "눌렀는데 아무 일도 없다"를 사유로 돌려준다. 조작 진입은 이미 됐으므로 되돌리지 않는다 —
+                // 빠루를 못 쓴 것이지 금고를 못 연 것이 아니다.
+                Context.NotifyDenied(requester, InteractionDenial.HoldBegin(verdict.Reason));
                 return;
             }
-            Context.NotifyDenied(requester, InteractionDenial.SafeOperation(result.Reason));
+            if (!_crowbarRule.TryCompleteUse(in snapshot))
+            {
+                return;
+            }
+            if (!Context.Equipment.TryConsume(snapshot.ActorId, EquipmentKind.Crowbar))
+            {
+                Debug.LogWarning("[NetworkSafeAuthority] 빠루 소모 실패 — 보유 배선이 어긋났다");
+            }
+            // 마지막 단계를 생략했다면 그 자리에서 개방이다. 권한도 여기서 놓는다 — 놓지 않으면
+            // 다음 틱 TickOperator가 Completed로 개방 연쇄를 한 번 더 부른다(멱등이라 무해하지만
+            // 두 번 부를 이유가 없다).
+            if (_progress.IsOpened)
+            {
+                _operationRule.ReleaseOperation(snapshot.ActorId);
+                _operatorRef = PlayerRef.None;
+                OnSafeOpened();
+            }
         }
 
         // 조작 모드 이탈 — 이탈 입력(우클릭 등)은 미배정이라 입구만 선개방. 피격·넉백 사건도
@@ -270,26 +317,10 @@ namespace GetOut.Interaction.Network
             }
         }
 
+        // 금고에는 홀드형 기믹이 없다(빠루가 즉시형이 되면서 사라졌다). CreateRule이 null을
+        // 돌려주므로 베이스가 홀드를 시작하지 않고, 따라서 여기는 불리지 않는다.
         protected override void OnHoldCompleted(in ActorSnapshot snapshot)
         {
-            // 빠루 완료 커밋 — "사용이 확정되면 아이템을 소모하고": 소모 통보는 완료 확정 시만.
-            if (_crowbarRule.TryCompleteUse(in snapshot))
-            {
-                if (!Context.Equipment.TryConsume(snapshot.ActorId, EquipmentKind.Crowbar))
-                {
-                    Debug.LogWarning("[NetworkSafeAuthority] 빠루 소모 실패 — 보유 배선이 어긋났다");
-                }
-                // 마지막 단계를 생략했다면 그 자리에서 개방이다. 권한도 여기서 놓는다 — 놓지 않으면
-                // 다음 틱 TickOperator가 Completed로 개방 연쇄를 한 번 더 부른다(멱등이라 무해하지만
-                // 두 번 부를 이유가 없다).
-                if (_progress.IsOpened)
-                {
-                    _operationRule.ReleaseOperation(snapshot.ActorId);
-                    _operatorRef = PlayerRef.None;
-                    OnSafeOpened();
-                }
-                SyncReplicatedState();
-            }
         }
 
         // --- 미니게임 입력의 Host 입구 (릴레이 RPC 3종이 배달한다) ---
@@ -332,7 +363,8 @@ namespace GetOut.Interaction.Network
             switch (_progress.Stage)
             {
                 case SafeStage.Lock:
-                    bool hit = SafeLockBar.Judge(pressTick, LockBarStartTick, Runner.TickRate, in _lockBarSettings, LockZoneCenter01);
+                    bool hit = SafeLockBar.Judge(pressTick, LockBarStartTick, Runner.TickRate, in _lockBarSettings,
+                        LockZoneCenter01, LockZoneHalfWidth01);
                     HostApplyLockAttempt(requester, hit);
                     break;
                 case SafeStage.Open:
@@ -345,7 +377,10 @@ namespace GetOut.Interaction.Network
         private void HostRestartLockBar()
         {
             LockBarStartTick = Runner.Tick;
-            LockZoneCenter01 = SafeLockBar.RandomZoneCenter(_lockZoneRandom, _lockZoneHalfWidth01);
+            // 반폭부터 정하고 그 반폭으로 중심을 뽑는다 — 중심 추첨 범위가 반폭에 달려 있다(반환점 배제).
+            // 연속 수는 이 호출 시점의 값이다: 시도 처리(ApplyLockAttempt) 뒤에 부르므로 다음 시도의 난이도가 된다.
+            LockZoneHalfWidth01 = _lockBarSettings.ZoneHalfWidthAt(_progress != null ? _progress.LockStreak : 0);
+            LockZoneCenter01 = SafeLockBar.RandomZoneCenter(_lockZoneRandom, LockZoneHalfWidth01);
         }
 
         public void HostApplyLockAttempt(PlayerRef requester, bool hit)

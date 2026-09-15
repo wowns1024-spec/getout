@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace GetOut.Network
@@ -68,6 +68,9 @@ namespace GetOut.Network
             "Lego",   // 밟는 순간 발동하고 소모된다
             "Banana", // 넉백 — 밟는 순간 발동하고 소모된다
             "Slime",  // 체류형 둔화 — 소모되지 않고 겹쳐 있는 동안 갱신된다
+            "Punch",  // 벽에서 가로로 밀어낸다 — 벽 표면을 쓰는 첫 종류
+            "Collapse", // 밟으면 바닥 타일이 꺼진다 — 월드 지오메트리를 바꾸는 첫 종류
+            "Flour",    // 천장에서 떨어지고 구름이 시야를 가린다 — 시야 축의 첫 종류
         };
 
         /// <summary>
