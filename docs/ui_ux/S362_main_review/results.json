@@ -51,13 +51,22 @@
   "restored_generated_paths": [
     "SSAFYE101/Assets/Settings/PC_RPAsset.asset",
     "SSAFYE101/Assets/Settings/UniversalRenderPipelineGlobalSettings.asset",
+    "SSAFYE101/Assets/UI/Resources/UI/Fonts/BlackHanSans-Regular SDF.asset",
     "SSAFYE101/Assets/UI/Resources/UI/Fonts/NotoSansKR-Bold SDF.asset",
     "SSAFYE101/Assets/UI/Resources/UI/Fonts/NotoSansKR-Medium SDF.asset",
     "SSAFYE101/Assets/UI/Resources/UI/Fonts/NotoSansKR-Regular SDF.asset",
+    "SSAFYE101/ProjectSettings/GraphicsSettings.asset",
+    "SSAFYE101/ProjectSettings/Packages/com.unity.probuilder/Settings.json",
     "SSAFYE101/ProjectSettings/ProjectSettings.asset",
     "SSAFYE101/ProjectSettings/UnityConnectSettings.asset"
   ],
   "source_files_unchanged": 33,
   "current_candidate_multiplayer": "not run",
-  "known_gap": "main grants six trap kinds; UI assets cover three"
+  "known_gap": "main grants six trap kinds; UI assets cover three",
+  "submission": {
+    "mr": 382,
+    "state": "Draft",
+    "target": "UX/UI/dev",
+    "main_promotion": "pending compatibility and review"
+  }
 }
