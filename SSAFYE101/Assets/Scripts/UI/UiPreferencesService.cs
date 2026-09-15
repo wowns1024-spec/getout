@@ -1,0 +1,154 @@
+using System;
+using System.Linq;
+using UnityEngine;
+
+namespace GetOut.UI
+{
+    /// <summary>적용과 저장을 한 결과로 보고하며 화면 변경은 별도 확정 단계로 처리한다.</summary>
+    public sealed class UiPreferencesService
+    {
+        private readonly IUiPreferencesPlatform _platform;
+        private readonly UiPreferencesStore _store;
+        private readonly UiPreferencesData _defaults;
+        private UiPreferencesData _confirmed, _preview, _before, _restore;
+        private float _elapsed;
+        private float _stableElapsed;
+        private int _stableSamples;
+        public event Action Changed;
+        public string Error { get; private set; }
+        public string Notice { get; private set; }
+        public string DisplayToken { get; private set; }
+        public bool DisplayReady { get; private set; }
+        public bool Restoring => _restore != null;
+        public bool CanSave => !_store.FutureVersion;
+        public bool SupportsDisplay => _platform.SupportsDisplay;
+        public string[] Qualities => _platform.Qualities;
+        public Vector2Int[] Resolutions => _platform.Resolutions;
+        public UiPreferencesData Current => _platform.Read();
+        public UiPreferencesData Preview => _preview?.Copy();
+        public UiPreferencesData Before => _before?.Copy();
+        public UiPreferencesService(IUiPreferencesPlatform platform, UiPreferencesStore store)
+        {
+            _platform = platform; _store = store; _defaults = platform.Read(); _confirmed = _defaults.Copy();
+            var loaded = store.Load();
+            if (store.FutureVersion) Notice = "future";
+            else if (store.Recovered) Notice = "recovered";
+            if (loaded == null) return;
+            try
+            {
+                if (Qualities.Contains(loaded.quality)) { platform.ApplyQuality(loaded.quality); _confirmed.quality = loaded.quality; }
+                else Notice = "recovered";
+                platform.ApplyLanguage(loaded.language); _confirmed.language = loaded.language;
+                if (SupportsDisplay && SupportedDisplay(loaded))
+                {
+                    // 저장된 화면도 모니터 변경 등으로 적용되지 않으면 시작 화면으로 복구한다.
+                    _restore = loaded.Copy(); _before = _defaults.Copy(); platform.ApplyDisplay(loaded);
+                }
+                else if (SupportsDisplay) Notice = "recovered";
+            }
+            catch (Exception) { Error = "apply-error"; }
+        }
+        private bool SupportedDisplay(UiPreferencesData data) => data != null &&
+            (data.mode == FullScreenMode.Windowed || data.mode == FullScreenMode.FullScreenWindow || data.mode == FullScreenMode.ExclusiveFullScreen) &&
+            Resolutions.Any(r => r.x == data.width && r.y == data.height);
+        private void Publish() => Changed?.Invoke();
+        private bool Commit(UiPreferencesData next)
+        {
+            try { _store.Save(next); _confirmed = next.Copy(); Error = null; Notice = "saved"; return true; }
+            catch (Exception) { Error = "save-error"; return false; }
+        }
+        public bool Change(string id, string option)
+        {
+            if (!CanSave || DisplayToken != null || Restoring) return false;
+            var before = Current;
+            var next = _confirmed.Copy();
+            next.quality = before.quality; next.language = before.language;
+            Error = Notice = null;
+            try
+            {
+                if (id == "quality" && Qualities.Contains(option))
+                {
+                    _platform.ApplyQuality(option); next.quality = Current.quality;
+                    if (!Commit(next)) _platform.ApplyQuality(before.quality);
+                }
+                else if (id == "language" && (option == "ko" || option == "en"))
+                {
+                    _platform.ApplyLanguage(option); next.language = Current.language;
+                    if (!Commit(next)) _platform.ApplyLanguage(before.language);
+                }
+                else return false;
+            }
+            catch (Exception) { Error = "apply-error"; }
+            Publish(); return Error == null;
+        }
+        public bool BeginDisplay(UiPreferencesData next)
+        {
+            if (!CanSave || !SupportsDisplay || DisplayToken != null || Restoring || !SupportedDisplay(next)) return false;
+            _before = Current; _preview = next.Copy(); _elapsed = _stableElapsed = 0; _stableSamples = 0; DisplayReady = false;
+            // 마지막 정상 화면을 먼저 저장한다. 강제 종료되어도 임시 화면은 다음 실행에 복원되지 않는다.
+            var checkpoint = _confirmed.Copy(); checkpoint.width = _before.width; checkpoint.height = _before.height; checkpoint.mode = _before.mode;
+            if (!Commit(checkpoint)) { _preview = _before = null; Publish(); return false; }
+            DisplayToken = Guid.NewGuid().ToString("N"); Notice = null;
+            try { _platform.ApplyDisplay(_preview); }
+            catch (Exception) { Revert(DisplayToken); Error = "apply-error"; }
+            Publish(); return DisplayToken != null;
+        }
+        public bool Keep(string token)
+        {
+            if (token == null || token != DisplayToken || !DisplayReady || !Current.SameDisplay(_preview)) return false;
+            var next = _confirmed.Copy(); next.width = _preview.width; next.height = _preview.height; next.mode = _preview.mode;
+            bool saved = Commit(next);
+            if (!saved) { Revert(token); Error = "save-error"; }
+            else { DisplayToken = null; _preview = _before = null; DisplayReady = false; }
+            Publish(); return saved;
+        }
+        public void Revert(string token)
+        {
+            if (token == null || token != DisplayToken) return;
+            _restore = _before.Copy(); _elapsed = _stableElapsed = 0; _stableSamples = 0; DisplayToken = null; DisplayReady = false; _preview = null; Notice = null;
+            try { _platform.ApplyDisplay(_restore); }
+            catch (Exception) { _restore = null; Error = "restore-error"; }
+            Publish();
+        }
+        public void Tick(float delta)
+        {
+            if (DisplayToken == null && !Restoring) return;
+            _elapsed += Mathf.Max(0, delta);
+            if (Restoring)
+            {
+                if (StableDisplay(_restore, delta))
+                {
+                    _confirmed.width = _restore.width; _confirmed.height = _restore.height; _confirmed.mode = _restore.mode;
+                    _restore = _before = null; if (Error == null) Notice = "restored"; Publish();
+                }
+                else if (_elapsed >= 10)
+                {
+                    var fallback = _before; _restore = _before = null; Error = "restore-error";
+                    try { if (fallback != null) _platform.ApplyDisplay(fallback); } catch (Exception) { }
+                    Publish();
+                }
+                return;
+            }
+            bool ready = StableDisplay(_preview, delta);
+            if (ready != DisplayReady) { DisplayReady = ready; Publish(); }
+            if (!ready && _elapsed >= 10) { Revert(DisplayToken); Error = "apply-error"; Publish(); }
+        }
+        private bool StableDisplay(UiPreferencesData target, float delta)
+        {
+            // OS가 요청값을 잠시 보고한 뒤 실패/대체 해상도로 바꾸는 경우를 걸러낸다.
+            if (!Current.SameDisplay(target)) { _stableElapsed = 0; _stableSamples = 0; return false; }
+            _stableElapsed += Mathf.Max(0, delta); _stableSamples++;
+            return _stableSamples >= 2 && _stableElapsed >= .5f;
+        }
+        public void ResetCategory(string category)
+        {
+            if (DisplayToken != null || Restoring || !CanSave) return;
+            if (category == "gameplay") Change("language", _defaults.language);
+            else if (category == "graphics")
+            {
+                if (!Change("quality", _defaults.quality)) return;
+                if (SupportsDisplay && !Current.SameDisplay(_defaults)) BeginDisplay(_defaults);
+            }
+        }
+    }
+}

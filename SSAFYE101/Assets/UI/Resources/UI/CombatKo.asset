@@ -1,0 +1,67 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9620f8c34305754d8cc9a7e49e852d9, type: 3}
+  m_Name: CombatKo
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.StringTable
+  m_LocaleId:
+    m_Code: ko
+  m_SharedData: {fileID: 11400000, guid: 0f2ce5e52a0a60c4bb67cf627ec6f0bc, type: 2}
+  m_Metadata:
+    m_Items: []
+  m_TableData:
+  - m_Id: 1107677184
+    m_Localized: "\uCCB4\uB825"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1145425920
+    m_Localized: "\uC0C1\uD0DC \uD655\uC778 \uC911"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1149620224
+    m_Localized: "\uC7A5\uBE44 \uC5C6\uC74C"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 16858350997504
+    m_Localized: "\uB9C8\uCDE8\uCD1D"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 16858392940544
+    m_Localized: "\uD14C\uC774\uC800\uAC74"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 16858392940545
+    m_Localized: "\uAC00\uC704"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 16858392940546
+    m_Localized: "\uBE60\uB8E8"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 16858392940547
+    m_Localized: "\uB77D\uD53D"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 16858392940548
+    m_Localized: "\uD504\uB77C\uC774\uD32C"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 16858392940549
+    m_Localized: "\uC57C\uAD6C\uBC29\uB9DD\uC774"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 16858392940550
+    m_Localized: "\uCF00\uC774\uBE14\uD0C0\uC774"
+    m_Metadata:
+      m_Items: []
+  references:
+    version: 2
+    RefIds: []

@@ -10,6 +10,7 @@ namespace GetOut.UI
 {
     internal sealed class LobbyPlayerStatusView
     {
+        public Vector2 PreviewPosition { get; set; }
         public GameObject Root { get; set; }
         public TMP_Text NameLabel { get; set; }
         public TMP_Text StatusLabel { get; set; }
@@ -370,6 +371,7 @@ namespace GetOut.UI
                 offset, new Vector2(220, 40), Color.clear);
             LobbyPlayerStatusView status = new LobbyPlayerStatusView
             {
+                PreviewPosition = offset,
                 Root = marker.gameObject,
                 RoleAccent = Panel(marker, "RoleAccent", new Rect(0, 0, 5, 82), LobbyUiTokens.DisabledLabel).GetComponent<Image>(),
                 RoleIcon = RawIcon(marker, "RoleIcon", new Rect(0, 0, 40, 40)),
