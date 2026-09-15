@@ -1,7 +1,6 @@
 using Fusion;
 using GetOut.Core;
 using GetOut.Network;
-
 using UnityEngine;
 
 namespace GetOut.Player
@@ -45,6 +44,16 @@ namespace GetOut.Player
         private static readonly int VertSpeedId = Animator.StringToHash("VertSpeed");
         private static readonly int HitId = Animator.StringToHash("Hit");
         private static readonly int IsDownId = Animator.StringToHash("IsDown");
+        private static readonly int AttackId = Animator.StringToHash("Attack");
+        private static readonly int AttackWeaponId = Animator.StringToHash("AttackWeapon");
+        private static readonly int AttackSpeedId = Animator.StringToHash("AttackSpeed");
+        // 공격 승인 신호(-412). 같은 오브젝트의 Interaction 컴포넌트가 구현한다.
+        // 남의 컴포넌트라 ChangeDetector가 못 보므로 Render에서 직접 비교한다 (-414)
+        private IInteractionStateQuery interaction;
+        private byte lastAttackSequence;
+        // 배속 계산용. 상수 대신 클립에서 길이를 읽는다 — 클립을 갈아도 코드가 안 바뀌게
+        [SerializeField] private AnimationClip attackPunchClip;
+        [SerializeField] private AnimationClip attackKickClip;
 
         private void Awake()
         {
@@ -57,6 +66,11 @@ namespace GetOut.Player
         public override void Spawned()
         {
             health = GetComponent<PlayerHealthController>();
+            interaction = GetComponent<IInteractionStateQuery>();
+            if (interaction == null)
+                Debug.LogError("[Attack] IInteractionStateQuery 없음 — 공격 모션 불가", this);
+            else lastAttackSequence = interaction.AttackSequence;
+
             networkTransform = GetComponent<NetworkTransform>();
             if (networkTransform == null)
                 Debug.LogError("[Fall] NetworkTransform 없음 — 낙하 복귀 텔레포트 불가", this);
@@ -228,6 +242,16 @@ namespace GetOut.Player
             animator.SetLayerWeight(1, isDown ? 0f : 1f);
             animator.SetBool(IsDownId, isDown);
 
+            // 공격 승인 순번 비교(-414). Interaction 컴포넌트의 값이라 ChangeDetector 범위 밖 — 직접 비교.
+            // 한 프레임에 여러 번 올라도 한 번만 재생한다.
+            if (interaction == null) return;
+            byte now = interaction.AttackSequence;
+            if (now != lastAttackSequence)
+            {
+                lastAttackSequence = now;
+                PlayAttack(interaction.AttackWeapon, interaction.AttackRecoverySeconds);
+            }
+
         }
         private void OnGUI()
         {
@@ -248,6 +272,26 @@ namespace GetOut.Player
             if (animator == null) return;
             animator.SetTrigger(HitId);
         }
+        private void PlayAttack(HeldItemKind weapon, float recoverySeconds)
+        {
+           
+            AnimationClip clip;
+            int weaponParam;
+            switch (weapon)
+            {
+                case HeldItemKind.FryingPan: clip = attackPunchClip; weaponParam = 0; break;
+                case HeldItemKind.BaseballBat: clip = attackKickClip; weaponParam = 1; break;
+                default: return;   // 원거리 등 — 이번 범위 밖
+            }
+            // 클립이 쿨다운보다 길면 배속으로 맞춘다. 짧으면 1×로 두고 남는 시간은 idle (J3 합의, 하한 1×)
+            float speed = clip != null && recoverySeconds > 0f
+                ? Mathf.Max(1f, clip.length / recoverySeconds)
+                : 1f;
 
+            // 전이가 일어나는 프레임에 무기·배속이 이미 들어가 있어야 하므로 Trigger를 마지막에
+            animator.SetInteger(AttackWeaponId, weaponParam);
+            animator.SetFloat(AttackSpeedId, speed);
+            animator.SetTrigger(AttackId);
+        }
     }
 }
