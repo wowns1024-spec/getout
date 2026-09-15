@@ -95,6 +95,9 @@ namespace GetOut.Interaction.Network
         public EquipmentInventory Equipment { get; private set; }
         public DoorLedger Doors { get; private set; }
         public TrapInventory TrapInventory { get; private set; }
+
+        // 총 소지 한도 — 클라이언트 피어도 인스펙터 값으로 안다(장부와 달리 복제가 필요 없다).
+        public int TrapMaxCarried => _trapMaxCarried;
         public TrapPlacementLedger TrapPlacements { get; private set; }
         public TrapCatalog TrapCatalog { get; private set; }
         public TrapActivationRule TrapActivation { get; private set; }

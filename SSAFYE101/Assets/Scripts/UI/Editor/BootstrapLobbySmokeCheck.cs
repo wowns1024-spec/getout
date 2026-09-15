@@ -180,6 +180,14 @@ namespace GetOut.UI.Editor
             {
                 if (++_stableFrames < 10) return;
                 var controller = UnityEngine.Object.FindFirstObjectByType<LobbyUiController>();
+                var markerSource = (ILobbyPlayerMarkerSource)typeof(LobbyUiController).GetField("_playerMarkerSource",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(controller);
+                if (markerSource == null || markerSource.ViewCamera == null ||
+                    !markerSource.TryGetHeadPosition(service.Lobby.Players[0].Id, out Vector3 head) || !float.IsFinite(head.y))
+                    throw new InvalidOperationException("S342 실제 Host 아바타/카메라/머리 위치 조회 실패");
+                if (controller.GetComponentsInChildren<RectTransform>().Any(rect => rect.name.StartsWith("Marker_Player")))
+                    throw new InvalidOperationException("S342 1인칭 본인 머리 마커가 표시됨");
+                Debug.Log("[BootstrapSmoke] S342 PASS: 실제 Host PlayerId→아바타·카메라·머리 위치 조회, 본인 마커 숨김. 원격 이동은 별도.");
                 if (controller.GetComponentsInChildren<RectTransform>().Any(rect => rect.name == "Overlay_TrapRadialWheel"))
                     throw new InvalidOperationException("G가 해제된 뒤 휠이 남았습니다.");
                 Debug.Log("[BootstrapSmoke] S297 PASS: 실제 온라인 장비 HUD, KeyUp 누락 시 홀드 정리. 실제 장시간 키 홀드는 별도.");
