@@ -21,6 +21,9 @@ namespace GetOut.Player
         [SerializeField] private InputActionReference altFireAction;
         [SerializeField] private InputActionReference dropAction;
 
+        [SerializeField] private InputActionReference[] slotActions;   // 1~4
+        [SerializeField] private InputActionReference trapWheelAction; // G
+
         // PlayerLookSettings 참조 추가
         //         감도를 여기서 곱해야 하므로 필요하다
         [SerializeField] private PlayerLookSettings settings;
@@ -41,7 +44,6 @@ namespace GetOut.Player
         public void EnableActions()
         {
             if (actionsEnabled) return;
-            actionsEnabled = true;
 
             moveAction.action.Enable();
             sprintAction.action.Enable();
@@ -51,6 +53,16 @@ namespace GetOut.Player
             fireAction.action.Enable();
             altFireAction.action.Enable();
             dropAction.action.Enable();
+            if (slotActions != null)
+                foreach (var a in slotActions) a?.action.Enable();
+            trapWheelAction?.action.Enable();
+
+            if (slotActions == null || slotActions.Length < 4)
+                Debug.LogError("[Input] slotActions 배선 누락 - 슬롯 전환이 동작하지 않습니다.", this);
+            if (trapWheelAction == null)
+                Debug.LogError("[Input] trapWheelAction 배선 누락 - 함정 휠이 동작하지 않습니다.",this);
+
+            actionsEnabled = true;
         }
         public void DisableActions()
         {
@@ -66,6 +78,10 @@ namespace GetOut.Player
             fireAction.action.Disable();
             altFireAction.action.Disable();
             dropAction.action.Disable();
+            if (slotActions != null)
+                foreach (var a in slotActions) a?.action.Disable();
+            trapWheelAction?.action.Disable();
+
         }
         private void OnDestroy()
         {
@@ -122,6 +138,19 @@ namespace GetOut.Player
             data.Buttons.Set((int)PlayerInputButton.Fire, fireAction.action.IsPressed());
             data.Buttons.Set((int)PlayerInputButton.AltFire, altFireAction.action.IsPressed());
             data.Buttons.Set((int)PlayerInputButton.Drop, dropAction.action.IsPressed());
+
+            // v1.2 — 전송은 상태, 에지 판정은 소비자(Interaction)가 GetPressed로 한다
+            if (slotActions != null)
+            {
+                int count = Mathf.Min(slotActions.Length, 4);
+                for (int i = 0; i < count; i++)
+                {
+                    if (slotActions[i] == null) continue;
+                    data.Buttons.Set((int)PlayerInputButton.Slot1 + i, slotActions[i].action.IsPressed());
+                }
+            }
+            if (trapWheelAction != null)
+                data.Buttons.Set((int)PlayerInputButton.TrapWheel, trapWheelAction.action.IsPressed());
 
             // 큐 비우기
             //     비우지 않으면 한 번 누른 점프가 계속 반복된다
