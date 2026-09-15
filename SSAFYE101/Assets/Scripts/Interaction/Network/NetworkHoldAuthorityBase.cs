@@ -25,6 +25,9 @@ namespace GetOut.Interaction.Network
 
         public PlayerRef InputAuthority => Object != null ? Object.InputAuthority : PlayerRef.None;
 
+        // 십자선 이름표 — 종류는 구현체가, 식별값은 필요한 구현체만(기본 0).
+        public abstract InteractableKind Interactable { get; }
+        public virtual int InteractableId => 0;
         // 역할별 후보 자격 — 추상이라 어댑터마다 반드시 답한다(완료 커밋 훅과 같은 이유: 관례에 맡기면 빠뜨린
         // 어댑터가 반대 역할의 E를 가로챈다). 하수구·자동차·금고는 도둑, 설치된 함정은 설치자, 속박은 대상 상태.
         public abstract bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole);
@@ -123,6 +126,7 @@ namespace GetOut.Interaction.Network
             if (!verdict.Allowed)
             {
                 _context.NotifyDenied(requester, InteractionDenial.HoldBegin(verdict.Reason));
+                OnHoldBeginDenied(requester, verdict.Reason);
                 return;
             }
 
@@ -198,9 +202,14 @@ namespace GetOut.Interaction.Network
             if (_context != null && Holder != PlayerRef.None)
             {
                 _context.NotifyDenied(Holder, InteractionDenial.HoldCanceled(reason));
+                OnHoldCanceled(Holder, reason);
             }
             ClearHolder();
         }
+
+        // 구현체가 자기 UI 통로(함정 회수 결과 등)로 거부·취소를 더 알리고 싶을 때 — 기본은 아무것도 안 한다.
+        protected virtual void OnHoldBeginDenied(PlayerRef requester, HoldDenyReason reason) { }
+        protected virtual void OnHoldCanceled(PlayerRef holder, HoldCancelReason reason) { }
 
         private void ClearHolder()
         {

@@ -29,6 +29,8 @@ namespace GetOut.Interaction.Network
         [Networked] public int TriggerCount { get; private set; }
         // 설치자 — 후보 자격(설치자만 회수)이 모든 피어에서 같은 답을 내야 해서 복제한다(십자선 2026-09-07). 0 = 미초기화.
         [Networked] public int OwnerActorId { get; private set; }
+        // 준비 남은 초(Host 매 틱) — UI 의 준비 링이 읽는다(PlacedTrapsFeed). 준비가 끝나면 0.
+        [Networked] public float ArmingRemainingState { get; private set; }
 
         public TrapKind Kind => (TrapKind)KindState;
 
@@ -93,6 +95,8 @@ namespace GetOut.Interaction.Network
         // 회수 규칙은 여기서 만들지 않는다 — placementId가 HostInitialize로 온다.
         protected override IHoldInteractionRule CreateRule() => null;
 
+        public override InteractableKind Interactable => InteractableKind.PlacedTrap;
+        public override int InteractableId => PlacementId;
         // 설치자만 후보다(역할 분리 2026-09-06). 도둑에게 후보였다면 은닉된 함정이 문·돈보따리보다 가까울 때
         // E를 가로채고(문이 안 열린다) 회수 거부 사유로 "여기 함정이 있다"가 새어 나갔다. 회수는 어차피
         // 설치자만 할 수 있다(NotTrapOwner)라 잃는 판정이 없다. 장부가 아니라 복제된 설치자로 답한다 — 클라이언트
@@ -125,6 +129,84 @@ namespace GetOut.Interaction.Network
                 Context.TrapPlacements, Context.TrapInventory, placementId, Context.TrapPlacementSettings);
             // "설치가 완료된 함정은 1초 동안 작동 준비 상태를 거친 뒤 활성화된다."
             _armingRemaining = Context.TrapCatalog.Get(placement.Kind).ArmingSeconds;
+            ArmingRemainingState = _armingRemaining;
+        }
+
+        // --- 씬의 실물 목록(모든 피어) — UI 의 월드 표시·릴레이의 회수 진행 조회가 읽는다 ---
+
+        // 러너별 등록부. 릴레이가 "내가 예약한 실물"을 찾을 때 씬을 뒤지지 않게 한다. 멀티피어는 러너마다 따로다.
+        private static readonly Dictionary<NetworkRunner, List<NetworkPlacedTrapAuthority>> ActiveByRunner =
+            new Dictionary<NetworkRunner, List<NetworkPlacedTrapAuthority>>();
+
+        public static NetworkPlacedTrapAuthority FindHeldBy(NetworkRunner runner, PlayerRef holder)
+        {
+            if (runner == null || !ActiveByRunner.TryGetValue(runner, out List<NetworkPlacedTrapAuthority> traps))
+            {
+                return null;
+            }
+            for (int i = 0; i < traps.Count; i++)
+            {
+                if (traps[i] != null && traps[i].Holder == holder)
+                {
+                    return traps[i];
+                }
+            }
+            return null;
+        }
+
+        public override void Spawned()
+        {
+            base.Spawned();
+            if (!ActiveByRunner.TryGetValue(Runner, out List<NetworkPlacedTrapAuthority> traps))
+            {
+                traps = new List<NetworkPlacedTrapAuthority>();
+                ActiveByRunner[Runner] = traps;
+            }
+            traps.Add(this);
+        }
+
+        public override void Despawned(NetworkRunner runner, bool hasState)
+        {
+            if (runner != null && ActiveByRunner.TryGetValue(runner, out List<NetworkPlacedTrapAuthority> traps))
+            {
+                traps.Remove(this);
+            }
+            PlacedTrapsFeed.Remove(gameObject.scene.handle, PlacementId);
+            base.Despawned(runner, hasState);
+        }
+
+        // 목록 갱신(모든 피어, 매 프레임). 은닉 규칙을 그대로 적용한다 — 도둑 피어에서 준비된 미발동 함정은 목록에 없다
+        // (PlacedTrapConcealmentView 와 같은 조건). 설치자·다른 집주인은 늘 본다.
+        public override void Render()
+        {
+            if (PlacementId == 0 || Runner == null)
+            {
+                return;
+            }
+            int scene = gameObject.scene.handle;
+            int localActor = ActorIds.From(Runner.LocalPlayer);
+            bool localIsThief = Context != null && Context.TryGetRole(localActor, out PlayerRole role) && role == PlayerRole.Thief;
+            if (IsArmed && !IsRevealed && localIsThief)
+            {
+                PlacedTrapsFeed.Remove(scene, PlacementId);
+                return;
+            }
+            PlacedTrapState state = IsRevealed ? PlacedTrapState.Revealed : IsArmed ? PlacedTrapState.Armed : PlacedTrapState.Arming;
+            float total = Context != null && Context.TrapCatalog.TryGet(Kind, out TrapDefinition definition) ? definition.ArmingSeconds : 0f;
+            PlacedTrapsFeed.Set(scene, new PlacedTrapView(PlacementId, Kind, transform.position, transform.rotation, state,
+                ArmingRemainingState, total, OwnerActorId != 0 && OwnerActorId == localActor));
+        }
+
+        // --- 회수 결과(TrapWorkFeed) ---
+
+        protected override void OnHoldBeginDenied(PlayerRef requester, HoldDenyReason reason)
+        {
+            Context?.NotifyTrapWork(requester, TrapWorkKind.Retrieving, Kind, PlacementId, TrapWorkOutcome.Denied, reason, HoldCancelReason.None);
+        }
+
+        protected override void OnHoldCanceled(PlayerRef holder, HoldCancelReason reason)
+        {
+            Context?.NotifyTrapWork(holder, TrapWorkKind.Retrieving, Kind, PlacementId, TrapWorkOutcome.Canceled, HoldDenyReason.None, reason);
         }
 
         public override void FixedUpdateNetwork()
@@ -234,6 +316,7 @@ namespace GetOut.Interaction.Network
                 return;
             }
             _armingRemaining -= Runner.DeltaTime;
+            ArmingRemainingState = _armingRemaining > 0f ? _armingRemaining : 0f;
             if (_armingRemaining <= 0f)
             {
                 Context.TrapPlacements.MarkArmed(PlacementId);
@@ -576,7 +659,15 @@ namespace GetOut.Interaction.Network
             // 되돌아간다"). 실물은 기록과 함께 사라진다.
             if (_retrieveRule.TryCompleteRetrieve(in snapshot))
             {
+                // 회수 성공의 기준 = 장부 삭제·보유 수량 복귀(코어) 까지 끝난 시점. 실물은 곧 사라진다.
+                Context?.NotifyTrapWork(Holder, TrapWorkKind.Retrieving, Kind, PlacementId, TrapWorkOutcome.Completed,
+                    HoldDenyReason.None, HoldCancelReason.None);
                 Runner.Despawn(Object);
+            }
+            else
+            {
+                Context?.NotifyTrapWork(Holder, TrapWorkKind.Retrieving, Kind, PlacementId, TrapWorkOutcome.Canceled,
+                    HoldDenyReason.None, HoldCancelReason.EligibilityLost);
             }
         }
     }

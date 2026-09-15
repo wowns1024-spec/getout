@@ -245,6 +245,7 @@ namespace GetOut.Interaction.Network
                 AimStateFeed.Clear(SceneHandle, this);
                 TrapLoadoutFeed.Clear(SceneHandle, this);
                 WeaponLoadoutFeed.Clear(SceneHandle, this);
+                TrapWorkFeed.Clear(SceneHandle, this);
             }
         }
 
@@ -951,6 +952,33 @@ namespace GetOut.Interaction.Network
             InteractionDenialFeed.Publish(SceneHandle, new InteractionDenial((InteractionDenialKind)kind, code));
         }
 
+        // 함정 작업 결과 — 거부 통지와 같은 길(Host → 입력 권한자). 순번은 Host 가 이 배우 기준으로 붙인다: 같은 종류의
+        // 작업이 연달아 끝나도 UI 가 한 번씩 세고, 늦게 구독해도 "이미 본 결과"를 가릴 수 있다.
+        private int _trapWorkSequence;
+
+        public void HostNotifyTrapWork(TrapWorkKind kind, TrapKind trap, int placementId, TrapWorkOutcome outcome,
+            HoldDenyReason denyReason, HoldCancelReason cancelReason)
+        {
+            if (!HasStateAuthority)
+            {
+                return;
+            }
+            int sequence = ++_trapWorkSequence;
+            if (Object.InputAuthority == Runner.LocalPlayer)
+            {
+                TrapWorkFeed.Raise(SceneHandle, new TrapWorkResult(sequence, kind, trap, placementId, outcome, denyReason, cancelReason));
+                return;
+            }
+            RpcTrapWork(sequence, (byte)kind, (byte)trap, placementId, (byte)outcome, (byte)denyReason, (byte)cancelReason);
+        }
+
+        [Rpc(RpcSources.StateAuthority, RpcTargets.InputAuthority, InvokeLocal = false)]
+        private void RpcTrapWork(int sequence, byte kind, byte trap, int placementId, byte outcome, byte denyReason, byte cancelReason)
+        {
+            TrapWorkFeed.Raise(SceneHandle, new TrapWorkResult(sequence, (TrapWorkKind)kind, (TrapKind)trap, placementId,
+                (TrapWorkOutcome)outcome, (HoldDenyReason)denyReason, (HoldCancelReason)cancelReason));
+        }
+
         // 피드 구독자(UI)가 던지면 코어는 UnityEngine을 몰라 삼키기만 한다 — 로그는 여기서 붙인다.
         private static bool _feedFailureHooked;
 
@@ -1055,6 +1083,36 @@ namespace GetOut.Interaction.Network
             AimStateFeed.Publish(SceneHandle, Aim, this);
             PublishTrapLoadout();
             PublishWeaponLoadout();
+            PublishTrapWork();
+        }
+
+        // 내 함정 작업(설치·회수)의 진행을 UI 가 읽는 자리(입력 권한자 피어, 매 프레임). 경과는 Host 가 복제한 값이다 —
+        // 설치는 내 설치 어댑터(IsPlacing·PlacementElapsed), 회수는 내가 예약자(Holder)인 실물 함정(ReplicatedElapsedSeconds).
+        // 결과(LastResult)는 Raise 가 남긴 것을 그대로 잇는다.
+        private void PublishTrapWork()
+        {
+            int actorId = ActorIds.From(Object.InputAuthority);
+            if (_context == null || !_context.TryGetRole(actorId, out PlayerRole role) || !TrapPlacementRule.CanUseTraps(role))
+            {
+                TrapWorkFeed.Publish(SceneHandle, TrapWork.Hidden, this);
+                return;
+            }
+            TrapWorkResult last = TrapWorkFeed.Get(SceneHandle).LastResult;
+            TrapPlacementSettings settings = _context.TrapPlacementSettings;
+            if (_trapPlacement != null && _trapPlacement.IsPlacing)
+            {
+                TrapWorkFeed.Publish(SceneHandle, new TrapWork(true, TrapWorkKind.Placing, HeldTrapKind, 0,
+                    _trapPlacement.PlacementElapsed, settings.PlaceHoldSeconds, in last), this);
+                return;
+            }
+            NetworkPlacedTrapAuthority retrieving = NetworkPlacedTrapAuthority.FindHeldBy(Runner, Object.InputAuthority);
+            if (retrieving != null)
+            {
+                TrapWorkFeed.Publish(SceneHandle, new TrapWork(true, TrapWorkKind.Retrieving, retrieving.Kind, retrieving.PlacementId,
+                    retrieving.ReplicatedElapsedSeconds, settings.RetrieveHoldSeconds, in last), this);
+                return;
+            }
+            TrapWorkFeed.Publish(SceneHandle, new TrapWork(true, TrapWorkKind.None, TrapKind.None, 0, 0f, 0f, in last), this);
         }
 
         // 무기·탄약 HUD 가 읽는 자리(입력 권한자 피어, 매 프레임). 복제된 두 칸을 표시값으로 접어 낸다.
@@ -1202,7 +1260,8 @@ namespace GetOut.Interaction.Network
             {
                 return AimState.Hidden;
             }
-            bool interactable = FindAimedInteractable(role) != null;
+            IHostInteractable aimed = FindAimedInteractable(role);
+            bool interactable = aimed != null;
             bool hasWeapon = HeldSlot != HandSlot.Trap && HasHeldEquipment && WeaponUseRule.IsWeapon(HeldEquipmentKind);
             EquipmentKind weapon = hasWeapon ? HeldEquipmentKind : default;
             AimWeaponTarget target = AimWeaponTarget.None;
@@ -1244,7 +1303,8 @@ namespace GetOut.Interaction.Network
                     aimPoint = AimHits[0].Point;
                 }
             }
-            return new AimState(true, interactable, hasWeapon, weapon, target, distance, targetId, aimPoint);
+            return new AimState(true, interactable, hasWeapon, weapon, target, distance, targetId, aimPoint,
+                aimed != null ? aimed.Interactable : InteractableKind.None, aimed != null ? aimed.InteractableId : 0);
         }
 
         // 손의 장비 종류 복제(Host, 매 틱) — 손이 바뀌거나 재고가 바뀌면 값이 따라간다. 바뀔 때만 쓴다.

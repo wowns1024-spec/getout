@@ -292,6 +292,17 @@ namespace GetOut.Interaction.Network
             }
         }
 
+        // 함정 작업(설치·회수)의 결과를 그 배우에게 알린다 — 완료·취소·거부 전부. 거부·취소는 NotifyDenied 로도
+        // 나가지만(공통 토스트), 함정 UI 는 "어느 작업이 어떻게 끝났나"를 한 줄로 받는다(TrapWorkFeed). 순번은 릴레이가 붙인다.
+        public void NotifyTrapWork(PlayerRef player, TrapWorkKind kind, TrapKind trap, int placementId, TrapWorkOutcome outcome,
+            HoldDenyReason denyReason, HoldCancelReason cancelReason)
+        {
+            if (_relays.TryGetValue(player, out InteractionInputRelay relay) && relay != null)
+            {
+                relay.HostNotifyTrapWork(kind, trap, placementId, outcome, denyReason, cancelReason);
+            }
+        }
+
         // 피격·넉백·상태이상 같은 순간 사건이 진행 중이던 행위를 끊는 공용 입구 — 홀드(하수구·자동차·속박·
         // 회수·빠루), 금고 조작 모드, 함정 설치. 매 틱 재검증은 상태만 보므로 순간 사건은 그 사건을 낸
         // 어댑터(무기 명중·함정 발동)가 여기로 밀어 넣는다(GAME_RULES 164·184·298·322행, 금고 절).

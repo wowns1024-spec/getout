@@ -158,6 +158,7 @@ namespace GetOut.Interaction.Network
             {
                 // 확정 뒤 2초 안의 재클릭 — 무응답이면 "눌렀는데 아무 일도 없다"라 사유를 돌려준다(게이지가 이미 돈다).
                 _context.NotifyDenied(Object.InputAuthority, InteractionDenial.TrapPlacement(HoldDenyReason.AlreadyInProgress));
+                NotifyWork(kind, 0, TrapWorkOutcome.Denied, HoldDenyReason.AlreadyInProgress, HoldCancelReason.None);
                 return false;
             }
             TrapPlacementRule rule = GetRule(kind);
@@ -169,6 +170,7 @@ namespace GetOut.Interaction.Network
             if (!TryMeasureAimed(kind, out TrapSiteMeasurement measurement) || !measurement.HasSite)
             {
                 _context.NotifyDenied(Object.InputAuthority, InteractionDenial.TrapPlacement(HoldDenyReason.NoPlacementSite));
+                NotifyWork(kind, 0, TrapWorkOutcome.Denied, HoldDenyReason.NoPlacementSite, HoldCancelReason.None);
                 return false;
             }
             if (!TryBuildSnapshot(measurement.Point, out ActorSnapshot snapshot))
@@ -182,6 +184,7 @@ namespace GetOut.Interaction.Network
             {
                 _lockedKind = TrapKind.None;
                 _context.NotifyDenied(Object.InputAuthority, InteractionDenial.TrapPlacement(verdict.Reason));
+                NotifyWork(kind, 0, TrapWorkOutcome.Denied, verdict.Reason, HoldCancelReason.None);
                 return false;
             }
             _activeRule = rule;
@@ -205,7 +208,14 @@ namespace GetOut.Interaction.Network
             // 잠금 해제가 목적이라 스냅샷 구성 실패와 무관하게 반드시 푼다.
             _context.TrapSiteSource.ReleaseSite(PlacerActorId);
             _context.NotifyDenied(Object.InputAuthority, InteractionDenial.TrapPlacementCanceled(reason));
+            NotifyWork(_activeKind, 0, TrapWorkOutcome.Canceled, HoldDenyReason.None, reason);
             ClearPlacement();
+        }
+
+        // 함정 UI 가 받는 결과 한 줄(TrapWorkFeed). 공통 거부 통지와 별개로 "어느 작업이 어떻게 끝났나"를 알린다.
+        private void NotifyWork(TrapKind kind, int placementId, TrapWorkOutcome outcome, HoldDenyReason deny, HoldCancelReason cancel)
+        {
+            _context?.NotifyTrapWork(Object.InputAuthority, TrapWorkKind.Placing, kind, placementId, outcome, deny, cancel);
         }
 
         public override void FixedUpdateNetwork()
@@ -225,8 +235,9 @@ namespace GetOut.Interaction.Network
             if (!verdict.Allowed)
             {
                 _activeRule.AbandonPlacement(in snapshot);
-                _context.NotifyDenied(Object.InputAuthority,
-                    InteractionDenial.TrapPlacementCanceled(HoldReasonMapping.ToCancelReason(verdict.Reason, snapshot.Incapacitation)));
+                HoldCancelReason cancel = HoldReasonMapping.ToCancelReason(verdict.Reason, snapshot.Incapacitation);
+                _context.NotifyDenied(Object.InputAuthority, InteractionDenial.TrapPlacementCanceled(cancel));
+                NotifyWork(_activeKind, 0, TrapWorkOutcome.Canceled, HoldDenyReason.None, cancel);
                 ClearPlacement();
                 return;
             }
@@ -245,6 +256,13 @@ namespace GetOut.Interaction.Network
             if (_activeRule.TryCompletePlacement(in snapshot, out int placementId))
             {
                 SpawnPlacedTrap(_activeKind, placementId, position, rotation);
+                // 설치 성공의 기준 = 완료 재검증 통과·수량 소모·장부 등록(코어) + 실물 스폰(위) 까지 끝난 시점.
+                NotifyWork(_activeKind, placementId, TrapWorkOutcome.Completed, HoldDenyReason.None, HoldCancelReason.None);
+            }
+            else
+            {
+                // 2초 뒤 재검증에서 떨어졌다 — 시작은 됐으니 거부가 아니라 취소다.
+                NotifyWork(_activeKind, 0, TrapWorkOutcome.Canceled, HoldDenyReason.None, HoldCancelReason.EligibilityLost);
             }
             ClearPlacement();
         }
