@@ -1,0 +1,1 @@
+PASS 62 checks, 25 captures. 실제 Bootstrap/Localization/QualitySettings + 오프라인 설정 연결. 화면 전환은 지연 플랫폼 계약, 실제 Windows/물리 입력/멀티플레이 미검증.

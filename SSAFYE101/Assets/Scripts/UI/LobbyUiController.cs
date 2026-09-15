@@ -14,6 +14,7 @@ namespace GetOut.UI
     /// Lobby 씬의 정적 UI 프로토타입을 소유한다.
     /// 네트워크 사실을 만들거나 추론하지 않으며, 현재 버튼 동작은 화면 검증용 로컬 흐름이다.
     /// </summary>
+    [DefaultExecutionOrder(100)]
     public sealed class LobbyUiController : MonoBehaviour
     {
         [Header("Network Integration")]
@@ -60,6 +61,7 @@ namespace GetOut.UI
         private bool _hasInputFocus;
         private CanvasGroup _partyInputGroup;
         private AudioListener _environmentListener;
+        private ILobbyPlayerMarkerSource _playerMarkerSource;
 
         private static readonly WeaponSlotState[] PreviewWeapons =
         {
@@ -98,13 +100,15 @@ namespace GetOut.UI
             }
 
             WireActions();
-            SetLanguage(true);
+            SetLanguage(UiLanguage.IsKorean);
             ShowScreen(ScreenId.MainMenu);
         }
 
         private void OnEnable()
         {
             if (view == null) return;
+            UiLanguage.Changed += HandleLanguageChanged;
+            HandleLanguageChanged(UiLanguage.IsKorean);
             _environmentListener = sceneEnvironmentCamera != null
                 ? sceneEnvironmentCamera.GetComponent<AudioListener>() : null;
             LocalAvatarCamera.Ready += HandleAvatarCameraChanged;
@@ -116,6 +120,8 @@ namespace GetOut.UI
 
         private void OnDisable()
         {
+            UiLanguage.Changed -= HandleLanguageChanged;
+            _playerMarkerSource?.Clear();
             LocalAvatarCamera.Ready -= HandleAvatarCameraChanged;
             LocalAvatarCamera.Lost -= HandleAvatarCameraChanged;
             // 비활성 중 G를 놓으면 KeyUp을 받지 못하므로 일시적인 휠은 닫는다.
@@ -140,6 +146,29 @@ namespace GetOut.UI
             // Fusion의 씬 처리 순서가 카메라 상태를 다시 켜더라도 프레임 끝에 UI 계약을 복구한다.
             RefreshEnvironmentCamera();
             if (view != null) LobbyUiViewFactory.RefreshLobbyLayout(view);
+            RefreshPlayerMarkerPositions();
+        }
+
+        private void RefreshPlayerMarkerPositions()
+        {
+            if (view == null || localPreviewEnabled) return;
+            if (_playerMarkerSource == null)
+                _playerMarkerSource = new LobbyPlayerMarkerSource(gameObject, sceneEnvironmentCamera);
+            bool inLobby = currentScreen == ScreenId.PartyLobby;
+            Camera camera = inLobby ? _playerMarkerSource.ViewCamera : null;
+            if (!inLobby) _playerMarkerSource.Clear();
+            for (int index = 0; index < view.PlayerStatuses.Count; index++)
+            {
+                GameObject root = view.PlayerStatuses[index].Root;
+                var marker = (RectTransform)root.transform;
+                marker.pivot = new Vector2(0.5f, 0);
+                Vector2 point = default;
+                bool visible = camera != null && index < presentedPlayers.Length && !presentedPlayers[index].IsSelf &&
+                    _playerMarkerSource.TryGetHeadPosition(presentedPlayers[index].Id, out Vector3 head) &&
+                    LobbyPlayerMarkerProjection.TryProject(marker, camera, head, out point);
+                if (visible) marker.anchoredPosition = point;
+                root.SetActive(visible);
+            }
         }
 
         private void HandleAvatarCameraChanged(int sceneHandle)
@@ -419,6 +448,7 @@ namespace GetOut.UI
 
         public void PresentPlayers(IReadOnlyList<LobbyPlayerInfo> players)
         {
+            _playerMarkerSource?.Clear();
             int count = players?.Count ?? 0;
             presentedPlayers = new LobbyPlayerInfo[count];
             for (int index = 0; index < count; index++)
@@ -644,6 +674,7 @@ namespace GetOut.UI
         private void SetLanguage(bool korean)
         {
             isKorean = korean;
+            UiLanguage.SetKorean(korean);
             view.SetLanguage(korean);
             view.LanguageLabel.text = korean ? "언어  한국어  ▼" : "Language  English  ▼";
             RefreshSelectedTrap();
@@ -654,6 +685,11 @@ namespace GetOut.UI
             RefreshPlayers();
             RefreshLobbyActions();
             RefreshFinalRole();
+        }
+
+        private void HandleLanguageChanged(bool korean)
+        {
+            if (view != null && isKorean != korean) SetLanguage(korean);
         }
 
         private void OnRoomCodeChanged(string value)
@@ -1076,6 +1112,9 @@ namespace GetOut.UI
 
             for (int index = 0; index < slots.Count; index++)
             {
+                var marker = (RectTransform)slots[index].Root.transform;
+                marker.pivot = new Vector2(0.5f, 0.5f);
+                marker.anchoredPosition = slots[index].PreviewPosition;
                 slots[index].Root.SetActive(true);
                 slots[index].NameLabel.text = names[index];
                 slots[index].RoleIcon.texture = LobbyUiResources.LoadRoleIcon(index == 0 || index == 1 && prefersHomeowner, true);

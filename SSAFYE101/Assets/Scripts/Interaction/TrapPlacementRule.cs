@@ -67,6 +67,10 @@ namespace GetOut.Interaction
         // 설치는 시작 조건과 지속 조건이 같다. 원문이 완료 시점에 같은 항목을 다시 검사하도록
         // 요구하므로("Host는 2초 설치 완료 시점에 설치 표면, 금지 영역, 다른 함정과의 겹침,
         // 주변 플레이어 거리를 다시 검증한다") 갈래를 나누지 않는 편이 검증 누락을 막는다.
+        // "맵에서 획득하는 추가 함정은 집주인 전용 장비다. 도둑은 추가 함정을 줍거나 옮기거나
+        // 사용할 수 없다." — 판정과 UI 표시(휠을 띄울 자격)가 같은 문장을 봐야 해서 여기 한 곳에 둔다.
+        public static bool CanUseTraps(PlayerRole role) => role == PlayerRole.Homeowner;
+
         public HoldRuleVerdict CanBegin(in ActorSnapshot actor) => CanContinue(actor);
 
         public HoldRuleVerdict CanContinue(in ActorSnapshot actor)
@@ -156,9 +160,7 @@ namespace GetOut.Interaction
         // 배우 쪽 조건 — 지점을 읽기 전에 답할 수 있는 것들.
         private HoldRuleVerdict JudgeActor(in ActorSnapshot actor)
         {
-            // "맵에서 획득하는 추가 함정은 집주인 전용 장비다. 도둑은 추가 함정을 줍거나
-            //  옮기거나 사용할 수 없다."
-            if (actor.Role != PlayerRole.Homeowner)
+            if (!CanUseTraps(actor.Role))
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.WrongRole);
             }

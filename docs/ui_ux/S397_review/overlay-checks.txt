@@ -1,0 +1,36 @@
+Bootstrap Play→오프라인 Game Main, 제품 Runtime/View. 체력·장비·조준·휠 상태와 메뉴 문맥 주입. 실제 G/네트워크 판정 검증 아님.
+PASS | 기본 조준점·밝기 ko
+PASS | 휠 Changed 즉시 조준점 숨김·45% ko
+PASS | 표시 연결이 입력 소유권을 임의 획득하지 않음 ko
+PASS | 휠 중 체력·잔탄·조준 갱신 보존 ko
+PASS | 닫힘 즉시 최신 조준·잔탄 복원 ko
+PASS | 메뉴는 휠 감쇠를 적용하지 않고 최신 HUD 유지 ko
+PASS | 메뉴 종료 입력 반환 ko
+PASS | 휠 닫힘이 종료된 HUD를 되살리지 않음 ko
+PASS | 기본 조준점·밝기 en
+PASS | 휠 Changed 즉시 조준점 숨김·45% en
+PASS | 표시 연결이 입력 소유권을 임의 획득하지 않음 en
+PASS | 휠 중 체력·잔탄·조준 갱신 보존 en
+PASS | 닫힘 즉시 최신 조준·잔탄 복원 en
+PASS | 메뉴는 휠 감쇠를 적용하지 않고 최신 HUD 유지 en
+PASS | 메뉴 종료 입력 반환 en
+PASS | 휠 닫힘이 종료된 HUD를 되살리지 않음 en
+PASS | 휠 비활성 즉시 복원
+PASS | 휠 재활성 최신 상태
+PASS | 휠 공급 해제 복원
+PASS | 전투 View 재활성 중 열린 휠 현재값 읽기
+PASS | 늦게 생성된 HUD도 열린 휠 조회
+PASS | 한 소유자 해제는 다른 휠 상태를 지우지 않음
+PASS | 마지막 휠 파괴 즉시 복원
+PASS | 타 소유자의 해제 요청으로 휠 상태 제거 불가
+PASS | 다른 씬 휠은 본인 HUD에 영향 없음
+PASS | 숨김/빈 목록/단일 항목은 휠 조정 해제 hidden
+PASS | 숨김/빈 목록/단일 항목은 휠 조정 해제 empty
+PASS | 숨김/빈 목록/단일 항목은 휠 조정 해제 single
+PASS | 체력 Clear 뒤 닫힘도 잔상 없음
+PASS | 표시 객체 파괴 후 소유권 없음
+PASS | 전투 View 파괴 후 표시 이벤트 구독 없음
+PASS | 씬 언로드가 남은 표시 소유권 제거
+PASS | 종료 후 입력 소유권 없음
+PASS | 실행 오류·예외 없음:
+PASS 34 checks, 36 captures. UI overlay connection only; physical G/data authority/multiplayer not tested.
