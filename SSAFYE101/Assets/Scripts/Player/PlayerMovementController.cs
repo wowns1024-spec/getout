@@ -42,7 +42,9 @@ namespace GetOut.Player
         private static readonly int VertId = Animator.StringToHash("Vert");
         private static readonly int StateId = Animator.StringToHash("State");
         private static readonly int IsJumpId = Animator.StringToHash("IsJump");
-
+        private static readonly int VertSpeedId = Animator.StringToHash("VertSpeed");
+        private static readonly int HitId = Animator.StringToHash("Hit");
+        private static readonly int IsDownId = Animator.StringToHash("IsDown");
 
         private void Awake()
         {
@@ -218,6 +220,14 @@ namespace GetOut.Player
             animator.SetFloat(VertId, AnimMoveDir.y, 0.1f, Time.deltaTime);
             animator.SetFloat(StateId, AnimIsRunning ? 1f : 0f, 0.1f, Time.deltaTime);
             animator.SetBool(IsJumpId, !AnimIsGrounded);
+            animator.SetFloat(VertSpeedId, VerticalVelocity);
+            //       damping 없이 그대로 — 부호가 바뀌는 순간이 중요하므로 보간하면 전환이 늦는다
+            bool isDown = health != null
+                && health.TryGetIncapacitation(out IncapacitationKind kind)
+                && HealthRules.BlocksMovement(kind);
+            animator.SetLayerWeight(1, isDown ? 0f : 1f);
+            animator.SetBool(IsDownId, isDown);
+
         }
         private void OnGUI()
         {
@@ -230,6 +240,13 @@ namespace GetOut.Player
             GUI.Label(new Rect(x, 50, 300, 20), $"스태미나: {Stamina:F1}");
             GUI.Label(new Rect(x, 70, 300, 20), $"UI focus: {InputFocus.IsUiFocused(gameObject.scene.handle)}");
 
+        }
+        /// 피격 연출 — HealthController가 값 변경을 감지했을 때 호출
+        public void PlayHitReaction()
+        {
+            // TODO: animator null 가드 후 SetTrigger
+            if (animator == null) return;
+            animator.SetTrigger(HitId);
         }
 
     }
