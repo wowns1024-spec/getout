@@ -271,7 +271,6 @@ namespace GetOut.Interaction.Network
             // 한 틱도 어긋나지 않게(UI 지적 2026-09-15: 틱 앞에서만 맞추면 손을 바꾼 틱에 새 손·옛 종류가 섞여 나갔다).
             // 틱 앞의 동기화는 입력 없는 틱과 RPC 로 바뀐 손을 위해 남긴다. 바뀔 때만 쓰므로 두 번 돌아도 싸다.
             RevalidateHand();
-            AdoptNewFreeSlotItem();
             SyncHeldEquipmentKind();
             SyncOperatingSafe();
             SyncTrapCounts();
