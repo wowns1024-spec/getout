@@ -84,11 +84,6 @@ namespace GetOut.Interaction.Network
         // 같은 양을 되쏘는 증폭이 생긴다. 사람 손은 한 틱(≈16ms)에 두 번 못 누르므로 정상 입력은 안 잘린다.
         private int _lastHandRequestTick = -1;
 
-        // 마지막으로 본 자유 칸의 인스턴스 번호(0 = 빈 칸). Host 전용 — 손 전환의 결과만 복제되면 되고
-        // 이 값은 "바뀌었나"를 재는 자에 불과하다. 번호로 보는 이유는 <b>자동 교환이 종류를 안 바꿀 수도
-        // 있어서</b>다(프라이팬을 들고 있다가 다른 프라이팬을 주우면 종류는 그대로고 번호만 바뀐다).
-        private int _lastFreeSlotItemId;
-
         // 계약 v1.2 요청분 — PlayerInputButton에 append될 자리(Slot1 = 6, Slot2 = 7, Slot3 = 8, Slot4 = 9).
         //
         // 착륙 전에는 이 비트를 읽지 않는다. NetworkButtons는 32비트 묶음이고 enum 값은 비트의 "자리 번호"라,
@@ -195,9 +190,6 @@ namespace GetOut.Interaction.Network
                 return;
             }
             _context?.RegisterRelay(Object.InputAuthority, this);
-            // 스폰 시점의 자유 칸을 이미 본 것으로 친다 — 안 그러면 첫 틱이 "새로 들어왔다"로 읽혀
-            // 경기 시작에 손이 자유 칸으로 튄다(지금은 빈 칸이지만 시작 지급이 늘면 바로 드러난다).
-            _lastFreeSlotItemId = CurrentFreeSlotItemId();
             HookFeedFailureLog();
         }
 
@@ -265,7 +257,6 @@ namespace GetOut.Interaction.Network
             }
             // 재고 변화(드롭·자동 교환·설치 완료·이탈)는 입력과 무관한 사건이라 입력 도착 전에 손부터 맞춘다.
             RevalidateHand();
-            AdoptNewFreeSlotItem();
             SyncHeldEquipmentKind();
             SyncOperatingSafe();
             SyncTrapCounts();
@@ -280,7 +271,6 @@ namespace GetOut.Interaction.Network
             // 한 틱도 어긋나지 않게(UI 지적 2026-09-15: 틱 앞에서만 맞추면 손을 바꾼 틱에 새 손·옛 종류가 섞여 나갔다).
             // 틱 앞의 동기화는 입력 없는 틱과 RPC 로 바뀐 손을 위해 남긴다. 바뀔 때만 쓰므로 두 번 돌아도 싸다.
             RevalidateHand();
-            AdoptNewFreeSlotItem();
             SyncHeldEquipmentKind();
             SyncOperatingSafe();
             SyncTrapCounts();
@@ -790,58 +780,6 @@ namespace GetOut.Interaction.Network
             {
                 SetHand(slot, kind);
             }
-        }
-
-        // 자유 칸에 새 장비가 들어오면 손이 그쪽으로 넘어간다 (사용자 확정 2026-09-14).
-        //
-        // <b>원문에는 없던 것이다.</b> GAME_RULES 380~391행은 칸 수와 자동 교환을 상세히 적으면서도
-        // "획득하면 손에 든다"는 말을 하지 않는다 — 정해진 적이 없는 자리라 사용자 결정으로 채운다.
-        // 근거는 하나다: 주운 것을 쓰려고 숫자키를 한 번 더 눌러야 하는데, 추격 중에는 그 한 번이 늦다.
-        //
-        // <b>획득과 자동 교환을 가르지 않는다.</b> 둘 다 "자유 칸의 실물이 바뀌었다"는 같은 사건이고,
-        // 쓰려고 집었다는 뜻도 같다. 그래서 종류가 아니라 인스턴스 번호로 본다 — 자동 교환은 종류가
-        // 같아도(프라이팬 → 다른 프라이팬) 번호가 바뀐다.
-        //
-        // 함정을 든 손도 빼앗는다. 획득은 E를 눌러야 일어나는 의도된 행동이라, 설치하려던 참에
-        // 사고로 뺏기는 경우가 없다. 기본 무기로 돌아가려면 숫자키 1이다.
-        //
-        // RevalidateHand 뒤에 선다 — 먼저 성립하지 않는 손을 되돌리고, 그다음에 새 실물을 든다.
-        private void AdoptNewFreeSlotItem()
-        {
-            if (_context == null)
-            {
-                return;
-            }
-            int itemId = CurrentFreeSlotItemId();
-            if (itemId == _lastFreeSlotItemId)
-            {
-                return;
-            }
-            _lastFreeSlotItemId = itemId;
-            if (itemId == 0 || HeldSlot == HandSlot.FreeSlot)
-            {
-                return; // 빈 칸이 된 것은 Revalidate 의 일이고, 이미 그 손이면 할 일이 없다
-            }
-            int actorId = ActorIds.From(Object.InputAuthority);
-            // 손을 바꿀 수 있는 상태인지는 숫자키와 같은 문을 지난다. 획득 자체가 상태이상·속박·돈보따리
-            // 운반 중에 막히므로(원문 387·388행) 여기 걸릴 일은 없지만, 막는 조건이 한 곳에 모여 있어야
-            // 나중에 획득 쪽 조건이 느슨해져도 손이 따라 새지 않는다.
-            if (!HandSelection.CanChangeHand(_context.IncapacitationSource, _context.Restraints, actorId, out _))
-            {
-                return;
-            }
-            SetHand(HandSlot.FreeSlot, TrapKind.None);
-        }
-
-        // 자유 칸의 인스턴스 번호. 빈 칸이면 0 — EquipmentItem 의 "0 = 없음"과 같은 뜻이다.
-        private int CurrentFreeSlotItemId()
-        {
-            if (_context == null)
-            {
-                return 0;
-            }
-            int actorId = ActorIds.From(Object.InputAuthority);
-            return _context.Equipment.TryGetDroppableItem(actorId, out EquipmentItem item) ? item.ItemId : 0;
         }
 
         // --- 손 선택 요청 (요청자 → Host) ---
