@@ -65,7 +65,7 @@ Figma `wVisIs5Xb5BGX0bP80dK7Z`의 공통 `219:23`, HUD `104:252`, 로비 `0:1`�
 - [x] 미지원 종류에서 원반까지 숨기는 경로 수정 및 전환 검사
 - [ ] 주먹·밀가루 전체 감지 형상 공급·표시 연결 — [Interaction 요청 초안](UI_S362_NEW_TRAP_GEOMETRY_REQUEST_0915.md), 아직 전송하지 않음
 - [x] main 0e1c 후보의 Host 집주인 6종 실입력 및 5피어 로비 복귀→다음 경기 HUD 회귀 — [실행 결과](UI_S362_MAIN_0E1C_LIVE_0915.md)
-- [ ] 비-Host 집주인 물리 G→Host 승인 성공 검증
+- [x] 비-Host 집주인 물리 G→Host 승인 성공 검증 — [실행 결과](UI_S362_CLIENT_HOMEOWNER_0915.md)
 - [ ] 남은 범위/검증 조건 해결 후 UI dev→UI main→전체 main 승격 및 다른 팀원 리뷰
 
 S401 설치/회수/완료 소비와 나머지 본게임 HUD 작업은 별도 남은 항목이다.
