@@ -136,11 +136,17 @@ namespace GetOut.Player
                         {
                             var reader = GetPropertyReader<float>(nameof(Health));
                             var (prev, curr) = reader.Read(previousBuffer, currentBuffer);
-                            if (curr < prev)                      // 줄었을 때만 — 부활 회복은 제외
-                                OnDamaged?.Invoke(prev, curr);
 
+                            if (curr < prev)   // 줄었을 때만 — 부활 회복은 제외
+                            {
+                                OnDamaged?.Invoke(prev, curr);
+                                movement?.PlayHitReaction();
+                            }
+
+                            // 게시는 감소 조건 밖 — 부활 회복도 HUD에 반영돼야 한다
                             if (isLocalAvatar)
-                                LocalPlayerHealth.Publish(mySceneHandle, this,curr, settings.MaxHealth);
+                                LocalPlayerHealth.Publish(mySceneHandle, this, curr, settings.MaxHealth);
+
                             break;
                         }
 
