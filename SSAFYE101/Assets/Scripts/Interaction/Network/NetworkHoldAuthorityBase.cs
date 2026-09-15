@@ -219,10 +219,14 @@ namespace GetOut.Interaction.Network
         }
 
         // 거짓 반환 = 역할 미확정·명부 부재. 구성은 어댑터 공통 프로브 한 곳을 지난다.
+        // 회수 시야 대상점을 올릴 방향 — 기본은 월드 up(바닥 원점 대상). 천장·벽에 붙는 대상(설치된 함정)은 재정의한다.
+        protected virtual Vector3 SightTargetNormal => Vector3.up;
+
         protected bool TryBuildSnapshot(PlayerRef player, out ActorSnapshot snapshot)
         {
             return ActorSnapshotProbe.TryBuild(Runner, _context, player, transform.position, transform,
-                InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _context.MatchElapsedSeconds, out snapshot);
+                InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _context.MatchElapsedSeconds, out snapshot,
+                SightTargetNormal);
         }
     }
 }

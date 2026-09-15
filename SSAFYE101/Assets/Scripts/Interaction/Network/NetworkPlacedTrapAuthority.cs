@@ -97,6 +97,10 @@ namespace GetOut.Interaction.Network
 
         public override InteractableKind Interactable => InteractableKind.PlacedTrap;
         public override int InteractableId => PlacementId;
+
+        // 회수 시야는 부착면 법선 쪽으로 목표를 올린다 — 천장 함정은 아래(방)로, 벽 함정은 벽 바깥으로. 월드 up 이면
+        // 천장 함정의 목표점이 천장 위로 나가 회수 시야가 영영 막힌다(집주인이 자기 천장 함정을 못 걷는 결함, 2026-09-15).
+        protected override Vector3 SightTargetNormal => transform.up;
         // 설치자만 후보다(역할 분리 2026-09-06). 도둑에게 후보였다면 은닉된 함정이 문·돈보따리보다 가까울 때
         // E를 가로채고(문이 안 열린다) 회수 거부 사유로 "여기 함정이 있다"가 새어 나갔다. 회수는 어차피
         // 설치자만 할 수 있다(NotTrapOwner)라 잃는 판정이 없다. 장부가 아니라 복제된 설치자로 답한다 — 클라이언트
