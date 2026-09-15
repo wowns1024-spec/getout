@@ -2352,6 +2352,18 @@ namespace GetOut.Network
             // 조회하는 쪽이 번호로 가리므로 아무도 못 읽는다.
             if (matchId.IsValid == false) { return; }
 
+            // 이 경기의 결과가 이미 확정돼 있으면 셀 것이 없다 (S15P21E101-410).
+            //
+            // 「성공했으면 시계가 그때 멈췄다」를 전제로 두면 안 된다. 멈추는 것과
+            // 켜는 것의 순서가 SDK 알림 도착 순서에 달려 있어서, 조립기 게시가
+            // 국면 종료 알림보다 먼저 오면 이 자리가 성공 뒤에 돈다. 그러면
+            // 확정 결과를 옆에 두고 5초 뒤 실패가 나간다 — 실측 두 판에서 그랬다.
+            //
+            // 세우는 쪽(MatchResultStore.SetFailure)에도 같은 가드가 있다.
+            // 여기 것은 「셀 필요가 없는 시계를 아예 안 켠다」이고, 그쪽 것이
+            // 마지막 방어다 — 켜는 자리는 늘어날 수 있고 세우는 자리는 하나다.
+            if (_resultStore.HasSettled && _resultStore.SettledMatchId == matchId) { return; }
+
             _failureWatchActive = true;
             _failureWatchStartedAt = Time.unscaledTimeAsDouble;
             _failureWatchMatchId = matchId;
@@ -2442,8 +2454,27 @@ namespace GetOut.Network
                 return MatchResultPublishFailure.NeverPublished(matchId);
             }
 
-            // 시도가 있었는데 여기 왔다는 것은 마지막이 거절이었다는 뜻이다 —
-            // 성공했으면 시계가 그때 멈췄다.
+            // 시도가 있었는데 여기 왔다는 것은 마지막이 거절이었다는 뜻이다.
+            //
+            // 그 전제가 깨진 적이 있다 (S15P21E101-410). 거절이 한 번도 없었는데
+            // 여기까지 온 판이 실측 두 벌에서 나왔고, 그때 아래 default 가 실려
+            // 「마지막사유=Incomplete」로 보였다 — MatchResultRejected 의 첫 멤버가
+            // Incomplete = 0 이라 default 와 같기 때문이다. 그 거짓 사유를 보고
+            // 조립기가 불완전한 결과를 올린 줄 알고 남의 모듈을 뒤졌다.
+            //
+            // 값은 바꾸지 않는다. LastRejection 은 계약 표면이고 거절 사유 표가
+            // 계약 5절·8절에 있어서, 열거형에 멤버를 더하면 그쪽 문서와 구현이
+            // 같이 움직인다. 대신 그 조합을 만나면 경고로 남긴다 —
+            // 사유 자체가 못 미더운 값이라는 것이 로그에 보여야 한다.
+            if (_hasLastPublishRejection == false)
+            {
+                Debug.LogWarning(
+                    $"실패 사유를 만들 수 없습니다 — 시도는 {_publishAttemptsThisMatch}회인데 " +
+                    $"거절 기록이 없습니다. 경기={matchId}. " +
+                    $"실리는 사유({default(MatchResultRejected)})는 「사유 없음」이지 실제 판정이 아닙니다.",
+                    this);
+            }
+
             return MatchResultPublishFailure.RepeatedlyRejected(
                 matchId,
                 _hasLastPublishRejection ? _lastPublishRejection : default,
@@ -3340,6 +3371,22 @@ namespace GetOut.Network
                     // 건다(LatchProvisionMatchId). 거는 자리가 셋이다 — Update 의
                     // 폴링, 등록, 백엔드를 놓기 직전. 그쪽 주석에 이유가 있다.
                     TryGetCurrentMatchId(out var beganMatchId);
+
+                    // 이 값이 유효하지 않으면 클라이언트가 한동안 번호를 모르는
+                    // 구간이 생긴다. S15P21E101-406 이 그 구간을 없애려던 티켓이고,
+                    // 실측 다섯 판에서 전부 유효해 취소했다 — 다만 「관측되지
+                    // 않았다」이지 「보장된다」가 아니다. Fusion 이 IsReady 전에
+                    // 복제를 마친다는 약속은 문서에 없다.
+                    //
+                    // 그래서 값을 남긴다. 깨지는 판이 나오면 이 줄에 찍히고,
+                    // 그것이 406 을 다시 열 조건이다. UX/UI 에도 그렇게 답했다.
+                    if (beganMatchId.IsValid == false)
+                    {
+                        Debug.LogWarning(
+                            "결과 제공을 번호 없이 엽니다 — 경기 백엔드를 찾은 시점에 " +
+                            "번호 복제가 아직 안 왔습니다. 폴링이 뒤에 겁니다. (S15P21E101-406)",
+                            this);
+                    }
 
                     _resultStore.OnMatchBegan(beganMatchId);
 
