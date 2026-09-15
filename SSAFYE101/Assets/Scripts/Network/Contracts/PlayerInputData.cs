@@ -101,6 +101,25 @@ namespace GetOut.Network
         AltFire = 4,
 
         /// <summary>들고 있는 아이템 내려놓기.</summary>
-        Drop = 5
+        Drop = 5,
+
+        // 이하 계약 v1.2 — 맨 뒤 append, 기존 숫자 보존 (S15P21E101-403, Interaction 요청)
+        // 전송은 v1.1과 같이 "눌려 있음" 상태다. Slot1~4는 소비자가
+        // GetPressed(previousButtons)로 에지를 검출해 쓰고, TrapWheel은 눌림 자체를 읽는다.
+        // 한 틱 펄스(큐)로 보내지 않는 이유: Slot 전환은 Host 확정이라 왕복이 필수인데,
+        // 입력이 한 번이라도 유실되면 전환이 통째로 사라진다. 상태로 보내면 누르고 있는
+        // 여러 틱 중 하나만 닿아도 에지가 선다 (J3 실측: 짧은 누름 2~6틱은 Host에 자주 못 닿음)
+        //
+        // 이름이 계약이다. Interaction이 Enum.GetName으로 확인하므로
+        // 이름 변경·순서 변경 시 손 전환이 예외 없이 꺼진 채 남는다.
+
+        /// <summary>1~4. 손에 들 슬롯 선택. 소비자가 에지로 판정.</summary>
+        Slot1 = 6,
+        Slot2 = 7,
+        Slot3 = 8,
+        Slot4 = 9,
+
+        /// <summary>G. 함정 휠. 누르고 있는 동안 참.</summary>
+        TrapWheel = 10,
     }
 }
