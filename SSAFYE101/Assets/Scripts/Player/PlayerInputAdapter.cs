@@ -92,14 +92,22 @@ namespace GetOut.Player
         // 여기에 Set() 으로 구조체를 담으면 네트워크로 나간다.
         public void CollectInput(NetworkInput input)
         {
-            // UI 포커스 중엔 빈 입력 — 이동·시점·버튼 전부 0. 호스트는 "입력 없음"으로 보고 멈춤.
-            // 누적값도 비운다 — 안 비우면 모달 닫는 순간 쌓인 마우스 델타가 한 번에 터진다
-            if (InputFocus.IsUiFocused(gameObject.scene.handle))
+            // UI 포커스 등급에 따라 다르게 막는다 (-407)
+            //   Modal — 이동·시점·버튼 전부 0. 로비·설정 같은 전체 화면 UI
+            //   Panel — 이동·시점·Slot1~4만 0, 게임플레이 키는 통과.
+            //           금고 키패드·함정 휠처럼 화면 일부만 덮는 UI
+            bool panelFocused = false;
+            if (InputFocus.TryGetKind(gameObject.scene.handle, out var focusKind))
             {
-                jumpQueued = false;
-                lookAccumulated = Vector2.zero;
-                input.Set(new PlayerInputData());       // 기본값 = 전부 0/false
-                return;
+                if (focusKind == InputFocusKind.Modal)
+                {
+                    // 누적값도 비운다 — 안 비우면 모달 닫는 순간 쌓인 마우스 델타가 한 번에 터진다
+                    jumpQueued = false;
+                    lookAccumulated = Vector2.zero;
+                    input.Set(new PlayerInputData());
+                    return;
+                }
+                panelFocused = true;
             }
 
             // PlayerInputData 인스턴스 생성
