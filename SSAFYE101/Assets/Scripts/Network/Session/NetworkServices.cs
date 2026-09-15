@@ -2553,8 +2553,17 @@ namespace GetOut.Network
         /// <list type="bullet">
         /// <item><c>Update</c> — 복제가 늦게 올 때 처음 읽히는 순간을 잡는다</item>
         /// <item><c>TryRegisterMatchResultPublisher</c> — 유효한 번호를 방금 읽은 자리</item>
-        /// <item><c>ReleaseMatchBackend</c> — 번호를 읽을 수 있는 마지막 순간</item>
+        /// <item><c>ReleaseMatchBackend</c> — <b>호스트</b>가 번호를 읽을 수 있는 마지막 순간</item>
         /// </list>
+        /// </para>
+        ///
+        /// <para>
+        /// <b>클라이언트에는 마지막 순간이 없다.</b> 그쪽은 백엔드를 스스로 놓지 않고
+        /// Fusion 이 씬을 내리면서 디스폰하는데, 그때 <c>IsReady</c> 가 꺼져 번호가
+        /// <c>None</c> 이 된다. 제공을 닫는 자리는 그보다 뒤다.
+        /// <b>2026-09-15 실측에서 닫는 자리에 latch 를 넣어 봤고 안 걸렸다</b>
+        /// (t394-latch). 그래서 클라이언트를 받치는 것은 <c>Update</c> 폴링 하나이고,
+        /// 실제로는 경기 시작 직후에 걸려 닫힐 때까지 수십 초가 남는다.
         /// </para>
         ///
         /// <para>
@@ -2615,9 +2624,17 @@ namespace GetOut.Network
             //    지난 판의 번호가 나간다 — 실패 판정이 나는 판이 정확히 그 경우다.
             //    2026-09-14 에 그렇게 돼 있었고 UX/UI 가 잡았다 (티켓 394).
             //
-            // ⚠️ 여기서 현재 번호를 물어서도 안 된다. 파티 로비 복귀는
-            //    RestorePreGameScene 이 경기 백엔드를 먼저 놓고 그다음에 씬 전환을
-            //    시작하므로, 이 자리에서 번호를 못 읽는 것이 예외가 아니라 정상 경로다.
+            // ⚠️ 여기서 현재 번호를 물어서도 안 된다 — 물어도 못 읽는다.
+            //    양쪽 피어가 각각 다른 이유로 그렇다.
+            //
+            //    호스트   파티 로비 복귀가 RestorePreGameScene 에서 백엔드를 먼저 놓는다
+            //    클라이언트 Fusion 이 씬을 내리면서 백엔드를 먼저 디스폰한다 —
+            //            FusionMatchBackend.Despawned 가 IsReady 를 끄므로
+            //            그 뒤의 MatchId 는 None 이다
+            //
+            //    2026-09-15 실측(t394-latch)에서 확인했다. 폴링을 끄고 돌렸더니
+            //    닫는 자리에 latch 를 넣어도 클라이언트는 Match(none) 그대로였다.
+            //    「닫을 때 다시 읽으면 된다」는 길은 여기서 닫힌다.
             var closingMatchId = _resultStore.ProvisionMatchId;
 
             _resultStore.CloseProvision();
@@ -3224,6 +3241,7 @@ namespace GetOut.Network
 
             BeginLookingForMatchBackend();
         }
+
 #endif
 
         /// <summary>
