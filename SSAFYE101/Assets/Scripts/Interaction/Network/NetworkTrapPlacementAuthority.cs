@@ -74,7 +74,10 @@ namespace GetOut.Interaction.Network
         // 감지 반경의 진실은 실물 프리팹의 감지 트리거다(사용자 결정 2026-09-07: 정의값 안 씀, 프리팹값으로 간다).
         // 미리보기 원반·다른 함정과의 간격·관통 검사가 이 값을 쓴다. 프리팹이나 트리거가 없으면 정의값으로 물러나고
         // 한 번 경고한다 — 그 종류는 어차피 스폰도 안 된다(배선 필요).
+        // 트리거의 중심도 같이 읽는다(실물 루트 기준 로컬, 자식 오프셋·스케일 반영) — 미리보기가 UI 에 실제 감지 구의
+        // 월드 중심을 주기 위해서다(UI 362 요청: 링을 자리 위에 그리면 프리팹 center 0.3 만큼 어긋난다).
         private readonly Dictionary<TrapKind, float> _triggerRadii = new Dictionary<TrapKind, float>();
+        private readonly Dictionary<TrapKind, Vector3> _triggerCenters = new Dictionary<TrapKind, Vector3>();
 
         private float DetectionRadiusFor(TrapKind kind, in TrapDefinition definition)
         {
@@ -83,6 +86,7 @@ namespace GetOut.Interaction.Network
                 return cached;
             }
             float radius = definition.DetectionRadius;
+            Vector3 localCenter = Vector3.zero;
             NetworkPlacedTrapAuthority prefab = FindPrefab(kind);
             SphereCollider trigger = null;
             if (prefab != null)
@@ -100,12 +104,15 @@ namespace GetOut.Interaction.Network
             {
                 Vector3 scale = trigger.transform.lossyScale;
                 radius = trigger.radius * Mathf.Max(scale.x, Mathf.Max(scale.y, scale.z));
+                // 실물이 설치 자세(Position·Rotation)로 스폰되므로 루트 기준 로컬 중심을 그 자세로 돌리면 월드 중심이다.
+                localCenter = prefab.transform.InverseTransformPoint(trigger.transform.TransformPoint(trigger.center));
             }
             else
             {
                 Debug.LogWarning($"[NetworkTrapPlacementAuthority] {kind} 실물 프리팹의 감지 트리거(SphereCollider)를 못 찾았다 — 정의값 {radius}로 잰다(배선 필요)", this);
             }
             _triggerRadii[kind] = radius;
+            _triggerCenters[kind] = localCenter;
             return radius;
         }
 
@@ -151,6 +158,7 @@ namespace GetOut.Interaction.Network
             {
                 // 확정 뒤 2초 안의 재클릭 — 무응답이면 "눌렀는데 아무 일도 없다"라 사유를 돌려준다(게이지가 이미 돈다).
                 _context.NotifyDenied(Object.InputAuthority, InteractionDenial.TrapPlacement(HoldDenyReason.AlreadyInProgress));
+                NotifyWork(kind, 0, TrapWorkOutcome.Denied, HoldDenyReason.AlreadyInProgress, HoldCancelReason.None);
                 return false;
             }
             TrapPlacementRule rule = GetRule(kind);
@@ -162,6 +170,7 @@ namespace GetOut.Interaction.Network
             if (!TryMeasureAimed(kind, out TrapSiteMeasurement measurement) || !measurement.HasSite)
             {
                 _context.NotifyDenied(Object.InputAuthority, InteractionDenial.TrapPlacement(HoldDenyReason.NoPlacementSite));
+                NotifyWork(kind, 0, TrapWorkOutcome.Denied, HoldDenyReason.NoPlacementSite, HoldCancelReason.None);
                 return false;
             }
             if (!TryBuildSnapshot(measurement.Point, out ActorSnapshot snapshot))
@@ -175,6 +184,7 @@ namespace GetOut.Interaction.Network
             {
                 _lockedKind = TrapKind.None;
                 _context.NotifyDenied(Object.InputAuthority, InteractionDenial.TrapPlacement(verdict.Reason));
+                NotifyWork(kind, 0, TrapWorkOutcome.Denied, verdict.Reason, HoldCancelReason.None);
                 return false;
             }
             _activeRule = rule;
@@ -198,7 +208,14 @@ namespace GetOut.Interaction.Network
             // 잠금 해제가 목적이라 스냅샷 구성 실패와 무관하게 반드시 푼다.
             _context.TrapSiteSource.ReleaseSite(PlacerActorId);
             _context.NotifyDenied(Object.InputAuthority, InteractionDenial.TrapPlacementCanceled(reason));
+            NotifyWork(_activeKind, 0, TrapWorkOutcome.Canceled, HoldDenyReason.None, reason);
             ClearPlacement();
+        }
+
+        // 함정 UI 가 받는 결과 한 줄(TrapWorkFeed). 공통 거부 통지와 별개로 "어느 작업이 어떻게 끝났나"를 알린다.
+        private void NotifyWork(TrapKind kind, int placementId, TrapWorkOutcome outcome, HoldDenyReason deny, HoldCancelReason cancel)
+        {
+            _context?.NotifyTrapWork(Object.InputAuthority, TrapWorkKind.Placing, kind, placementId, outcome, deny, cancel);
         }
 
         public override void FixedUpdateNetwork()
@@ -218,8 +235,9 @@ namespace GetOut.Interaction.Network
             if (!verdict.Allowed)
             {
                 _activeRule.AbandonPlacement(in snapshot);
-                _context.NotifyDenied(Object.InputAuthority,
-                    InteractionDenial.TrapPlacementCanceled(HoldReasonMapping.ToCancelReason(verdict.Reason, snapshot.Incapacitation)));
+                HoldCancelReason cancel = HoldReasonMapping.ToCancelReason(verdict.Reason, snapshot.Incapacitation);
+                _context.NotifyDenied(Object.InputAuthority, InteractionDenial.TrapPlacementCanceled(cancel));
+                NotifyWork(_activeKind, 0, TrapWorkOutcome.Canceled, HoldDenyReason.None, cancel);
                 ClearPlacement();
                 return;
             }
@@ -238,6 +256,13 @@ namespace GetOut.Interaction.Network
             if (_activeRule.TryCompletePlacement(in snapshot, out int placementId))
             {
                 SpawnPlacedTrap(_activeKind, placementId, position, rotation);
+                // 설치 성공의 기준 = 완료 재검증 통과·수량 소모·장부 등록(코어) + 실물 스폰(위) 까지 끝난 시점.
+                NotifyWork(_activeKind, placementId, TrapWorkOutcome.Completed, HoldDenyReason.None, HoldCancelReason.None);
+            }
+            else
+            {
+                // 2초 뒤 재검증에서 떨어졌다 — 시작은 됐으니 거부가 아니라 취소다.
+                NotifyWork(_activeKind, 0, TrapWorkOutcome.Canceled, HoldDenyReason.None, HoldCancelReason.EligibilityLost);
             }
             ClearPlacement();
         }
@@ -271,6 +296,7 @@ namespace GetOut.Interaction.Network
             }
             TrapSiteProbeSettings probeSettings = _context.TrapSiteProbeSettings;
             float radius = DetectionRadiusFor(kind, in definition);
+            Vector3 triggerCenter = _triggerCenters.TryGetValue(kind, out Vector3 cachedCenter) ? cachedCenter : Vector3.zero;
             bool locked = IsPlacing;
             Vector3 position;
             Quaternion rotation;
@@ -281,13 +307,15 @@ namespace GetOut.Interaction.Network
                 rotation = LockedRotation;
                 if (!_aim.TryGetPhysicsScene(out PhysicsScene physics))
                 {
-                    return new TrapPlacementPreview(true, true, true, HoldDenyReason.None, kind, position, rotation, radius);
+                    return new TrapPlacementPreview(true, true, true, HoldDenyReason.None, kind, position, rotation, radius,
+                        TrapPlacementPreview.DetectionCenterOf(position, rotation, triggerCenter), true);
                 }
                 // 잠긴 표면(콜라이더·분류)은 복제되지 않는다 — 잠기기 직전 프레임에 이 피어가 조준하던 표면을 쓴다.
                 // 잠긴 뒤 표면 분류가 바뀌는 일은 없고(고정 지형), 지연으로 한 프레임 어긋나도 같은 바닥이다.
                 facts = TrapSiteProbe.MeasureFacts(position, rotation * Vector3.up, _lastPreviewSurface, transform, radius, in probeSettings, physics);
                 facts = new TrapPlacementSite(_lastPreviewSurfaceKind, facts.IsInBlockedZone, facts.DistanceToNearestTrapBoundary,
-                    facts.DistanceToNearestOtherPlayer, facts.DetectionIntersectsBlockingGeometry, facts.ParentObjectId);
+                    facts.DistanceToNearestOtherPlayer, facts.DetectionIntersectsBlockingGeometry, facts.ParentObjectId,
+                    facts.HasSpaceBelow, facts.SurfaceSupportsFootprint, facts.SurfaceCarriesWall);
             }
             else
             {
@@ -296,7 +324,8 @@ namespace GetOut.Interaction.Network
                 rotation = measurement.Rotation;
                 if (!measurement.HasSite)
                 {
-                    return new TrapPlacementPreview(true, false, false, HoldDenyReason.NoPlacementSite, kind, position, rotation, radius);
+                    return new TrapPlacementPreview(true, false, false, HoldDenyReason.NoPlacementSite, kind, position, rotation, radius,
+                        TrapPlacementPreview.DetectionCenterOf(position, rotation, triggerCenter), true);
                 }
                 facts = measurement.Facts;
                 _lastPreviewSurface = measurement.Surface;
@@ -311,7 +340,9 @@ namespace GetOut.Interaction.Network
             ActorSnapshot actor = new ActorSnapshot(actorId, role, Vector3.Distance(transform.position, position), true,
                 incapacitation, _context.MatchElapsedSeconds);
             HoldRuleVerdict verdict = TrapPlacementRule.JudgeSite(in definition, _context.TrapPlacementSettings, in actor, in facts);
-            return new TrapPlacementPreview(true, verdict.Allowed, locked, verdict.Reason, kind, position, rotation, radius);
+            // 감지 형상: 중심은 실물 트리거의 월드 중심, 부착면 뒤쪽은 발동 제외(TrapSurfaceSide) — UI 가 그대로 그린다.
+            return new TrapPlacementPreview(true, verdict.Allowed, locked, verdict.Reason, kind, position, rotation, radius,
+                TrapPlacementPreview.DetectionCenterOf(position, rotation, triggerCenter), true);
         }
 
         // 잠금 직전 프레임의 표면(콜라이더·분류) — 잠긴 동안의 미리보기가 쓴다(위 주석).
@@ -339,8 +370,12 @@ namespace GetOut.Interaction.Network
                 TrapPlacementSite facts = TrapSiteProbe.MeasureFacts(_lockedSite.Point, _lockedSite.Normal, _lockedSite.Surface,
                     transform, DetectionRadiusFor(_lockedKind, in definition), _context.TrapSiteProbeSettings, physics);
                 // 표면 분류는 잠금 시점 값 — 잠긴 뒤 콜라이더가 사라졌어도(디스폰) 분류는 그대로다.
+                // 아래 공간은 다시 잰 값을 그대로 실어야 한다 — 빠뜨리면 생성자 기본값 false 가 들어가
+                // "아래 공간을 요구하는 종류"(붕괴)가 잠긴 뒤 매 틱 NoSpaceBelowTrap 으로 취소된다.
+                // 시작은 되는데 완료가 안 되는 모양이라 화면에서는 게이지만 헛돈다(2026-09-13 실측).
                 site = new TrapPlacementSite(_lockedSite.Facts.Surface, facts.IsInBlockedZone, facts.DistanceToNearestTrapBoundary,
-                    facts.DistanceToNearestOtherPlayer, facts.DetectionIntersectsBlockingGeometry, facts.ParentObjectId);
+                    facts.DistanceToNearestOtherPlayer, facts.DetectionIntersectsBlockingGeometry, facts.ParentObjectId,
+                    facts.HasSpaceBelow, facts.SurfaceSupportsFootprint, facts.SurfaceCarriesWall);
                 return true;
             }
             if (!TryMeasureAimed(CurrentKind, out TrapSiteMeasurement measurement) || !measurement.HasSite)

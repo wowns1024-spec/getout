@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace GetOut.Interaction
@@ -65,6 +65,18 @@ namespace GetOut.Interaction
                 return false;
             }
             _placements[placementId] = placement.WithState(TrapPlacementState.Active);
+            return true;
+        }
+
+        // 앞 국면이 열린 순간에 부른다. 이 시각이 지나야 다시 열린다 — 남은 시간을 세는
+        // 타이머 대신 시각 하나로 대신한다.
+        public bool MarkRearming(int placementId, float atSeconds)
+        {
+            if (!_placements.TryGetValue(placementId, out TrapPlacement placement))
+            {
+                return false;
+            }
+            _placements[placementId] = placement.WithRearmAt(atSeconds);
             return true;
         }
 

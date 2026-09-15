@@ -11,7 +11,7 @@ namespace GetOut.Interaction.Network
     // 탈출 확정은 언제나 ① 개인 결과 확정 → ② 탈출로 소진 마킹 → ③ 종료 판정이
     // 한 호출 안에서 원자적으로 끝난다 — 그 순서는 코어의 Resolve* 안에 있고, 어댑터는
     // 순서를 다시 만들지 않는다(만들면 순서 계약이 두 곳이 된다).
-    public sealed class NetworkMatchAuthority : NetworkBehaviour
+    public sealed class NetworkMatchAuthority : NetworkBehaviour, IMatchResultSource
     {
         [SerializeField] private InteractionLedgerContext _context;
 
@@ -27,6 +27,9 @@ namespace GetOut.Interaction.Network
 
         public MatchEndReason EndReason => (MatchEndReason)EndReasonState;
 
+        // 결과 조립(IMatchResultSource)이 읽는 승패 — 복제 값 그대로다.
+        public bool HomeownerWon => HomeownerWins;
+
         // 배우별 복제 — 결과 화면용(개인 결과·속박 통계). 색인은 도둑 명부 순서(코어와 동일)이고
         // 값은 Host 장부의 사본이다. 판정과 집계는 전부 코어가 하고 여기는 옮겨 적기만 한다.
         // "정확히 5인 시작"이라 도둑은 최대 4명 — 명부가 더 길면 앞 4명만 복제하고 경고한다.
@@ -41,7 +44,31 @@ namespace GetOut.Interaction.Network
         // 케이블타이는 집주인만 쓰므로 속박 확정 총합이 곧 집주인의 속박 성공 횟수다.
         [Networked] public byte HomeownerRestrainCount { get; private set; }
 
+        // 경기 번호 — 명부가 선 순간의 경기 번호를 Network 의 복제용 int 로 명부 옆에 복제한다.
+        // 0 = 미설정(복제 기본값). 결과를 읽는 쪽이 "이 명부·결과가 어느 경기의 것인가"를 물을 값이다.
+        //
+        // 단계가 둘이다. Host 는 명부를 세우면서 그 시점의 번호를 같이 복제하고(여기), 각 피어는
+        // 복제돼 온 그 번호를 읽어 결과를 조립한다 — 조립 때 현재 번호를 다시 묻지 않는다.
+        // 현재 번호를 가져와 옛 결과에 붙이면 "다른 경기의 데이터에 번호가 붙는" 상태로 되돌아간다.
+        //
+        // 번호가 아직 없으면(백엔드보다 명부가 먼저 선 틱) 찍지 않고 보류로 들고 있다가 매 틱 다시
+        // 본다. 보류의 정체·취소 규칙은 MatchIdStamp 에 있다 — 옛 명부에 새 번호가, 새 명부에
+        // 옛 번호가 붙지 않는다.
+        [Networked] private int MatchIdState { get; set; }
+
+        // Host 로컬 — 보류와 그 표. 복제하지 않는다(Host 안에서만 쓰는 값).
+        private readonly MatchIdStamp _matchIdStamp = new MatchIdStamp();
+        private int _matchIdTag;
+
         public int ThiefCount => ThiefCountState;
+
+        // 결과에 붙은 경기 번호(복제용 int). 거짓 = 아직 안 찍혔다 — 번호를 기다리는 중이거나,
+        // 번호 없이 끝난 판이다. 읽는 쪽은 Network 의 MatchId.FromNetworkValue 로 되돌린다.
+        public bool TryGetMatchId(out int networkValue)
+        {
+            networkValue = MatchIdState;
+            return networkValue != MatchIdStamp.NotSet;
+        }
 
         // 명부 열거 — 색인 순서가 코어 명부 순서다.
         public bool TryGetThiefActorId(int index, out int actorId)
@@ -118,6 +145,13 @@ namespace GetOut.Interaction.Network
             _changeDetector = GetChangeDetector(ChangeDetector.Source.SimulationState);
         }
 
+        // 씬이 바뀐다 — 번호 보류를 닫는다. 이 어댑터는 경기 씬의 것이라 다음 경기의 번호가
+        // 이 명부에 붙을 길을 여기서 끊는다(찍힌 값은 그대로다).
+        public override void Despawned(NetworkRunner runner, bool hasState)
+        {
+            _matchIdStamp.Cancel();
+        }
+
         // 개인 결과 복제가 바뀌면(탈출·체포·이탈·명부 도착) 관전 대상 집합이 달라졌을 수 있다 —
         // 누가 바뀌었는지는 싣지 않는다(받는 쪽이 명부를 다시 거른다 — Network 216 계약).
         public override void Render()
@@ -145,7 +179,30 @@ namespace GetOut.Interaction.Network
                 return;
             }
             _context.InitializeMatch(thiefActorIds);
+            // 명부가 섰다 — 그 시점의 경기 번호를 같은 자리에서 찍는다. InitializeMatch 가 던지면
+            // 여기 오지 않으므로(도둑 0명 전례) 명부 없는 판에 번호가 붙지 않는다. 번호가 아직 없으면
+            // 보류로 두고 FixedUpdateNetwork 가 매 틱 다시 본다. 다시 초기화가 돌면 옛 보류는 표가
+            // 낡아 버려진다.
+            _matchIdTag = _matchIdStamp.BeginRoster();
+            MatchIdState = MatchIdStamp.NotSet;
+            HostTryStampMatchId();
             SyncEndState();
+        }
+
+        // 번호 공급자를 본다 — 있으면 지금 명부의 표로 찍고 복제한다. 공급자가 없는 씬(단독 검증·
+        // [테스트전용] 자체 시계)은 번호가 올 곳이 없으니 보류를 닫는다.
+        private void HostTryStampMatchId()
+        {
+            IMatchPhaseBridge bridge = _context.MatchPhaseBridge;
+            if (bridge == null)
+            {
+                _matchIdStamp.Cancel();
+                return;
+            }
+            if (bridge.TryGetCurrentMatchId(out int networkValue) && _matchIdStamp.TryStamp(_matchIdTag, networkValue))
+            {
+                MatchIdState = networkValue;
+            }
         }
 
         // 하수구 탈출 확정 — Settled가 거짓이면 이미 확정된 도둑의 완료 통보였다는 뜻이고,
@@ -263,7 +320,16 @@ namespace GetOut.Interaction.Network
         // 경기가 끝난 뒤에도 남은 예약은 그대로 내린다(차는 이미 떠났고 몸만 남아 있으면 안 된다).
         public override void FixedUpdateNetwork()
         {
-            if (!HasStateAuthority || _pendingAvatarRemovals.Count == 0)
+            if (!HasStateAuthority)
+            {
+                return;
+            }
+            // 명부가 번호보다 먼저 선 판 — 번호가 올 때까지 매 틱 본다(찍히거나 닫히면 멈춘다).
+            if (_matchIdStamp.IsPending)
+            {
+                HostTryStampMatchId();
+            }
+            if (_pendingAvatarRemovals.Count == 0)
             {
                 return;
             }
@@ -377,6 +443,12 @@ namespace GetOut.Interaction.Network
             if (_context.Match.IsEnded && _context.MatchPhaseBridge != null)
             {
                 _context.MatchPhaseBridge.TryEndMatch();
+            }
+            // 경기가 끝나면 번호 보류를 닫는다 — 번호 없이 끝난 판에 늦게 온 번호를 붙이지 않는다.
+            // 찍힌 판은 영향이 없다(보류가 이미 닫혀 있다).
+            if (_context.Match.IsEnded)
+            {
+                _matchIdStamp.Cancel();
             }
         }
 

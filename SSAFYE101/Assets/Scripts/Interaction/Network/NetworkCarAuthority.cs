@@ -51,6 +51,7 @@ namespace GetOut.Interaction.Network
         private CarDepartureRule _departureRule;
         private bool _seatCountWarned;
 
+        public override InteractableKind Interactable => InteractableKind.EscapeCar;
         // "정원은 도둑 전원인 최대 4명" — 집주인에게는 후보가 아니다(역할 분리 2026-09-06).
         public override bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole) => requesterRole == PlayerRole.Thief;
 

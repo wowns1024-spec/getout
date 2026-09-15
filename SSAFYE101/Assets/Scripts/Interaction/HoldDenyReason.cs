@@ -23,6 +23,7 @@ namespace GetOut.Interaction
         TargetKnockoutTooShort,  // 대상 기절 잔여가 적용 시간 미만 (시작 불가 — 완주 불가능한 홀드)
         NoPlacementSite,         // 설치 후보 지점이 없음 (아무 표면도 조준하지 않음)
         InvalidTrapSurface,      // 이 함정이 붙을 수 없는 표면 분류 (분류 없는 표면 포함)
+        NoSpaceBelowTrap,        // 아래에 떨어질 공간이 없다 — 바닥이 꺼지는 종류를 최하층·야외에 깔 수 없다
         TrapZoneBlocked,         // 설치 금지 영역 (하수구 사용 위치 등)
         TrapTooClose,            // 다른 함정의 트리거 경계와 최소 간격 미만
         PlayerTooClose,          // 다른 플레이어와 최소 설치 거리 이내이거나 충돌 영역 겹침
@@ -36,5 +37,7 @@ namespace GetOut.Interaction
         TargetBusy,              // 다른 배우가 이미 이 대상을 잡고 있음 (대상당 홀드 하나)
         CarryingMoneyBag,        // 돈보따리 운반 중 — 함정 설치 불가(일반 장비와 같이 함정 슬롯도 잠긴다, 사용자 확정 2026-09-06)
         AlreadyInProgress,       // 같은 배우의 진행 중 홀드에 다시 시작 요청 (설치 확정 뒤 2초 안의 재클릭 — 게이지가 이미 돌고 있다)
+        TrapOverhangsSurface,    // 부착면이 함정 발자국을 못 받친다 — 가장자리에 걸쳐 몸체가 허공으로 나간다
+        TrapWouldUndermineWall,  // 없앨 면 위에 벽이 서 있다 — 받치던 바닥이 사라지면 벽 밑이 뚫린다
     }
 }

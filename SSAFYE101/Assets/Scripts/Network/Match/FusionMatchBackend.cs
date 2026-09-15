@@ -62,6 +62,69 @@ namespace GetOut.Network
         private int SessionStartTick => MatchClock.FromStored(StoredSessionStartTick);
 
         /// <summary>
+        /// 이 경기의 식별 번호. <b>0 은 「아직 안 찍힘」이다</b> —
+        /// <see cref="StoredSessionStartTick"/> 과 같은 규약이고,
+        /// <c>MatchId</c> 의 미설정과도 같은 값이다.
+        ///
+        /// <para>
+        /// <b>왜 결과에 번호가 필요한가.</b> 결과 조립은 명부·개인 결과·종료 사유를
+        /// 각각 다른 곳에서 읽어 모은다. 그 사이에 경기가 바뀌면 <b>서로 다른 경기의
+        /// 조각이 한 결과로 묶인다</b> — 예외도 로그도 없이 남의 경기 결과가 화면에 뜬다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>⚠️ <see cref="StoredSessionStartTick"/> 과 합치지 않는다.</b>
+        /// 둘 다 <c>Spawned</c> 에서 찍히지만 <b>뜻이 다르다</b> —
+        /// 하나는 시계의 기준점이고 하나는 「이 데이터가 이 경기 것인가」의 답이다.
+        /// 합쳐 두면 <b>시계만 다시 맞춰야 하는 날(준비 시간 재시작 같은) 경기 번호가
+        /// 같이 바뀌어</b>, 이미 나간 결과가 지난 경기 것으로 판정된다.
+        /// </para>
+        ///
+        /// <para>
+        /// 전에는 둘 다 <c>Tick</c> 에서 뽑아 값까지 같아졌는데, 지금은 번호를 UTC
+        /// 시계에서 뽑아 겹치지 않는다. <b>그래도 나눠 두는 이유는 위와 같다</b> —
+        /// 값이 다른 것과 뜻이 다른 것은 별개다.
+        /// </para>
+        /// </summary>
+        [Networked]
+        private int StoredMatchNumber { get; set; }
+
+        /// <summary>
+        /// 이 경기의 번호. <b>스폰 전에는 <see cref="GetOut.Network.MatchId.None"/> 이다.</b>
+        ///
+        /// <para>
+        /// <see cref="IsReady"/> 를 먼저 보는 이유는 디스폰된 뒤 <c>[Networked]</c>
+        /// 접근 자체가 터지기 때문이다 — <see cref="IsHost"/> 와 같은 방어다.
+        /// </para>
+        /// </summary>
+        public MatchId MatchId
+            => IsReady ? MatchId.FromNetworkValue(StoredMatchNumber) : MatchId.None;
+
+        /// <summary>
+        /// 새 경기 번호를 만든다. <b>Host 에서 한 번만 읽고 복제된다.</b>
+        ///
+        /// <para>
+        /// <b>왜 시계에서 뽑나.</b> 세션 안에서 다시 쓰이지 않을 값이 필요한데,
+        /// 백엔드는 경기가 끝나면 디스폰돼서 <b>「지난 번호가 무엇이었나」를 들고 있을
+        /// 자리가 없다.</b> 밖에 카운터를 두면 그 카운터의 수명을 또 관리해야 한다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>100ns 틱을 약 0.1초 단위로 줄여 담는다.</b> <c>int</c> 로 복제해야 해서
+        /// 폭을 줄이는데, 이 해상도면 한 바퀴가 7년이라 한 세션에서 재사용될 일이 없다.
+        /// 같은 값이 두 번 나오려면 <b>두 경기가 같은 0.1초에 서야</b> 하는데,
+        /// 씬 전환만으로도 그보다 오래 걸린다.
+        /// </para>
+        /// </summary>
+        private static int NextMatchNumber()
+        {
+            var value = (int)((System.DateTime.UtcNow.Ticks >> 20) & 0x7FFFFFFF);
+
+            // 0 은 「아직 안 찍힘」이라 쓸 수 없다. 7년에 한 번 오는 값이지만 막아 둔다.
+            return value == 0 ? 1 : value;
+        }
+
+        /// <summary>
         /// 경기 시작이 막힌 사유. 비어 있으면 막히지 않았다.
         ///
         /// <para>
@@ -222,6 +285,29 @@ namespace GetOut.Network
                 // 준비 시작이 여기다. 이 백엔드는 본게임 씬을 다 읽은 뒤에 뜨므로
                 // 스폰 시점이 곧 경기 세션의 0초다.
                 StoredSessionStartTick = MatchClock.ToStored(Runner.Tick);
+
+                // 경기 번호도 같은 자리에서 찍는다.
+                //
+                // Runner.Tick 을 쓰다가 UTC 시계로 바꿨다 (2026-09-14).
+                // 결함을 봐서가 아니다 — 실측에서 Tick 은 한 세션 안에서 단조였다.
+                //
+                //   14157 → 34087 → 35614     씬 전환 둘을 건너 64.0 틱/초
+                //
+                // 바꾸는 이유는 전제 수다. Tick 이 서려면 둘이 필요하다.
+                //
+                //   ① 한 세션 안에서 단조일 것          실측으로 확인됐다
+                //   ② 세션 경계에서 결과 캐시가 비워질 것  NetworkServices 의
+                //      HandleLobbyExited 가 해 준다. 다만 이건 설계 근거로 삼은
+                //      것이 아니라 나중에 코드를 읽다가 안 것이다
+                //
+                // Tick 은 러너 수명에 매인 값이라 러너가 새로 서면 0 부터 다시 센다.
+                // 한 Play 안에서도 방을 나갔다 들어오면 새 러너라 작은 값이 다시
+                // 나온다. 「이 데이터가 이 경기 것인가」를 답하는 값이 그 성질에
+                // 기대지 않는 편이 낫다 — UTC 는 러너 수명과 무관하다.
+                //
+                // Host 에서 한 번 읽어 복제되므로 전 피어가 같다. 자릿수를 줄여
+                // int 에 담는 방법은 NextMatchNumber 주석에 적었다.
+                StoredMatchNumber = NextMatchNumber();
 
                 // Fusion 은 네트워크 오브젝트를 재사용한다. 지난 경기의 차단 사유가
                 // 남으면 새 판이 시작부터 막힌다 — 여기서 비우는 것이 유일한 자리다.

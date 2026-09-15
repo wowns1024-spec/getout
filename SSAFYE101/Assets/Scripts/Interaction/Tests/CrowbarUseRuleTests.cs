@@ -10,7 +10,7 @@ namespace GetOut.Interaction.Tests
         private const int Operator = 1;   // 금고 조작 권한을 가진 도둑
         private const int Other = 2;      // 권한 없는 다른 도둑
         private const int Homeowner = 9;
-        private const float HoldSeconds = 3f;
+
         private const float MaxDist = 2f;
 
         private SafeOperatorSourceStub _operators;
@@ -22,7 +22,7 @@ namespace GetOut.Interaction.Tests
             dialDigitCount: 4, dialPoolMin: 1, dialPoolMax: 9,
             dialMissesPerBeep: 3, lockRequiredStreak: 4, openGaugeAmount: 3f);
 
-        internal static CrowbarSettings Settings() => new CrowbarSettings(HoldSeconds, MaxDist);
+        internal static CrowbarSettings Settings() => new CrowbarSettings(MaxDist);
 
         // 기본값은 "쓸 수 있는 상태" — 각 테스트는 어긋내고 싶은 조건 하나만 바꾼다.
         internal static ActorSnapshot Thief(
@@ -50,20 +50,21 @@ namespace GetOut.Interaction.Tests
             Assert.Throws<ArgumentNullException>(() => new CrowbarUseRule(_progress, null, _restraints, Settings()));
             Assert.Throws<ArgumentNullException>(() => new CrowbarUseRule(_progress, _operators, null, Settings()));
             Assert.Throws<ArgumentException>(() => new CrowbarUseRule(_progress, _operators, _restraints, default));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new CrowbarSettings(0f, MaxDist));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new CrowbarSettings(HoldSeconds, 0f));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new CrowbarSettings(0f));
         }
 
         [Test]
-        public void HoldSeconds_ComesFromSettings()
+        public void 즉시형이라_홀드_규칙이_아니다()
         {
-            Assert.AreEqual(HoldSeconds, _rule.HoldSeconds);
+            // "빠루·락픽 단계 생략은 Host가 요청을 승인하는 즉시 해당 단계를 완료 처리한다"(GAME_RULES).
+            // 홀드 규칙이면 홀드 엔진이 시간을 재는데, 빠루는 판정 한 번과 커밋 한 번이 전부다.
+            Assert.IsFalse(typeof(IHoldInteractionRule).IsAssignableFrom(typeof(CrowbarUseRule)));
         }
 
         [Test]
-        public void OperatorWithCrowbar_CanBegin()
+        public void OperatorWithCrowbar_CanUse()
         {
-            Assert.IsTrue(_rule.CanBegin(Thief()).Allowed);
+            Assert.IsTrue(_rule.CanUse(Thief()).Allowed);
         }
 
         // "빠루와 락픽은 도둑 전용 장비다. 집주인은 줍거나 옮기거나 사용할 수 없다."
@@ -71,7 +72,7 @@ namespace GetOut.Interaction.Tests
         public void Homeowner_IsDenied()
         {
             _operators.Grant(Homeowner); // 권한까지 가진 상황을 가정해도 역할에서 막힌다
-            HoldRuleVerdict verdict = _rule.CanBegin(Thief(Homeowner, role: PlayerRole.Homeowner));
+            HoldRuleVerdict verdict = _rule.CanUse(Thief(Homeowner, role: PlayerRole.Homeowner));
 
             Assert.IsFalse(verdict.Allowed);
             Assert.AreEqual(HoldDenyReason.WrongRole, verdict.Reason);
@@ -81,7 +82,7 @@ namespace GetOut.Interaction.Tests
         [Test]
         public void NonOperatorThief_IsDenied()
         {
-            HoldRuleVerdict verdict = _rule.CanBegin(Thief(Other));
+            HoldRuleVerdict verdict = _rule.CanUse(Thief(Other));
 
             Assert.IsFalse(verdict.Allowed);
             Assert.AreEqual(HoldDenyReason.NotSafeOperator, verdict.Reason);
@@ -92,13 +93,13 @@ namespace GetOut.Interaction.Tests
         {
             _operators.Release();
 
-            Assert.AreEqual(HoldDenyReason.NotSafeOperator, _rule.CanBegin(Thief()).Reason);
+            Assert.AreEqual(HoldDenyReason.NotSafeOperator, _rule.CanUse(Thief()).Reason);
         }
 
         [Test]
         public void WithoutCrowbar_IsDenied()
         {
-            HoldRuleVerdict verdict = _rule.CanBegin(Thief(equipment: EquipmentFlags.None));
+            HoldRuleVerdict verdict = _rule.CanUse(Thief(equipment: EquipmentFlags.None));
 
             Assert.IsFalse(verdict.Allowed);
             Assert.AreEqual(HoldDenyReason.MissingEquipment, verdict.Reason);
@@ -110,7 +111,7 @@ namespace GetOut.Interaction.Tests
         {
             Assert.AreEqual(
                 HoldDenyReason.MissingEquipment,
-                _rule.CanBegin(Thief(equipment: EquipmentFlags.Scissors)).Reason);
+                _rule.CanUse(Thief(equipment: EquipmentFlags.Scissors)).Reason);
         }
 
         // "속박된 도둑은 이동, 공격, 장비 사용, 상호작용을 할 수 없다" — 금고 앞에서 묶이면
@@ -120,7 +121,7 @@ namespace GetOut.Interaction.Tests
         {
             _restraints.Restrain(Operator);
 
-            HoldRuleVerdict verdict = _rule.CanBegin(Thief());
+            HoldRuleVerdict verdict = _rule.CanUse(Thief());
             Assert.IsFalse(verdict.Allowed);
             Assert.AreEqual(HoldDenyReason.ActorRestrained, verdict.Reason);
 
@@ -135,10 +136,10 @@ namespace GetOut.Interaction.Tests
         [Test]
         public void TooFarOrIncapacitated_IsDenied()
         {
-            Assert.AreEqual(HoldDenyReason.TooFar, _rule.CanBegin(Thief(distance: MaxDist + 0.1f)).Reason);
+            Assert.AreEqual(HoldDenyReason.TooFar, _rule.CanUse(Thief(distance: MaxDist + 0.1f)).Reason);
             Assert.AreEqual(
                 HoldDenyReason.ActorIncapacitated,
-                _rule.CanBegin(Thief(incapacitation: IncapacitationKind.Asleep)).Reason);
+                _rule.CanUse(Thief(incapacitation: IncapacitationKind.Asleep)).Reason);
         }
 
         // "이미 완료되거나 다른 장비로 생략된 단계에는 빠루와 락픽을 사용할 수 없으며
@@ -148,7 +149,7 @@ namespace GetOut.Interaction.Tests
         {
             OpenTheSafe();
 
-            HoldRuleVerdict verdict = _rule.CanBegin(Thief());
+            HoldRuleVerdict verdict = _rule.CanUse(Thief());
             Assert.IsFalse(verdict.Allowed);
             Assert.AreEqual(HoldDenyReason.SafeAlreadyOpened, verdict.Reason);
             // false = 소모하지 않는다

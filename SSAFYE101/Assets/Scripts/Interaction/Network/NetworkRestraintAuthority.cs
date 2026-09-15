@@ -96,6 +96,7 @@ namespace GetOut.Interaction.Network
             return true;
         }
 
+        public override InteractableKind Interactable => InteractableKind.RestrainedPlayer;
         // 요청자 역할로 성립하는 행위가 있는 대상만 후보다(역할 분리 2026-09-06) — 집주인에게는 "묶이지 않은
         // 기절 도둑"(케이블타이), 도둑에게는 "묶인 도둑"(가위 구조). 그 밖의 아바타에게는 어떤 행위도 성립하지
         // 않으므로 최근접 경쟁에서 뺀다(동료가 금고 앞에 서 있으면 E가 동료에게 가서 TargetNotRestrained만
