@@ -464,6 +464,13 @@ namespace GetOut.Interaction.Network
         // 조준 자세가 알아서 올려 준다. 「몇 손으로 드는 물건인가」를 물을 필요가 없어진다.
         private void PullArmsIntoView()
         {
+            // <b>프라이팬은 뺀다.</b> 3인칭에서 손을 들어 올릴 때와 같은 이유다 — 팬은 원반이 커서
+            // 팔을 접으면 그 원반이 아래팔 위로 올라와 손목에 얹힌 것처럼 보인다. 3인칭은 리프트에서
+            // 빼서 고쳤고, 1인칭도 같은 예외를 둔다(사용자 지적 2026-09-17).
+            if (_state != null && _state.HeldItem == GetOut.Core.HeldItemKind.FryingPan)
+            {
+                return;
+            }
             PullIntoView(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, RightForearmAim);
         }
 
