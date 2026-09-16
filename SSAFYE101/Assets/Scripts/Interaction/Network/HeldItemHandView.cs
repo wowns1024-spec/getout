@@ -591,9 +591,13 @@ namespace GetOut.Interaction.Network
                 case HeldItemKind.Crowbar:
                     return new Grip(new Vector3(0f, 0f, 0.28f), new Vector3(0f, 90f, 0f), 0.8f);
                 // 가위 — 손잡이 고리가 +X 쪽, 날이 -X 쪽이다. 날이 앞으로 가야 한다.
-                // 0.3 × 0.8 × 1.22 = 약 0.29m.
+                //
+                // <b>이것만 y 가 0 이 아니다.</b> 손 뼈는 손목 관절에 있고 손가락은 거기서 +Y 로 0.085 떨어져 있다(실측).
+                // 긴 도구는 y 0 에서도 몸집이 손 밖으로 많이 나가 상관없는데, 가위는 짧아서
+                // 무게 중심이 그대로 손목에 머물러 팔에 묻혔다(사용자 지적). 손바닥 높이로 내린다.
+                // 0.3 × 0.9 × 1.22 = 약 0.33m.
                 case HeldItemKind.Scissors:
-                    return new Grip(new Vector3(0f, 0f, 0.12f), new Vector3(0f, 90f, 0f), 0.8f);
+                    return new Grip(new Vector3(0f, 0.06f, 0.18f), new Vector3(0f, 90f, 0f), 0.9f);
                 // 마취총 — 개머리판이 -X, 총구가 +X 라 -90 이 맞다(총구가 앞으로 간다).
                 // 원본이 0.9m 짜리 장총이라 가장 많이 줄인다. 0.9 × 0.65 × 1.22 = 약 0.71m.
                 case HeldItemKind.TranquilizerGun:
