@@ -68,6 +68,13 @@ namespace GetOut.Interaction.Network
         public static Vector3 RightHandLocal = new Vector3(0.20f, -0.16f, 0.38f);
         public static Vector3 RightHandEuler = new Vector3(-45f, 15f, -20f);
 
+        // <b>총은 화면 가운데에서 오른쪽 아래로 비켜 든다</b>(카메라 기준 미터).
+        //
+        // 3인칭 계산 그대로면 총이 시선 축 바로 위에 놓여 <b>총구 쪽에서 본 단면</b>만 보인다 — 실측에서
+        // 소총이 손끝의 고리 하나로 보였다(2026-09-17). 시선과 나란한 물건은 축에서 비켜야 옆면이 원근으로
+        // 드러난다. 겨누는 방향은 그대로 앞이다(소켓 회전은 HeldItemHandView 가 정한다) — 자리만 옮긴다.
+        public static Vector3 GunViewOffset = new Vector3(0.06f, -0.03f, 0f);
+
         // 왼팔은 한 손 도구를 들었을 때 화면 밖으로 내린다 — 팔 길이 배수로 어깨 아래·살짝 뒤.
         private const float LeftArmDropLength = 0.95f;
         private const float LeftArmDropBack = 0.10f;
@@ -458,8 +465,9 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            PlaceArm(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, aimPos, rightHint);
-            PlaceArm(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, supportPos, leftHint);
+            Vector3 offset = eye.TransformDirection(GunViewOffset);
+            PlaceArm(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, aimPos + offset, rightHint + offset);
+            PlaceArm(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, supportPos + offset, leftHint + offset);
         }
 
         // 한 손 도구 — 오른손을 정해진 자리·각도에 놓고 왼팔은 화면 밖으로 내린다.

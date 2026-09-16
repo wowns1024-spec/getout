@@ -72,16 +72,23 @@ namespace GetOut.Interaction.Editor
             EditorGUILayout.LabelField("손 +Y 가 손가락 쪽, +Z 가 도구가 서는 쪽이다.", EditorStyles.wordWrappedMiniLabel);
 
             EditorGUILayout.Space();
+            EditorGUILayout.LabelField("총 — 두 손", EditorStyles.boldLabel);
+            FirstPersonArmsView.GunViewOffset = EditorGUILayout.Vector3Field("비켜 드는 양(카메라 기준 m)", FirstPersonArmsView.GunViewOffset);
+            EditorGUILayout.LabelField("x 를 키우면 오른쪽으로, y 를 내리면 아래로. 겨누는 방향은 안 바뀐다.", EditorStyles.wordWrappedMiniLabel);
+
+            EditorGUILayout.Space();
             if (GUILayout.Button("이 값을 코드에 박을 문장으로 복사", GUILayout.Height(26f)))
             {
                 Vector3 hand = FirstPersonArmsView.RightHandLocal;
                 Vector3 euler = FirstPersonArmsView.RightHandEuler;
+                Vector3 gun = FirstPersonArmsView.GunViewOffset;
                 EditorGUIUtility.systemCopyBuffer =
                     $"private static readonly Vector3 RigLocalPosition = new Vector3("
                     + $"{rig.localPosition.x:F2}f, {rig.localPosition.y:F2}f, {rig.localPosition.z:F2}f);\n"
                     + $"// 축척 {rig.localScale.x:F2} — FirstPersonArmsView 의 리그에 걸 것\n"
                     + $"public static Vector3 RightHandLocal = new Vector3({hand.x:F2}f, {hand.y:F2}f, {hand.z:F2}f);\n"
-                    + $"public static Vector3 RightHandEuler = new Vector3({euler.x:F0}f, {euler.y:F0}f, {euler.z:F0}f);";
+                    + $"public static Vector3 RightHandEuler = new Vector3({euler.x:F0}f, {euler.y:F0}f, {euler.z:F0}f);\n"
+                    + $"public static Vector3 GunViewOffset = new Vector3({gun.x:F2}f, {gun.y:F2}f, {gun.z:F2}f);";
                 ShowNotification(new GUIContent("복사했다"));
             }
             EditorGUILayout.LabelField("FirstPersonArmsView 에 붙이면 다음 판부터 그 값으로 선다.",
