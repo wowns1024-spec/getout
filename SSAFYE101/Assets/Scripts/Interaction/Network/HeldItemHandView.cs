@@ -160,6 +160,16 @@ namespace GetOut.Interaction.Network
         // Player 가 나중에 조준 클립을 만들면 그때 이 코드를 걷어내는 것이 맞다.
         internal static void ApplyTwoHandedPose(Transform root, Animator animator, Transform socket, HeldItemKind kind)
         {
+            // 겨누는 방향은 몸이 아니라 <b>눈</b>이 정한다 — 위아래를 봐야 하기 때문이다.
+            // AimProbe 의 눈은 십자선이 쓰는 그 눈이라 총구와 십자선이 같은 곳을 가리킨다.
+            // Player 의 Pitch·Yaw 가 복제 상태라 남의 아바타에서도 이 방향이 맞다(카메라가 꺼져 있어도 자세는 갱신된다).
+            AimProbe probe = root != null ? root.GetComponent<AimProbe>() : null;
+            Vector3 aimDirection = probe != null ? probe.Direction : (root != null ? root.forward : Vector3.forward);
+            ApplyTwoHandedPose(root, animator, socket, kind, aimDirection);
+        }
+
+        internal static void ApplyTwoHandedPose(Transform root, Animator animator, Transform socket, HeldItemKind kind, Vector3 aimDirection)
+        {
             if (root == null || animator == null || socket == null || !animator.isHuman)
             {
                 return;
@@ -183,10 +193,22 @@ namespace GetOut.Interaction.Network
             Vector3 midShoulder = (leftUpper.position + rightUpper.position) * 0.5f;
             float armLength = Vector3.Distance(rightUpper.position, rightFore.position)
                 + Vector3.Distance(rightFore.position, rightHand.position);
+
+            // 겨누는 방향을 축 셋으로 푼다. 몸의 축을 그대로 쓰면 위아래를 봐도 총이 수평으로 남는다.
+            Vector3 aimForward = aimDirection.sqrMagnitude > 1e-6f ? aimDirection.normalized : root.forward;
+            Vector3 aimRight = Vector3.Cross(root.up, aimForward);
+            if (aimRight.sqrMagnitude < 1e-6f)
+            {
+                // 똑바로 위나 아래를 볼 때 — 가로축이 정해지지 않으므로 몸의 오른쪽을 쓴다.
+                aimRight = root.right;
+            }
+            aimRight = aimRight.normalized;
+            Vector3 aimUp = Vector3.Cross(aimForward, aimRight).normalized;
+
             Vector3 aimTarget = midShoulder
-                + root.right * (grip.AimLocal.x * armLength)
-                + root.up * (grip.AimLocal.y * armLength)
-                + root.forward * (grip.AimLocal.z * armLength);
+                + aimRight * (grip.AimLocal.x * armLength)
+                + aimUp * (grip.AimLocal.y * armLength)
+                + aimForward * (grip.AimLocal.z * armLength);
             Vector3 rightPole = rightUpper.position - root.up * 0.5f + root.right * 0.3f;
             SolveTwoBoneIk(rightUpper, rightFore, rightHand, aimTarget, rightPole);
 
@@ -194,9 +216,9 @@ namespace GetOut.Interaction.Network
             // (첫 실측에서 총구가 엉뚱한 데를 봤다). 겨누는 자세는 총이 <b>캐릭터 정면</b>을 봐야 성립한다.
             //
             // 두 총의 잡는 회전은 같은 규약으로 맞춰 두었다 — 총구가 소켓 +Z, 총의 위쪽이 소켓 -X.
-            // 그래서 소켓의 +Z 를 캐릭터 정면에, -X 를 위쪽에 두면 둘 다 바로 선다.
-            // LookRotation(정면, 오른쪽) 이 그 자세다: Z 가 정면, Y 가 오른쪽, X 가 아래로 간다.
-            rightHand.rotation = Quaternion.LookRotation(root.forward, root.right);
+            // 그래서 소켓의 +Z 를 <b>겨누는 방향</b>에, -X 를 위쪽에 두면 둘 다 바로 선다.
+            // LookRotation(겨눈 방향, 그 가로축) 이 그 자세다: Z 가 앞, Y 가 오른쪽, X 가 아래로 간다.
+            rightHand.rotation = Quaternion.LookRotation(aimForward, aimRight);
 
             Transform leftFore = animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
             Transform leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
