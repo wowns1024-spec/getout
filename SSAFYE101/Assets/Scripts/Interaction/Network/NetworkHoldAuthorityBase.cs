@@ -90,7 +90,7 @@ namespace GetOut.Interaction.Network
         //
         // 매 프레임 신을 뒤지지 않게 러너별 등록부를 둔다. 멀티피어 하네스는 한 프로세스에
         // 러너가 여럿이라 러너로 가른다 — 안 가르면 내 게이지에 남의 피어 값이 뚜다.
-        // 설치된 함정은 이것과 별도로 자기 목록을 더 든다 — 그쪽은 「씨의 설치된 함정 전부」라 질문이 다르다.
+        // 설치된 함정은 이것과 별도로 자기 목록을 더 든다 — 그쪽은 「씬의 설치된 함정 전부」라 질문이 다르다.
         private static readonly Dictionary<NetworkRunner, List<NetworkHoldAuthorityBase>> ActiveByRunner =
             new Dictionary<NetworkRunner, List<NetworkHoldAuthorityBase>>();
 
