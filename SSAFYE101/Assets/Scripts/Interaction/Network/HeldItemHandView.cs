@@ -173,6 +173,13 @@ namespace GetOut.Interaction.Network
                 ? Mathf.MoveTowards(_poseWeight, wantPose ? 1f : 0f, Time.deltaTime / PoseBlendSeconds)
                 : (wantPose ? 1f : 0f);
 
+            // 두 손이 아닌 것(방망이·프라이팬·빠루·가위·케이블타이)은 여기서 몸 기준으로 세운다.
+            // 총 둘은 아래 두 갈래가 조준 각도로 따로 세우므로 건드리지 않는다.
+            if (!wantPose)
+            {
+                ApplyBodyAlignedGrip();
+            }
+
             EnsureIkRelay(animator);
             if (_ikRelay != null && _ikRelay.LastIkFrame >= Time.frameCount - 1)
             {
@@ -188,6 +195,45 @@ namespace GetOut.Interaction.Network
             {
                 ApplyTwoHandedPose(transform, animator, _socket, _applied);
             }
+        }
+
+        // 한 손으로 드는 것의 자세를 <b>몸 기준</b>으로 세운다.
+        //
+        // 예전에는 소켓을 손 뼈에 그대로 얹어 두었다(로컬 회전 항등). 그러면 도구 방향이 <b>손 뼈가
+        // 그 순간 어디를 보고 있느냐</b>에 전적으로 달린다 — 나는 정지 자세 한 장을 샘플링해 종류별
+        // 각도를 맞췄는데, 실기에서는 애니메이터가 돌면서 손 뼈 자세가 그 한 장과 달라 방망이가
+        // 바닥을 향했다(사용자 실기 2026-09-16: "맨처음마냥 바닥을 향해있었음").
+        //
+        // <b>총만 멀쩡했던 것이 곧 답이었다.</b> 총은 소켓의 <b>월드 회전</b>을 우리가 직접 박아서
+        // 손 뼈가 어떤 자세든 영향을 안 받는다. 나머지도 같은 문법으로 세운다.
+        //
+        // 기준은 조준선이 아니라 <b>몸통</b>이다. 한 손 도구는 겨누는 물건이 아니라 들고 있는 물건이라,
+        // 시선을 따라 위아래로 까딱이면 오히려 어색하다 — 몸이 도는 만큼만 같이 돈다.
+        //
+        // 대가가 하나 있다. 손목을 돌리는 애니메이션이 도구에 안 실린다 — 휘두를 때 도구가 팔을
+        // 따라가되 손목 스냅은 안 묻어난다. 총이 이미 같은 상태이고 어색하지 않아 같은 선택을 한다.
+        private void ApplyBodyAlignedGrip()
+        {
+            if (_socket == null || _model == null)
+            {
+                return;
+            }
+            Vector3 up = transform.up;
+            Vector3 forward = Vector3.ProjectOnPlane(transform.forward, up);
+            if (forward.sqrMagnitude < 1e-6f)
+            {
+                forward = transform.forward;
+            }
+            // 자리는 손, 방향은 몸 — 둘을 갈라 둔다.
+            //
+            // 손바닥 오프셋(y)은 <b>손 뼈 축</b>으로 남긴다. 손목 관절에서 손가락 쪽으로 밀어 쥐는 자리를
+            // 만드는 값이라, 몸 기준으로 돌려 버리면 그 값이 「위쪽」이 되어 도구가 손 위에 떠 버린다
+            // (사용자 실기 2026-09-16: 가위가 손에서 떴다). localPosition 은 부모(손) 기준이라
+            // 소켓의 월드 회전을 덮어써도 그대로 손을 따라간다.
+            //
+            // 길이 오프셋(z)은 모형이 소켓 안에서 들고 있으므로 자동으로 몸 기준이 된다.
+            _socket.localPosition = new Vector3(0f, GripOf(_applied).LocalPosition.y, 0f);
+            _socket.rotation = Quaternion.LookRotation(forward.normalized, up);
         }
 
         // 손목 각도만 덮어쓴다 — 팔 위치는 건드리지 않는다.
@@ -528,7 +574,11 @@ namespace GetOut.Interaction.Network
             _model.name = "Held_" + kind;
 
             Grip grip = GripOf(kind);
-            _model.transform.localPosition = grip.LocalPosition;
+            // 한 손 물건은 y(손바닥 오프셋)를 소켓이 든다 — 그 값만 손 뼈 축에 남아야 해서다.
+            // 두 손 물건(총)은 소켓 자체를 조준 각도로 세우므로 예전처럼 한 벡터로 둔다.
+            _model.transform.localPosition = grip.TwoHanded
+                ? grip.LocalPosition
+                : new Vector3(grip.LocalPosition.x, 0f, grip.LocalPosition.z);
             _model.transform.localRotation = Quaternion.Euler(grip.LocalEuler);
             _model.transform.localScale = Vector3.one * grip.Scale;
 
