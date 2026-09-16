@@ -32,6 +32,40 @@ namespace GetOut.Interaction.Network
         // 쓰게 된다(418 에서 같은 자리를 고쳤다).
         [Networked] public float ReplicatedTotalSeconds { get; private set; }
 
+        // 지금 붙들린 시도의 번호(421) — 진행률과 결과를 잇는 끈이다. 붙들고 있지 않으면 마지막 값이 남지만
+        // 읽는 쪽은 Holder 를 먼저 보므로 상관없다(분모와 같은 이유로 되돌리지 않는다 — 418 자리를 다시 만들지 않는다).
+        [Networked] public int AttemptId { get; private set; }
+
+        // 시도 번호 발급기 — 경기(러너) 안에서 1부터 단조 증가. 러너로 가르는 것은 하네스가 한 프로세스에
+        // 러너를 여럿 띄우기 때문이다. 배우별이 아니라 러너별인 이유: UI 는 「내 시도끼리 구분」만 하면 되는데
+        // 러너 전역이면 그것이 저절로 성립하고, 배우별로 두면 남의 번호와 같은 값이 내 화면에 올 수 있다.
+        private static readonly Dictionary<NetworkRunner, int> NextAttemptByRunner = new Dictionary<NetworkRunner, int>();
+
+        private int IssueAttemptId()
+        {
+            NetworkRunner runner = Runner;
+            if (runner == null)
+            {
+                return 0;
+            }
+            int next = (NextAttemptByRunner.TryGetValue(runner, out int last) ? last : 0) + 1;
+            NextAttemptByRunner[runner] = next;
+            return next;
+        }
+
+        // 결과를 요청자에게 되돌린다. 대상 종류·식별값은 <b>부르기 전에</b> 담아 둬야 한다 —
+        // 완료 커밋이 대상을 디스폰하면(함정 회수) Object 가 사라져 InteractableId 를 못 읽는다.
+        private void ReportResult(PlayerRef requester, int attemptId, InteractableKind target, int targetId,
+            HoldOutcome outcome, HoldDenyReason denyReason, HoldCancelReason cancelReason)
+        {
+            if (_context == null || attemptId <= 0 || requester == PlayerRef.None)
+            {
+                return;
+            }
+            _context.NotifyHoldResult(requester,
+                new InteractionHoldResult(attemptId, target, targetId, outcome, denyReason, cancelReason));
+        }
+
         public bool HasHolder => Holder != PlayerRef.None;
 
         public PlayerRef InputAuthority => Object != null ? Object.InputAuthority : PlayerRef.None;
@@ -182,10 +216,17 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
+            // 번호는 <b>요청을 받은 순간</b> 발급한다 — 시작이 거부돼도 「어느 요청의 결과인지」가 있어야 한다.
+            int attempt = IssueAttemptId();
+            InteractableKind targetKind = Interactable;
+            int targetId = InteractableId;
+
             // 선점 규칙: 먼저 유효하게 시작한 한 명만 예약을 가진다.
             if (_tracker.State == HoldState.Holding)
             {
                 _context.NotifyDenied(requester, InteractionDenial.HoldBegin(HoldDenyReason.TargetBusy));
+                ReportResult(requester, attempt, targetKind, targetId, HoldOutcome.Denied,
+                    HoldDenyReason.TargetBusy, HoldCancelReason.InputReleased);
                 return;
             }
 
@@ -204,12 +245,16 @@ namespace GetOut.Interaction.Network
             {
                 _context.NotifyDenied(requester, InteractionDenial.HoldBegin(verdict.Reason));
                 OnHoldBeginDenied(requester, verdict.Reason);
+                ReportResult(requester, attempt, targetKind, targetId, HoldOutcome.Denied,
+                    verdict.Reason, HoldCancelReason.InputReleased);
                 return;
             }
 
             if (!_tracker.TryStart(new HoldRequest(ActorIds.From(requester), TargetId), rule.HoldSeconds))
             {
                 _context.NotifyDenied(requester, InteractionDenial.HoldBegin(HoldDenyReason.TargetBusy));
+                ReportResult(requester, attempt, targetKind, targetId, HoldOutcome.Denied,
+                    HoldDenyReason.TargetBusy, HoldCancelReason.InputReleased);
                 return;
             }
 
@@ -217,6 +262,7 @@ namespace GetOut.Interaction.Network
             Holder = requester;
             ReplicatedElapsedSeconds = 0f;
             ReplicatedTotalSeconds = rule.HoldSeconds;
+            AttemptId = attempt;
         }
 
         // 바깥 사건에 의한 취소. 예약자가 아닌 요청은 무시한다 (멱등).
@@ -263,7 +309,14 @@ namespace GetOut.Interaction.Network
 
             if (state == HoldState.Completed)
             {
+                // 커밋 <b>전에</b> 담는다 — 회수처럼 완료가 대상을 디스폰하면 그 뒤로는 못 읽는다.
+                PlayerRef holder = Holder;
+                int attempt = AttemptId;
+                InteractableKind targetKind = Interactable;
+                int targetId = InteractableId;
                 OnHoldCompleted(in snapshot);
+                ReportResult(holder, attempt, targetKind, targetId, HoldOutcome.Completed,
+                    HoldDenyReason.None, HoldCancelReason.InputReleased);
                 ClearHolder();
             }
             else if (state == HoldState.Canceled)
@@ -281,6 +334,8 @@ namespace GetOut.Interaction.Network
             {
                 _context.NotifyDenied(Holder, InteractionDenial.HoldCanceled(reason));
                 OnHoldCanceled(Holder, reason);
+                ReportResult(Holder, AttemptId, Interactable, InteractableId, HoldOutcome.Canceled,
+                    HoldDenyReason.None, reason);
             }
             ClearHolder();
         }

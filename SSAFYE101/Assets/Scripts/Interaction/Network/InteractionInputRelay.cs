@@ -995,6 +995,29 @@ namespace GetOut.Interaction.Network
             RpcTrapWork(sequence, (byte)kind, (byte)trap, placementId, (byte)outcome, (byte)denyReason, (byte)cancelReason);
         }
 
+        // 홀드 결과(421) — 요청자 한 명에게만 간다. Host 자신이면 RPC 없이 바로 올린다(거부 통지와 같은 문법).
+        public void HostNotifyHoldResult(in InteractionHoldResult result)
+        {
+            if (!HasStateAuthority || Object == null)
+            {
+                return;
+            }
+            if (Object.InputAuthority == Runner.LocalPlayer)
+            {
+                InteractionHoldFeed.Raise(SceneHandle, in result);
+                return;
+            }
+            RpcHoldResult(result.AttemptId, (byte)result.Target, result.TargetId, (byte)result.Outcome,
+                (byte)result.DenyReason, (byte)result.CancelReason);
+        }
+
+        [Rpc(RpcSources.StateAuthority, RpcTargets.InputAuthority, InvokeLocal = false)]
+        private void RpcHoldResult(int attemptId, byte target, int targetId, byte outcome, byte denyReason, byte cancelReason)
+        {
+            InteractionHoldFeed.Raise(SceneHandle, new InteractionHoldResult(attemptId, (InteractableKind)target, targetId,
+                (HoldOutcome)outcome, (HoldDenyReason)denyReason, (HoldCancelReason)cancelReason));
+        }
+
         [Rpc(RpcSources.StateAuthority, RpcTargets.InputAuthority, InvokeLocal = false)]
         private void RpcTrapWork(int sequence, byte kind, byte trap, int placementId, byte outcome, byte denyReason, byte cancelReason)
         {
@@ -1120,16 +1143,17 @@ namespace GetOut.Interaction.Network
         // (좌클릭 확정 뒤 2초), 그쪽은 TrapWorkFeed 가 이미 난다.
         private void PublishInteractionHold()
         {
+            InteractionHoldResult last = InteractionHoldFeed.Get(SceneHandle).LastResult;
             NetworkHoldAuthorityBase held = NetworkHoldAuthorityBase.FindHeldBy(Runner, Object.InputAuthority);
             if (held == null)
             {
                 InteractionHoldFeed.Publish(SceneHandle,
-                    new InteractionHold(true, InteractableKind.None, 0, 0f, 0f), this);
+                    new InteractionHold(true, InteractableKind.None, 0, 0f, 0f, 0, in last), this);
                 return;
             }
             InteractionHoldFeed.Publish(SceneHandle,
                 new InteractionHold(true, held.Interactable, held.InteractableId,
-                    held.ReplicatedElapsedSeconds, held.ReplicatedTotalSeconds), this);
+                    held.ReplicatedElapsedSeconds, held.ReplicatedTotalSeconds, held.AttemptId, in last), this);
         }
 
         // 내 함정 작업(설치·회수)의 진행을 UI 가 읽는 자리(입력 권한자 피어, 매 프레임). 경과는 Host 가 복제한 값이다 —
