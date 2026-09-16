@@ -212,10 +212,11 @@ namespace GetOut.Interaction.Network
                 // 0.8 × 0.9 × 1.22 = 약 0.88m.
                 case HeldItemKind.BaseballBat:
                     return new Grip(new Vector3(0f, 0f, 0.36f), new Vector3(0f, 90f, 0f), 0.9f);
-                // 프라이팬 — 긴 축이 이미 Z 고 손잡이가 -Z 쪽이라 끝은 맞다. 다만 팬이 뒤집혀 있어
-                // 긴 축을 중심으로 180도 굴린다. 0.45 × 0.9 × 1.22 = 약 0.49m.
+                // 프라이팬 — 긴 축이 이미 Z 고 손잡이가 -Z 쪽이라 회전이 필요 없다.
+                // 한 번 180도 굴려 봤다가 되돌렸다(사용자 확인) — 원래 방향이 맞다.
+                // 0.45 × 0.9 × 1.22 = 약 0.49m.
                 case HeldItemKind.FryingPan:
-                    return new Grip(new Vector3(0f, 0f, 0.20f), new Vector3(0f, 0f, 180f), 0.9f);
+                    return new Grip(new Vector3(0f, 0f, 0.20f), Vector3.zero, 0.9f);
                 // 빠루 — 갈고리가 -X 쪽이다. 갈고리를 앞으로 보내고 평평한 끝을 쥔다.
                 // 0.7 × 0.8 × 1.22 = 약 0.68m.
                 case HeldItemKind.Crowbar:
@@ -228,10 +229,13 @@ namespace GetOut.Interaction.Network
                 // 원본이 0.9m 짜리 장총이라 가장 많이 줄인다. 0.9 × 0.65 × 1.22 = 약 0.71m.
                 case HeldItemKind.TranquilizerGun:
                     return new Grip(new Vector3(0f, 0f, 0.29f), new Vector3(0f, -90f, 0f), 0.65f);
-                // 테이저건 — 그립이 +X 쪽이다. 총구가 앞으로 가야 한다.
+                // 테이저건 — 그립이 +X 쪽이라 총구(-X)가 앞으로 가야 한다. 끝만 맞추면 위아래가 뒤집힌다:
+                // 총 둘 다 옆으로 누운 모형이고(높이가 Y 가 아니라 Z 에 있다) 총구 방향이 서로 반대라,
+                // Y 회전만 반대로 주면 총의 위쪽도 같이 뒤집힌다. 그래서 180도 굴려 마취총과 같은 쪽을 보게 한다.
+                // 실측: 마취총 Euler(0,-90,0) 은 총의 위쪽을 소켓 -X 로 보내는데 Euler(0,90,0) 은 +X 로 보냈다.
                 // 0.35 × 0.7 × 1.22 = 약 0.30m.
                 case HeldItemKind.TaserGun:
-                    return new Grip(new Vector3(0f, 0f, 0.12f), new Vector3(0f, 90f, 0f), 0.7f);
+                    return new Grip(new Vector3(0f, 0f, 0.12f), new Vector3(0f, -90f, 180f), 0.7f);
                 // 케이블타이 — 묶음이라 잡는 끝이 없다. 손 안에 둔다.
                 case HeldItemKind.CableTie:
                     return new Grip(new Vector3(0f, 0f, 0.06f), Vector3.zero, 0.55f);
