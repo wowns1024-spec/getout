@@ -79,6 +79,145 @@ namespace GetOut.Interaction.Network
         private readonly Dictionary<TrapKind, float> _triggerRadii = new Dictionary<TrapKind, float>();
         private readonly Dictionary<TrapKind, Vector3> _triggerCenters = new Dictionary<TrapKind, Vector3>();
 
+        // --- 감지 형상 목록(422) ---
+        //
+        // 루트의 구 하나로는 주먹·밀가루가 설명이 안 된다. 그 둘은 뒤에 감지 콜라이더를 하나 더 달고
+        // 있고(주먹은 박스, 밀가루는 캡슐), UI 는 그것을 못 그려 「잘못된 구」를 숨기고 있었다.
+        //
+        // 가르는 기준은 <b>TrapTriggerRelay 가 붙었느냐</b>다. 그것이 붙은 자식 콜라이더만 겹침을
+        // 루트 판정으로 넘긴다 — 그러니까 그것만 감지 부피다. 외형용 콜라이더가 섞이면 없는 범위를 그린다.
+        private struct LocalShape
+        {
+            public TrapDetectionShapeKind Kind;
+            public Vector3 Center;        // 실물 루트 기준 로컬
+            public Quaternion Rotation;   // 실물 루트 기준 로컬
+            public Vector3 Size;
+        }
+
+        private readonly Dictionary<TrapKind, LocalShape[]> _extraShapes = new Dictionary<TrapKind, LocalShape[]>();
+        // 길이가 설치 자리에서 정해지는 기둥을 달고 있는 종류(밀가루). 없으면 null.
+        private readonly Dictionary<TrapKind, FlourFallColumn> _dynamicColumns = new Dictionary<TrapKind, FlourFallColumn>();
+
+        // 값이 그대로면 지난번 배열을 다시 낸다 — 서 있을 때 프레임마다 쓰레기를 만들지 않는다.
+        // 발행한 배열은 고치지 않는다(바뀌면 새로 만든다) — 읽는 쪽이 한 프레임 뒤에 봐도 거짓말이 아니다.
+        private TrapDetectionShape[] _lastShapes;
+        private readonly List<TrapDetectionShape> _shapeScratch = new List<TrapDetectionShape>(4);
+
+        private void EnsureExtraShapes(TrapKind kind)
+        {
+            if (_extraShapes.ContainsKey(kind))
+            {
+                return;
+            }
+            NetworkPlacedTrapAuthority prefab = FindPrefab(kind);
+            if (prefab == null)
+            {
+                _extraShapes[kind] = System.Array.Empty<LocalShape>();
+                _dynamicColumns[kind] = null;
+                return;
+            }
+            _dynamicColumns[kind] = prefab.GetComponent<FlourFallColumn>();
+            Transform root = prefab.transform;
+            List<LocalShape> found = new List<LocalShape>(2);
+            foreach (Collider c in prefab.GetComponentsInChildren<Collider>(true))
+            {
+                if (!c.isTrigger || c.GetComponent<TrapTriggerRelay>() == null)
+                {
+                    continue;
+                }
+                Vector3 scale = c.transform.lossyScale;
+                Quaternion localRotation = Quaternion.Inverse(root.rotation) * c.transform.rotation;
+                BoxCollider box = c as BoxCollider;
+                CapsuleCollider capsule = c as CapsuleCollider;
+                SphereCollider sphere = c as SphereCollider;
+                if (box != null)
+                {
+                    found.Add(new LocalShape
+                    {
+                        Kind = TrapDetectionShapeKind.Box,
+                        Center = root.InverseTransformPoint(box.transform.TransformPoint(box.center)),
+                        Rotation = localRotation,
+                        Size = Vector3.Scale(box.size, scale),
+                    });
+                }
+                else if (capsule != null)
+                {
+                    float capsuleRadius = capsule.radius * Mathf.Max(scale.x, scale.z);
+                    found.Add(new LocalShape
+                    {
+                        Kind = TrapDetectionShapeKind.Capsule,
+                        Center = root.InverseTransformPoint(capsule.transform.TransformPoint(capsule.center)),
+                        Rotation = localRotation,
+                        Size = new Vector3(capsuleRadius, capsule.height * scale.y, 0f),
+                    });
+                }
+                else if (sphere != null)
+                {
+                    float sphereRadius = sphere.radius * Mathf.Max(scale.x, Mathf.Max(scale.y, scale.z));
+                    found.Add(new LocalShape
+                    {
+                        Kind = TrapDetectionShapeKind.Sphere,
+                        Center = root.InverseTransformPoint(sphere.transform.TransformPoint(sphere.center)),
+                        Rotation = Quaternion.identity,
+                        Size = new Vector3(sphereRadius, sphereRadius, sphereRadius),
+                    });
+                }
+            }
+            _extraShapes[kind] = found.ToArray();
+        }
+
+        // 이 자리에 놓았을 때의 감지 부피 전부 — 첫 칸이 루트의 구다.
+        //
+        // 밀가루 기둥은 프리팹 값을 그대로 쓰면 틀린다 — 길이가 설치 순간의 내려가는 거리로 정해지고
+        // 그 기둥은 함정 자세가 아니라 <b>월드 아래</b>로 선다. 실물이 쓰는 것과 같은 계산을 불러 맞춘다.
+        private TrapDetectionShape[] ShapesFor(TrapKind kind, Vector3 position, Quaternion rotation, float radius,
+            Vector3 detectionCenter)
+        {
+            EnsureExtraShapes(kind);
+            _shapeScratch.Clear();
+            _shapeScratch.Add(TrapDetectionShape.Sphere(detectionCenter, radius));
+
+            FlourFallColumn column = _dynamicColumns.TryGetValue(kind, out FlourFallColumn found) ? found : null;
+            LocalShape[] locals = _extraShapes[kind];
+            for (int i = 0; i < locals.Length; i++)
+            {
+                LocalShape local = locals[i];
+                if (column != null && local.Kind == TrapDetectionShapeKind.Capsule)
+                {
+                    continue;   // 아래에서 재서 넣는다
+                }
+                _shapeScratch.Add(new TrapDetectionShape(local.Kind, position + rotation * local.Center,
+                    rotation * local.Rotation, local.Size));
+            }
+            if (column != null && _aim != null && _aim.TryGetPhysicsScene(out PhysicsScene physics))
+            {
+                float drop = FlourFallColumn.MeasureDropFrom(physics, position, column.FloorProbeRange, column.FallbackLength);
+                float length = FlourFallColumn.ColumnLengthOf(drop, column.FloorClearance);
+                _shapeScratch.Add(TrapDetectionShape.Capsule(
+                    FlourFallColumn.ColumnCenterOf(position, length), Quaternion.identity,
+                    column.ColumnRadius, FlourFallColumn.ColumnHeightOf(length, column.ColumnRadius)));
+            }
+            return SameAsLastShapes() ? _lastShapes : (_lastShapes = _shapeScratch.ToArray());
+        }
+
+        private bool SameAsLastShapes()
+        {
+            if (_lastShapes == null || _lastShapes.Length != _shapeScratch.Count)
+            {
+                return false;
+            }
+            for (int i = 0; i < _lastShapes.Length; i++)
+            {
+                TrapDetectionShape a = _lastShapes[i];
+                TrapDetectionShape b = _shapeScratch[i];
+                if (a.Kind != b.Kind || a.Center != b.Center || a.Rotation != b.Rotation || a.Size != b.Size)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
         private float DetectionRadiusFor(TrapKind kind, in TrapDefinition definition)
         {
             if (_triggerRadii.TryGetValue(kind, out float cached))
@@ -341,8 +480,10 @@ namespace GetOut.Interaction.Network
                 incapacitation, _context.MatchElapsedSeconds);
             HoldRuleVerdict verdict = TrapPlacementRule.JudgeSite(in definition, _context.TrapPlacementSettings, in actor, in facts);
             // 감지 형상: 중심은 실물 트리거의 월드 중심, 부착면 뒤쪽은 발동 제외(TrapSurfaceSide) — UI 가 그대로 그린다.
+            // 구 밖의 부피까지 포함한 목록을 같이 싣는다(422) — 주먹의 박스·밀가루의 기둥.
+            Vector3 detectionCenter = TrapPlacementPreview.DetectionCenterOf(position, rotation, triggerCenter);
             return new TrapPlacementPreview(true, verdict.Allowed, locked, verdict.Reason, kind, position, rotation, radius,
-                TrapPlacementPreview.DetectionCenterOf(position, rotation, triggerCenter), true);
+                detectionCenter, true, ShapesFor(kind, position, rotation, radius, detectionCenter));
         }
 
         // 잠금 직전 프레임의 표면(콜라이더·분류) — 잠긴 동안의 미리보기가 쓴다(위 주석).

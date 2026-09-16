@@ -151,20 +151,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2008288592}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &2100000001
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 648169041}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7f7f2df7cf4f24048a5e668c48d05c69, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: GetOut.Network::GetOut.Network.PlayerSpawnPoint
-  role: 1
-  order: 0
 --- !u!1 &787894774
 GameObject:
   m_ObjectHideFlags: 0
@@ -197,20 +183,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2008288592}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &2100000003
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 787894774}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7f7f2df7cf4f24048a5e668c48d05c69, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: GetOut.Network::GetOut.Network.PlayerSpawnPoint
-  role: 2
-  order: 1
 --- !u!1 &917260690
 GameObject:
   m_ObjectHideFlags: 0
@@ -244,6 +216,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: GetOut.Sound::GetOut.Sound.SoundManager
   sfx2DSource: {fileID: 917260692}
+  sfx3DTemplate: {fileID: 3930078177540594616, guid: 8e917b8194452bd46916747aec4da91a, type: 3}
+  sfxGroup: {fileID: -351275423523979174, guid: 87af6d8554a088142b7e884e93cf1704, type: 2}
+  poolSize: 16
 --- !u!82 &917260692
 AudioSource:
   m_ObjectHideFlags: 0
@@ -253,7 +228,7 @@ AudioSource:
   m_GameObject: {fileID: 917260690}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: -3264459257028442670, guid: 87af6d8554a088142b7e884e93cf1704, type: 2}
+  OutputAudioMixerGroup: {fileID: -351275423523979174, guid: 87af6d8554a088142b7e884e93cf1704, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 0
@@ -527,20 +502,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2008288592}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &2100000005
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1486939225}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7f7f2df7cf4f24048a5e668c48d05c69, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: GetOut.Network::GetOut.Network.PlayerSpawnPoint
-  role: 2
-  order: 3
 --- !u!1001 &1581144645
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -802,20 +763,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2008288592}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &2100000004
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2040299836}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7f7f2df7cf4f24048a5e668c48d05c69, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: GetOut.Network::GetOut.Network.PlayerSpawnPoint
-  role: 2
-  order: 2
 --- !u!1 &2046813979
 GameObject:
   m_ObjectHideFlags: 0
@@ -848,20 +795,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 2008288592}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &2100000002
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2046813979}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7f7f2df7cf4f24048a5e668c48d05c69, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: GetOut.Network::GetOut.Network.PlayerSpawnPoint
-  role: 2
-  order: 0
 --- !u!1 &2086604204
 GameObject:
   m_ObjectHideFlags: 0
@@ -989,6 +922,76 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
+--- !u!114 &2100000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 648169041}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f7f2df7cf4f24048a5e668c48d05c69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Network::GetOut.Network.PlayerSpawnPoint
+  role: 1
+  order: 0
+--- !u!114 &2100000002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2046813979}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f7f2df7cf4f24048a5e668c48d05c69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Network::GetOut.Network.PlayerSpawnPoint
+  role: 2
+  order: 0
+--- !u!114 &2100000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 787894774}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f7f2df7cf4f24048a5e668c48d05c69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Network::GetOut.Network.PlayerSpawnPoint
+  role: 2
+  order: 1
+--- !u!114 &2100000004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2040299836}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f7f2df7cf4f24048a5e668c48d05c69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Network::GetOut.Network.PlayerSpawnPoint
+  role: 2
+  order: 2
+--- !u!114 &2100000005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1486939225}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f7f2df7cf4f24048a5e668c48d05c69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Network::GetOut.Network.PlayerSpawnPoint
+  role: 2
+  order: 3
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
