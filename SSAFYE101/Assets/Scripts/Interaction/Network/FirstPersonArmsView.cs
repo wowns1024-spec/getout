@@ -28,6 +28,11 @@ namespace GetOut.Interaction.Network
     // 골격은 <b>바인드 자세</b>에서 출발해 팔만 IK 로 화면 속 정해진 자리에 놓는다. 걷기·점프는
     // 아무것도 안 건드린다. 총을 쏘면 뒤로 밀리는 반동만 우리가 얹는다.
     //
+    // <b>휘두름만은 3인칭 애니메이션을 빌린다.</b> 근접 공격이 승인된 순간부터 그 공격의 회복 시간 동안
+    // 진짜 뼈의 회전을 통째로 베껴 섞는다 — 공격 클립이 곧 휘두름이라 따로 그릴 이유가 없고, 손목만
+    // 까딱이는 절차식 휘두름은 휘두름으로 안 읽힌다(사용자 지적 2026-09-17). 그 짧은 동안 걷기가 같이
+    // 실리는 것은 감수한다. 끝나면 고정 자세로 돌아온다.
+    //
     // 손가락만은 진짜 손을 따른다 — 바인드 자세의 손은 쫙 편 손이라 도구를 쥔 것처럼 안 보이는데,
     // 애니메이션이 놓아 둔 손가락 굽힘은 걷든 뛰든 거의 안 변해서 그대로 빌려도 팔이 흔들리지 않는다.
     //
@@ -57,16 +62,19 @@ namespace GetOut.Interaction.Network
         private static readonly Vector3 RigLocalPosition = new Vector3(0f, -0.64f, 0.22f);
         private static readonly Vector3 RigLocalEuler = new Vector3(0f, 0f, 0f);
 
-        // <b>한 손 도구를 쥔 오른손이 갈 자리(카메라 기준 미터)와 손의 각도(카메라 기준 오일러).</b>
+        // <b>한 손 도구를 쥔 오른손이 갈 자리(카메라 기준 미터)와 손목에서 더 꺾는 양(손 로컬 오일러).</b>
         //
-        // 이 둘이 한 손 자세의 전부다. 어깨 각도를 정하지 않는 이유는 어깨를 돌려서는 손이 어디에
-        // 오는지 알 수 없어서다 — 손이 갈 곳을 정하면 팔은 IK 가 거기까지 이어 준다.
-        // 각도는 손 뼈 축 규약을 따른다: +Y 가 손목에서 손가락 쪽, +Z 가 도구의 긴 축이 서는 쪽
-        // (HeldItemHandView 의 실측). 1인칭에서는 도구가 서는 쪽이 자연스럽다(사용자 확정 2026-09-17).
+        // 어깨 각도를 정하지 않는 이유는 어깨를 돌려서는 손이 어디에 오는지 알 수 없어서다 — 손이 갈 곳을
+        // 정하면 팔은 IK 가 거기까지 이어 준다.
+        //
+        // 손의 기본 각도는 <b>아래팔에서 이어지는 방향</b>으로 잡는다(+Y 가 손목→손가락, 이 리그의 뼈 축).
+        // 카메라 기준 절대 각도로 박았더니 손가락이 카메라 쪽으로 접혀 손목이 120도 꺾였고, 접힌 손이
+        // 아래팔에 겹쳐 팔이 여러 겹으로 보였다(사용자 지적 2026-09-17). 도구의 긴 축(+Z)은 화면 위쪽을
+        // 향하게 두어 도구가 선다(사용자 확정). 이 오일러는 그 위에 손목에서 더 꺾는 양이다.
         //
         // 상수가 아닌 이유는 튜너 창이 플레이 중에 바꿔 보기 위해서다. 값이 정해지면 여기 박는다.
-        public static Vector3 RightHandLocal = new Vector3(0.20f, -0.16f, 0.38f);
-        public static Vector3 RightHandEuler = new Vector3(-45f, 15f, -20f);
+        public static Vector3 RightHandLocal = new Vector3(0.20f, -0.14f, 0.38f);
+        public static Vector3 RightHandEuler = new Vector3(0f, 0f, 0f);
 
         // <b>총은 화면 가운데에서 오른쪽 아래로 비켜 든다</b>(카메라 기준 미터).
         //
@@ -79,8 +87,15 @@ namespace GetOut.Interaction.Network
         private const float LeftArmDropLength = 0.95f;
         private const float LeftArmDropBack = 0.10f;
 
-        // 팔꿈치가 향할 쪽(한 손 도구, 카메라 기준, 팔 길이 배수) — 아래·바깥. 총은 HeldItemHandView 가 정한다.
-        private static readonly Vector3 RightElbowHint = new Vector3(0.45f, -0.90f, -0.10f);
+        // 팔꿈치가 향할 쪽(한 손 도구, 카메라 기준, 팔 길이 배수) — 아래·바깥·살짝 뒤. 총은 HeldItemHandView 가 정한다.
+        // 아래로 충분히 보내야 팔꿈치가 화면 밖에 머문다 — 구운 메시가 팔꿈치에서 잘려 있어 그 단면이 화면에 들면 속이 보인다.
+        private static readonly Vector3 RightElbowHint = new Vector3(0.35f, -1.00f, -0.25f);
+
+        // 휘두름 — 근접 공격 동안만 3인칭 애니메이션을 빌린다. 붙는 것은 빠르게, 떨어지는 것은 천천히.
+        private const float SwingBlendInSeconds = 0.06f;
+        private const float SwingBlendOutSeconds = 0.15f;
+        // 회복 시간이 클립보다 길면(방망이 1.2초, 클립 0.77초) 남는 시간은 3인칭도 idle 이라 빌릴 게 없다.
+        private const float SwingMaxSeconds = 0.8f;
 
         // <b>쏘면 뒤로 밀린다</b>(1인칭에만). 위로 젖히는 것은 총구가 들려 어색해서 안 넣는다.
         private const float RecoilBackMeters = 0.05f;
@@ -143,6 +158,8 @@ namespace GetOut.Interaction.Network
         private bool _hasAttackSequence;
         private float _recoil;
         private float _recoilApplied;
+        private float _swingEndsAt = -1f;
+        private float _swingWeight;
 
         public static FirstPersonArmsView GetOrAttach(GameObject avatar)
         {
@@ -193,7 +210,7 @@ namespace GetOut.Interaction.Network
                 TryBuild();
                 return;
             }
-            TrackRecoil();
+            TrackAttack();
             Pose();
             MirrorSourceState();
         }
@@ -451,6 +468,26 @@ namespace GetOut.Interaction.Network
             {
                 PoseOneHanded();
             }
+            BlendSwing();
+        }
+
+        // 휘두르는 동안 진짜 뼈의 회전을 고정 자세 위에 섞는다. 골격 전체를 섞어야 어깨·척추까지
+        // 같이 돌아 휘두름이 팔만이 아니라 몸에서 나온다. 가중치 0 이면 아무것도 안 한다.
+        private void BlendSwing()
+        {
+            if (_swingWeight <= 0f)
+            {
+                return;
+            }
+            for (int i = 0; i < _bones.Count; i++)
+            {
+                BoneLink link = _bones[i];
+                if (link.Real == null || link.Copy == null)
+                {
+                    continue;
+                }
+                link.Copy.localRotation = Quaternion.Slerp(link.Copy.localRotation, link.Real.localRotation, _swingWeight);
+            }
         }
 
         // 총 — 3인칭과 같은 계산을 <b>카메라 축</b>으로 돈다. 3인칭은 몸 축(위 = 몸의 위)으로 풀어 위아래를
@@ -479,7 +516,18 @@ namespace GetOut.Interaction.Network
             Vector3 target = eye.TransformPoint(RightHandLocal);
             Vector3 hint = _fpRightUpperArm.position + eye.TransformDirection(RightElbowHint) * armLength;
             PlaceArm(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, target, hint);
-            _fpRightHand.rotation = eye.rotation * Quaternion.Euler(RightHandEuler);
+            Vector3 forearm = _fpRightHand.position - _fpRightLowerArm.position;
+            if (forearm.sqrMagnitude > 1e-8f)
+            {
+                forearm.Normalize();
+                Vector3 stand = Vector3.ProjectOnPlane(eye.up, forearm);
+                if (stand.sqrMagnitude < 1e-6f)
+                {
+                    stand = eye.forward;
+                }
+                // +Y(손목→손가락)를 아래팔 방향에, +Z(도구가 서는 쪽)를 화면 위쪽에 맞춘다.
+                _fpRightHand.rotation = Quaternion.LookRotation(stand.normalized, forearm) * Quaternion.Euler(RightHandEuler);
+            }
 
             Vector3 leftTarget = _fpLeftUpperArm.position
                                  - eye.up * (LeftArmDropLength * armLength)
@@ -531,7 +579,8 @@ namespace GetOut.Interaction.Network
             b.rotation = Quaternion.FromToRotation(c.position - pb, target - pb) * b.rotation;
         }
 
-        private void TrackRecoil()
+        // 공격 승인 순번이 오르면 무기에 따라 갈린다 — 총은 반동, 근접은 휘두름(애니메이션 빌림).
+        private void TrackAttack()
         {
             if (_state == null)
             {
@@ -546,12 +595,19 @@ namespace GetOut.Interaction.Network
             else if (now != _lastAttackSequence)
             {
                 _lastAttackSequence = now;
-                if (_state.AttackWeapon == HeldItemKind.TranquilizerGun
-                    || _state.AttackWeapon == HeldItemKind.TaserGun)
+                HeldItemKind weapon = _state.AttackWeapon;
+                if (weapon == HeldItemKind.TranquilizerGun || weapon == HeldItemKind.TaserGun)
                 {
                     _recoil = 1f;
                 }
+                else if (weapon == HeldItemKind.FryingPan || weapon == HeldItemKind.BaseballBat)
+                {
+                    _swingEndsAt = Time.time + Mathf.Clamp(_state.AttackRecoverySeconds, SwingBlendInSeconds, SwingMaxSeconds);
+                }
             }
+            bool swinging = Time.time < _swingEndsAt;
+            _swingWeight = Mathf.MoveTowards(_swingWeight, swinging ? 1f : 0f,
+                Time.deltaTime / (swinging ? SwingBlendInSeconds : SwingBlendOutSeconds));
             if (_recoil > 0f)
             {
                 _recoil = Mathf.MoveTowards(_recoil, 0f, Time.deltaTime / RecoilRecoverSeconds);

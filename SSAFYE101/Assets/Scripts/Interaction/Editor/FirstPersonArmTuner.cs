@@ -68,8 +68,8 @@ namespace GetOut.Interaction.Editor
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("한 손 도구 — 오른손", EditorStyles.boldLabel);
             FirstPersonArmsView.RightHandLocal = EditorGUILayout.Vector3Field("손 자리(카메라 기준 m)", FirstPersonArmsView.RightHandLocal);
-            FirstPersonArmsView.RightHandEuler = EditorGUILayout.Vector3Field("손 각도(카메라 기준 도)", FirstPersonArmsView.RightHandEuler);
-            EditorGUILayout.LabelField("손 +Y 가 손가락 쪽, +Z 가 도구가 서는 쪽이다.", EditorStyles.wordWrappedMiniLabel);
+            FirstPersonArmsView.RightHandEuler = EditorGUILayout.Vector3Field("손목에서 더 꺾는 양(도)", FirstPersonArmsView.RightHandEuler);
+            EditorGUILayout.LabelField("기본은 아래팔에 곧게 이어진 손이다. x 는 앞뒤 꺾임, z 는 도구 기울기.", EditorStyles.wordWrappedMiniLabel);
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("총 — 두 손", EditorStyles.boldLabel);
