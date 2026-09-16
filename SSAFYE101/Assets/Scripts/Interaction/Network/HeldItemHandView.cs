@@ -412,8 +412,13 @@ namespace GetOut.Interaction.Network
             supportPos = aimPos + aimRot * Vector3.Scale(grip.SupportLocal, handScale);
 
             // 팔꿈치가 향할 쪽. 아래로 세게 끌면 팔이 과하게 접혀 보이므로 살짝 아래·살짝 바깥만 준다.
-            rightHint = rightUpper.position - root.up * 0.30f + root.right * 0.12f - root.forward * 0.05f;
-            leftHint = leftUpper.position - root.up * 0.30f - root.right * 0.12f - root.forward * 0.05f;
+            //
+            // <b>여기도 팔 길이 배수다.</b> 절대 미터로 두면 캐릭터를 바꿨을 때(커스터마이징) 큰 몸에서는
+            // 힘이 약해지고 작은 몸에서는 과해진다. 이 파일에서 길이를 다루는 값은 전부 팔 길이 기준이다.
+            Vector3 hintOffset = (-root.up * 0.92f - root.forward * 0.15f) * armLength;
+            Vector3 hintSide = root.right * (0.37f * armLength);
+            rightHint = rightUpper.position + hintOffset + hintSide;
+            leftHint = leftUpper.position + hintOffset - hintSide;
             return true;
         }
 
