@@ -176,13 +176,46 @@ namespace GetOut.Interaction.Network
             EnsureIkRelay(animator);
             if (_ikRelay != null && _ikRelay.LastIkFrame >= Time.frameCount - 1)
             {
-                // 이 프레임에 IK 구간이 돌았다 = 애니메이터가 이미 팔을 옮겼다. 덧칠하지 않는다.
+                // 이 프레임에 IK 구간이 돌았다 = 애니메이터가 팔을 이미 옮겼다. 팔은 덧칠하지 않는다.
+                //
+                // <b>손목만 우리가 잡는다.</b> 실기에서 위치 목표는 그대로 먹는데(손이 목표에 정확히 갔다)
+                // 회전 목표만 안 먹었다 — 손 각도가 애니메이션 그대로라 총이 위로 섰다.
+                // 그래서 팔 위치는 유니티 IK(가중치·관절 한계)에 맡기고 손목 각도만 여기서 쓴다.
+                ApplyWristOnly(animator);
                 return;
             }
             if (wantPose)
             {
                 ApplyTwoHandedPose(transform, animator, _socket, _applied);
             }
+        }
+
+        // 손목 각도만 덮어쓴다 — 팔 위치는 건드리지 않는다.
+        private void ApplyWristOnly(Animator animator)
+        {
+            if (animator == null || !animator.isHuman || _poseWeight <= 0.001f)
+            {
+                return;
+            }
+            if (!GripOf(_applied).TwoHanded)
+            {
+                return;
+            }
+            Transform rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            if (rightHand == null)
+            {
+                return;
+            }
+            Vector3 aimForward = AimDirectionOf(transform);
+            aimForward = aimForward.sqrMagnitude > 1e-6f ? aimForward.normalized : transform.forward;
+            Vector3 aimRight = Vector3.Cross(transform.up, aimForward);
+            if (aimRight.sqrMagnitude < 1e-6f)
+            {
+                aimRight = transform.right;
+            }
+            Quaternion want = Quaternion.LookRotation(aimForward, aimRight.normalized);
+            // 가중치를 그대로 쓴다 — 총을 들고 내릴 때 각도도 같이 섞인다.
+            rightHand.rotation = Quaternion.Slerp(rightHand.rotation, want, _poseWeight);
         }
 
         private void EnsureIkRelay(Animator animator)
