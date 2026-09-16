@@ -15,6 +15,49 @@ namespace GetOut.Network
         /// <summary>정식 경기 인원. GAME_RULES 52행.</summary>
         public const int RequiredPlayerCount = 5;
 
+        /// <summary>
+        /// <b>로비 규칙이 지금 이동을 막고 있나.</b> 로비가 이 화면의 관할이 아니면 막지 않는다.
+        ///
+        /// <code>
+        /// 관할 아님                 false   막을 아바타가 아직/이미 없다
+        /// 권한을 아직 못 받음        false   같은 이유. 지금은 도달하지 않는다 (아래 참고)
+        /// 대기 국면 · 명부에 있음     false
+        /// 카운트다운                true
+        /// </code>
+        ///
+        /// <para>
+        /// <b>왜 이 값이 따로 있나 — 틀릴 여지를 없애기 위해서다.</b> 로비 서비스만 있어도
+        /// 정확한 코드는 쓸 수 있다(<c>lobby != null &amp;&amp; lobby.Permissions.CanMove == false</c>).
+        /// 다만 그렇게 쓰면 소비자가 <c>null</c> 에 규칙을 하나 골라야 하고,
+        /// <b>「차단」을 고르면 본게임에서 경기가 얼어붙는다</b> — 그때는 아바타가 있고
+        /// 움직여야 한다. 조용히 얼어붙어서 예외도 로그도 나지 않는다.
+        /// 이 값에는 해석할 <c>null</c> 이 없다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>이동 가능 여부 전체가 아니다.</b> 기절·속박은 Player 소유 상태이고 이 모듈은
+        /// 모른다. 로비 몫까지만 답하고 나머지는 소비자가 자기 차단 조건과 OR 한다 (S15P21E101-255).
+        /// </para>
+        /// </summary>
+        public static bool BlocksMovement(bool lobbyIsCurrentContext, LobbyPermissions? permissions)
+        {
+            if (lobbyIsCurrentContext == false) { return false; }
+
+            // 관할인데 권한이 없는 경우 — 백엔드를 찾는 중이다.
+            // 막을 대상이 아직 없으므로 「로비가 막는다」가 아니다.
+            //
+            // 위 줄과 값이 같지만 합치지 않는다. 상황이 다르고, 답이 갈릴 수 있는 쪽은
+            // 이 줄이다 — 소비자가 「권한 받기 전에는 막아 달라」로 정하면 이 줄만
+            // true 로 바꾼다. 합쳐 두면 어느 절반을 의도했는지 다시 도출해야 한다.
+            //
+            // 「지금은 도달하지 않는다.」 부르는 쪽에서 관할 표시와 코디네이터를
+            // 같은 블록에서 세우고 같이 내리므로, 관할이 참이면 권한도 있다.
+            // 방어로 남겨 둔다 — 그 두 값이 갈라지는 날 여기서 걸린다.
+            if (permissions.HasValue == false) { return false; }
+
+            return permissions.Value.CanMove == false;
+        }
+
         /// <summary>전원이 준비를 마쳤는지. 아무도 없으면 false 다.</summary>
         public static bool AllPlayersReady(IReadOnlyList<LobbyPlayerState> players)
         {

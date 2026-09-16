@@ -20,8 +20,12 @@ namespace GetOut.Interaction.Network
             LayerMask sightBlockingLayers,
             float sightProbeHeight,
             float matchElapsedSeconds,
-            out ActorSnapshot snapshot)
+            out ActorSnapshot snapshot,
+            Vector3 sightTargetNormal = default)
         {
+            // 대상점을 어느 방향으로 올려 쏠지. 기본은 월드 up(문·금고 등 바닥 원점 대상). 설치된 함정처럼 대상이
+            // 천장·벽에 붙으면 부착면 법선(방을 향한 쪽)을 넘겨 준다 — 안 그러면 목표점이 천장 위로 나가 천장에 막힌다.
+            Vector3 targetNormal = sightTargetNormal == Vector3.zero ? Vector3.up : sightTargetNormal;
             int actorId = ActorIds.From(player);
             // 거리 실측. 아바타가 없으면(접속 종료 등) 거리 무한대 → 거리 이탈로 수렴.
             float distance = float.MaxValue;
@@ -29,6 +33,8 @@ namespace GetOut.Interaction.Network
             if (runner.TryGetPlayerObject(player, out NetworkObject avatar) && avatar != null)
             {
                 Vector3 eye = avatar.transform.position + Vector3.up * sightProbeHeight;
+                // 아바타 원점은 캡슐 중심(바닥 +1.0)이고 대상점은 대개 바닥 원점이라, 유효 거리 3m는
+                // 수평으로 약 2.8m다. 의도된 여유이지 오차가 아니다 — 튜닝값(3)은 이 기준으로 맞춰졌다.
                 distance = Vector3.Distance(avatar.transform.position, targetPosition);
                 // 시야 = 눈높이→대상 환경 장애물 라인캐스트. "플레이어 충돌체 제외" 기준은
                 // 마스크에 플레이어 레이어를 넣지 않는 것으로 표현한다. 빈 마스크면 통과값.
@@ -38,7 +44,7 @@ namespace GetOut.Interaction.Network
                 // 대상점도 같은 높이로 올린다 — 어댑터의 transform.position은 바닥 원점(문 경첩·
                 // 금고 밑면)이라 눈높이에서 바닥점으로 내려 쏘면 바닥이나 대상 자기 몸에 걸린다.
                 // 대상 자신의 콜라이더(문짝·금고 몸체)는 시야를 막는 장애물이 아니다 — 무시한다.
-                hasLineOfSight = HasLineOfSight(runner, eye, targetPosition + Vector3.up * sightProbeHeight,
+                hasLineOfSight = HasLineOfSight(runner, eye, targetPosition + targetNormal * sightProbeHeight,
                     ignoreRoot, avatar.transform, sightBlockingLayers);
             }
 
@@ -73,7 +79,9 @@ namespace GetOut.Interaction.Network
 
         private static readonly RaycastHit[] SightHits = new RaycastHit[16];
 
-        private static bool HasLineOfSight(
+        // 시야 기준 한 곳 — 스냅샷과 근접 명중(릴레이)이 같은 기준을 쓴다: 플레이어 몸(ignoreRoot·actorRoot) 제외,
+        // 마스크 레이어(기본 Environment)의 장애물만 막는다.
+        public static bool HasLineOfSight(
             NetworkRunner runner, Vector3 eye, Vector3 target, Transform ignoreRoot, Transform actorRoot, LayerMask mask)
         {
             Vector3 toTarget = target - eye;

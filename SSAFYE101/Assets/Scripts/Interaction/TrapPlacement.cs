@@ -1,4 +1,4 @@
-namespace GetOut.Interaction
+﻿namespace GetOut.Interaction
 {
     // 맵에 설치된 함정 하나의 기록.
     //
@@ -19,18 +19,32 @@ namespace GetOut.Interaction
 
         public readonly TrapPlacementState State;
 
-        public TrapPlacement(int placementId, int ownerId, TrapKind kind, int parentObjectId, TrapPlacementState state)
+        // 이 함정이 다시 앞 국면을 열 수 있는 시점(본게임 경과 초). 0이면 재무장 중이 아님.
+        //
+        // 남은 시간을 세는 타이머 대신 시각 하나만 든다 — "지금이 이 시각을 넘었는가"가
+        // 곧 "다시 터질 수 있는가"다. 시계는 바깥이 재서 넣어 준다
+        // (ActorSnapshot.MatchElapsedSeconds). 규칙 층이 Unity 시간을 알 필요가 없다.
+        public readonly float RearmAtSeconds;
+
+        public TrapPlacement(int placementId, int ownerId, TrapKind kind, int parentObjectId,
+            TrapPlacementState state, float rearmAtSeconds = 0f)
         {
             PlacementId = placementId;
             OwnerId = ownerId;
             Kind = kind;
             ParentObjectId = parentObjectId;
             State = state;
+            RearmAtSeconds = rearmAtSeconds;
         }
 
         public TrapPlacement WithState(TrapPlacementState state)
         {
-            return new TrapPlacement(PlacementId, OwnerId, Kind, ParentObjectId, state);
+            return new TrapPlacement(PlacementId, OwnerId, Kind, ParentObjectId, state, RearmAtSeconds);
+        }
+
+        public TrapPlacement WithRearmAt(float atSeconds)
+        {
+            return new TrapPlacement(PlacementId, OwnerId, Kind, ParentObjectId, State, atSeconds);
         }
     }
 }

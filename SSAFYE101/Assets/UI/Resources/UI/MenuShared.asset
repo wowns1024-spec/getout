@@ -1,0 +1,80 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b11a58205ec3474ca216360e9fa74a8, type: 3}
+  m_Name: MenuShared
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.SharedTableData
+  m_TableCollectionName: InGameMenu
+  m_TableCollectionNameGuidString: 749aec620d501f246a0c8e260d821346
+  m_Entries:
+  - m_Id: 1292226560
+    m_Key: title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1338363904
+    m_Key: warning
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1342558208
+    m_Key: continue
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1342558209
+    m_Key: settings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1342558210
+    m_Key: leave
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1342558211
+    m_Key: quit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1342558212
+    m_Key: close
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1342558213
+    m_Key: cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1342558214
+    m_Key: leave-title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1342558215
+    m_Key: quit-title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1342558216
+    m_Key: leave-host
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1342558217
+    m_Key: leave-homeowner
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1342558218
+    m_Key: leave-thief
+    m_Metadata:
+      m_Items: []
+  m_Metadata:
+    m_Items: []
+  m_KeyGenerator:
+    rid: 7577099986657083392
+  references:
+    version: 2
+    RefIds:
+    - rid: 7577099986657083392
+      type: {class: DistributedUIDGenerator, ns: UnityEngine.Localization.Tables, asm: Unity.Localization}
+      data:
+        m_CustomEpoch: 1789361940128

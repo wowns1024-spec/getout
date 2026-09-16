@@ -171,6 +171,12 @@ MonoBehaviour:
   fireAction: {fileID: -7052390548588474128, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   altFireAction: {fileID: -2495312157513261965, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   dropAction: {fileID: -5865596241785478681, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  slotActions:
+  - {fileID: -6093386032224044402, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  - {fileID: 3044677197113702819, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  - {fileID: -8035125699349343646, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  - {fileID: 6915389025797975891, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  trapWheelAction: {fileID: -5990704614097979062, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   settings: {fileID: 11400000, guid: 2149c53761b43cc4088fb8bca048b52b, type: 2}
 --- !u!114 &9000578250202027770
 MonoBehaviour:
@@ -290,9 +296,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f8f12f58cb5a49598effeb54d16a74c6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.InteractionInputRelay
-  _candidateRadius: 6
-  _aimConeDegrees: 45
-  _candidateMaxHeightDifference: 2
+  _temporaryHandKeys: 1
+  _interactCastRadius: 0.35
+  _interactCastRange: 4
   _context: {fileID: 0}
   _groundLayers:
     serializedVersion: 2
@@ -300,6 +306,21 @@ MonoBehaviour:
   _forwardDropDistance: 1
   _groundProbeHeight: 1
   _groundProbeDepth: 3
+  _HeldSlotState: 0
+  _HeldTrapKindState: 0
+  _HeldEquipmentKindState: 0
+  _AttackSequenceState: 0
+  _AttackWeaponState: 0
+  _OperatingSafeState:
+    RawValue: 0
+  _CanUseTrapsState:
+    RawValue: 0
+  _BasicWeaponItemIdState: 0
+  _BasicWeaponKindState: 0
+  _BasicWeaponAmmoState: 0
+  _FreeSlotItemIdState: 0
+  _FreeSlotKindState: 0
+  _FreeSlotAmmoState: 0
 --- !u!114 &-1853522402987096077
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -347,9 +368,18 @@ MonoBehaviour:
     Prefab: {fileID: 6159803966052039404, guid: bc064a2eee1c73f41a05805f48bca57f, type: 3}
   - Kind: 3
     Prefab: {fileID: 6931517795406786562, guid: 0995835ac3173844db6cc61666446734, type: 3}
+  - Kind: 4
+    Prefab: {fileID: 7042344832467412847, guid: 0ae62accb8a3eb842a9d180879cf248d, type: 3}
+  - Kind: 5
+    Prefab: {fileID: 7042344832467412847, guid: dd72aa383c13d474187c6cba7abe1d2b, type: 3}
+  - Kind: 6
+    Prefab: {fileID: 7042344832467412847, guid: 77e5044a1ad291a40884db554381d462, type: 3}
+  _attachPlaceholderPreview: 1
   _IsPlacing:
     RawValue: 0
   _PlacementElapsed: 0
+  _LockedPosition: {x: 0, y: 0, z: 0}
+  _LockedRotation: {x: 0, y: 0, z: 0, w: 0}
 --- !u!1 &6649927193334400313
 GameObject:
   m_ObjectHideFlags: 0

@@ -467,6 +467,25 @@ namespace GetOut.Interaction
         // 하나뿐이라 후보는 최대 하나다("기본 무기가 일반 장비 슬롯 한 칸을 고정으로
         // 차지하므로 … 자유롭게 획득·교환할 수 있는 일반 장비 공간은 한 칸이다").
         // 입력 해석이 종류를 고르지 않고 이걸로 묻는다 — 종류 선택 UI 없이 Q 한 번이면 된다.
+        // 기본 지급 무기(마취총·테이저건). 지급 전·이탈 뒤면 거짓.
+        public bool TryGetBasicWeapon(int actorId, out EquipmentItem item)
+        {
+            if (_carried.TryGetValue(actorId, out List<EquipmentItem> carried))
+            {
+                for (int i = 0; i < carried.Count; i++)
+                {
+                    if (carried[i].IsBasicIssue)
+                    {
+                        item = carried[i];
+                        return true;
+                    }
+                }
+            }
+            item = default;
+            return false;
+        }
+
+        // 자유 칸의 것(기본 무기 제외). 좌클릭이 쓸 무기는 손(HandSlot) 기준으로 HandSelection이 고른다.
         public bool TryGetDroppableItem(int actorId, out EquipmentItem item)
         {
             if (_carried.TryGetValue(actorId, out List<EquipmentItem> carried))
@@ -484,7 +503,8 @@ namespace GetOut.Interaction
             return false;
         }
 
-        private static bool IsRoleAllowed(EquipmentKind kind, PlayerRole role)
+        // 역할 전용 표 — 획득 판정과 릴레이 후보 컷(NetworkGroundItemAuthority.IsCandidateFor)이 같은 표를 본다.
+        public static bool IsRoleAllowed(EquipmentKind kind, PlayerRole role)
         {
             switch (kind)
             {

@@ -1,0 +1,112 @@
+using GetOut.Core;
+using NUnit.Framework;
+
+namespace GetOut.Interaction.Tests
+{
+    // UI가 읽고 부르는 정적 표면들. 이 검사가 지키는 것은 값이 아니라 <b>피어가 안 섞인다</b>는 성질이다 —
+    // 멀티 피어 에디터 검증에서 피어들이 한 프로세스라 정적 표면을 공유하는데, 씬 핸들 키가 그것을 가른다.
+    // 키를 빼거나 마지막 발행이 이기게 바꾸면 여기서 걸린다.
+    public sealed class UiSurfaceFeedTests
+    {
+        private const int PeerA = 101;
+        private const int PeerB = 202;
+
+        [SetUp]
+        public void Reset()
+        {
+            AimStateFeed.ClearAll();
+            TrapPreviewFeed.ClearAll();
+            SafeMinigameFeed.ClearAll();
+            InteractionInputRequests.ClearSubscribers();
+        }
+
+        [Test]
+        public void 발행이_없으면_감춘_상태다()
+        {
+            Assert.That(AimStateFeed.Get(PeerA).IsShown, Is.False);
+            Assert.That(TrapPreviewFeed.Get(PeerA).IsShown, Is.False);
+            Assert.That(SafeMinigameFeed.Get(PeerA).IsShown, Is.False);
+        }
+
+        [Test]
+        public void 십자선은_피어별로_갈린다()
+        {
+            AimStateFeed.Publish(PeerA, new AimState(true, true, false, default, AimWeaponTarget.None, 0f, 0, default));
+            Assert.That(AimStateFeed.Get(PeerA).IsShown, Is.True);
+            Assert.That(AimStateFeed.Get(PeerB).IsShown, Is.False, "다른 피어의 값이 새면 안 된다");
+        }
+
+        [Test]
+        public void 한_피어를_지워도_다른_피어는_남는다()
+        {
+            AimStateFeed.Publish(PeerA, new AimState(true, false, false, default, AimWeaponTarget.None, 0f, 0, default));
+            AimStateFeed.Publish(PeerB, new AimState(true, false, false, default, AimWeaponTarget.None, 0f, 0, default));
+            AimStateFeed.Clear(PeerA);
+            Assert.That(AimStateFeed.Get(PeerA).IsShown, Is.False);
+            Assert.That(AimStateFeed.Get(PeerB).IsShown, Is.True);
+        }
+
+        [Test]
+        public void 미리보기와_금고도_피어별로_갈린다()
+        {
+            TrapPreviewFeed.Publish(PeerA, new TrapPlacementPreview(
+                true, true, false, HoldDenyReason.None, TrapKind.Lego, default, default, 0.5f));
+            SafeMinigameFeed.Publish(PeerA, new SafeMinigameState(
+                true, SafeStage.Dial, 7, null, 0, 0, 0f, 0.5f, 0.08f, 0, 0f, 0));
+
+            Assert.That(TrapPreviewFeed.Get(PeerA).IsShown, Is.True);
+            Assert.That(TrapPreviewFeed.Get(PeerB).IsShown, Is.False);
+            Assert.That(SafeMinigameFeed.Get(PeerA).IsShown, Is.True);
+            Assert.That(SafeMinigameFeed.Get(PeerB).IsShown, Is.False);
+        }
+
+        [Test]
+        public void 입력_요청은_씬_핸들과_함께_간다()
+        {
+            int seenScene = 0;
+            TrapKind seenKind = TrapKind.None;
+            string seenGuess = null;
+            InteractionInputRequests.HoldTrapRequested += (scene, kind) => { seenScene = scene; seenKind = kind; };
+            InteractionInputRequests.SafeDialGuessRequested += (_, guess) => seenGuess = guess;
+
+            InteractionInputRequests.RequestHoldTrap(PeerB, TrapKind.Slime);
+            InteractionInputRequests.RequestSafeDialGuess(PeerB, "1234");
+
+            Assert.That(seenScene, Is.EqualTo(PeerB));
+            Assert.That(seenKind, Is.EqualTo(TrapKind.Slime));
+            Assert.That(seenGuess, Is.EqualTo("1234"));
+        }
+
+        [Test]
+        public void 구독자가_없어도_요청은_조용히_버려진다()
+        {
+            // 아바타가 아직 안 섰거나 이미 내려간 구간 — 예외로 만들지 않는다.
+            Assert.DoesNotThrow(() => InteractionInputRequests.RequestHoldTrap(PeerA, TrapKind.Lego));
+            Assert.DoesNotThrow(() => InteractionInputRequests.RequestSafeDialGuess(PeerA, "1234"));
+        }
+    
+        [Test]
+        public void 금고_이탈_요청도_자기_씬만_받는다()
+        {
+            // Esc·닫기 버튼의 통로. 우클릭과 같은 곳으로 들어가므로 경로가 늘지 않는다.
+            int seen = -1;
+            InteractionInputRequests.ReleaseSafeOperationRequested += handle => seen = handle;
+
+            InteractionInputRequests.RequestReleaseSafeOperation(PeerB);
+
+            Assert.AreEqual(PeerB, seen);
+        }
+
+        [Test]
+        public void 구독_정리가_금고_이탈_통로도_끊는다()
+        {
+            int calls = 0;
+            InteractionInputRequests.ReleaseSafeOperationRequested += _ => calls++;
+
+            InteractionInputRequests.ClearSubscribers();
+            InteractionInputRequests.RequestReleaseSafeOperation(PeerA);
+
+            Assert.AreEqual(0, calls);
+        }
+}
+}

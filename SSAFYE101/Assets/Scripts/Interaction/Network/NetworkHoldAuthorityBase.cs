@@ -25,6 +25,13 @@ namespace GetOut.Interaction.Network
 
         public PlayerRef InputAuthority => Object != null ? Object.InputAuthority : PlayerRef.None;
 
+        // 십자선 이름표 — 종류는 구현체가, 식별값은 필요한 구현체만(기본 0).
+        public abstract InteractableKind Interactable { get; }
+        public virtual int InteractableId => 0;
+        // 역할별 후보 자격 — 추상이라 어댑터마다 반드시 답한다(완료 커밋 훅과 같은 이유: 관례에 맡기면 빠뜨린
+        // 어댑터가 반대 역할의 E를 가로챈다). 하수구·자동차·금고는 도둑, 설치된 함정은 설치자, 속박은 대상 상태.
+        public abstract bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole);
+
         // Host 전용 코어. 클라이언트에서는 만들지 않는다 — 판정 코드가 두 곳에서 도는 것을 막는다.
         private LocalHoldAuthority _reservations;
         private HoldInteractionTracker _tracker;
@@ -119,6 +126,7 @@ namespace GetOut.Interaction.Network
             if (!verdict.Allowed)
             {
                 _context.NotifyDenied(requester, InteractionDenial.HoldBegin(verdict.Reason));
+                OnHoldBeginDenied(requester, verdict.Reason);
                 return;
             }
 
@@ -194,9 +202,14 @@ namespace GetOut.Interaction.Network
             if (_context != null && Holder != PlayerRef.None)
             {
                 _context.NotifyDenied(Holder, InteractionDenial.HoldCanceled(reason));
+                OnHoldCanceled(Holder, reason);
             }
             ClearHolder();
         }
+
+        // 구현체가 자기 UI 통로(함정 회수 결과 등)로 거부·취소를 더 알리고 싶을 때 — 기본은 아무것도 안 한다.
+        protected virtual void OnHoldBeginDenied(PlayerRef requester, HoldDenyReason reason) { }
+        protected virtual void OnHoldCanceled(PlayerRef holder, HoldCancelReason reason) { }
 
         private void ClearHolder()
         {
@@ -206,10 +219,14 @@ namespace GetOut.Interaction.Network
         }
 
         // 거짓 반환 = 역할 미확정·명부 부재. 구성은 어댑터 공통 프로브 한 곳을 지난다.
+        // 회수 시야 대상점을 올릴 방향 — 기본은 월드 up(바닥 원점 대상). 천장·벽에 붙는 대상(설치된 함정)은 재정의한다.
+        protected virtual Vector3 SightTargetNormal => Vector3.up;
+
         protected bool TryBuildSnapshot(PlayerRef player, out ActorSnapshot snapshot)
         {
             return ActorSnapshotProbe.TryBuild(Runner, _context, player, transform.position, transform,
-                InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _context.MatchElapsedSeconds, out snapshot);
+                InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _context.MatchElapsedSeconds, out snapshot,
+                SightTargetNormal);
         }
     }
 }

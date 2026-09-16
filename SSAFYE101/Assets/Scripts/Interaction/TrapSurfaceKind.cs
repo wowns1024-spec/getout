@@ -26,5 +26,10 @@ namespace GetOut.Interaction
 
         // 레고 함정처럼 "모든 유효 표면"에 붙는 종류가 쓰는 조합.
         All = Floor | Stairs | Wall | Ceiling | FurnitureTop | FurnitureSide | Door | LargeMovableObject,
+
+        // 움직이지 않는 표면만. 문·대형 이동 오브젝트는 설치물이 부모를 따라가야 하는데(원문 292행)
+        // 그 종속을 구현하지 않기로 했다 — 열리는 문에 붙은 함정이 공중에 뜬다. 그래서 「모든 유효
+        // 표면」을 요구하는 종류도 All이 아니라 이 조합을 쓴다(사용자 확정: 문 종속 함정 제외).
+        Static = Floor | Stairs | Wall | Ceiling | FurnitureTop | FurnitureSide,
     }
 }
