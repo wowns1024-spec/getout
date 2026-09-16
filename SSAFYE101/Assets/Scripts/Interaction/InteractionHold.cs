@@ -27,14 +27,29 @@ namespace GetOut.Interaction
         public readonly float ElapsedSeconds;      // Host 가 복제한 경과
         public readonly float TotalSeconds;        // 이 홀드의 총 시간(규칙이 정한 값, 시작 시점에 복제됨)
 
+        // 지금 차오르는 이 시도의 번호 — 결과가 같은 번호로 온다(421). 붙들고 있지 않으면 0.
+        public readonly int AttemptId;
+
+        // 가장 최근 결과. <b>늦게 구독한 UI 가 마지막 결과를 읽는 자리</b>다 — 완료가 한 틱에 끝나
+        // 진행 중을 한 프레임도 못 본 경우에도 여기에는 남아 있다. 이미 본 결과인지는 AttemptId 로 가른다.
+        public readonly InteractionHoldResult LastResult;
+
         public InteractionHold(bool isShown, InteractableKind target, int targetId,
             float elapsedSeconds, float totalSeconds)
+            : this(isShown, target, targetId, elapsedSeconds, totalSeconds, 0, InteractionHoldResult.None)
+        {
+        }
+
+        public InteractionHold(bool isShown, InteractableKind target, int targetId,
+            float elapsedSeconds, float totalSeconds, int attemptId, in InteractionHoldResult lastResult)
         {
             IsShown = isShown;
             Target = target;
             TargetId = targetId;
             ElapsedSeconds = elapsedSeconds;
             TotalSeconds = totalSeconds;
+            AttemptId = attemptId;
+            LastResult = lastResult;
         }
 
         // 0~1. 총 시간이 0 이면(아직 시작 전) 0 이다 — 나누지 않는다.
