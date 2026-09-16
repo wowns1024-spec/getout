@@ -49,22 +49,31 @@ namespace GetOut.Interaction.Network
 
         public override void Spawned()
         {
-            if (!HasStateAuthority)
-            {
-                return;
-            }
             if (_context == null)
             {
                 _context = InteractionLedgerContext.FindInScene(gameObject.scene);
             }
             if (_context == null)
             {
-                Debug.LogWarning("[NetworkMoneyBagAuthority] 장부 컨텍스트가 씬에 없다 — 돈보따리가 배선되지 않는다");
+                if (HasStateAuthority)
+                {
+                    Debug.LogWarning("[NetworkMoneyBagAuthority] 장부 컨텍스트가 씬에 없다 — 돈보따리가 배선되지 않는다");
+                }
+                return;
+            }
+            // 함정 발동 등 다른 어댑터가 강제 드롭 후 실물 동기화를 부를 수 있게 자기 등록.
+            //
+            // <b>모든 피어에서 등록한다.</b> 열린 금고가 "안에 손 타지 않은 돈이 남아 있나"를 물어
+            // 후보 자격을 가르는데, 그 질문은 각 피어의 십자선도 한다. Host 에서만 등록했더니
+            // 클라이언트 십자선이 열린 금고를 놓쳐 이름표가 안 떴다 — E 는 Host 가 다시 골라서
+            // 먹히는데 화면에만 아무 안내가 없는, 가장 헷갈리는 형태였다(하네스 K6b 2026-09-16).
+            // 답에 쓰는 값은 둘 다 복제값이라 클라이언트에서도 참이다.
+            _context.MoneyBagAuthority = this;
+            if (!HasStateAuthority)
+            {
                 return;
             }
             _context.RegisterInteractable(this);
-            // 함정 발동 등 다른 어댑터가 강제 드롭 후 실물 동기화를 부를 수 있게 자기 등록.
-            _context.MoneyBagAuthority = this;
             SyncReplicatedState();
         }
 
