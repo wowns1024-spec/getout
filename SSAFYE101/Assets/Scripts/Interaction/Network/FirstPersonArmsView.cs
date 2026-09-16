@@ -48,11 +48,20 @@ namespace GetOut.Interaction.Network
 
         // 리그를 카메라 밑 어디에 놓을지. 복제한 <b>몸 전체</b>가 여기에 매달리지만 그려지는 것은
         // 팔뿐이라, 이 값은 사실상 「팔이 화면 어디서 나오는가」를 정한다.
-        private static readonly Vector3 RigLocalPosition = new Vector3(0f, -0.62f, 0.02f);
+        private static readonly Vector3 RigLocalPosition = new Vector3(0f, -0.64f, 0.22f);
         private static readonly Vector3 RigLocalEuler = new Vector3(0f, 0f, 0f);
 
         // 복제한 위팔에 얹는 보정 — 3인칭 차렷 자세를 화면 쪽으로 들어 올린다. 애니메이션 위에
         // 더해지므로 휘두름은 그대로 남는다.
+        // 손이 이보다 가까우면 그 팔은 접는다 — 렌즈에 얼굴을 들이민 꼴이라 형태가 안 읽힌다.
+        private const float LensMinDistance = 0.32f;
+
+        // 손이 화면에서 이보다 아래면 끌어올린다. 0 이 화면 아래 끝이다.
+        private const float ViewportFloor = 0.12f;
+        // 끌어올린 뒤 아래팔이 향할 쪽(카메라 기준) — 앞으로 뻗으면서 살짝 위·안쪽.
+        private static readonly Vector3 RightForearmAim = new Vector3(-0.25f, 0.45f, 0.86f);
+        private static readonly Vector3 LeftForearmAim = new Vector3(0.25f, 0.45f, 0.86f);
+
         private static readonly Vector3 RightArmOffsetEuler = new Vector3(0f, 0f, 0f);
         private static readonly Vector3 LeftArmOffsetEuler = new Vector3(0f, 0f, 0f);
 
@@ -96,6 +105,11 @@ namespace GetOut.Interaction.Network
         private Transform _rigRoot;
         private GetOut.Core.IInteractionStateQuery _state;
         private Transform _realLowerArm;
+        // 복제한 아래팔 — 렌즈에 들어온 쪽을 접을 때 쓴다.
+        private Transform _fpRightLowerArm;
+        private Transform _fpLeftLowerArm;
+        private Transform _fpLeftHand;
+        private Camera _eye;
         private Transform _fpRightUpperArm;
         private Transform _fpLeftUpperArm;
         private NetworkObject _networkObject;
@@ -269,6 +283,11 @@ namespace GetOut.Interaction.Network
             _rigRoot.localRotation = Quaternion.Euler(RigLocalEuler);
             CopyChain(skeleton, _rigRoot, true);
 
+            _animator = animator;
+            _eye = eye;
+            _boneMap.TryGetValue(animator.GetBoneTransform(HumanBodyBones.RightLowerArm) ?? skeleton, out _fpRightLowerArm);
+            _boneMap.TryGetValue(animator.GetBoneTransform(HumanBodyBones.LeftLowerArm) ?? skeleton, out _fpLeftLowerArm);
+            _boneMap.TryGetValue(animator.GetBoneTransform(HumanBodyBones.LeftHand) ?? skeleton, out _fpLeftHand);
             _realLowerArm = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
             _boneMap.TryGetValue(animator.GetBoneTransform(HumanBodyBones.RightHand) ?? skeleton, out _fpRightHand);
             _boneMap.TryGetValue(animator.GetBoneTransform(HumanBodyBones.RightUpperArm) ?? skeleton, out _fpRightUpperArm);
@@ -326,6 +345,78 @@ namespace GetOut.Interaction.Network
             {
                 _fpLeftUpperArm.localRotation = Quaternion.Euler(LeftArmOffsetEuler) * _fpLeftUpperArm.localRotation;
             }
+            PullArmsIntoView();
+            FoldArmsInTheLens();
+        }
+
+        // <b>화면 아래로 내려간 팔만 끌어올린다.</b>
+        //
+        // 두 손 무기는 조준 자세가 팔을 이미 올려 준다(실측: 손이 화면 (0.52, 0.23)). 한 손 도구는
+        // 팔이 내려가 있어 손이 화면 훨씬 아래에 있다(가위 (0.86, -0.84)) — 그래서 방망이는 긴 자루
+        // 끝만 프레임에 걸치고 손은 안 보였다.
+        //
+        // 어깨 각도를 상수로 더하는 방법은 쓰지 않는다. 그러면 이미 올라와 있는 두 손 무기까지 같이
+        // 밀려 올라간다. 대신 <b>지금 손이 화면 어디 있는지</b>를 보고, 밑에 있을 때만 그 손이 정해진
+        // 자리에 오도록 어깨를 돌린다 — 자세가 바뀌면 보정도 저절로 걷힌다.
+        //
+        // 잡는 것은 손의 <b>자리</b>가 아니라 아래팔이 <b>향하는 쪽</b>이다. 손을 화면 한 점에 박아 봤더니
+        // 아래팔이 위로 꺾여 팔이 이상하게 솟았다(실측 2026-09-17). 방향을 잡으면 팔은 아래에서
+        // 자연스럽게 들어오고 손이 어디 놓이는지는 팔 길이가 정한다.
+        private void PullArmsIntoView()
+        {
+            PullIntoView(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, RightForearmAim);
+            PullIntoView(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, LeftForearmAim);
+        }
+
+        private void PullIntoView(Transform upperArm, Transform lowerArm, Transform hand, Vector3 cameraSpaceAim)
+        {
+            if (upperArm == null || lowerArm == null || hand == null || _eye == null)
+            {
+                return;
+            }
+            Vector3 viewport = _eye.WorldToViewportPoint(hand.position);
+            if (viewport.z <= 0f || viewport.y >= ViewportFloor)
+            {
+                return;   // 이미 화면 안이다 — 손대지 않는다
+            }
+            Vector3 current = hand.position - lowerArm.position;
+            if (current.sqrMagnitude < 1e-6f)
+            {
+                return;
+            }
+            Vector3 want = _eye.transform.TransformDirection(cameraSpaceAim.normalized);
+            upperArm.rotation = Quaternion.FromToRotation(current.normalized, want) * upperArm.rotation;
+        }
+
+        // <b>렌즈에 들어온 팔은 접는다.</b>
+        //
+        // 리그를 앞으로 너무 당기면 팔이 근평면을 파고들어 빨간 파편처럼 깨진다(실측 2026-09-17).
+        // 자리를 잘 잡아 두면 안 걸리지만, 휘두르는 동작이 팔을 순간적으로 눈앞까지 끌고 올 수 있어
+        // 마지막 방어로 둔다. 거리로 가르므로 쥐는 방식이 늘어나도 규칙이 안 바뀐다.
+        //
+        // 접는 방법은 뼈 축척 0 이다. 구운 메시는 양팔이 한 덩어리라 한쪽만 끌 수가 없다 —
+        // 그 팔의 뼈를 한 점으로 모으면 그쪽 정점만 사라진다.
+        private void FoldArmsInTheLens()
+        {
+            if (_eye == null)
+            {
+                return;
+            }
+            Fold(_fpRightLowerArm, _fpRightHand);
+            Fold(_fpLeftLowerArm, _fpLeftHand);
+        }
+
+        private void Fold(Transform lowerArm, Transform hand)
+        {
+            if (lowerArm == null || hand == null)
+            {
+                return;
+            }
+            float distance = Vector3.Distance(hand.position, _eye.transform.position);
+            if (distance < LensMinDistance)
+            {
+                lowerArm.localScale = Vector3.zero;
+            }
         }
 
         // 원본을 따라간다 — 꺼짐/켜짐도, <b>옷이 갈렸는지도</b>.
@@ -381,11 +472,15 @@ namespace GetOut.Interaction.Network
         // 않는데 팔만 화면에 떠 있다. 그 자세를 화면에 맞추려다 여러 판을 헛돌았다. 이유가 있을 때만
         // 내보내면 그 경우가 통째로 사라진다.
         //
-        // 이유는 둘이다. <b>무언가를 들었거나</b>, <b>팔이 실제로 크게 움직이거나</b>(점프·휘두름·허우적).
+        // 이유는 셋이다. <b>무언가를 들었거나</b>, <b>공중에 있거나</b>, <b>팔이 크게 움직이거나</b>.
         //
-        // 「점프 중인가」를 직접 묻지 않는 이유는 그게 Player 의 상태이고 계약에 없기 때문이다. 대신
-        // 팔 뼈가 <b>초당 몇 도로 도는지</b>를 재면 점프든 휘두름이든 다 걸리고, 남의 계약이 바뀌어도
-        // 흔들리지 않는다. 문턱은 걸을 때의 팔 흔들림보다 위, 점프·휘두름보다 아래에 둔다.
+        // 공중인지는 <b>애니메이터에게 묻는다.</b> Player 의 이동 컨트롤러가 매 프레임 IsJump 를 채우고
+        // (`animator.SetBool("IsJump", !AnimIsGrounded)`), 그 접지 여부가 복제값이라 어느 피어에서나
+        // 참이다. 우리 계약에 없다고 추정으로 때울 일이 아니었다 — 읽으면 되는 값이 이미 있었다.
+        //
+        // 이름으로 읽는 것이라 저쪽이 파라미터를 갈면 조용히 거짓이 된다. 그래서 <b>팔이 초당 몇 도로
+        // 도는지</b>를 예비로 같이 본다 — 피격 반응처럼 신호가 따로 없는 움직임도 이쪽이 덮는다.
+        // 문턱은 걸을 때의 팔 흔들림보다 위, 점프·휘두름보다 아래에 둔다.
         private const float MotionDegreesPerSecond = 150f;
         // 문턱을 잠깐 넘었다고 한 프레임만 번쩍이면 더 어색하다 — 넘은 뒤 이만큼은 남긴다.
         private const float MotionHoldSeconds = 0.35f;
@@ -394,8 +489,13 @@ namespace GetOut.Interaction.Network
         private bool _hasLastArmRotation;
         private float _visibleUntil;
 
+        private static readonly int IsJumpId = Animator.StringToHash("IsJump");
+        private Animator _animator;
+
         private bool ShouldShow =>
-            (_state != null && _state.HeldItem != GetOut.Core.HeldItemKind.None) || Time.time < _visibleUntil;
+            (_state != null && _state.HeldItem != GetOut.Core.HeldItemKind.None)
+            || (_animator != null && _animator.GetBool(IsJumpId))
+            || Time.time < _visibleUntil;
 
         // 진짜 아래팔이 프레임 사이에 얼마나 돌았는지 — 복제본이 아니라 원본을 본다(복제본은 원본을
         // 베끼므로 같은 값이지만, 원본이 기준이어야 「팔이 실제로 움직였나」가 된다).
