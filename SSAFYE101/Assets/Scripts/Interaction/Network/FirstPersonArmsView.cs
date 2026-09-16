@@ -61,12 +61,13 @@ namespace GetOut.Interaction.Network
         // 총 2종에만 건다. 근접은 휘두름 자체가 크게 보이므로 반동을 얹을 이유가 없다.
         // 리그를 <b>뒤로 밀고 위로 젖혔다가</b> 제자리로 돌아오게 한다 — 팔만 움직이고 시점은 안 흔든다.
         // 시점을 흔드는 것은 카메라 주인(Player)의 몫이라 우리가 건드릴 자리가 아니다.
+        // 뒤로만 민다. 위로 젖히는 것도 넣어 봤는데 총구가 들려 어색했다(사용자 지적 2026-09-17).
         private const float RecoilBackMeters = 0.05f;
-        private const float RecoilUpDegrees = 6f;
         private const float RecoilRecoverSeconds = 0.18f;
 
         // 서 있을 때의 자세 — 복제 뼈에 매 프레임 이 값을 씌운다.
         private Quaternion[] _restPose;
+        private GetOut.Core.HeldItemKind _poseKind = (GetOut.Core.HeldItemKind)byte.MaxValue;
 
         // 공중인지는 애니메이터에게 묻는다 — Player 의 이동 컨트롤러가 매 프레임 채우고, 그 접지
         // 여부가 복제값이라 어느 피어에서나 참이다. 공중에서는 자세 기억을 멈춘다.
@@ -77,9 +78,10 @@ namespace GetOut.Interaction.Network
 
         // <b>휘두름은 우리가 그린다.</b> 3인칭 휘두름 클립을 그대로 쓰면 몸 전체가 도는 동작이
         // 1인칭에 실려 화면이 뒤집힌다. 어깨를 한 번 젖혔다 내리는 호 하나면 「쳤다」가 읽힌다.
-        private const float SwingSeconds = 0.26f;
-        private const float SwingBackDegrees = 22f;    // 들어 올리는 만큼
-        private const float SwingThroughDegrees = 38f; // 내려치는 만큼
+        // 크게 그렸더니 두 손으로 내려치는 것처럼 보였다(사용자 지적 2026-09-17). 「쳤다」가 읽힐
+        // 만큼만 짧게 민다 — 3인칭에 이미 제대로 된 휘두름 클립이 있고, 1인칭은 그 신호만 있으면 된다.
+        private const float SwingSeconds = 0.16f;
+        private const float SwingThroughDegrees = 12f;
         private float _swing;   // 1 = 방금 쳤다, 0 = 끝
 
         private byte _lastAttackSequence;
@@ -125,7 +127,6 @@ namespace GetOut.Interaction.Network
                 return;
             }
             _rigRoot.localPosition = RigLocalPosition - new Vector3(0f, 0f, RecoilBackMeters * _recoil);
-            _rigRoot.localRotation = Quaternion.Euler(RigLocalEuler - new Vector3(RecoilUpDegrees * _recoil, 0f, 0f));
         }
 
         // 손이 이보다 가까우면 그 팔은 접는다 — 렌즈에 얼굴을 들이민 꼴이라 형태가 안 읽힌다.
@@ -406,11 +407,21 @@ namespace GetOut.Interaction.Network
         // 정한 것만 한다.
         private void FollowRealArms()
         {
-            bool remember = !Airborne && _swing <= 0f && _recoil <= 0f;
-            if (_restPose == null || _restPose.Length != _bones.Count)
+            // <b>기억은 든 것이 바뀔 때 한 번만 잡는다.</b>
+            //
+            // 한때 땅에 있기만 하면 매 프레임 갱신했는데, 그러면 걷기·조준 애니메이션이 기억을 계속
+            // 덮어써서 결국 3인칭 동작이 그대로 실렸다 — 걸으면 소총이 밑으로 내려갔다
+            // (사용자 지적 2026-09-17). 「서 있을 때 그대로」가 되려면 갱신 자체를 멈춰야 한다.
+            //
+            // 공중에서는 안 잡는다. 점프 중에 무기를 바꾸면 그 자세가 굳어 버리기 때문이다 —
+            // 땅에 닿은 뒤 처음 오는 프레임에 잡는다.
+            GetOut.Core.HeldItemKind kind = _state != null ? _state.HeldItem : GetOut.Core.HeldItemKind.None;
+            bool remember = _restPose == null || _restPose.Length != _bones.Count
+                            || (kind != _poseKind && !Airborne);
+            if (remember)
             {
                 _restPose = new Quaternion[_bones.Count];
-                remember = true;
+                _poseKind = kind;
             }
             for (int i = 0; i < _bones.Count; i++)
             {
@@ -507,10 +518,8 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            float progress = 1f - _swing;                      // 0 → 1
-            float angle = progress < 0.25f
-                ? Mathf.Lerp(0f, -SwingBackDegrees, progress / 0.25f)
-                : Mathf.Lerp(-SwingBackDegrees, SwingThroughDegrees, (progress - 0.25f) / 0.75f);
+            // 한 번 내려갔다 돌아오는 짧은 밀기. 사인 한 마루면 충분하다.
+            float angle = Mathf.Sin((1f - _swing) * Mathf.PI) * SwingThroughDegrees;
             _fpRightUpperArm.rotation =
                 Quaternion.AngleAxis(angle, _eye.transform.right) * _fpRightUpperArm.rotation;
         }
