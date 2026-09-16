@@ -214,8 +214,35 @@ namespace GetOut.Interaction.Network
                 aimRight = transform.right;
             }
             Quaternion want = Quaternion.LookRotation(aimForward, aimRight.normalized);
-            // 가중치를 그대로 쓴다 — 총을 들고 내릴 때 각도도 같이 섞인다.
-            rightHand.rotation = Quaternion.Slerp(rightHand.rotation, want, _poseWeight);
+            ApplyGripRotations(rightHand, _socket, want, _poseWeight);
+        }
+
+        // <b>총이 보는 쪽과 손이 쥔 모양을 갈라 둔다.</b>
+        //
+        // 겨누는 자세를 손목 하나로 만들면 손이 <b>가로로 눕는다</b> — 총구를 앞으로 보내려고 손을 돌리면
+        // 손가락이 옆을 가리키기 때문이다(사용자 지적). 사람은 손가락이 아래를 향한 채로 총을 쥔다.
+        //
+        // 그래서 조준 각도는 <b>소켓</b>이 들고(총은 소켓의 자식이라 그대로 앞을 본다),
+        // 손 뼈에는 쥐는 모양만 준다. 소켓 회전을 직접 쓰므로 손을 어떻게 돌리든 총 방향은 안 흔들린다.
+        private static void ApplyGripRotations(Transform hand, Transform socket, Quaternion aimRotation, float weight = 1f)
+        {
+            if (hand == null)
+            {
+                return;
+            }
+            Vector3 aimForward = aimRotation * Vector3.forward;
+            Vector3 aimRight = aimRotation * Vector3.up;   // 조준 프레임의 Y 가 오른쪽이다(LookRotation 규약)
+            Vector3 aimUp = Vector3.Cross(aimForward, aimRight).normalized;
+
+            // 손가락이 아래를 보게. 손 뼈의 로컬 +Y 가 손목에서 손가락 방향이라(실측),
+            // 그것을 조준 프레임의 아래쪽으로 보내면 세로로 쥔 모양이 된다.
+            Quaternion gripRotation = Quaternion.LookRotation(aimForward, aimUp) * Quaternion.Euler(180f, 0f, 0f);
+            hand.rotation = weight >= 0.999f ? gripRotation : Quaternion.Slerp(hand.rotation, gripRotation, weight);
+
+            if (socket != null)
+            {
+                socket.rotation = aimRotation;
+            }
         }
 
         private void EnsureIkRelay(Animator animator)
@@ -319,7 +346,7 @@ namespace GetOut.Interaction.Network
             Transform rightFore = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
             Transform rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
             SolveTwoBoneIk(rightUpper, rightFore, rightHand, aimPos, rightHint);
-            rightHand.rotation = aimRot;
+            ApplyGripRotations(rightHand, socket, aimRot);
 
             Transform leftUpper = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
             Transform leftFore = animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
@@ -600,7 +627,7 @@ namespace GetOut.Interaction.Network
                     //           손에 그냥 달면 6.7cm 왼쪽으로 쏠린다. 실측한 그만큼 되민 값이다.
                     return new Grip(new Vector3(0f, 0.026f, 0.12f), new Vector3(0f, -90f, 180f), 0.7f,
                         new Vector3(0.11f, -0.06f, 0.78f),
-                        new Vector3(0.02f, -0.057f, 0f));
+                        new Vector3(0.055f, -0.08f, -0.01f));
                 // 케이블타이 — 묶음이라 잡는 끝이 없다. 손 안에 둔다.
                 case HeldItemKind.CableTie:
                     return new Grip(new Vector3(0f, 0f, 0.06f), Vector3.zero, 0.55f);
