@@ -95,6 +95,8 @@ namespace GetOut.Interaction.Network
 
         private IInteractionStateQuery _state;
         private NetworkObject _networkObject;
+        // 1인칭 숨김을 지금 걸어 둔 상태인가 — 매 프레임 렌더러를 훑지 않으려고 든다.
+        private bool _hiddenApplied;
         private Transform _socket;
         private GameObject _model;
         private HeldItemKind _applied = Unapplied;
@@ -166,6 +168,8 @@ namespace GetOut.Interaction.Network
                 _applied = kind;
                 Rebuild(socket, kind);
             }
+            // 팔이 늦게 설 수 있다 — 갈림이 바뀌었으면 그때 다시 건다(안 바뀌면 아무 일도 안 한다).
+            ApplyFirstPersonVisibility();
             // 자세는 매 프레임 다시 잡는다 — 애니메이션이 방금 팔을 다시 놓았기 때문이다.
             Animator animator = GetComponentInChildren<Animator>(true);
             bool wantPose = _socket != null && _model != null && GripOf(_applied).TwoHanded;
@@ -598,14 +602,34 @@ namespace GetOut.Interaction.Network
                 colliders[i].enabled = false;
             }
 
-            if (_networkObject != null && _networkObject.HasInputAuthority)
+            _hiddenApplied = false;   // 새 모형이니 1인칭 처리를 다시 건다
+            ApplyFirstPersonVisibility();
+        }
+
+        // 1인칭에서 이 도구를 숨길지 가른다.
+        //
+        // 예전에는 무조건 숨겼다 — 몸이 안 그려지는데 도구만 보이면 허공에 떠서다. 지금은 1인칭 팔이
+        // 서면(FirstPersonArmsView) <b>손이 보이므로 도구도 보여야 한다.</b> 팔은 늦게 설 수 있어
+        // (아바타 모델 로드 대기) 그 갈림이 바뀌는 순간에만 다시 건다.
+        private void ApplyFirstPersonVisibility()
+        {
+            if (_model == null || _networkObject == null || !_networkObject.HasInputAuthority)
             {
-                // 1인칭 — 몸과 같은 처리(그림자만). 몸이 안 그려지는데 도구만 보이면 허공에 뜬다.
-                Renderer[] renderers = _model.GetComponentsInChildren<Renderer>(true);
-                for (int i = 0; i < renderers.Length; i++)
-                {
-                    renderers[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
-                }
+                return;
+            }
+            bool hide = !FirstPersonArmsView.IsShowingOn(gameObject);
+            if (hide == _hiddenApplied)
+            {
+                return;
+            }
+            _hiddenApplied = hide;
+            UnityEngine.Rendering.ShadowCastingMode mode = hide
+                ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly
+                : UnityEngine.Rendering.ShadowCastingMode.On;
+            Renderer[] renderers = _model.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                renderers[i].shadowCastingMode = mode;
             }
         }
 

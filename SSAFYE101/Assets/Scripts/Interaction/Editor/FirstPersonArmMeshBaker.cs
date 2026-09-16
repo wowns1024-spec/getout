@@ -25,7 +25,12 @@ namespace GetOut.Interaction.Editor
     public sealed class FirstPersonArmMeshBaker : EditorWindow
     {
         [SerializeField] private GameObject _sourcePrefab;
-        [SerializeField] private string _outputFolder = "Assets/Prefabs/Interaction/FirstPersonArms";
+        // <b>Resources 아래에 둔다.</b> 이 메시를 쓰는 런타임 뷰는 아바타에 <b>런타임에 붙는</b> 컴포넌트라
+        // (Player 소유 프리팹을 안 건드리려고) 인스펙터로 참조를 꽂을 자리가 없다. 이름으로 찾는 길이
+        // Resources 뿐이다 — UI 파츠가 이미 같은 방식을 쓴다(Assets/UI/Resources).
+        public const string DefaultOutputFolder = "Assets/Resources/FirstPersonArms";
+
+        [SerializeField] private string _outputFolder = DefaultOutputFolder;
         [SerializeField] private float _armWeightThreshold = 0.5f;
         [SerializeField] private bool _includeShoulder;
         [SerializeField] private bool _keepPartialTriangles;
@@ -138,7 +143,10 @@ namespace GetOut.Interaction.Editor
                         report.AppendLine($"{renderer.name,-18} 팔 정점 없음 — 건너뜀");
                         continue;
                     }
-                    string path = $"{outputFolder}/{sourcePrefab.name}_{renderer.name}_FPArms.asset";
+                    // <b>파일 이름은 원본 메시 이름이다.</b> 런타임 뷰가 렌더러의 sharedMesh.name 으로 찾는다 —
+                    // 파츠 이름이 아니라 메시 이름으로 여는 이유는, 나중에 같은 파츠 자리에 다른 메시가
+                    // 들어와도(의상 변형) 각자 제 팔을 찾게 하기 위해서다.
+                    string path = $"{outputFolder}/{source.name}.asset";
                     AssetDatabase.DeleteAsset(path);
                     AssetDatabase.CreateAsset(armMesh, path);
                     baked++;
