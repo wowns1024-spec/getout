@@ -58,11 +58,11 @@ namespace GetOut.Interaction.Network
         private void ReportResult(PlayerRef requester, int attemptId, InteractableKind target, int targetId,
             HoldOutcome outcome, HoldDenyReason denyReason, HoldCancelReason cancelReason)
         {
-            if (_context == null || attemptId <= 0 || requester == PlayerRef.None)
+            if (Context == null || attemptId <= 0 || requester == PlayerRef.None)
             {
                 return;
             }
-            _context.NotifyHoldResult(requester,
+            Context.NotifyHoldResult(requester,
                 new InteractionHoldResult(attemptId, target, targetId, outcome, denyReason, cancelReason));
         }
 
@@ -96,7 +96,59 @@ namespace GetOut.Interaction.Network
         // 규칙별로 갈리는 어댑터(속박: 가위/케이블타이)가 이걸 보고 분기한다.
         protected IHoldInteractionRule ActiveRule { get; private set; }
 
-        protected InteractionLedgerContext Context => _context;
+        // 컨텍스트는 <b>쓰기 직전에도 다시 찾는다.</b>
+        //
+        // Spawned 한 번으로 끝내면, 마침 그 프레임에 씬이 아직 안 선 어댑터는 판이 끝날 때까지 죽은 채로
+        // 남는다 — 규칙이 안 붙어 홀드가 안 먹고, 등록도 못 해 금고 미니게임 입력이 제 금고를 못 찾는다.
+        // 신호는 경고 한 줄뿐이라 아무도 모른다.
+        //
+        // 그 프레임이 <b>실제로 매 세션 두 번씩</b> 생긴다(실측 2026-09-16: 속박 어댑터가 세션마다 두 번
+        // 경고를 냈다. 그때 걸린 것들은 아바타라 곧 디스폰돼 티가 안 났을 뿐이고, 세계 오브젝트였으면
+        // 그대로 물렸다). 같은 성질의 사고가 역할 공급자에서 한 번 있었고 — "한 번 침묵하면 그 아바타는
+        // 판 끝까지 묶이지 않던 구멍" — 그때는 규칙만 재시도하게 고쳤다. 컨텍스트도 같게 만든다.
+        //
+        // 찾기가 씬을 훑는 일이라(FindObjectsByType) <b>null 인 동안에만</b>, 그것도 간격을 두고 다시 본다.
+        // 한 번 잡히면 그 뒤로는 값을 치르지 않는다.
+        private const float ContextProbeSeconds = 0.5f;
+        private float _nextContextProbe;
+
+        protected InteractionLedgerContext Context => ResolveContext();
+
+        private InteractionLedgerContext ResolveContext()
+        {
+            if (_context != null)
+            {
+                return _context;
+            }
+            if (Time.unscaledTime < _nextContextProbe)
+            {
+                return null;
+            }
+            _nextContextProbe = Time.unscaledTime + ContextProbeSeconds;
+            _context = InteractionLedgerContext.FindInScene(gameObject.scene);
+            if (_context != null)
+            {
+                WireToContext();
+            }
+            return _context;
+        }
+
+        // 컨텍스트가 늦게 잡혔을 때 Spawned 가 못 걸었던 배선을 마저 건다. 예약자·추적기는 컨텍스트와
+        // 무관하게 Spawned 에서 이미 섰으므로 여기서는 등록과 규칙 둘뿐이다.
+        private void WireToContext()
+        {
+            if (!HasStateAuthority)
+            {
+                return;
+            }
+            _context.RegisterInteractable(this);
+            // 규칙은 예약자·추적기가 선 뒤에만 만든다. Spawned 한복판에서 불려 온 경우에는 아직 없고,
+            // 그때는 Spawned 가 제 차례에 만든다 — 만드는 순서를 예전과 똑같이 유지한다.
+            if (_rule == null && _tracker != null)
+            {
+                _rule = CreateRule();
+            }
+        }
         protected int TargetId => unchecked((int)Object.Id.Raw);
 
         public override void Spawned()
@@ -122,21 +174,20 @@ namespace GetOut.Interaction.Network
             //       PASS  R3d ... 목록 0개
             //
             // 읽기만 하는 것이라 안전하다. 판정·장부 쓰기는 아래 Host 가드 뒤에 그대로 남는다.
-            if (_context == null)
-            {
-                _context = InteractionLedgerContext.FindInScene(gameObject.scene);
-            }
+            ResolveContext();
             if (!HasStateAuthority)
             {
                 return;
             }
-            if (_context != null)
-            {
-                _context.RegisterInteractable(this);
-            }
             _reservations = new LocalHoldAuthority();
             _tracker = new HoldInteractionTracker(_reservations);
-            _rule = CreateRule();
+            // 컨텍스트가 이미 잡혔으면 ResolveContext 가 등록까지 끝냈지만, 그때는 예약자·추적기가
+            // 아직 없어서 규칙을 못 만들었다. 여기서 마저 만든다.
+            if (_context != null && _rule == null)
+            {
+                _context.RegisterInteractable(this);
+                _rule = CreateRule();
+            }
         }
 
         public override void Despawned(NetworkRunner runner, bool hasState)
@@ -242,7 +293,7 @@ namespace GetOut.Interaction.Network
             // 선점 규칙: 먼저 유효하게 시작한 한 명만 예약을 가진다.
             if (_tracker.State == HoldState.Holding)
             {
-                _context.NotifyDenied(requester, InteractionDenial.HoldBegin(HoldDenyReason.TargetBusy));
+                Context.NotifyDenied(requester, InteractionDenial.HoldBegin(HoldDenyReason.TargetBusy));
                 ReportResult(requester, attempt, targetKind, targetId, HoldOutcome.Denied,
                     HoldDenyReason.TargetBusy, HoldCancelReason.InputReleased);
                 return;
@@ -261,7 +312,7 @@ namespace GetOut.Interaction.Network
             HoldRuleVerdict verdict = rule.CanBegin(in snapshot);
             if (!verdict.Allowed)
             {
-                _context.NotifyDenied(requester, InteractionDenial.HoldBegin(verdict.Reason));
+                Context.NotifyDenied(requester, InteractionDenial.HoldBegin(verdict.Reason));
                 OnHoldBeginDenied(requester, verdict.Reason);
                 ReportResult(requester, attempt, targetKind, targetId, HoldOutcome.Denied,
                     verdict.Reason, HoldCancelReason.InputReleased);
@@ -270,7 +321,7 @@ namespace GetOut.Interaction.Network
 
             if (!_tracker.TryStart(new HoldRequest(ActorIds.From(requester), TargetId), rule.HoldSeconds))
             {
-                _context.NotifyDenied(requester, InteractionDenial.HoldBegin(HoldDenyReason.TargetBusy));
+                Context.NotifyDenied(requester, InteractionDenial.HoldBegin(HoldDenyReason.TargetBusy));
                 ReportResult(requester, attempt, targetKind, targetId, HoldOutcome.Denied,
                     HoldDenyReason.TargetBusy, HoldCancelReason.InputReleased);
                 return;
@@ -348,9 +399,9 @@ namespace GetOut.Interaction.Network
             _tracker.Cancel(reason);
             // 취소 사유도 되돌린다 — 키를 뗀 것(InputReleased)까지 포함해 전부 보낸다. 무엇을
             // 보여줄지는 UI가 고른다(진행 게이지를 지우는 신호로도 쓸 수 있다).
-            if (_context != null && Holder != PlayerRef.None)
+            if (Context != null && Holder != PlayerRef.None)
             {
-                _context.NotifyDenied(Holder, InteractionDenial.HoldCanceled(reason));
+                Context.NotifyDenied(Holder, InteractionDenial.HoldCanceled(reason));
                 OnHoldCanceled(Holder, reason);
                 ReportResult(Holder, AttemptId, Interactable, InteractableId, HoldOutcome.Canceled,
                     HoldDenyReason.None, reason);
@@ -383,8 +434,14 @@ namespace GetOut.Interaction.Network
 
         protected bool TryBuildSnapshot(PlayerRef player, out ActorSnapshot snapshot)
         {
-            return ActorSnapshotProbe.TryBuild(Runner, _context, player, transform.position, transform,
-                InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _context.MatchElapsedSeconds, out snapshot,
+            InteractionLedgerContext context = Context;
+            if (context == null)
+            {
+                snapshot = default;
+                return false;
+            }
+            return ActorSnapshotProbe.TryBuild(Runner, context, player, transform.position, transform,
+                InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, context.MatchElapsedSeconds, out snapshot,
                 SightTargetNormal);
         }
     }
