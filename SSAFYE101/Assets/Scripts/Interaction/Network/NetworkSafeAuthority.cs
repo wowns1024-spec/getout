@@ -151,7 +151,18 @@ namespace GetOut.Interaction.Network
         public override InteractableKind Interactable => InteractableKind.Safe;
         // "집주인은 금고 미니게임을 조작하거나 금고를 직접 열 수 없다" — 집주인에게는 후보가 아니다(역할 분리 2026-09-06).
         // 안 빼면 금고 옆 문을 열려는 집주인의 E를 금고가 가로챈다.
-        public override bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole) => requesterRole == PlayerRole.Thief;
+        //
+        // <b>열린 금고도 같은 이유로 뺀다.</b> 그 역할로 성립하는 행위가 남아 있지 않은 대상은 최근접 경쟁에
+        // 세우지 않는다는 것이 위 정리의 내용인데, 개방된 금고가 거기서 빠져 있었다.
+        //
+        // 이게 개방 뒤 돈보따리를 못 줍던 까닭이다. 돈보따리는 개방 연쇄로 금고 <b>입 바로 앞</b>에 놓인다
+        // (실측 0.04m). 열린 금고가 후보로 남아 있으면 E가 금고로 가고 돈보따리는 요청을 받아 보지도
+        // 못한다 — 화면에는 "이미 열렸다"만 뜬다.
+        //
+        // 단계는 복제값에서 읽는다. 후보 판정은 각 피어의 십자선도 하는 질문이라 Host 전용 상태로는
+        // 답할 수 없다.
+        public override bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole) =>
+            requesterRole == PlayerRole.Thief && Stage != SafeStage.Opened;
 
         private SafeCrackingProgress _progress;
         private SafeCrackingSettings _crackingSettings;
