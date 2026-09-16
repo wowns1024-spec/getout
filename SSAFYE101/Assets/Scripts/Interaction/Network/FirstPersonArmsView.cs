@@ -58,9 +58,11 @@ namespace GetOut.Interaction.Network
 
         // 손이 화면에서 이보다 아래면 끌어올린다. 0 이 화면 아래 끝이다.
         private const float ViewportFloor = 0.12f;
-        // 끌어올린 뒤 아래팔이 향할 쪽(카메라 기준) — 앞으로 뻗으면서 살짝 위·안쪽.
-        private static readonly Vector3 RightForearmAim = new Vector3(-0.25f, 0.45f, 0.86f);
-        private static readonly Vector3 LeftForearmAim = new Vector3(0.25f, 0.45f, 0.86f);
+        // 끌어올린 뒤 아래팔이 향할 쪽(카메라 기준) — <b>거의 앞으로</b>, 살짝만 위·안쪽.
+        //
+        // 처음에 (−0.25, 0.45, 0.86) 으로 꽤 세워 뒀더니 총을 겨눈 것처럼 들려 올라갔다. 방망이·빠루는
+        // 겨누는 물건이 아니라 들고 있는 물건이다 — 화면 아래에서 손만 걸치는 정도가 맞다.
+        private static readonly Vector3 RightForearmAim = new Vector3(-0.18f, 0.12f, 0.98f);
 
         private static readonly Vector3 RightArmOffsetEuler = new Vector3(0f, 0f, 0f);
         private static readonly Vector3 LeftArmOffsetEuler = new Vector3(0f, 0f, 0f);
@@ -362,10 +364,14 @@ namespace GetOut.Interaction.Network
         // 잡는 것은 손의 <b>자리</b>가 아니라 아래팔이 <b>향하는 쪽</b>이다. 손을 화면 한 점에 박아 봤더니
         // 아래팔이 위로 꺾여 팔이 이상하게 솟았다(실측 2026-09-17). 방향을 잡으면 팔은 아래에서
         // 자연스럽게 들어오고 손이 어디 놓이는지는 팔 길이가 정한다.
+        // <b>끌어올리는 것은 오른팔뿐이다.</b> 도구는 오른손이 쥔다.
+        //
+        // 양쪽을 다 올려 봤더니 한 손 도구를 <b>두 손으로 받쳐 든 꼴</b>이 됐다(사용자 지적 2026-09-17).
+        // 왼팔은 애니메이션이 놓은 자리에 둔다 — 한 손 도구면 내려가 있어 화면 밖이고, 두 손 무기면
+        // 조준 자세가 알아서 올려 준다. 「몇 손으로 드는 물건인가」를 물을 필요가 없어진다.
         private void PullArmsIntoView()
         {
             PullIntoView(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, RightForearmAim);
-            PullIntoView(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, LeftForearmAim);
         }
 
         private void PullIntoView(Transform upperArm, Transform lowerArm, Transform hand, Vector3 cameraSpaceAim)
@@ -384,8 +390,13 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
+            // <b>손 방향은 그대로 둔다.</b> 어깨를 돌리면 손도 같이 돌아가 쥔 물건이 따라 기운다 —
+            // 빠루가 허리 높이 수평이어야 하는데 위로 비스듬히 섰다(사용자 지적 2026-09-17).
+            // 팔만 화면으로 옮기고 손은 애니메이션이 준 각도를 지킨다. 손에 달린 도구도 같이 지켜진다.
+            Quaternion keepHand = hand.rotation;
             Vector3 want = _eye.transform.TransformDirection(cameraSpaceAim.normalized);
             upperArm.rotation = Quaternion.FromToRotation(current.normalized, want) * upperArm.rotation;
+            hand.rotation = keepHand;
         }
 
         // <b>렌즈에 들어온 팔은 접는다.</b>
