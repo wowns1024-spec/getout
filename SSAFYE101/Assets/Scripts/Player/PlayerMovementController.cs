@@ -161,6 +161,13 @@ namespace GetOut.Player
 
             }
 
+            // 금고 조작 중엔 점프 의도만 지운다 (-417). Jump 비트는 Host 금고 미니게임이 읽어야 하므로
+            // 어댑터에서 지우지 않고 소비자인 여기서 가린다. FUN 안이라 리심 틱에서도 그 틱의 값으로 판정된다.
+            // interaction 없으면 원래대로 점프 — health null과 같은 원칙.
+            bool jumpBlocked = interaction != null
+                && interaction.IsOperatingSafe;
+            if (jumpBlocked) intent.jumpPressed = false;
+
             // MoveState 조립
             //         new MoveState(...) — 필드 순서 확인 필요
             //         isGrounded 는 controller.isGrounded 를 그대로
