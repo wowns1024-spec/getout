@@ -631,9 +631,11 @@ namespace GetOut.Interaction.Network
                     return new Grip(new Vector3(0f, 0.026f, 0.12f), new Vector3(0f, -90f, 180f), 0.7f,
                         new Vector3(0.11f, -0.06f, 0.78f),
                         new Vector3(0.055f, -0.08f, -0.01f));
-                // 케이블타이 — 묶음이라 잡는 끝이 없다. 손 안에 둔다.
+                // 케이블타이 — 묶음이라 잡는 끝이 없다. 띄우는 때도 속박 홀드 3초뿐이라
+                // 한눈에 읽혀야 한다 — 손바닥 높이로 올리고(y) 손가락 앞까지 밀어(z) 크기도 키운다.
+                // 0.55 에서는 손 안에 파묻혀 띄는지 안 띄는지가 안 보였다(사용자 지적).
                 case HeldItemKind.CableTie:
-                    return new Grip(new Vector3(0f, 0f, 0.06f), Vector3.zero, 0.55f);
+                    return new Grip(new Vector3(0f, 0.05f, 0.14f), Vector3.zero, 0.8f);
                 // 여기 오는 종류(락픽·함정)는 모형이 없어 실제로는 안 쓰인다 — 새 모형이 생겼을 때의 기본값.
                 default:
                     return new Grip(new Vector3(0f, 0f, 0.10f), Vector3.zero, 0.6f);
