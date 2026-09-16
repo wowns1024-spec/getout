@@ -98,6 +98,12 @@ namespace GetOut.Interaction.Network
         }
 
         public override InteractableKind Interactable => InteractableKind.RestrainedPlayer;
+
+        // 누구를 대상으로 하는 홀드인가 — 십자선과 홀드 표면(419)이 「누구를」를 그리는 자리다.
+        // 안 덮어쓰면 0 이라 함정은 「PlacedTrap #실물번호」로 나오는데 속박만 「RestrainedPlayer #0」이 된다
+        // (하네스 D3b 실측). 대상 아바타의 배우 번호다 — 비어 있던 자리를 메우는 것이라 얻는 옆에 잃는 것이 없다.
+        // 스폰 전에 읽힐 수 있어 Object 를 먼저 본다.
+        public override int InteractableId => Object != null ? TargetActorId : 0;
         // 요청자 역할로 성립하는 행위가 있는 대상만 후보다(역할 분리 2026-09-06) — 집주인에게는 "묶이지 않은
         // 기절 도둑"(케이블타이), 도둑에게는 "묶인 도둑"(가위 구조). 그 밖의 아바타에게는 어떤 행위도 성립하지
         // 않으므로 최근접 경쟁에서 뺀다(동료가 금고 앞에 서 있으면 E가 동료에게 가서 TargetNotRestrained만

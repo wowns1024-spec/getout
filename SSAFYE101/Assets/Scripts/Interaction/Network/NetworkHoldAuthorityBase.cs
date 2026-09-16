@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Fusion;
 using UnityEngine;
 
@@ -21,13 +22,33 @@ namespace GetOut.Interaction.Network
         [Networked] public PlayerRef Holder { get; private set; }
         [Networked] public float ReplicatedElapsedSeconds { get; private set; }
 
+        // 홀드 한 번의 총 시간 — 진행률의 분모다. 시작 시점에 한 번 쓴다.
+        //
+        // 복제하는 이유: 시간을 아는 것은 규칙 인스턴스인데 그것은 Host 전용이라 클라이언트가 못 읽는다.
+        // 분자만 보내면 게이지를 못 그린다. 설정을 UI 가 사본으로 들게 하지 않는다는 것이 표면의 전제다.
+        //
+        // 끝날 때 되돌리지 않는다. 읽는 쪽은 Holder 가 비었는지를 먼저 보므로 남은 값을 안 본다 —
+        // 굳이 0 으로 되돌리면 회수처럼 <b>완료가 대상을 디스폰하는</b> 기믹에서 사라진 오브젝트에
+        // 쓰게 된다(418 에서 같은 자리를 고쳤다).
+        [Networked] public float ReplicatedTotalSeconds { get; private set; }
+
         public bool HasHolder => Holder != PlayerRef.None;
 
         public PlayerRef InputAuthority => Object != null ? Object.InputAuthority : PlayerRef.None;
 
-        // 십자선 이름표 — 종류는 구현체가, 식별값은 필요한 구현체만(기본 0).
+        // 십자선 이름표 — 종류는 구현체가, 식별값은 의미 있는 번호가 있으면 구현체가 답한다.
         public abstract InteractableKind Interactable { get; }
-        public virtual int InteractableId => 0;
+
+        // 기본값은 <b>네트워크 오브젝트 번호</b>다. 예전엔 0 이었다.
+        //
+        // 0 이면 금고·하수구·자동차처럼 자기 번호가 없는 종류는 <b>서로 구분이 안 된다</b> — 금고가
+        // 둘이면 둘 다 「Safe #0」이라 진행율이나 결과를 어느 것에 붙일지 읽는 쪽이 모른다(UI 지적 2026-09-16).
+        // 읽는 쪽이 임의로 번호를 지어내게 하면 그것이 계약이 된다 — 공급하는 쪽이 답할 일이다.
+        //
+        // 네트워크 번호를 쓰는 이유: 모든 피어에서 같고, 경기 동안 변하지 않고, 이미 이 클래스가
+        // 홀드 예약을 가를 때 쓰는 값이다(TargetId) — 식별값 체계를 새로 만들지 않는다.
+        // 의미 있는 번호가 따로 있는 종류는 그것을 덮어쓴다 — 함정은 설치 번호, 속박은 대상 배우 번호.
+        public virtual int InteractableId => Object != null ? TargetId : 0;
         // 역할별 후보 자격 — 추상이라 어댑터마다 반드시 답한다(완료 커밋 훅과 같은 이유: 관례에 맡기면 빠뜨린
         // 어댑터가 반대 역할의 E를 가로챈다). 하수구·자동차·금고는 도둑, 설치된 함정은 설치자, 속박은 대상 상태.
         public abstract bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole);
@@ -46,6 +67,9 @@ namespace GetOut.Interaction.Network
 
         public override void Spawned()
         {
+            // 등록은 <b>모든 피어</b>에서 한다 — 진행률을 읽어 게이지를 그리는 쪽은 입력 권한자 클라이언트다.
+            // Host 전용으로 두면 내 화면에서 내 홀드를 못 찾는다.
+            Register(this);
             if (!HasStateAuthority)
             {
                 return;
@@ -65,10 +89,63 @@ namespace GetOut.Interaction.Network
 
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
+            Unregister(runner, this);
             if (_context != null)
             {
                 _context.UnregisterInteractable(this);
             }
+        }
+
+        // --- 지금 붙들려 있는 홀드 찾기(모든 피어) ---
+        //
+        // 매 프레임 신을 뒤지지 않게 러너별 등록부를 둔다. 멀티피어 하네스는 한 프로세스에
+        // 러너가 여럿이라 러너로 가른다 — 안 가르면 내 게이지에 남의 피어 값이 뚜다.
+        // 설치된 함정은 이것과 별도로 자기 목록을 더 든다 — 그쪽은 「씬의 설치된 함정 전부」라 질문이 다르다.
+        private static readonly Dictionary<NetworkRunner, List<NetworkHoldAuthorityBase>> ActiveByRunner =
+            new Dictionary<NetworkRunner, List<NetworkHoldAuthorityBase>>();
+
+        private static void Register(NetworkHoldAuthorityBase authority)
+        {
+            NetworkRunner runner = authority.Runner;
+            if (runner == null)
+            {
+                return;
+            }
+            if (!ActiveByRunner.TryGetValue(runner, out List<NetworkHoldAuthorityBase> holds))
+            {
+                holds = new List<NetworkHoldAuthorityBase>();
+                ActiveByRunner[runner] = holds;
+            }
+            holds.Add(authority);
+        }
+
+        private static void Unregister(NetworkRunner runner, NetworkHoldAuthorityBase authority)
+        {
+            if (runner != null && ActiveByRunner.TryGetValue(runner, out List<NetworkHoldAuthorityBase> holds))
+            {
+                holds.Remove(authority);
+            }
+        }
+
+        // 이 사람이 지금 붙들고 있는 홀드. 없으면 null.
+        //
+        // 한 사람은 한 번에 하나만 붙든다 — 심판이 선점으로 한 명만 받고(TargetBusy), 릴레이가
+        // E 한 번에 대상 하나에만 배달한다. 그래서 첫 것을 돌려도 모호하지 않다.
+        public static NetworkHoldAuthorityBase FindHeldBy(NetworkRunner runner, PlayerRef holder)
+        {
+            if (runner == null || holder == PlayerRef.None
+                || !ActiveByRunner.TryGetValue(runner, out List<NetworkHoldAuthorityBase> holds))
+            {
+                return null;
+            }
+            for (int i = 0; i < holds.Count; i++)
+            {
+                if (holds[i] != null && holds[i].Holder == holder)
+                {
+                    return holds[i];
+                }
+            }
+            return null;
         }
 
         // 기믹별 규칙 생성. Spawned(Host, 컨텍스트 확보 후)에서 한 번 불린다.
@@ -139,6 +216,7 @@ namespace GetOut.Interaction.Network
             ActiveRule = rule;
             Holder = requester;
             ReplicatedElapsedSeconds = 0f;
+            ReplicatedTotalSeconds = rule.HoldSeconds;
         }
 
         // 바깥 사건에 의한 취소. 예약자가 아닌 요청은 무시한다 (멱등).
