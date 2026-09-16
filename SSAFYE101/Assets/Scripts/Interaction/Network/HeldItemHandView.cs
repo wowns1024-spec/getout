@@ -539,7 +539,7 @@ namespace GetOut.Interaction.Network
         //
         // pole 은 팔꿈치가 향할 쪽이다. 이게 없으면 접히는 평면이 정해지지 않아 팔꿈치가
         // 프레임마다 아무 쪽으로나 뒤집힌다.
-        internal static void SolveTwoBoneIk(Transform a, Transform b, Transform c, Vector3 target, Vector3 pole)
+        private static void SolveTwoBoneIk(Transform a, Transform b, Transform c, Vector3 target, Vector3 pole)
         {
             Vector3 pa = a.position;
             Vector3 pb = b.position;

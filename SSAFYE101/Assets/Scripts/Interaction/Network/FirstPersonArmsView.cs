@@ -65,8 +65,8 @@ namespace GetOut.Interaction.Network
         // (HeldItemHandView 의 실측). 1인칭에서는 도구가 서는 쪽이 자연스럽다(사용자 확정 2026-09-17).
         //
         // 상수가 아닌 이유는 튜너 창이 플레이 중에 바꿔 보기 위해서다. 값이 정해지면 여기 박는다.
-        public static Vector3 RightHandLocal = new Vector3(0.22f, -0.28f, 0.42f);
-        public static Vector3 RightHandEuler = new Vector3(-60f, 15f, -20f);
+        public static Vector3 RightHandLocal = new Vector3(0.20f, -0.16f, 0.38f);
+        public static Vector3 RightHandEuler = new Vector3(-45f, 15f, -20f);
 
         // 왼팔은 한 손 도구를 들었을 때 화면 밖으로 내린다 — 팔 길이 배수로 어깨 아래·살짝 뒤.
         private const float LeftArmDropLength = 0.95f;
@@ -458,8 +458,8 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            HeldItemHandView.SolveTwoBoneIk(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, aimPos, rightHint);
-            HeldItemHandView.SolveTwoBoneIk(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, supportPos, leftHint);
+            PlaceArm(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, aimPos, rightHint);
+            PlaceArm(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, supportPos, leftHint);
         }
 
         // 한 손 도구 — 오른손을 정해진 자리·각도에 놓고 왼팔은 화면 밖으로 내린다.
@@ -470,14 +470,57 @@ namespace GetOut.Interaction.Network
                               + Vector3.Distance(_fpRightLowerArm.position, _fpRightHand.position);
             Vector3 target = eye.TransformPoint(RightHandLocal);
             Vector3 hint = _fpRightUpperArm.position + eye.TransformDirection(RightElbowHint) * armLength;
-            HeldItemHandView.SolveTwoBoneIk(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, target, hint);
+            PlaceArm(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, target, hint);
             _fpRightHand.rotation = eye.rotation * Quaternion.Euler(RightHandEuler);
 
             Vector3 leftTarget = _fpLeftUpperArm.position
                                  - eye.up * (LeftArmDropLength * armLength)
                                  - eye.forward * (LeftArmDropBack * armLength);
             Vector3 leftHint = _fpLeftUpperArm.position - eye.up * armLength - eye.right * (0.4f * armLength);
-            HeldItemHandView.SolveTwoBoneIk(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, leftTarget, leftHint);
+            PlaceArm(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, leftTarget, leftHint);
+        }
+
+        // 2본 IK — 어깨(a)·팔꿈치(b)·손(c)을 목표에 닿게 <b>자세를 새로 짓는다.</b>
+        //
+        // HeldItemHandView 의 해법을 안 쓰는 이유: 그쪽은 「지금 각도에서의 차이만큼」 돌리는 증분식이라
+        // 팔이 이미 구부러져 있어야(애니메이션 위에서 돌아야) 맞게 푼다. 여기는 바인드 자세 — 팔이
+        // 완전히 곧게 펴져 있어 굽는 쪽이 정해지지 않고, 실측에서 손이 목표보다 12cm 아래에 섰다
+        // (2026-09-17). 그래서 팔꿈치가 갈 자리를 코사인 법칙으로 직접 구해 어깨→팔꿈치, 팔꿈치→손을
+        // 차례로 맞춘다. 시작 자세와 무관하게 같은 답이 나온다.
+        //
+        // pole 은 팔꿈치가 향할 쪽이다. 어깨→목표 축에 수직인 성분만 쓴다.
+        private static void PlaceArm(Transform a, Transform b, Transform c, Vector3 target, Vector3 pole)
+        {
+            Vector3 pa = a.position;
+            float lab = Vector3.Distance(pa, b.position);
+            float lcb = Vector3.Distance(b.position, c.position);
+            if (lab < 1e-5f || lcb < 1e-5f)
+            {
+                return;
+            }
+            Vector3 toTarget = target - pa;
+            float lat = Mathf.Clamp(toTarget.magnitude, 1e-4f, lab + lcb - 1e-4f);
+            Vector3 dir = toTarget.sqrMagnitude > 1e-10f ? toTarget.normalized : a.forward;
+
+            Vector3 poleDir = pole - pa;
+            poleDir -= dir * Vector3.Dot(poleDir, dir);
+            if (poleDir.sqrMagnitude < 1e-8f)
+            {
+                poleDir = Vector3.Cross(dir, Vector3.up);
+                if (poleDir.sqrMagnitude < 1e-8f)
+                {
+                    poleDir = Vector3.Cross(dir, Vector3.right);
+                }
+            }
+            poleDir.Normalize();
+
+            float cosA = Mathf.Clamp((lab * lab + lat * lat - lcb * lcb) / (2f * lab * lat), -1f, 1f);
+            float angA = Mathf.Acos(cosA);
+            Vector3 elbow = pa + (Mathf.Cos(angA) * dir + Mathf.Sin(angA) * poleDir) * lab;
+
+            a.rotation = Quaternion.FromToRotation(b.position - pa, elbow - pa) * a.rotation;
+            Vector3 pb = b.position;
+            b.rotation = Quaternion.FromToRotation(c.position - pb, target - pb) * b.rotation;
         }
 
         private void TrackRecoil()
