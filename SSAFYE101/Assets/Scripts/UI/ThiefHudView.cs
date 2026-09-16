@@ -142,7 +142,7 @@ namespace GetOut.UI
                 if (!e.Occupied) icon = LobbyUiResources.LoadUiIcon("hud-empty-equipment");
                 else if (icon == null && (e.ItemId == "Scissors" || e.ItemId == "Crowbar" || e.ItemId == "Lockpick"))
                     icon = LobbyUiResources.LoadUiIcon("thief-hud-" + e.ItemId.ToLowerInvariant());
-                x += RenderSlot(_equipment, x, e.Label, e.AvailabilityLabel, icon, false, e.Unavailable);
+                x += RenderSlot(_equipment, x, e.Label, e.AvailabilityLabel, icon, false, e.Unavailable, e.Occupied && e.MonochromeIcon);
             }
             Set(_utility, -28, 26, x, 128);
             Set(_role.rectTransform, 14, -5, Mathf.Max(80, _role.preferredWidth + 2), 28);
@@ -150,7 +150,7 @@ namespace GetOut.UI
             if (s.Equipment != null) accessible.Append('\n').Append(s.Equipment.Label).Append(' ').Append(s.Equipment.AvailabilityLabel);
             if (restrict) accessible.Append('\n').Append(s.SpeedLabel).Append(' ').Append(s.RestrictionLabel);
         }
-        private float RenderSlot(Slot slot, float x, string label, string detail, Texture icon, bool highlighted, bool disabled)
+        private float RenderSlot(Slot slot, float x, string label, string detail, Texture icon, bool highlighted, bool disabled, bool monochrome = false)
         {
             slot.Label.text = label; slot.Detail.text = detail;
             slot.Detail.gameObject.SetActive(!string.IsNullOrEmpty(detail));
@@ -161,7 +161,8 @@ namespace GetOut.UI
             Set(slot.Root, x, -43, width, 72);
             slot.Border.color = highlighted ? LobbyUiTokens.ThiefTeal : LobbyUiTokens.WithAlpha(LobbyUiTokens.WarmIvory, .5f);
             slot.Icon.texture = icon; slot.Icon.gameObject.SetActive(icon != null);
-            slot.Icon.color = LobbyUiTokens.WithAlpha(Color.white, disabled ? .4f : 1);
+            slot.Icon.material = monochrome ? LobbyUiResources.LoadIconSilhouetteMaterial() : null;
+            slot.Icon.color = LobbyUiTokens.WithAlpha(monochrome ? LobbyUiTokens.WarmIvory : Color.white, disabled ? .4f : 1);
             slot.Disabled.gameObject.SetActive(disabled);
             Set(slot.Icon.rectTransform, 10, -12, 46, 46);
             Set(slot.Disabled.rectTransform, 16, -18, 34, 34);

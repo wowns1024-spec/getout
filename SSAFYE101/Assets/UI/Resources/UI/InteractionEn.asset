@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9620f8c34305754d8cc9a7e49e852d9, type: 3}
+  m_Name: InteractionEn
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.StringTable
+  m_LocaleId:
+    m_Code: en
+  m_SharedData: {fileID: 11400000, guid: 731532e3d63aae44b9e331a5ebae28b9, type: 2}
+  m_Metadata:
+    m_Items: []
+  m_TableData:
+  - m_Id: 763744256
+    m_Localized: Interact
+    m_Metadata:
+      m_Items: []
+  - m_Id: 814075904
+    m_Localized: "\xB7 Door"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270208
+    m_Localized: "\xB7 Equipment"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270209
+    m_Localized: "\xB7 Money bag"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270210
+    m_Localized: "\xB7 Safe"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270211
+    m_Localized: "\xB7 Car"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270212
+    m_Localized: "\xB7 Sewer"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270213
+    m_Localized: "\xB7 Player"
+    m_Metadata:
+      m_Items: []
+  references:
+    version: 2
+    RefIds: []

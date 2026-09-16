@@ -6,6 +6,7 @@ namespace GetOut.UI
 {
     /// <summary>승인된 공통 Prompt 표시. 제품 씬 생성·입력·게임 조건 판단은 S359 어댑터의 책임이다.</summary>
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(120)] // 같은 프레임의 함정 결과 영역을 확인한 뒤 표시한다.
     public sealed class InteractionPromptView : MonoBehaviour
     {
         private readonly InteractionPromptPresentation _presentation = new();
@@ -83,7 +84,7 @@ namespace GetOut.UI
         private void LateUpdate()
         {
             _presentation.Advance(Time.unscaledDeltaTime);
-            bool showing = _presentation.Alpha > 0;
+            bool showing = _presentation.Alpha > 0 && !HudFeedbackLayout.HasCentralFeedback(gameObject.scene.handle);
             _panel.gameObject.SetActive(showing);
             _surfaceGroup.alpha = _presentation.Alpha;
             _contentGroup.alpha = _presentation.ContentAlpha;
@@ -96,7 +97,11 @@ namespace GetOut.UI
                 // Fade Out 동안 직전 콘텐츠를 유지하고 종료 시 접근성 문자열도 비운다.
                 if (_presentation.Displayed.State != InteractionPromptState.Hidden) Render(_presentation.Displayed);
             }
-            if (!showing) AccessibleText = AccessibleBinding = string.Empty;
+            if (!showing)
+            {
+                AccessibleText = AccessibleBinding = string.Empty;
+                _revision = -1; // 영역이 비면 최신 대상의 문구도 다시 복원한다.
+            }
         }
 
         private void Render(InteractionPromptSnapshot snapshot)

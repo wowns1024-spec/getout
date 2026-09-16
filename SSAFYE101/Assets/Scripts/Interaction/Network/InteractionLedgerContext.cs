@@ -292,6 +292,16 @@ namespace GetOut.Interaction.Network
             }
         }
 
+        // 홀드 시도의 결과를 그 배우에게 알린다 — 완료·취소·거절 전부(421). 취소·거절은 NotifyDenied 로도
+        // 나가지만(공통 토스트), 그쪽은 「왜 거부됐나」라 어느 시도의 결과인지가 없다. 여기는 시도 번호를 단다.
+        public void NotifyHoldResult(PlayerRef player, in InteractionHoldResult result)
+        {
+            if (_relays.TryGetValue(player, out InteractionInputRelay relay) && relay != null)
+            {
+                relay.HostNotifyHoldResult(in result);
+            }
+        }
+
         // 함정 작업(설치·회수)의 결과를 그 배우에게 알린다 — 완료·취소·거부 전부. 거부·취소는 NotifyDenied 로도
         // 나가지만(공통 토스트), 함정 UI 는 "어느 작업이 어떻게 끝났나"를 한 줄로 받는다(TrapWorkFeed). 순번은 릴레이가 붙인다.
         public void NotifyTrapWork(PlayerRef player, TrapWorkKind kind, TrapKind trap, int placementId, TrapWorkOutcome outcome,
