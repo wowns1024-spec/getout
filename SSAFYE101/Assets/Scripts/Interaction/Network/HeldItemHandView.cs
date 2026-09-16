@@ -588,6 +588,10 @@ namespace GetOut.Interaction.Network
                 : new Vector3(grip.LocalPosition.x, 0f, grip.LocalPosition.z);
             _model.transform.localRotation = Quaternion.Euler(grip.LocalEuler);
             _model.transform.localScale = Vector3.one * grip.Scale;
+            if (TrapKindOf(kind, out _))
+            {
+                FitToHand(_model.transform, TrapHandSize, grip.LocalPosition);
+            }
 
 
             if (_networkObject != null && _networkObject.HasInputAuthority)
@@ -634,6 +638,60 @@ namespace GetOut.Interaction.Network
             return found != null ? found.gameObject : null;
         }
 
+        // 손에 든 함정의 가장 긴 변(소켓 기준 m). 손 뼈 축척(약 1.22)이 곱해져 실제로는 0.22m 쯤 — 손바닥에 얹는 크기.
+        private const float TrapHandSize = 0.18f;
+
+        // <b>함정은 재서 맞춘다 — 상수 축척이 아니라.</b>
+        //
+        // 설치 실물을 그대로 빌리는데 실물 크기가 종류마다 제각각이다(레고 1.1m, 펀치 1.3m, 밀가루는 자루·밧줄까지
+        // 2.4m — 실측 2026-09-17). 한 상수로 줄이면 어떤 것은 손에 파묻히고 어떤 것은 팔뚝만 하다(사용자 지적).
+        // 종류마다 숫자를 두면 함정이 늘 때마다 다시 재야 한다. 그래서 렌더러 경계를 재서 가장 긴 변이 정해진
+        // 크기가 되게 줄이고, 경계의 가운데가 손바닥 자리에 오게 민다. 피벗이 바닥에 있든 가운데에 있든 상관없다.
+        private static void FitToHand(Transform model, float size, Vector3 palm)
+        {
+            model.localPosition = Vector3.zero;
+            model.localRotation = Quaternion.identity;
+            model.localScale = Vector3.one;
+
+            Bounds bounds = default;
+            bool first = true;
+            MeshFilter[] filters = model.GetComponentsInChildren<MeshFilter>(true);
+            for (int i = 0; i < filters.Length; i++)
+            {
+                MeshFilter filter = filters[i];
+                Renderer renderer = filter.GetComponent<Renderer>();
+                if (filter.sharedMesh == null || renderer == null || !renderer.enabled || !filter.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+                Bounds mesh = filter.sharedMesh.bounds;
+                Matrix4x4 toModel = model.worldToLocalMatrix * filter.transform.localToWorldMatrix;
+                for (int c = 0; c < 8; c++)
+                {
+                    Vector3 corner = mesh.center + Vector3.Scale(mesh.extents,
+                        new Vector3((c & 1) == 0 ? -1f : 1f, (c & 2) == 0 ? -1f : 1f, (c & 4) == 0 ? -1f : 1f));
+                    Vector3 point = toModel.MultiplyPoint3x4(corner);
+                    if (first)
+                    {
+                        bounds = new Bounds(point, Vector3.zero);
+                        first = false;
+                    }
+                    else
+                    {
+                        bounds.Encapsulate(point);
+                    }
+                }
+            }
+            if (first)
+            {
+                return;
+            }
+            float longest = Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z));
+            float factor = longest > 1e-4f ? size / longest : 1f;
+            model.localScale = Vector3.one * factor;
+            model.localPosition = palm - bounds.center * factor;
+        }
+
         private static bool TrapKindOf(HeldItemKind kind, out TrapKind trap)
         {
             switch (kind)
@@ -653,17 +711,15 @@ namespace GetOut.Interaction.Network
             switch (kind)
             {
                 // 함정 6종 — 설치된 실물을 그대로 빌려 오므로 <b>그 크기 그대로면 손보다 크다.</b>
-                // 손바닥에 얹는 정도로 줄이고, 손가락 쪽으로 조금 올려 쥔 것처럼 보이게 한다.
-                // 종류별 생김새가 제각각이라 회전은 주지 않는다 — 놓인 그대로가 그 물건의 모습이다.
+                // 축척은 여기 값이 아니라 FitToHand 가 실물을 재서 정한다(종류마다 크기가 제각각이라).
+                // 자리는 손바닥 — 손가락 쪽으로 조금 올려 쥔 것처럼 보이게 한다. 회전은 주지 않는다.
                 case HeldItemKind.TrapLego:
                 case HeldItemKind.TrapBanana:
                 case HeldItemKind.TrapSlime:
                 case HeldItemKind.TrapPunch:
                 case HeldItemKind.TrapCollapse:
-                    return new Grip(new Vector3(0f, 0.05f, 0.06f), Vector3.zero, 0.35f);
-                // 밀가루는 자루·밧줄까지 한 벌이라 실물이 2.4m 다(실측) — 0.35 로는 손에서 0.8m 짜리가 솟는다.
                 case HeldItemKind.TrapFlour:
-                    return new Grip(new Vector3(0f, 0.05f, 0.06f), Vector3.zero, 0.15f);
+                    return new Grip(new Vector3(0f, 0.05f, 0.06f), Vector3.zero, 1f);
                 // 야구방망이 — 손잡이가 +X 쪽(얇은 끝)이라 +90 이다. -90 이면 굵은 타격부를 쥔다.
                 // 0.8 × 0.9 × 1.22 = 약 0.88m.
                 case HeldItemKind.BaseballBat:
