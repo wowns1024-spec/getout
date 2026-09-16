@@ -62,7 +62,7 @@ namespace GetOut.Interaction.Network
         //
         // 처음에 (−0.25, 0.45, 0.86) 으로 꽤 세워 뒀더니 총을 겨눈 것처럼 들려 올라갔다. 방망이·빠루는
         // 겨누는 물건이 아니라 들고 있는 물건이다 — 화면 아래에서 손만 걸치는 정도가 맞다.
-        private static readonly Vector3 RightForearmAim = new Vector3(-0.18f, 0.12f, 0.98f);
+        private static readonly Vector3 RightForearmAim = new Vector3(-0.20f, 0.18f, 0.96f);
 
         private static readonly Vector3 RightArmOffsetEuler = new Vector3(0f, 0f, 0f);
         private static readonly Vector3 LeftArmOffsetEuler = new Vector3(0f, 0f, 0f);
@@ -390,13 +390,14 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            // <b>손 방향은 그대로 둔다.</b> 어깨를 돌리면 손도 같이 돌아가 쥔 물건이 따라 기운다 —
-            // 빠루가 허리 높이 수평이어야 하는데 위로 비스듬히 섰다(사용자 지적 2026-09-17).
-            // 팔만 화면으로 옮기고 손은 애니메이션이 준 각도를 지킨다. 손에 달린 도구도 같이 지켜진다.
-            Quaternion keepHand = hand.rotation;
+            // <b>손은 팔을 따라 같이 돈다.</b> 한때 손 각도를 붙잡아 도구를 3인칭처럼 수평으로 눕혀
+            // 봤는데, 1인칭에서는 오히려 <b>도구가 서는 쪽이 자연스럽다</b>(사용자 확정 2026-09-17).
+            // 눕히면 화면 아래에 깔려 무엇을 들었는지 잘 안 읽힌다.
+            //
+            // 그래서 1인칭을 기준으로 두고 3인칭을 여기에 맞춘다 — HeldItemHandView 가 한 손 도구를
+            // 들었을 때 IK 로 손을 조금 들어 올린다. 두 그림이 같은 자세를 보게 된다.
             Vector3 want = _eye.transform.TransformDirection(cameraSpaceAim.normalized);
             upperArm.rotation = Quaternion.FromToRotation(current.normalized, want) * upperArm.rotation;
-            hand.rotation = keepHand;
         }
 
         // <b>렌즈에 들어온 팔은 접는다.</b>

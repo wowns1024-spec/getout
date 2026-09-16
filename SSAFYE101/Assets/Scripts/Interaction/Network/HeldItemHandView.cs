@@ -317,6 +317,31 @@ namespace GetOut.Interaction.Network
         // 손수 푸는 쪽보다 나은 점 둘이다. ① 가중치가 있어 자세가 서서히 붙고 떨어진다.
         // ② 유니티가 휴머노이드 관절 가동 범위를 지켜서 팔꿈치가 꺾이지 않는다.
         // 팔꿈치가 향할 쪽은 힌트로 준다 — 없으면 접히는 방향이 안 정해진다.
+        // 한 손 도구를 들었을 때 손을 <b>조금 들어 올린다</b>(3인칭).
+        //
+        // 기본 자세는 팔이 몸 옆에 내려온 채라 도구가 허리 높이에서 앞으로 향한다. 3인칭만 보면
+        // 그게 자연스러운데, <b>1인칭에서는 화면 아래에 깔려</b> 무엇을 들었는지 잘 안 읽힌다.
+        // 1인칭 쪽을 기준으로 삼기로 하고(사용자 확정 2026-09-17), 3인칭을 거기에 맞춘다.
+        //
+        // 통째로 들어 올리지는 않는다 — 겨누는 물건이 아니라 들고 있는 물건이다. 애니메이션이 놓은
+        // 자리에서 몸 위쪽으로 조금 밀고, 가중치도 절반쯤만 준다. 휘두르는 동안에도 그만큼만 얹힌다.
+        //
+        // 이 구간은 애니메이터 레이어의 IK Pass 가 켜져 있어야 돈다 — 상체 레이어에 켜져 있다.
+        private const float OneHandedLiftMeters = 0.12f;
+        private const float OneHandedLiftWeight = 0.55f;
+
+        private void WriteOneHandedLift(Animator animator)
+        {
+            if (_applied == Unapplied || _applied == HeldItemKind.None || GripOf(_applied).TwoHanded)
+            {
+                animator.SetIKPositionWeight(AvatarIKGoal.RightHand, 0f);
+                return;
+            }
+            Vector3 hand = animator.GetIKPosition(AvatarIKGoal.RightHand);
+            animator.SetIKPositionWeight(AvatarIKGoal.RightHand, OneHandedLiftWeight);
+            animator.SetIKPosition(AvatarIKGoal.RightHand, hand + transform.up * OneHandedLiftMeters);
+        }
+
         private void WriteIkGoals(Animator animator)
         {
             if (animator == null)
@@ -325,9 +350,9 @@ namespace GetOut.Interaction.Network
             }
             if (_poseWeight <= 0.001f || _socket == null)
             {
-                animator.SetIKPositionWeight(AvatarIKGoal.RightHand, 0f);
                 animator.SetIKRotationWeight(AvatarIKGoal.RightHand, 0f);
                 animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0f);
+                WriteOneHandedLift(animator);
                 return;
             }
             Vector3 aimPos;
