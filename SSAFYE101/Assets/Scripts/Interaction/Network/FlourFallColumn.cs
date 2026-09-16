@@ -136,6 +136,43 @@ namespace GetOut.Interaction.Network
         // (바닥 위 3.46m)에서 터졌다. 걸러낸 뒤 같은 자리에서 0.616초 · 바닥 위 1.70m.
         // 값이 설치 순간에 정해지므로 화면에서는 "높은 천장인데 안 떨어진다"로만 보인다.
         // 바닥은 고정 지형이고 사람·함정·장비는 전부 NetworkObject 아래에 있다.
+        // --- 미리보기가 같은 답을 내야 해서 공개하는 것들(422) ---
+        //
+        // 기둥 길이는 설치 순간의 층고로 정해진다. 끌 때 보여 주는 감지 범위도 같은 값이어야 하는데,
+        // 계산을 두 곳에 베끼면 그림과 실물이 조용히 어기거다 — 한 자리에 둔다.
+        public float ColumnRadius => _columnRadius;
+        public float FloorClearance => _floorClearance;
+        public float FloorProbeRange => _floorProbeRange;
+        public float FallbackLength => _fallbackLength;
+
+        public static float ColumnLengthOf(float drop, float clearance) => Mathf.Max(0.2f, drop - clearance);
+
+        // 기둥은 월드 아래로 선다 — 자리에서 길이의 반만큼 내려온 지점이 중심이다.
+        public static Vector3 ColumnCenterOf(Vector3 position, float length) => position + Vector3.down * (length * 0.5f);
+
+        // 유니티 CapsuleCollider 규약 — 높이가 지름보다 짧을 수는 없다.
+        public static float ColumnHeightOf(float length, float radius) => Mathf.Max(length, radius * 2f);
+
+        public static float MeasureDropFrom(PhysicsScene physics, Vector3 position, float probeRange, float fallbackLength)
+        {
+            Vector3 origin = position + Vector3.down * 0.05f;
+            int count = physics.Raycast(origin, Vector3.down, FloorHits, probeRange, ~0, QueryTriggerInteraction.Ignore);
+            float nearest = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                Collider hit = FloorHits[i].collider;
+                if (hit == null || hit.GetComponentInParent<NetworkObject>() != null)
+                {
+                    continue;
+                }
+                if (FloorHits[i].distance < nearest)
+                {
+                    nearest = FloorHits[i].distance;
+                }
+            }
+            return nearest < float.MaxValue ? Mathf.Max(0.2f, nearest + 0.05f) : fallbackLength;
+        }
+
         private float MeasureDrop()
         {
             Vector3 origin = transform.position + Vector3.down * 0.05f;
@@ -181,14 +218,14 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            float length = Mathf.Max(0.2f, drop - _floorClearance);
+            float length = ColumnLengthOf(drop, _floorClearance);
             // 기둥은 월드 아래로 선다. 부모가 표면 법선으로 정렬돼 있으므로(천장이면
             // 로컬 up이 아래) 로컬로 두면 기울어진 면에서 기둥이 비스듬해진다.
             _column.transform.rotation = Quaternion.identity;
-            _column.transform.position = transform.position + Vector3.down * (length * 0.5f);
+            _column.transform.position = ColumnCenterOf(transform.position, length);
             _column.direction = 1;              // 로컬 Y — 회전을 항등으로 뒀으므로 월드 Y다
             _column.radius = _columnRadius;
-            _column.height = Mathf.Max(length, _columnRadius * 2f);
+            _column.height = ColumnHeightOf(length, _columnRadius);
             _column.center = Vector3.zero;
         }
 
