@@ -330,9 +330,15 @@ namespace GetOut.Interaction.Network
         private const float OneHandedLiftMeters = 0.12f;
         private const float OneHandedLiftWeight = 0.55f;
 
+        // <b>프라이팬만 빼고</b> 들어 올린다.
+        //
+        // 팬은 원반이 커서(0.405m) 손잡이 끝을 쥐는데, 팔을 접으면 그 원반이 아래팔 위로 올라와
+        // <b>손목에 얹힌 것처럼</b> 보인다(사용자 지적 2026-09-17). 잡는 자리를 더 밀어 피할 수도 없다 —
+        // 손이 손잡이 밖으로 나가 허공에 뜬다. 겹치는 도구가 팬 하나뿐이라 팬만 예외로 둔다.
         private void WriteOneHandedLift(Animator animator)
         {
-            if (_applied == Unapplied || _applied == HeldItemKind.None || GripOf(_applied).TwoHanded)
+            if (_applied == Unapplied || _applied == HeldItemKind.None || GripOf(_applied).TwoHanded
+                || _applied == HeldItemKind.FryingPan)
             {
                 animator.SetIKPositionWeight(AvatarIKGoal.RightHand, 0f);
                 return;
@@ -720,8 +726,10 @@ namespace GetOut.Interaction.Network
                 //
                 // Z 로 90도 굴린다 — 팬 면이 위를 보면(요리 자세) 휘둘러도 <b>테두리로</b> 때린다.
                 // 넓은 바닥으로 치려면 면이 서 있어야 한다(사용자 확정 2026-09-16).
+                // 손바닥 쪽으로 조금 올린다 — 1인칭에서 손을 코앞에서 보니 팬이 <b>손등에 얹힌</b> 것처럼
+                // 보였다(사용자 지적 2026-09-17). 3인칭에서는 팔에 가려 안 드러나던 오차다.
                 case HeldItemKind.FryingPan:
-                    return new Grip(new Vector3(0f, 0f, 0.20f), new Vector3(0f, 0f, 90f), 0.9f);
+                    return new Grip(new Vector3(0f, 0.05f, 0.17f), new Vector3(0f, 0f, 90f), 0.9f);
                 // 빠루 — 갈고리가 -X 쪽이다. 갈고리를 앞으로 보내고 평평한 끝을 쥔다.
                 // 0.7 × 0.8 × 1.22 = 약 0.68m.
                 case HeldItemKind.Crowbar:
@@ -732,8 +740,9 @@ namespace GetOut.Interaction.Network
                 // 긴 도구는 y 0 에서도 몸집이 손 밖으로 많이 나가 상관없는데, 가위는 짧아서
                 // 무게 중심이 그대로 손목에 머물러 팔에 묻혔다(사용자 지적). 손바닥 높이로 내린다.
                 // 0.3 × 0.9 × 1.22 = 약 0.33m.
+                // 손가락 끝을 넘어가 있었다 — 손목 쪽으로 당긴다(같은 날 같은 지적).
                 case HeldItemKind.Scissors:
-                    return new Grip(new Vector3(0f, 0.06f, 0.18f), new Vector3(0f, 90f, 0f), 0.9f);
+                    return new Grip(new Vector3(0f, 0.03f, 0.13f), new Vector3(0f, 90f, 0f), 0.9f);
                 // 마취총 — 개머리판이 -X, 총구가 +X 라 -90 이 맞다(총구가 앞으로 간다).
                 // 원본이 0.9m 짜리 장총이라 가장 많이 줄인다. 0.9 × 0.65 × 1.22 = 약 0.71m.
                 case HeldItemKind.TranquilizerGun:

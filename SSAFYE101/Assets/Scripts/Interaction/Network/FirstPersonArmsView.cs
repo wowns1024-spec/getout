@@ -53,6 +53,56 @@ namespace GetOut.Interaction.Network
 
         // 복제한 위팔에 얹는 보정 — 3인칭 차렷 자세를 화면 쪽으로 들어 올린다. 애니메이션 위에
         // 더해지므로 휘두름은 그대로 남는다.
+        // <b>쏘면 반동이 온다</b>(1인칭에만).
+        //
+        // 3인칭에는 휘두름·발사 모션이 따로 있지만 1인칭은 팔을 카메라 밑에 매달아 놓은 것이라
+        // 총을 쏴도 화면이 미동도 하지 않는다 — 쏜 느낌이 없다(사용자 요청 2026-09-17).
+        //
+        // 총 2종에만 건다. 근접은 휘두름 자체가 크게 보이므로 반동을 얹을 이유가 없다.
+        // 리그를 <b>뒤로 밀고 위로 젖혔다가</b> 제자리로 돌아오게 한다 — 팔만 움직이고 시점은 안 흔든다.
+        // 시점을 흔드는 것은 카메라 주인(Player)의 몫이라 우리가 건드릴 자리가 아니다.
+        private const float RecoilBackMeters = 0.05f;
+        private const float RecoilUpDegrees = 6f;
+        private const float RecoilRecoverSeconds = 0.18f;
+
+        private byte _lastAttackSequence;
+        private bool _hasAttackSequence;
+        private float _recoil;   // 1 = 방금 쐈다, 0 = 제자리
+
+        // 발사를 순번으로 안다 — 같은 값을 Player 의 공격 모션도 읽는다(412).
+        private void TrackRecoil()
+        {
+            if (_state == null)
+            {
+                return;
+            }
+            byte now = _state.AttackSequence;
+            if (!_hasAttackSequence)
+            {
+                _lastAttackSequence = now;
+                _hasAttackSequence = true;
+            }
+            else if (now != _lastAttackSequence)
+            {
+                _lastAttackSequence = now;
+                if (_state.AttackWeapon == GetOut.Core.HeldItemKind.TranquilizerGun
+                    || _state.AttackWeapon == GetOut.Core.HeldItemKind.TaserGun)
+                {
+                    _recoil = 1f;
+                }
+            }
+            if (_recoil > 0f)
+            {
+                _recoil = Mathf.MoveTowards(_recoil, 0f, Time.deltaTime / RecoilRecoverSeconds);
+            }
+            if (_rigRoot == null)
+            {
+                return;
+            }
+            _rigRoot.localPosition = RigLocalPosition - new Vector3(0f, 0f, RecoilBackMeters * _recoil);
+            _rigRoot.localRotation = Quaternion.Euler(RigLocalEuler - new Vector3(RecoilUpDegrees * _recoil, 0f, 0f));
+        }
+
         // 손이 이보다 가까우면 그 팔은 접는다 — 렌즈에 얼굴을 들이민 꼴이라 형태가 안 읽힌다.
         private const float LensMinDistance = 0.32f;
 
@@ -62,7 +112,7 @@ namespace GetOut.Interaction.Network
         //
         // 처음에 (−0.25, 0.45, 0.86) 으로 꽤 세워 뒀더니 총을 겨눈 것처럼 들려 올라갔다. 방망이·빠루는
         // 겨누는 물건이 아니라 들고 있는 물건이다 — 화면 아래에서 손만 걸치는 정도가 맞다.
-        private static readonly Vector3 RightForearmAim = new Vector3(-0.20f, 0.18f, 0.96f);
+        private static readonly Vector3 RightForearmAim = new Vector3(-0.20f, -0.47f, 0.86f);
 
         private static readonly Vector3 RightArmOffsetEuler = new Vector3(0f, 0f, 0f);
         private static readonly Vector3 LeftArmOffsetEuler = new Vector3(0f, 0f, 0f);
@@ -168,6 +218,7 @@ namespace GetOut.Interaction.Network
                 return;
             }
             TrackArmMotion();
+            TrackRecoil();
             FollowRealArms();
             MirrorSourceState();
         }
