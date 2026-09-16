@@ -909,5 +909,83 @@ namespace GetOut.Network.Tests
                         matchId, MatchResultRejected.MatchIdMismatch, 3);
             }
         }
+
+        // ────────────────────────────────────────────────────────────
+        //  게시가 받아들여지면 확정이 있다 — S15P21E101-410 의 불변
+        //
+        //  이 불변이 깨지면 「거절 기록이 없는 RepeatedlyRejected」가 만들어진다.
+        //  _hasLastPublishRejection 이 거짓이 되는 것은 게시가 받아들여졌을 때뿐이고,
+        //  그때 확정이 있으면 실패 시계의 가드 둘이 먼저 막기 때문이다.
+        //
+        //  NetworkServices 쪽 판정은 MonoBehaviour 라 값으로 못 만든다.
+        //  ★ 저장소가 보장하는 절반을 여기서 고정한다 — 받아들이는 자리가 여기다.
+        // ────────────────────────────────────────────────────────────
+
+        /// <summary>
+        /// <b>새 확정이 아닌데 받아들여졌다면, 확정이 이미 있다.</b>
+        ///
+        /// <para>
+        /// 받아들이는 경로는 둘뿐이다 — 동일 내용 재게시(<c>isNewSettlement</c> 거짓)와
+        /// 새 확정(참). 앞쪽은 <c>_hasSettled</c> 를 조건에 달고 있어서
+        /// <b>확정 없이 그 경로로 들어갈 수 없다.</b>
+        /// </para>
+        /// </summary>
+        [Test]
+        public void 새_확정이_아닌데_받아들여졌으면_확정이_이미_있다()
+        {
+            var store = Settled(MatchOne);
+
+            var ok = store.EvaluatePublish(
+                HasSession, HandleActive, MatchOne, Snapshot(MatchOne),
+                out _, out var isNew, out _);
+
+            Assert.That(ok, Is.True);
+            Assert.That(isNew, Is.False);
+            Assert.That(store.HasSettled, Is.True, "확정 없이 이 경로로 들어올 수 없다");
+            Assert.That(store.SettledMatchId, Is.EqualTo(MatchOne));
+        }
+
+        /// <summary>
+        /// <b>확정이 없으면 받아들여진 게시는 반드시 새 확정이다.</b>
+        ///
+        /// <para>
+        /// 이 줄이 불변의 나머지 절반을 고정한다 — 부르는 쪽은
+        /// <c>isNewSettlement</c> 가 참이면 <c>Settle</c> 을 부르므로, 어느 경로로든
+        /// 받아들여진 뒤에는 그 경기의 확정이 선다.
+        /// </para>
+        /// </summary>
+        [Test]
+        public void 확정이_없으면_받아들여진_게시는_반드시_새_확정이다()
+        {
+            var store = new MatchResultStore();
+
+            store.OnMatchBegan(MatchOne);
+
+            var ok = store.EvaluatePublish(
+                HasSession, HandleActive, MatchOne, Snapshot(MatchOne),
+                out _, out var isNew, out _);
+
+            Assert.That(ok, Is.True);
+            Assert.That(isNew, Is.True, "확정이 없으면 동일 재게시 경로로는 못 들어온다");
+        }
+
+        /// <summary>
+        /// <b>지난 경기의 확정은 이번 판의 게시를 동일 재게시로 만들지 않는다.</b>
+        /// 번호가 다르면 <c>isNewSettlement</c> 가 참이어야 한다.
+        /// </summary>
+        [Test]
+        public void 지난_확정이_남아_있어도_새_경기_게시는_새_확정이다()
+        {
+            var store = Settled(MatchOne);
+
+            store.OnMatchBegan(MatchTwo);
+
+            var ok = store.EvaluatePublish(
+                HasSession, HandleActive, MatchTwo, Snapshot(MatchTwo),
+                out _, out var isNew, out _);
+
+            Assert.That(ok, Is.True);
+            Assert.That(isNew, Is.True);
+        }
     }
 }
