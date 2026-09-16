@@ -215,6 +215,12 @@ namespace GetOut.Interaction.Network
             }
             Quaternion want = Quaternion.LookRotation(aimForward, aimRight.normalized);
             ApplyGripRotations(rightHand, _socket, want, _poseWeight);
+
+            // 왼손도 같은 각도로. 유니티 IK 는 위치만 옮기고 손 각도는 애니메이션 그대로라,
+            // 안 잡아 주면 두 손이 서로 다른 모양으로 같은 총을 쥔다.
+            Transform leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            Vector3 upAxis = Vector3.Cross(aimForward, aimRight.normalized).normalized;
+            ApplyHandGrip(leftHand, aimForward, upAxis, _poseWeight);
         }
 
         // <b>총이 보는 쪽과 손이 쥔 모양을 갈라 둔다.</b>
@@ -234,15 +240,27 @@ namespace GetOut.Interaction.Network
             Vector3 aimRight = aimRotation * Vector3.up;   // 조준 프레임의 Y 가 오른쪽이다(LookRotation 규약)
             Vector3 aimUp = Vector3.Cross(aimForward, aimRight).normalized;
 
-            // 손가락이 아래를 보게. 손 뼈의 로컬 +Y 가 손목에서 손가락 방향이라(실측),
-            // 그것을 조준 프레임의 아래쪽으로 보내면 세로로 쥔 모양이 된다.
-            Quaternion gripRotation = Quaternion.LookRotation(aimForward, aimUp) * Quaternion.Euler(180f, 0f, 0f);
-            hand.rotation = weight >= 0.999f ? gripRotation : Quaternion.Slerp(hand.rotation, gripRotation, weight);
+            ApplyHandGrip(hand, aimForward, aimUp, weight);
 
             if (socket != null)
             {
                 socket.rotation = aimRotation;
             }
+        }
+
+        // 한 손을 쥐는 모양으로 돌린다. <b>양손에 같은 값을 쓴다</b> — 두 손이 같은 물건을 같은 각도로
+        // 쥐고 있으므로 짝이 맞아야 한다. 왼손을 애니메이션에 맡기면 오른손만 따로 놀아 짝짝이가 된다.
+        //
+        // 손 뼈의 로컬 +Y 가 손목에서 손가락 방향이라(실측), 그것을 조준 프레임의 아래로 보내면
+        // 세로로 쥔 모양이 된다. 휴머노이드 리그는 좌우 손의 로컬 축 규약이 같으므로 한 값이 둘 다 맞는다.
+        private static void ApplyHandGrip(Transform hand, Vector3 aimForward, Vector3 aimUp, float weight)
+        {
+            if (hand == null)
+            {
+                return;
+            }
+            Quaternion gripRotation = Quaternion.LookRotation(aimForward, aimUp) * Quaternion.Euler(180f, 0f, 0f);
+            hand.rotation = weight >= 0.999f ? gripRotation : Quaternion.Slerp(hand.rotation, gripRotation, weight);
         }
 
         private void EnsureIkRelay(Animator animator)
@@ -356,6 +374,8 @@ namespace GetOut.Interaction.Network
                 return;
             }
             SolveTwoBoneIk(leftUpper, leftFore, leftHand, supportPos, leftHint);
+            // 왼손 각도는 팔을 푼 <b>뒤</b>에 쓴다 — 먼저 쓰면 어깨·팔꿈치가 돌면서 같이 돌아간다.
+            ApplyHandGrip(leftHand, aimRot * Vector3.forward, Vector3.Cross(aimRot * Vector3.forward, aimRot * Vector3.up).normalized, 1f);
         }
 
         // 두 경로가 같이 쓰는 목표 계산. <b>뼈를 건드리지 않는다</b> — 값만 낸다.
