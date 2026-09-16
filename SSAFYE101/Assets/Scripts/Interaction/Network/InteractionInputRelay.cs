@@ -137,6 +137,9 @@ namespace GetOut.Interaction.Network
                 ? _context.WeaponRule.Settings.ReuseSecondsFor(attackKind)
                 : 0f;
 
+        // 케이블타이를 대는 중인가 — 표시 전용(HeldItem 이 읽는다). 복제값이라 남의 손도 모든 피어에서 보인다.
+        [Networked] public NetworkBool ApplyingCableTieState { get; private set; }
+
         // 금고 조작 중인가 — Player가 점프(스페이스바)를 무시할지 묻는 조회(IInteractionStateQuery, Core). 금고 장부는 Host 것이라
         // Host가 매 틱 다시 계산해 복제한다(SyncOperatingSafe) — 클라이언트의 자기 아바타에서도 읽힌다.
         [Networked] public NetworkBool OperatingSafeState { get; private set; }
@@ -179,6 +182,13 @@ namespace GetOut.Interaction.Network
         {
             get
             {
+                // 카바리 — 케이블타이는 일반 칸이 아니라 전용 슬롯에 중첩되어(EquipmentKind 주석) 손 칸에 오를 길이
+                // 없다. 그런데 3초 홀드 내내 빈손이면 무엇을 하는 중인지 남의 화면에 안 보인다(사용자 확정 2026-09-16).
+                // 대는 동안만 손에 쇥여 준다 — 표시뿐이라 장부도 재고도 건드리지 않는다.
+                if (ApplyingCableTieState)
+                {
+                    return HeldItemKind.CableTie;
+                }
                 if (HeldSlot == HandSlot.Trap)
                 {
                     return HeldItemMapping.FromTrap(HeldTrapKind);
@@ -198,6 +208,9 @@ namespace GetOut.Interaction.Network
             _trapPlacement = GetComponent<NetworkTrapPlacementAuthority>();
             // 조준층 — 프리팹에 없으면 붙인다(눈 찾기뿐이라 자동 부착이 안전하다).
             _aim = AimProbe.GetOrAttach(gameObject);
+            // 손에 든 것 3인칭 표시 — 같은 이유로 자동 부착이다(-416). 모든 피어에서 돈다:
+            // HeldItem 이 복제 상태라 남의 아바타 손에 든 것이 내 화면에 보여야 한다.
+            HeldItemHandView.GetOrAttach(gameObject);
             // UI가 보내는 요청을 받는다(입력 권한자만).
             SubscribeUiRequests(true);
             if (!HasStateAuthority)
@@ -261,6 +274,7 @@ namespace GetOut.Interaction.Network
                 TrapLoadoutFeed.Clear(SceneHandle, this);
                 WeaponLoadoutFeed.Clear(SceneHandle, this);
                 TrapWorkFeed.Clear(SceneHandle, this);
+                InteractionHoldFeed.Clear(SceneHandle, this);
             }
         }
 
@@ -277,6 +291,7 @@ namespace GetOut.Interaction.Network
             SyncOperatingSafe();
             SyncTrapCounts();
             SyncWeaponLoadout();
+            SyncApplyingCableTie();
             // 입력 권한자의 입력만 도착한다(Host는 전원 것을 받는다).
             if (GetInput(out PlayerInputData input))
             {
@@ -291,6 +306,7 @@ namespace GetOut.Interaction.Network
             SyncOperatingSafe();
             SyncTrapCounts();
             SyncWeaponLoadout();
+            SyncApplyingCableTie();
         }
 
         private void ProcessInput(in PlayerInputData input)
@@ -979,6 +995,29 @@ namespace GetOut.Interaction.Network
             RpcTrapWork(sequence, (byte)kind, (byte)trap, placementId, (byte)outcome, (byte)denyReason, (byte)cancelReason);
         }
 
+        // 홀드 결과(421) — 요청자 한 명에게만 간다. Host 자신이면 RPC 없이 바로 올린다(거부 통지와 같은 문법).
+        public void HostNotifyHoldResult(in InteractionHoldResult result)
+        {
+            if (!HasStateAuthority || Object == null)
+            {
+                return;
+            }
+            if (Object.InputAuthority == Runner.LocalPlayer)
+            {
+                InteractionHoldFeed.Raise(SceneHandle, in result);
+                return;
+            }
+            RpcHoldResult(result.AttemptId, (byte)result.Target, result.TargetId, (byte)result.Outcome,
+                (byte)result.DenyReason, (byte)result.CancelReason);
+        }
+
+        [Rpc(RpcSources.StateAuthority, RpcTargets.InputAuthority, InvokeLocal = false)]
+        private void RpcHoldResult(int attemptId, byte target, int targetId, byte outcome, byte denyReason, byte cancelReason)
+        {
+            InteractionHoldFeed.Raise(SceneHandle, new InteractionHoldResult(attemptId, (InteractableKind)target, targetId,
+                (HoldOutcome)outcome, (HoldDenyReason)denyReason, (HoldCancelReason)cancelReason));
+        }
+
         [Rpc(RpcSources.StateAuthority, RpcTargets.InputAuthority, InvokeLocal = false)]
         private void RpcTrapWork(int sequence, byte kind, byte trap, int placementId, byte outcome, byte denyReason, byte cancelReason)
         {
@@ -1091,6 +1130,30 @@ namespace GetOut.Interaction.Network
             PublishTrapLoadout();
             PublishWeaponLoadout();
             PublishTrapWork();
+            PublishInteractionHold();
+        }
+
+        // 내가 붙들고 있는 홀드의 진행을 UI 가 읽는 자리(입력 권한자 피어, 매 프레임) — 아홉 번째 표면.
+        //
+        // 금고 진입·하수구 탈출·자동차 출발·케이블타이 속박·가위 구조·함정 회수가 전부 같은 심판
+        // (NetworkHoldAuthorityBase)를 물려받으므로, 기믹별로 묻지 않고 「내가 예약자인 심판」 하나를 찾아 그대로 낸다.
+        // 분자(경과)와 분모(총 시간)를 <b>같은 심판 하나에서</b> 읽으므로 두 값이 다른 홀드의 것으로 섞일 수 없다.
+        //
+        // 함정 <b>설치</b>는 여기 안 나온다 — 그것만 홀드 심판이 아니라 설치 어댑터가 따로 재고 있고
+        // (좌클릭 확정 뒤 2초), 그쪽은 TrapWorkFeed 가 이미 난다.
+        private void PublishInteractionHold()
+        {
+            InteractionHoldResult last = InteractionHoldFeed.Get(SceneHandle).LastResult;
+            NetworkHoldAuthorityBase held = NetworkHoldAuthorityBase.FindHeldBy(Runner, Object.InputAuthority);
+            if (held == null)
+            {
+                InteractionHoldFeed.Publish(SceneHandle,
+                    new InteractionHold(true, InteractableKind.None, 0, 0f, 0f, 0, in last), this);
+                return;
+            }
+            InteractionHoldFeed.Publish(SceneHandle,
+                new InteractionHold(true, held.Interactable, held.InteractableId,
+                    held.ReplicatedElapsedSeconds, held.ReplicatedTotalSeconds, held.AttemptId, in last), this);
         }
 
         // 내 함정 작업(설치·회수)의 진행을 UI 가 읽는 자리(입력 권한자 피어, 매 프레임). 경과는 Host 가 복제한 값이다 —
@@ -1334,6 +1397,27 @@ namespace GetOut.Interaction.Network
                 {
                     TrapCountsState.Set(kind, state);
                 }
+            }
+        }
+
+        // 케이블타이를 대는 중인가 복제(Host, 매 틱) — 바뀔 때만 쓴다.
+        //
+        // 속박 심판은 한 창구로 두 행위를 받는다(집주인=케이블타이 적용, 도둑=가위 구조). 갈라내는 것은
+        // 심판과 같은 기준인 <b>요청자 역할</b>이다(ResolveRule) — 구조 중인 도둑은 이미 가위를 손에 들고 있다.
+        //
+        // 누른 것이 아니라 <b>홀드가 실제로 시작된 것</b>을 본다(Holder) — 거부당했거나 피해로 끊긴 뒤에도
+        // E 를 계속 누르고 있을 수 있고, 그때까지 손에 들려 있으면 거짓말이 된다.
+        private void SyncApplyingCableTie()
+        {
+            NetworkRestraintAuthority restraint = _target as NetworkRestraintAuthority;
+            bool applying = restraint != null
+                && restraint.Holder == Object.InputAuthority
+                && _context != null
+                && _context.TryGetRole(ActorIds.From(Object.InputAuthority), out PlayerRole role)
+                && role == PlayerRole.Homeowner;
+            if (ApplyingCableTieState != applying)
+            {
+                ApplyingCableTieState = applying;
             }
         }
 

@@ -136,45 +136,16 @@ namespace GetOut.Interaction.Network
             ArmingRemainingState = _armingRemaining;
         }
 
-        // --- 씬의 실물 목록(모든 피어) — UI 의 월드 표시·릴레이의 회수 진행 조회가 읽는다 ---
-
-        // 러너별 등록부. 릴레이가 "내가 예약한 실물"을 찾을 때 씬을 뒤지지 않게 한다. 멀티피어는 러너마다 따로다.
-        private static readonly Dictionary<NetworkRunner, List<NetworkPlacedTrapAuthority>> ActiveByRunner =
-            new Dictionary<NetworkRunner, List<NetworkPlacedTrapAuthority>>();
-
-        public static NetworkPlacedTrapAuthority FindHeldBy(NetworkRunner runner, PlayerRef holder)
-        {
-            if (runner == null || !ActiveByRunner.TryGetValue(runner, out List<NetworkPlacedTrapAuthority> traps))
-            {
-                return null;
-            }
-            for (int i = 0; i < traps.Count; i++)
-            {
-                if (traps[i] != null && traps[i].Holder == holder)
-                {
-                    return traps[i];
-                }
-            }
-            return null;
-        }
-
-        public override void Spawned()
-        {
-            base.Spawned();
-            if (!ActiveByRunner.TryGetValue(Runner, out List<NetworkPlacedTrapAuthority> traps))
-            {
-                traps = new List<NetworkPlacedTrapAuthority>();
-                ActiveByRunner[Runner] = traps;
-            }
-            traps.Add(this);
-        }
+        // 내가 예약한 실물 — 기반 클래스의 등록부에서 찾아 우리 종류만 걸러낸다(419).
+        //
+        // 예전엔 이 클래스가 같은 목록을 따로 들었다. 419 가 모든 홀드를 담는 등록부를 기반에
+        // 두면서 둘이 됐고, 목록을 둘 두면 둘이 <b>다른 답</b>을 할 수 있다 — 등록 시점이
+        // 한 쪽만 어긋나면 그렇다. 「씬의 설치된 함정 전부」는 여전히 PlacedTrapsFeed 가 답한다.
+        public static new NetworkPlacedTrapAuthority FindHeldBy(NetworkRunner runner, PlayerRef holder) =>
+            NetworkHoldAuthorityBase.FindHeldBy(runner, holder) as NetworkPlacedTrapAuthority;
 
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
-            if (runner != null && ActiveByRunner.TryGetValue(runner, out List<NetworkPlacedTrapAuthority> traps))
-            {
-                traps.Remove(this);
-            }
             PlacedTrapsFeed.Remove(gameObject.scene.handle, PlacementId);
             base.Despawned(runner, hasState);
         }
