@@ -573,7 +573,11 @@ namespace GetOut.Interaction.Network
                 case HeldItemKind.TranquilizerGun:
                     // 소총 — 쥔 손은 오른쪽 가슴 앞에 머물고(개머리판이 어깨에 붙는다),
                     // 왼손이 총열 밑으로 멀리 나가 받친다. 두 손의 거리가 달라야 소총으로 보인다.
-                    return new Grip(new Vector3(0f, 0f, 0.29f), new Vector3(0f, -90f, 0f), 0.65f,
+                    //
+                    // 가로 -0.055 는 <b>손이 총의 옆면을 잡게</b> 하는 값이다. 모형의 무게중심이 자기 원점에서
+                    // 한쪽으로 치우쳐 있어(로컬 +Y 로 0.046) 그냥 달면 총이 손보다 3.6cm 오른쪽에 서고,
+                    // 손등에 얹힌 것처럼 보인다. 되민 만큼에 총 두께 절반을 더해 손이 오른쪽 옆면에 붙게 했다.
+                    return new Grip(new Vector3(0f, -0.055f, 0.29f), new Vector3(0f, -90f, 0f), 0.65f,
                         new Vector3(0.34f, -0.14f, 0.26f),
                         new Vector3(0.06f, 0f, 0.34f));
                 // 테이저건 — 그립이 +X 쪽이라 총구(-X)가 앞으로 가야 한다. 끝만 맞추면 위아래가 뒤집힌다:
@@ -582,11 +586,21 @@ namespace GetOut.Interaction.Network
                 // 실측: 마취총 Euler(0,-90,0) 은 총의 위쪽을 소켓 -X 로 보내는데 Euler(0,90,0) 은 +X 로 보냈다.
                 // 0.35 × 0.7 × 1.22 = 약 0.30m.
                 case HeldItemKind.TaserGun:
-                    // 권총 — 두 손을 모아 몸 가운데(x 0)에서 앞으로 뻗는다.
-                    // 왼손은 손잡이를 같이 쥐므로 오른손 바로 옆(조금 아래·조금 왼쪽)이다.
-                    return new Grip(new Vector3(0f, 0f, 0.12f), new Vector3(0f, -90f, 180f), 0.7f,
-                        new Vector3(0f, -0.06f, 0.78f),
-                        new Vector3(0.05f, -0.07f, -0.01f));
+                    // 권총 — <b>총이 몸 한가운데, 두 손은 그 좌우로 대칭</b>이다.
+                    //
+                    // 오른손을 중심선에 두면 총은 가운데 오지만 왼손만 왼쪽으로 붙어 팔이 짝짝이가 된다.
+                    // 그래서 오른손을 중심선에서 오른쪽으로 조금 띄우고(AimLocal.x), 총을 손 기준 왼쪽으로
+                    // 같은 만큼 밀어(LocalPosition.y, 소켓 +Y 가 오른쪽) 총이 중심선에 오게 한 뒤,
+                    // 왼손을 총 반대편 같은 거리에 둔다(SupportLocal.y).
+                    //
+                    // 값은 실측 기준이다 — 팔 길이 0.326, 손 뼈 축척 약 1.24. 한쪽 3.5cm 씩 벌린다:
+                    //   오른손  0.11 × 0.326 = 0.036m 오른쪽
+                    //   왼손    0.057 × 1.24 = 0.071m 왼쪽 → 중심선에서 0.035m 왼쪽
+                    //   총      +0.026 — 모형의 무게중심이 자기 원점에서 한쪽으로 치우쳐 있어(로컬 +Y 로 0.073)
+                    //           손에 그냥 달면 6.7cm 왼쪽으로 쏠린다. 실측한 그만큼 되민 값이다.
+                    return new Grip(new Vector3(0f, 0.026f, 0.12f), new Vector3(0f, -90f, 180f), 0.7f,
+                        new Vector3(0.11f, -0.06f, 0.78f),
+                        new Vector3(0.02f, -0.057f, 0f));
                 // 케이블타이 — 묶음이라 잡는 끝이 없다. 손 안에 둔다.
                 case HeldItemKind.CableTie:
                     return new Grip(new Vector3(0f, 0f, 0.06f), Vector3.zero, 0.55f);
