@@ -30,7 +30,7 @@ namespace GetOut.Core
                 requesters[sceneHandle] = set; 
             }
             // 같은 요청자가 다시 잡으면 더 강한 등급이 남는다 — 실수로 잠금이 풀리는 것을 막는다.
-            // 일부러 낮추려면 Release 후 다시 Acquire 한다. enum 값이 작을수록 강하다(Modal=0, Panel=1).
+            // 일부러 낮추려면 Release 후 다시 Acquire 한다. enum 값이 작을수록 강하다(Modal=0 < Panel=1 < Overlay=2).
             // Add는 중복 시 예외를 던지므로 쓰지 않는다.
             if (set.TryGetValue(requester, out var existing) && existing < kind)
                 return;
@@ -53,22 +53,23 @@ namespace GetOut.Core
             }
             
         }
-        /// 현재 등급. 포커스가 없으면 false, kind는 기본값
+        /// 현재 등급 — 요청자들 중 가장 강한(값이 작은) 것. 포커스가 없으면 false
         public static bool TryGetKind(int sceneHandle, out InputFocusKind kind)
         {
-            // TODO: 요청자 중 Modal이 하나라도 있으면 Modal
-            //       없고 Panel이 있으면 Panel
-            //       비어 있으면 false
+
             kind = InputFocusKind.Modal;
             if (!requesters.TryGetValue(sceneHandle, out var set) || set.Count == 0)
                 return false;
+
+            // 최솟값 찾기: 가장 약한 등급(Overlay)을 초기값으로 두고, 더 강한(값이 작은) 것을 만날 때마다 갈아 끼운다.
+            // 끝나면 요청자 중 가장 강한 등급이 남는다.
+            var strongest = InputFocusKind.Overlay;   
             foreach (var k in set.Values)
             {
-                if (k == InputFocusKind.Modal)
-                    return true;   // Modal이 하나라도 있으면 Modal — 더 볼 것 없다
+                if (k < strongest) strongest = k;
             }
 
-            kind = InputFocusKind.Panel;   // 전부 Panel이었다
+            kind = strongest;
             return true;
         }
     }
