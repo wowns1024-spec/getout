@@ -1,4 +1,5 @@
 using Fusion;
+using GetOut.Core;
 using UnityEngine;
 
 namespace GetOut.Interaction.Network
@@ -153,12 +154,28 @@ namespace GetOut.Interaction.Network
                     {
                         Debug.LogWarning("[NetworkRestraintAuthority] 케이블타이 소모 실패 — 보유 배선이 어긋났다");
                     }
+                    // 묶이면 기절이 끝나지 않는다 — "속박된 도둑은 기절 시간이 지나도 자동 복귀하지
+                    // 않으며", "제자리에서 완전히 움직일 수 없다". 이동 차단은 Player 가 체력 층의
+                    // 행동 제한(IncapacitationKind)으로만 하고 속박 장부는 읽지 않으므로, 여기서
+                    // 기절을 무기한으로 바꿔야 그 문장이 성립한다. 안 바꾸면 남은 기절 시간이 끝나는
+                    // 순간 체력 층이 기절을 풀고 체력 50% 로 되살려 묶인 도둑이 일어나 걷는다.
+                    //
+                    // 기절이 유지되는 동안 추가 피해·넉백·수면·행동 불가 면역도 체력 층에서 같이
+                    // 성립한다(기절보다 낮은 상태는 덮어쓰지 못한다). 카메라 회전은 기절에서 허용이라
+                    // "속박 중 주변을 둘러볼 수 있다"도 그대로다.
+                    KeepTargetKnockedOut(HealthRules.InfiniteDuration);
                 }
             }
             else if (ActiveRule == _rescueRule)
             {
                 // 완료 커밋(장부 해제) — "가위는 사용해도 소모되지 않는다": 소모 통보 없음.
-                _rescueRule.TryCompleteRescue(in snapshot);
+                if (_rescueRule.TryCompleteRescue(in snapshot))
+                {
+                    // 풀리면 무기한 기절을 만료시킨다. 남은 시간 0 은 다음 틱에 체력 층이 기절을
+                    // 걷고 최대 체력의 50% 로 되살리는 경로다 — "가위로 풀려나면 최대 체력의 50%로
+                    // 복귀하며 별도의 무적은 적용하지 않는다"가 그 경로 그대로다.
+                    KeepTargetKnockedOut(0f);
+                }
             }
             IsRestrained = Context.Restraints.IsRestrained(TargetActorId);
             // 속박 적용·해제 직후 종료 판정 — "남은 도둑 전원이 속박되면 즉시 종료"의 입구.
@@ -167,6 +184,20 @@ namespace GetOut.Interaction.Network
             {
                 match.HostEvaluateEnd();
             }
+        }
+
+        // 대상(이 아바타)의 기절 잔여 시간을 덮어쓴다. 기절 자체는 케이블타이 적용 조건이라
+        // 완료 시점에 반드시 걸려 있고, 같은 등급(KnockedOut)으로 다시 걸면 시간만 바뀐다.
+        // 체력 층 계약(IDamageable)은 Player 것이라 그쪽 코드는 손대지 않는다.
+        private void KeepTargetKnockedOut(float seconds)
+        {
+            IDamageable damageable = GetComponent<IDamageable>();
+            if (damageable == null)
+            {
+                Debug.LogWarning("[NetworkRestraintAuthority] 대상 아바타에 IDamageable 이 없다 — 속박이 이동을 못 막는다", this);
+                return;
+            }
+            damageable.ApplyIncapacitation(IncapacitationKind.KnockedOut, seconds, DamageSourceKind.OwnerAttack);
         }
     }
 }

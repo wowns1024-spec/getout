@@ -137,6 +137,9 @@ namespace GetOut.Interaction.Network
                 ? _context.WeaponRule.Settings.ReuseSecondsFor(attackKind)
                 : 0f;
 
+        // 케이블타이를 대는 중인가 — 표시 전용(HeldItem 이 읽는다). 복제값이라 남의 손도 모든 피어에서 보인다.
+        [Networked] public NetworkBool ApplyingCableTieState { get; private set; }
+
         // 금고 조작 중인가 — Player가 점프(스페이스바)를 무시할지 묻는 조회(IInteractionStateQuery, Core). 금고 장부는 Host 것이라
         // Host가 매 틱 다시 계산해 복제한다(SyncOperatingSafe) — 클라이언트의 자기 아바타에서도 읽힌다.
         [Networked] public NetworkBool OperatingSafeState { get; private set; }
@@ -179,6 +182,13 @@ namespace GetOut.Interaction.Network
         {
             get
             {
+                // 카바리 — 케이블타이는 일반 칸이 아니라 전용 슬롯에 중첩되어(EquipmentKind 주석) 손 칸에 오를 길이
+                // 없다. 그런데 3초 홀드 내내 빈손이면 무엇을 하는 중인지 남의 화면에 안 보인다(사용자 확정 2026-09-16).
+                // 대는 동안만 손에 쇥여 준다 — 표시뿐이라 장부도 재고도 건드리지 않는다.
+                if (ApplyingCableTieState)
+                {
+                    return HeldItemKind.CableTie;
+                }
                 if (HeldSlot == HandSlot.Trap)
                 {
                     return HeldItemMapping.FromTrap(HeldTrapKind);
@@ -198,6 +208,9 @@ namespace GetOut.Interaction.Network
             _trapPlacement = GetComponent<NetworkTrapPlacementAuthority>();
             // 조준층 — 프리팹에 없으면 붙인다(눈 찾기뿐이라 자동 부착이 안전하다).
             _aim = AimProbe.GetOrAttach(gameObject);
+            // 손에 든 것 3인칭 표시 — 같은 이유로 자동 부착이다(-416). 모든 피어에서 돈다:
+            // HeldItem 이 복제 상태라 남의 아바타 손에 든 것이 내 화면에 보여야 한다.
+            HeldItemHandView.GetOrAttach(gameObject);
             // UI가 보내는 요청을 받는다(입력 권한자만).
             SubscribeUiRequests(true);
             if (!HasStateAuthority)
@@ -277,6 +290,7 @@ namespace GetOut.Interaction.Network
             SyncOperatingSafe();
             SyncTrapCounts();
             SyncWeaponLoadout();
+            SyncApplyingCableTie();
             // 입력 권한자의 입력만 도착한다(Host는 전원 것을 받는다).
             if (GetInput(out PlayerInputData input))
             {
@@ -291,6 +305,7 @@ namespace GetOut.Interaction.Network
             SyncOperatingSafe();
             SyncTrapCounts();
             SyncWeaponLoadout();
+            SyncApplyingCableTie();
         }
 
         private void ProcessInput(in PlayerInputData input)
@@ -1334,6 +1349,27 @@ namespace GetOut.Interaction.Network
                 {
                     TrapCountsState.Set(kind, state);
                 }
+            }
+        }
+
+        // 케이블타이를 대는 중인가 복제(Host, 매 틱) — 바뀔 때만 쓴다.
+        //
+        // 속박 심판은 한 창구로 두 행위를 받는다(집주인=케이블타이 적용, 도둑=가위 구조). 갈라내는 것은
+        // 심판과 같은 기준인 <b>요청자 역할</b>이다(ResolveRule) — 구조 중인 도둑은 이미 가위를 손에 들고 있다.
+        //
+        // 누른 것이 아니라 <b>홀드가 실제로 시작된 것</b>을 본다(Holder) — 거부당했거나 피해로 끊긴 뒤에도
+        // E 를 계속 누르고 있을 수 있고, 그때까지 손에 들려 있으면 거짓말이 된다.
+        private void SyncApplyingCableTie()
+        {
+            NetworkRestraintAuthority restraint = _target as NetworkRestraintAuthority;
+            bool applying = restraint != null
+                && restraint.Holder == Object.InputAuthority
+                && _context != null
+                && _context.TryGetRole(ActorIds.From(Object.InputAuthority), out PlayerRole role)
+                && role == PlayerRole.Homeowner;
+            if (ApplyingCableTieState != applying)
+            {
+                ApplyingCableTieState = applying;
             }
         }
 
