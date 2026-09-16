@@ -6,7 +6,8 @@
         "UnityEditor.TestRunner",
         "GetOut.Core",
         "GetOut.Network",
-        "GetOut.Player"
+        "GetOut.Player",
+        "GetOut.Sound"
     ],
     "includePlatforms": [
         "Editor"
