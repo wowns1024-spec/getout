@@ -360,6 +360,14 @@ namespace GetOut.Interaction.Editor
 
         // 스킨 가중치를 남길 정점만 옮긴다. <b>뼈 번호는 다시 매기지 않는다</b> — bones 배열을 원본
         // 그대로 쓸 것이기 때문이다(런타임에 아바타의 뼈를 같은 순서로 꽂는다).
+        //
+        // <b>가중치는 손대지 않는다.</b> 한때 팔이 아닌 뼈의 몫을 버리고 정규화했었다 — 팔만 복제하던
+        // 시절에는 그 몫이 진짜 몸통을 가리켜 메시가 늘어났기 때문이다. 그런데 그렇게 하면 재킷 소매가
+        // 갈라진다. 소매는 어깨·가슴 뼈에 크게 물려 있어서, 그 지지대를 뽑으면 형태가 무너진다
+        // (실측 2026-09-16: 소매가 리본처럼 찢어졌다).
+        //
+        // 런타임이 <b>골격을 통째로</b> 복제하는 쪽으로 바뀌면서 그 이유가 없어졌다 — 가슴 뼈의 복제본도
+        // 같은 리그 안에 있으므로 원래 가중치가 그대로 맞다.
         private static void CopySkin(Mesh source, Mesh result, List<int> keep)
         {
             using (NativeArray<byte> perVertex = source.GetBonesPerVertex())
