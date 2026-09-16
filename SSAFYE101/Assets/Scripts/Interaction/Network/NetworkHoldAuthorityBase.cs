@@ -36,9 +36,19 @@ namespace GetOut.Interaction.Network
 
         public PlayerRef InputAuthority => Object != null ? Object.InputAuthority : PlayerRef.None;
 
-        // 십자선 이름표 — 종류는 구현체가, 식별값은 필요한 구현체만(기본 0).
+        // 십자선 이름표 — 종류는 구현체가, 식별값은 의미 있는 번호가 있으면 구현체가 답한다.
         public abstract InteractableKind Interactable { get; }
-        public virtual int InteractableId => 0;
+
+        // 기본값은 <b>네트워크 오브젝트 번호</b>다. 예전엔 0 이었다.
+        //
+        // 0 이면 금고·하수구·자동차처럼 자기 번호가 없는 종류는 <b>서로 구분이 안 된다</b> — 금고가
+        // 둘이면 둘 다 「Safe #0」이라 진행율이나 결과를 어느 것에 붙일지 읽는 쪽이 모른다(UI 지적 2026-09-16).
+        // 읽는 쪽이 임의로 번호를 지어내게 하면 그것이 계약이 된다 — 공급하는 쪽이 답할 일이다.
+        //
+        // 네트워크 번호를 쓰는 이유: 모든 피어에서 같고, 경기 동안 변하지 않고, 이미 이 클래스가
+        // 홀드 예약을 가를 때 쓰는 값이다(TargetId) — 식별값 체계를 새로 만들지 않는다.
+        // 의미 있는 번호가 따로 있는 종류는 그것을 덮어쓴다 — 함정은 설치 번호, 속박은 대상 배우 번호.
+        public virtual int InteractableId => Object != null ? TargetId : 0;
         // 역할별 후보 자격 — 추상이라 어댑터마다 반드시 답한다(완료 커밋 훅과 같은 이유: 관례에 맡기면 빠뜨린
         // 어댑터가 반대 역할의 E를 가로챈다). 하수구·자동차·금고는 도둑, 설치된 함정은 설치자, 속박은 대상 상태.
         public abstract bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole);
