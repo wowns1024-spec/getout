@@ -879,6 +879,17 @@ namespace GetOut.Network
 
         private void Awake()
         {
+            // ⚠️ 아래 두 가드보다 먼저 만든다.
+            //
+            // 저 둘은 이 인스턴스를 「쓰지 않는다」로 표시할 뿐, 컴포넌트를 즉시
+            // 없애지는 못한다 — 씬 루트 가드는 Destroy 도 안 부르고, Destroy 를
+            // 부르는 쪽도 그 프레임의 Update 는 돈다. 그래서 만드는 자리를 가드
+            // 뒤에 두면 Update 가 null 을 잡는다 (/code-review 2026-09-16).
+            //
+            // 가드 뒤에서 만들고 부르는 자리마다 null 검사를 다는 길도 있지만,
+            // 부르는 자리가 여덟이고 앞으로 는다. 만드는 자리를 올리는 쪽이 한 번에 끝난다.
+            _failureWatch = new MatchResultFailureWatch(_resultStore);
+
             // 씬을 넘어 살아남는 객체라 중복 생성이 조용한 버그가 된다 (GIT_RULES 164행).
             if (_instance != null && _instance != this)
             {
@@ -904,8 +915,6 @@ namespace GetOut.Network
             // 활성 씬을 늦게 읽지 않는 이유는 FusionSessionBackend 생성자 주석에 있다.
             // 세션을 한 번 끊으면 활성 씬이 Fusion 의 임시 씬으로 바뀐다.
             _networkScene = ResolveSessionScene();
-
-            _failureWatch = new MatchResultFailureWatch(_resultStore);
 
             _sessionBackend = new FusionSessionBackend(CreateRunner, () => _networkScene);
 
@@ -1992,23 +2001,6 @@ namespace GetOut.Network
         private readonly MatchResultStore _resultStore = new MatchResultStore();
 
         /// <summary>
-        /// 국면이 종료로 바뀌고 이만큼 지나도 게시가 성공하지 않으면 실패로 넘긴다.
-        ///
-        /// <para>
-        /// <b>아직 실측한 값이 아니다.</b> 60Hz 에서 300틱이라는 계산에서 나왔고,
-        /// 복제가 도착하고 재시도가 몇 번 돌고도 남는 길이로 잡았다. 실측에서
-        /// 짧거나 길면 이 상수만 고친다 — 계약이 그렇게 적혀 있다.
-        /// </para>
-        ///
-        /// <para>
-        /// <b>수명이 끝나기를 기다리지 않는 이유</b>는, 결과 화면이 떠 있는 동안
-        /// 실패가 손에 들어와야 뜻이 있기 때문이다. 종료 상태에 계속 머무르면
-        /// 수명은 영영 안 끝난다.
-        /// </para>
-        /// </summary>
-        private const double ResultPublishGraceSeconds = MatchResultFailureWatch.DefaultGraceSeconds;
-
-        /// <summary>
         /// 종료 뒤 대기 시계와 이번 경기의 게시 추적. <b>상태는 전부 저쪽에 있다.</b>
         ///
         /// <para>
@@ -2321,7 +2313,7 @@ namespace GetOut.Network
                     // 「지금 화면에 내줄 것이 있나」는 다른 물건이다.
                     Debug.LogWarning(
                         $"결과가 올라오지 않았습니다 — {failure}. " +
-                        $"국면 종료 뒤 {ResultPublishGraceSeconds}초를 기다렸습니다.",
+                        $"국면 종료 뒤 {_failureWatch.GraceSeconds}초를 기다렸습니다.",
                         this);
 
                     RaiseMatchResultPublishFailing(in failure);

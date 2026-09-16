@@ -143,6 +143,28 @@ namespace GetOut.Network.Tests
         }
 
         /// <summary>
+        /// 유예를 다르게 주면 그 시간에 판정한다. <b>진단 문구도 그 값을 써야 한다.</b>
+        ///
+        /// <para>
+        /// 이 인자가 안 먹으면 로그가 「5초를 기다렸습니다」라고 거짓말을 하고,
+        /// 로그를 보고 시간을 재는 사람이 차이를 잘못 센다.
+        /// </para>
+        /// </summary>
+        [Test]
+        public void 유예를_다르게_주면_그_시간에_판정한다()
+        {
+            var store = OpenStore(MatchOne);
+            var watch = new MatchResultFailureWatch(store, 2d);
+
+            Assert.That(watch.GraceSeconds, Is.EqualTo(2d), "진단 문구가 읽는 값이다");
+
+            watch.Begin(MatchOne, 0d);
+
+            Assert.That(watch.Tick(1.9d, out _), Is.EqualTo(MatchResultFailureWatchOutcome.None));
+            Assert.That(watch.Tick(2d, out _), Is.EqualTo(MatchResultFailureWatchOutcome.Raised));
+        }
+
+        /// <summary>
         /// 한 번만 판정한다. <b>안 그러면 매 프레임 같은 실패를 알린다.</b>
         /// </summary>
         [Test]

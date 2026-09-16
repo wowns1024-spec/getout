@@ -55,7 +55,19 @@ namespace GetOut.Network
     public sealed class MatchResultFailureWatch
     {
         /// <summary>
-        /// 국면 종료 뒤 결과를 기다리는 시간. <b>이 값이 지나야 실패로 넘긴다.</b>
+        /// 국면이 종료로 바뀌고 이만큼 지나도 게시가 성공하지 않으면 실패로 넘긴다.
+        ///
+        /// <para>
+        /// <b>아직 실측한 값이 아니다.</b> 60Hz 에서 300틱이라는 계산에서 나왔고,
+        /// 복제가 도착하고 재시도가 몇 번 돌고도 남는 길이로 잡았다. 실측에서
+        /// 짧거나 길면 이 상수만 고친다 — 계약이 그렇게 적혀 있다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>수명이 끝나기를 기다리지 않는 이유</b>는, 결과 화면이 떠 있는 동안
+        /// 실패가 손에 들어와야 뜻이 있기 때문이다. 종료 상태에 계속 머무르면
+        /// 수명은 영영 안 끝난다.
+        /// </para>
         /// </summary>
         public const double DefaultGraceSeconds = 5d;
 
@@ -83,6 +95,17 @@ namespace GetOut.Network
 
         /// <summary>시계가 돌고 있나.</summary>
         public bool IsActive => _active;
+
+        /// <summary>
+        /// 이 시계가 실제로 기다리는 시간. <b>진단 문구는 이 값을 쓴다.</b>
+        ///
+        /// <para>
+        /// <see cref="DefaultGraceSeconds"/> 를 대신 찍으면, 생성자에 다른 값을 주는
+        /// 순간 로그가 거짓말을 한다 — 그리고 로그를 보고 시간을 재는 사람이 그
+        /// 차이를 잘못 센다 (/code-review 2026-09-16).
+        /// </para>
+        /// </summary>
+        public double GraceSeconds => _graceSeconds;
 
         /// <summary>지켜보는 경기. 시계가 꺼져 있으면 지난 값이다.</summary>
         public MatchId WatchedMatchId => _matchId;
