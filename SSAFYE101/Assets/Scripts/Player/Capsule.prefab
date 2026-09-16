@@ -191,6 +191,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: GetOut.Player::GetOut.Player.PlayerMovementController
   settings: {fileID: 11400000, guid: 3259b47202e897b4a86f0d7e2d2f38f8, type: 2}
+  attackSwingClip: {fileID: 7400000, guid: b25d4914b18445b2bb0f064c0ba81751, type: 2}
 --- !u!114 &4433578025599098476
 MonoBehaviour:
   m_ObjectHideFlags: 0
