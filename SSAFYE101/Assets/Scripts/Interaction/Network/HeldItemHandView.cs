@@ -660,8 +660,10 @@ namespace GetOut.Interaction.Network
                 case HeldItemKind.TrapSlime:
                 case HeldItemKind.TrapPunch:
                 case HeldItemKind.TrapCollapse:
-                case HeldItemKind.TrapFlour:
                     return new Grip(new Vector3(0f, 0.05f, 0.06f), Vector3.zero, 0.35f);
+                // 밀가루는 자루·밧줄까지 한 벌이라 실물이 2.4m 다(실측) — 0.35 로는 손에서 0.8m 짜리가 솟는다.
+                case HeldItemKind.TrapFlour:
+                    return new Grip(new Vector3(0f, 0.05f, 0.06f), Vector3.zero, 0.15f);
                 // 야구방망이 — 손잡이가 +X 쪽(얇은 끝)이라 +90 이다. -90 이면 굵은 타격부를 쥔다.
                 // 0.8 × 0.9 × 1.22 = 약 0.88m.
                 case HeldItemKind.BaseballBat:
