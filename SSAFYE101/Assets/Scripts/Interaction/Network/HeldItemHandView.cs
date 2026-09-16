@@ -60,8 +60,16 @@ namespace GetOut.Interaction.Network
             // 두 손으로 드는 물건(총)만 참. 참이면 오른팔을 조준 자세로 올리고 왼손을 물건에 얹는다.
             public readonly bool TwoHanded;
 
-            // 왼손을 얹을 지점(소켓 로컬). 소켓 기준이라 모형의 축 사정과 무관하게
-            // 「오른손에서 앞으로 얼마」로 적을 수 있다.
+            // 오른손(총을 쥔 손)이 갈 자리. <b>두 어깨 가운데를 원점으로 한 팔 길이 배수</b>다
+            // (x 오른쪽, y 위, z 앞). 팔 길이로 재므로 캐릭터 크기가 바뀌어도 값을 다시 안 잡는다.
+            //
+            // 총마다 다르다. 권총은 두 손을 모아 몸 <b>가운데</b>에서 앞으로 뻗고(x 0),
+            // 소총은 개머리판을 어깨에 붙이므로 쥔 손이 <b>오른쪽 가슴 앞에 머문다</b>(z 작게).
+            // 둘 다 같은 값을 쓰면 양팔이 나란히 뻗어 「앞으로 나란히」가 된다.
+            public readonly Vector3 AimLocal;
+
+            // 왼손을 얹을 지점(소켓 로컬). 손목을 고정한 뒤의 소켓 축은 x 아래·y 오른쪽·z 앞이다.
+            // 권총은 쥔 손을 감싸므로 거의 같은 자리, 소총은 총열 밑을 받치므로 앞으로 멀다.
             public readonly Vector3 SupportLocal;
 
             public Grip(Vector3 localPosition, Vector3 localEuler, float scale)
@@ -70,15 +78,17 @@ namespace GetOut.Interaction.Network
                 LocalEuler = localEuler;
                 Scale = scale;
                 TwoHanded = false;
+                AimLocal = Vector3.zero;
                 SupportLocal = Vector3.zero;
             }
 
-            public Grip(Vector3 localPosition, Vector3 localEuler, float scale, Vector3 supportLocal)
+            public Grip(Vector3 localPosition, Vector3 localEuler, float scale, Vector3 aimLocal, Vector3 supportLocal)
             {
                 LocalPosition = localPosition;
                 LocalEuler = localEuler;
                 Scale = scale;
                 TwoHanded = true;
+                AimLocal = aimLocal;
                 SupportLocal = supportLocal;
             }
         }
@@ -162,16 +172,21 @@ namespace GetOut.Interaction.Network
             Transform rightUpper = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
             Transform rightFore = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
             Transform rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
-            if (rightUpper == null || rightFore == null || rightHand == null)
+            Transform leftUpper = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            if (rightUpper == null || rightFore == null || rightHand == null || leftUpper == null)
             {
                 return;
             }
 
-            // 조준 지점은 팔 길이에서 뽑는다 — 캐릭터 크기가 바뀌어도 따라간다.
-            // 0.85 배는 팔을 다 펴지 않고 살짝 굽힌 자세가 나오는 값이다.
+            // 기준점은 <b>두 어깨의 가운데</b>다 — 몸의 중심선이라 「가운데로 모은다」가 그대로 표현된다.
+            // 오른쪽 어깨를 기준으로 삼으면 무엇을 들든 총이 몸 오른쪽으로 치우친다.
+            Vector3 midShoulder = (leftUpper.position + rightUpper.position) * 0.5f;
             float armLength = Vector3.Distance(rightUpper.position, rightFore.position)
                 + Vector3.Distance(rightFore.position, rightHand.position);
-            Vector3 aimTarget = rightUpper.position + root.forward * (armLength * 0.85f) - root.up * 0.03f;
+            Vector3 aimTarget = midShoulder
+                + root.right * (grip.AimLocal.x * armLength)
+                + root.up * (grip.AimLocal.y * armLength)
+                + root.forward * (grip.AimLocal.z * armLength);
             Vector3 rightPole = rightUpper.position - root.up * 0.5f + root.right * 0.3f;
             SolveTwoBoneIk(rightUpper, rightFore, rightHand, aimTarget, rightPole);
 
@@ -183,10 +198,9 @@ namespace GetOut.Interaction.Network
             // LookRotation(정면, 오른쪽) 이 그 자세다: Z 가 정면, Y 가 오른쪽, X 가 아래로 간다.
             rightHand.rotation = Quaternion.LookRotation(root.forward, root.right);
 
-            Transform leftUpper = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
             Transform leftFore = animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
             Transform leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
-            if (leftUpper == null || leftFore == null || leftHand == null)
+            if (leftFore == null || leftHand == null)
             {
                 return;
             }
@@ -371,18 +385,22 @@ namespace GetOut.Interaction.Network
                 // 마취총 — 개머리판이 -X, 총구가 +X 라 -90 이 맞다(총구가 앞으로 간다).
                 // 원본이 0.9m 짜리 장총이라 가장 많이 줄인다. 0.9 × 0.65 × 1.22 = 약 0.71m.
                 case HeldItemKind.TranquilizerGun:
-                    // 왼손은 총열 앞쪽을 받친다. 오른손에서 앞으로 0.30, 총열 아래로 조금.
+                    // 소총 — 쥔 손은 오른쪽 가슴 앞에 머물고(개머리판이 어깨에 붙는다),
+                    // 왼손이 총열 밑으로 멀리 나가 받친다. 두 손의 거리가 달라야 소총으로 보인다.
                     return new Grip(new Vector3(0f, 0f, 0.29f), new Vector3(0f, -90f, 0f), 0.65f,
-                        new Vector3(0f, -0.04f, 0.30f));
+                        new Vector3(0.34f, -0.14f, 0.26f),
+                        new Vector3(0.06f, 0f, 0.34f));
                 // 테이저건 — 그립이 +X 쪽이라 총구(-X)가 앞으로 가야 한다. 끝만 맞추면 위아래가 뒤집힌다:
                 // 총 둘 다 옆으로 누운 모형이고(높이가 Y 가 아니라 Z 에 있다) 총구 방향이 서로 반대라,
                 // Y 회전만 반대로 주면 총의 위쪽도 같이 뒤집힌다. 그래서 180도 굴려 마취총과 같은 쪽을 보게 한다.
                 // 실측: 마취총 Euler(0,-90,0) 은 총의 위쪽을 소켓 -X 로 보내는데 Euler(0,90,0) 은 +X 로 보냈다.
                 // 0.35 × 0.7 × 1.22 = 약 0.30m.
                 case HeldItemKind.TaserGun:
-                    // 권총은 왼손이 오른손을 감싼다. 앞으로 조금·바깥으로 조금.
+                    // 권총 — 두 손을 모아 몸 가운데(x 0)에서 앞으로 뻗는다.
+                    // 왼손은 손잡이를 같이 쥐므로 오른손 바로 옆(조금 아래·조금 왼쪽)이다.
                     return new Grip(new Vector3(0f, 0f, 0.12f), new Vector3(0f, -90f, 180f), 0.7f,
-                        new Vector3(-0.045f, -0.045f, 0.07f));
+                        new Vector3(0f, -0.06f, 0.78f),
+                        new Vector3(0.05f, -0.07f, -0.01f));
                 // 케이블타이 — 묶음이라 잡는 끝이 없다. 손 안에 둔다.
                 case HeldItemKind.CableTie:
                     return new Grip(new Vector3(0f, 0f, 0.06f), Vector3.zero, 0.55f);
