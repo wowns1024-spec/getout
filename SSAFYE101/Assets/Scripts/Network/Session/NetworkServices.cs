@@ -879,6 +879,17 @@ namespace GetOut.Network
 
         private void Awake()
         {
+            // ⚠️ 아래 두 가드보다 먼저 만든다.
+            //
+            // 저 둘은 이 인스턴스를 「쓰지 않는다」로 표시할 뿐, 컴포넌트를 즉시
+            // 없애지는 못한다 — 씬 루트 가드는 Destroy 도 안 부르고, Destroy 를
+            // 부르는 쪽도 그 프레임의 Update 는 돈다. 그래서 만드는 자리를 가드
+            // 뒤에 두면 Update 가 null 을 잡는다 (/code-review 2026-09-16).
+            //
+            // 가드 뒤에서 만들고 부르는 자리마다 null 검사를 다는 길도 있지만,
+            // 부르는 자리가 여덟이고 앞으로 는다. 만드는 자리를 올리는 쪽이 한 번에 끝난다.
+            _failureWatch = new MatchResultFailureWatch(_resultStore);
+
             // 씬을 넘어 살아남는 객체라 중복 생성이 조용한 버그가 된다 (GIT_RULES 164행).
             if (_instance != null && _instance != this)
             {
@@ -1990,48 +2001,24 @@ namespace GetOut.Network
         private readonly MatchResultStore _resultStore = new MatchResultStore();
 
         /// <summary>
-        /// 국면이 종료로 바뀌고 이만큼 지나도 게시가 성공하지 않으면 실패로 넘긴다.
+        /// 종료 뒤 대기 시계와 이번 경기의 게시 추적. <b>상태는 전부 저쪽에 있다.</b>
         ///
         /// <para>
-        /// <b>아직 실측한 값이 아니다.</b> 60Hz 에서 300틱이라는 계산에서 나왔고,
-        /// 복제가 도착하고 재시도가 몇 번 돌고도 남는 길이로 잡았다. 실측에서
-        /// 짧거나 길면 이 상수만 고친다 — 계약이 그렇게 적혀 있다.
+        /// <b>왜 뗐나.</b> 판정이 이 클래스 안에 있을 때는 그 분기에 도달하려면
+        /// Fusion 세션과 조립기가 다 돌아야 했다 — 그래서 단위 테스트가 거짓 사유
+        /// 차단 분기를 한 번도 안 지났고, UX/UI 가 리뷰에서 그것을 짚었다
+        /// (2026-09-16, S15P21E101-410).
         /// </para>
         ///
         /// <para>
-        /// <b>수명이 끝나기를 기다리지 않는 이유</b>는, 결과 화면이 떠 있는 동안
-        /// 실패가 손에 들어와야 뜻이 있기 때문이다. 종료 상태에 계속 머무르면
-        /// 수명은 영영 안 끝난다.
-        /// </para>
-        /// </summary>
-        private const double ResultPublishGraceSeconds = 5d;
-
-        /// <summary>종료 뒤 대기 시계가 돌고 있는가.</summary>
-        private bool _failureWatchActive;
-
-        /// <summary>시계를 시작한 시각. <c>Time.unscaledTimeAsDouble</c> 기준이다.</summary>
-        private double _failureWatchStartedAt;
-
-        /// <summary>어느 경기의 시계인가. 판정된 실패에 이 번호가 붙는다.</summary>
-        private MatchId _failureWatchMatchId;
-
-        /// <summary>
-        /// 이번 경기에 등록이 한 번이라도 있었는가.
-        ///
-        /// <para>
-        /// <b>지금 등록돼 있는가가 아니다.</b> 해제한 뒤에도 참으로 남는다 —
-        /// 「등록조차 안 했다」와 「등록했다가 놓았다」는 다른 진단이다.
+        /// 여기 남는 것은 <b>시각을 넣는 일과 결과값으로 로그·알림을 고르는 일</b>뿐이다.
         /// </para>
         /// </summary>
-        private bool _everRegisteredThisMatch;
-
-        /// <summary>이번 경기에 게시를 몇 번 시도했는가. 성공·실패를 가리지 않는다.</summary>
-        private int _publishAttemptsThisMatch;
-
-        /// <summary>마지막 거절 사유. <see cref="_hasLastPublishRejection"/> 이 참일 때만 뜻이 있다.</summary>
-        private MatchResultRejected _lastPublishRejection;
-
-        private bool _hasLastPublishRejection;
+        /// <remarks>
+        /// ⚠️ <see cref="Awake"/> 에서 만든다. 필드 초기화로는 못 만든다 —
+        /// 저장소를 인자로 받는데, 필드 초기화는 다른 인스턴스 필드를 못 읽는다.
+        /// </remarks>
+        private MatchResultFailureWatch _failureWatch;
 
         /// <summary>
         /// 지금 등록된 조립기의 핸들. <b>하나뿐이다.</b>
@@ -2169,7 +2156,7 @@ namespace GetOut.Network
 
             // 해제한 뒤에도 참으로 남는다 — 「등록조차 안 했다」와 「등록했다가 놓았다」는
             // 다른 진단이고, 앞엣것만 NeverRegistered 다.
-            _everRegisteredThisMatch = true;
+            _failureWatch.NoteRegistered();
 
             return true;
         }
@@ -2210,34 +2197,9 @@ namespace GetOut.Network
         {
             var accepted = EvaluatePublish(handle, in snapshot, out rejection);
 
-            // 「이 경기에 대한 시도」만 센다. 아래 둘은 호출 자체가 이 판의 것이 아니라는
-            // 뜻이라, 세면 지난 경기 핸들이 남기고 간 호출이 새 판의 진단에 섞인다 —
-            // 실제로 하지 않은 재시도를 찾게 만든다.
-            //
-            // 나머지는 전부 센다. 어느 검사에서 걸리든 「몇 번 두드렸나」가 진단에서
-            // 보고 싶은 값이다.
-            if (accepted
-                || (rejection != MatchResultRejected.MatchIdMismatch
-                    && rejection != MatchResultRejected.NotRegistered))
-            {
-                _publishAttemptsThisMatch++;
-            }
-
-            if (accepted)
-            {
-                // 늦게라도 성공했으면 시계를 멈춘다. 실패 상태를 비우는 것은
-                // MatchResultStore.Settle 쪽이고, 동일 내용 재게시처럼 Settle 을
-                // 안 지나는 경로도 있어서 여기서 따로 비운다.
-                StopFailureWatch();
-
-                _resultStore.ClearFailure();
-                _hasLastPublishRejection = false;
-            }
-            else
-            {
-                _lastPublishRejection = rejection;
-                _hasLastPublishRejection = true;
-            }
+            // 시도 세기·시계 멈춤·거절 기록이 전부 시계 쪽 일이다. 셋이 같이 움직여야
+            // 진단이 맞으므로 한 자리에 둔다 — 세는 규칙과 멈추는 규칙은 그쪽 주석에 있다.
+            _failureWatch.NotePublishResult(accepted, rejection);
 
             return accepted;
         }
@@ -2327,80 +2289,13 @@ namespace GetOut.Network
         }
 
         /// <summary>
-        /// 종료 뒤 대기 시계를 시작한다. <b>국면이 종료로 바뀌는 순간이다.</b>
-        ///
-        /// <para>
-        /// <b>세는 쪽이 Network 인 이유</b>는 「등록조차 없었던 경우」를 잡기 위해서다 —
-        /// 조립기가 아무것도 안 했으면 조립기 쪽에는 셀 사람이 없다.
-        /// </para>
-        ///
-        /// <para>
-        /// <b>이미 돌고 있으면 다시 시작하지 않는다.</b> 국면 알림이 같은 값으로 두 번
-        /// 오면 시계가 되감겨 실패가 영영 안 난다.
-        /// </para>
-        /// </summary>
-        private void BeginFailureWatch(MatchId matchId)
-        {
-            if (_failureWatchActive) { return; }
-
-            // 제공이 닫힌 뒤에는 시작하지 않는다. 판정이 제공 구간 안에서만 일어난다는
-            // 보장을 「멈추는 쪽」 한 자리에만 걸어 두면, 그 자리가 어긋날 때 보장이
-            // 통째로 사라진다 — 여기서도 막아 두 겹으로 만든다.
-            if (_resultStore.IsProvisionOpen == false) { return; }
-
-            // 번호가 없으면 셀 수 없다. 실패를 만들어도 어느 경기 것인지 말할 수 없고,
-            // 조회하는 쪽이 번호로 가리므로 아무도 못 읽는다.
-            if (matchId.IsValid == false) { return; }
-
-            // 이 경기의 결과가 이미 확정돼 있으면 셀 것이 없다 (S15P21E101-410).
-            //
-            // 「성공했으면 시계가 그때 멈췄다」를 전제로 두면 안 된다. 멈추는 것과
-            // 켜는 것의 순서가 SDK 알림 도착 순서에 달려 있어서, 조립기 게시가
-            // 국면 종료 알림보다 먼저 오면 이 자리가 성공 뒤에 돈다. 그러면
-            // 확정 결과를 옆에 두고 5초 뒤 실패가 나간다 — 실측 두 판에서 그랬다.
-            //
-            // 세우는 쪽(MatchResultStore.SetFailure)에도 같은 가드가 있다.
-            // 여기 것은 「셀 필요가 없는 시계를 아예 안 켠다」이고, 그쪽 것이
-            // 마지막 방어다 — 켜는 자리는 늘어날 수 있고 세우는 자리는 하나다.
-            if (_resultStore.HasSettled && _resultStore.SettledMatchId == matchId) { return; }
-
-            _failureWatchActive = true;
-            _failureWatchStartedAt = Time.unscaledTimeAsDouble;
-            _failureWatchMatchId = matchId;
-        }
-
-        /// <summary>
-        /// 시계를 멈춘다. <b>멈추면 아무것도 만들지 않는다</b> — 실패 상태도, 알림도.
-        ///
-        /// <para>
-        /// 멈추는 때는 넷이다 — 게시 성공 · 제공 종료 · 경기 변경 · 세션 종료.
-        /// <b>종료 뒤에 정상적으로 떠난 경우가 여기 걸린다</b>: 결과 화면을 보다가
-        /// 로비로 돌아가면 제공 종료로, 세션을 떠나면 세션 종료로 멈춘다.
-        /// 그래서 <b>이미 떠난 뒤에 실패 알림이 도착하지 않는다.</b>
-        /// </para>
-        /// </summary>
-        private void StopFailureWatch() => _failureWatchActive = false;
-
-        /// <summary>
-        /// 새 경기다. 추적을 처음 상태로 되돌린다.
-        ///
-        /// <para>
-        /// <b>지난 경기의 시도 횟수와 거절 사유가 남으면</b> 새 판의 실패가 옛 값을
-        /// 달고 나간다 — 「한 번도 시도 안 했는데 AttemptCount 가 7」 같은 진단이
-        /// 나오고, 그것을 보는 사람은 없는 재시도를 찾게 된다.
-        /// </para>
-        /// </summary>
-        private void ResetFailureTracking()
-        {
-            _failureWatchActive = false;
-            _everRegisteredThisMatch = false;
-            _publishAttemptsThisMatch = 0;
-            _hasLastPublishRejection = false;
-            _lastPublishRejection = default;
-        }
-
-        /// <summary>
         /// 시계를 확인한다. <see cref="Update"/> 에서 매 프레임 돈다.
+        ///
+        /// <para>
+        /// <b>판정은 <see cref="MatchResultFailureWatch"/> 가 한다.</b> 여기 남는 것은
+        /// <b>시각을 넣는 일</b>과 <b>결과값으로 로그·알림을 고르는 일</b>뿐이다 —
+        /// 그 둘이 유니티에 묶여 있어서 저쪽으로 못 간다.
+        /// </para>
         ///
         /// <para>
         /// <b>판정은 언제나 제공이 열린 구간 안에서 일어난다.</b> 시계가 제공 종료로
@@ -2409,93 +2304,40 @@ namespace GetOut.Network
         /// </summary>
         private void TickFailureWatch()
         {
-            if (_failureWatchActive == false) { return; }
+            var outcome = _failureWatch.Tick(Time.unscaledTimeAsDouble, out var failure);
 
-            if (Time.unscaledTimeAsDouble - _failureWatchStartedAt < ResultPublishGraceSeconds)
+            switch (outcome)
             {
-                return;
+                case MatchResultFailureWatchOutcome.Raised:
+                    // 진단은 로그로만 남는다. 조회 표면에 안 실린다 — 「무슨 일이 있었나」와
+                    // 「지금 화면에 내줄 것이 있나」는 다른 물건이다.
+                    Debug.LogWarning(
+                        $"결과가 올라오지 않았습니다 — {failure}. " +
+                        $"국면 종료 뒤 {_failureWatch.GraceSeconds}초를 기다렸습니다.",
+                        this);
+
+                    RaiseMatchResultPublishFailing(in failure);
+                    return;
+
+                case MatchResultFailureWatchOutcome.BlockedUntrustedReason:
+                    // ★ 도달 불가여야 하는 조합이다. 여기 왔다면 앞의 불변이 깨진 것이라
+                    // LogError 다 — 왜 도달 불가인지는 MatchResultFailureWatch.Tick 에 있다.
+                    Debug.LogError(
+                        $"실패 사유를 만들 수 없어 알림을 내지 않습니다 — 시도는 " +
+                        $"{_failureWatch.PublishAttempts}회인데 거절 기록이 없습니다. " +
+                        $"경기={_failureWatch.WatchedMatchId}. 게시가 성공했는데 확정이 없다는 뜻이라 " +
+                        $"앞의 불변이 깨진 것입니다. (S15P21E101-410)",
+                        this);
+                    return;
+
+                case MatchResultFailureWatchOutcome.BlockedBySettled:
+                    // 확정이 이미 있다. 화면에 내줄 것이 있으므로 조용히 끝낸다 —
+                    // 막고도 알리면 저장소만 깨끗하고 화면에는 거짓 실패가 뜬다.
+                    return;
+
+                default:
+                    return;
             }
-
-            // 한 번만 판정한다. 여기서 안 내리면 다음 프레임에 또 들어와
-            // 같은 실패를 매 프레임 알린다.
-            _failureWatchActive = false;
-
-            var failure = BuildFailure(_failureWatchMatchId);
-
-            // 저장소가 막으면 여기서 끝난다 (S15P21E101-410).
-            //
-            // ⚠️ 막고도 아래 둘을 내면 저장소만 깨끗하고 화면에는 거짓 실패가 뜬다.
-            // 사람 눈에 보이는 증상은 저장 상태가 아니라 이 알림 쪽이다 —
-            // 실측에서 본 「결과가 올라오지 않았습니다」도 아래 로그였다.
-            // 그래서 막는 판정과 알리는 판정을 같은 값으로 묶는다.
-            if (_resultStore.SetFailure(failure) == false) { return; }
-
-            // 여기부터는 실제로 나가는 실패다. 사유가 못 미더운 경우를 여기서
-            // 짚는다 (S15P21E101-410).
-            //
-            // 거절이 한 번도 없었는데 RepeatedlyRejected 까지 온 판이 실측 두 벌에서
-            // 나왔고, 그때 default 가 실려 「마지막사유=Incomplete」로 보였다 —
-            // MatchResultRejected 의 첫 멤버가 Incomplete = 0 이라 default 와 같다.
-            // 그 거짓 사유를 보고 조립기가 불완전한 결과를 올린 줄 알고 남의 모듈을
-            // 뒤졌다. 사유 자체가 못 미더운 값이라는 것이 로그에 같이 보여야 한다.
-            if (failure.Kind == MatchResultPublishFailureKind.RepeatedlyRejected
-                && _hasLastPublishRejection == false)
-            {
-                Debug.LogWarning(
-                    $"실패 사유를 믿지 마십시오 — 시도는 {_publishAttemptsThisMatch}회인데 " +
-                    $"거절 기록이 없습니다. 경기={_failureWatchMatchId}. " +
-                    $"실린 사유({default(MatchResultRejected)})는 「사유 없음」이지 실제 판정이 아닙니다.",
-                    this);
-            }
-
-            // 진단은 로그로만 남는다. 조회 표면에 안 실린다 — 「무슨 일이 있었나」와
-            // 「지금 화면에 내줄 것이 있나」는 다른 물건이다.
-            Debug.LogWarning(
-                $"결과가 올라오지 않았습니다 — {failure}. " +
-                $"국면 종료 뒤 {ResultPublishGraceSeconds}초를 기다렸습니다.",
-                this);
-
-            RaiseMatchResultPublishFailing(in failure);
-        }
-
-        /// <summary>
-        /// 어디까지 갔다가 멈췄는지로 실패의 모양을 정한다.
-        ///
-        /// <para>
-        /// <b>순서가 곧 뜻이다.</b> 등록이 없었으면 시도 횟수를 볼 이유가 없고,
-        /// 시도가 0 이면 거절 사유가 있을 수 없다.
-        /// </para>
-        /// </summary>
-        private MatchResultPublishFailure BuildFailure(MatchId matchId)
-        {
-            if (_everRegisteredThisMatch == false)
-            {
-                return MatchResultPublishFailure.NeverRegistered(matchId);
-            }
-
-            if (_publishAttemptsThisMatch == 0)
-            {
-                return MatchResultPublishFailure.NeverPublished(matchId);
-            }
-
-            // 시도가 있었는데 여기 왔다는 것은 마지막이 거절이었다는 뜻이다.
-            //
-            // 그 전제가 깨진 적이 있다 (S15P21E101-410). 거절이 한 번도 없었는데
-            // 여기까지 온 판이 실측 두 벌에서 나왔고, 그때 아래 default 가 실려
-            // 「마지막사유=Incomplete」로 보였다 — MatchResultRejected 의 첫 멤버가
-            // Incomplete = 0 이라 default 와 같기 때문이다. 그 거짓 사유를 보고
-            // 조립기가 불완전한 결과를 올린 줄 알고 남의 모듈을 뒤졌다.
-            //
-            // 값은 바꾸지 않는다. LastRejection 은 계약 표면이고 거절 사유 표가
-            // 계약 5절·8절에 있어서, 열거형에 멤버를 더하면 그쪽 문서와 구현이
-            // 같이 움직인다. 대신 그 조합을 만나면 경고를 남기는데,
-            // ⚠️ 그 경고는 여기가 아니라 TickFailureWatch 가 실제로 알림을 낼 때 낸다 —
-            // 이 함수는 값만 만들고, 막혀서 안 나갈 수도 있다. 안 나간 사유에
-            // 「못 미덥다」를 찍으면 로그를 읽는 쪽이 거짓 사유가 난 줄로 읽는다.
-            return MatchResultPublishFailure.RepeatedlyRejected(
-                matchId,
-                _hasLastPublishRejection ? _lastPublishRejection : default,
-                _publishAttemptsThisMatch);
         }
 
         /// <summary>
@@ -2660,7 +2502,7 @@ namespace GetOut.Network
             //
             // 「멈추면 아무것도 만들지 않는다」가 이 계약의 보장이고, 그 보장이
             // 이 한 줄의 위치에 걸려 있다.
-            StopFailureWatch();
+            _failureWatch.Stop();
 
             if (_resultStore.IsProvisionOpen == false) { return; }
 
@@ -3034,7 +2876,7 @@ namespace GetOut.Network
             {
                 TryGetCurrentMatchId(out var endedMatchId);
 
-                BeginFailureWatch(endedMatchId);
+                _failureWatch.Begin(endedMatchId, Time.unscaledTimeAsDouble);
             }
 
             try
@@ -3409,7 +3251,7 @@ namespace GetOut.Network
 
                     // 지난 경기의 시도 횟수·거절 사유가 남으면 새 판의 실패가 옛 값을
                     // 달고 나간다.
-                    ResetFailureTracking();
+                    _failureWatch.ResetForNewMatch();
 
                     // 새 경기가 섰으니 지난 판의 게시 핸들은 죽는다.
                     //
@@ -3584,7 +3426,7 @@ namespace GetOut.Network
             _resultStore.Clear();
             _activePublisher = null;
 
-            ResetFailureTracking();
+            _failureWatch.ResetForNewMatch();
 
             ReleaseSpawnState();
         }
