@@ -104,13 +104,22 @@ namespace GetOut.Interaction.Network
             // 등록은 <b>모든 피어</b>에서 한다 — 진행률을 읽어 게이지를 그리는 쪽은 입력 권한자 클라이언트다.
             // Host 전용으로 두면 내 화면에서 내 홀드를 못 찾는다.
             Register(this);
-            if (!HasStateAuthority)
-            {
-                return;
-            }
+            // 장부 컨텍스트도 <b>모든 피어</b>에서 찾는다. 스폰형 프리팹은 씬 오브젝트를 담아 둘 수 없어
+            // 이 줄이 유일한 연결이고, Host 뒤에 두면 클라이언트에서는 영영 null 이다.
+            //
+            // 그러면 <b>클라이언트 십자선이 틀린 답을 낸다.</b> 후보 자격을 컨텍스트에 물어야 하는 대상이
+            // 있는데(열린 금고는 "안에 손 타지 않은 돈이 남았나"를 묻는다) 클라에서는 그 질문이 늘 거짓이
+            // 되어 이름표가 안 뜬다 — 그런데 E 는 Host 가 다시 골라서 먹히니, 화면에만 아무 안내가 없는
+            // 가장 헷갈리는 형태가 된다(하네스 K6b 2026-09-16).
+            //
+            // 읽기만 하는 것이라 안전하다. 판정·장부 쓰기는 아래 Host 가드 뒤에 그대로 남는다.
             if (_context == null)
             {
                 _context = InteractionLedgerContext.FindInScene(gameObject.scene);
+            }
+            if (!HasStateAuthority)
+            {
+                return;
             }
             if (_context != null)
             {
