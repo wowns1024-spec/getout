@@ -33,17 +33,39 @@ namespace GetOut.Interaction
         // 평면은 법선 반대 방향으로 TrapSurfaceSide.Tolerance 만큼 여유가 있다(면에 살짝 파묻힌 발도 앞쪽).
         public readonly bool DetectionFrontOnly;
 
+        // 이 함정이 도둑을 잡는 부피 전부(월드). 위의 구도 첫 칸으로 들어 있다 — 이걸 그리면 끝이다.
+        //
+        // 기존 구 필드(DetectionRadius · DetectionCenter · DetectionFrontOnly)를 남겨 둔 것은 이미 그것을
+        // 읽고 있는 쪽을 깨지 않기 위해서다. 둘 중 어느 쪽을 써도 구는 같은 값이다.
+        //
+        // 빈 배열이 아니라 <b>null 일 수 있다</b>(감춰진 미리보기). Count 를 먼저 보면 된다.
+        //
+        // <b>받은 배열은 그 프레임에 그리는 용도다.</b> 발행한 배열을 나중에 고치지는 않지만(값이
+        // 바뀜면 새 배열을 만든다) 보관해 두면 조준을 옮긴 뒤에도 옛 자리를 그리게 된다.
+        public readonly TrapDetectionShape[] Shapes;
+
+        public int ShapeCount => Shapes != null ? Shapes.Length : 0;
+
         public Vector3 SurfaceNormal => Rotation * Vector3.up;
 
         public TrapPlacementPreview(bool isShown, bool isValid, bool isLocked, HoldDenyReason reason, TrapKind kind,
             Vector3 position, Quaternion rotation, float detectionRadius)
-            : this(isShown, isValid, isLocked, reason, kind, position, rotation, detectionRadius, position, true)
+            : this(isShown, isValid, isLocked, reason, kind, position, rotation, detectionRadius, position, true, null)
         {
         }
 
         public TrapPlacementPreview(bool isShown, bool isValid, bool isLocked, HoldDenyReason reason, TrapKind kind,
             Vector3 position, Quaternion rotation, float detectionRadius, Vector3 detectionCenter, bool detectionFrontOnly)
+            : this(isShown, isValid, isLocked, reason, kind, position, rotation, detectionRadius, detectionCenter,
+                detectionFrontOnly, null)
         {
+        }
+
+        public TrapPlacementPreview(bool isShown, bool isValid, bool isLocked, HoldDenyReason reason, TrapKind kind,
+            Vector3 position, Quaternion rotation, float detectionRadius, Vector3 detectionCenter, bool detectionFrontOnly,
+            TrapDetectionShape[] shapes)
+        {
+            Shapes = shapes;
             IsShown = isShown;
             IsValid = isValid;
             IsLocked = isLocked;

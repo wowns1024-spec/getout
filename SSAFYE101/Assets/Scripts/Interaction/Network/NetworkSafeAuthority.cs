@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Fusion;
 using GetOut.Core;
@@ -13,7 +13,7 @@ namespace GetOut.Interaction.Network
     //   ② 빠루(3초 홀드, 베이스 재사용): "현재 금고 조작 권한을 가진 도둑만" — 같은 E를
     //      권한자+빠루 보유일 때만 홀드로 분기한다(자동차의 탑승/출발과 같은 문법).
     //   ③ 개방 연쇄: 조작 완료든 빠루의 마지막 단계 생략이든, 열리는 순간 돈보따리가
-    //      금고 앞 바닥으로 해방된다. 돈보따리는 장부 컨텍스트에 스스로 등록하므로
+    //      금고 안 바닥으로 해방된다. 돈보따리는 장부 컨텍스트에 스스로 등록하므로
     //      (NetworkMoneyBagAuthority.Spawned) 인스펙터 참조 없이 Context에서 읽는다 —
     //      금고와 돈보따리가 둘 다 스폰형이라 프리팹에 서로를 담을 수도 없다.
     //
@@ -44,12 +44,18 @@ namespace GetOut.Interaction.Network
         // 양은 Host가 정한다 — 클라이언트는 "탭했다"만 보낸다. 스크립트 스팸이 한 틱에 게이지를 채우지 못하게(SafeOpenTapRule).
         [SerializeField] private float _openTapAmount = 0.25f;
         [SerializeField] private int _openTapMinIntervalTicks = 6;
-        // [테스트전용] 2단계 자물쇠(스타포스형 타이밍 바) — 바 주기(0→1→0), 존 반폭(바 길이 1 기준), 누른 틱 허용 오차.
+        // [테스트전용] 2단계 자물쇠(스타포스형 타이밍 바) — 바 주기(0→1→0), 연속 성공 수별 존 반폭(바 길이 1 기준), 누른 틱 허용 오차.
         // 판정은 Host(SafeLockBar) — 클라이언트는 스페이스바(Jump 비트)로 "눌렀다"만 보낸다(사용자 확정 2026-09-07).
+        //
+        // 반폭은 연속이 쌓일수록 좁아진다(사용자 확정 2026-09-15). 첫 회는 예전(0.08)보다 넓히고 마지막에 조인다 —
+        // 고정 폭일 때는 침착한 플레이어의 회당 성공률이 99.9%라 관문이 아니었다. 허용 오차가 난이도의 하한이라
+        // (앞뒤 틱을 훑으므로 반폭 0에서도 ±오차만큼은 맞는다) 곡선과 함께 2틱에서 1틱으로 내렸다.
         [SerializeField] private float _lockBarPeriodSeconds = 1.6f;
-        [SerializeField] private float _lockZoneHalfWidth01 = 0.08f;
-        [SerializeField] private int _lockPressToleranceTicks = 2;
-        // 개방 시 돈보따리가 나올 자리(금고 앞) — 프리팹 안의 자식. 비우면 금고 위치.
+        [SerializeField] private float[] _lockZoneHalfWidths01 = { 0.10f, 0.08f, 0.06f, 0.045f };
+        [SerializeField] private int _lockPressToleranceTicks = 1;
+        // 개방 시 돈이 나올 자리 — 프리팹 안의 자식으로 금고 내부 바닥 한가운데에 둔다(안쪽 바닥 윗면, 좌우·앞뒤 중앙).
+        // 미운반 상태의 돈 더미는 이 자리를 밑면 한가운데로 삼아 쌓인다(MoneyBag 프리팹의 UntouchedView).
+        // 비우면 금고 위치 — 그러면 더미가 바닥 아래로 절반 잠긴다.
         [SerializeField] private Transform _moneyBagDropPoint;
 
         // 복제 상태 — 클라이언트 표시용. 확정은 Host의 진행도가 한다.
@@ -73,9 +79,12 @@ namespace GetOut.Interaction.Network
         // LockBarPeriodSeconds)로 바를 그리고 존은 [center ± LockZoneHalfWidth01]. 시도마다(성공·실수) 바가 다시 출발하고 존이 바뀐다.
         [Networked] public int LockBarStartTick { get; private set; }
         [Networked] public float LockZoneCenter01 { get; private set; }
+        // 이번 시도의 존 반폭. <b>상수가 아니라 복제값인 이유</b>: 연속 수에 따라 시도마다 달라지므로, 클라이언트가
+        // 설정에서 같은 값을 다시 계산할 수 없다(설정 배열은 Host 안에만 있고 연속 수는 한 틱 어긋날 수 있다).
+        // UI가 그린 폭과 Host가 판정한 폭이 반드시 같아야 하므로 값 하나를 그대로 내려보낸다.
+        [Networked] public float LockZoneHalfWidth01 { get; private set; }
 
         public float LockBarPeriodSeconds => _lockBarPeriodSeconds;
-        public float LockZoneHalfWidth01 => _lockZoneHalfWidth01;
 
         // 이 피어의 현재 틱에서 바 위치(0~1) — UI용.
         public float LockBarPosition01 =>
@@ -117,7 +126,7 @@ namespace GetOut.Interaction.Network
             SafeMinigameFeed.Publish(gameObject.scene.handle, new SafeMinigameState(
                 true, Stage, OperatorActorId,
                 _dialSnapshot, DialTotalGuessCount, DialMissCount,
-                LockBarPosition01, LockZoneCenter01, _lockZoneHalfWidth01, LockStreakState,
+                LockBarPosition01, LockZoneCenter01, LockZoneHalfWidth01, LockStreakState,
                 OpenProgress01, BeepCount));
         }
 
@@ -164,7 +173,7 @@ namespace GetOut.Interaction.Network
                 _dialDigitCount, _dialPoolMin, _dialPoolMax,
                 _dialMissesPerBeep, _lockRequiredStreak, _openGaugeAmount);
             _crackingSettings = crackingSettings;
-            _lockBarSettings = new SafeLockBarSettings(_lockBarPeriodSeconds, _lockZoneHalfWidth01, _lockPressToleranceTicks);
+            _lockBarSettings = new SafeLockBarSettings(_lockBarPeriodSeconds, _lockZoneHalfWidths01, _lockPressToleranceTicks);
             // 문제(정답 코드)는 Host가 만들고 팀 공유로 지속된다 — 조작자가 바뀌어도 유지.
             _progress = new SafeCrackingProgress(
                 crackingSettings, SafeCrackingProgress.CreateSecret(crackingSettings, new System.Random()));
@@ -356,7 +365,8 @@ namespace GetOut.Interaction.Network
             switch (_progress.Stage)
             {
                 case SafeStage.Lock:
-                    bool hit = SafeLockBar.Judge(pressTick, LockBarStartTick, Runner.TickRate, in _lockBarSettings, LockZoneCenter01);
+                    bool hit = SafeLockBar.Judge(pressTick, LockBarStartTick, Runner.TickRate, in _lockBarSettings,
+                        LockZoneCenter01, LockZoneHalfWidth01);
                     HostApplyLockAttempt(requester, hit);
                     break;
                 case SafeStage.Open:
@@ -369,7 +379,10 @@ namespace GetOut.Interaction.Network
         private void HostRestartLockBar()
         {
             LockBarStartTick = Runner.Tick;
-            LockZoneCenter01 = SafeLockBar.RandomZoneCenter(_lockZoneRandom, _lockZoneHalfWidth01);
+            // 반폭부터 정하고 그 반폭으로 중심을 뽑는다 — 중심 추첨 범위가 반폭에 달려 있다(반환점 배제).
+            // 연속 수는 이 호출 시점의 값이다: 시도 처리(ApplyLockAttempt) 뒤에 부르므로 다음 시도의 난이도가 된다.
+            LockZoneHalfWidth01 = _lockBarSettings.ZoneHalfWidthAt(_progress != null ? _progress.LockStreak : 0);
+            LockZoneCenter01 = SafeLockBar.RandomZoneCenter(_lockZoneRandom, LockZoneHalfWidth01);
         }
 
         public void HostApplyLockAttempt(PlayerRef requester, bool hit)
