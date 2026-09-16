@@ -1,0 +1,95 @@
+using UnityEditor;
+using UnityEngine;
+
+namespace GetOut.Interaction.Editor
+{
+    // 1인칭 팔이 화면 어디에 오는지 <b>플레이 중에 끌어서</b> 맞추는 창.
+    //
+    // <b>왜 필요한가.</b> 팔 자리는 재서 정할 수 있는 값이 아니라 보고 정하는 값이다. 그런데 코드에
+    // 상수로 박혀 있으면 한 번 고칠 때마다 컴파일 → 플레이 → 세션 → 촬영을 다 돌아야 해서, 숫자
+    // 하나 바꾸는 데 몇 분이 든다(2026-09-16에 그렇게 여러 판을 돌렸다).
+    //
+    // 이 창은 살아 있는 리그를 직접 만진다. 값이 마음에 들면 아래 버튼으로 코드에 박을 문장을
+    // 복사해 간다 — <b>플레이를 멈추면 사라지는 값</b>이라 그 과정이 꼭 필요하다.
+    //
+    // 리그는 이름으로 찾는다(카메라 자식 FirstPersonArmRig). 뷰의 속을 열지 않으려는 것이다 —
+    // 맞추는 도구 때문에 런타임 쪽에 공개 구멍을 내면 그 구멍이 계속 남는다.
+    public sealed class FirstPersonArmTuner : EditorWindow
+    {
+        private const string RigName = "FirstPersonArmRig";
+
+        [MenuItem("GetOut/Interaction/1인칭 팔 자리 맞추기")]
+        public static void Open()
+        {
+            GetWindow<FirstPersonArmTuner>(false, "1인칭 팔 자리").minSize = new Vector2(360f, 220f);
+        }
+
+        private void OnInspectorUpdate()
+        {
+            Repaint();   // 플레이 중에도 값이 살아 움직이게
+        }
+
+        private void OnGUI()
+        {
+            if (!Application.isPlaying)
+            {
+                EditorGUILayout.HelpBox("플레이 중에만 쓴다 — 살아 있는 리그를 직접 만지는 창이다.", MessageType.Info);
+                return;
+            }
+
+            Transform rig = FindRig(out string where);
+            if (rig == null)
+            {
+                EditorGUILayout.HelpBox(
+                    "1인칭 팔 리그를 못 찾았다. 내 아바타가 서 있어야 하고, 구운 팔 메시가\n"
+                    + "Resources/FirstPersonArms 에 있어야 선다.", MessageType.Warning);
+                return;
+            }
+
+            EditorGUILayout.LabelField("리그", where, EditorStyles.miniLabel);
+            EditorGUILayout.Space();
+
+            EditorGUI.BeginChangeCheck();
+            Vector3 position = EditorGUILayout.Vector3Field("자리(카메라 기준)", rig.localPosition);
+            float scale = EditorGUILayout.Slider("축척", rig.localScale.x, 0.3f, 1.5f);
+            if (EditorGUI.EndChangeCheck())
+            {
+                rig.localPosition = position;
+                rig.localScale = new Vector3(scale, scale, scale);
+            }
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("y 를 내리면 팔이 아래로, z 를 키우면 앞으로 멀어진다.", EditorStyles.wordWrappedMiniLabel);
+            EditorGUILayout.LabelField("너무 당기면 근평면에 잘려 파편처럼 깨진다.", EditorStyles.wordWrappedMiniLabel);
+
+            EditorGUILayout.Space();
+            if (GUILayout.Button("이 값을 코드에 박을 문장으로 복사", GUILayout.Height(26f)))
+            {
+                EditorGUIUtility.systemCopyBuffer =
+                    $"private static readonly Vector3 RigLocalPosition = new Vector3("
+                    + $"{rig.localPosition.x:F2}f, {rig.localPosition.y:F2}f, {rig.localPosition.z:F2}f);\n"
+                    + $"// 축척 {rig.localScale.x:F2} — FirstPersonArmsView 의 리그에 걸 것";
+                ShowNotification(new GUIContent("복사했다"));
+            }
+            EditorGUILayout.LabelField("FirstPersonArmsView 에 붙이면 다음 판부터 그 값으로 선다.",
+                EditorStyles.wordWrappedMiniLabel);
+        }
+
+        // 내 아바타(입력 권한자)의 리그만 고른다 — 멀티피어 검증에서는 남의 사본이 같이 떠 있다.
+        private static Transform FindRig(out string where)
+        {
+            where = string.Empty;
+            foreach (Camera camera in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None))
+            {
+                Transform rig = camera.transform.Find(RigName);
+                if (rig == null)
+                {
+                    continue;
+                }
+                where = camera.gameObject.scene.name;
+                return rig;
+            }
+            return null;
+        }
+    }
+}
