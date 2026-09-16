@@ -57,11 +57,29 @@ namespace GetOut.Interaction.Network
             public readonly Vector3 LocalEuler;
             public readonly float Scale;
 
+            // 두 손으로 드는 물건(총)만 참. 참이면 오른팔을 조준 자세로 올리고 왼손을 물건에 얹는다.
+            public readonly bool TwoHanded;
+
+            // 왼손을 얹을 지점(소켓 로컬). 소켓 기준이라 모형의 축 사정과 무관하게
+            // 「오른손에서 앞으로 얼마」로 적을 수 있다.
+            public readonly Vector3 SupportLocal;
+
             public Grip(Vector3 localPosition, Vector3 localEuler, float scale)
             {
                 LocalPosition = localPosition;
                 LocalEuler = localEuler;
                 Scale = scale;
+                TwoHanded = false;
+                SupportLocal = Vector3.zero;
+            }
+
+            public Grip(Vector3 localPosition, Vector3 localEuler, float scale, Vector3 supportLocal)
+            {
+                LocalPosition = localPosition;
+                LocalEuler = localEuler;
+                Scale = scale;
+                TwoHanded = true;
+                SupportLocal = supportLocal;
             }
         }
 
@@ -99,17 +117,142 @@ namespace GetOut.Interaction.Network
             }
 
             HeldItemKind kind = _state.HeldItem;
-            if (kind == _applied)
+            if (kind != _applied)
+            {
+                if (!TryGetSocket(out Transform socket))
+                {
+                    // 뼈가 아직 안 잡혔다(아바타 모델 로드 전). 다음 프레임에 다시 본다 — _applied 를 그대로 둔다.
+                    return;
+                }
+                _applied = kind;
+                Rebuild(socket, kind);
+            }
+            // 자세는 매 프레임 다시 잡는다 — 애니메이션이 방금 팔을 다시 놓았기 때문이다.
+            if (_socket != null && _model != null)
+            {
+                ApplyTwoHandedPose(transform, GetComponentInChildren<Animator>(true), _socket, _applied);
+            }
+        }
+
+        // 총처럼 두 손으로 드는 물건이면 오른팔을 조준 자세로 올리고 왼손을 총에 얹는다.
+        //
+        // <b>유니티의 IK Pass 를 쓰지 않는다.</b> 그 체크박스는 Player 소유인 애니메이터 컨트롤러에 있고,
+        // OnAnimatorIK 는 애니메이터가 붙은 오브젝트의 컴포넌트에서만 불린다(우리 뷰는 아바타 뿌리에 붙는다).
+        // 대신 LateUpdate 에서 직접 푼다 — 이 시점이면 애니메이션이 이미 뼈를 다 놓은 뒤라 그 위에 덮어쓸 수 있다.
+        //
+        // <b>순서가 중요하다.</b> 소켓이 오른손의 자식이라 오른팔을 먼저 올려야 총이 움직이고,
+        // 그 뒤에 왼손 목표를 소켓에서 읽어야 총 위의 제자리에 얹힌다.
+        //
+        // 손목 각도는 건드리지 않는다. 위치만 맞춰도 「겨누고 받치고 있다」로 읽히고,
+        // 각도까지 강제하면 종류마다 맞는 값을 또 따로 찾아야 한다.
+        //
+        // <b>이 자세는 애니메이션을 덮어쓴다.</b> 총을 든 동안에는 상체 애니메이션보다 이쪽이 이긴다.
+        // Player 가 나중에 조준 클립을 만들면 그때 이 코드를 걷어내는 것이 맞다.
+        internal static void ApplyTwoHandedPose(Transform root, Animator animator, Transform socket, HeldItemKind kind)
+        {
+            if (root == null || animator == null || socket == null || !animator.isHuman)
             {
                 return;
             }
-            if (!TryGetSocket(out Transform socket))
+            Grip grip = GripOf(kind);
+            if (!grip.TwoHanded)
             {
-                // 뼈가 아직 안 잡혔다(아바타 모델 로드 전). 다음 프레임에 다시 본다 — _applied 를 그대로 둔다.
                 return;
             }
-            _applied = kind;
-            Rebuild(socket, kind);
+            Transform rightUpper = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            Transform rightFore = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            Transform rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            if (rightUpper == null || rightFore == null || rightHand == null)
+            {
+                return;
+            }
+
+            // 조준 지점은 팔 길이에서 뽑는다 — 캐릭터 크기가 바뀌어도 따라간다.
+            // 0.85 배는 팔을 다 펴지 않고 살짝 굽힌 자세가 나오는 값이다.
+            float armLength = Vector3.Distance(rightUpper.position, rightFore.position)
+                + Vector3.Distance(rightFore.position, rightHand.position);
+            Vector3 aimTarget = rightUpper.position + root.forward * (armLength * 0.85f) - root.up * 0.03f;
+            Vector3 rightPole = rightUpper.position - root.up * 0.5f + root.right * 0.3f;
+            SolveTwoBoneIk(rightUpper, rightFore, rightHand, aimTarget, rightPole);
+
+            // 손목 각도를 고정한다. 위치만 옮기면 손의 방향은 애니메이션이 준 그대로라 총이 팔 따라 돌아간다
+            // (첫 실측에서 총구가 엉뚱한 데를 봤다). 겨누는 자세는 총이 <b>캐릭터 정면</b>을 봐야 성립한다.
+            //
+            // 두 총의 잡는 회전은 같은 규약으로 맞춰 두었다 — 총구가 소켓 +Z, 총의 위쪽이 소켓 -X.
+            // 그래서 소켓의 +Z 를 캐릭터 정면에, -X 를 위쪽에 두면 둘 다 바로 선다.
+            // LookRotation(정면, 오른쪽) 이 그 자세다: Z 가 정면, Y 가 오른쪽, X 가 아래로 간다.
+            rightHand.rotation = Quaternion.LookRotation(root.forward, root.right);
+
+            Transform leftUpper = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            Transform leftFore = animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            Transform leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            if (leftUpper == null || leftFore == null || leftHand == null)
+            {
+                return;
+            }
+            // 오른팔이 움직인 뒤의 소켓에서 읽는다.
+            Vector3 supportTarget = socket.TransformPoint(grip.SupportLocal);
+            Vector3 leftPole = leftUpper.position - root.up * 0.5f - root.right * 0.3f;
+            SolveTwoBoneIk(leftUpper, leftFore, leftHand, supportTarget, leftPole);
+        }
+
+        // 2본 IK — 어깨(a)·팔꿈치(b)·손(c) 셋만 있는 팔을 목표 지점에 닿게 푼다.
+        //
+        // 세 변의 길이를 알고 있으므로 코사인 법칙으로 두 관절의 <b>새 각도</b>를 바로 구하고,
+        // 지금 각도와의 차이만큼 돌린다. 반복 계산이 없어 한 번에 끝난다.
+        // 팔이 닿지 않는 거리면 목표를 팔 길이 안쪽으로 당긴다(쭉 편 자세가 된다).
+        //
+        // pole 은 팔꿈치가 향할 쪽이다. 이게 없으면 접히는 평면이 정해지지 않아 팔꿈치가
+        // 프레임마다 아무 쪽으로나 뒤집힌다.
+        private static void SolveTwoBoneIk(Transform a, Transform b, Transform c, Vector3 target, Vector3 pole)
+        {
+            Vector3 pa = a.position;
+            Vector3 pb = b.position;
+            Vector3 pc = c.position;
+
+            float lab = Vector3.Distance(pa, pb);
+            float lcb = Vector3.Distance(pc, pb);
+            if (lab < 1e-5f || lcb < 1e-5f)
+            {
+                return;
+            }
+            float lat = Mathf.Clamp(Vector3.Distance(pa, target), 1e-4f, lab + lcb - 1e-4f);
+
+            // 지금 각도
+            float acAb0 = Mathf.Acos(Mathf.Clamp(Vector3.Dot((pc - pa).normalized, (pb - pa).normalized), -1f, 1f));
+            float baBc0 = Mathf.Acos(Mathf.Clamp(Vector3.Dot((pa - pb).normalized, (pc - pb).normalized), -1f, 1f));
+            float acAt0 = Mathf.Acos(Mathf.Clamp(Vector3.Dot((pc - pa).normalized, (target - pa).normalized), -1f, 1f));
+
+            // 목표 거리에서의 새 각도 (코사인 법칙)
+            float acAb1 = Mathf.Acos(Mathf.Clamp((lcb * lcb - lab * lab - lat * lat) / (-2f * lab * lat), -1f, 1f));
+            float baBc1 = Mathf.Acos(Mathf.Clamp((lat * lat - lab * lab - lcb * lcb) / (-2f * lab * lcb), -1f, 1f));
+
+            Vector3 bendAxis = Vector3.Cross(pc - pa, pole - pa);
+            if (bendAxis.sqrMagnitude < 1e-8f)
+            {
+                bendAxis = Vector3.Cross(pc - pa, Vector3.up);
+                if (bendAxis.sqrMagnitude < 1e-8f)
+                {
+                    return;
+                }
+            }
+            bendAxis = bendAxis.normalized;
+
+            Vector3 swingAxis = Vector3.Cross(pc - pa, target - pa);
+            if (swingAxis.sqrMagnitude > 1e-8f)
+            {
+                swingAxis = swingAxis.normalized;
+            }
+            else
+            {
+                swingAxis = bendAxis;
+                acAt0 = 0f;
+            }
+
+            a.rotation = Quaternion.AngleAxis(acAt0 * Mathf.Rad2Deg, swingAxis)
+                * Quaternion.AngleAxis((acAb1 - acAb0) * Mathf.Rad2Deg, bendAxis)
+                * a.rotation;
+            b.rotation = Quaternion.AngleAxis((baBc1 - baBc0) * Mathf.Rad2Deg, bendAxis) * b.rotation;
         }
 
         private bool TryGetSocket(out Transform socket)
@@ -228,14 +371,18 @@ namespace GetOut.Interaction.Network
                 // 마취총 — 개머리판이 -X, 총구가 +X 라 -90 이 맞다(총구가 앞으로 간다).
                 // 원본이 0.9m 짜리 장총이라 가장 많이 줄인다. 0.9 × 0.65 × 1.22 = 약 0.71m.
                 case HeldItemKind.TranquilizerGun:
-                    return new Grip(new Vector3(0f, 0f, 0.29f), new Vector3(0f, -90f, 0f), 0.65f);
+                    // 왼손은 총열 앞쪽을 받친다. 오른손에서 앞으로 0.30, 총열 아래로 조금.
+                    return new Grip(new Vector3(0f, 0f, 0.29f), new Vector3(0f, -90f, 0f), 0.65f,
+                        new Vector3(0f, -0.04f, 0.30f));
                 // 테이저건 — 그립이 +X 쪽이라 총구(-X)가 앞으로 가야 한다. 끝만 맞추면 위아래가 뒤집힌다:
                 // 총 둘 다 옆으로 누운 모형이고(높이가 Y 가 아니라 Z 에 있다) 총구 방향이 서로 반대라,
                 // Y 회전만 반대로 주면 총의 위쪽도 같이 뒤집힌다. 그래서 180도 굴려 마취총과 같은 쪽을 보게 한다.
                 // 실측: 마취총 Euler(0,-90,0) 은 총의 위쪽을 소켓 -X 로 보내는데 Euler(0,90,0) 은 +X 로 보냈다.
                 // 0.35 × 0.7 × 1.22 = 약 0.30m.
                 case HeldItemKind.TaserGun:
-                    return new Grip(new Vector3(0f, 0f, 0.12f), new Vector3(0f, -90f, 180f), 0.7f);
+                    // 권총은 왼손이 오른손을 감싼다. 앞으로 조금·바깥으로 조금.
+                    return new Grip(new Vector3(0f, 0f, 0.12f), new Vector3(0f, -90f, 180f), 0.7f,
+                        new Vector3(-0.045f, -0.045f, 0.07f));
                 // 케이블타이 — 묶음이라 잡는 끝이 없다. 손 안에 둔다.
                 case HeldItemKind.CableTie:
                     return new Grip(new Vector3(0f, 0f, 0.06f), Vector3.zero, 0.55f);
