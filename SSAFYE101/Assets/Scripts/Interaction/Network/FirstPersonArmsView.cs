@@ -68,6 +68,8 @@ namespace GetOut.Interaction.Network
         // 서 있을 때의 자세 — 복제 뼈에 매 프레임 이 값을 씌운다.
         private Quaternion[] _restPose;
         private GetOut.Core.HeldItemKind _poseKind = (GetOut.Core.HeldItemKind)byte.MaxValue;
+        // 지금 들고 있는 자세를 <b>서 있을 때</b> 찍었는가. 아니면 멈추는 순간 다시 찍는다.
+        private bool _poseWasStanding;
 
         // 공중인지는 애니메이터에게 묻는다 — Player 의 이동 컨트롤러가 매 프레임 채우고, 그 접지
         // 여부가 복제값이라 어느 피어에서나 참이다. 공중에서는 자세 기억을 멈춘다.
@@ -75,6 +77,17 @@ namespace GetOut.Interaction.Network
         private Animator _animator;
 
         private bool Airborne => _animator != null && _animator.GetBool(IsJumpId);
+
+        // 가만히 서 있는가 — 걷기 값은 Player 의 이동 컨트롤러가 채운다(Hor·Vert). 공중이거나
+        // 우리가 얹은 움직임이 도는 중이면 그 순간의 자세는 「서 있는 자세」가 아니다.
+        private static readonly int HorId = Animator.StringToHash("Hor");
+        private static readonly int VertId = Animator.StringToHash("Vert");
+        private const float StandingThreshold = 0.05f;
+
+        private bool Standing =>
+            _animator != null && !Airborne && _swing <= 0f && _recoil <= 0f
+            && Mathf.Abs(_animator.GetFloat(HorId)) < StandingThreshold
+            && Mathf.Abs(_animator.GetFloat(VertId)) < StandingThreshold;
 
         // <b>휘두름은 우리가 그린다.</b> 3인칭 휘두름 클립을 그대로 쓰면 몸 전체가 도는 동작이
         // 1인칭에 실려 화면이 뒤집힌다. 어깨를 한 번 젖혔다 내리는 호 하나면 「쳤다」가 읽힌다.
@@ -407,21 +420,27 @@ namespace GetOut.Interaction.Network
         // 정한 것만 한다.
         private void FollowRealArms()
         {
-            // <b>기억은 든 것이 바뀔 때 한 번만 잡는다.</b>
+            // <b>기억은 가만히 서 있을 때만 잡는다.</b>
             //
             // 한때 땅에 있기만 하면 매 프레임 갱신했는데, 그러면 걷기·조준 애니메이션이 기억을 계속
-            // 덮어써서 결국 3인칭 동작이 그대로 실렸다 — 걸으면 소총이 밑으로 내려갔다
-            // (사용자 지적 2026-09-17). 「서 있을 때 그대로」가 되려면 갱신 자체를 멈춰야 한다.
+            // 덮어써서 결국 3인칭 동작이 그대로 실렸다 — 걸으면 소총이 밑으로 내려갔다.
             //
-            // 공중에서는 안 잡는다. 점프 중에 무기를 바꾸면 그 자세가 굳어 버리기 때문이다 —
-            // 땅에 닿은 뒤 처음 오는 프레임에 잡는다.
+            // 그래서 「든 것이 바뀔 때 한 번」으로 줄였더니 이번엔 <b>달리면서 바꾸면 달리는 자세가
+            // 굳었다</b>(사용자 지적 2026-09-17). 찍는 순간이 언제인지가 곧 그 도구의 1인칭 자세다.
+            //
+            // 그래서 서 있을 때만 찍는다. 달리는 중에 바꿨으면 <b>멈추는 순간</b> 다시 찍는다 —
+            // 그때까지는 이전 자세로 버틴다(팔이 아예 없는 것보다 낫다). 처음 한 장은 자세가 아직
+            // 없으므로 상황을 안 가리고 찍고, 서는 순간 제대로 갱신된다.
             GetOut.Core.HeldItemKind kind = _state != null ? _state.HeldItem : GetOut.Core.HeldItemKind.None;
-            bool remember = _restPose == null || _restPose.Length != _bones.Count
-                            || (kind != _poseKind && !Airborne);
+            bool havePose = _restPose != null && _restPose.Length == _bones.Count;
+            bool standing = Standing;
+            bool remember = !havePose
+                            || (standing && (kind != _poseKind || !_poseWasStanding));
             if (remember)
             {
                 _restPose = new Quaternion[_bones.Count];
                 _poseKind = kind;
+                _poseWasStanding = standing;
             }
             for (int i = 0; i < _bones.Count; i++)
             {
