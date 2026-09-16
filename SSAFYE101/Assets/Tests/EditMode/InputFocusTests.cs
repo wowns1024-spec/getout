@@ -69,4 +69,25 @@ public class InputFocusTests
         Assert.AreEqual(2, count);          // 완전히 빌 때만 한 번 더
 
     }
+    [Test]
+    public void 금고Panel과_휠Overlay가_겹치면_Panel이_이긴다()
+    {
+        var 금고 = new object(); var 휠 = new object();
+        InputFocus.Acquire(1, 금고, InputFocusKind.Panel);
+        InputFocus.Acquire(1, 휠, InputFocusKind.Overlay);
+
+        Assert.IsTrue(InputFocus.TryGetKind(1, out var kind));
+        Assert.AreEqual(InputFocusKind.Panel, kind);   // 금고 조작 중엔 휠을 무시한다 (J3 09-16)
+    }
+
+    [Test]
+    public void 같은요청자가_Panel에서_Overlay로_다시잡아도_등급은_낮아지지않는다()
+    {
+        var ui = new object();
+        InputFocus.Acquire(1, ui, InputFocusKind.Panel);
+        InputFocus.Acquire(1, ui, InputFocusKind.Overlay);   // 실수로 약하게 다시 잡음
+
+        Assert.IsTrue(InputFocus.TryGetKind(1, out var kind));
+        Assert.AreEqual(InputFocusKind.Panel, kind);   // 낮추려면 Release 후 Acquire
+    }
 }
