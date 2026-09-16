@@ -98,6 +98,35 @@ namespace GetOut.Interaction.Network
         private Transform _socket;
         private GameObject _model;
         private HeldItemKind _applied = Unapplied;
+        private AnimatorIkRelay _ikRelay;
+        private float _poseWeight;
+
+        // 자세가 붙고 떨어지는 데 걸리는 시간. 0 이면 총을 드는 순간 팔이 툭 하고 꺾인다.
+        private const float PoseBlendSeconds = 0.18f;
+
+        // 애니메이터의 IK 구간을 받아 오는 다리.
+        //
+        // <b>왜 따로 붙이나.</b> OnAnimatorIK 는 <b>애니메이터가 붙은 그 오브젝트</b>의 컴포넌트에서만 불린다.
+        // 우리 뷰는 아바타 뿌리에 붙고 애니메이터는 그 아래 모델에 있어서 우리 뷰로는 못 받는다.
+        // 그래서 모델 쪽에 이 작은 컴포넌트를 런타임에 붙여 받아 넘긴다(프리팹은 그대로 둔다).
+        //
+        // 이 구간은 애니메이터 레이어의 <b>IK Pass</b> 가 켜져 있을 때만 돈다. 꺼져 있으면 한 번도 안 불리고,
+        // 그때는 뷰가 LateUpdate 에서 손수 푼다 — 그 갈림을 «몇 프레임째에 불렸나»로 판단한다.
+        [DisallowMultipleComponent]
+        private sealed class AnimatorIkRelay : MonoBehaviour
+        {
+            public HeldItemHandView Owner;
+            public int LastIkFrame = -999;
+
+            private void OnAnimatorIK(int layerIndex)
+            {
+                LastIkFrame = Time.frameCount;
+                if (Owner != null)
+                {
+                    Owner.WriteIkGoals(GetComponent<Animator>());
+                }
+            }
+        }
 
         public static HeldItemHandView GetOrAttach(GameObject avatar)
         {
@@ -138,46 +167,158 @@ namespace GetOut.Interaction.Network
                 Rebuild(socket, kind);
             }
             // 자세는 매 프레임 다시 잡는다 — 애니메이션이 방금 팔을 다시 놓았기 때문이다.
-            if (_socket != null && _model != null)
+            Animator animator = GetComponentInChildren<Animator>(true);
+            bool wantPose = _socket != null && _model != null && GripOf(_applied).TwoHanded;
+            _poseWeight = PoseBlendSeconds > 0f
+                ? Mathf.MoveTowards(_poseWeight, wantPose ? 1f : 0f, Time.deltaTime / PoseBlendSeconds)
+                : (wantPose ? 1f : 0f);
+
+            EnsureIkRelay(animator);
+            if (_ikRelay != null && _ikRelay.LastIkFrame >= Time.frameCount - 1)
             {
-                ApplyTwoHandedPose(transform, GetComponentInChildren<Animator>(true), _socket, _applied);
+                // 이 프레임에 IK 구간이 돌았다 = 애니메이터가 이미 팔을 옮겼다. 덧칠하지 않는다.
+                return;
             }
+            if (wantPose)
+            {
+                ApplyTwoHandedPose(transform, animator, _socket, _applied);
+            }
+        }
+
+        private void EnsureIkRelay(Animator animator)
+        {
+            if (_ikRelay != null || animator == null)
+            {
+                return;
+            }
+            _ikRelay = animator.GetComponent<AnimatorIkRelay>();
+            if (_ikRelay == null)
+            {
+                _ikRelay = animator.gameObject.AddComponent<AnimatorIkRelay>();
+            }
+            _ikRelay.Owner = this;
+        }
+
+        // IK Pass 가 켜져 있을 때의 경로 — 뼈를 직접 돌리지 않고 <b>목표만 건넨다</b>.
+        //
+        // 손수 푸는 쪽보다 나은 점 둘이다. ① 가중치가 있어 자세가 서서히 붙고 떨어진다.
+        // ② 유니티가 휴머노이드 관절 가동 범위를 지켜서 팔꿈치가 꺾이지 않는다.
+        // 팔꿈치가 향할 쪽은 힌트로 준다 — 없으면 접히는 방향이 안 정해진다.
+        private void WriteIkGoals(Animator animator)
+        {
+            if (animator == null)
+            {
+                return;
+            }
+            if (_poseWeight <= 0.001f || _socket == null)
+            {
+                animator.SetIKPositionWeight(AvatarIKGoal.RightHand, 0f);
+                animator.SetIKRotationWeight(AvatarIKGoal.RightHand, 0f);
+                animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0f);
+                return;
+            }
+            Vector3 aimPos;
+            Quaternion aimRot;
+            Vector3 supportPos;
+            Vector3 rightHint;
+            Vector3 leftHint;
+            if (!TryComputeGunTargets(transform, animator, _applied, AimDirectionOf(transform),
+                    out aimPos, out aimRot, out supportPos, out rightHint, out leftHint))
+            {
+                return;
+            }
+            animator.SetIKPositionWeight(AvatarIKGoal.RightHand, _poseWeight);
+            animator.SetIKPosition(AvatarIKGoal.RightHand, aimPos);
+            animator.SetIKRotationWeight(AvatarIKGoal.RightHand, _poseWeight);
+            animator.SetIKRotation(AvatarIKGoal.RightHand, aimRot);
+            animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, _poseWeight * 0.6f);
+            animator.SetIKHintPosition(AvatarIKHint.RightElbow, rightHint);
+
+            animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, _poseWeight);
+            animator.SetIKPosition(AvatarIKGoal.LeftHand, supportPos);
+            animator.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, _poseWeight * 0.6f);
+            animator.SetIKHintPosition(AvatarIKHint.LeftElbow, leftHint);
+        }
+
+        private void OnDisable()
+        {
+            if (_ikRelay != null)
+            {
+                _ikRelay.Owner = null;
+            }
+        }
+
+        // 겨누는 방향은 몸이 아니라 <b>눈</b>이 정한다 — 위아래를 봐야 하기 때문이다.
+        // AimProbe 의 눈은 십자선이 쓰는 그 눈이라 총구와 십자선이 같은 곳을 가리킨다.
+        // Player 의 Pitch·Yaw 가 복제 상태라 남의 아바타에서도 이 방향이 맞다(카메라가 꺼져 있어도 자세는 갱신된다).
+        private static Vector3 AimDirectionOf(Transform root)
+        {
+            AimProbe probe = root != null ? root.GetComponent<AimProbe>() : null;
+            return probe != null ? probe.Direction : (root != null ? root.forward : Vector3.forward);
         }
 
         // 총처럼 두 손으로 드는 물건이면 오른팔을 조준 자세로 올리고 왼손을 총에 얹는다.
         //
-        // <b>유니티의 IK Pass 를 쓰지 않는다.</b> 그 체크박스는 Player 소유인 애니메이터 컨트롤러에 있고,
-        // OnAnimatorIK 는 애니메이터가 붙은 오브젝트의 컴포넌트에서만 불린다(우리 뷰는 아바타 뿌리에 붙는다).
-        // 대신 LateUpdate 에서 직접 푼다 — 이 시점이면 애니메이션이 이미 뼈를 다 놓은 뒤라 그 위에 덮어쓸 수 있다.
+        // <b>IK Pass 가 꺼져 있을 때의 경로다.</b> 켜져 있으면 WriteIkGoals 가 대신 돌고 이쪽은 건너뛴다.
+        // 여기서는 뼈 회전을 직접 써서 애니메이션을 덮는다 — 가중치도 관절 한계도 없다.
         //
-        // <b>순서가 중요하다.</b> 소켓이 오른손의 자식이라 오른팔을 먼저 올려야 총이 움직이고,
-        // 그 뒤에 왼손 목표를 소켓에서 읽어야 총 위의 제자리에 얹힌다.
-        //
-        // 손목 각도는 건드리지 않는다. 위치만 맞춰도 「겨누고 받치고 있다」로 읽히고,
-        // 각도까지 강제하면 종류마다 맞는 값을 또 따로 찾아야 한다.
-        //
-        // <b>이 자세는 애니메이션을 덮어쓴다.</b> 총을 든 동안에는 상체 애니메이션보다 이쪽이 이긴다.
+        // <b>덮는 범위는 팔뿐이다.</b> 양쪽 위팔·아래팔과 오른손목 다섯 개만 건드린다.
+        // 척추·머리·다리는 애니메이션 그대로라 피격 모션의 몸통 움직임은 살아 있다.
         // Player 가 나중에 조준 클립을 만들면 그때 이 코드를 걷어내는 것이 맞다.
         internal static void ApplyTwoHandedPose(Transform root, Animator animator, Transform socket, HeldItemKind kind)
         {
-            // 겨누는 방향은 몸이 아니라 <b>눈</b>이 정한다 — 위아래를 봐야 하기 때문이다.
-            // AimProbe 의 눈은 십자선이 쓰는 그 눈이라 총구와 십자선이 같은 곳을 가리킨다.
-            // Player 의 Pitch·Yaw 가 복제 상태라 남의 아바타에서도 이 방향이 맞다(카메라가 꺼져 있어도 자세는 갱신된다).
-            AimProbe probe = root != null ? root.GetComponent<AimProbe>() : null;
-            Vector3 aimDirection = probe != null ? probe.Direction : (root != null ? root.forward : Vector3.forward);
-            ApplyTwoHandedPose(root, animator, socket, kind, aimDirection);
+            ApplyTwoHandedPose(root, animator, socket, kind, AimDirectionOf(root));
         }
 
         internal static void ApplyTwoHandedPose(Transform root, Animator animator, Transform socket, HeldItemKind kind, Vector3 aimDirection)
         {
-            if (root == null || animator == null || socket == null || !animator.isHuman)
+            Vector3 aimPos;
+            Quaternion aimRot;
+            Vector3 supportPos;
+            Vector3 rightHint;
+            Vector3 leftHint;
+            if (!TryComputeGunTargets(root, animator, kind, aimDirection,
+                    out aimPos, out aimRot, out supportPos, out rightHint, out leftHint))
             {
                 return;
+            }
+            Transform rightUpper = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            Transform rightFore = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            Transform rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            SolveTwoBoneIk(rightUpper, rightFore, rightHand, aimPos, rightHint);
+            rightHand.rotation = aimRot;
+
+            Transform leftUpper = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            Transform leftFore = animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            Transform leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            if (leftFore == null || leftHand == null)
+            {
+                return;
+            }
+            SolveTwoBoneIk(leftUpper, leftFore, leftHand, supportPos, leftHint);
+        }
+
+        // 두 경로가 같이 쓰는 목표 계산. <b>뼈를 건드리지 않는다</b> — 값만 낸다.
+        //
+        // 왼손 목표를 소켓에서 직접 읽지 않고 오른손 목표로부터 계산하는 이유: IK Pass 경로에서는
+        // 이 계산 시점에 오른손이 아직 안 움직였다(목표를 건넨 뒤에 유니티가 푼다). 소켓은 오른손의
+        // 자식이고 로컬 자세가 원점이라, 오른손이 갈 자리와 각도만 알면 소켓이 갈 자리도 안다.
+        private static bool TryComputeGunTargets(Transform root, Animator animator, HeldItemKind kind, Vector3 aimDirection,
+            out Vector3 aimPos, out Quaternion aimRot, out Vector3 supportPos, out Vector3 rightHint, out Vector3 leftHint)
+        {
+            aimPos = Vector3.zero;
+            aimRot = Quaternion.identity;
+            supportPos = Vector3.zero;
+            rightHint = Vector3.zero;
+            leftHint = Vector3.zero;
+            if (root == null || animator == null || !animator.isHuman)
+            {
+                return false;
             }
             Grip grip = GripOf(kind);
             if (!grip.TwoHanded)
             {
-                return;
+                return false;
             }
             Transform rightUpper = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
             Transform rightFore = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
@@ -185,7 +326,7 @@ namespace GetOut.Interaction.Network
             Transform leftUpper = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
             if (rightUpper == null || rightFore == null || rightHand == null || leftUpper == null)
             {
-                return;
+                return false;
             }
 
             // 기준점은 <b>두 어깨의 가운데</b>다 — 몸의 중심선이라 「가운데로 모은다」가 그대로 표현된다.
@@ -205,31 +346,21 @@ namespace GetOut.Interaction.Network
             aimRight = aimRight.normalized;
             Vector3 aimUp = Vector3.Cross(aimForward, aimRight).normalized;
 
-            Vector3 aimTarget = midShoulder
+            aimPos = midShoulder
                 + aimRight * (grip.AimLocal.x * armLength)
                 + aimUp * (grip.AimLocal.y * armLength)
                 + aimForward * (grip.AimLocal.z * armLength);
-            Vector3 rightPole = rightUpper.position - root.up * 0.5f + root.right * 0.3f;
-            SolveTwoBoneIk(rightUpper, rightFore, rightHand, aimTarget, rightPole);
 
-            // 손목 각도를 고정한다. 위치만 옮기면 손의 방향은 애니메이션이 준 그대로라 총이 팔 따라 돌아간다
-            // (첫 실측에서 총구가 엉뚱한 데를 봤다). 겨누는 자세는 총이 <b>캐릭터 정면</b>을 봐야 성립한다.
-            //
-            // 두 총의 잡는 회전은 같은 규약으로 맞춰 두었다 — 총구가 소켓 +Z, 총의 위쪽이 소켓 -X.
-            // 그래서 소켓의 +Z 를 <b>겨누는 방향</b>에, -X 를 위쪽에 두면 둘 다 바로 선다.
-            // LookRotation(겨눈 방향, 그 가로축) 이 그 자세다: Z 가 앞, Y 가 오른쪽, X 가 아래로 간다.
-            rightHand.rotation = Quaternion.LookRotation(aimForward, aimRight);
+            // 두 총의 잡는 회전은 같은 규약이다 — 총구가 소켓 +Z, 총의 위쪽이 소켓 -X.
+            // 그래서 소켓의 +Z 를 겨누는 방향에, -X 를 위쪽에 두면 둘 다 바로 선다.
+            aimRot = Quaternion.LookRotation(aimForward, aimRight);
 
-            Transform leftFore = animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
-            Transform leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
-            if (leftFore == null || leftHand == null)
-            {
-                return;
-            }
-            // 오른팔이 움직인 뒤의 소켓에서 읽는다.
-            Vector3 supportTarget = socket.TransformPoint(grip.SupportLocal);
-            Vector3 leftPole = leftUpper.position - root.up * 0.5f - root.right * 0.3f;
-            SolveTwoBoneIk(leftUpper, leftFore, leftHand, supportTarget, leftPole);
+            Vector3 handScale = rightHand.lossyScale;
+            supportPos = aimPos + aimRot * Vector3.Scale(grip.SupportLocal, handScale);
+
+            rightHint = rightUpper.position - root.up * 0.5f + root.right * 0.3f;
+            leftHint = leftUpper.position - root.up * 0.5f - root.right * 0.3f;
+            return true;
         }
 
         // 2본 IK — 어깨(a)·팔꿈치(b)·손(c) 셋만 있는 팔을 목표 지점에 닿게 푼다.
