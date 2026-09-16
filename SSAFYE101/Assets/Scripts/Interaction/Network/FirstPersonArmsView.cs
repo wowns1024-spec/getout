@@ -65,6 +65,23 @@ namespace GetOut.Interaction.Network
         private const float RecoilUpDegrees = 6f;
         private const float RecoilRecoverSeconds = 0.18f;
 
+        // 서 있을 때의 자세 — 복제 뼈에 매 프레임 이 값을 씌운다.
+        private Quaternion[] _restPose;
+
+        // 공중인지는 애니메이터에게 묻는다 — Player 의 이동 컨트롤러가 매 프레임 채우고, 그 접지
+        // 여부가 복제값이라 어느 피어에서나 참이다. 공중에서는 자세 기억을 멈춘다.
+        private static readonly int IsJumpId = Animator.StringToHash("IsJump");
+        private Animator _animator;
+
+        private bool Airborne => _animator != null && _animator.GetBool(IsJumpId);
+
+        // <b>휘두름은 우리가 그린다.</b> 3인칭 휘두름 클립을 그대로 쓰면 몸 전체가 도는 동작이
+        // 1인칭에 실려 화면이 뒤집힌다. 어깨를 한 번 젖혔다 내리는 호 하나면 「쳤다」가 읽힌다.
+        private const float SwingSeconds = 0.26f;
+        private const float SwingBackDegrees = 22f;    // 들어 올리는 만큼
+        private const float SwingThroughDegrees = 38f; // 내려치는 만큼
+        private float _swing;   // 1 = 방금 쳤다, 0 = 끝
+
         private byte _lastAttackSequence;
         private bool _hasAttackSequence;
         private float _recoil;   // 1 = 방금 쐈다, 0 = 제자리
@@ -90,10 +107,18 @@ namespace GetOut.Interaction.Network
                 {
                     _recoil = 1f;
                 }
+                else if (_state.AttackWeapon != GetOut.Core.HeldItemKind.None)
+                {
+                    _swing = 1f;
+                }
             }
             if (_recoil > 0f)
             {
                 _recoil = Mathf.MoveTowards(_recoil, 0f, Time.deltaTime / RecoilRecoverSeconds);
+            }
+            if (_swing > 0f)
+            {
+                _swing = Mathf.MoveTowards(_swing, 0f, Time.deltaTime / SwingSeconds);
             }
             if (_rigRoot == null)
             {
@@ -217,7 +242,6 @@ namespace GetOut.Interaction.Network
                 TryBuild();
                 return;
             }
-            TrackArmMotion();
             TrackRecoil();
             FollowRealArms();
             MirrorSourceState();
@@ -369,12 +393,25 @@ namespace GetOut.Interaction.Network
             }
         }
 
-        // 복제 팔이 진짜 팔을 따라가게 하고, 사슬 뿌리에서만 화면 쪽으로 들어 올린다.
+        // 복제 팔의 자세를 정한다.
         //
-        // 로컬값을 먼저 통째로 베끼므로 <b>애니메이션이 그대로 실린다</b> — 휘두르면 복제도 휘두른다.
-        // 그 위에 얹는 보정은 어깨 각도 하나뿐이라 동작을 먹지 않는다.
+        // <b>3인칭 애니메이션을 그대로 따라가지 않는다.</b> 한때 매 프레임 진짜 뼈를 통째로 베꼈는데,
+        // 그러면 점프·피격·휘두름 같은 <b>몸 전체의 동작</b>이 1인칭 화면에 그대로 실려 이상해졌다
+        // (사용자 지적 2026-09-17: "점프할 때도 그 애니메이션 그대로 반영하다보니 좀 이상해져").
+        //
+        // 그래서 <b>서 있을 때의 자세를 기억해 두고 그것만 쓴다.</b> 기억은 땅에 서 있고 방금 공격하지
+        // 않았을 때만 갱신한다 — 그 사이에 손에 든 것이 바뀌면 자세도 자연스럽게 따라 바뀐다.
+        //
+        // 필요한 움직임은 우리가 따로 얹는다(반동·휘두름). 3인칭에서 무엇을 하든 1인칭은 우리가
+        // 정한 것만 한다.
         private void FollowRealArms()
         {
+            bool remember = !Airborne && _swing <= 0f && _recoil <= 0f;
+            if (_restPose == null || _restPose.Length != _bones.Count)
+            {
+                _restPose = new Quaternion[_bones.Count];
+                remember = true;
+            }
             for (int i = 0; i < _bones.Count; i++)
             {
                 BoneLink link = _bones[i];
@@ -382,7 +419,11 @@ namespace GetOut.Interaction.Network
                 {
                     continue;
                 }
-                link.Copy.localRotation = link.Real.localRotation;
+                if (remember)
+                {
+                    _restPose[i] = link.Real.localRotation;
+                }
+                link.Copy.localRotation = _restPose[i];
                 link.Copy.localScale = link.Real.localScale;
                 if (!link.IsChainRoot)
                 {
@@ -399,6 +440,7 @@ namespace GetOut.Interaction.Network
                 _fpLeftUpperArm.localRotation = Quaternion.Euler(LeftArmOffsetEuler) * _fpLeftUpperArm.localRotation;
             }
             PullArmsIntoView();
+            ApplySwing();
             FoldArmsInTheLens();
         }
 
@@ -449,6 +491,21 @@ namespace GetOut.Interaction.Network
             // 들었을 때 IK 로 손을 조금 들어 올린다. 두 그림이 같은 자세를 보게 된다.
             Vector3 want = _eye.transform.TransformDirection(cameraSpaceAim.normalized);
             upperArm.rotation = Quaternion.FromToRotation(current.normalized, want) * upperArm.rotation;
+        }
+
+        // 휘두름 호 — 앞쪽 0.25 구간에서 들어 올리고 나머지에서 내려친다.
+        private void ApplySwing()
+        {
+            if (_swing <= 0f || _fpRightUpperArm == null || _eye == null)
+            {
+                return;
+            }
+            float progress = 1f - _swing;                      // 0 → 1
+            float angle = progress < 0.25f
+                ? Mathf.Lerp(0f, -SwingBackDegrees, progress / 0.25f)
+                : Mathf.Lerp(-SwingBackDegrees, SwingThroughDegrees, (progress - 0.25f) / 0.75f);
+            _fpRightUpperArm.rotation =
+                Quaternion.AngleAxis(angle, _eye.transform.right) * _fpRightUpperArm.rotation;
         }
 
         // <b>렌즈에 들어온 팔은 접는다.</b>
@@ -529,58 +586,13 @@ namespace GetOut.Interaction.Network
             }
         }
 
-        // <b>보여줄 이유가 있을 때만 내보낸다</b>(사용자 확정 2026-09-17).
+        // <b>맨손이면 아무것도 안 보인다.</b>
         //
-        // 1인칭 팔이 가장 어색한 자리가 맨손으로 가만히 선 자세다 — 들고 있는 것도 없고 움직이지도
-        // 않는데 팔만 화면에 떠 있다. 그 자세를 화면에 맞추려다 여러 판을 헛돌았다. 이유가 있을 때만
-        // 내보내면 그 경우가 통째로 사라진다.
-        //
-        // 이유는 셋이다. <b>무언가를 들었거나</b>, <b>공중에 있거나</b>, <b>팔이 크게 움직이거나</b>.
-        //
-        // 공중인지는 <b>애니메이터에게 묻는다.</b> Player 의 이동 컨트롤러가 매 프레임 IsJump 를 채우고
-        // (`animator.SetBool("IsJump", !AnimIsGrounded)`), 그 접지 여부가 복제값이라 어느 피어에서나
-        // 참이다. 우리 계약에 없다고 추정으로 때울 일이 아니었다 — 읽으면 되는 값이 이미 있었다.
-        //
-        // 이름으로 읽는 것이라 저쪽이 파라미터를 갈면 조용히 거짓이 된다. 그래서 <b>팔이 초당 몇 도로
-        // 도는지</b>를 예비로 같이 본다 — 피격 반응처럼 신호가 따로 없는 움직임도 이쪽이 덮는다.
-        // 문턱은 걸을 때의 팔 흔들림보다 위, 점프·휘두름보다 아래에 둔다.
-        private const float MotionDegreesPerSecond = 150f;
-        // 문턱을 잠깐 넘었다고 한 프레임만 번쩍이면 더 어색하다 — 넘은 뒤 이만큼은 남긴다.
-        private const float MotionHoldSeconds = 0.35f;
-
-        private Quaternion _lastArmRotation = Quaternion.identity;
-        private bool _hasLastArmRotation;
-        private float _visibleUntil;
-
-        private static readonly int IsJumpId = Animator.StringToHash("IsJump");
-        private Animator _animator;
-
+        // 한때 점프나 큰 팔 동작도 보여 줄 이유로 쳤는데, 그러면 3인칭 동작이 그대로 화면에 실려
+        // 오히려 이상했다(사용자 지적 2026-09-17). 손에 무언가를 들었을 때만 내보낸다 — 1인칭 팔이
+        // 있어야 하는 이유가 「든 것을 보여 주는 것」 하나이기 때문이다.
         private bool ShouldShow =>
-            (_state != null && _state.HeldItem != GetOut.Core.HeldItemKind.None)
-            || (_animator != null && _animator.GetBool(IsJumpId))
-            || Time.time < _visibleUntil;
-
-        // 진짜 아래팔이 프레임 사이에 얼마나 돌았는지 — 복제본이 아니라 원본을 본다(복제본은 원본을
-        // 베끼므로 같은 값이지만, 원본이 기준이어야 「팔이 실제로 움직였나」가 된다).
-        private void TrackArmMotion()
-        {
-            Transform arm = _realLowerArm;
-            if (arm == null || Time.deltaTime <= 0f)
-            {
-                return;
-            }
-            Quaternion now = arm.localRotation;
-            if (_hasLastArmRotation)
-            {
-                float speed = Quaternion.Angle(_lastArmRotation, now) / Time.deltaTime;
-                if (speed >= MotionDegreesPerSecond)
-                {
-                    _visibleUntil = Time.time + MotionHoldSeconds;
-                }
-            }
-            _lastArmRotation = now;
-            _hasLastArmRotation = true;
-        }
+            _state != null && _state.HeldItem != GetOut.Core.HeldItemKind.None;
 
         private bool IsOurs(SkinnedMeshRenderer renderer)
         {
