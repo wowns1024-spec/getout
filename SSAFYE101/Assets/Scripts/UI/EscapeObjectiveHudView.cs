@@ -7,6 +7,7 @@ namespace GetOut.UI
 {
     /// <summary>현재 목표와 탈출 공지 표시 전용. 제품 진입·확정 상태·Localization 연결은 S371에서 담당한다.</summary>
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(100)] // 상단 공지의 실제 하단을 후순위 공지보다 먼저 게시한다.
     public sealed class EscapeObjectiveHudView : MonoBehaviour
     {
         private readonly HashSet<string> _seenNotices = new();
@@ -22,6 +23,7 @@ namespace GetOut.UI
         private RawImage _exitIcon;
         private CanvasGroup _bannerGroup;
         private Sprite _rounded;
+        private int? _layoutScene;
         public Canvas HudCanvas { get; private set; }
         public bool NoticeVisible => _banner != null && _banner.gameObject.activeInHierarchy;
         public float NoticeAlpha => _bannerGroup == null ? 0 : _bannerGroup.alpha;
@@ -31,8 +33,14 @@ namespace GetOut.UI
 
         private void Awake() => Build();
         private void OnEnable() { Build(); Subscribe(); Refresh(); }
-        private void OnDisable() { Unsubscribe(); _transition = false; _root.gameObject.SetActive(false); AccessibleText = string.Empty; }
-        private void OnDestroy() => Unsubscribe();
+        private void OnDisable() { Unsubscribe(); _transition = false; _root.gameObject.SetActive(false); AccessibleText = string.Empty; ReleaseLayout(); }
+        private void OnDestroy()
+        {
+            Unsubscribe();
+            ReleaseLayout();
+            // 컴포넌트만 재생성해도 자신이 만든 Canvas가 남아 HUD를 중복 표시하지 않는다.
+            if (HudCanvas != null) Destroy(HudCanvas.gameObject);
+        }
         public void Bind(IEscapeObjectiveHudSource source)
         {
             if (ReferenceEquals(source, _source)) { Refresh(); return; }
@@ -65,13 +73,24 @@ namespace GetOut.UI
             }
             if (!_snapshot.Visible) Hide();
         }
-        private void Hide() { _transition = false; _root.gameObject.SetActive(false); AccessibleText = string.Empty; }
+        private void Hide() { _transition = false; _root.gameObject.SetActive(false); AccessibleText = string.Empty; ReleaseLayout(); }
+        private void ReleaseLayout()
+        {
+            if (_layoutScene.HasValue) HudFeedbackLayout.Release(_layoutScene.Value, this);
+            _layoutScene = null;
+        }
+        private void PublishLayout()
+        {
+            int scene = gameObject.scene.handle;
+            if (_layoutScene != scene) { ReleaseLayout(); _layoutScene = scene; }
+            HudFeedbackLayout.SetTopNotice(scene, this, NoticeVisible ? _banner.anchoredPosition.y - _banner.rect.height : (float?)null);
+        }
         private void LateUpdate()
         {
             if (_snapshot?.Visible != true) return;
             var size = ((RectTransform)HudCanvas.transform).rect.size;
             bool layoutChanged = _dirty || size != _size || _safeArea != Screen.safeArea;
-            if (!layoutChanged && !_transition) return;
+            if (!layoutChanged && !_transition) { PublishLayout(); return; }
             bool previouslyTarget = ObjectiveBlend > 0, previouslyNotice = NoticeVisible;
             if (layoutChanged)
             {
@@ -89,6 +108,7 @@ namespace GetOut.UI
             // 도중에 동작 줄이기를 켜면 위치 이동은 즉시 제거하되 1회성 공지를 다시 시작하지 않는다.
             float slide = _snapshot.ReduceMotion ? 0 : EscapeNoticeMotion.Slide(age, _noticeReduced);
             _banner.anchoredPosition = new Vector2(0, -144 + slide);
+            PublishLayout();
             _oldObjective.gameObject.SetActive(ObjectiveBlend < 1);
             _newObjective.gameObject.SetActive(ObjectiveBlend > 0);
             _oldObjective.alpha = 1 - ObjectiveBlend; _newObjective.alpha = ObjectiveBlend;
