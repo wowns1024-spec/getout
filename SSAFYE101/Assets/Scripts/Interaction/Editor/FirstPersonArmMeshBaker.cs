@@ -25,6 +25,9 @@ namespace GetOut.Interaction.Editor
     public sealed class FirstPersonArmMeshBaker : EditorWindow
     {
         [SerializeField] private GameObject _sourcePrefab;
+        // 의상 변형이 들어 있는 폴더 — 상점에서 살 수 있는 것까지 한 번에 굽는다.
+        [SerializeField] private string _variantFolder = "Assets/Asset/Character/Cute_Characters/Meshes";
+        [SerializeField] private bool _includeVariants = true;
         // <b>Resources 아래에 둔다.</b> 이 메시를 쓰는 런타임 뷰는 아바타에 <b>런타임에 붙는</b> 컴포넌트라
         // (Player 소유 프리팹을 안 건드리려고) 인스펙터로 참조를 꽂을 자리가 없다. 이름으로 찾는 길이
         // Resources 뿐이다 — UI 파츠가 이미 같은 방식을 쓴다(Assets/UI/Resources).
@@ -54,6 +57,12 @@ namespace GetOut.Interaction.Editor
             _sourcePrefab = (GameObject)EditorGUILayout.ObjectField(
                 "아바타 모델", _sourcePrefab, typeof(GameObject), false);
             _outputFolder = EditorGUILayout.TextField("저장 폴더", _outputFolder);
+            _includeVariants = EditorGUILayout.Toggle(
+                new GUIContent("의상 변형까지", "상점에서 살 수 있는 변형 메시도 전부 굽는다"), _includeVariants);
+            using (new EditorGUI.DisabledScope(!_includeVariants))
+            {
+                _variantFolder = EditorGUILayout.TextField("변형 폴더", _variantFolder);
+            }
 
             EditorGUILayout.Space();
             _armWeightThreshold = EditorGUILayout.Slider(
@@ -72,7 +81,8 @@ namespace GetOut.Interaction.Editor
                 if (GUILayout.Button("굽기", GUILayout.Height(30f)))
                 {
                     _report = Bake(_sourcePrefab, _outputFolder, _armWeightThreshold,
-                        _includeShoulder, _keepPartialTriangles);
+                        _includeShoulder, _keepPartialTriangles,
+                        _includeVariants ? _variantFolder : null);
                 }
             }
 
@@ -89,7 +99,7 @@ namespace GetOut.Interaction.Editor
         // --- 굽기 ---
 
         private static string Bake(GameObject sourcePrefab, string outputFolder, float threshold,
-            bool includeShoulder, bool keepPartialTriangles)
+            bool includeShoulder, bool keepPartialTriangles, string variantFolder = null)
         {
             StringBuilder report = new StringBuilder();
             GameObject instance = null;
@@ -154,9 +164,17 @@ namespace GetOut.Interaction.Editor
                         $"{renderer.name,-18} 정점 {keptVertices,6}/{source.vertexCount,-6}"
                         + $" 삼각형 {keptTriangles,6}/{totalTriangles,-6} → {System.IO.Path.GetFileName(path)}");
                 }
+                // <b>변형까지 굽는다.</b> 기본 모델에 붙어 있는 메시만 구워 두면, 상점에서 다른 장갑이나
+                // 외투를 산 순간 1인칭에 그 팔이 없다. 파츠 폴더의 메시를 전부 훑어 같은 규칙으로 굽는다 —
+                // 같은 골격을 쓰는 조각들이라 뼈 번호 체계가 같아서 그대로 통한다.
+                if (!string.IsNullOrEmpty(variantFolder) && AssetDatabase.IsValidFolder(variantFolder))
+                {
+                    baked += BakeVariants(variantFolder, outputFolder, armBones, threshold,
+                        keepPartialTriangles, renderers, report);
+                }
                 AssetDatabase.SaveAssets();
                 report.AppendLine();
-                report.AppendLine($"파츠 {baked}개를 구웠다 → {outputFolder}");
+                report.AppendLine($"메시 {baked}장을 구웠다 → {outputFolder}");
                 return report.ToString();
             }
             finally
@@ -173,17 +191,88 @@ namespace GetOut.Interaction.Editor
             }
         }
 
+        // 파츠 폴더의 변형 메시를 전부 굽는다.
+        //
+        // 변형은 자기 골격을 들고 있지 않은 조각 메시라 「어느 뼈가 팔인가」를 스스로 답할 수 없다.
+        // 그래서 기본 모델의 렌더러에서 <b>뼈 배열을 빌려</b> 같은 잣대로 판정한다. 어느 렌더러의 것을
+        // 빌릴지는 경로가 알려 준다 — 변형은 파츠 이름 폴더 밑에 있다(Meshes/Gloves/Gloves_07.fbx).
+        private static int BakeVariants(string variantFolder, string outputFolder, HashSet<Transform> armBones,
+            float threshold, bool keepPartialTriangles, SkinnedMeshRenderer[] baseRenderers, StringBuilder report)
+        {
+            report.AppendLine();
+            report.AppendLine($"--- 의상 변형 ({variantFolder}) ---");
+            int baked = 0;
+            int skipped = 0;
+            foreach (string guid in AssetDatabase.FindAssets("t:Mesh", new[] { variantFolder }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                SkinnedMeshRenderer donor = FindDonor(baseRenderers, path);
+                if (donor == null || donor.sharedMesh == null)
+                {
+                    continue;
+                }
+                foreach (Object asset in AssetDatabase.LoadAllAssetsAtPath(path))
+                {
+                    Mesh variant = asset as Mesh;
+                    if (variant == null || variant.bindposes == null || variant.bindposes.Length == 0)
+                    {
+                        continue;
+                    }
+                    if (variant.name == donor.sharedMesh.name)
+                    {
+                        continue;   // 기본 모델에서 이미 구웠다
+                    }
+                    Mesh armMesh = BakeMesh(variant, donor.bones, armBones, threshold, keepPartialTriangles,
+                        out int keptVertices, out int keptTriangles, out int totalTriangles);
+                    if (armMesh == null)
+                    {
+                        skipped++;
+                        continue;
+                    }
+                    string outPath = $"{outputFolder}/{variant.name}.asset";
+                    AssetDatabase.DeleteAsset(outPath);
+                    AssetDatabase.CreateAsset(armMesh, outPath);
+                    baked++;
+                }
+            }
+            report.AppendLine($"변형 {baked}장 (팔 없음 {skipped}장)");
+            return baked;
+        }
+
+        // 이 변형이 어느 파츠의 것인지 — 경로의 폴더 이름과 기본 렌더러 이름을 맞춘다.
+        private static SkinnedMeshRenderer FindDonor(SkinnedMeshRenderer[] baseRenderers, string assetPath)
+        {
+            string directory = System.IO.Path.GetDirectoryName(assetPath);
+            string folder = directory != null ? System.IO.Path.GetFileName(directory) : string.Empty;
+            foreach (SkinnedMeshRenderer candidate in baseRenderers)
+            {
+                if (string.Equals(candidate.name.Replace("_", " "), folder.Replace("_", " "),
+                        System.StringComparison.OrdinalIgnoreCase))
+                {
+                    return candidate;
+                }
+            }
+            return null;
+        }
+
         // 파츠 하나를 굽는다. 팔 정점이 하나도 없으면 null(=구울 것이 없다).
         private static Mesh BakeOne(SkinnedMeshRenderer renderer, HashSet<Transform> armBones,
+            float threshold, bool keepPartialTriangles,
+            out int keptVertices, out int keptTriangles, out int totalTriangles) =>
+            BakeMesh(renderer.sharedMesh, renderer.bones, armBones, threshold, keepPartialTriangles,
+                out keptVertices, out keptTriangles, out totalTriangles);
+
+        private static Mesh BakeMesh(Mesh source, Transform[] bones, HashSet<Transform> armBones,
             float threshold, bool keepPartialTriangles,
             out int keptVertices, out int keptTriangles, out int totalTriangles)
         {
             keptVertices = 0;
             keptTriangles = 0;
             totalTriangles = 0;
-
-            Mesh source = renderer.sharedMesh;
-            Transform[] bones = renderer.bones;
+            if (source == null || bones == null)
+            {
+                return null;
+            }
             bool[] boneIsArm = new bool[bones.Length];
             for (int i = 0; i < bones.Length; i++)
             {

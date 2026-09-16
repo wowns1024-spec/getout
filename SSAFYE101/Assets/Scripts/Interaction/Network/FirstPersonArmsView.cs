@@ -61,11 +61,14 @@ namespace GetOut.Interaction.Network
         {
             public readonly SkinnedMeshRenderer Source;
             public readonly SkinnedMeshRenderer Arms;
+            // 이 짝을 세울 때 원본이 들고 있던 메시. 옷을 갈아입으면 이 값이 원본과 어긋난다.
+            public readonly Mesh SourceMesh;
 
-            public Pair(SkinnedMeshRenderer source, SkinnedMeshRenderer arms)
+            public Pair(SkinnedMeshRenderer source, SkinnedMeshRenderer arms, Mesh sourceMesh)
             {
                 Source = source;
                 Arms = arms;
+                SourceMesh = sourceMesh;
             }
         }
 
@@ -172,7 +175,7 @@ namespace GetOut.Interaction.Network
                     // 팔이 안 걸리는 파츠(모자·신발…)는 구운 메시가 없다. 정상이다.
                     continue;
                 }
-                _pairs.Add(new Pair(source, Create(source, arms)));
+                _pairs.Add(new Pair(source, Create(source, arms), source.sharedMesh));
             }
             // 짝이 하나도 없으면 아직 세운 게 아니다 — 다음 프레임에 다시 본다. 구운 메시가 통째로
             // 없는 프로젝트에서는 매 프레임 Resources 를 두드리게 되므로 한 번만 경고하고 접는다.
@@ -317,12 +320,30 @@ namespace GetOut.Interaction.Network
             }
         }
 
-        // 원본이 꺼지면(파츠 교체·숨김) 팔도 같이 꺼진다. 원본이 사라졌으면 짝도 치운다.
+        // 원본을 따라간다 — 꺼짐/켜짐도, <b>옷이 갈렸는지도</b>.
+        //
+        // 상점에서 장갑이나 외투를 사면 파츠의 메시가 통째로 바뀐다(에셋에 팔에 걸리는 변형만
+        // Gloves 12 · Outwear 56 · Body 16 · Outfit 9 · Costumes 51 종이 있다). 한 번 세우고 안 보면
+        // 1인칭에만 옛날 옷이 남는다. 그래서 매 프레임 원본 메시를 견주고, 갈렸으면 구운 짝을
+        // 다시 찾아 끼운다. 참조 비교 한 번이라 값은 사실상 없다.
+        //
+        // 그 변형의 팔 메시를 안 구워 뒀으면 <b>그 파츠만 끈다.</b> 옛날 옷을 남기거나 맨팔을
+        // 드러내는 것보다 아무것도 안 그리는 편이 덜 틀린다.
         private void MirrorSourceState()
         {
             for (int i = _pairs.Count - 1; i >= 0; i--)
             {
                 Pair pair = _pairs[i];
+                if (pair.Source != null && pair.Arms != null && pair.Source.sharedMesh != pair.SourceMesh)
+                {
+                    Mesh swapped = pair.Source.sharedMesh != null
+                        ? Resources.Load<Mesh>(ResourceFolder + pair.Source.sharedMesh.name)
+                        : null;
+                    pair.Arms.sharedMesh = swapped;
+                    pair.Arms.sharedMaterials = pair.Source.sharedMaterials;
+                    _pairs[i] = new Pair(pair.Source, pair.Arms, pair.Source.sharedMesh);
+                    pair = _pairs[i];
+                }
                 if (pair.Source == null || pair.Arms == null)
                 {
                     if (pair.Arms != null)
@@ -332,7 +353,8 @@ namespace GetOut.Interaction.Network
                     _pairs.RemoveAt(i);
                     continue;
                 }
-                bool on = pair.Source.enabled && pair.Source.gameObject.activeInHierarchy;
+                bool on = pair.Source.enabled && pair.Source.gameObject.activeInHierarchy
+                          && pair.Arms.sharedMesh != null;
                 if (pair.Arms.enabled != on)
                 {
                     pair.Arms.enabled = on;
