@@ -274,6 +274,7 @@ namespace GetOut.Interaction.Network
                 TrapLoadoutFeed.Clear(SceneHandle, this);
                 WeaponLoadoutFeed.Clear(SceneHandle, this);
                 TrapWorkFeed.Clear(SceneHandle, this);
+                InteractionHoldFeed.Clear(SceneHandle, this);
             }
         }
 
@@ -994,6 +995,29 @@ namespace GetOut.Interaction.Network
             RpcTrapWork(sequence, (byte)kind, (byte)trap, placementId, (byte)outcome, (byte)denyReason, (byte)cancelReason);
         }
 
+        // 홀드 결과(421) — 요청자 한 명에게만 간다. Host 자신이면 RPC 없이 바로 올린다(거부 통지와 같은 문법).
+        public void HostNotifyHoldResult(in InteractionHoldResult result)
+        {
+            if (!HasStateAuthority || Object == null)
+            {
+                return;
+            }
+            if (Object.InputAuthority == Runner.LocalPlayer)
+            {
+                InteractionHoldFeed.Raise(SceneHandle, in result);
+                return;
+            }
+            RpcHoldResult(result.AttemptId, (byte)result.Target, result.TargetId, (byte)result.Outcome,
+                (byte)result.DenyReason, (byte)result.CancelReason);
+        }
+
+        [Rpc(RpcSources.StateAuthority, RpcTargets.InputAuthority, InvokeLocal = false)]
+        private void RpcHoldResult(int attemptId, byte target, int targetId, byte outcome, byte denyReason, byte cancelReason)
+        {
+            InteractionHoldFeed.Raise(SceneHandle, new InteractionHoldResult(attemptId, (InteractableKind)target, targetId,
+                (HoldOutcome)outcome, (HoldDenyReason)denyReason, (HoldCancelReason)cancelReason));
+        }
+
         [Rpc(RpcSources.StateAuthority, RpcTargets.InputAuthority, InvokeLocal = false)]
         private void RpcTrapWork(int sequence, byte kind, byte trap, int placementId, byte outcome, byte denyReason, byte cancelReason)
         {
@@ -1106,6 +1130,30 @@ namespace GetOut.Interaction.Network
             PublishTrapLoadout();
             PublishWeaponLoadout();
             PublishTrapWork();
+            PublishInteractionHold();
+        }
+
+        // 내가 붙들고 있는 홀드의 진행을 UI 가 읽는 자리(입력 권한자 피어, 매 프레임) — 아홉 번째 표면.
+        //
+        // 금고 진입·하수구 탈출·자동차 출발·케이블타이 속박·가위 구조·함정 회수가 전부 같은 심판
+        // (NetworkHoldAuthorityBase)를 물려받으므로, 기믹별로 묻지 않고 「내가 예약자인 심판」 하나를 찾아 그대로 낸다.
+        // 분자(경과)와 분모(총 시간)를 <b>같은 심판 하나에서</b> 읽으므로 두 값이 다른 홀드의 것으로 섞일 수 없다.
+        //
+        // 함정 <b>설치</b>는 여기 안 나온다 — 그것만 홀드 심판이 아니라 설치 어댑터가 따로 재고 있고
+        // (좌클릭 확정 뒤 2초), 그쪽은 TrapWorkFeed 가 이미 난다.
+        private void PublishInteractionHold()
+        {
+            InteractionHoldResult last = InteractionHoldFeed.Get(SceneHandle).LastResult;
+            NetworkHoldAuthorityBase held = NetworkHoldAuthorityBase.FindHeldBy(Runner, Object.InputAuthority);
+            if (held == null)
+            {
+                InteractionHoldFeed.Publish(SceneHandle,
+                    new InteractionHold(true, InteractableKind.None, 0, 0f, 0f, 0, in last), this);
+                return;
+            }
+            InteractionHoldFeed.Publish(SceneHandle,
+                new InteractionHold(true, held.Interactable, held.InteractableId,
+                    held.ReplicatedElapsedSeconds, held.ReplicatedTotalSeconds, held.AttemptId, in last), this);
         }
 
         // 내 함정 작업(설치·회수)의 진행을 UI 가 읽는 자리(입력 권한자 피어, 매 프레임). 경과는 Host 가 복제한 값이다 —
