@@ -36,8 +36,13 @@ namespace GetOut.Interaction.Network
         // (망치를 쥔 손을 생각하면 된다). 처음에 +Y 로 보냈다가 실측에서 걸렀다 —
         // 팔이 내려간 기본 자세에서 방망이가 손에서 아래로 뻗어 바닥을 0.32m 뚫었다.
         //
-        // 그래서 ① 긴 축을 소켓 +Z 로 돌리고 ② 길이 절반만큼 +Z 로 밀어 자루 끝이 손에 오게 하며
-        // ③ 축척은 「원래 길이 × 이 값 × 1.22 = 원하는 길이」로 푼다.
+        // <b>어느 끝을 쥐는지는 모형마다 다르다.</b> 모형은 긴 축의 가운데가 원점이라 길이 절반만큼
+        // 밀면 한쪽 끝이 손에 오는데, <b>그 끝이 손잡이인지는 모형을 봐야 안다.</b> 끝에 표식을 붙여
+        // 위에서 내려다본 그림으로 일곱 종을 다 확인했고, 넷이 거꾸로였다(방망이는 타격부를,
+        // 가위는 날을, 테이저건은 총구를, 빠루는 갈고리를 쥐고 있었다).
+        //
+        //   Euler(0, -90, 0)  +X 를 +Z 로 → <b>-X 쪽 끝</b>이 손에 온다
+        //   Euler(0, +90, 0)  +X 를 -Z 로 → <b>+X 쪽 끝</b>이 손에 온다
         //
         // 모형의 로컬 치수(자기 루트 기준, 프리팹의 자체 축척은 여기서 덮어쓴다):
         //   방망이 0.800 × 0.072 × 0.072 (긴 축 X)   프라이팬 0.289 × 0.053 × 0.450 (긴 축 Z)
@@ -45,7 +50,7 @@ namespace GetOut.Interaction.Network
         //   마취총 0.900 × 0.053 × 0.187 (X)          테이저   0.350 × 0.105 × 0.243 (X)
         //   케이블타이 0.290 × 0.055 × 0.290
         //
-        // 긴 축이 X 면 Euler(0,-90,0) 이 X 를 +Z 로 보내고, Z 면 그대로 두면 된다.
+        // 축척은 「원래 길이 × 이 값 × 뼈 축척 1.22 = 원하는 길이」로 푼다.
         private readonly struct Grip
         {
             public readonly Vector3 LocalPosition;
@@ -203,25 +208,31 @@ namespace GetOut.Interaction.Network
         {
             switch (kind)
             {
-                // 야구방망이 — 0.8 × 0.9 × 1.22 = 약 0.88m. 절반 0.36 만큼 앞으로 밀어 손잡이가 손에 오게.
+                // 야구방망이 — 손잡이가 +X 쪽(얇은 끝)이라 +90 이다. -90 이면 굵은 타격부를 쥔다.
+                // 0.8 × 0.9 × 1.22 = 약 0.88m.
                 case HeldItemKind.BaseballBat:
-                    return new Grip(new Vector3(0f, 0f, 0.36f), new Vector3(0f, -90f, 0f), 0.9f);
-                // 프라이팬 — 긴 축이 이미 Z 다. 0.45 × 0.9 × 1.22 = 약 0.49m.
+                    return new Grip(new Vector3(0f, 0f, 0.36f), new Vector3(0f, 90f, 0f), 0.9f);
+                // 프라이팬 — 긴 축이 이미 Z 고 손잡이가 -Z 쪽이라 끝은 맞다. 다만 팬이 뒤집혀 있어
+                // 긴 축을 중심으로 180도 굴린다. 0.45 × 0.9 × 1.22 = 약 0.49m.
                 case HeldItemKind.FryingPan:
-                    return new Grip(new Vector3(0f, 0f, 0.20f), Vector3.zero, 0.9f);
-                // 빠루 — 0.7 × 0.8 × 1.22 = 약 0.68m.
+                    return new Grip(new Vector3(0f, 0f, 0.20f), new Vector3(0f, 0f, 180f), 0.9f);
+                // 빠루 — 갈고리가 -X 쪽이다. 갈고리를 앞으로 보내고 평평한 끝을 쥔다.
+                // 0.7 × 0.8 × 1.22 = 약 0.68m.
                 case HeldItemKind.Crowbar:
-                    return new Grip(new Vector3(0f, 0f, 0.28f), new Vector3(0f, -90f, 0f), 0.8f);
-                // 가위 — 0.3 × 0.8 × 1.22 = 약 0.29m.
+                    return new Grip(new Vector3(0f, 0f, 0.28f), new Vector3(0f, 90f, 0f), 0.8f);
+                // 가위 — 손잡이 고리가 +X 쪽, 날이 -X 쪽이다. 날이 앞으로 가야 한다.
+                // 0.3 × 0.8 × 1.22 = 약 0.29m.
                 case HeldItemKind.Scissors:
-                    return new Grip(new Vector3(0f, 0f, 0.12f), new Vector3(0f, -90f, 0f), 0.8f);
-                // 마취총 — 원본이 0.9m 짜리 장총이라 가장 많이 줄인다. 0.9 × 0.65 × 1.22 = 약 0.71m.
+                    return new Grip(new Vector3(0f, 0f, 0.12f), new Vector3(0f, 90f, 0f), 0.8f);
+                // 마취총 — 개머리판이 -X, 총구가 +X 라 -90 이 맞다(총구가 앞으로 간다).
+                // 원본이 0.9m 짜리 장총이라 가장 많이 줄인다. 0.9 × 0.65 × 1.22 = 약 0.71m.
                 case HeldItemKind.TranquilizerGun:
                     return new Grip(new Vector3(0f, 0f, 0.29f), new Vector3(0f, -90f, 0f), 0.65f);
-                // 테이저건 — 0.35 × 0.7 × 1.22 = 약 0.30m.
+                // 테이저건 — 그립이 +X 쪽이다. 총구가 앞으로 가야 한다.
+                // 0.35 × 0.7 × 1.22 = 약 0.30m.
                 case HeldItemKind.TaserGun:
-                    return new Grip(new Vector3(0f, 0f, 0.12f), new Vector3(0f, -90f, 0f), 0.7f);
-                // 케이블타이 — 묶음이라 긴 축이 없다. 손 안에 작게 둔다.
+                    return new Grip(new Vector3(0f, 0f, 0.12f), new Vector3(0f, 90f, 0f), 0.7f);
+                // 케이블타이 — 묶음이라 잡는 끝이 없다. 손 안에 둔다.
                 case HeldItemKind.CableTie:
                     return new Grip(new Vector3(0f, 0f, 0.06f), Vector3.zero, 0.55f);
                 // 여기 오는 종류(락픽·함정)는 모형이 없어 실제로는 안 쓰인다 — 새 모형이 생겼을 때의 기본값.
