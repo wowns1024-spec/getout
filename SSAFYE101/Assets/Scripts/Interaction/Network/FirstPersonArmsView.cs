@@ -28,10 +28,10 @@ namespace GetOut.Interaction.Network
     // 골격은 <b>바인드 자세</b>에서 출발해 팔만 IK 로 화면 속 정해진 자리에 놓는다. 걷기·점프는
     // 아무것도 안 건드린다. 총을 쏘면 뒤로 밀리는 반동만 우리가 얹는다.
     //
-    // <b>휘두름만은 3인칭 애니메이션을 빌린다.</b> 근접 공격이 승인된 순간부터 그 공격의 회복 시간 동안
-    // 진짜 뼈의 회전을 통째로 베껴 섞는다 — 공격 클립이 곧 휘두름이라 따로 그릴 이유가 없고, 손목만
-    // 까딱이는 절차식 휘두름은 휘두름으로 안 읽힌다(사용자 지적 2026-09-17). 그 짧은 동안 걷기가 같이
-    // 실리는 것은 감수한다. 끝나면 고정 자세로 돌아온다.
+    // <b>휘두름도 우리가 그린다 — 3인칭 클립을 빌리지 않는다.</b> 한때 공격 동안만 진짜 뼈를 베껴 섞어
+    // 봤는데, 그러면 그 순간의 걷기·점프까지 같이 실리고 팔꿈치 단면이 화면에 든다. 대신 3인칭 공격 클립을
+    // 참고해 같은 궤적을 손 자리·각도의 키프레임으로 옮겼다(사용자 요청 2026-09-17): 도구를 45도 뒤로
+    // 들었다가 앞·아래로 그대로 내리친다. 길이는 그 공격의 회복 시간에 맞춘다(클립 배속과 같은 규칙).
     //
     // 손가락만은 진짜 손을 따른다 — 바인드 자세의 손은 쫙 편 손이라 도구를 쥔 것처럼 안 보이는데,
     // 애니메이션이 놓아 둔 손가락 굽힘은 걷든 뛰든 거의 안 변해서 그대로 빌려도 팔이 흔들리지 않는다.
@@ -91,11 +91,40 @@ namespace GetOut.Interaction.Network
         // 아래로 충분히 보내야 팔꿈치가 화면 밖에 머문다 — 구운 메시가 팔꿈치에서 잘려 있어 그 단면이 화면에 들면 속이 보인다.
         private static readonly Vector3 RightElbowHint = new Vector3(0.35f, -1.00f, -0.25f);
 
-        // 휘두름 — 근접 공격 동안만 3인칭 애니메이션을 빌린다. 붙는 것은 빠르게, 떨어지는 것은 천천히.
-        private const float SwingBlendInSeconds = 0.06f;
-        private const float SwingBlendOutSeconds = 0.15f;
-        // 회복 시간이 클립보다 길면(방망이 1.2초, 클립 0.77초) 남는 시간은 3인칭도 idle 이라 빌릴 게 없다.
+        // <b>휘두름 키프레임</b> — 3인칭 공격 클립(Punch)의 궤적을 손 자리 오프셋(카메라 기준 m)과
+        // 카메라 축 회전(앞뒤 기울기·좌우 돌림, 도)으로 옮긴 것. 0 = 시작, 1 = 끝.
+        //   들기: 도구를 45도 뒤로 젖히며 손을 오른쪽 위로 조금 올린다
+        //   치기: 앞·아래로 75도까지 넘기며 손을 앞·왼쪽·아래로 뻗는다 — 가장 빠른 구간
+        //   마무리: 넘긴 자리에서 잠깐 멈췄다가 제자리로
+        // 기울기 +는 도구 윗끝이 앞으로 넘어가는 쪽, 돌림 -는 왼쪽으로 쓸어 가는 쪽이다.
+        private readonly struct SwingKey
+        {
+            public readonly float Time;
+            public readonly float Pitch;
+            public readonly float Yaw;
+            public readonly Vector3 Offset;
+
+            public SwingKey(float time, float pitch, float yaw, Vector3 offset)
+            {
+                Time = time;
+                Pitch = pitch;
+                Yaw = yaw;
+                Offset = offset;
+            }
+        }
+
+        private static readonly SwingKey[] SwingKeys =
+        {
+            new SwingKey(0.00f, 0f, 0f, Vector3.zero),
+            new SwingKey(0.30f, -45f, 10f, new Vector3(0.04f, 0.05f, -0.04f)),
+            new SwingKey(0.55f, 75f, -25f, new Vector3(-0.08f, -0.05f, 0.10f)),
+            new SwingKey(0.72f, 60f, -20f, new Vector3(-0.06f, -0.06f, 0.08f)),
+            new SwingKey(1.00f, 0f, 0f, Vector3.zero),
+        };
+
+        // 회복 시간이 클립보다 길면(방망이 1.2초, 클립 0.77초) 남는 시간은 3인칭도 idle 이다 — 같은 규칙.
         private const float SwingMaxSeconds = 0.8f;
+        private const float SwingMinSeconds = 0.25f;
 
         // <b>쏘면 뒤로 밀린다</b>(1인칭에만). 위로 젖히는 것은 총구가 들려 어색해서 안 넣는다.
         private const float RecoilBackMeters = 0.05f;
@@ -158,8 +187,8 @@ namespace GetOut.Interaction.Network
         private bool _hasAttackSequence;
         private float _recoil;
         private float _recoilApplied;
-        private float _swingEndsAt = -1f;
-        private float _swingWeight;
+        private float _swingStartedAt = -100f;
+        private float _swingSeconds = 1f;
 
         public static FirstPersonArmsView GetOrAttach(GameObject avatar)
         {
@@ -468,25 +497,32 @@ namespace GetOut.Interaction.Network
             {
                 PoseOneHanded();
             }
-            BlendSwing();
         }
 
-        // 휘두르는 동안 진짜 뼈의 회전을 고정 자세 위에 섞는다. 골격 전체를 섞어야 어깨·척추까지
-        // 같이 돌아 휘두름이 팔만이 아니라 몸에서 나온다. 가중치 0 이면 아무것도 안 한다.
-        private void BlendSwing()
+        // 지금 휘두름의 어느 지점인가 — 키프레임 사이를 부드럽게 잇는다. 휘두르는 중이 아니면 0 자세.
+        private void EvaluateSwing(out float pitch, out float yaw, out Vector3 offset)
         {
-            if (_swingWeight <= 0f)
+            pitch = 0f;
+            yaw = 0f;
+            offset = Vector3.zero;
+            float t = (Time.time - _swingStartedAt) / _swingSeconds;
+            if (t <= 0f || t >= 1f)
             {
                 return;
             }
-            for (int i = 0; i < _bones.Count; i++)
+            for (int i = 1; i < SwingKeys.Length; i++)
             {
-                BoneLink link = _bones[i];
-                if (link.Real == null || link.Copy == null)
+                SwingKey a = SwingKeys[i - 1];
+                SwingKey b = SwingKeys[i];
+                if (t > b.Time)
                 {
                     continue;
                 }
-                link.Copy.localRotation = Quaternion.Slerp(link.Copy.localRotation, link.Real.localRotation, _swingWeight);
+                float u = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a.Time, b.Time, t));
+                pitch = Mathf.Lerp(a.Pitch, b.Pitch, u);
+                yaw = Mathf.Lerp(a.Yaw, b.Yaw, u);
+                offset = Vector3.Lerp(a.Offset, b.Offset, u);
+                return;
             }
         }
 
@@ -513,7 +549,8 @@ namespace GetOut.Interaction.Network
             Transform eye = _eye.transform;
             float armLength = Vector3.Distance(_fpRightUpperArm.position, _fpRightLowerArm.position)
                               + Vector3.Distance(_fpRightLowerArm.position, _fpRightHand.position);
-            Vector3 target = eye.TransformPoint(RightHandLocal);
+            EvaluateSwing(out float swingPitch, out float swingYaw, out Vector3 swingOffset);
+            Vector3 target = eye.TransformPoint(RightHandLocal + swingOffset);
             Vector3 hint = _fpRightUpperArm.position + eye.TransformDirection(RightElbowHint) * armLength;
             PlaceArm(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, target, hint);
             Vector3 forearm = _fpRightHand.position - _fpRightLowerArm.position;
@@ -526,7 +563,9 @@ namespace GetOut.Interaction.Network
                     stand = eye.forward;
                 }
                 // +Y(손목→손가락)를 아래팔 방향에, +Z(도구가 서는 쪽)를 화면 위쪽에 맞춘다.
-                _fpRightHand.rotation = Quaternion.LookRotation(stand.normalized, forearm) * Quaternion.Euler(RightHandEuler);
+                // 휘두름은 그 위에 카메라 축으로 돈다 — 앞뒤 기울기는 카메라 오른쪽 축, 좌우 돌림은 카메라 위 축.
+                Quaternion rest = Quaternion.LookRotation(stand.normalized, forearm) * Quaternion.Euler(RightHandEuler);
+                _fpRightHand.rotation = Quaternion.AngleAxis(swingYaw, eye.up) * Quaternion.AngleAxis(swingPitch, eye.right) * rest;
             }
 
             Vector3 leftTarget = _fpLeftUpperArm.position
@@ -579,7 +618,7 @@ namespace GetOut.Interaction.Network
             b.rotation = Quaternion.FromToRotation(c.position - pb, target - pb) * b.rotation;
         }
 
-        // 공격 승인 순번이 오르면 무기에 따라 갈린다 — 총은 반동, 근접은 휘두름(애니메이션 빌림).
+        // 공격 승인 순번이 오르면 무기에 따라 갈린다 — 총은 반동, 근접은 휘두름 키프레임 시작.
         private void TrackAttack()
         {
             if (_state == null)
@@ -602,12 +641,10 @@ namespace GetOut.Interaction.Network
                 }
                 else if (weapon == HeldItemKind.FryingPan || weapon == HeldItemKind.BaseballBat)
                 {
-                    _swingEndsAt = Time.time + Mathf.Clamp(_state.AttackRecoverySeconds, SwingBlendInSeconds, SwingMaxSeconds);
+                    _swingStartedAt = Time.time;
+                    _swingSeconds = Mathf.Clamp(_state.AttackRecoverySeconds, SwingMinSeconds, SwingMaxSeconds);
                 }
             }
-            bool swinging = Time.time < _swingEndsAt;
-            _swingWeight = Mathf.MoveTowards(_swingWeight, swinging ? 1f : 0f,
-                Time.deltaTime / (swinging ? SwingBlendInSeconds : SwingBlendOutSeconds));
             if (_recoil > 0f)
             {
                 _recoil = Mathf.MoveTowards(_recoil, 0f, Time.deltaTime / RecoilRecoverSeconds);
