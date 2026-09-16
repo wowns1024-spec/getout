@@ -30,6 +30,17 @@ namespace GetOut.Interaction.Network
         // 구운 메시가 있는 곳 — 에디터 도구의 저장 폴더와 같은 이름이어야 한다.
         private const string ResourceFolder = "FirstPersonArms/";
 
+        // <b>팔을 화면 안으로 올린다.</b>
+        //
+        // 진짜 뼈를 그대로 쓰면 3인칭 차렷 자세를 그대로 물려받아, 팔이 눈보다 0.7m 아래에 놓인다 —
+        // 75° 를 내려다봐야 보인다(실측 2026-09-16). 그래서 <b>복제한 팔</b>을 따로 세워 어깨에서
+        // 한 번 더 돌린다. 진짜 팔은 건드리지 않으므로 남의 화면에 보이는 자세도, 그림자도 그대로다.
+        //
+        // 돌리는 축을 뼈의 로컬 축이 아니라 <b>몸 기준</b>으로 잡는다. 뼈의 로컬 축은 모델마다 달라서
+        // 값을 다시 잡아야 하지만, "몸의 오른쪽 축으로 앞으로 들어 올린다"는 모델이 바뀌어도 같다.
+        private const float RaiseDegrees = 42f;      // 몸 오른쪽 축 둘레 — 앞으로 들어 올리는 각
+        private const float InwardDegrees = 10f;     // 몸 위쪽 축 둘레 — 화면 가운데로 모으는 각
+
         // 원본 렌더러와 그 짝으로 세운 팔 렌더러. 원본이 꺼지면 팔도 꺼져야 해서 짝을 들고 있는다.
         private readonly struct Pair
         {
@@ -43,7 +54,25 @@ namespace GetOut.Interaction.Network
             }
         }
 
+        // 진짜 뼈 ↔ 1인칭용 복제 뼈. 복제는 매 프레임 진짜 것의 로컬값을 베끼고, 사슬의 뿌리에서만
+        // 「화면으로 올리는」 보정을 한 번 더 얹는다.
+        private readonly struct BoneLink
+        {
+            public readonly Transform Real;
+            public readonly Transform Copy;
+
+            public BoneLink(Transform real, Transform copy)
+            {
+                Real = real;
+                Copy = copy;
+            }
+        }
+
         private readonly List<Pair> _pairs = new List<Pair>();
+        private readonly List<BoneLink> _bones = new List<BoneLink>();
+        private readonly List<BoneLink> _chainRoots = new List<BoneLink>();
+        private readonly Dictionary<Transform, Transform> _boneMap = new Dictionary<Transform, Transform>();
+        private Transform _fpRightHand;
         private NetworkObject _networkObject;
         private bool _resolved;
         private bool _built;
@@ -60,6 +89,17 @@ namespace GetOut.Interaction.Network
         {
             FirstPersonArmsView view = avatar != null ? avatar.GetComponent<FirstPersonArmsView>() : null;
             return view != null && view._built;
+        }
+
+        // 1인칭 오른손 뼈 — 도구를 여기에 달아야 <b>올라온 팔</b>과 같이 움직인다.
+        //
+        // 진짜 손에 달아 두면 내 화면에서만 도구가 골반에 남는다. 남의 화면은 그대로 진짜 손이다
+        // (1인칭 팔은 내 피어에만 있으므로 각자 제 것을 본다).
+        public static bool TryGetSocketParent(GameObject avatar, out Transform hand)
+        {
+            FirstPersonArmsView view = avatar != null ? avatar.GetComponent<FirstPersonArmsView>() : null;
+            hand = view != null && view._built ? view._fpRightHand : null;
+            return hand != null;
         }
 
         // LateUpdate 인 이유는 HeldItemHandView 와 같다 — 아바타 모델이 늦게 붙을 수 있어서, 설 때까지
@@ -82,6 +122,7 @@ namespace GetOut.Interaction.Network
                 TryBuild();
                 return;
             }
+            FollowRealArms();
             MirrorSourceState();
         }
 
@@ -91,6 +132,11 @@ namespace GetOut.Interaction.Network
             if (sources.Length == 0)
             {
                 // 아바타 모델이 아직 안 붙었다 — 다음 프레임에 다시 본다.
+                return;
+            }
+            if (!TryBuildArmCopies())
+            {
+                // 휴머노이드 뼈가 아직 안 잡혔다 — 다음 프레임에 다시 본다.
                 return;
             }
             for (int i = 0; i < sources.Length; i++)
@@ -133,10 +179,19 @@ namespace GetOut.Interaction.Network
 
             SkinnedMeshRenderer renderer = holder.AddComponent<SkinnedMeshRenderer>();
             renderer.sharedMesh = arms;
-            // <b>뼈를 그대로 꽂는다.</b> 구운 메시가 원본의 bones 순서·bindposes 를 지키고 있어서
-            // 이 한 줄로 실제 팔을 따라간다.
-            renderer.bones = source.bones;
-            renderer.rootBone = source.rootBone;
+            // <b>뼈를 순서 그대로 꽂되, 팔만 복제본으로 바꿔 끼운다.</b> 구운 메시가 원본의 bones 순서·
+            // bindposes 를 지키고 있어서 배열 자리는 그대로 두면 된다. 팔이 아닌 뼈는 정점이 하나도
+            // 안 실려 있으므로 진짜 것을 가리켜도 그려지는 것에 영향이 없다.
+            Transform[] bones = source.bones;
+            Transform[] remapped = new Transform[bones.Length];
+            for (int i = 0; i < bones.Length; i++)
+            {
+                remapped[i] = bones[i] != null && _boneMap.TryGetValue(bones[i], out Transform copy) ? copy : bones[i];
+            }
+            renderer.bones = remapped;
+            renderer.rootBone = source.rootBone != null && _boneMap.TryGetValue(source.rootBone, out Transform rootCopy)
+                ? rootCopy
+                : source.rootBone;
             renderer.sharedMaterials = source.sharedMaterials;
             renderer.quality = source.quality;
             // 경계를 손으로 안 잡는다 — 팔만 남은 메시의 경계는 원본과 달라서, 시야 밖 판정이 틀리면
@@ -146,6 +201,83 @@ namespace GetOut.Interaction.Network
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = source.receiveShadows;
             return renderer;
+        }
+
+        // 양팔 사슬을 통째로 복제한다. 사슬의 뿌리(위팔)만 진짜 부모(어깨)에 매달고, 그 아래는 복제끼리
+        // 잇는다 — 그래야 뿌리 하나만 돌려도 손끝까지 같이 올라온다.
+        private bool TryBuildArmCopies()
+        {
+            Animator animator = GetComponentInChildren<Animator>(true);
+            if (animator == null || !animator.isHuman)
+            {
+                return false;
+            }
+            Transform left = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            Transform right = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            if (left == null || right == null)
+            {
+                return false;
+            }
+            CopyChain(left, left.parent, true);
+            CopyChain(right, right.parent, true);
+            Transform realHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            if (realHand != null)
+            {
+                _boneMap.TryGetValue(realHand, out _fpRightHand);
+            }
+            return true;
+        }
+
+        private void CopyChain(Transform real, Transform parent, bool isChainRoot)
+        {
+            Transform copy = new GameObject("FP_" + real.name).transform;
+            copy.SetParent(parent, false);
+            copy.localPosition = real.localPosition;
+            copy.localRotation = real.localRotation;
+            copy.localScale = real.localScale;
+            _boneMap[real] = copy;
+            BoneLink link = new BoneLink(real, copy);
+            _bones.Add(link);
+            if (isChainRoot)
+            {
+                _chainRoots.Add(link);
+            }
+            for (int i = 0; i < real.childCount; i++)
+            {
+                CopyChain(real.GetChild(i), copy, false);
+            }
+        }
+
+        // 복제 팔이 진짜 팔을 따라가게 하고, 사슬 뿌리에서만 화면 쪽으로 들어 올린다.
+        //
+        // 로컬값을 먼저 통째로 베끼므로 <b>애니메이션이 그대로 실린다</b> — 휘두르면 복제도 휘두른다.
+        // 그 위에 얹는 보정은 어깨 각도 하나뿐이라 동작을 먹지 않는다.
+        private void FollowRealArms()
+        {
+            for (int i = 0; i < _bones.Count; i++)
+            {
+                BoneLink link = _bones[i];
+                if (link.Real == null || link.Copy == null)
+                {
+                    continue;
+                }
+                link.Copy.localPosition = link.Real.localPosition;
+                link.Copy.localRotation = link.Real.localRotation;
+                link.Copy.localScale = link.Real.localScale;
+            }
+            Quaternion lift = Quaternion.AngleAxis(-RaiseDegrees, transform.right);
+            for (int i = 0; i < _chainRoots.Count; i++)
+            {
+                BoneLink root = _chainRoots[i];
+                if (root.Real == null || root.Copy == null)
+                {
+                    continue;
+                }
+                // 왼팔·오른팔이 서로 반대로 모여야 가운데로 온다 — 어느 쪽인지는 몸 기준 x 부호가 말해 준다.
+                float side = Mathf.Sign(transform.InverseTransformPoint(root.Real.position).x);
+                Quaternion inward = Quaternion.AngleAxis(-InwardDegrees * side, transform.up);
+                root.Copy.rotation = inward * lift * root.Real.rotation;
+            }
         }
 
         // 원본이 꺼지면(파츠 교체·숨김) 팔도 같이 꺼진다. 원본이 사라졌으면 짝도 치운다.

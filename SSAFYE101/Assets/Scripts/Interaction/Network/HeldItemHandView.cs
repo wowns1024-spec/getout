@@ -170,6 +170,7 @@ namespace GetOut.Interaction.Network
             }
             // 팔이 늦게 설 수 있다 — 갈림이 바뀌었으면 그때 다시 건다(안 바뀌면 아무 일도 안 한다).
             ApplyFirstPersonVisibility();
+            ReparentSocketForFirstPerson();
             // 자세는 매 프레임 다시 잡는다 — 애니메이션이 방금 팔을 다시 놓았기 때문이다.
             Animator animator = GetComponentInChildren<Animator>(true);
             bool wantPose = _socket != null && _model != null && GripOf(_applied).TwoHanded;
@@ -562,6 +563,30 @@ namespace GetOut.Interaction.Network
             _socket.SetParent(hand, false);
             socket = _socket;
             return true;
+        }
+
+        // 도구를 <b>어느 손에 달지</b> 고른다.
+        //
+        // 1인칭 팔이 서 있으면 그쪽 손이다. 1인칭 팔은 화면 안으로 들어 올린 복제본이라, 진짜 손에
+        // 달아 두면 <b>내 화면에서만</b> 도구가 골반에 남아 빈손으로 휘두르는 그림이 된다.
+        // 남의 화면은 그대로 진짜 손이다 — 1인칭 팔은 내 피어에만 있기 때문이다.
+        //
+        // 두 손의 로컬 좌표계가 같아서(복제가 진짜 것의 로컬값을 그대로 베낀다) 옮겨 달 때
+        // 쥔 자세를 다시 잡을 필요가 없다.
+        private void ReparentSocketForFirstPerson()
+        {
+            if (_socket == null || _networkObject == null || !_networkObject.HasInputAuthority)
+            {
+                return;
+            }
+            Transform want = FirstPersonArmsView.TryGetSocketParent(gameObject, out Transform fpHand)
+                ? fpHand
+                : null;
+            if (want == null || _socket.parent == want)
+            {
+                return;
+            }
+            _socket.SetParent(want, false);
         }
 
         private void Rebuild(Transform socket, HeldItemKind kind)
