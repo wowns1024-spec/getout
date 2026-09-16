@@ -94,6 +94,8 @@ namespace GetOut.Interaction.Network
         private readonly Dictionary<Transform, Transform> _boneMap = new Dictionary<Transform, Transform>();
         private Transform _fpRightHand;
         private Transform _rigRoot;
+        private GetOut.Core.IInteractionStateQuery _state;
+        private Transform _realLowerArm;
         private Transform _fpRightUpperArm;
         private Transform _fpLeftUpperArm;
         private NetworkObject _networkObject;
@@ -134,6 +136,10 @@ namespace GetOut.Interaction.Network
                 _networkObject = GetComponent<NetworkObject>();
                 _resolved = true;
             }
+            if (_state == null)
+            {
+                _state = GetComponent<GetOut.Core.IInteractionStateQuery>();
+            }
             if (_networkObject == null || !_networkObject.HasInputAuthority)
             {
                 // 남의 아바타 — 할 일이 없다. 다시 물어볼 일도 없다.
@@ -145,6 +151,7 @@ namespace GetOut.Interaction.Network
                 TryBuild();
                 return;
             }
+            TrackArmMotion();
             FollowRealArms();
             MirrorSourceState();
         }
@@ -262,6 +269,7 @@ namespace GetOut.Interaction.Network
             _rigRoot.localRotation = Quaternion.Euler(RigLocalEuler);
             CopyChain(skeleton, _rigRoot, true);
 
+            _realLowerArm = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
             _boneMap.TryGetValue(animator.GetBoneTransform(HumanBodyBones.RightHand) ?? skeleton, out _fpRightHand);
             _boneMap.TryGetValue(animator.GetBoneTransform(HumanBodyBones.RightUpperArm) ?? skeleton, out _fpRightUpperArm);
             _boneMap.TryGetValue(animator.GetBoneTransform(HumanBodyBones.LeftUpperArm) ?? skeleton, out _fpLeftUpperArm);
@@ -354,7 +362,7 @@ namespace GetOut.Interaction.Network
                     continue;
                 }
                 bool on = pair.Source.enabled && pair.Source.gameObject.activeInHierarchy
-                          && pair.Arms.sharedMesh != null;
+                          && pair.Arms.sharedMesh != null && ShouldShow;
                 if (pair.Arms.enabled != on)
                 {
                     pair.Arms.enabled = on;
@@ -365,6 +373,50 @@ namespace GetOut.Interaction.Network
                 // 아바타 모델이 통째로 갈렸다 — 다시 세운다.
                 _built = false;
             }
+        }
+
+        // <b>보여줄 이유가 있을 때만 내보낸다</b>(사용자 확정 2026-09-17).
+        //
+        // 1인칭 팔이 가장 어색한 자리가 맨손으로 가만히 선 자세다 — 들고 있는 것도 없고 움직이지도
+        // 않는데 팔만 화면에 떠 있다. 그 자세를 화면에 맞추려다 여러 판을 헛돌았다. 이유가 있을 때만
+        // 내보내면 그 경우가 통째로 사라진다.
+        //
+        // 이유는 둘이다. <b>무언가를 들었거나</b>, <b>팔이 실제로 크게 움직이거나</b>(점프·휘두름·허우적).
+        //
+        // 「점프 중인가」를 직접 묻지 않는 이유는 그게 Player 의 상태이고 계약에 없기 때문이다. 대신
+        // 팔 뼈가 <b>초당 몇 도로 도는지</b>를 재면 점프든 휘두름이든 다 걸리고, 남의 계약이 바뀌어도
+        // 흔들리지 않는다. 문턱은 걸을 때의 팔 흔들림보다 위, 점프·휘두름보다 아래에 둔다.
+        private const float MotionDegreesPerSecond = 150f;
+        // 문턱을 잠깐 넘었다고 한 프레임만 번쩍이면 더 어색하다 — 넘은 뒤 이만큼은 남긴다.
+        private const float MotionHoldSeconds = 0.35f;
+
+        private Quaternion _lastArmRotation = Quaternion.identity;
+        private bool _hasLastArmRotation;
+        private float _visibleUntil;
+
+        private bool ShouldShow =>
+            (_state != null && _state.HeldItem != GetOut.Core.HeldItemKind.None) || Time.time < _visibleUntil;
+
+        // 진짜 아래팔이 프레임 사이에 얼마나 돌았는지 — 복제본이 아니라 원본을 본다(복제본은 원본을
+        // 베끼므로 같은 값이지만, 원본이 기준이어야 「팔이 실제로 움직였나」가 된다).
+        private void TrackArmMotion()
+        {
+            Transform arm = _realLowerArm;
+            if (arm == null || Time.deltaTime <= 0f)
+            {
+                return;
+            }
+            Quaternion now = arm.localRotation;
+            if (_hasLastArmRotation)
+            {
+                float speed = Quaternion.Angle(_lastArmRotation, now) / Time.deltaTime;
+                if (speed >= MotionDegreesPerSecond)
+                {
+                    _visibleUntil = Time.time + MotionHoldSeconds;
+                }
+            }
+            _lastArmRotation = now;
+            _hasLastArmRotation = true;
         }
 
         private bool IsOurs(SkinnedMeshRenderer renderer)

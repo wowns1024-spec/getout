@@ -35,7 +35,17 @@ namespace GetOut.Interaction.Editor
 
         [SerializeField] private string _outputFolder = DefaultOutputFolder;
         [SerializeField] private float _armWeightThreshold = 0.5f;
-        [SerializeField] private bool _includeShoulder;
+        // <b>어디서부터 팔로 볼 것인가.</b> 1인칭에서는 팔꿈치 아래만 쓴다 — 위팔부터 구우면 리그를
+        // 어디에 놓아도 어깨가 화면에 들어온다(실측 2026-09-16: "뭔 어깨를 보여주노"). 3인칭 참고용으로
+        // 통째로 굽고 싶을 때만 위팔·어깨를 고른다.
+        public enum ArmStart
+        {
+            LowerArm,   // 팔꿈치 아래 — 1인칭 기본
+            UpperArm,
+            Shoulder,
+        }
+
+        [SerializeField] private ArmStart _armStart = ArmStart.LowerArm;
         [SerializeField] private bool _keepPartialTriangles;
 
         private Vector2 _scroll;
@@ -68,9 +78,9 @@ namespace GetOut.Interaction.Editor
             _armWeightThreshold = EditorGUILayout.Slider(
                 new GUIContent("팔 가중치 문턱", "이 값 이상이 팔 뼈에 실린 정점만 남긴다"),
                 _armWeightThreshold, 0.05f, 0.95f);
-            _includeShoulder = EditorGUILayout.Toggle(
-                new GUIContent("어깨까지 포함", "끄면 위팔부터. 켜면 어깨가 붙어 겨드랑이가 덜 뚫린다"),
-                _includeShoulder);
+            _armStart = (ArmStart)EditorGUILayout.EnumPopup(
+                new GUIContent("시작 뼈", "1인칭은 팔꿈치 아래(LowerArm)만 쓴다 — 위팔부터면 어깨가 화면에 들어온다"),
+                _armStart);
             _keepPartialTriangles = EditorGUILayout.Toggle(
                 new GUIContent("걸친 삼각형도 남김", "세 점 중 하나만 팔이어도 남긴다 — 경계가 넓어지는 대신 너덜해진다"),
                 _keepPartialTriangles);
@@ -81,7 +91,7 @@ namespace GetOut.Interaction.Editor
                 if (GUILayout.Button("굽기", GUILayout.Height(30f)))
                 {
                     _report = Bake(_sourcePrefab, _outputFolder, _armWeightThreshold,
-                        _includeShoulder, _keepPartialTriangles,
+                        _armStart, _keepPartialTriangles,
                         _includeVariants ? _variantFolder : null);
                 }
             }
@@ -99,7 +109,7 @@ namespace GetOut.Interaction.Editor
         // --- 굽기 ---
 
         private static string Bake(GameObject sourcePrefab, string outputFolder, float threshold,
-            bool includeShoulder, bool keepPartialTriangles, string variantFolder = null)
+            ArmStart armStart, bool keepPartialTriangles, string variantFolder = null)
         {
             StringBuilder report = new StringBuilder();
             GameObject instance = null;
@@ -125,7 +135,7 @@ namespace GetOut.Interaction.Editor
                     return "모델을 인스턴스화하지 못했다";
                 }
 
-                if (!TryCollectArmBones(instance, includeShoulder, out HashSet<Transform> armBones, out string how))
+                if (!TryCollectArmBones(instance, armStart, out HashSet<Transform> armBones, out string how))
                 {
                     return "팔 뼈를 찾지 못했다 — 휴머노이드 매핑도 이름 규칙도 안 맞는다";
                 }
@@ -518,7 +528,7 @@ namespace GetOut.Interaction.Editor
 
         // <b>위팔(또는 어깨)부터 아래 전부</b>를 팔로 본다. 손가락을 하나하나 열거하지 않는 이유는
         // 비틀림 뼈(twist)나 장비 부착점처럼 매핑에 없는 뼈가 팔에 섞여 있어도 같이 잡히기 때문이다.
-        private static bool TryCollectArmBones(GameObject instance, bool includeShoulder,
+        private static bool TryCollectArmBones(GameObject instance, ArmStart armStart,
             out HashSet<Transform> bones, out string how)
         {
             bones = new HashSet<Transform>();
@@ -527,10 +537,8 @@ namespace GetOut.Interaction.Editor
             Animator animator = instance.GetComponentInChildren<Animator>(true);
             if (animator != null && animator.isHuman)
             {
-                AddSubtree(bones, animator.GetBoneTransform(
-                    includeShoulder ? HumanBodyBones.LeftShoulder : HumanBodyBones.LeftUpperArm));
-                AddSubtree(bones, animator.GetBoneTransform(
-                    includeShoulder ? HumanBodyBones.RightShoulder : HumanBodyBones.RightUpperArm));
+                AddSubtree(bones, animator.GetBoneTransform(LeftBoneOf(armStart)));
+                AddSubtree(bones, animator.GetBoneTransform(RightBoneOf(armStart)));
                 if (bones.Count > 0)
                 {
                     return true;
@@ -543,9 +551,15 @@ namespace GetOut.Interaction.Editor
             foreach (Transform bone in instance.GetComponentsInChildren<Transform>(true))
             {
                 string name = bone.name.ToLowerInvariant();
-                bool isArmRoot = (name.Contains("upperarm") || name.Contains("upper_arm")
-                                  || name.Contains("arm_upper") || (includeShoulder && name.Contains("shoulder")))
-                                 && !name.Contains("twist");
+                if (name.Contains("twist"))
+                {
+                    continue;
+                }
+                bool isArmRoot =
+                    armStart == ArmStart.LowerArm
+                        ? name.Contains("lowerarm") || name.Contains("forearm") || name.Contains("lower_arm")
+                        : name.Contains("upperarm") || name.Contains("upper_arm") || name.Contains("arm_upper")
+                          || (armStart == ArmStart.Shoulder && name.Contains("shoulder"));
                 if (isArmRoot)
                 {
                     AddSubtree(bones, bone);
@@ -553,6 +567,16 @@ namespace GetOut.Interaction.Editor
             }
             return bones.Count > 0;
         }
+
+        private static HumanBodyBones LeftBoneOf(ArmStart start) =>
+            start == ArmStart.Shoulder ? HumanBodyBones.LeftShoulder
+            : start == ArmStart.UpperArm ? HumanBodyBones.LeftUpperArm
+            : HumanBodyBones.LeftLowerArm;
+
+        private static HumanBodyBones RightBoneOf(ArmStart start) =>
+            start == ArmStart.Shoulder ? HumanBodyBones.RightShoulder
+            : start == ArmStart.UpperArm ? HumanBodyBones.RightUpperArm
+            : HumanBodyBones.RightLowerArm;
 
         private static void AddSubtree(HashSet<Transform> bones, Transform root)
         {
