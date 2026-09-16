@@ -540,6 +540,20 @@ namespace GetOut.Interaction.Network
             }
             Fold(_fpRightLowerArm, _fpRightHand);
             Fold(_fpLeftLowerArm, _fpLeftHand);
+            // <b>두 손 총을 들면 왼팔을 접는다.</b>
+            //
+            // 총은 조준 각도를 따라 매 프레임 움직이는데 1인칭 팔은 자세가 얼어 있다 — 왼손이 총을
+            // 따라가지 못해 총열을 뚫고 나온다(사용자 지적 2026-09-17: "관통되어 보임").
+            //
+            // 왼손을 총에 붙여 따라다니게 만들 수도 있지만, 그러면 얼려 둔 이유(3인칭 동작이 안 실리게)가
+            // 무너진다. 총은 제 모형이 이미 화면을 채우므로 받치는 손이 없어도 그림이 성립한다.
+            if (_state != null
+                && (_state.HeldItem == GetOut.Core.HeldItemKind.TranquilizerGun
+                    || _state.HeldItem == GetOut.Core.HeldItemKind.TaserGun)
+                && _fpLeftLowerArm != null)
+            {
+                _fpLeftLowerArm.localScale = Vector3.zero;
+            }
         }
 
         private void Fold(Transform lowerArm, Transform hand)
