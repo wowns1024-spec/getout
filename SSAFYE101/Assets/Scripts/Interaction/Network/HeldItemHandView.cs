@@ -450,24 +450,42 @@ namespace GetOut.Interaction.Network
         private static bool TryComputeGunTargets(Transform root, Animator animator, HeldItemKind kind, Vector3 aimDirection,
             out Vector3 aimPos, out Quaternion aimRot, out Vector3 supportPos, out Vector3 rightHint, out Vector3 leftHint)
         {
+            if (root == null || animator == null || !animator.isHuman)
+            {
+                aimPos = Vector3.zero;
+                aimRot = Quaternion.identity;
+                supportPos = Vector3.zero;
+                rightHint = Vector3.zero;
+                leftHint = Vector3.zero;
+                return false;
+            }
+            return TryComputeGunTargets(kind,
+                animator.GetBoneTransform(HumanBodyBones.RightUpperArm),
+                animator.GetBoneTransform(HumanBodyBones.RightLowerArm),
+                animator.GetBoneTransform(HumanBodyBones.RightHand),
+                animator.GetBoneTransform(HumanBodyBones.LeftUpperArm),
+                aimDirection, root.up, root.right, root.forward,
+                out aimPos, out aimRot, out supportPos, out rightHint, out leftHint);
+        }
+
+        // 뼈와 축을 직접 받는 갈래 — 1인칭 팔(FirstPersonArmsView)이 <b>복제 골격</b>과 <b>카메라 축</b>으로
+        // 같은 계산을 돌리려고 쓴다. 3인칭은 몸 축(up = 몸의 위)으로 풀어 위아래를 보면 팔이 따라 오르내리고,
+        // 1인칭은 카메라 축으로 풀어 화면에서 안 움직인다. 식은 하나, 축만 다르다.
+        internal static bool TryComputeGunTargets(HeldItemKind kind,
+            Transform rightUpper, Transform rightFore, Transform rightHand, Transform leftUpper,
+            Vector3 aimDirection, Vector3 up, Vector3 right, Vector3 forward,
+            out Vector3 aimPos, out Quaternion aimRot, out Vector3 supportPos, out Vector3 rightHint, out Vector3 leftHint)
+        {
             aimPos = Vector3.zero;
             aimRot = Quaternion.identity;
             supportPos = Vector3.zero;
             rightHint = Vector3.zero;
             leftHint = Vector3.zero;
-            if (root == null || animator == null || !animator.isHuman)
-            {
-                return false;
-            }
             Grip grip = GripOf(kind);
             if (!grip.TwoHanded)
             {
                 return false;
             }
-            Transform rightUpper = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
-            Transform rightFore = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
-            Transform rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
-            Transform leftUpper = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
             if (rightUpper == null || rightFore == null || rightHand == null || leftUpper == null)
             {
                 return false;
@@ -480,12 +498,12 @@ namespace GetOut.Interaction.Network
                 + Vector3.Distance(rightFore.position, rightHand.position);
 
             // 겨누는 방향을 축 셋으로 푼다. 몸의 축을 그대로 쓰면 위아래를 봐도 총이 수평으로 남는다.
-            Vector3 aimForward = aimDirection.sqrMagnitude > 1e-6f ? aimDirection.normalized : root.forward;
-            Vector3 aimRight = Vector3.Cross(root.up, aimForward);
+            Vector3 aimForward = aimDirection.sqrMagnitude > 1e-6f ? aimDirection.normalized : forward;
+            Vector3 aimRight = Vector3.Cross(up, aimForward);
             if (aimRight.sqrMagnitude < 1e-6f)
             {
                 // 똑바로 위나 아래를 볼 때 — 가로축이 정해지지 않으므로 몸의 오른쪽을 쓴다.
-                aimRight = root.right;
+                aimRight = right;
             }
             aimRight = aimRight.normalized;
             Vector3 aimUp = Vector3.Cross(aimForward, aimRight).normalized;
@@ -506,8 +524,8 @@ namespace GetOut.Interaction.Network
             //
             // <b>여기도 팔 길이 배수다.</b> 절대 미터로 두면 캐릭터를 바꿨을 때(커스터마이징) 큰 몸에서는
             // 힘이 약해지고 작은 몸에서는 과해진다. 이 파일에서 길이를 다루는 값은 전부 팔 길이 기준이다.
-            Vector3 hintOffset = (-root.up * 0.92f - root.forward * 0.15f) * armLength;
-            Vector3 hintSide = root.right * (0.37f * armLength);
+            Vector3 hintOffset = (-up * 0.92f - forward * 0.15f) * armLength;
+            Vector3 hintSide = right * (0.37f * armLength);
             rightHint = rightUpper.position + hintOffset + hintSide;
             leftHint = leftUpper.position + hintOffset - hintSide;
             return true;
@@ -521,7 +539,7 @@ namespace GetOut.Interaction.Network
         //
         // pole 은 팔꿈치가 향할 쪽이다. 이게 없으면 접히는 평면이 정해지지 않아 팔꿈치가
         // 프레임마다 아무 쪽으로나 뒤집힌다.
-        private static void SolveTwoBoneIk(Transform a, Transform b, Transform c, Vector3 target, Vector3 pole)
+        internal static void SolveTwoBoneIk(Transform a, Transform b, Transform c, Vector3 target, Vector3 pole)
         {
             Vector3 pa = a.position;
             Vector3 pb = b.position;
@@ -711,6 +729,9 @@ namespace GetOut.Interaction.Network
             Transform found = prefab.transform.Find("Visuals/Kind_" + kind);
             return found != null ? found.gameObject : null;
         }
+
+        // 두 손으로 드는 것인가 — 1인칭 팔이 자세 갈래를 고를 때 읽는다.
+        internal static bool IsTwoHanded(HeldItemKind kind) => GripOf(kind).TwoHanded;
 
         private static Grip GripOf(HeldItemKind kind)
         {

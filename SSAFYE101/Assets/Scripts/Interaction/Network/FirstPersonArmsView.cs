@@ -1,11 +1,12 @@
 using System.Collections.Generic;
 using Fusion;
+using GetOut.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace GetOut.Interaction.Network
 {
-    // 1인칭에서 <b>내 팔</b>을 보여준다 — 구워 둔 팔 전용 메시를 아바타의 실제 팔 뼈에 물려 한 벌 더 그린다.
+    // 1인칭에서 <b>내 팔</b>을 보여준다 — 구워 둔 팔 전용 메시를 카메라 밑의 복제 골격에 물려 한 벌 더 그린다.
     //
     // <b>왜 필요한가.</b> PlayerLookController 가 내 아바타의 렌더러를 전부 ShadowsOnly 로 돌린다.
     // 1인칭에서 제 몸통·머리가 보이면 안 되니 맞는 처리인데, `GetComponentsInChildren<Renderer>()` 가
@@ -15,16 +16,30 @@ namespace GetOut.Interaction.Network
     // 몸통·다리와 같이 들어 있다. 껐다 켜는 것으로는 팔만 남길 수 없어서, 팔 정점만 남긴 메시를 미리
     // 구워 둔다(에디터 도구: GetOut/Interaction/1인칭 팔 메시 굽기).
     //
-    // <b>카메라 자식으로 안 붙인다.</b> 구운 메시의 bones·bindposes 가 원본 그대로라, 아바타의 진짜 팔
-    // 뼈를 같은 순서로 꽂으면 <b>실제 팔이 있는 자리에 그대로</b> 그려진다. 그래서 1인칭 전용 애니메이션이
-    // 필요 없다 — 휘두름도 손목 스냅도 3인칭과 같은 뼈에서 온다. 손에 든 도구도 같은 손 뼈에 달려 있으니
-    // 팔과 어긋날 수가 없다.
+    // <b>3인칭 애니메이션을 따라가지 않는다 — 이것이 이 뷰의 핵심 결정이다.</b>
+    //
+    // 처음에는 진짜 뼈의 회전을 매 프레임 베껴 왔다. 그러면 휘두름이 공짜로 실리지만 걷기·점프도
+    // 같이 실린다 — 걸으면 소총이 내려가고 점프하면 총 든 채 만세를 했다. 자세를 「서 있을 때」
+    // 한 장 찍어 얼려 보려 했지만 그 순간을 잡을 수가 없었다(달리다 바꾸면 달리는 자세가 굳고,
+    // 착지 클립이 끝나기 전에 찍으면 만세가 굳는다). 2026-09-17 에 그 방향을 버렸다.
+    //
+    // 1인칭 팔은 <b>흉내 내는 팔</b>이다. 든 것에 맞는 자세 하나를 화면 기준으로 잡아 두고, 카메라가
+    // 어디를 보든 그 자리에 그대로 있으면 된다 — 1인칭 슈터의 뷰모델이 원래 그렇다. 그래서 복제
+    // 골격은 <b>바인드 자세</b>에서 출발해 팔만 IK 로 화면 속 정해진 자리에 놓는다. 걷기·점프는
+    // 아무것도 안 건드린다. 총을 쏘면 뒤로 밀리는 반동만 우리가 얹는다.
+    //
+    // 손가락만은 진짜 손을 따른다 — 바인드 자세의 손은 쫙 편 손이라 도구를 쥔 것처럼 안 보이는데,
+    // 애니메이션이 놓아 둔 손가락 굽힘은 걷든 뛰든 거의 안 변해서 그대로 빌려도 팔이 흔들리지 않는다.
     //
     // 그림자는 원본이 계속 진다(ShadowsOnly 로 남아 있다). 그래서 이 렌더러는 그림자를 끈다 — 안 끄면
     // 같은 팔이 그림자를 두 번 던진다.
     //
     // <b>입력 권한자에서만 돈다.</b> 남의 아바타는 원래 몸이 다 보이므로 팔을 한 벌 더 그릴 이유가 없다.
+    //
+    // <b>HeldItemHandView 보다 먼저 돈다.</b> 저쪽이 총의 소켓을 월드 회전으로 박는데 소켓은 이 팔의
+    // 손에 달려 있다. 손을 먼저 놓아야 그 위에 박은 각도가 같은 프레임에 맞는다.
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(-50)]
     public sealed class FirstPersonArmsView : MonoBehaviour
     {
         // 구운 메시가 있는 곳 — 에디터 도구의 저장 폴더와 같은 이름이어야 한다.
@@ -32,79 +47,37 @@ namespace GetOut.Interaction.Network
 
         // <b>팔 뿌리를 카메라 밑에 단다 — 어깨가 아니라.</b>
         //
-        // 처음에는 진짜 어깨에 매달고 각도만 들어 올렸다. 그런데 이 캐릭터는 머리가 커서 카메라가
-        // 어깨보다 <b>0.66m 위, 0.26m 앞</b>에 있고 위팔~손 길이는 0.25m 뿐이다(실측 2026-09-16).
-        // 어깨를 축으로 아무리 돌려도 손이 닿는 최고점이 카메라 아래 0.41m 라, 50도 넘게 내려다봐야
-        // 보이는 것은 그대로였다. 어깨 회전으로는 풀리지 않는 문제다.
+        // 이 캐릭터는 머리가 커서 카메라가 어깨보다 <b>0.66m 위, 0.26m 앞</b>에 있고 위팔~손 길이는
+        // 0.25m 뿐이다(실측 2026-09-16). 진짜 어깨에 매달면 손이 닿는 최고점이 카메라 아래 0.41m 라
+        // 50도 넘게 내려다봐야 보인다. 그래서 골격 사본을 <b>카메라 자식</b>으로 옮겨 단다 — 화면에 대해
+        // 늘 같은 자리에 있고, 고개를 돌리면 같이 따라온다.
         //
-        // 그래서 팔 사슬의 뿌리를 <b>카메라 자식</b>으로 옮겨 단다. 화면에 대해 늘 같은 자리에 있고,
-        // 고개를 돌리면 같이 따라온다 — 1인칭 팔이 원래 그렇게 동작한다.
-        //
-        // <b>회전은 여전히 진짜 뼈에서 베낀다.</b> 매 프레임 로컬 회전을 통째로 옮겨 오므로 휘두름도
-        // 손목 스냅도 그대로 실린다. 우리가 정하는 것은 «어디에 매다느냐»와 «어느 쪽을 보게 하느냐»
-        // 둘뿐이고, 그 둘은 아래 값으로 고정한다.
-        // <b>의상까지 전부 그린다.</b> 이 캐릭터의 팔은 재킷 소매가 덮고 있어서, 살(Body)과 장갑만
-        // 그리면 맨팔이 나와 아예 다른 사람이 된다(사진 대조 2026-09-16).
-
-        // 리그를 카메라 밑 어디에 놓을지. 복제한 <b>몸 전체</b>가 여기에 매달리지만 그려지는 것은
-        // 팔뿐이라, 이 값은 사실상 「팔이 화면 어디서 나오는가」를 정한다.
+        // 복제한 <b>몸 전체</b>가 여기에 매달리지만 그려지는 것은 팔뿐이라, 이 값은 사실상 「팔이
+        // 화면 어디서 나오는가」를 정한다. 플레이 중에 맞추는 창이 있다(GetOut/Interaction/1인칭 팔 자리 맞추기).
         private static readonly Vector3 RigLocalPosition = new Vector3(0f, -0.64f, 0.22f);
         private static readonly Vector3 RigLocalEuler = new Vector3(0f, 0f, 0f);
 
-        // 복제한 위팔에 얹는 보정 — 3인칭 차렷 자세를 화면 쪽으로 들어 올린다. 애니메이션 위에
-        // 더해지므로 휘두름은 그대로 남는다.
+        // <b>한 손 도구를 쥔 오른손이 갈 자리(카메라 기준 미터)와 손의 각도(카메라 기준 오일러).</b>
+        //
+        // 이 둘이 한 손 자세의 전부다. 어깨 각도를 정하지 않는 이유는 어깨를 돌려서는 손이 어디에
+        // 오는지 알 수 없어서다 — 손이 갈 곳을 정하면 팔은 IK 가 거기까지 이어 준다.
+        // 각도는 손 뼈 축 규약을 따른다: +Y 가 손목에서 손가락 쪽, +Z 가 도구의 긴 축이 서는 쪽
+        // (HeldItemHandView 의 실측). 1인칭에서는 도구가 서는 쪽이 자연스럽다(사용자 확정 2026-09-17).
+        //
+        // 상수가 아닌 이유는 튜너 창이 플레이 중에 바꿔 보기 위해서다. 값이 정해지면 여기 박는다.
+        public static Vector3 RightHandLocal = new Vector3(0.22f, -0.28f, 0.42f);
+        public static Vector3 RightHandEuler = new Vector3(-60f, 15f, -20f);
+
+        // 왼팔은 한 손 도구를 들었을 때 화면 밖으로 내린다 — 팔 길이 배수로 어깨 아래·살짝 뒤.
+        private const float LeftArmDropLength = 0.95f;
+        private const float LeftArmDropBack = 0.10f;
+
+        // 팔꿈치가 향할 쪽(한 손 도구, 카메라 기준, 팔 길이 배수) — 아래·바깥. 총은 HeldItemHandView 가 정한다.
+        private static readonly Vector3 RightElbowHint = new Vector3(0.45f, -0.90f, -0.10f);
+
         // <b>쏘면 뒤로 밀린다</b>(1인칭에만). 위로 젖히는 것은 총구가 들려 어색해서 안 넣는다.
         private const float RecoilBackMeters = 0.05f;
         private const float RecoilRecoverSeconds = 0.18f;
-
-        private byte _lastAttackSequence;
-        private bool _hasAttackSequence;
-        private float _recoil;
-
-        private void TrackRecoil()
-        {
-            if (_state == null)
-            {
-                return;
-            }
-            byte now = _state.AttackSequence;
-            if (!_hasAttackSequence)
-            {
-                _lastAttackSequence = now;
-                _hasAttackSequence = true;
-            }
-            else if (now != _lastAttackSequence)
-            {
-                _lastAttackSequence = now;
-                if (_state.AttackWeapon == GetOut.Core.HeldItemKind.TranquilizerGun
-                    || _state.AttackWeapon == GetOut.Core.HeldItemKind.TaserGun)
-                {
-                    _recoil = 1f;
-                }
-            }
-            if (_recoil > 0f)
-            {
-                _recoil = Mathf.MoveTowards(_recoil, 0f, Time.deltaTime / RecoilRecoverSeconds);
-            }
-            if (_rigRoot != null)
-            {
-                _rigRoot.localPosition = RigLocalPosition - new Vector3(0f, 0f, RecoilBackMeters * _recoil);
-            }
-        }
-
-        // 손이 이보다 가까우면 그 팔은 접는다 — 렌즈에 얼굴을 들이민 꼴이라 형태가 안 읽힌다.
-        private const float LensMinDistance = 0.32f;
-
-        // 손이 화면에서 이보다 아래면 끌어올린다. 0 이 화면 아래 끝이다.
-        private const float ViewportFloor = 0.12f;
-        // 끌어올린 뒤 아래팔이 향할 쪽(카메라 기준) — <b>거의 앞으로</b>, 살짝만 위·안쪽.
-        //
-        // 처음에 (−0.25, 0.45, 0.86) 으로 꽤 세워 뒀더니 총을 겨눈 것처럼 들려 올라갔다. 방망이·빠루는
-        // 겨누는 물건이 아니라 들고 있는 물건이다 — 화면 아래에서 손만 걸치는 정도가 맞다.
-        private static readonly Vector3 RightForearmAim = new Vector3(-0.20f, 0.18f, 0.96f);
-
-        private static readonly Vector3 RightArmOffsetEuler = new Vector3(0f, 0f, 0f);
-        private static readonly Vector3 LeftArmOffsetEuler = new Vector3(0f, 0f, 0f);
 
         // 원본 렌더러와 그 짝으로 세운 팔 렌더러. 원본이 꺼지면 팔도 꺼져야 해서 짝을 들고 있는다.
         private readonly struct Pair
@@ -122,40 +95,47 @@ namespace GetOut.Interaction.Network
             }
         }
 
-        // 진짜 뼈 ↔ 1인칭용 복제 뼈. 복제는 매 프레임 진짜 것의 로컬값을 베끼고, 사슬의 뿌리에서만
-        // 「화면으로 올리는」 보정을 한 번 더 얹는다.
+        // 진짜 뼈 ↔ 1인칭용 복제 뼈, 그리고 복제가 매 프레임 되돌아갈 <b>기준 자세</b>(로컬 회전).
         private readonly struct BoneLink
         {
             public readonly Transform Real;
             public readonly Transform Copy;
-            public readonly bool IsChainRoot;
+            public readonly Quaternion RestRotation;
 
-            public BoneLink(Transform real, Transform copy, bool isChainRoot)
+            public BoneLink(Transform real, Transform copy, Quaternion restRotation)
             {
                 Real = real;
                 Copy = copy;
-                IsChainRoot = isChainRoot;
+                RestRotation = restRotation;
             }
         }
 
         private readonly List<Pair> _pairs = new List<Pair>();
         private readonly List<BoneLink> _bones = new List<BoneLink>();
-        private readonly List<BoneLink> _chainRoots = new List<BoneLink>();
+        // 팔 여섯 뼈(양쪽 위팔·아래팔·손) — 매 프레임 기준 자세로 되돌린 뒤 IK 로 놓는다.
+        private readonly List<BoneLink> _armBones = new List<BoneLink>();
+        // 손가락 — 진짜 손의 굽힘을 매 프레임 빌린다.
+        private readonly List<BoneLink> _fingerBones = new List<BoneLink>();
         private readonly Dictionary<Transform, Transform> _boneMap = new Dictionary<Transform, Transform>();
-        private Transform _fpRightHand;
+
         private Transform _rigRoot;
-        private GetOut.Core.IInteractionStateQuery _state;
-        private Transform _realLowerArm;
-        // 복제한 아래팔 — 렌즈에 들어온 쪽을 접을 때 쓴다.
-        private Transform _fpRightLowerArm;
-        private Transform _fpLeftLowerArm;
-        private Transform _fpLeftHand;
         private Camera _eye;
         private Transform _fpRightUpperArm;
+        private Transform _fpRightLowerArm;
+        private Transform _fpRightHand;
         private Transform _fpLeftUpperArm;
+        private Transform _fpLeftLowerArm;
+        private Transform _fpLeftHand;
+
+        private IInteractionStateQuery _state;
         private NetworkObject _networkObject;
         private bool _resolved;
         private bool _built;
+
+        private byte _lastAttackSequence;
+        private bool _hasAttackSequence;
+        private float _recoil;
+        private float _recoilApplied;
 
         public static FirstPersonArmsView GetOrAttach(GameObject avatar)
         {
@@ -171,7 +151,7 @@ namespace GetOut.Interaction.Network
             return view != null && view._built;
         }
 
-        // 1인칭 오른손 뼈 — 도구를 여기에 달아야 <b>올라온 팔</b>과 같이 움직인다.
+        // 1인칭 오른손 뼈 — 도구를 여기에 달아야 <b>화면에 놓인 팔</b>과 같이 움직인다.
         //
         // 진짜 손에 달아 두면 내 화면에서만 도구가 골반에 남는다. 남의 화면은 그대로 진짜 손이다
         // (1인칭 팔은 내 피어에만 있으므로 각자 제 것을 본다).
@@ -183,7 +163,7 @@ namespace GetOut.Interaction.Network
         }
 
         // LateUpdate 인 이유는 HeldItemHandView 와 같다 — 아바타 모델이 늦게 붙을 수 있어서, 설 때까지
-        // 매 프레임 다시 본다. 한 번 서고 나면 하는 일은 원본의 켜짐 상태를 따라가는 것뿐이다.
+        // 매 프레임 다시 본다. 한 번 서고 나면 자세를 놓고 원본의 켜짐 상태를 따라가는 것뿐이다.
         private void LateUpdate()
         {
             if (!_resolved)
@@ -193,7 +173,7 @@ namespace GetOut.Interaction.Network
             }
             if (_state == null)
             {
-                _state = GetComponent<GetOut.Core.IInteractionStateQuery>();
+                _state = GetComponent<IInteractionStateQuery>();
             }
             if (_networkObject == null || !_networkObject.HasInputAuthority)
             {
@@ -206,9 +186,8 @@ namespace GetOut.Interaction.Network
                 TryBuild();
                 return;
             }
-            TrackArmMotion();
             TrackRecoil();
-            FollowRealArms();
+            Pose();
             MirrorSourceState();
         }
 
@@ -220,7 +199,7 @@ namespace GetOut.Interaction.Network
                 // 아바타 모델이 아직 안 붙었다 — 다음 프레임에 다시 본다.
                 return;
             }
-            if (!TryBuildRig())
+            if (!TryBuildRig(sources))
             {
                 // 휴머노이드 뼈가 아직 안 잡혔다 — 다음 프레임에 다시 본다.
                 return;
@@ -265,9 +244,8 @@ namespace GetOut.Interaction.Network
 
             SkinnedMeshRenderer renderer = holder.AddComponent<SkinnedMeshRenderer>();
             renderer.sharedMesh = arms;
-            // <b>뼈를 순서 그대로 꽂되, 팔만 복제본으로 바꿔 끼운다.</b> 구운 메시가 원본의 bones 순서·
-            // bindposes 를 지키고 있어서 배열 자리는 그대로 두면 된다. 팔이 아닌 뼈는 정점이 하나도
-            // 안 실려 있으므로 진짜 것을 가리켜도 그려지는 것에 영향이 없다.
+            // <b>뼈를 순서 그대로 꽂되, 복제본으로 바꿔 끼운다.</b> 구운 메시가 원본의 bones 순서·
+            // bindposes 를 지키고 있어서 배열 자리는 그대로 두면 된다.
             Transform[] bones = source.bones;
             Transform[] remapped = new Transform[bones.Length];
             for (int i = 0; i < bones.Length; i++)
@@ -289,18 +267,17 @@ namespace GetOut.Interaction.Network
             return renderer;
         }
 
-        // 양팔 사슬을 통째로 복제한다. 사슬의 뿌리(위팔)만 진짜 부모(어깨)에 매달고, 그 아래는 복제끼리
-        // 잇는다 — 그래야 뿌리 하나만 돌려도 손끝까지 같이 올라온다.
         // <b>골격을 통째로 복제한다 — 팔만이 아니라.</b>
         //
         // 팔 사슬만 복제했더니 재킷 소매가 갈라졌다. 소매 정점은 어깨·가슴 뼈에도 크게 물려 있는데,
         // 그 뼈들이 저 멀리 진짜 몸에 남아 있으면 메시가 두 곳으로 찢긴다. 가중치를 팔로 몰아 정규화해
-        // 봤지만 이번엔 소매가 지지대를 잃고 무너졌다(실측 2026-09-16).
+        // 봤지만 이번엔 소매가 지지대를 잃고 무너졌다(실측 2026-09-16). 몸 전체를 복제하면 모든 뼈의
+        // 상대 관계가 원본과 같아 변형이 온전하다. 그려지는 것은 구운 팔 메시뿐이라 몸이 보이지도 않는다.
         //
-        // 몸 전체를 복제하면 그 문제가 통째로 사라진다 — 모든 뼈의 상대 관계가 원본과 같으므로
-        // 변형이 3인칭과 동일하다. 그려지는 것은 구운 팔 메시뿐이라 몸이 보이지도 않는다.
-        // 값은 뼈 40여 개의 로컬값을 매 프레임 베끼는 것뿐이다.
-        private bool TryBuildRig()
+        // <b>자세는 바인드 자세에서 시작한다.</b> 세우는 순간 진짜 뼈가 어떤 자세인지는 운이다(점프 중일
+        // 수도 있다). 바인드 자세는 메시가 구워진 그 자세라 언제 세워도 같고, 소매도 가장 얌전하다.
+        // 뼈의 바인드 로컬 변환은 bindposes 에서 되짚는다: 뼈 i 의 부모 기준 변환 = bindposes[부모] × bindposes[i]⁻¹.
+        private bool TryBuildRig(SkinnedMeshRenderer[] sources)
         {
             Animator animator = GetComponentInChildren<Animator>(true);
             Camera eye = GetComponentInChildren<Camera>(true);
@@ -319,161 +296,220 @@ namespace GetOut.Interaction.Network
                 skeleton = skeleton.parent;
             }
 
+            Dictionary<Transform, Matrix4x4> bind = CollectBindposes(sources);
+
             _rigRoot = new GameObject("FirstPersonArmRig").transform;
             _rigRoot.SetParent(eye.transform, false);
             _rigRoot.localPosition = RigLocalPosition;
             _rigRoot.localRotation = Quaternion.Euler(RigLocalEuler);
-            CopyChain(skeleton, _rigRoot, true);
+            CopyChain(skeleton, _rigRoot, true, bind);
 
-            _animator = animator;
             _eye = eye;
-            _boneMap.TryGetValue(animator.GetBoneTransform(HumanBodyBones.RightLowerArm) ?? skeleton, out _fpRightLowerArm);
-            _boneMap.TryGetValue(animator.GetBoneTransform(HumanBodyBones.LeftLowerArm) ?? skeleton, out _fpLeftLowerArm);
-            _boneMap.TryGetValue(animator.GetBoneTransform(HumanBodyBones.LeftHand) ?? skeleton, out _fpLeftHand);
-            _realLowerArm = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
-            _boneMap.TryGetValue(animator.GetBoneTransform(HumanBodyBones.RightHand) ?? skeleton, out _fpRightHand);
-            _boneMap.TryGetValue(animator.GetBoneTransform(HumanBodyBones.RightUpperArm) ?? skeleton, out _fpRightUpperArm);
-            _boneMap.TryGetValue(animator.GetBoneTransform(HumanBodyBones.LeftUpperArm) ?? skeleton, out _fpLeftUpperArm);
+            _fpRightUpperArm = CopyOf(animator, HumanBodyBones.RightUpperArm);
+            _fpRightLowerArm = CopyOf(animator, HumanBodyBones.RightLowerArm);
+            _fpRightHand = CopyOf(animator, HumanBodyBones.RightHand);
+            _fpLeftUpperArm = CopyOf(animator, HumanBodyBones.LeftUpperArm);
+            _fpLeftLowerArm = CopyOf(animator, HumanBodyBones.LeftLowerArm);
+            _fpLeftHand = CopyOf(animator, HumanBodyBones.LeftHand);
+            if (_fpRightUpperArm == null || _fpRightLowerArm == null || _fpRightHand == null
+                || _fpLeftUpperArm == null || _fpLeftLowerArm == null || _fpLeftHand == null)
+            {
+                Destroy(_rigRoot.gameObject);
+                _rigRoot = null;
+                _bones.Clear();
+                _boneMap.Clear();
+                return false;
+            }
+            SortBones(animator);
             return true;
         }
 
-        private void CopyChain(Transform real, Transform parent, bool isChainRoot)
+        private Transform CopyOf(Animator animator, HumanBodyBones bone)
         {
-            Transform copy = new GameObject("FP_" + real.name).transform;
-            copy.SetParent(parent, false);
-            // 사슬의 뿌리는 홀더가 자리를 정한다 — 진짜 어깨의 위치를 따라가면 다시 몸에 붙는다.
-            copy.localPosition = isChainRoot ? Vector3.zero : real.localPosition;
-            copy.localRotation = real.localRotation;
-            copy.localScale = real.localScale;
-            _boneMap[real] = copy;
-            BoneLink link = new BoneLink(real, copy, isChainRoot);
-            _bones.Add(link);
-            if (isChainRoot)
-            {
-                _chainRoots.Add(link);
-            }
-            for (int i = 0; i < real.childCount; i++)
-            {
-                CopyChain(real.GetChild(i), copy, false);
-            }
+            Transform real = animator.GetBoneTransform(bone);
+            return real != null && _boneMap.TryGetValue(real, out Transform copy) ? copy : null;
         }
 
-        // 복제 팔이 진짜 팔을 따라가게 하고, 사슬 뿌리에서만 화면 쪽으로 들어 올린다.
-        //
-        // 로컬값을 먼저 통째로 베끼므로 <b>애니메이션이 그대로 실린다</b> — 휘두르면 복제도 휘두른다.
-        // 그 위에 얹는 보정은 어깨 각도 하나뿐이라 동작을 먹지 않는다.
-        private void FollowRealArms()
+        // 뼈마다 바인드 행렬을 모은다. 파츠들이 같은 골격을 쓰므로 어느 렌더러에서 왔든 같은 값이고,
+        // 뼈가 가장 많은 렌더러(Body)가 대부분을 준다 — 나머지는 빠진 뼈를 채울 뿐이다.
+        private static Dictionary<Transform, Matrix4x4> CollectBindposes(SkinnedMeshRenderer[] sources)
         {
-            for (int i = 0; i < _bones.Count; i++)
+            Dictionary<Transform, Matrix4x4> bind = new Dictionary<Transform, Matrix4x4>();
+            for (int s = 0; s < sources.Length; s++)
             {
-                BoneLink link = _bones[i];
-                if (link.Real == null || link.Copy == null)
+                SkinnedMeshRenderer source = sources[s];
+                if (source == null || source.sharedMesh == null)
                 {
                     continue;
                 }
-                link.Copy.localRotation = link.Real.localRotation;
-                link.Copy.localScale = link.Real.localScale;
-                if (!link.IsChainRoot)
+                Transform[] bones = source.bones;
+                Matrix4x4[] poses = source.sharedMesh.bindposes;
+                int count = Mathf.Min(bones.Length, poses.Length);
+                for (int i = 0; i < count; i++)
                 {
-                    // 뿌리의 자리는 리그가 잡는다. 나머지는 뼈 길이를 그대로 옮겨야 팔이 안 늘어난다.
-                    link.Copy.localPosition = link.Real.localPosition;
+                    if (bones[i] != null && !bind.ContainsKey(bones[i]))
+                    {
+                        bind[bones[i]] = poses[i];
+                    }
                 }
             }
-            if (_fpRightUpperArm != null)
-            {
-                _fpRightUpperArm.localRotation = Quaternion.Euler(RightArmOffsetEuler) * _fpRightUpperArm.localRotation;
-            }
-            if (_fpLeftUpperArm != null)
-            {
-                _fpLeftUpperArm.localRotation = Quaternion.Euler(LeftArmOffsetEuler) * _fpLeftUpperArm.localRotation;
-            }
-            PullArmsIntoView();
-            FoldArmsInTheLens();
+            return bind;
         }
 
-        // <b>화면 아래로 내려간 팔만 끌어올린다.</b>
-        //
-        // 두 손 무기는 조준 자세가 팔을 이미 올려 준다(실측: 손이 화면 (0.52, 0.23)). 한 손 도구는
-        // 팔이 내려가 있어 손이 화면 훨씬 아래에 있다(가위 (0.86, -0.84)) — 그래서 방망이는 긴 자루
-        // 끝만 프레임에 걸치고 손은 안 보였다.
-        //
-        // 어깨 각도를 상수로 더하는 방법은 쓰지 않는다. 그러면 이미 올라와 있는 두 손 무기까지 같이
-        // 밀려 올라간다. 대신 <b>지금 손이 화면 어디 있는지</b>를 보고, 밑에 있을 때만 그 손이 정해진
-        // 자리에 오도록 어깨를 돌린다 — 자세가 바뀌면 보정도 저절로 걷힌다.
-        //
-        // 잡는 것은 손의 <b>자리</b>가 아니라 아래팔이 <b>향하는 쪽</b>이다. 손을 화면 한 점에 박아 봤더니
-        // 아래팔이 위로 꺾여 팔이 이상하게 솟았다(실측 2026-09-17). 방향을 잡으면 팔은 아래에서
-        // 자연스럽게 들어오고 손이 어디 놓이는지는 팔 길이가 정한다.
-        // <b>끌어올리는 것은 오른팔뿐이다.</b> 도구는 오른손이 쥔다.
-        //
-        // 양쪽을 다 올려 봤더니 한 손 도구를 <b>두 손으로 받쳐 든 꼴</b>이 됐다(사용자 지적 2026-09-17).
-        // 왼팔은 애니메이션이 놓은 자리에 둔다 — 한 손 도구면 내려가 있어 화면 밖이고, 두 손 무기면
-        // 조준 자세가 알아서 올려 준다. 「몇 손으로 드는 물건인가」를 물을 필요가 없어진다.
-        private void PullArmsIntoView()
+        private void CopyChain(Transform real, Transform parent, bool isChainRoot, Dictionary<Transform, Matrix4x4> bind)
         {
-            // <b>프라이팬은 뺀다.</b> 3인칭에서 손을 들어 올릴 때와 같은 이유다 — 원반이 커서 팔을
-            // 접으면 아래팔 위로 올라와 손목에 얹힌 것처럼 보인다.
-            if (_state != null && _state.HeldItem == GetOut.Core.HeldItemKind.FryingPan)
+            Transform copy = new GameObject("FP_" + real.name).transform;
+            copy.SetParent(parent, false);
+            Vector3 position = real.localPosition;
+            Quaternion rotation = real.localRotation;
+            Vector3 scale = real.localScale;
+            if (real.parent != null && bind.TryGetValue(real, out Matrix4x4 own) && bind.TryGetValue(real.parent, out Matrix4x4 parentBind))
             {
-                return;
+                Matrix4x4 local = parentBind * own.inverse;
+                position = local.GetColumn(3);
+                rotation = local.rotation;
+                scale = local.lossyScale;
             }
-            PullIntoView(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, RightForearmAim);
+            // 사슬의 뿌리는 리그가 자리를 정한다 — 진짜 골격의 위치를 따라가면 다시 몸에 붙는다.
+            copy.localPosition = isChainRoot ? Vector3.zero : position;
+            copy.localRotation = rotation;
+            copy.localScale = scale;
+            _boneMap[real] = copy;
+            _bones.Add(new BoneLink(real, copy, rotation));
+            for (int i = 0; i < real.childCount; i++)
+            {
+                CopyChain(real.GetChild(i), copy, false, bind);
+            }
         }
 
-        private void PullIntoView(Transform upperArm, Transform lowerArm, Transform hand, Vector3 cameraSpaceAim)
+        // 팔 뼈와 손가락 뼈를 가른다. 손가락은 손 뼈의 후손 전부다(이 리그는 손가락 뼈가 있다).
+        private void SortBones(Animator animator)
         {
-            if (upperArm == null || lowerArm == null || hand == null || _eye == null)
+            Transform rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            Transform leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            HashSet<Transform> arms = new HashSet<Transform>
             {
-                return;
-            }
-            Vector3 viewport = _eye.WorldToViewportPoint(hand.position);
-            if (viewport.z <= 0f || viewport.y >= ViewportFloor)
+                animator.GetBoneTransform(HumanBodyBones.RightUpperArm),
+                animator.GetBoneTransform(HumanBodyBones.RightLowerArm),
+                rightHand,
+                animator.GetBoneTransform(HumanBodyBones.LeftUpperArm),
+                animator.GetBoneTransform(HumanBodyBones.LeftLowerArm),
+                leftHand,
+            };
+            _armBones.Clear();
+            _fingerBones.Clear();
+            for (int i = 0; i < _bones.Count; i++)
             {
-                return;   // 이미 화면 안이다 — 손대지 않는다
+                BoneLink link = _bones[i];
+                if (arms.Contains(link.Real))
+                {
+                    _armBones.Add(link);
+                }
+                else if (link.Real.IsChildOf(rightHand) || link.Real.IsChildOf(leftHand))
+                {
+                    _fingerBones.Add(link);
+                }
             }
-            Vector3 current = hand.position - lowerArm.position;
-            if (current.sqrMagnitude < 1e-6f)
-            {
-                return;
-            }
-            // <b>손은 팔을 따라 같이 돈다.</b> 한때 손 각도를 붙잡아 도구를 3인칭처럼 수평으로 눕혀
-            // 봤는데, 1인칭에서는 오히려 <b>도구가 서는 쪽이 자연스럽다</b>(사용자 확정 2026-09-17).
-            // 눕히면 화면 아래에 깔려 무엇을 들었는지 잘 안 읽힌다.
-            //
-            // 그래서 1인칭을 기준으로 두고 3인칭을 여기에 맞춘다 — HeldItemHandView 가 한 손 도구를
-            // 들었을 때 IK 로 손을 조금 들어 올린다. 두 그림이 같은 자세를 보게 된다.
-            Vector3 want = _eye.transform.TransformDirection(cameraSpaceAim.normalized);
-            upperArm.rotation = Quaternion.FromToRotation(current.normalized, want) * upperArm.rotation;
         }
 
-        // <b>렌즈에 들어온 팔은 접는다.</b>
+        // <b>자세를 놓는다 — 매 프레임 같은 값에서 다시.</b>
         //
-        // 리그를 앞으로 너무 당기면 팔이 근평면을 파고들어 빨간 파편처럼 깨진다(실측 2026-09-17).
-        // 자리를 잘 잡아 두면 안 걸리지만, 휘두르는 동작이 팔을 순간적으로 눈앞까지 끌고 올 수 있어
-        // 마지막 방어로 둔다. 거리로 가르므로 쥐는 방식이 늘어나도 규칙이 안 바뀐다.
-        //
-        // 접는 방법은 뼈 축척 0 이다. 구운 메시는 양팔이 한 덩어리라 한쪽만 끌 수가 없다 —
-        // 그 팔의 뼈를 한 점으로 모으면 그쪽 정점만 사라진다.
-        private void FoldArmsInTheLens()
+        // IK 는 「지금 각도에서 목표까지」를 푸는 증분 계산이라 시작 자세가 매번 같아야 결과도 같다.
+        // 그래서 팔 여섯 뼈를 기준 자세로 되돌린 뒤 놓는다. 카메라가 어디를 보든 목표가 카메라 기준이라
+        // 화면에서는 늘 같은 자리다.
+        private void Pose()
         {
-            if (_eye == null)
+            for (int i = 0; i < _armBones.Count; i++)
             {
-                return;
+                _armBones[i].Copy.localRotation = _armBones[i].RestRotation;
             }
-            Fold(_fpRightLowerArm, _fpRightHand);
-            Fold(_fpLeftLowerArm, _fpLeftHand);
+            for (int i = 0; i < _fingerBones.Count; i++)
+            {
+                BoneLink link = _fingerBones[i];
+                if (link.Real != null)
+                {
+                    link.Copy.localRotation = link.Real.localRotation;
+                }
+            }
+            HeldItemKind kind = _state != null ? _state.HeldItem : HeldItemKind.None;
+            if (kind == HeldItemKind.None)
+            {
+                return;   // 안 보이는 자세다 — 놓을 이유가 없다
+            }
+            if (HeldItemHandView.IsTwoHanded(kind))
+            {
+                PoseTwoHanded(kind);
+            }
+            else
+            {
+                PoseOneHanded();
+            }
         }
 
-        private void Fold(Transform lowerArm, Transform hand)
+        // 총 — 3인칭과 같은 계산을 <b>카메라 축</b>으로 돈다. 3인칭은 몸 축(위 = 몸의 위)으로 풀어 위아래를
+        // 보면 팔이 따라 오르내리는데, 여기서는 카메라 축으로 풀어 화면에서 안 움직인다.
+        // 총의 각도는 HeldItemHandView 가 소켓에 월드 회전으로 박는다(이 뷰가 먼저 돌아 손이 놓인 뒤).
+        private void PoseTwoHanded(HeldItemKind kind)
         {
-            if (lowerArm == null || hand == null)
+            Transform eye = _eye.transform;
+            if (!HeldItemHandView.TryComputeGunTargets(kind, _fpRightUpperArm, _fpRightLowerArm, _fpRightHand, _fpLeftUpperArm,
+                    eye.forward, eye.up, eye.right, eye.forward,
+                    out Vector3 aimPos, out Quaternion aimRot, out Vector3 supportPos, out Vector3 rightHint, out Vector3 leftHint))
             {
                 return;
             }
-            float distance = Vector3.Distance(hand.position, _eye.transform.position);
-            if (distance < LensMinDistance)
+            HeldItemHandView.SolveTwoBoneIk(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, aimPos, rightHint);
+            HeldItemHandView.SolveTwoBoneIk(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, supportPos, leftHint);
+        }
+
+        // 한 손 도구 — 오른손을 정해진 자리·각도에 놓고 왼팔은 화면 밖으로 내린다.
+        private void PoseOneHanded()
+        {
+            Transform eye = _eye.transform;
+            float armLength = Vector3.Distance(_fpRightUpperArm.position, _fpRightLowerArm.position)
+                              + Vector3.Distance(_fpRightLowerArm.position, _fpRightHand.position);
+            Vector3 target = eye.TransformPoint(RightHandLocal);
+            Vector3 hint = _fpRightUpperArm.position + eye.TransformDirection(RightElbowHint) * armLength;
+            HeldItemHandView.SolveTwoBoneIk(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, target, hint);
+            _fpRightHand.rotation = eye.rotation * Quaternion.Euler(RightHandEuler);
+
+            Vector3 leftTarget = _fpLeftUpperArm.position
+                                 - eye.up * (LeftArmDropLength * armLength)
+                                 - eye.forward * (LeftArmDropBack * armLength);
+            Vector3 leftHint = _fpLeftUpperArm.position - eye.up * armLength - eye.right * (0.4f * armLength);
+            HeldItemHandView.SolveTwoBoneIk(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, leftTarget, leftHint);
+        }
+
+        private void TrackRecoil()
+        {
+            if (_state == null)
             {
-                lowerArm.localScale = Vector3.zero;
+                return;
+            }
+            byte now = _state.AttackSequence;
+            if (!_hasAttackSequence)
+            {
+                _lastAttackSequence = now;
+                _hasAttackSequence = true;
+            }
+            else if (now != _lastAttackSequence)
+            {
+                _lastAttackSequence = now;
+                if (_state.AttackWeapon == HeldItemKind.TranquilizerGun
+                    || _state.AttackWeapon == HeldItemKind.TaserGun)
+                {
+                    _recoil = 1f;
+                }
+            }
+            if (_recoil > 0f)
+            {
+                _recoil = Mathf.MoveTowards(_recoil, 0f, Time.deltaTime / RecoilRecoverSeconds);
+            }
+            if (_rigRoot != null && _recoil != _recoilApplied)
+            {
+                // 튜너가 자리를 옮겼을 수 있으므로 기준값을 덮지 않는다 — 지난 반동을 걷고 이번 반동을 얹는다.
+                _rigRoot.localPosition += new Vector3(0f, 0f, RecoilBackMeters * (_recoilApplied - _recoil));
+                _recoilApplied = _recoil;
             }
         }
 
@@ -524,58 +560,11 @@ namespace GetOut.Interaction.Network
             }
         }
 
-        // <b>보여줄 이유가 있을 때만 내보낸다</b>(사용자 확정 2026-09-17).
+        // <b>든 것이 있을 때만 내보낸다</b>(사용자 확정 2026-09-17).
         //
-        // 1인칭 팔이 가장 어색한 자리가 맨손으로 가만히 선 자세다 — 들고 있는 것도 없고 움직이지도
-        // 않는데 팔만 화면에 떠 있다. 그 자세를 화면에 맞추려다 여러 판을 헛돌았다. 이유가 있을 때만
-        // 내보내면 그 경우가 통째로 사라진다.
-        //
-        // 이유는 셋이다. <b>무언가를 들었거나</b>, <b>공중에 있거나</b>, <b>팔이 크게 움직이거나</b>.
-        //
-        // 공중인지는 <b>애니메이터에게 묻는다.</b> Player 의 이동 컨트롤러가 매 프레임 IsJump 를 채우고
-        // (`animator.SetBool("IsJump", !AnimIsGrounded)`), 그 접지 여부가 복제값이라 어느 피어에서나
-        // 참이다. 우리 계약에 없다고 추정으로 때울 일이 아니었다 — 읽으면 되는 값이 이미 있었다.
-        //
-        // 이름으로 읽는 것이라 저쪽이 파라미터를 갈면 조용히 거짓이 된다. 그래서 <b>팔이 초당 몇 도로
-        // 도는지</b>를 예비로 같이 본다 — 피격 반응처럼 신호가 따로 없는 움직임도 이쪽이 덮는다.
-        // 문턱은 걸을 때의 팔 흔들림보다 위, 점프·휘두름보다 아래에 둔다.
-        private const float MotionDegreesPerSecond = 150f;
-        // 문턱을 잠깐 넘었다고 한 프레임만 번쩍이면 더 어색하다 — 넘은 뒤 이만큼은 남긴다.
-        private const float MotionHoldSeconds = 0.35f;
-
-        private Quaternion _lastArmRotation = Quaternion.identity;
-        private bool _hasLastArmRotation;
-        private float _visibleUntil;
-
-        private static readonly int IsJumpId = Animator.StringToHash("IsJump");
-        private Animator _animator;
-
-        private bool ShouldShow =>
-            (_state != null && _state.HeldItem != GetOut.Core.HeldItemKind.None)
-            || (_animator != null && _animator.GetBool(IsJumpId))
-            || Time.time < _visibleUntil;
-
-        // 진짜 아래팔이 프레임 사이에 얼마나 돌았는지 — 복제본이 아니라 원본을 본다(복제본은 원본을
-        // 베끼므로 같은 값이지만, 원본이 기준이어야 「팔이 실제로 움직였나」가 된다).
-        private void TrackArmMotion()
-        {
-            Transform arm = _realLowerArm;
-            if (arm == null || Time.deltaTime <= 0f)
-            {
-                return;
-            }
-            Quaternion now = arm.localRotation;
-            if (_hasLastArmRotation)
-            {
-                float speed = Quaternion.Angle(_lastArmRotation, now) / Time.deltaTime;
-                if (speed >= MotionDegreesPerSecond)
-                {
-                    _visibleUntil = Time.time + MotionHoldSeconds;
-                }
-            }
-            _lastArmRotation = now;
-            _hasLastArmRotation = true;
-        }
+        // 1인칭 팔이 가장 어색한 자리가 맨손으로 가만히 선 자세다 — 들고 있는 것도 없는데 팔만
+        // 화면에 떠 있다. 자세가 고정이라 점프·피격 같은 「움직임」을 보여줄 이유도 없다.
+        private bool ShouldShow => _state != null && _state.HeldItem != HeldItemKind.None;
 
         private bool IsOurs(SkinnedMeshRenderer renderer)
         {

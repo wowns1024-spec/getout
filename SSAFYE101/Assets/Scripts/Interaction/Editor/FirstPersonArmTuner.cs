@@ -1,3 +1,4 @@
+using GetOut.Interaction.Network;
 using UnityEditor;
 using UnityEngine;
 
@@ -62,13 +63,25 @@ namespace GetOut.Interaction.Editor
             EditorGUILayout.LabelField("y 를 내리면 팔이 아래로, z 를 키우면 앞으로 멀어진다.", EditorStyles.wordWrappedMiniLabel);
             EditorGUILayout.LabelField("너무 당기면 근평면에 잘려 파편처럼 깨진다.", EditorStyles.wordWrappedMiniLabel);
 
+            // 한 손 도구의 손 자리·각도 — 리그가 아니라 뷰의 값이라 정적 필드를 직접 만진다.
+            // 총은 3인칭과 같은 조준 계산이 자리를 정하므로 여기서 안 만진다.
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("한 손 도구 — 오른손", EditorStyles.boldLabel);
+            FirstPersonArmsView.RightHandLocal = EditorGUILayout.Vector3Field("손 자리(카메라 기준 m)", FirstPersonArmsView.RightHandLocal);
+            FirstPersonArmsView.RightHandEuler = EditorGUILayout.Vector3Field("손 각도(카메라 기준 도)", FirstPersonArmsView.RightHandEuler);
+            EditorGUILayout.LabelField("손 +Y 가 손가락 쪽, +Z 가 도구가 서는 쪽이다.", EditorStyles.wordWrappedMiniLabel);
+
             EditorGUILayout.Space();
             if (GUILayout.Button("이 값을 코드에 박을 문장으로 복사", GUILayout.Height(26f)))
             {
+                Vector3 hand = FirstPersonArmsView.RightHandLocal;
+                Vector3 euler = FirstPersonArmsView.RightHandEuler;
                 EditorGUIUtility.systemCopyBuffer =
                     $"private static readonly Vector3 RigLocalPosition = new Vector3("
                     + $"{rig.localPosition.x:F2}f, {rig.localPosition.y:F2}f, {rig.localPosition.z:F2}f);\n"
-                    + $"// 축척 {rig.localScale.x:F2} — FirstPersonArmsView 의 리그에 걸 것";
+                    + $"// 축척 {rig.localScale.x:F2} — FirstPersonArmsView 의 리그에 걸 것\n"
+                    + $"public static Vector3 RightHandLocal = new Vector3({hand.x:F2}f, {hand.y:F2}f, {hand.z:F2}f);\n"
+                    + $"public static Vector3 RightHandEuler = new Vector3({euler.x:F0}f, {euler.y:F0}f, {euler.z:F0}f);";
                 ShowNotification(new GUIContent("복사했다"));
             }
             EditorGUILayout.LabelField("FirstPersonArmsView 에 붙이면 다음 판부터 그 값으로 선다.",
