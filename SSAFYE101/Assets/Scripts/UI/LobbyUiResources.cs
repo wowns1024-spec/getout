@@ -63,6 +63,9 @@ namespace GetOut.UI
                 "Lego" => Resources.Load<Texture2D>(LegoIconResourcePath),
                 "Banana" => Resources.Load<Texture2D>(BananaIconResourcePath),
                 "Slime" => Resources.Load<Texture2D>(SlimeIconResourcePath),
+                "Punch" => LoadUiIcon("trap-punch-model"),
+                "Collapse" => LoadUiIcon("trap-collapse-model"),
+                "Flour" => LoadUiIcon("trap-flour-model"),
                 _ => null
             };
         }
