@@ -3,6 +3,7 @@
     "rootNamespace": "GetOut.Interaction.Editor",
     "references": [
         "GetOut.Interaction",
+        "GetOut.Interaction.Network",
         "GetOut.Core"
     ],
     "includePlatforms": [
