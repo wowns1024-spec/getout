@@ -215,52 +215,27 @@ namespace GetOut.Interaction.Network
             }
             Quaternion want = Quaternion.LookRotation(aimForward, aimRight.normalized);
             ApplyGripRotations(rightHand, _socket, want, _poseWeight);
-
-            // 왼손도 같은 각도로. 유니티 IK 는 위치만 옮기고 손 각도는 애니메이션 그대로라,
-            // 안 잡아 주면 두 손이 서로 다른 모양으로 같은 총을 쥔다.
-            Transform leftHand = animator.GetBoneTransform(HumanBodyBones.LeftHand);
-            Vector3 upAxis = Vector3.Cross(aimForward, aimRight.normalized).normalized;
-            ApplyHandGrip(leftHand, aimForward, upAxis, _poseWeight);
         }
 
-        // <b>총이 보는 쪽과 손이 쥔 모양을 갈라 둔다.</b>
+        // <b>총이 보는 쪽만 정한다. 손 각도는 건드리지 않는다.</b>
         //
-        // 겨누는 자세를 손목 하나로 만들면 손이 <b>가로로 눕는다</b> — 총구를 앞으로 보내려고 손을 돌리면
-        // 손가락이 옆을 가리키기 때문이다(사용자 지적). 사람은 손가락이 아래를 향한 채로 총을 쥔다.
+        // 겨누는 자세를 손목으로 만들면 손이 가로로 눕는다 — 총구를 앞으로 보내려고 손을 돌리면
+        // 손가락이 옆을 가리키기 때문이다. 그래서 조준 각도는 <b>소켓</b>이 든다
+        // (총은 소켓의 자식이라 그대로 앞을 본다).
         //
-        // 그래서 조준 각도는 <b>소켓</b>이 들고(총은 소켓의 자식이라 그대로 앞을 본다),
-        // 손 뼈에는 쥐는 모양만 준다. 소켓 회전을 직접 쓰므로 손을 어떻게 돌리든 총 방향은 안 흔들린다.
+        // <b>손 뼈는 애니메이션이 준 모양 그대로 둔다.</b> 한때 여기서 쥐는 모양까지 지어내 봤는데,
+        // 애니메이션 쪽이 더 자연스러웠다(사용자 확인 — 손대지 않은 왼손이 더 나았다).
+        // 소켓이 따로 도니 손이 어떤 모양이든 총 방향은 안 흔들린다.
         private static void ApplyGripRotations(Transform hand, Transform socket, Quaternion aimRotation, float weight = 1f)
         {
             if (hand == null)
             {
                 return;
             }
-            Vector3 aimForward = aimRotation * Vector3.forward;
-            Vector3 aimRight = aimRotation * Vector3.up;   // 조준 프레임의 Y 가 오른쪽이다(LookRotation 규약)
-            Vector3 aimUp = Vector3.Cross(aimForward, aimRight).normalized;
-
-            ApplyHandGrip(hand, aimForward, aimUp, weight);
-
             if (socket != null)
             {
                 socket.rotation = aimRotation;
             }
-        }
-
-        // 한 손을 쥐는 모양으로 돌린다. <b>양손에 같은 값을 쓴다</b> — 두 손이 같은 물건을 같은 각도로
-        // 쥐고 있으므로 짝이 맞아야 한다. 왼손을 애니메이션에 맡기면 오른손만 따로 놀아 짝짝이가 된다.
-        //
-        // 손 뼈의 로컬 +Y 가 손목에서 손가락 방향이라(실측), 그것을 조준 프레임의 아래로 보내면
-        // 세로로 쥔 모양이 된다. 휴머노이드 리그는 좌우 손의 로컬 축 규약이 같으므로 한 값이 둘 다 맞는다.
-        private static void ApplyHandGrip(Transform hand, Vector3 aimForward, Vector3 aimUp, float weight)
-        {
-            if (hand == null)
-            {
-                return;
-            }
-            Quaternion gripRotation = Quaternion.LookRotation(aimForward, aimUp) * Quaternion.Euler(180f, 0f, 0f);
-            hand.rotation = weight >= 0.999f ? gripRotation : Quaternion.Slerp(hand.rotation, gripRotation, weight);
         }
 
         private void EnsureIkRelay(Animator animator)
@@ -309,12 +284,12 @@ namespace GetOut.Interaction.Network
             animator.SetIKPosition(AvatarIKGoal.RightHand, aimPos);
             animator.SetIKRotationWeight(AvatarIKGoal.RightHand, _poseWeight);
             animator.SetIKRotation(AvatarIKGoal.RightHand, aimRot);
-            animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, _poseWeight * 0.6f);
+            animator.SetIKHintPositionWeight(AvatarIKHint.RightElbow, _poseWeight * 0.35f);
             animator.SetIKHintPosition(AvatarIKHint.RightElbow, rightHint);
 
             animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, _poseWeight);
             animator.SetIKPosition(AvatarIKGoal.LeftHand, supportPos);
-            animator.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, _poseWeight * 0.6f);
+            animator.SetIKHintPositionWeight(AvatarIKHint.LeftElbow, _poseWeight * 0.35f);
             animator.SetIKHintPosition(AvatarIKHint.LeftElbow, leftHint);
         }
 
@@ -374,8 +349,6 @@ namespace GetOut.Interaction.Network
                 return;
             }
             SolveTwoBoneIk(leftUpper, leftFore, leftHand, supportPos, leftHint);
-            // 왼손 각도는 팔을 푼 <b>뒤</b>에 쓴다 — 먼저 쓰면 어깨·팔꿈치가 돌면서 같이 돌아간다.
-            ApplyHandGrip(leftHand, aimRot * Vector3.forward, Vector3.Cross(aimRot * Vector3.forward, aimRot * Vector3.up).normalized, 1f);
         }
 
         // 두 경로가 같이 쓰는 목표 계산. <b>뼈를 건드리지 않는다</b> — 값만 낸다.
@@ -438,8 +411,9 @@ namespace GetOut.Interaction.Network
             Vector3 handScale = rightHand.lossyScale;
             supportPos = aimPos + aimRot * Vector3.Scale(grip.SupportLocal, handScale);
 
-            rightHint = rightUpper.position - root.up * 0.5f + root.right * 0.3f;
-            leftHint = leftUpper.position - root.up * 0.5f - root.right * 0.3f;
+            // 팔꿈치가 향할 쪽. 아래로 세게 끌면 팔이 과하게 접혀 보이므로 살짝 아래·살짝 바깥만 준다.
+            rightHint = rightUpper.position - root.up * 0.30f + root.right * 0.12f - root.forward * 0.05f;
+            leftHint = leftUpper.position - root.up * 0.30f - root.right * 0.12f - root.forward * 0.05f;
             return true;
         }
 
@@ -625,8 +599,8 @@ namespace GetOut.Interaction.Network
                     // 한쪽으로 치우쳐 있어(로컬 +Y 로 0.046) 그냥 달면 총이 손보다 3.6cm 오른쪽에 서고,
                     // 손등에 얹힌 것처럼 보인다. 되민 만큼에 총 두께 절반을 더해 손이 오른쪽 옆면에 붙게 했다.
                     return new Grip(new Vector3(0f, -0.055f, 0.29f), new Vector3(0f, -90f, 0f), 0.65f,
-                        new Vector3(0.34f, -0.14f, 0.26f),
-                        new Vector3(0.06f, 0f, 0.34f));
+                        new Vector3(0.26f, -0.10f, 0.58f),
+                        new Vector3(0.06f, 0f, 0.30f));
                 // 테이저건 — 그립이 +X 쪽이라 총구(-X)가 앞으로 가야 한다. 끝만 맞추면 위아래가 뒤집힌다:
                 // 총 둘 다 옆으로 누운 모형이고(높이가 Y 가 아니라 Z 에 있다) 총구 방향이 서로 반대라,
                 // Y 회전만 반대로 주면 총의 위쪽도 같이 뒤집힌다. 그래서 180도 굴려 마취총과 같은 쪽을 보게 한다.
