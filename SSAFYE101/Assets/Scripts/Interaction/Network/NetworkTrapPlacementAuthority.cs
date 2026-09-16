@@ -587,6 +587,19 @@ namespace GetOut.Interaction.Network
             spawned.GetComponent<NetworkPlacedTrapAuthority>().HostInitialize(placementId);
         }
 
+        // 손에 들 외형을 빌려 주는 입구 — 설치된 실물 프리팹을 그대로 쓴다.
+        //
+        // 새 에셋을 만들지 않는 이유는 바닥 장비 외형을 빌리는 것과 같다: <b>같은 물건이라서다.</b>
+        // 손에 든 레고와 바닥에 놓인 레고가 다르게 생기면 그게 버그다.
+        //
+        // 모든 피어에서 읽힌다 — 남이 든 함정도 내 화면에 보여야 하고, 이 표는 인스펙터에 박혀 있어
+        // Host 전용 등록과 달리 어느 피어에서나 차 있다.
+        public GameObject PlacedTrapVisual(TrapKind kind)
+        {
+            NetworkPlacedTrapAuthority prefab = FindPrefab(kind);
+            return prefab != null ? prefab.gameObject : null;
+        }
+
         private NetworkPlacedTrapAuthority FindPrefab(TrapKind kind)
         {
             if (_placedTrapPrefabs == null)

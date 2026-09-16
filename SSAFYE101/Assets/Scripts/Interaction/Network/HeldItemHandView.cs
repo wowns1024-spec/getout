@@ -616,6 +616,16 @@ namespace GetOut.Interaction.Network
         // Host 전용 등록(Context.EquipmentManager)을 쓰지 않는 이유가 그것이다 — 클라에서는 비어 있다.
         private GameObject FindSourceModel(HeldItemKind kind)
         {
+            // <b>함정은 설치된 실물에서 빌린다.</b> 바닥 장비 프리팹에는 함정 외형이 없다 — 함정은
+            // 장비가 아니기 때문이다. 그래서 한동안 함정 손은 그냥 빈손이었는데, G 로 고른 뒤 숫자키로
+            // 무기에 돌아갈 때까지 계속 그 손이라 남의 화면에 무엇을 하려는지 안 보였다
+            // (사용자 지적 2026-09-17). 속박 중에 케이블타이를 쥐여 준 것과 같은 이유다.
+            if (TrapKindOf(kind, out TrapKind trap))
+            {
+                NetworkTrapPlacementAuthority placement = GetComponent<NetworkTrapPlacementAuthority>();
+                return placement != null ? placement.PlacedTrapVisual(trap) : null;
+            }
+
             InteractionLedgerContext context = InteractionLedgerContext.FindInScene(gameObject.scene);
             if (context == null)
             {
@@ -632,10 +642,34 @@ namespace GetOut.Interaction.Network
             return found != null ? found.gameObject : null;
         }
 
+        private static bool TrapKindOf(HeldItemKind kind, out TrapKind trap)
+        {
+            switch (kind)
+            {
+                case HeldItemKind.TrapLego: trap = TrapKind.Lego; return true;
+                case HeldItemKind.TrapBanana: trap = TrapKind.Banana; return true;
+                case HeldItemKind.TrapSlime: trap = TrapKind.Slime; return true;
+                case HeldItemKind.TrapPunch: trap = TrapKind.Punch; return true;
+                case HeldItemKind.TrapCollapse: trap = TrapKind.Collapse; return true;
+                case HeldItemKind.TrapFlour: trap = TrapKind.Flour; return true;
+                default: trap = TrapKind.Lego; return false;
+            }
+        }
+
         private static Grip GripOf(HeldItemKind kind)
         {
             switch (kind)
             {
+                // 함정 6종 — 설치된 실물을 그대로 빌려 오므로 <b>그 크기 그대로면 손보다 크다.</b>
+                // 손바닥에 얹는 정도로 줄이고, 손가락 쪽으로 조금 올려 쥔 것처럼 보이게 한다.
+                // 종류별 생김새가 제각각이라 회전은 주지 않는다 — 놓인 그대로가 그 물건의 모습이다.
+                case HeldItemKind.TrapLego:
+                case HeldItemKind.TrapBanana:
+                case HeldItemKind.TrapSlime:
+                case HeldItemKind.TrapPunch:
+                case HeldItemKind.TrapCollapse:
+                case HeldItemKind.TrapFlour:
+                    return new Grip(new Vector3(0f, 0.05f, 0.06f), Vector3.zero, 0.35f);
                 // 야구방망이 — 손잡이가 +X 쪽(얇은 끝)이라 +90 이다. -90 이면 굵은 타격부를 쥔다.
                 // 0.8 × 0.9 × 1.22 = 약 0.88m.
                 case HeldItemKind.BaseballBat:
