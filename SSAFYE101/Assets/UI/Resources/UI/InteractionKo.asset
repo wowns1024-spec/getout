@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9620f8c34305754d8cc9a7e49e852d9, type: 3}
+  m_Name: InteractionKo
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.StringTable
+  m_LocaleId:
+    m_Code: ko
+  m_SharedData: {fileID: 11400000, guid: 731532e3d63aae44b9e331a5ebae28b9, type: 2}
+  m_Metadata:
+    m_Items: []
+  m_TableData:
+  - m_Id: 763744256
+    m_Localized: "\uC0C1\uD638\uC791\uC6A9"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 814075904
+    m_Localized: "\xB7 \uBB38"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270208
+    m_Localized: "\xB7 \uC7A5\uBE44"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270209
+    m_Localized: "\xB7 \uB3C8\uBCF4\uB530\uB9AC"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270210
+    m_Localized: "\xB7 \uAE08\uACE0"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270211
+    m_Localized: "\xB7 \uC790\uB3D9\uCC28"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270212
+    m_Localized: "\xB7 \uD558\uC218\uAD6C"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270213
+    m_Localized: "\xB7 \uD50C\uB808\uC774\uC5B4"
+    m_Metadata:
+      m_Items: []
+  references:
+    version: 2
+    RefIds: []

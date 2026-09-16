@@ -1,0 +1,78 @@
+{
+  "reason": "새 작업 사본의 Unity 생성물만 백업 후 시작 커밋으로 복원. 원천/사용자 작업 사본 변경 없음.",
+  "base": "d21aea6df0a8b868e4b14d77c6841e23d65160c9",
+  "entries": [
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/Fonts/BlackHanSans-Regular SDF.asset",
+      "backup": "C:\\Users\\SSAFY\\AppData\\Local\\Temp\\getout-s397-bindings-generated-20260916-113548\\SSAFYE101\\Assets\\UI\\Resources\\UI\\Fonts\\BlackHanSans-Regular SDF.asset",
+      "beforeSha256": "39E49619D1B607229F906941F286BEB50FBC34D1565779206AA4A583306E05ED",
+      "afterSha256": "29609F8D4B1F35E290B3405B3F2629CC7A382119112F16FD4A8E40018D9BE7FF"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/Fonts/NotoSansKR-Bold SDF.asset",
+      "backup": "C:\\Users\\SSAFY\\AppData\\Local\\Temp\\getout-s397-bindings-generated-20260916-113548\\SSAFYE101\\Assets\\UI\\Resources\\UI\\Fonts\\NotoSansKR-Bold SDF.asset",
+      "beforeSha256": "671F691E204DC392A56CF6954A8A403AAC8B1BE2CB314742AB120850E4C8445B",
+      "afterSha256": "14B708976F4568A22262BB13DC5B5E8E689EABE7DDBEC337E28BCDBB3BDD4B07"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/Fonts/NotoSansKR-Medium SDF.asset",
+      "backup": "C:\\Users\\SSAFY\\AppData\\Local\\Temp\\getout-s397-bindings-generated-20260916-113548\\SSAFYE101\\Assets\\UI\\Resources\\UI\\Fonts\\NotoSansKR-Medium SDF.asset",
+      "beforeSha256": "C2CF89BF722B393DD05CCBA314EB62A463E7BE0422322DD706094D13B871AE8D",
+      "afterSha256": "A92408247A66079FB72E83D8D98FDB020C3B6101056C6070C643635BF6529CE8"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/Fonts/NotoSansKR-Regular SDF.asset",
+      "backup": "C:\\Users\\SSAFY\\AppData\\Local\\Temp\\getout-s397-bindings-generated-20260916-113548\\SSAFYE101\\Assets\\UI\\Resources\\UI\\Fonts\\NotoSansKR-Regular SDF.asset",
+      "beforeSha256": "E661083589C7996834E3CA98DB15604B2E2E933F1D62BD99B0A37A1267047662",
+      "afterSha256": "84DD805E4250F9343F56C430BBAC3924B3BEF65D3266917B85EDC29BC5583121"
+    },
+    {
+      "path": "SSAFYE101/Assets/Settings/PC_RPAsset.asset",
+      "backup": "C:\\Users\\SSAFY\\AppData\\Local\\Temp\\getout-s397-bindings-generated-20260916-113548\\SSAFYE101\\Assets\\Settings\\PC_RPAsset.asset",
+      "beforeSha256": "70B76A59FB5B3EE0BBC0269DF512833053EFB96FD7ABD681FD0B064A6C5CB564",
+      "afterSha256": "855C6938466918217940A876F10C4C4D17426EAC5DAD20359707AA017EC0C996"
+    },
+    {
+      "path": "SSAFYE101/Assets/Settings/UniversalRenderPipelineGlobalSettings.asset",
+      "backup": "C:\\Users\\SSAFY\\AppData\\Local\\Temp\\getout-s397-bindings-generated-20260916-113548\\SSAFYE101\\Assets\\Settings\\UniversalRenderPipelineGlobalSettings.asset",
+      "beforeSha256": "39AF06057B9427980FD354CF7636E99B35641B8A7859A31448858905CD42FC21",
+      "afterSha256": "5CBD5B6516F68D99922F2CCE6E52A558B75A169CDB6C370129042C44C3D2A98E"
+    },
+    {
+      "path": "SSAFYE101/ProjectSettings/EditorBuildSettings.asset",
+      "backup": "C:\\Users\\SSAFY\\AppData\\Local\\Temp\\getout-s397-bindings-generated-20260916-113548\\SSAFYE101\\ProjectSettings\\EditorBuildSettings.asset",
+      "beforeSha256": "F5F850CEF859DD687AD8E66C4800594A519C66D8CEED525EC9EA06984ADCFA88",
+      "afterSha256": "068DC4120F6134B4EE893EC3619FFCBE5B3C83BBD7E6B02864D510E303AF217B"
+    },
+    {
+      "path": "SSAFYE101/ProjectSettings/GraphicsSettings.asset",
+      "backup": "C:\\Users\\SSAFY\\AppData\\Local\\Temp\\getout-s397-bindings-generated-20260916-113548\\SSAFYE101\\ProjectSettings\\GraphicsSettings.asset",
+      "beforeSha256": "6736F33DC62C35B0E7A88E275242080BC7A1D94C91154D18FCEB332B661A6BCE",
+      "afterSha256": "5E4DD7957AA67917F417E2C06F663C615E84A7B786EC20C06749BA3B5A014700"
+    },
+    {
+      "path": "SSAFYE101/ProjectSettings/Packages/com.unity.probuilder/Settings.json",
+      "backup": "C:\\Users\\SSAFY\\AppData\\Local\\Temp\\getout-s397-bindings-generated-20260916-113548\\SSAFYE101\\ProjectSettings\\Packages\\com.unity.probuilder\\Settings.json",
+      "beforeSha256": "5363E18D49E1F1C15CC00444D6BD1249442CCB3B608C8BFF6352449569930231",
+      "afterSha256": "2BCF962014ED4D1F8936529CAF08E4C601FCF68BC06980F3AB639D15D4C51C20"
+    },
+    {
+      "path": "SSAFYE101/ProjectSettings/ProjectSettings.asset",
+      "backup": "C:\\Users\\SSAFY\\AppData\\Local\\Temp\\getout-s397-bindings-generated-20260916-113548\\SSAFYE101\\ProjectSettings\\ProjectSettings.asset",
+      "beforeSha256": "9188F9E430E6517BD26C35DA2F9CD296282EAA0FBDE40F2F3EBA7B46240FB084",
+      "afterSha256": "9811F40CFBF6FD507CAD12EC137D347CBBA340E6028E723562314FE8B6B3D1E6"
+    },
+    {
+      "path": "SSAFYE101/ProjectSettings/ShaderGraphSettings.asset",
+      "backup": "C:\\Users\\SSAFY\\AppData\\Local\\Temp\\getout-s397-bindings-generated-20260916-113548\\SSAFYE101\\ProjectSettings\\ShaderGraphSettings.asset",
+      "beforeSha256": "CDBA1E5D65BCF6E3269D76ED3E60B6C21F98322002996642C9D74F1EB89F6B91",
+      "afterSha256": "A0B37628E34D4AB97DCC1A26369B7C7E773C55C4CD2A86CD3F5FA37E88543FF0"
+    },
+    {
+      "path": "SSAFYE101/ProjectSettings/UnityConnectSettings.asset",
+      "backup": "C:\\Users\\SSAFY\\AppData\\Local\\Temp\\getout-s397-bindings-generated-20260916-113548\\SSAFYE101\\ProjectSettings\\UnityConnectSettings.asset",
+      "beforeSha256": "98F142992D8A623501C99648E1B7363ADCA08B67BB50390B566DF368D00BC9A0",
+      "afterSha256": "EDBC2C8B4E180CA0734F320B51D6F560342563862923509D94D15492B200AD27"
+    }
+  ]
+}

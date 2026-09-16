@@ -1,0 +1,192 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b11a58205ec3474ca216360e9fa74a8, type: 3}
+  m_Name: TrapLoadoutShared
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.SharedTableData
+  m_TableCollectionName: TrapLoadoutHud
+  m_TableCollectionNameGuidString: b6a0f492d817a964bbda7d909711a2b6
+  m_Entries:
+  - m_Id: 1237700608
+    m_Key: homeowner
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1288032256
+    m_Key: empty
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1288032257
+    m_Key: not-selected
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292226560
+    m_Key: unknown
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292226561
+    m_Key: trap-Lego
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292226562
+    m_Key: trap-Banana
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292226563
+    m_Key: trap-Slime
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3536079671296
+    m_Key: selection
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3536113225728
+    m_Key: release
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3536113225729
+    m_Key: cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 99034010603520
+    m_Key: trap-Punch
+    m_Metadata:
+      m_Items: []
+  - m_Id: 99034039963648
+    m_Key: trap-Collapse
+    m_Metadata:
+      m_Items: []
+  - m_Id: 99034039963649
+    m_Key: trap-Flour
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122666971680768
+    m_Key: work-placing
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818112
+    m_Key: work-retrieving
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818113
+    m_Key: work-cancel-input
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818114
+    m_Key: work-release-cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818115
+    m_Key: work-placed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818116
+    m_Key: work-retrieved
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818117
+    m_Key: work-canceled
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818118
+    m_Key: work-reset
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818119
+    m_Key: work-place-blocked
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818120
+    m_Key: work-retrieve-blocked
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818121
+    m_Key: work-retrieve
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818122
+    m_Key: work-hold
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818123
+    m_Key: work-place
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818124
+    m_Key: work-click
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818125
+    m_Key: work-full
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818126
+    m_Key: work-too-far
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818127
+    m_Key: work-no-sight
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818128
+    m_Key: work-empty
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818129
+    m_Key: work-trap-close
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818130
+    m_Key: work-player-close
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818131
+    m_Key: work-obstructed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818132
+    m_Key: work-limit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818133
+    m_Key: work-bag
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818134
+    m_Key: work-busy
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818135
+    m_Key: work-surface
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818136
+    m_Key: work-unavailable
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667022012416
+    m_Key: work-arming
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667022012417
+    m_Key: work-seconds
+    m_Metadata:
+      m_Items: []
+  m_Metadata:
+    m_Items: []
+  m_KeyGenerator:
+    rid: 7577100005091573760
+  references:
+    version: 2
+    RefIds:
+    - rid: 7577100005091573760
+      type: {class: DistributedUIDGenerator, ns: UnityEngine.Localization.Tables, asm: Unity.Localization}
+      data:
+        m_CustomEpoch: 1789432262604

@@ -110,7 +110,8 @@ namespace GetOut.UI.Editor
                 await Until(() => SceneManager.GetActiveScene().path == BootstrapSceneSetup.LobbyPath, "Bootstrap → Lobby");
                 var load = SceneManager.LoadSceneAsync(BootstrapSceneSetup.GamePath, LoadSceneMode.Single);
                 await Until(() => load.isDone, "오프라인 Game Main");
-                Check(UnityEngine.Object.FindObjectsByType<ThiefHudView>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length == 0, "제품 자동 생성·가짜 데이터 없음");
+                var products = UnityEngine.Object.FindObjectsByType<ThiefEquipmentRuntime>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                Check(products.Length == 1 && products[0].CurrentSnapshot?.Visible != true, "제품 자동 생성·실제 상태 미수신 숨김");
                 var camera = Camera.main; Check(camera != null, "실제 맵 카메라");
                 var hud = new GameObject("OfflineThiefHudFixture").AddComponent<ThiefHudView>();
                 var source = new Source(); hud.Bind(source); source.Publish(State("base"));
@@ -258,6 +259,21 @@ namespace GetOut.UI.Editor
                 pixels = new Texture2D(width, height, TextureFormat.RGBA32, false);
                 pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 pixels.Apply();
+                if (expected.Visible && expected.Equipment?.MonochromeIcon == true)
+                {
+                    var corners = new Vector3[4];
+                    Part(hud, "EquipmentIcon").GetComponent<RectTransform>().GetWorldCorners(corners);
+                    var low = overlay.WorldToScreenPoint(corners[0]);
+                    var high = overlay.WorldToScreenPoint(corners[2]);
+                    int visiblePixels = 0;
+                    for (int y = Mathf.Max(0, Mathf.CeilToInt(low.y)); y < Mathf.Min(height, Mathf.FloorToInt(high.y)); y++)
+                    for (int x = Mathf.Max(0, Mathf.CeilToInt(low.x)); x < Mathf.Min(width, Mathf.FloorToInt(high.x)); x++)
+                    {
+                        var pixel = pixels.GetPixel(x, y);
+                        if (pixel.r > .75f && pixel.g > .72f && pixel.b > .6f) visiblePixels++;
+                    }
+                    Check(visiblePixels > 20, "단색 장비 아이콘 실제 픽셀 대비 " + Path.GetFileName(path));
+                }
                 if (expected.Visible)
                 {
                     foreach (string part in new[] { "ThiefUtilityStrip", "TeammateRail", "ThiefNotice" })
