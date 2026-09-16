@@ -279,9 +279,17 @@ namespace GetOut.Interaction.Network
         protected virtual void OnHoldBeginDenied(PlayerRef requester, HoldDenyReason reason) { }
         protected virtual void OnHoldCanceled(PlayerRef holder, HoldCancelReason reason) { }
 
+        // 완료 커밋이 <b>대상 자신을 디스폰</b>할 수 있다 — 함정 회수가 그렇다(실물은 기록과 함께 사라진다).
+        // 그러면 이 뒤의 복제 쓰기는 사라진 오브젝트를 건드려 예외가 난다(UI 보고 2026-09-16).
+        // 닫히는 것은 이 한 줄이지만 터지는 자리는 Fusion 의 디스폰 콜백이라, 같은 오브젝트의 다른
+        // 정리까지 멈춘다 — 유효할 때만 쓴다. 로컬 필드는 상관없으니 먼저 지운다.
         private void ClearHolder()
         {
             ActiveRule = null;
+            if (Object == null || !Object.IsValid)
+            {
+                return;
+            }
             Holder = PlayerRef.None;
             ReplicatedElapsedSeconds = 0f;
         }
