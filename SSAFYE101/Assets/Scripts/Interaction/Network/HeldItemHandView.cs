@@ -577,9 +577,7 @@ namespace GetOut.Interaction.Network
                 // 모형이 없는 종류(락픽·함정 6종)는 그냥 안 보인다. 자리 표시를 띄우면 손에 정체불명 상자가 붙는다.
                 return;
             }
-            _model = Instantiate(source, socket, false);
-            // 원본은 바닥 프리팹에서 꺼져 있다(GroundItemKindView 가 켜는 구조라 기본이 비활성).
-            _model.SetActive(true);
+            _model = InstantiateVisualOnly(source, socket);
             _model.name = "Held_" + kind;
 
             Grip grip = GripOf(kind);
@@ -591,12 +589,6 @@ namespace GetOut.Interaction.Network
             _model.transform.localRotation = Quaternion.Euler(grip.LocalEuler);
             _model.transform.localScale = Vector3.one * grip.Scale;
 
-            // 콜라이더가 딸려 오면 손에 든 물건이 자기 캐릭터를 밀거나 조준 레이를 가로챈다.
-            Collider[] colliders = _model.GetComponentsInChildren<Collider>(true);
-            for (int i = 0; i < colliders.Length; i++)
-            {
-                colliders[i].enabled = false;
-            }
 
             if (_networkObject != null && _networkObject.HasInputAuthority)
             {
@@ -736,6 +728,49 @@ namespace GetOut.Interaction.Network
                 default:
                     return new Grip(new Vector3(0f, 0f, 0.10f), Vector3.zero, 0.6f);
             }
+        }
+
+        // <b>외형만 복제한다 — 프리팹에 붙은 나머지는 전부 떼어 낸다.</b>
+        //
+        // 손에 거는 모형은 <b>그림</b>일 뿐이다. 그런데 빌려 오는 출처가 프리팹 통째라 그림이 아닌 것이
+        // 같이 딸려 온다. 바닥 장비 모형은 콜라이더 정도지만(자기 캐릭터를 밀거나 조준 레이를 가로챈다),
+        // 설치된 함정 실물은 NetworkObject·어댑터·은닉 뷰·발동 릴레이·연출까지 한 벌이다. 그것을
+        // Runner 없이 Instantiate 하면 스폰되지 않은 네트워크 오브젝트가 손에 매달린 채 살아 있고,
+        // 무엇이 언제 깨어나 무슨 짓을 할지는 그 프리팹의 사정에 달린다.
+        //
+        // 그래서 <b>깨어나기 전에</b> 떼어 낸다 — 꺼진 부모 밑에서 만들면 Awake/OnEnable 이 안 돈다.
+        // 남기는 것은 변환·메시·렌더러뿐이고, 의존 관계 때문에 두 번에 나눠 뗀다(NetworkBehaviour 는
+        // NetworkObject 를, ParticleSystemRenderer 는 ParticleSystem 을 요구한다 — 요구하는 쪽을 먼저).
+        private static GameObject InstantiateVisualOnly(GameObject source, Transform socket)
+        {
+            GameObject staging = new GameObject("HeldItemStaging");
+            staging.SetActive(false);
+            staging.transform.SetParent(socket, false);
+
+            GameObject model = Instantiate(source, staging.transform, false);
+            Component[] all = model.GetComponentsInChildren<Component>(true);
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int i = all.Length - 1; i >= 0; i--)
+                {
+                    Component c = all[i];
+                    if (c == null || c is Transform || c is MeshFilter || c is MeshRenderer || c is SkinnedMeshRenderer)
+                    {
+                        continue;
+                    }
+                    bool requiredByOthers = c is NetworkObject || c is ParticleSystem || c is Rigidbody;
+                    if ((pass == 0) == requiredByOthers)
+                    {
+                        continue;
+                    }
+                    DestroyImmediate(c);
+                }
+            }
+            // 원본은 바닥 프리팹에서 꺼져 있다(GroundItemKindView 가 켜는 구조라 기본이 비활성).
+            model.SetActive(true);
+            model.transform.SetParent(socket, false);
+            Destroy(staging);
+            return model;
         }
 
         private void OnDestroy()
