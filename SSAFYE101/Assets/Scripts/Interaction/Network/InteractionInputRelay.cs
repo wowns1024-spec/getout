@@ -140,6 +140,10 @@ namespace GetOut.Interaction.Network
         // 케이블타이를 대는 중인가 — 표시 전용(HeldItem 이 읽는다). 복제값이라 남의 손도 모든 피어에서 보인다.
         [Networked] public NetworkBool ApplyingCableTieState { get; private set; }
 
+        // 좌석 번호 + 1 — 0 은 「안 타고 있다」(423). 자세는 복제하지 않는다. 번호만 보내고 앵커는 각 피어가
+        // 자기 자동차에서 찾는다 — 자동차 트랜스폼이 이미 복제되므로 출발 연출 1초 동안에도 좌석이 정확히 따라간다.
+        [Networked] public byte SeatSlotState { get; private set; }
+
         // 금고 조작 중인가 — Player가 점프(스페이스바)를 무시할지 묻는 조회(IInteractionStateQuery, Core). 금고 장부는 Host 것이라
         // Host가 매 틱 다시 계산해 복제한다(SyncOperatingSafe) — 클라이언트의 자기 아바타에서도 읽힌다.
         [Networked] public NetworkBool OperatingSafeState { get; private set; }
@@ -176,6 +180,25 @@ namespace GetOut.Interaction.Network
         [Networked] public byte FreeSlotKindState { get; private set; }
         [Networked] public byte FreeSlotAmmoState { get; private set; }
 
+        // 좌석 조회(IInteractionStateQuery, Core) — Player 가 탑승 중 아바타를 좌석으로 옮기는 자리다.
+        // 자리를 못 찾으면 제자리를 답한다 — 아바타가 원점으로 순간이동하는 것보다 그 자리에 서 있는 편이 낫다.
+        public bool IsSeated => SeatSlotState > 0;
+
+        public Vector3 SeatPosition => TryGetSeatAnchor(out Transform anchor) ? anchor.position : transform.position;
+
+        public Quaternion SeatRotation => TryGetSeatAnchor(out Transform anchor) ? anchor.rotation : transform.rotation;
+
+        private bool TryGetSeatAnchor(out Transform anchor)
+        {
+            anchor = null;
+            if (SeatSlotState == 0 || Runner == null)
+            {
+                return false;
+            }
+            NetworkCarAuthority car = NetworkCarAuthority.FindInRunner(Runner);
+            return car != null && car.TryGetSeatAnchor(SeatSlotState - 1, out anchor);
+        }
+
         // 손에 든 것 — Player가 손 소켓에 붙일 모델을 고르는 조회(IInteractionStateQuery, Core).
         // 우리 값 셋(손 칸·장비 종류·함정 종류)을 하나로 접어 낸다. 전부 복제값이라 모든 피어에서 읽힌다.
         public HeldItemKind HeldItem
@@ -211,6 +234,8 @@ namespace GetOut.Interaction.Network
             // 손에 든 것 3인칭 표시 — 같은 이유로 자동 부착이다(-416). 모든 피어에서 돈다:
             // HeldItem 이 복제 상태라 남의 아바타 손에 든 것이 내 화면에 보여야 한다.
             HeldItemHandView.GetOrAttach(gameObject);
+            // 1인칭 팔 — 같은 이유로 자동 부착이다. 안에서 입력 권한자인지 가리고, 아니면 스스로 꺼진다.
+            FirstPersonArmsView.GetOrAttach(gameObject);
             // UI가 보내는 요청을 받는다(입력 권한자만).
             SubscribeUiRequests(true);
             if (!HasStateAuthority)
@@ -292,6 +317,7 @@ namespace GetOut.Interaction.Network
             SyncTrapCounts();
             SyncWeaponLoadout();
             SyncApplyingCableTie();
+            SyncSeat();
             // 입력 권한자의 입력만 도착한다(Host는 전원 것을 받는다).
             if (GetInput(out PlayerInputData input))
             {
@@ -307,6 +333,7 @@ namespace GetOut.Interaction.Network
             SyncTrapCounts();
             SyncWeaponLoadout();
             SyncApplyingCableTie();
+            SyncSeat();
         }
 
         private void ProcessInput(in PlayerInputData input)
@@ -1418,6 +1445,24 @@ namespace GetOut.Interaction.Network
             if (ApplyingCableTieState != applying)
             {
                 ApplyingCableTieState = applying;
+            }
+        }
+
+        // 좌석 번호 복제(Host, 매 틱) — 바뀔 때만 쓴다(423).
+        //
+        // 장부(CarSeats)가 아니라 <b>자동차 어댑터</b>에 묻는다 — 앵커를 찾는 쪽도 같은 어댑터라
+        // 번호와 앵커가 한 곳에서 나와야 어긋나지 않는다.
+        private void SyncSeat()
+        {
+            byte slot = 0;
+            NetworkCarAuthority car = NetworkCarAuthority.FindInRunner(Runner);
+            if (car != null && car.TryGetSeatIndex(ActorIds.From(Object.InputAuthority), out int seatIndex))
+            {
+                slot = (byte)(seatIndex + 1);
+            }
+            if (SeatSlotState != slot)
+            {
+                SeatSlotState = slot;
             }
         }
 
