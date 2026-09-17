@@ -6,13 +6,17 @@ using UnityEngine.Rendering;
 
 namespace GetOut.UI
 {
-    /// <summary>S399 미리보기만 소비한다. 형상/유효성/설치 진행은 판정하지 않는다.</summary>
+    /// <summary>S399/S422 미리보기와 감지 형상을 소비한다. 유효성/설치 진행은 판정하지 않는다.</summary>
     [DisallowMultipleComponent, DefaultExecutionOrder(-100)]
     public sealed class HomeownerTrapPreviewView : MonoBehaviour
     {
         private static readonly Dictionary<int, HomeownerTrapPreviewView> Owners = new();
         private readonly Dictionary<TrapKind, GameObject> _models = new();
         private readonly HashSet<TrapKind> _sphereKinds = new();
+        private readonly List<MeshFilter> _extraRanges = new();
+        private readonly List<TrapDetectionShape> _extraGeometry = new();
+        private readonly List<Vector3> _rangePoints = new(), _rangeNormals = new();
+        private readonly List<int> _rangeIndices = new();
         private HomeownerTrapPreviewLease _lease;
         private int? _scene;
         private bool _prepared, _owns, _allowed;
@@ -127,20 +131,23 @@ namespace GetOut.UI
             Displayed = p; _root.SetActive(true);
             _pose.SetPositionAndRotation(p.Position, p.Rotation);
             foreach (var model in _models) model.Value.SetActive(model.Key == p.Kind);
-            _sphere.position = p.DetectionCenter; _sphere.rotation = p.Rotation; _sphere.localScale = Vector3.one * p.DetectionRadius;
-            bool showsSphere = _sphereKinds.Contains(p.Kind);
+            // 새 계약이 있으면 종류별 예외 없이 전부 표시한다. 옛 생성자는 기존 구 표시 정책을 유지한다.
+            var primary = p.ShapeCount > 0 ? p.Shapes[0] : TrapDetectionShape.Sphere(p.DetectionCenter, p.DetectionRadius);
+            bool showsSphere = p.ShapeCount > 0 ? ValidShape(primary) && primary.Kind == TrapDetectionShapeKind.Sphere : _sphereKinds.Contains(p.Kind);
+            if (showsSphere) { _sphere.position = primary.Center; _sphere.rotation = primary.Rotation; _sphere.localScale = Vector3.one * primary.Radius; }
             _sphere.gameObject.SetActive(showsSphere);
+            DrawExtraRanges(p);
             var normal = p.SurfaceNormal.normalized;
             var planePoint = p.Position - normal * TrapSurfaceSide.Tolerance;
             _rangeMaterial.SetFloat("_ClipEnabled", p.DetectionFrontOnly ? 1 : 0);
             _rangeMaterial.SetVector("_ClipPlane", new Vector4(normal.x, normal.y, normal.z, -Vector3.Dot(normal, planePoint)));
-            float distance = Vector3.Dot(p.DetectionCenter - planePoint, normal);
-            bool intersects = showsSphere && p.DetectionFrontOnly && Mathf.Abs(distance) < p.DetectionRadius;
+            float distance = Vector3.Dot(primary.Center - planePoint, normal);
+            bool intersects = showsSphere && p.DetectionFrontOnly && Mathf.Abs(distance) < primary.Radius;
             _cut.gameObject.SetActive(intersects);
             if (intersects)
             {
-                _cut.SetPositionAndRotation(p.DetectionCenter - normal * distance, p.Rotation);
-                _cut.localScale = Vector3.one * Mathf.Sqrt(p.DetectionRadius * p.DetectionRadius - distance * distance);
+                _cut.SetPositionAndRotation(primary.Center - normal * distance, p.Rotation);
+                _cut.localScale = Vector3.one * Mathf.Sqrt(primary.Radius * primary.Radius - distance * distance);
             }
             Color color = p.IsValid ? LobbyUiTokens.Success : LobbyUiTokens.Error;
             _camera = _cameraSource.ViewCamera;
@@ -159,6 +166,100 @@ namespace GetOut.UI
             _cutMaterial.SetColor("_Color", new Color(color.r, color.g, color.b, Mathf.Lerp(.6f, 1, readability)));
             _badge.sprite = p.IsValid ? _valid : _invalid; _badge.color = p.IsValid ? Color.white : color;
             UpdateBadge(p.Position);
+        }
+        private static bool ValidShape(TrapDetectionShape shape)
+        {
+            var q = shape.Rotation;
+            if (!Finite(shape.Center) || !Finite(shape.Size) || !Finite(q.x) || !Finite(q.y) || !Finite(q.z) || !Finite(q.w) ||
+                q.x*q.x + q.y*q.y + q.z*q.z + q.w*q.w < .5f) return false;
+            return shape.Kind switch
+            {
+                TrapDetectionShapeKind.Sphere => shape.Radius > 0,
+                TrapDetectionShapeKind.Box => shape.Size.x > 0 && shape.Size.y > 0 && shape.Size.z > 0,
+                TrapDetectionShapeKind.Capsule => shape.Radius > 0 && shape.Size.y >= 0,
+                _ => false
+            };
+        }
+        private void DrawExtraRanges(TrapPlacementPreview preview)
+        {
+            int count = Mathf.Max(0, preview.ShapeCount - 1);
+            while (_extraRanges.Count < count)
+            {
+                var child = Child("DetectionExtra" + _extraRanges.Count, _root.transform);
+                Render(child, _sphereMesh, _rangeMaterial);
+                _extraRanges.Add(child.GetComponent<MeshFilter>());
+                _extraGeometry.Add(default);
+            }
+            for (int i = 0; i < _extraRanges.Count; i++)
+            {
+                var filter = _extraRanges[i];
+                bool visible = i < count && ValidShape(preview.Shapes[i + 1]);
+                filter.gameObject.SetActive(visible);
+                if (!visible) continue;
+                var shape = preview.Shapes[i + 1];
+                var previous = _extraGeometry[i];
+                // 중심/회전만 바뀌면 메시를 재생성하지 않는다. 공급 배열 대신 형상 치수만 비교한다.
+                if (filter.sharedMesh == _sphereMesh || previous.Kind != shape.Kind || previous.Size != shape.Size)
+                {
+                    filter.sharedMesh = DetectionWire(shape, filter.sharedMesh == _sphereMesh ? null : filter.sharedMesh,
+                        _rangePoints, _rangeIndices, _rangeNormals);
+                    _extraGeometry[i] = shape;
+                }
+                filter.transform.SetPositionAndRotation(shape.Center, shape.Rotation);
+                filter.transform.localScale = Vector3.one;
+            }
+        }
+
+        // 공급 계약의 전체 크기/전체 높이를 메시로 옮긴다. 물리 검색이나 함정 종류별 수치는 사용하지 않는다.
+        private static Mesh DetectionWire(TrapDetectionShape shape, Mesh mesh, List<Vector3> points, List<int> indices, List<Vector3> normals)
+        {
+            points.Clear(); indices.Clear(); normals.Clear();
+            void Segment(Vector3 a, Vector3 b)
+            { int start = points.Count; points.Add(a); points.Add(b); indices.Add(start); indices.Add(start + 1); }
+            if (shape.Kind == TrapDetectionShapeKind.Box)
+            {
+                var half = shape.Size * .5f;
+                for (int axis = 0; axis < 3; axis++)
+                    for (int a = -1; a <= 1; a += 2)
+                        for (int b = -1; b <= 1; b += 2)
+                        {
+                            var from = Vector3.zero; from[axis] = -half[axis];
+                            from[(axis + 1) % 3] = a * half[(axis + 1) % 3];
+                            from[(axis + 2) % 3] = b * half[(axis + 2) % 3];
+                            var to = from; to[axis] = half[axis]; Segment(from, to);
+                        }
+            }
+            else
+            {
+                float radius = shape.Radius;
+                float offset = shape.Kind == TrapDetectionShapeKind.Capsule ? shape.CapsuleBodyLength * .5f : 0;
+                // 위도 고리와 경선: 캡슐은 양 반구의 중심만 몸통 길이 절반만큼 이동한다.
+                for (int sign = -1; sign <= 1; sign += 2)
+                    for (int latitude = 0; latitude < 4; latitude++)
+                    {
+                        float angle = Mathf.PI * .5f * latitude / 4;
+                        AddCircle(points, indices, Vector3.up * sign * (offset + radius * Mathf.Sin(angle)),
+                            Vector3.right, Vector3.forward, radius * Mathf.Cos(angle));
+                    }
+                for (int meridian = 0; meridian < 8; meridian++)
+                {
+                    float azimuth = Mathf.PI * 2 * meridian / 8;
+                    Vector3 radial = new Vector3(Mathf.Cos(azimuth), 0, Mathf.Sin(azimuth));
+                    Segment(radial * radius - Vector3.up * offset, radial * radius + Vector3.up * offset);
+                    for (int sign = -1; sign <= 1; sign += 2)
+                        for (int arc = 0; arc < 24; arc++)
+                        {
+                            float a = Mathf.PI * .5f * arc / 24, b = Mathf.PI * .5f * (arc + 1) / 24;
+                            Segment(radial * (radius * Mathf.Cos(a)) + Vector3.up * sign * (offset + radius * Mathf.Sin(a)),
+                                radial * (radius * Mathf.Cos(b)) + Vector3.up * sign * (offset + radius * Mathf.Sin(b)));
+                        }
+                }
+            }
+            // 조준 중 밀가루 높이가 매 프레임 달라져도 메시·버퍼를 재사용한다.
+            if (mesh == null) { mesh = new Mesh(); mesh.MarkDynamic(); }
+            mesh.name = "Preview" + shape.Kind; mesh.Clear(); mesh.SetVertices(points); mesh.SetIndices(indices, MeshTopology.Lines, 0);
+            for (int i = 0; i < points.Count; i++) normals.Add(Vector3.up);
+            mesh.SetNormals(normals); mesh.RecalculateBounds(); return mesh;
         }
         private void UpdateBadge(Vector3 position)
         {
@@ -221,6 +322,8 @@ namespace GetOut.UI
         {
             // OnDisable이 억제를 반환한다. 리소스 소유권은 이 View에만 있다.
             if (_root != null) Destroy(_root);
+            foreach (var filter in _extraRanges)
+                if (filter != null && filter.sharedMesh != _sphereMesh) Destroy(filter.sharedMesh);
             foreach (var resource in new Object[] { _ghostMaterial, _rangeMaterial, _cutMaterial, _badgeMaterial, _sphereMesh, _cutMesh, _valid, _invalid })
                 if (resource != null) Destroy(resource);
         }

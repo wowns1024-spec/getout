@@ -4,6 +4,9 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
+using System.Collections.Generic;
+using GetOut.Core;
+using GetOut.Network;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -46,6 +49,7 @@ namespace GetOut.UI.Editor
         public static void RunBatch()
         {
             if (!Application.isBatchMode || Application.isPlaying) throw new InvalidOperationException("전용 배치에서 실행하세요.");
+            SpectatorBindingSetup.Prepare();
             foreach (string name in new[] { "spectator-eye", "spectator-chevron" })
             {
                 var importer = AssetImporter.GetAtPath("Assets/UI/Resources/UI/Icons/" + name + ".png") as TextureImporter;
@@ -175,7 +179,9 @@ namespace GetOut.UI.Editor
                 hud.Bind(null); Check(source.Subscribers == 0 && !Part(hud, "SpectatorBar").activeInHierarchy, "공급 해제 전체 숨김");
                 hud.Bind(source); UnityEngine.Object.Destroy(hud.gameObject); await Task.Yield(); await Task.Yield();
                 if (fixtureEvents != null) UnityEngine.Object.Destroy(fixtureEvents);
-                Check(source.Subscribers == 0, "파괴 구독 해제"); Check(error == null, "실행 오류 없음: " + error);
+                Check(source.Subscribers == 0, "파괴 구독 해제");
+                captures += await CheckBindings(camera);
+                Check(error == null, "실행 오류 없음: " + error);
                 string result = $"[UI-378] PASS {_checks} checks, {captures} captures. 표시·오프라인 검사이며 실제 관전 카메라·입력 연결·멀티플레이 미검증.";
                 report.AppendLine(result); File.WriteAllText(Path.Combine(directory, "checks.txt"), report.ToString()); Debug.Log(result);
                 SessionState.SetBool(Key + "Passed", true);
@@ -184,6 +190,114 @@ namespace GetOut.UI.Editor
             finally { Application.logMessageReceived -= log; EditorApplication.ExitPlaymode(); }
         }
         private static GameObject Part(SpectatorHudView hud, string name) => hud.GetComponentsInChildren<Transform>(true).Single(t => t.name == name).gameObject;
+        private static async Task<int> CheckBindings(Camera camera)
+        {
+            var services = NetworkServices.Instance;
+            Check(services != null, "실제 Bootstrap NetworkServices 존재");
+            var rosterField = typeof(NetworkServices).GetField("_participants", BindingFlags.Instance | BindingFlags.NonPublic);
+            var checkField = typeof(NetworkServices).GetField("_spectatorTargetCheck", BindingFlags.Instance | BindingFlags.NonPublic);
+            var previousRoster = rosterField.GetValue(services);
+            var previousCheck = (Func<PlayerId, bool>)checkField.GetValue(services);
+            int Subscribers() => ((Delegate)typeof(NetworkServices).GetField("SpectatorTargetsChanged", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(services))?.GetInvocationList().Length ?? 0;
+            int before = Subscribers(), captures = 0;
+            int scene = SceneManager.GetActiveScene().handle;
+            var focusOwner = new object();
+            var allowed = new HashSet<int> { 1, 2, 3, 4, 5 };
+            Func<PlayerId, bool> predicate = id => allowed.Contains(id.Value);
+            MatchParticipant Member(int id, FinalRole role = FinalRole.Thief, bool self = false, string name = null) => new(new PlayerId(id), name ?? "Player" + id, id == 5, self, role);
+            void Roster(params MatchParticipant[] entries) { rosterField.SetValue(services, entries); services.NotifySpectatorTargetsChanged(); }
+            SpectatorHudRuntime runtime = null;
+            try
+            {
+                // 명부만 Editor에서 주입하고 공개 등록/조회/변경 알림과 제품 Source를 실제로 사용한다.
+                Roster(Member(1, self: true), Member(2), Member(3), Member(4), Member(5, FinalRole.Homeowner));
+                services.RegisterSpectatorTargetCheck(null);
+                runtime = new GameObject("S379OfflineBindingFixture").AddComponent<SpectatorHudRuntime>();
+                runtime.Initialize(services, "offline-match-379");
+                int selections = 0; runtime.SelectionChanged += _ => selections++;
+                Check(!runtime.CurrentSnapshot.Active && !runtime.SelectedTarget.IsValid, "관전 진입 미공급시 자동 활성화하지 않음");
+                runtime.SetPresentation(true, true, true, true);
+                Check(runtime.CurrentSnapshot.Availability == SpectatorTargetAvailability.Unready, "판정 미등록은 대상 없음과 구별");
+                services.RegisterSpectatorTargetCheck(predicate);
+                Check(runtime.SelectedTarget.Value == 2 && Subscribers() == before + 1, "등록 알림 즉시 재조회·본인/집주인 제외·명부 순서 첫 후보");
+                int unchanged = selections; services.NotifySpectatorTargetsChanged();
+                Check(selections == unchanged, "동일 알림에 선택 사건 중복 없음");
+                runtime.View.NextButton.onClick.Invoke(); Check(runtime.SelectedTarget.Value == 3, "실제 다음 버튼→Source→새 선택");
+                runtime.View.RequestPrevious(); Check(runtime.SelectedTarget.Value == 2, "이전 요청");
+                runtime.View.RequestPrevious(); Check(runtime.SelectedTarget.Value == 4, "이전 순환");
+                runtime.View.RequestNext(); Check(runtime.SelectedTarget.Value == 2, "다음 순환");
+                allowed.Remove(2); services.NotifySpectatorTargetsChanged();
+                Check(runtime.SelectedTarget.Value == 3 && !runtime.CurrentSnapshot.PreviousTargetStillValid && Text(runtime.View, "SpectatorOldNickname") == "",
+                    "현재 부적격이면 다음 유효 대상·옛 이름 즉시 제거");
+                allowed.Remove(3); // 선택 순간 재검사: 일부러 변경 알림을 생략한다.
+                runtime.View.RequestNext(); Check(runtime.SelectedTarget.Value == 4, "클릭 직전 자격 변화 재조회·자동 대체 뒤 추가 건너뛰기 없음");
+                Check(!runtime.View.NextButton.interactable && !runtime.View.PreviousButton.interactable, "후보 하나는 전환 비활성");
+                allowed.Remove(4); services.NotifySpectatorTargetsChanged();
+                Check(runtime.CurrentSnapshot.Availability == SpectatorTargetAvailability.NoTargets && !runtime.SelectedTarget.IsValid && runtime.CurrentSnapshot.Active,
+                    "후보 없음은 관전 대상만 비우며 경기 종료/로비 전환 아님");
+                services.UnregisterSpectatorTargetCheck(predicate);
+                Check(runtime.CurrentSnapshot.Availability == SpectatorTargetAvailability.Unready, "판정 해제 즉시 준비 전");
+                allowed.Add(2); allowed.Add(3); services.RegisterSpectatorTargetCheck(predicate);
+                InputFocus.Acquire(scene, focusOwner); runtime.View.RequestNext();
+                Check(!runtime.View.NextButton.interactable && runtime.SelectedTarget.Value == 2, "메뉴 포커스 중 선택 차단");
+                InputFocus.Release(scene, focusOwner);
+                Roster(Member(1, self: true), Member(3), Member(2, name: "<b>Player2</b>\n"));
+                Check(runtime.SelectedTarget.Value == 2, "명부 순서 변경에도 현재 유효 대상 유지");
+                Check(Text(runtime.View, "SpectatorNickname") == "<b>Player2</b>" && !Part(runtime.View, "SpectatorNickname").GetComponent<TMP_Text>().richText,
+                    "실제 명부 이름 제어문자 제거·리치텍스트 해석 차단");
+                Roster(Member(1, self: true), Member(3));
+                Check(runtime.SelectedTarget.Value == 3, "명부에서 사라진 대상 제거");
+                Roster(Member(2), Member(3));
+                Check(runtime.CurrentSnapshot.Availability == SpectatorTargetAvailability.Unready, "본인 명부 누락을 다른 사람으로 대체하지 않음");
+                Roster(Member(1, self: true), Member(2, self: true), Member(3));
+                Check(runtime.CurrentSnapshot.Availability == SpectatorTargetAvailability.Unready, "본인 중복 명부 차단");
+                Roster(Member(1, FinalRole.Unassigned, true), Member(2), Member(3));
+                Check(runtime.CurrentSnapshot.Availability == SpectatorTargetAvailability.Unready, "본인 역할 미정은 준비 전");
+                Roster(Member(1, self: true), Member(2), Member(3));
+                string directory = Path.GetFullPath("../docs/ui_ux/S379_review"); Directory.CreateDirectory(directory);
+                foreach (bool ko in new[] { true, false })
+                foreach (string state in new[] { "ready", "unready", "none", "single" })
+                {
+                    UiLanguage.SetKorean(ko); allowed.Clear();
+                    if (state is "ready" or "single") allowed.Add(2);
+                    if (state == "ready") allowed.Add(3);
+                    if (state == "unready") services.UnregisterSpectatorTargetCheck(predicate);
+                    else services.RegisterSpectatorTargetCheck(predicate);
+                    services.NotifySpectatorTargetsChanged();
+                    foreach (int width in new[] { 1920, 1440 })
+                    {
+                        await Task.Yield(); await Task.Yield();
+                        await Capture(runtime.View, camera, width, 1080, Path.Combine(directory, $"{(ko ? "ko" : "en")}-{state}-{width}.png"), runtime.CurrentSnapshot); captures++;
+                    }
+                }
+                Check(runtime.View.PreviousBinding == "" && runtime.View.NextBinding == "", "미제공 관전 키를 임의 지정하지 않음");
+                int selectedBefore = runtime.SelectedTarget.Value;
+                InputFocus.Acquire(scene + 10000, focusOwner);
+                Check(runtime.CurrentSnapshot.InputEnabled && runtime.SelectedTarget.Value == selectedBefore, "다른 씬 포커스는 현재 관전 입력에 영향 없음");
+                InputFocus.Release(scene + 10000, focusOwner);
+                // 전체 Network 상태를 바꾸지 않고 등록된 제품 소비자에 종료 알림만 전달한다.
+                var phaseEvent = (Delegate)typeof(NetworkServices).GetField("MatchPhaseChanged", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(services);
+                var phaseHandler = phaseEvent.GetInvocationList().Single(x => x.Target is SpectatorHudSource);
+                phaseHandler.DynamicInvoke(MatchPhase.Ended);
+                Check(!runtime.SelectedTarget.IsValid && !runtime.CurrentSnapshot.Active, "Host 종료 알림은 선택·관전 화면을 즉시 비움");
+                services.NotifySpectatorTargetsChanged();
+                Check(!runtime.SelectedTarget.IsValid && !runtime.CurrentSnapshot.Active, "종료 뒤 후보 알림으로 관전 재진입하지 않음");
+                runtime.enabled = false;
+                Check(Subscribers() == before && !runtime.SelectedTarget.IsValid && !Part(runtime.View, "SpectatorBar").activeInHierarchy, "비활성 구독/선택/표시 정리");
+                runtime.enabled = true; Check(Subscribers() == before + 1, "재활성 구독 한 번·현재값 재조회");
+                UnityEngine.Object.Destroy(runtime.gameObject); runtime = null; await Task.Yield(); await Task.Yield();
+                Check(Subscribers() == before, "Runtime 파괴 시 서비스 구독 완전 해제");
+                File.WriteAllText(Path.Combine(directory, "checks.txt"), "B6 실제 NetworkServices 공개 등록/알림/조회 + Editor 명부 주입 + 제품 Source/Runtime, 16 captures. 실제 관전 진입/카메라/키 입력/네트워크 실기 아님.\n");
+            }
+            finally
+            {
+                if (runtime != null) UnityEngine.Object.DestroyImmediate(runtime.gameObject);
+                InputFocus.Release(scene, focusOwner);
+                rosterField.SetValue(services, previousRoster);
+                services.RegisterSpectatorTargetCheck(previousCheck); services.NotifySpectatorTargetsChanged();
+            }
+            return captures;
+        }
         private static string Text(SpectatorHudView hud, string name) => Part(hud, name).GetComponent<TMP_Text>().text;
         private static void Check(bool condition, string name) { if (!condition) throw new InvalidOperationException(name); _checks++; }
         private static async Task Until(Func<bool> ready, string name)

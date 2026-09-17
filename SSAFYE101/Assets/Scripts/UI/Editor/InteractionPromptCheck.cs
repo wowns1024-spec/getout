@@ -128,6 +128,11 @@ namespace GetOut.UI.Editor
             p.ReduceMotion = false; p.SetCurrent(default); p.Advance(.04f);
             Check(p.Alpha > 0 && p.Alpha < 1, "80ms Fade Out");
             p.Reset(); Check(p.Alpha == 0 && p.ContentAlpha == 1, "Reset 잔상·애니메이션 제거");
+            p.ReduceMotion = true;
+            p.SetCurrent(State("interrupted")); p.Advance(.39f);
+            Check(p.Displayed.State == InteractionPromptState.Interrupted, "늦은 구독 결과 Snapshot 직접 표시");
+            p.Advance(.02f);
+            Check(p.Displayed.State == InteractionPromptState.Hidden, "취소 문구를 일반 Available 안내로 재사용하지 않음");
         }
 
         private static async void RunChecks()
@@ -264,13 +269,16 @@ namespace GetOut.UI.Editor
                 await Task.Yield();
                 Canvas.ForceUpdateCanvases();
                 bool expectedVisible = expected.State != InteractionPromptState.Hidden;
-                Check(Part(hud, "InteractionPrompt").activeInHierarchy == expectedVisible, "요청한 가시 상태로 촬영 " + Path.GetFileName(path));
+                bool rescue = hud.GetComponent<InteractionPromptRuntime>()?.Rescue.DisplayAllowed == true;
+                string panelName = rescue ? "RescuePrompt" : "InteractionPrompt";
+                Check(Part(hud, panelName).activeInHierarchy == expectedVisible, "요청한 가시 상태로 촬영 " + Path.GetFileName(path));
+                if (rescue) Check(!Part(hud, "InteractionPrompt").activeInHierarchy, "구조와 일반 안내 단일 표시");
                 if (expectedVisible)
                 {
-                    Check(Text(hud, "Primary") == expected.Primary && Text(hud, "Secondary") == expected.Secondary, "요청 상태·언어 문구로 촬영 " + Path.GetFileName(path));
+                    Check(Text(hud, rescue ? "RescueAction" : "Primary") == expected.Primary && Text(hud, rescue ? "RescueHelper" : "Secondary") == expected.Secondary, "요청 상태·언어 문구로 촬영 " + Path.GetFileName(path));
                     bool expectedTrack = (expected.State == InteractionPromptState.Hold || expected.State == InteractionPromptState.Interrupted) && expected.Progress01.HasValue;
-                    Check(Part(hud, "HoldTrack").activeInHierarchy == expectedTrack, "진행률 미수신/표시 구분 " + Path.GetFileName(path));
-                    if (expectedTrack) Check(Mathf.Abs(Part(hud, "HoldFill").GetComponent<RectTransform>().anchorMax.x - expected.Progress01.Value) < .001f, "공급된 진행률과 실제 Fill 폭 일치 " + Path.GetFileName(path));
+                    Check(Part(hud, rescue ? "RescueTrack" : "HoldTrack").activeInHierarchy == expectedTrack, "진행률 미수신/표시 구분 " + Path.GetFileName(path));
+                    if (expectedTrack) Check(Mathf.Abs(Part(hud, rescue ? "RescueFill" : "HoldFill").GetComponent<RectTransform>().anchorMax.x - expected.Progress01.Value) < .001f, "공급된 진행률과 실제 Fill 폭 일치 " + Path.GetFileName(path));
                 }
                 foreach (var label in hud.GetComponentsInChildren<TMP_Text>())
                 {
@@ -285,9 +293,9 @@ namespace GetOut.UI.Editor
                 pixels = new Texture2D(width, height, TextureFormat.RGBA32, false);
                 pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 pixels.Apply();
-                if (Part(hud, "InteractionPrompt").activeInHierarchy)
+                if (Part(hud, panelName).activeInHierarchy)
                 {
-                    var panel = Part(hud, "InteractionPrompt").GetComponent<RectTransform>();
+                    var panel = Part(hud, panelName).GetComponent<RectTransform>();
                     var corners = new Vector3[4]; panel.GetWorldCorners(corners);
                     var bottomLeft = overlay.WorldToScreenPoint(corners[0]);
                     var topRight = overlay.WorldToScreenPoint(corners[2]);
