@@ -17,6 +17,7 @@ namespace GetOut.Interaction.Tests
             AimStateFeed.ClearAll();
             TrapPreviewFeed.ClearAll();
             SafeMinigameFeed.ClearAll();
+            MatchOutcomeFeed.ClearAll();
             InteractionInputRequests.ClearSubscribers();
         }
 
@@ -26,6 +27,36 @@ namespace GetOut.Interaction.Tests
             Assert.That(AimStateFeed.Get(PeerA).IsShown, Is.False);
             Assert.That(TrapPreviewFeed.Get(PeerA).IsShown, Is.False);
             Assert.That(SafeMinigameFeed.Get(PeerA).IsShown, Is.False);
+            Assert.That(MatchOutcomeFeed.Get(PeerA).IsRosterReady, Is.False);
+            Assert.That(MatchOutcomeFeed.Get(PeerA).IsSettled, Is.False);
+        }
+
+        [Test]
+        public void 개인_결과도_피어별로_갈린다()
+        {
+            // 관전 진입이 읽는 값 — 한 피어의 탈출이 다른 피어의 화면을 관전으로 바꾸면 안 된다.
+            MatchOutcomeFeed.Publish(PeerA, new MatchOutcomeState(true, true, PersonalOutcome.Escaped, MatchEndReason.None, false));
+            MatchOutcomeFeed.Publish(PeerB, new MatchOutcomeState(true, true, PersonalOutcome.Undetermined, MatchEndReason.None, false));
+
+            Assert.That(MatchOutcomeFeed.Get(PeerA).IsSettled, Is.True);
+            Assert.That(MatchOutcomeFeed.Get(PeerA).IsEnded, Is.False);
+            Assert.That(MatchOutcomeFeed.Get(PeerB).IsSettled, Is.False, "다른 피어의 결과가 새면 안 된다");
+
+            MatchOutcomeFeed.Clear(PeerA);
+            Assert.That(MatchOutcomeFeed.Get(PeerA).IsRosterReady, Is.False);
+            Assert.That(MatchOutcomeFeed.Get(PeerB).IsRosterReady, Is.True);
+        }
+
+        [Test]
+        public void 집주인은_명부가_와도_개인_결과가_없다()
+        {
+            MatchOutcomeFeed.Publish(PeerA, new MatchOutcomeState(true, false, PersonalOutcome.Undetermined, MatchEndReason.PoliceArrived, true));
+
+            MatchOutcomeState state = MatchOutcomeFeed.Get(PeerA);
+            Assert.That(state.IsThief, Is.False);
+            Assert.That(state.IsSettled, Is.False, "명부 밖(집주인)은 확정 결과가 아니다");
+            Assert.That(state.IsEnded, Is.True);
+            Assert.That(state.HomeownerWon, Is.True);
         }
 
         [Test]

@@ -150,12 +150,14 @@ namespace GetOut.Interaction.Network
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
             _matchIdStamp.Cancel();
+            MatchOutcomeFeed.Clear(gameObject.scene.handle);
         }
 
         // 개인 결과 복제가 바뀌면(탈출·체포·이탈·명부 도착) 관전 대상 집합이 달라졌을 수 있다 —
         // 누가 바뀌었는지는 싣지 않는다(받는 쪽이 명부를 다시 거른다 — Network 216 계약).
         public override void Render()
         {
+            PublishLocalOutcome();
             if (_changeDetector == null || _context == null)
             {
                 return;
@@ -168,6 +170,24 @@ namespace GetOut.Interaction.Network
                     return;
                 }
             }
+        }
+
+        // 내 배우의 개인 결과를 UI 가 읽는 자리로 흘린다(모든 피어, 매 프레임). 관전 진입(탈출·체포 확정)이 이걸 읽는다.
+        //
+        // 정본(MatchResolution)은 Host 에만 있고 복제 사본(TryGetOutcome)은 Fusion 층이라 UI 가 못 닿는다 — 그래서
+        // 값을 접어 순수 어셈블리로 낸다(SafeMinigameFeed 와 같은 문법). 명부가 오기 전에는 IsRosterReady 가 거짓이고,
+        // 집주인은 명부 밖이라 IsThief 가 거짓이다. 이 어댑터는 씬에 하나라 다른 발행자와 다투지 않는다.
+        private void PublishLocalOutcome()
+        {
+            if (Runner == null || Runner.LocalPlayer == PlayerRef.None)
+            {
+                return;
+            }
+            bool rosterReady = ThiefCountState > 0;
+            PersonalOutcome outcome = PersonalOutcome.Undetermined;
+            bool isThief = rosterReady && TryGetOutcome(ActorIds.From(Runner.LocalPlayer), out outcome);
+            MatchOutcomeFeed.Publish(gameObject.scene.handle, new MatchOutcomeState(
+                rosterReady, isThief, outcome, EndReason, HomeownerWon));
         }
 
         // 경기 시작 입구 — 국면 전환(본게임 개시) 배선이 도둑 명부와 함께 부른다.
