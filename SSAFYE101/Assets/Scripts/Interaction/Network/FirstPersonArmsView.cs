@@ -102,7 +102,7 @@ namespace GetOut.Interaction.Network
 
         // 빈손일 때 <b>오른손</b>이 갈 자리(카메라 기준 m). 왼손은 x 를 뒤집어 쓴다. 도구를 쥘 때(RightHandLocal,
         // y −0.14)보다 낮게 둔다 — 손에 아무것도 없으면 팔을 들고 있을 이유가 없다.
-        public static Vector3 EmptyHandLocal = new Vector3(0.17f, -0.26f, 0.30f);
+        public static Vector3 EmptyHandLocal = new Vector3(0.17f, -0.14f, 0.30f);
 
         // <b>총을 들었을 때만</b> 골격을 8cm 앞으로 민다. 이 캐릭터는 팔이 0.26m 라 어깨가 카메라 앞 0.21 이면 손이
         // 0.47 까지밖에 못 가는데 총은 앞으로 뻗어 쥔다(사용자 요청: 손을 0.5 까지). 리그 자체를 앞으로 옮겼더니
