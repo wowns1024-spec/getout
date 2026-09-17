@@ -288,9 +288,19 @@ namespace GetOut.Network
         /// </para>
         ///
         /// <para>
-        /// <b>비우는 곳은 둘이다</b> — <see cref="HandleLobbyExited"/> 와
-        /// <see cref="HandleLobbyEntered"/>. 앞엣것만으로는 연결이 끊기거나 방장이 사라져
-        /// 그 경로를 안 지나는 세션에서 값이 다음 방으로 넘어간다.
+        /// <b>비우는 곳은 셋이다.</b> 셋이 서로 다른 구멍을 막는다 —
+        /// 하나라도 빼면 그 경로로 옛 국면이 새 줄에 붙는다.
+        /// </para>
+        ///
+        /// <code>
+        /// 경기 백엔드에 붙을 때     새 경기가 섰다.  파티 복귀로 이어 도는 둘째 판이 여기로만 닫힌다
+        /// HandleLobbyEntered   방을 새로 연다.  끊김·방장 이탈로 나가기를 안 지난 세션을 받는다
+        /// HandleLobbyExited    로비를 정상으로 나간다
+        /// </code>
+        ///
+        /// <para>
+        /// <b>경기가 끝난 뒤 게임 씬이 내려갈 때까지는 남아 있어야 한다.</b> 그 줄이
+        /// 이 값을 만든 이유다 — 그래서 <see cref="ReleaseMatchBackend"/> 에서는 안 비운다.
         /// </para>
         /// </summary>
         private MatchPhase? _lastSeenPhase;
@@ -3337,6 +3347,18 @@ namespace GetOut.Network
 
                     // 등록이 백엔드보다 먼저 올 수 있다. 들고 있던 검사를 여기서 넘긴다.
                     _matchBackend.SetStartCheck(_matchStartCheck);
+
+                    // 씬 활동 로그의 옛 국면을 여기서 버린다 (S15P21E101-451).
+                    //
+                    // ★ 이 줄이 「새 경기가 섰다」는 뜻이다. 안 버리면 파티 복귀로 이어서
+                    // 도는 두 번째 경기의 게임 씬 로드 줄에 앞 경기의 「Ended(마지막)」 이
+                    // 붙는다 — 그 순간에는 아래 구독이 아직 한 번도 안 울렸기 때문이다.
+                    // 첫 경기는 「없음」, 둘째 경기는 「Ended(마지막)」 이 되어 같은 사건이
+                    // 판마다 다른 꼴로 찍힌다.
+                    //
+                    // 로비 경로(HandleLobbyEntered · HandleLobbyExited)로는 못 닫는다.
+                    // 파티 복귀는 방을 새로 만들지도 나가지도 않아 둘 다 안 지난다.
+                    _lastSeenPhase = null;
 
                     // 국면 전이를 밖으로 이어 낸다. 백엔드는 경기마다 교체되는
                     // 오브젝트라 UI 가 직접 구독하면 판마다 다시 붙어야 한다 —
