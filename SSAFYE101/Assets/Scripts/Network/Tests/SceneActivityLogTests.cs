@@ -66,11 +66,12 @@ namespace GetOut.Network.Tests
                 "경기가 없을 때 Preparation 을 찍으면 없는 경기를 있었다고 적는 것이다.");
         }
 
-        // 게임 씬이 내려갈 때가 늘 이 경우다 — 경기 백엔드가 씬보다 먼저 사라진다.
+        // 파티 복귀의 로비 씬 줄이 늘 이 경우다 — 경기 백엔드를 놓은 뒤에 씬이 전파된다.
+        // 2026-09-17 실측에서 나온 줄이다 (「씬 해체 — Lobby … 국면=Ended(마지막) 틱=14995」).
         [Test]
         public void 지금_못_물으면_마지막_값에_꼬리표를_단다()
         {
-            var line = SceneActivityLog.Unloaded("Game Main", 2, -7176, MatchPhase.Ended, false, 22288);
+            var line = SceneActivityLog.Unloaded("Lobby", 1, -113914, MatchPhase.Ended, false, 14995);
 
             Assert.That(line, Does.Contain($"국면=Ended{SceneActivityLog.StalePhaseMark}"));
         }
