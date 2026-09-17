@@ -779,7 +779,8 @@ namespace GetOut.Interaction.Network
                 // 빠루 — 갈고리가 -X 쪽이다. 갈고리를 앞으로 보내고 평평한 끝을 쥔다.
                 // 0.7 × 0.8 × 1.22 = 약 0.68m.
                 case HeldItemKind.Crowbar:
-                    return new Grip(new Vector3(0f, 0f, 0.28f), new Vector3(0f, 90f, 0f), 0.8f);
+                    // z 0.28 → 0.24: 1인칭에서 손 위에 떠 보였다(사용자 지적 2026-09-17) — 방망이처럼 손바닥 깊이 쥔다(끝이 손목 뒤 10cm).
+                    return new Grip(new Vector3(0f, 0f, 0.24f), new Vector3(0f, 90f, 0f), 0.8f);
                 // 가위 — 손잡이 고리가 +X 쪽, 날이 -X 쪽이다. 날이 앞으로 가야 한다.
                 //
                 // <b>이것만 y 가 0 이 아니다.</b> 손 뼈는 손목 관절에 있고 손가락은 거기서 +Y 로 0.085 떨어져 있다(실측).
