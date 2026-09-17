@@ -62,9 +62,12 @@ namespace GetOut.Interaction.Network
         // <b>-0.75 는 어깨를 화면 밖으로 내리는 값이다.</b> 구운 메시가 위팔부터라(어깨에서 잘림) 어깨가 화면에
         // 들면 잘린 속이 보인다. 팔꿈치 아래만 굽던 때는 -0.64 였고 그때는 팔꿈치 단면이 화면에 들어 속이 보였다
         // (사용자 지적 2026-09-17) — 단면은 어디에 있든 화면 밖에 있어야 하고, 어깨가 그러기 가장 쉽다.
-        // z 0.30: 이 캐릭터는 팔이 0.26m 라 어깨가 카메라 앞 0.21 이면 손이 카메라 앞 0.47 까지밖에 못 간다. 총을 앞으로
-        // 뻗어 쥐려면(사용자 요청 2026-09-17: 손을 0.5 까지) 어깨를 8cm 앞으로 — 어깨는 어차피 화면 밖이다.
-        private static readonly Vector3 RigLocalPosition = new Vector3(0f, -0.75f, 0.30f);
+        private static readonly Vector3 RigLocalPosition = new Vector3(0f, -0.75f, 0.22f);
+
+        // <b>총을 들었을 때만</b> 골격을 8cm 앞으로 민다. 이 캐릭터는 팔이 0.26m 라 어깨가 카메라 앞 0.21 이면 손이
+        // 0.47 까지밖에 못 가는데 총은 앞으로 뻗어 쥔다(사용자 요청: 손을 0.5 까지). 리그 자체를 앞으로 옮겼더니
+        // 한 손 도구의 팔꿈치까지 같이 움직여 팔 모양이 바뀌었다(사용자 지적 2026-09-17) — 한 손 도구는 그대로 둔다.
+        private const float GunRigForward = 0.08f;
         private static readonly Vector3 RigLocalEuler = new Vector3(0f, 0f, 0f);
 
         // <b>한 손 도구를 쥔 오른손이 갈 자리(카메라 기준 미터)와 손목에서 더 꺾는 양(손 로컬 오일러).</b>
@@ -106,6 +109,8 @@ namespace GetOut.Interaction.Network
         public static Vector3 RifleHandLocal = new Vector3(0.12f, -0.22f, 0.40f);
         public static Vector3 PistolHandLocal = new Vector3(0.03f, -0.22f, 0.50f);
         public static float RifleSupportStretch = 0.55f;
+        // 손가락이 앞에서 안쪽으로 꺾이는 각도. 0 이면 손가락이 정면, 90 이면 정확히 안쪽(손목이 너무 꺾여 보인다).
+        public static float GunGripInwardDegrees = 40f;
 
         // 왼팔은 한 손 도구를 들었을 때 화면 밖으로 내린다 — 팔 길이 배수로 어깨 아래·살짝 뒤.
         private const float LeftArmDropLength = 0.95f;
@@ -169,6 +174,7 @@ namespace GetOut.Interaction.Network
 
         // <b>쏘면 뒤로 밀린다</b>(1인칭에만). 위로 젖히는 것은 총구가 들려 어색해서 안 넣는다.
         private const float RecoilBackMeters = 0.05f;
+        private const float RecoilUpMeters = 0.015f;
         private const float RecoilRecoverSeconds = 0.18f;
 
         // 원본 렌더러와 그 짝으로 세운 팔 렌더러. 원본이 꺼지면 팔도 꺼져야 해서 짝을 들고 있는다.
@@ -227,7 +233,6 @@ namespace GetOut.Interaction.Network
         private byte _lastAttackSequence;
         private bool _hasAttackSequence;
         private float _recoil;
-        private float _recoilApplied;
         private float _swingStartedAt = -100f;
         private float _swingSeconds = 1f;
 
@@ -530,7 +535,13 @@ namespace GetOut.Interaction.Network
             {
                 return;   // 안 보이는 자세다 — 놓을 이유가 없다
             }
-            if (HeldItemHandView.IsTwoHanded(kind))
+            bool twoHanded = HeldItemHandView.IsTwoHanded(kind);
+            if (_bones.Count > 0 && _bones[0].Copy != null)
+            {
+                // 골격 뿌리(사슬 뿌리)는 리그 밑 원점이 기본 — 총일 때만 앞으로.
+                _bones[0].Copy.localPosition = twoHanded ? new Vector3(0f, 0f, GunRigForward) : Vector3.zero;
+            }
+            if (twoHanded)
             {
                 PoseTwoHanded(kind);
             }
@@ -585,6 +596,11 @@ namespace GetOut.Interaction.Network
             bool rifle = kind == HeldItemKind.TranquilizerGun;
             Vector3 rightHand = eye.TransformPoint(rifle ? RifleHandLocal : PistolHandLocal);
             Vector3 leftHand = rightHand + (supportPos - aimPos) * (rifle ? RifleSupportStretch : 1f);
+            // 반동은 손 목표에 얹는다 — 손이 카메라 기준 자리에 박혀 있어 리그를 밀어도 총이 안 움직였다(사용자 지적).
+            // 두 손이 같이 밀리니 총도 같이 밀린다. 뒤로 5cm, 위로 살짝.
+            Vector3 kick = eye.forward * (-RecoilBackMeters * _recoil) + eye.up * (RecoilUpMeters * _recoil);
+            rightHand += kick;
+            leftHand += kick;
             float armLength = Vector3.Distance(_fpRightUpperArm.position, _fpRightLowerArm.position)
                               + Vector3.Distance(_fpRightLowerArm.position, _fpRightHand.position);
             // 팔꿈치는 양쪽 다 바깥·아래·뒤 — 팔이 화면 아래 양쪽 모서리에서 들어온다.
@@ -600,8 +616,12 @@ namespace GetOut.Interaction.Network
             // 실기에서 안 먹어(HeldItemHandView 주석) 애니메이션 손이 남았던 것이라 같은 값이 아니었다.
             Vector3 aimRight = aimRot * Vector3.up;
             Vector3 aimUp = -(aimRot * Vector3.right);
-            _fpRightHand.rotation = Quaternion.LookRotation(aimUp, -aimRight);
-            _fpLeftHand.rotation = Quaternion.LookRotation(aimUp, aimRight);
+            Vector3 aimForward = aimRot * Vector3.forward;
+            // 손가락(손 +Y)은 앞에서 안쪽으로 GunGripInwardDegrees 만큼 — 90도(정확히 안쪽)는 손목이 너무 꺾여 보였다(사용자 지적).
+            Vector3 rightFingers = Quaternion.AngleAxis(-GunGripInwardDegrees, aimUp) * aimForward;
+            Vector3 leftFingers = Quaternion.AngleAxis(GunGripInwardDegrees, aimUp) * aimForward;
+            _fpRightHand.rotation = Quaternion.LookRotation(aimUp, rightFingers);
+            _fpLeftHand.rotation = Quaternion.LookRotation(aimUp, leftFingers);
         }
 
         // 한 손 도구 — 오른손을 정해진 자리·각도에 놓고 왼팔은 화면 밖으로 내린다.
@@ -705,12 +725,6 @@ namespace GetOut.Interaction.Network
             if (_recoil > 0f)
             {
                 _recoil = Mathf.MoveTowards(_recoil, 0f, Time.deltaTime / RecoilRecoverSeconds);
-            }
-            if (_rigRoot != null && _recoil != _recoilApplied)
-            {
-                // 튜너가 자리를 옮겼을 수 있으므로 기준값을 덮지 않는다 — 지난 반동을 걷고 이번 반동을 얹는다.
-                _rigRoot.localPosition += new Vector3(0f, 0f, RecoilBackMeters * (_recoilApplied - _recoil));
-                _recoilApplied = _recoil;
             }
         }
 
