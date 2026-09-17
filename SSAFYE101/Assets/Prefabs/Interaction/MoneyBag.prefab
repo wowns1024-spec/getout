@@ -6487,7 +6487,7 @@ MonoBehaviour:
   _renderers: []
   _untouchedView: {fileID: 7450424133190183827}
   _untouchedRenderers: []
-  _carryLocalOffset: {x: 0, y: 1.1, z: -0.35}
+  _carryLocalOffset: {x: 0, y: 0.9, z: 0}
 --- !u!135 &7731150984210553201
 SphereCollider:
   m_ObjectHideFlags: 0
