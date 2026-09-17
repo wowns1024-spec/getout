@@ -116,6 +116,9 @@ namespace GetOut.Interaction.Network
         public static float GunLiftInHand = 0f;
         // 왼손을 총에서 옆으로 벌리는 양(m) — 두 팔이 붙어 총과 겹쳐 보였다(사용자: "팔 사이 벌리면", "딱 총 면이랑 맞닿게").
         public static float GunHandSpread = 0.05f;
+        // 총을 오른손에서 <b>총의 왼쪽</b>으로 미는 양(m) — 오른 주먹과 총 사이를 벌린다(사용자: "오른손과 총 사이를 벌리면
+        // 완벽"). 총은 오른손 소켓의 자식이라 소켓을 손 안에서 옆으로 옮겨야 한다. 왼손은 총을 따라 같이 간다.
+        public static float GunSideGap = 0.04f;
         // 손가락이 앞에서 안쪽으로 꺾이는 각도. 0 이면 손가락이 정면, 90 이면 정확히 안쪽(손목이 너무 꺾여 보인다).
         public static float GunGripInwardDegrees = 40f;
 
@@ -608,8 +611,10 @@ namespace GetOut.Interaction.Network
             // 두 손이 같이 밀리니 총도 같이 밀린다. 뒤로 5cm, 위로 살짝.
             Vector3 kick = eye.forward * (-RecoilBackMeters * _recoil) + eye.up * (RecoilUpMeters * _recoil);
             // 벌리는 것은 왼손뿐이다 — 총은 오른손 소켓의 자식이라 오른손을 옮기면 총도 같이 간다.
+            // 총 자체는 소켓을 옆으로 옮겨(GunSideGap) 오른손에서 떼고, 왼손은 그 총을 따라간다.
+            Vector3 gunSide = -(aimRot * Vector3.up) * GunSideGap;
             rightHand += kick;
-            leftHand += kick - eye.right * GunHandSpread;
+            leftHand += kick + gunSide - eye.right * GunHandSpread;
             float armLength = Vector3.Distance(_fpRightUpperArm.position, _fpRightLowerArm.position)
                               + Vector3.Distance(_fpRightLowerArm.position, _fpRightHand.position);
             // 팔꿈치는 양쪽 다 바깥·아래·뒤 — 팔이 화면 아래 양쪽 모서리에서 들어온다.
@@ -637,7 +642,7 @@ namespace GetOut.Interaction.Network
             Transform socket = _fpRightHand.Find("HeldItemSocket");
             if (socket != null)
             {
-                socket.localPosition = new Vector3(0f, 0f, GunLiftInHand);
+                socket.localPosition = _fpRightHand.InverseTransformVector(gunSide) + new Vector3(0f, 0f, GunLiftInHand);
             }
         }
 
