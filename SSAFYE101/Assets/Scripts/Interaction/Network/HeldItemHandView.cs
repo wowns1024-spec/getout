@@ -189,12 +189,14 @@ namespace GetOut.Interaction.Network
                 // 회전 목표만 안 먹었다 — 손 각도가 애니메이션 그대로라 총이 위로 섰다.
                 // 그래서 팔 위치는 유니티 IK(가중치·관절 한계)에 맡기고 손목 각도만 여기서 쓴다.
                 ApplyWristOnly(animator);
+                KeepTrapUpright();
                 return;
             }
             if (wantPose)
             {
                 ApplyTwoHandedPose(transform, animator, _socket, _applied);
             }
+            KeepTrapUpright();
         }
 
         // 한 손으로 드는 것의 쥔 각도를 바로잡는다.
@@ -588,9 +590,12 @@ namespace GetOut.Interaction.Network
                 : new Vector3(grip.LocalPosition.x, 0f, grip.LocalPosition.z);
             _model.transform.localRotation = Quaternion.Euler(grip.LocalEuler);
             _model.transform.localScale = Vector3.one * grip.Scale;
-            if (TrapFitOf(kind, out float trapSize, out Quaternion trapPose))
+            _trapUpright = TrapFitOf(kind, out float trapSize);
+            if (_trapUpright)
             {
-                FitToHand(_model.transform, trapSize, grip.LocalPosition, trapPose);
+                FitToHand(_model.transform, trapSize, out _trapBottom, out _trapFactor);
+                _trapPalm = grip.LocalPosition;
+                KeepTrapUpright();
             }
 
 
@@ -638,45 +643,65 @@ namespace GetOut.Interaction.Network
             return found != null ? found.gameObject : null;
         }
 
-        // 재서 맞추는 함정과 그 가장 긴 변(소켓 기준 m — 손 뼈 축척 약 1.22 가 곱해진다), 그리고 손바닥 위 자세.
-        //
-        // 밀가루는 여기 없다 — 상수 축척·피벗 그대로가 더 나았다(사용자 확인 2026-09-17). 재서 맞추는 것들은
-        // 실물 크기가 제각각이라(레고 1.1m, 펀치 1.3m) 상수로는 어떤 것은 파묻히고 어떤 것은 팔뚝만 했다.
-        // 슬라임은 납작해서 조금 크게(사용자 요청). 바나나는 상수 축척으로 두었더니 피벗 너머 7cm 에 실물이
-        // 있어 1인칭에서 주먹 뒤에 숨었다("왜 손에서 사라짐") — 재서 손바닥 위에 올린다.
-        private static bool TrapFitOf(HeldItemKind kind, out float size, out Quaternion pose)
+        // 재서 맞추는 함정(여섯 전부)과 그 가장 긴 변(소켓 기준 m — 손 뼈 축척 약 1.22 가 곱해진다).
+        // 실물 크기가 제각각이라(레고 1.1m, 펀치 1.3m, 밀가루 2.4m) 상수로는 어떤 것은 파묻히고 어떤 것은 팔뚝만 했다.
+        // 슬라임은 납작해서 조금 크게(사용자 요청).
+        private static bool TrapFitOf(HeldItemKind kind, out float size)
         {
             switch (kind)
             {
-                case HeldItemKind.TrapLego: size = 0.20f; pose = TrapTilted; return true;
-                case HeldItemKind.TrapBanana: size = 0.20f; pose = TrapLaidToViewer; return true;
-                case HeldItemKind.TrapSlime: size = 0.26f; pose = TrapLaidToViewer; return true;
-                case HeldItemKind.TrapCollapse: size = 0.20f; pose = TrapLaidToViewer; return true;
-                case HeldItemKind.TrapPunch: size = 0.20f; pose = TrapUpright; return true;
-                default: size = 0f; pose = Quaternion.identity; return false;
+                case HeldItemKind.TrapLego: size = 0.20f; return true;
+                case HeldItemKind.TrapBanana: size = 0.20f; return true;
+                case HeldItemKind.TrapSlime: size = 0.26f; return true;
+                case HeldItemKind.TrapCollapse: size = 0.20f; return true;
+                case HeldItemKind.TrapPunch: size = 0.20f; return true;
+                case HeldItemKind.TrapFlour: size = 0.24f; return true;
+                default: size = 0f; return false;
             }
         }
 
-        // 자세는 소켓 X 축 회전 하나로 정한다 — 프리팹의 위(+Y)가 어디를 보느냐다. 90 이면 소켓 +Z(1인칭에서
-        // 도구가 서는 쪽 = 위·17도 앞), 커질수록 -Y(아래팔 반대 = 카메라) 쪽으로 넘어간다. 실측(2026-09-17,
-        // 카메라 기준 위 방향): 90 → (0.10, 0.95, 0.30) 앞으로 기욺 · 130 → (0.24, 0.90, -0.37) 카메라 쪽 22도.
+        // 손에 든 함정의 자세 — 재서 맞출 때 남겨 두는 값. KeepTrapUpright 가 매 프레임 쓴다.
+        private bool _trapUpright;
+        private Vector3 _trapBottom;
+        private float _trapFactor = 1f;
+        private Vector3 _trapPalm;
+
+        // <b>함정은 바닥에 놓인 그대로 든다 — 위가 늘 세계의 위(바닥 법선)다.</b>
         //
-        // 펀치 기계는 <b>곧게</b> 선다 — 90 은 카메라에서 멀어지는 쪽으로 기울어 보였다(사용자 지적). 107 이 수직.
-        private static readonly Quaternion TrapUpright = Quaternion.Euler(107f, 0f, 0f);
-        // 레고는 바닥에 놓인 그대로 조금만 기울인다(130 = 22도). 수직으로 서 보인다는 지적을 받은 값보다는 낮춘다.
-        private static readonly Quaternion TrapTilted = Quaternion.Euler(130f, 0f, 0f);
-        // 판자·슬라임·바나나는 <b>윗면이 보는 사람 쪽으로 확실히</b> 기울게(140 = 카메라 쪽 40도). 뒷면이 보이던 것
-        // (사용자 지적: "북동쪽으로 기울어져 뒷면이 보인다"). 바나나는 실물이 높이 0.43 짜리 선 껍질이라 곧게 두면
-        // 수직으로 서 보인다 — 같이 눕힌다.
-        private static readonly Quaternion TrapLaidToViewer = Quaternion.Euler(140f, 0f, 0f);
+        // 소켓 기준 고정 각도로 두면 손이 어느 쪽을 향하느냐에 따라 함정이 기울고 뒤집힌다 — 카메라 쪽으로 눕히고
+        // 곧게 세우고를 몇 판이나 돌았다(2026-09-17). 사용자 결정: "바닥에서 법선 벡터 방향으로 들게 해, 모든 함정".
+        // 그래서 매 프레임 세계 위를 함정의 위로 잡고, 앞은 손가락이 뻗는 쪽(소켓 +Y)을 수평으로 눕힌 방향으로
+        // 잡는다 — 몸을 돌리면 같이 돈다. 경계의 바닥 가운데는 손바닥 자리에 둔다.
+        // 3인칭에서도 같다(남이 든 함정도 똑바로 보인다).
+        private void KeepTrapUpright()
+        {
+            if (!_trapUpright || _model == null || _socket == null)
+            {
+                return;
+            }
+            Vector3 forward = Vector3.ProjectOnPlane(_socket.up, Vector3.up);
+            if (forward.sqrMagnitude < 1e-6f)
+            {
+                forward = Vector3.ProjectOnPlane(_socket.forward, Vector3.up);
+                if (forward.sqrMagnitude < 1e-6f)
+                {
+                    forward = Vector3.forward;
+                }
+            }
+            Transform model = _model.transform;
+            model.rotation = Quaternion.LookRotation(forward.normalized, Vector3.up);
+            model.localPosition = _trapPalm - model.localRotation * (_trapBottom * _trapFactor);
+        }
 
         // <b>함정은 재서 맞춘다 — 상수 축척이 아니라.</b>
         //
-        // 렌더러 경계를 재서 가장 긴 변이 정해진 크기가 되게 줄이고, 경계의 <b>바닥 가운데</b>가 손바닥 자리에
-        // 오게 민다. 가운데를 맞췄더니 흩어진 레고 조각이 손 위 허공에 떴다(사용자 지적) — 바닥에 놓인 물건은
-        // 바닥으로 놓아야 한다. 피벗이 어디 있든 상관없다.
-        private static void FitToHand(Transform model, float size, Vector3 palm, Quaternion pose)
+        // 렌더러 경계를 재서 가장 긴 변이 정해진 크기가 되게 줄인다. 경계의 <b>바닥 가운데</b>(프리팹 기준)를
+        // 돌려주면 KeepTrapUpright 가 그 점을 손바닥 자리에 둔다. 가운데를 맞췄더니 흩어진 레고 조각이 손 위
+        // 허공에 떴다(사용자 지적) — 바닥에 놓인 물건은 바닥으로 놓아야 한다. 피벗이 어디 있든 상관없다.
+        private static void FitToHand(Transform model, float size, out Vector3 bottomCenter, out float factor)
         {
+            bottomCenter = Vector3.zero;
+            factor = 1f;
             model.localPosition = Vector3.zero;
             model.localRotation = Quaternion.identity;
             model.localScale = Vector3.one;
@@ -715,11 +740,9 @@ namespace GetOut.Interaction.Network
                 return;
             }
             float longest = Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z));
-            float factor = longest > 1e-4f ? size / longest : 1f;
-            Vector3 bottomCenter = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+            factor = longest > 1e-4f ? size / longest : 1f;
+            bottomCenter = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
             model.localScale = Vector3.one * factor;
-            model.localRotation = pose;
-            model.localPosition = palm - pose * (bottomCenter * factor);
         }
 
         private static bool TrapKindOf(HeldItemKind kind, out TrapKind trap)
@@ -748,11 +771,8 @@ namespace GetOut.Interaction.Network
                 case HeldItemKind.TrapSlime:
                 case HeldItemKind.TrapPunch:
                 case HeldItemKind.TrapCollapse:
-                    return new Grip(new Vector3(0f, 0.05f, 0.06f), Vector3.zero, 1f);
-                // 밀가루는 상수 축척 그대로 — 재서 맞춘 것보다 이쪽이 나았다(사용자 확인 2026-09-17).
-                // 자루·밧줄까지 한 벌이라 실물이 2.4m 다 — 0.35 로는 손에서 0.8m 짜리가 솟는다.
                 case HeldItemKind.TrapFlour:
-                    return new Grip(new Vector3(0f, 0.05f, 0.06f), Vector3.zero, 0.15f);
+                    return new Grip(new Vector3(0f, 0.05f, 0.06f), Vector3.zero, 1f);
                 // 야구방망이 — 손잡이가 +X 쪽(얇은 끝)이라 +90 이다. -90 이면 굵은 타격부를 쥔다.
                 // 0.8 × 0.9 × 1.22 = 약 0.88m.
                 case HeldItemKind.BaseballBat:
