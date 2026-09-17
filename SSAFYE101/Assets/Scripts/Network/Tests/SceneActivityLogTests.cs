@@ -39,6 +39,46 @@ namespace GetOut.Network.Tests
                 "씬 로드 — 이름=Game Main 번호=2 모드=Additive 국면=Intrusion 틱=9242 핸들=-7176"));
         }
 
+        // ── 열거형에 없는 모드 ────────────────────────────────────────
+        //
+        // 2026-09-17 실측: 첫 씬(Bootstrap)의 sceneLoaded 가 2 를 넘겼다 — 창 셋 전부.
+        // 이 유니티에는 Single(0)·Additive(1) 뿐이고 우리 코드가 넘긴 값도 아니다.
+        // 숫자만 찍으면 읽는 사람이 열거형에서 찾다가 못 찾으므로 꼬리표를 붙인다.
+
+        [Test]
+        public void 정의되지_않은_모드는_숫자에_꼬리표를_단다()
+        {
+            var line = SceneActivityLog.Loaded(
+                "Bootstrap", 0, -74, (LoadSceneMode)2, null, false, null);
+
+            Assert.That(line, Does.Contain($"모드=2{SceneActivityLog.UnnamedMode}"));
+        }
+
+        // 숫자를 지우고 꼬리표만 남기면 엔진이 무엇을 넘겼는지가 사라진다.
+        // 이 칸을 찍는 이유가 그 숫자다.
+        [Test]
+        public void 정의되지_않은_모드도_숫자를_지우지_않는다()
+        {
+            var line = SceneActivityLog.Loaded(
+                "Bootstrap", 0, -74, (LoadSceneMode)7, null, false, null);
+
+            Assert.That(line, Does.Contain("모드=7"));
+            Assert.That(line, Does.Not.Contain("모드=Single"),
+                "모르는 값을 아는 값으로 접으면 엔진이 넘긴 것을 지우는 것이다.");
+        }
+
+        [Test]
+        public void 정의된_모드에는_꼬리표가_없다()
+        {
+            foreach (var mode in new[] { LoadSceneMode.Single, LoadSceneMode.Additive })
+            {
+                var line = SceneActivityLog.Loaded("A", 0, 1, mode, null, false, null);
+
+                Assert.That(line, Does.Contain($"모드={mode} "));
+                Assert.That(line, Does.Not.Contain(SceneActivityLog.UnnamedMode), line);
+            }
+        }
+
         [Test]
         public void 해체는_모드_칸이_없다()
         {

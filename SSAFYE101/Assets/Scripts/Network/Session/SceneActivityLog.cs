@@ -1,3 +1,4 @@
+using System;
 using UnityEngine.SceneManagement;
 
 namespace GetOut.Network
@@ -25,11 +26,29 @@ namespace GetOut.Network
     /// <b>로그를 만들다 예외가 나면 그 예외가 씬 콜백 사슬을 끊는다.</b> 뒤에 걸린
     /// 다른 구독자가 같이 죽으므로, 모르는 값은 그대로 찍고 넘어간다.
     /// </para>
+    ///
+    /// <para>
+    /// ★ <b>실제로 모르는 값이 온다.</b> 2026-09-17 실측에서 첫 씬(Bootstrap)의
+    /// <see cref="SceneManager.sceneLoaded"/> 가 <c>2</c> 를 넘겼다 — 창 셋 전부에서.
+    /// 이 유니티(6000.3.22f1)의 <see cref="LoadSceneMode"/> 에는
+    /// <see cref="LoadSceneMode.Single"/>(0) 과 <see cref="LoadSceneMode.Additive"/>(1) 뿐이고,
+    /// 에디터와 빌드 양쪽의 <c>UnityEngine.CoreModule.dll</c> 을 훑어 확인했다.
+    /// 우리 코드가 넘긴 값도 아니다(저장소 전체에서 Single·Additive 만 쓴다).
+    /// <b>그래서 숫자만 찍지 않고 이름이 없다는 것을 같이 적는다</b> —
+    /// <c>모드=2</c> 만 보면 읽는 사람이 열거형에서 찾다가 못 찾는다.
+    /// </para>
     /// </summary>
     public static class SceneActivityLog
     {
         /// <summary>이름이 빈 씬을 찍을 때 쓰는 표시. 러너가 만드는 씬이 그렇다(번호 -1).</summary>
         public const string NamelessScene = "(이름없음)";
+
+        /// <summary>
+        /// 열거형에 없는 <see cref="LoadSceneMode"/> 값에 붙는 꼬리표. 숫자 뒤에 온다.
+        /// <see cref="NamelessScene"/> 과 글자가 같지만 다른 상수로 둔다 —
+        /// 씬 이름 표시와 모드 표시는 서로 따로 바뀔 수 있다.
+        /// </summary>
+        public const string UnnamedMode = "(이름없음)";
 
         /// <summary>경기 국면을 한 번도 본 적이 없을 때 찍는 표시. 로비·부트스트랩이 그렇다.</summary>
         public const string NoPhase = "없음";
@@ -57,7 +76,11 @@ namespace GetOut.Network
         /// </summary>
         public const string StalePhaseMark = "(마지막)";
 
-        /// <summary>씬이 열렸다. <paramref name="mode"/> 는 유니티가 주는 값 그대로다.</summary>
+        /// <summary>
+        /// 씬이 열렸다. <paramref name="mode"/> 는 유니티가 주는 값 그대로 받는다 —
+        /// 거르지도 바꾸지도 않고, 열거형에 없는 값이면 숫자에
+        /// <see cref="UnnamedMode"/> 를 붙여 적는다.
+        /// </summary>
         /// <param name="phase">
         /// 경기 국면. <b><c>null</c> 은 「한 번도 본 적이 없다」는 뜻이다.</b>
         /// <see cref="NetworkServices.CurrentMatchPhase"/> 는 경기 백엔드가 없을 때도
@@ -78,7 +101,7 @@ namespace GetOut.Network
         public static string Loaded(
             string sceneName, int buildIndex, int sceneHandle,
             LoadSceneMode mode, MatchPhase? phase, bool phaseObservedNow, int? tick)
-            => $"씬 로드 — 이름={Name(sceneName)} 번호={buildIndex} 모드={mode} " +
+            => $"씬 로드 — 이름={Name(sceneName)} 번호={buildIndex} 모드={Mode(mode)} " +
                $"국면={Phase(phase, phaseObservedNow)} 틱={Tick(tick)} 핸들={sceneHandle}";
 
         /// <summary>
@@ -124,6 +147,31 @@ namespace GetOut.Network
         /// </summary>
         private static string Name(string sceneName)
             => string.IsNullOrEmpty(sceneName) ? NamelessScene : sceneName;
+
+        /// <summary>
+        /// 모드 칸. 열거형에 있는 값은 이름으로, 없는 값은 <b>숫자 + 꼬리표</b>로 적는다.
+        ///
+        /// <code>
+        /// Single      Single
+        /// Additive    Additive
+        /// (그 밖)      2(이름없음)
+        /// </code>
+        ///
+        /// <para>
+        /// <b>거르지 않는다.</b> 모르는 값을 <see cref="LoadSceneMode.Single"/> 로 접거나
+        /// 던져서 없애면, 엔진이 무엇을 넘겼는지가 로그에서 영영 사라진다 —
+        /// 이 칸을 찍는 이유가 그것이다. 꼬리표는 <b>숫자를 지우지 않고 덧붙인다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// <c>ToString()</c> 은 열거형에 없는 값에 이미 숫자를 돌려준다. 그래서
+        /// <see cref="Enum.IsDefined"/> 로 가르는 것은 <b>꼬리표를 붙일지</b>만 정한다.
+        /// </para>
+        /// </summary>
+        private static string Mode(LoadSceneMode mode)
+            => Enum.IsDefined(typeof(LoadSceneMode), mode)
+                ? mode.ToString()
+                : (int)mode + UnnamedMode;
 
         /// <summary>
         /// 국면 칸. 세 상태를 가른다.
