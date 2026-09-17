@@ -313,12 +313,15 @@ namespace GetOut.Interaction.Network
         }
 
         // 캡슐 꼭대기(머리 끝) — 콜라이더가 없으면 발밑 + 2m.
+        // x·z 는 눈(카메라)이 있으면 눈 자리 — 자국이 "내가 본 바로 위"에 나게. 카메라는 프리팹 자식이라 모든 피어에 같은
+        // 오프셋으로 있고(꺼져 있어도 위치는 따라온다), 없으면 아바타 중심. 아바타 중심은 눈보다 0.25m 뒤라 자국이 살짝 뒤에 났다.
         private static Vector3 HeadOf(NetworkObject avatar)
         {
             Collider body = avatar.GetComponent<Collider>();
-            return body != null
-                ? new Vector3(avatar.transform.position.x, body.bounds.max.y, avatar.transform.position.z)
-                : avatar.transform.position + Vector3.up * 2f;
+            float top = body != null ? body.bounds.max.y : avatar.transform.position.y + 2f;
+            Camera eye = avatar.GetComponentInChildren<Camera>(true);
+            Vector3 anchor = eye != null ? eye.transform.position : avatar.transform.position;
+            return new Vector3(anchor.x, top, anchor.z);
         }
 
         // 아바타의 실체 콜라이더들(트리거 제외) — 천장 타일과 충돌을 끄고 켤 대상.
