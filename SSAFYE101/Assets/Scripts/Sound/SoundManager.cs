@@ -78,6 +78,7 @@ namespace GetOut.Sound
             if (!ok) return;
 
             volumeApiReady = true;
+            EnsurePublished();   // Awake 시점 핸들로 먼저 게시 — 러너 씬으로 옮겨지면 Update가 옮겨 게시한다
 
         }
         // Multi-Peer: Fusion이 세션 시작 시 씬 오브젝트를 러너 씬으로 옮긴다 — Awake보다 뒤.
@@ -86,7 +87,7 @@ namespace GetOut.Sound
         private void EnsurePublished()
         {
             if (!volumeApiReady) return;
-            int now=gameObject.scene.handle;
+            int now = gameObject.scene.handle;
             if (now == publishedSceneHandle) return;
             if (publishedSceneHandle != 0)
                 LocalSoundControl.Clear(publishedSceneHandle, this);
@@ -151,20 +152,35 @@ namespace GetOut.Sound
         }
         private void OnDestroy()
         {
-            LocalSoundControl.Clear(publishedSceneHandle, this);   // 본인 등록만 지움 — ReferenceEquals 가드는 등록소 쪽
+            if (publishedSceneHandle != 0)
+                LocalSoundControl.Clear(publishedSceneHandle, this);   // 본인 등록만 지움 — ReferenceEquals 가드는 등록소 쪽
         }
         // IVolumeControl
         public bool TrySetVolume(VolumeChannel channel, float value01, out float applied)
         {
-            applied = Mathf.Clamp01(value01);   // 범위 밖은 클램프하고 그 결과를 돌려준다 — UI가 슬라이더를 맞출 수 있게
+            var param = ParamOf(channel);
+            if (param == null) {
+                Debug.LogError($"[SoundManager] 매핑 없는 채널 {channel}");
+                applied = 0f;
+                return false; 
+            }
+            applied = float.IsFinite(value01) ? Mathf.Clamp01(value01) : 0f;
             if (mixer == null) return false;
-            return mixer.SetFloat(ParamOf(channel), VolumeMapping.ToDecibel(applied));
+            return mixer.SetFloat(param, VolumeMapping.ToDecibel(applied));
         }
 
         public bool TryGetVolume(VolumeChannel channel, out float value01)
         {
             value01 = 0f;
-            if (mixer == null || !mixer.GetFloat(ParamOf(channel), out float db)) return false;
+            var param = ParamOf(channel);
+            if (param == null)
+            {
+                Debug.LogError($"[SoundManager] 매핑 없는 채널 {channel}");
+ 
+                return false;
+            }
+            if (mixer == null || !mixer.GetFloat(param, out float db)) 
+                return false;
             value01 = VolumeMapping.ToNormalized(db);
             return true;
         }
@@ -174,7 +190,7 @@ namespace GetOut.Sound
             VolumeChannel.Master => MasterParam,
             VolumeChannel.Sfx => SfxParam,
             VolumeChannel.Bgm => BgmParam,
-            _ => throw new System.ArgumentOutOfRangeException(nameof(channel), channel, "VolumeChannel에 새 값이 추가됐는데 ParamOf가 갱신되지 않았다")
+            _ => null,   // enum이 늘었는데 여기 안 고친 실수 — 호출부가 LogError 후 false
         };
     }
 }

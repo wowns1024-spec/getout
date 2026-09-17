@@ -9,6 +9,7 @@ namespace GetOut.Sound
 
         public static float ToDecibel(float value01)
         {
+            if (!float.IsFinite(value01)) return SilenceDb;   // NaN·∞는 무음 — 저장값 복원 경로에서 올 수 있다
             float v=Mathf.Clamp(value01, 0, 1);
             if (v <= 0.0001f) return SilenceDb;    // 20·log10(0.0001) = -80. 그 아래는 전부 무음으로
             return 20f * Mathf.Log10(v);

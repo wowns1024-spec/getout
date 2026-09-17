@@ -6,6 +6,8 @@ namespace GetOut.Core
 {
     /// 피어(씬)별 IVolumeControl 등록소. SoundManager가 Publish, UI가 TryGet (-390).
     /// static 금지 원칙(-91)은 SoundManager에 적용되는 것 — Core의 씬 핸들 키 계약은 -249·-363과 같은 예외.
+    /// 조회 시점: SoundManager Awake 이후 언제든. Multi-Peer로 러너 씬에 옮겨진 뒤에는 첫 Update 뒤 새 씬 핸들로 조회 가능.
+    /// 그 사이 TryGet이 false면 다음 프레임에 다시 물으면 된다.
     public static class LocalSoundControl
     {
         private static readonly Dictionary<int, IVolumeControl> controls = new();
