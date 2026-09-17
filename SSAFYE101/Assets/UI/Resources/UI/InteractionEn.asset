@@ -50,6 +50,62 @@ MonoBehaviour:
     m_Localized: "\xB7 Player"
     m_Metadata:
       m_Items: []
+  - m_Id: 356630411988992
+    m_Localized: Interaction completed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126336
+    m_Localized: Interaction canceled
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126337
+    m_Localized: Interaction denied
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126338
+    m_Localized: Too far away
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126339
+    m_Localized: Line of sight blocked
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126340
+    m_Localized: Already in progress
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126341
+    m_Localized: Required equipment missing
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126342
+    m_Localized: Escape is not open
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126343
+    m_Localized: Escape is closed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126344
+    m_Localized: Cannot proceed in the current state
+    m_Metadata:
+      m_Items: []
+  - m_Id: 363665614557184
+    m_Localized: "Hold \xB7 Rescue teammate"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 363665652305920
+    m_Localized: Rescue complete
+    m_Metadata:
+      m_Items: []
+  - m_Id: 363665652305921
+    m_Localized: Rescue canceled
+    m_Metadata:
+      m_Items: []
+  - m_Id: 363665652305922
+    m_Localized: Rescue denied
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

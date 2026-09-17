@@ -16,6 +16,9 @@ namespace GetOut.Interaction.Network
     //
     // 끄는 것은 콜라이더와 렌더러 둘뿐이다. 오브젝트 자체를 끄면 그 타일에 붙은 다른 것
     // (TrapSurface·다른 함정의 부모)까지 같이 죽는다.
+    //
+    // 타일 바로 아래 겹쳐 깔린 <b>조각</b>(타일 크기로 쪼갠 지하 천장 슬래브)은 타일과 한 몸으로 본다 —
+    // 설치 낙차 검사가 그 조각을 건너뛰고 허락했으므로 여기서도 같이 꺼야 실제로 떨어진다(CollapseCompanion).
     [RequireComponent(typeof(NetworkPlacedTrapAuthority))]
     public sealed class FloorCollapseView : NetworkBehaviour
     {
@@ -35,6 +38,10 @@ namespace GetOut.Interaction.Network
         private bool _applied;
         private Collider _tileCollider;
         private Renderer[] _tileRenderers;
+
+        // 타일과 함께 꺼지는 조각(타일 크기로 쪼갠 지하 천장 슬래브)과 그 렌더러. 없으면 빈 배열.
+        private Collider[] _companionColliders = System.Array.Empty<Collider>();
+        private Renderer[] _companionRenderers = System.Array.Empty<Renderer>();
 
         // 꺼 버리기 <b>전에</b> 재 둔 타일 한 변. 꺼진 콜라이더의 bounds 는 (0,0,0) 이라
         // 끈 뒤에 읽으면 테두리 배율이 하한으로 떨어진다(실측 2026-09-13: 3.96m 타일에서
@@ -75,10 +82,55 @@ namespace GetOut.Interaction.Network
             }
             Bounds tileBounds = _tileCollider.bounds;
             _tileSize = tileBounds.size;
+            _companionColliders = FindCompanions(tileBounds);
+            _companionRenderers = CollectCompanionRenderers(_companionColliders);
             _tileCollider.enabled = false;
+            for (int i = 0; i < _companionColliders.Length; i++)
+            {
+                _companionColliders[i].enabled = false;
+            }
             _tileRenderers = CollectTileRenderers(tileBounds);
-            SetTileVisible(false);
+            SetVisible(_tileRenderers, false);
+            SetVisible(_companionRenderers, false);
             ShowDebris();
+        }
+
+        // 타일 바로 아래 겹쳐 깔린 조각 — 설치 낙차 검사(TrapSiteProbe)가 건너뛴 그 조각이다. 같은 술어로
+        // 찾아야 "설치는 됐는데 안 떨어진다"가 안 생긴다. 타일의 발자국 그대로, 높이는 타일 윗면부터
+        // 아랫면 아래 허용 틈까지 상자로 훑는다.
+        private Collider[] FindCompanions(Bounds tileBounds)
+        {
+            float bottom = tileBounds.min.y - CollapseCompanion.MaxGapMeters;
+            Vector3 center = new Vector3(tileBounds.center.x, (tileBounds.max.y + bottom) * 0.5f, tileBounds.center.z);
+            Vector3 halfExtents = new Vector3(tileBounds.extents.x, (tileBounds.max.y - bottom) * 0.5f, tileBounds.extents.z);
+            int count = Runner.GetPhysicsScene().OverlapBox(center, halfExtents, CompanionHits, Quaternion.identity, ~0,
+                QueryTriggerInteraction.Ignore);
+            var kept = new System.Collections.Generic.List<Collider>();
+            for (int i = 0; i < count; i++)
+            {
+                if (CollapseCompanion.IsCompanion(CompanionHits[i], _tileCollider, _maxTileSpan))
+                {
+                    kept.Add(CompanionHits[i]);
+                }
+            }
+            return kept.ToArray();
+        }
+
+        private static readonly Collider[] CompanionHits = new Collider[16];
+
+        // 조각의 렌더러 — 조각은 슬래브를 쪼갠 단순 큐브라 자기 자신과 자식이면 충분하다.
+        private static Renderer[] CollectCompanionRenderers(Collider[] companions)
+        {
+            if (companions.Length == 0)
+            {
+                return System.Array.Empty<Renderer>();
+            }
+            var kept = new System.Collections.Generic.List<Renderer>();
+            for (int i = 0; i < companions.Length; i++)
+            {
+                kept.AddRange(companions[i].GetComponentsInChildren<Renderer>(includeInactive: false));
+            }
+            return kept.ToArray();
         }
 
         private void ShowDebris()
@@ -214,7 +266,15 @@ namespace GetOut.Interaction.Network
             {
                 _tileCollider.enabled = true;
             }
-            SetTileVisible(true);
+            for (int i = 0; i < _companionColliders.Length; i++)
+            {
+                if (_companionColliders[i] != null)
+                {
+                    _companionColliders[i].enabled = true;
+                }
+            }
+            SetVisible(_tileRenderers, true);
+            SetVisible(_companionRenderers, true);
         }
 
         // 꺼야 할 바닥 렌더러 전부.
@@ -257,15 +317,15 @@ namespace GetOut.Interaction.Network
         // 렌더러에 도로 써 넣는다. 그래서 구멍을 뚫어 놓고 다른 함정 하나만 더 깔아도 바닥이
         // 되살아났다 — 2026-09-13 플레이의 "씬에 있는 바닥은 안 사라지네"가 이것이다.
         // 링크가 있으면 링크에게 말한다(DefaultState 까지 바꿔야 재평가를 견딘다).
-        private void SetTileVisible(bool visible)
+        private static void SetVisible(Renderer[] renderers, bool visible)
         {
-            if (_tileRenderers == null)
+            if (renderers == null)
             {
                 return;
             }
-            for (int i = 0; i < _tileRenderers.Length; i++)
+            for (int i = 0; i < renderers.Length; i++)
             {
-                Renderer renderer = _tileRenderers[i];
+                Renderer renderer = renderers[i];
                 if (renderer == null)
                 {
                     continue;

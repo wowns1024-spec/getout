@@ -1,4 +1,5 @@
 using GetOut.Network;
+using GetOut.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -9,6 +10,7 @@ namespace GetOut.UI
     {
         private InteractionPromptRuntime _runtime;
         private NetworkServices _services;
+        private MatchId _matchId;
         private float _nextCheck;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -33,7 +35,8 @@ namespace GetOut.UI
         private void Update()
         {
             var services = NetworkServices.Instance;
-            if (_runtime != null && services != _services)
+            var matchId = services != null && services.TryGetCurrentMatchId(out var current) ? current : MatchId.None;
+            if (_runtime != null && (services != _services || matchId != _matchId))
             {
                 _runtime.SetPresentationAllowed(false);
                 _runtime.enabled = false;
@@ -47,11 +50,17 @@ namespace GetOut.UI
                 _nextCheck = Time.unscaledTime + .1f;
                 if (!ready) return;
                 _services = services;
+                _matchId = matchId;
                 var root = new GameObject("InteractionPromptRuntime");
                 root.transform.SetParent(transform, false);
                 _runtime = root.AddComponent<InteractionPromptRuntime>();
                 _runtime.Initialize(gameObject.scene.handle);
             }
+            bool thief = false;
+            if (ready)
+                foreach (var player in services.MatchParticipants)
+                    if (player.IsSelf) { thief = player.Role == FinalRole.Thief; break; }
+            _runtime.SetLocalThief(thief);
             _runtime.SetPresentationAllowed(ready);
         }
         private void OnDisable()

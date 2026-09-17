@@ -123,6 +123,14 @@ namespace GetOut.Player
             state = HealthCalculator.ApplyMoveSpeedModifier(state, multiplier, seconds);
             WriteState(state);
         }
+        // 바운스 패드 수직 임펄스(-428). Health는 통로일 뿐 — 실제 적용은 이동 계산기.
+        // 넉백과 달리 여기서 행동불능 면역을 보지 않는다: 기절 중이면 계산기가 분기를 건너뛰되
+        // pendingLaunch를 남겨두어 회복 첫 틱에 발동한다(J3·기획 확인 필요 항목).
+        public void ApplyLaunch(float upwardSpeed)
+        {
+            if (!Object.HasStateAuthority) return;
+            if (movement != null) movement.ApplyLaunch(upwardSpeed);
+        }
 
         // ── 이벤트 3종은 다음 단계(④)에서 ──
         public override void Render()
@@ -212,5 +220,6 @@ namespace GetOut.Player
             if (!isLocalAvatar) return;
             LocalPlayerHealth.Clear(mySceneHandle, this);
         }
+
     }
 }
