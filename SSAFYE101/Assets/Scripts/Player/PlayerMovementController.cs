@@ -21,7 +21,7 @@ namespace GetOut.Player
         [Networked] private NetworkButtons PreviousButtons { get; set; }
 
         [Networked] private Vector3 KnockbackVelocity { get; set; }   // 신규 — 틱을 넘는 속도이므로 필수
-  
+
         private Vector3 LastGroundedPosition { get; set; }   // 낙하 복귀 지점. 접지 틱마다 갱신
         private float GroundedStreak { get; set; }          // 연속 접지 시간
         private Vector3 CandidateGroundPos { get; set; }    // 이번 접지 구간의 시작 위치
@@ -30,11 +30,12 @@ namespace GetOut.Player
         private CharacterController controller;
         private NetworkTransform networkTransform;   // 낙하 복귀 텔레포트용 — Spawned에서 캐싱
         private bool lastOverGround;                 // OnGUI 표시용 — FUN에서 갱신 (OnGUI는 프레임당 여러 번 돌아 레이캐스트 금지)
-        private PlayerHealthController health;  
+        private PlayerHealthController health;
 
         [Networked] private Vector2 AnimMoveDir { get; set; }
-        [Networked] private NetworkBool AnimIsRunning{ get; set; }
+        [Networked] private NetworkBool AnimIsRunning { get; set; }
         [Networked] private NetworkBool AnimIsGrounded { get; set; }
+        [Networked] private float PendingLaunch { get; set; }   // 틱을 넘는 값 — KnockbackVelocity와 같은 이유
 
         private Animator animator;
         private static readonly int HorId = Animator.StringToHash("Hor");
@@ -52,7 +53,7 @@ namespace GetOut.Player
         private byte lastAttackSequence;
         // 배속 계산용. 상수 대신 클립에서 길이를 읽는다 — 클립을 갈아도 코드가 안 바뀌게
         [SerializeField] private AnimationClip attackSwingClip;
-   
+
 
         private void Awake()
         {
@@ -80,16 +81,16 @@ namespace GetOut.Player
                 LastGroundedPosition = transform.position;
             }
 
-                //내 아바타일 때만 입력 제공자로 등록
-                //         Object.HasInputAuthority 검사 필수
-                //         GetComponent<PlayerInputAdapter>() 로 어댑터를 찾고
-                //         NetworkServices.Instance.SetInputProvider(adapter.CollectInput)
+            //내 아바타일 때만 입력 제공자로 등록
+            //         Object.HasInputAuthority 검사 필수
+            //         GetComponent<PlayerInputAdapter>() 로 어댑터를 찾고
+            //         NetworkServices.Instance.SetInputProvider(adapter.CollectInput)
             if (Object.HasInputAuthority)
             {
                 var adapter = GetComponent<PlayerInputAdapter>();
                 NetworkServices.Instance.SetInputProvider(adapter.CollectInput);
                 adapter.EnableActions();
-               
+
             }
             if (!HasStateAuthority)
             {
@@ -118,11 +119,23 @@ namespace GetOut.Player
         }
         public void ApplyKnockback(Vector3 sourcePosition, float power)
         {
-            if (!Object.HasStateAuthority) return;  
+            if (!Object.HasStateAuthority) return;
             Vector3 dir = transform.position - sourcePosition;
             dir.y = 0f;
             if (dir.sqrMagnitude < 0.0001f) return;  // TODO: 같은 위치 폭발 — 방향 불능. 무시할지 임의 방향일지 결정·주석
             KnockbackVelocity += dir.normalized * power;   // += : 연속 피격 누적 (점프와 동일 선택)
+        }
+        // 외부 수직 임펄스 요청 (-428, J3 바운스 패드).
+        // 세기는 호출자(Interaction)가 정한다 — ApplyKnockback의 power와 같은 태도로 상한 클램프 없음.
+        // 참고: JumpImpulse 4.5f가 일반 점프. 60Hz에서 upwardSpeed 50이면 틱당 약 0.83m 변위라
+        //       얇은 콜라이더는 통과할 수 있다(천장 관통 기믹이면 의도, 벽이면 버그) — 실기에서 J3와 값 조율.
+        // 넉백과 달리 Max: 겹친 패드는 가장 센 것 하나만 먹는다(누적하면 두 배로 날아감).
+        public void ApplyLaunch(float upwardSpeed)
+        {
+            if (!Object.HasStateAuthority) return;
+            if (upwardSpeed <= 0f) return;
+            PendingLaunch = Mathf.Max(PendingLaunch, upwardSpeed);
+
         }
         // 리심(되감기) 구간이 시작되기 전 한 번 불린다.
         // [Networked] 상태와 transform은 롤백되지만 CharacterController 내부 위치는 복제 대상이 아니라
@@ -134,7 +147,7 @@ namespace GetOut.Player
         {
             if (!resimulation) return;
 
-            
+
             controller.enabled = false;
             controller.enabled = true;
         }
@@ -152,7 +165,7 @@ namespace GetOut.Player
             //         실패하면 입력 없이 진행 — 아래 참고
             MoveIntent intent = default; // 먼저 선언, 입력 없으면 전부 0/false
 
-            if(GetInput(out PlayerInputData data))
+            if (GetInput(out PlayerInputData data))
             {
                 // 2D 입력축과 버튼 에지 판정은 순수 변환 함수에서 일관되게 처리한다.
                 intent = PlayerInputMapper.ToMoveIntent(data, PreviousButtons);
@@ -178,7 +191,8 @@ namespace GetOut.Player
             state.isGrounded = controller.isGrounded;
             state.timeSinceRun = TimeSinceRun;
             state.knockbackVelocity = KnockbackVelocity;
-             
+            state.pendingLaunch = PendingLaunch;
+
             float speedMultiplier = health != null ? health.CurrentSpeedMultiplier : 1f;
             // 행동불능 판정 — -92의 조회 계약을 자가 소비. health 없는 프리팹에서도 이동은 살아야 하므로 null이면 false
             bool movementBlocked = health != null
@@ -187,11 +201,12 @@ namespace GetOut.Player
 
             // Calculator 호출
             state = PlayerMovementCalculator.Calculate(state, intent, settings, Runner.DeltaTime,
-                                                       speedMultiplier, movementBlocked, out Vector3 displacement,out bool isRunning);            // 결과를 [Networked] 에 되돌려 담기
+                                                       speedMultiplier, movementBlocked, out Vector3 displacement, out bool isRunning);            // 결과를 [Networked] 에 되돌려 담기
             Stamina = state.stamina;
             VerticalVelocity = state.verticalVelocity;
             TimeSinceRun = state.timeSinceRun;
             KnockbackVelocity = state.knockbackVelocity;
+            PendingLaunch = state.pendingLaunch;
 
             controller.Move(transform.TransformDirection(displacement)
                 + state.knockbackVelocity * Runner.DeltaTime);
@@ -204,7 +219,7 @@ namespace GetOut.Player
                 {
                     if (GroundedStreak == 0f) CandidateGroundPos = transform.position;   // 구간 시작점 기록
                     GroundedStreak += Runner.DeltaTime;
-                    if (GroundedStreak >= settings.SafeGroundConfirmSeconds)        
+                    if (GroundedStreak >= settings.SafeGroundConfirmSeconds)
                     {
                         LastGroundedPosition = CandidateGroundPos;   // "1초 전에 서 있던 곳"이 안전 지점
                         GroundedStreak = 0f;                         // 다음 구간
@@ -213,7 +228,7 @@ namespace GetOut.Player
                 else GroundedStreak = 0f;                            // 공중·모서리면 구간 리셋
             }
             AnimMoveDir = new Vector2(intent.moveX, intent.moveZ);  // ← 차단(movementBlocked)됐으면 intent가 default라 자동으로 0
-            AnimIsRunning = isRunning;   
+            AnimIsRunning = isRunning;
             AnimIsGrounded = controller.isGrounded;
         }
         private bool IsCenterOverGround()
@@ -231,7 +246,7 @@ namespace GetOut.Player
             controller.enabled = false;
             networkTransform.Teleport(target);   // 보간 끊고 스냅 — transform 대입은 클라·렌더 보간이 되돌림
             controller.enabled = true;
-            VerticalVelocity = 0f; KnockbackVelocity = Vector3.zero;
+            VerticalVelocity = 0f; KnockbackVelocity = Vector3.zero; PendingLaunch = 0f;
         }
         public override void Render()
         {
