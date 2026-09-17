@@ -59,7 +59,10 @@ namespace GetOut.Interaction.Network
         //
         // 복제한 <b>몸 전체</b>가 여기에 매달리지만 그려지는 것은 팔뿐이라, 이 값은 사실상 「팔이
         // 화면 어디서 나오는가」를 정한다. 플레이 중에 맞추는 창이 있다(GetOut/Interaction/1인칭 팔 자리 맞추기).
-        private static readonly Vector3 RigLocalPosition = new Vector3(0f, -0.64f, 0.22f);
+        // <b>-0.75 는 어깨를 화면 밖으로 내리는 값이다.</b> 구운 메시가 위팔부터라(어깨에서 잘림) 어깨가 화면에
+        // 들면 잘린 속이 보인다. 팔꿈치 아래만 굽던 때는 -0.64 였고 그때는 팔꿈치 단면이 화면에 들어 속이 보였다
+        // (사용자 지적 2026-09-17) — 단면은 어디에 있든 화면 밖에 있어야 하고, 어깨가 그러기 가장 쉽다.
+        private static readonly Vector3 RigLocalPosition = new Vector3(0f, -0.75f, 0.22f);
         private static readonly Vector3 RigLocalEuler = new Vector3(0f, 0f, 0f);
 
         // <b>한 손 도구를 쥔 오른손이 갈 자리(카메라 기준 미터)와 손목에서 더 꺾는 양(손 로컬 오일러).</b>
@@ -74,14 +77,17 @@ namespace GetOut.Interaction.Network
         //
         // 상수가 아닌 이유는 튜너 창이 플레이 중에 바꿔 보기 위해서다. 값이 정해지면 여기 박는다.
         public static Vector3 RightHandLocal = new Vector3(0.20f, -0.14f, 0.38f);
-        public static Vector3 RightHandEuler = new Vector3(0f, 0f, 0f);
+        // y -25: 손을 손가락 축으로 살짝 돌린다 — 프라이팬 면이 손등과 나란해 손등에 붙은 것처럼 보이던 것을
+        // 비스듬히 튼다(사용자 지적 2026-09-17). 사진으로 확인해야 하는 값이다.
+        public static Vector3 RightHandEuler = new Vector3(0f, -25f, 0f);
 
         // <b>총은 화면 가운데에서 오른쪽 아래로 비켜 든다</b>(카메라 기준 미터).
         //
         // 3인칭 계산 그대로면 총이 시선 축 바로 위에 놓여 <b>총구 쪽에서 본 단면</b>만 보인다 — 실측에서
         // 소총이 손끝의 고리 하나로 보였다(2026-09-17). 시선과 나란한 물건은 축에서 비켜야 옆면이 원근으로
         // 드러난다. 겨누는 방향은 그대로 앞이다(소켓 회전은 HeldItemHandView 가 정한다) — 자리만 옮긴다.
-        public static Vector3 GunViewOffset = new Vector3(0.10f, -0.06f, 0.04f);
+        // y 가 + 인 것은 리그를 -0.75 로 내린 몫을 되돌리는 것이다 — 총 자리는 어깨 기준으로 계산되므로 같이 내려간다.
+        public static Vector3 GunViewOffset = new Vector3(0.10f, 0.05f, 0.04f);
 
         // 왼팔은 한 손 도구를 들었을 때 화면 밖으로 내린다 — 팔 길이 배수로 어깨 아래·살짝 뒤.
         private const float LeftArmDropLength = 0.95f;
@@ -92,34 +98,41 @@ namespace GetOut.Interaction.Network
         private static readonly Vector3 RightElbowHint = new Vector3(0.35f, -1.00f, -0.25f);
 
         // <b>휘두름 키프레임</b> — 3인칭 공격 클립(Punch)의 궤적을 손 자리 오프셋(카메라 기준 m)과
-        // 카메라 축 회전(앞뒤 기울기·좌우 돌림, 도)으로 옮긴 것. 0 = 시작, 1 = 끝.
-        //   들기: 도구를 45도 뒤로 젖히며 손을 오른쪽 위로 조금 올린다
-        //   치기: 앞·아래로 75도까지 넘기며 손을 앞·왼쪽·아래로 뻗는다 — 가장 빠른 구간
+        // 카메라 축 회전(도)으로 옮긴 것. 0 = 시작, 1 = 끝.
+        //   들기: 도구 윗끝을 <b>오른쪽으로</b> 눕혀 45도 높이로 들고 손을 오른쪽 위로 조금 올린다
+        //   치기: 왼쪽 아래로 쓸어 넘기며 앞으로 기울이고 손을 앞·왼쪽·아래로 뻗는다 — 가장 빠른 구간
         //   마무리: 넘긴 자리에서 잠깐 멈췄다가 제자리로
-        // 기울기 +는 도구 윗끝이 앞으로 넘어가는 쪽, 돌림 -는 왼쪽으로 쓸어 가는 쪽이다.
+        // 세 각도: 기울기(카메라 오른쪽 축, + 가 앞으로 넘어감) · 돌림(카메라 위 축, - 가 왼쪽) ·
+        // 눕힘(카메라 앞 축, - 가 윗끝을 오른쪽으로).
+        //
+        // <b>뒤로 젖히면 안 된다.</b> 처음엔 45도를 카메라 쪽으로 젖혔는데 원근 때문에 화면에서는 거의
+        // 수직(80도)으로 보였다(사용자 지적 2026-09-17). 화면에서 45도로 읽히려면 옆으로 눕혀야 한다 —
+        // 타자가 방망이를 어깨 뒤로 넘기듯.
         private readonly struct SwingKey
         {
             public readonly float Time;
             public readonly float Pitch;
             public readonly float Yaw;
+            public readonly float Roll;
             public readonly Vector3 Offset;
 
-            public SwingKey(float time, float pitch, float yaw, Vector3 offset)
+            public SwingKey(float time, float pitch, float yaw, float roll, Vector3 offset)
             {
                 Time = time;
                 Pitch = pitch;
                 Yaw = yaw;
+                Roll = roll;
                 Offset = offset;
             }
         }
 
         private static readonly SwingKey[] SwingKeys =
         {
-            new SwingKey(0.00f, 0f, 0f, Vector3.zero),
-            new SwingKey(0.30f, -45f, 10f, new Vector3(0.04f, 0.05f, -0.04f)),
-            new SwingKey(0.55f, 75f, -25f, new Vector3(-0.08f, -0.05f, 0.10f)),
-            new SwingKey(0.72f, 60f, -20f, new Vector3(-0.06f, -0.06f, 0.08f)),
-            new SwingKey(1.00f, 0f, 0f, Vector3.zero),
+            new SwingKey(0.00f, 0f, 0f, 0f, Vector3.zero),
+            new SwingKey(0.30f, -20f, 15f, -50f, new Vector3(0.06f, 0.04f, -0.02f)),
+            new SwingKey(0.55f, 40f, -20f, 60f, new Vector3(-0.10f, -0.06f, 0.08f)),
+            new SwingKey(0.72f, 30f, -15f, 50f, new Vector3(-0.08f, -0.06f, 0.06f)),
+            new SwingKey(1.00f, 0f, 0f, 0f, Vector3.zero),
         };
 
         // 회복 시간이 클립보다 길면(방망이 1.2초, 클립 0.77초) 남는 시간은 3인칭도 idle 이다 — 같은 규칙.
@@ -500,10 +513,11 @@ namespace GetOut.Interaction.Network
         }
 
         // 지금 휘두름의 어느 지점인가 — 키프레임 사이를 부드럽게 잇는다. 휘두르는 중이 아니면 0 자세.
-        private void EvaluateSwing(out float pitch, out float yaw, out Vector3 offset)
+        private void EvaluateSwing(out float pitch, out float yaw, out float roll, out Vector3 offset)
         {
             pitch = 0f;
             yaw = 0f;
+            roll = 0f;
             offset = Vector3.zero;
             float t = (Time.time - _swingStartedAt) / _swingSeconds;
             if (t <= 0f || t >= 1f)
@@ -521,6 +535,7 @@ namespace GetOut.Interaction.Network
                 float u = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(a.Time, b.Time, t));
                 pitch = Mathf.Lerp(a.Pitch, b.Pitch, u);
                 yaw = Mathf.Lerp(a.Yaw, b.Yaw, u);
+                roll = Mathf.Lerp(a.Roll, b.Roll, u);
                 offset = Vector3.Lerp(a.Offset, b.Offset, u);
                 return;
             }
@@ -549,7 +564,7 @@ namespace GetOut.Interaction.Network
             Transform eye = _eye.transform;
             float armLength = Vector3.Distance(_fpRightUpperArm.position, _fpRightLowerArm.position)
                               + Vector3.Distance(_fpRightLowerArm.position, _fpRightHand.position);
-            EvaluateSwing(out float swingPitch, out float swingYaw, out Vector3 swingOffset);
+            EvaluateSwing(out float swingPitch, out float swingYaw, out float swingRoll, out Vector3 swingOffset);
             Vector3 target = eye.TransformPoint(RightHandLocal + swingOffset);
             Vector3 hint = _fpRightUpperArm.position + eye.TransformDirection(RightElbowHint) * armLength;
             PlaceArm(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, target, hint);
@@ -565,7 +580,8 @@ namespace GetOut.Interaction.Network
                 // +Y(손목→손가락)를 아래팔 방향에, +Z(도구가 서는 쪽)를 화면 위쪽에 맞춘다.
                 // 휘두름은 그 위에 카메라 축으로 돈다 — 앞뒤 기울기는 카메라 오른쪽 축, 좌우 돌림은 카메라 위 축.
                 Quaternion rest = Quaternion.LookRotation(stand.normalized, forearm) * Quaternion.Euler(RightHandEuler);
-                _fpRightHand.rotation = Quaternion.AngleAxis(swingYaw, eye.up) * Quaternion.AngleAxis(swingPitch, eye.right) * rest;
+                _fpRightHand.rotation = Quaternion.AngleAxis(swingYaw, eye.up) * Quaternion.AngleAxis(swingPitch, eye.right)
+                                        * Quaternion.AngleAxis(swingRoll, eye.forward) * rest;
             }
 
             Vector3 leftTarget = _fpLeftUpperArm.position
