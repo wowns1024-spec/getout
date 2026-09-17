@@ -1,0 +1,41 @@
+using GetOut.Core;
+
+namespace GetOut.Interaction
+{
+    // <b>내 배우의</b> 상태 한 장 — UI 의 개인 상태 표시(속박·기절·수면·테이저)가 읽는다.
+    //
+    // 순수 어셈블리에 두는 이유는 MatchOutcomeFeed 와 같다. 값의 정본은 Player 의 IIncapacitationQuery(Core 계약,
+    // 구현은 GetOut.Player)와 속박 어댑터(NetworkRestraintAuthority, Fusion 층)인데 UI 는 둘 다 닿을 수 없다 —
+    // "값은 있는데 UI 가 닿을 어셈블리가 없다"(NetworkServices 주석). 그래서 입력 권한자 아바타의 릴레이가 매 프레임
+    // 접어 낸다.
+    //
+    // <b>속박과 테이저를 가르는 값이 IsRestrained 다.</b> 둘 다 IncapacitationKind.Disabled 로 오므로 종류만으로는
+    // 못 가른다. 속박은 별도 장부(RestraintLedger)의 사실이라 그대로 싣는다 — UI 가 "무한 지속이면 속박" 같은
+    // 추정을 하지 않게.
+    public readonly struct ActorStatusState
+    {
+        // 내 아바타가 서서 값을 읽을 수 있는가. 거짓이면 아래 값은 전부 기본값이다(로비·스폰 전).
+        public readonly bool IsReady;
+
+        // 행동 불가 종류. None 이면 정상.
+        public readonly IncapacitationKind Kind;
+
+        // 남은 시간을 아는가 — 기절(KnockedOut)만 잰다(Player 계약: 수면·행동 불가는 시간을 주지 않는다).
+        public readonly bool HasRemaining;
+        public readonly float RemainingSeconds;   // HasRemaining 이 참일 때만. 무한 지속이면 PositiveInfinity.
+
+        // 케이블타이에 묶였는가 — Disabled 와 함께 오면 속박 화면, Disabled 만 오면 테이저(행동 불가) 화면.
+        public readonly bool IsRestrained;
+
+        public ActorStatusState(bool isReady, IncapacitationKind kind, bool hasRemaining, float remainingSeconds, bool isRestrained)
+        {
+            IsReady = isReady;
+            Kind = kind;
+            HasRemaining = hasRemaining;
+            RemainingSeconds = remainingSeconds;
+            IsRestrained = isRestrained;
+        }
+
+        public static ActorStatusState Hidden => default;
+    }
+}
