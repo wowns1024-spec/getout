@@ -193,16 +193,25 @@ namespace GetOut.Interaction.Network
             PruneInside();
         }
 
-        // 발사 뒤 정점 시각에 거는 행동 불가(바운스 패드). Host 로컬 — 복제하지 않는다(한 번 걸면 끝인 예약이고,
-        // Host 가 바뀌는 구성이 아니다). 대상이 이미 사라졌으면(디스폰·탈출) 조용히 버린다.
+        // 발사 뒤 <b>천장 박치기</b> 감시(바운스 패드). Host 로컬 — 복제하지 않는다(한 번 걸면 끝인 예약이고,
+        // Host 가 바뀌는 구성이 아니다). 매 틱 피해자 머리 위로 짧게 쏘아 위층 바닥 타일이 닿으면 그 순간
+        // 행동 불가를 걸고 타일을 구멍처럼 보이게 한다(BounceCeilingView). 창이 지나도록 안 닿으면(천장 없음)
+        // 기절 없이 그냥 내려온다 — 사용자 확정 2026-09-17. 대상이 사라졌으면(디스폰·탈출) 조용히 버린다.
+        //
+        // 발사 틱 자신은 건너뛴다(StartTick + 1 부터) — 아직 바닥에 서 있는 머리 위를 재면 낮은 문틀을 천장으로 본다.
         private struct PendingLaunchStun
         {
             public PlayerRef Victim;
-            public int DueTick;
+            public int StartTick;
+            public int EndTick;
             public float Seconds;
         }
 
         private readonly List<PendingLaunchStun> _pendingLaunchStuns = new List<PendingLaunchStun>();
+
+        // 머리 위 접촉 판정 사거리 — 캡슐 꼭대기에서 이만큼 안에 타일 아랫면이 오면 "닿았다".
+        private const float CeilingContactMeters = 0.35f;
+        private const float CeilingTileMaxSpan = 6f;
 
         private void TickPendingLaunchStuns()
         {
@@ -213,18 +222,33 @@ namespace GetOut.Interaction.Network
             for (int i = _pendingLaunchStuns.Count - 1; i >= 0; i--)
             {
                 PendingLaunchStun pending = _pendingLaunchStuns[i];
-                if (Runner.Tick < pending.DueTick)
+                if (Runner.Tick <= pending.StartTick)
                 {
                     continue;
+                }
+                if (Runner.Tick > pending.EndTick || Context == null
+                    || !TryGetVictim(pending.Victim, out NetworkObject avatar, out IDamageable damageable))
+                {
+                    _pendingLaunchStuns.RemoveAt(i);   // 창이 지났거나 대상이 없다 — 기절 없음
+                    continue;
+                }
+                Collider body = avatar.GetComponent<Collider>();
+                Vector3 head = body != null
+                    ? new Vector3(avatar.transform.position.x, body.bounds.max.y, avatar.transform.position.z)
+                    : avatar.transform.position + Vector3.up * 2f;
+                if (!BounceCeilingView.TryFindCeilingTile(Runner.GetPhysicsScene(), head, CeilingContactMeters, CeilingTileMaxSpan, out _, out _))
+                {
+                    continue;   // 아직 올라가는 중
                 }
                 _pendingLaunchStuns.RemoveAt(i);
-                if (Context == null || !TryGetVictim(pending.Victim, out _, out IDamageable damageable))
-                {
-                    continue;
-                }
                 damageable.ApplyIncapacitation(IncapacitationKind.Disabled, pending.Seconds, DamageSourceKind.Trap);
                 Context.HostCancelActorActions(pending.Victim,
                     HoldReasonMapping.ToCancelReason(HoldDenyReason.ActorIncapacitated, IncapacitationKind.Disabled));
+                BounceCeilingView ceiling = GetComponent<BounceCeilingView>();
+                if (ceiling != null)
+                {
+                    ceiling.HostRecordHole(head);
+                }
             }
         }
 
@@ -648,16 +672,17 @@ namespace GetOut.Interaction.Network
             }
             // 발사 축(바운스 패드) — 수직 초기 속도를 Player 에 넘긴다(넉백과 다른 통로: 넉백은 지수 감쇠라 포물선이
             // 안 나온다). 기절·수면·행동 불가 중이면 Player 가 버린다. 행동 불가는 지금 걸지 않고 정점 시각에 건다 —
-            // 같은 틱에 걸면 Player 가 "행동 불가 중 발사"로 보고 버린다(TrapEffect.LaunchStunDelaySeconds 주석).
+            // 같은 틱에 걸면 Player 가 "행동 불가 중 발사"로 보고 버린다(TrapEffect.LaunchStunWindowSeconds 주석).
             if (effect.Launches)
             {
                 damageable.ApplyLaunch(effect.LaunchUpwardSpeed);
-                if (effect.LaunchStunSeconds > 0f)
+                if (effect.LaunchStunSeconds > 0f && effect.LaunchStunWindowSeconds > 0f)
                 {
                     _pendingLaunchStuns.Add(new PendingLaunchStun
                     {
                         Victim = victim,
-                        DueTick = Runner.Tick + Mathf.Max(1, Mathf.RoundToInt(effect.LaunchStunDelaySeconds * Runner.TickRate)),
+                        StartTick = Runner.Tick,
+                        EndTick = Runner.Tick + Mathf.Max(1, Mathf.RoundToInt(effect.LaunchStunWindowSeconds * Runner.TickRate)),
                         Seconds = effect.LaunchStunSeconds,
                     });
                 }
