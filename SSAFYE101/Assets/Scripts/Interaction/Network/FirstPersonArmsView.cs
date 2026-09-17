@@ -96,8 +96,8 @@ namespace GetOut.Interaction.Network
         // <b>총은 화면 가운데다 — 오른쪽으로 비키지 않는다.</b> 한때 (0.10, -0.06) 로 비켜 들어 봤는데 사용자가
         // 2026-09-16 사진(양팔이 아래에서 가운데로 모이고 총이 정면을 겨눈 것)을 원했다. y 0.11 은 리그를
         // -0.75 로 내린 몫을 되돌리는 것 — 총 자리는 어깨 기준으로 계산되므로 같이 내려간다.
-        // y 0.05: 0.11 로 완전히 되올렸더니 주먹이 총을 가렸다(실측 사진) — 주먹을 조금 낮춰야 총이 그 위로 보인다.
-        public static Vector3 GunViewOffset = new Vector3(0f, 0.05f, 0f);
+        // y 0: 0.11 로 되올렸더니 주먹이 총을 가렸고 0.05 도 마찬가지였다(실측 사진). 2026-09-16 사진의 주먹 높이(화면 세로 0.12)가 이쯤이다.
+        public static Vector3 GunViewOffset = new Vector3(0f, 0f, 0f);
 
         // 왼팔은 한 손 도구를 들었을 때 화면 밖으로 내린다 — 팔 길이 배수로 어깨 아래·살짝 뒤.
         private const float LeftArmDropLength = 0.95f;
