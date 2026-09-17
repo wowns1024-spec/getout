@@ -298,6 +298,7 @@ namespace GetOut.Interaction.Network
                 AimStateFeed.Clear(SceneHandle, this);
                 TrapLoadoutFeed.Clear(SceneHandle, this);
                 WeaponLoadoutFeed.Clear(SceneHandle, this);
+                ActorStatusFeed.Clear(SceneHandle, this);
                 TrapWorkFeed.Clear(SceneHandle, this);
                 InteractionHoldFeed.Clear(SceneHandle, this);
             }
@@ -1158,7 +1159,40 @@ namespace GetOut.Interaction.Network
             PublishWeaponLoadout();
             PublishTrapWork();
             PublishInteractionHold();
+            PublishActorStatus();
         }
+
+        // 내 배우의 상태(행동 불가 종류·기절 남은 시간·속박)를 UI 가 읽는 자리 — 개인 상태 표시(B4a)용(445).
+        //
+        // 정본은 Player 의 IIncapacitationQuery(같은 아바타의 컴포넌트, Core 계약)와 속박 어댑터의 복제값이다.
+        // UI 는 둘 다 닿을 어셈블리가 없어 여기서 접어 낸다. 속박은 별도 장부의 사실이라 그대로 싣는다 —
+        // Disabled 하나로 오는 속박과 테이저를 UI 가 추정으로 가르지 않게.
+        private void PublishActorStatus()
+        {
+            if (_incapacitationQuery == null)
+            {
+                _incapacitationQuery = GetComponent<IIncapacitationQuery>();
+            }
+            if (_restraint == null)
+            {
+                _restraint = GetComponent<NetworkRestraintAuthority>();
+            }
+            if (_incapacitationQuery == null)
+            {
+                return;   // Player 컴포넌트가 없는 프리팹(단독 검증) — 발행하지 않는다
+            }
+            IncapacitationKind kind = IncapacitationKind.None;
+            if (!_incapacitationQuery.TryGetIncapacitation(out kind))
+            {
+                kind = IncapacitationKind.None;
+            }
+            bool hasRemaining = _incapacitationQuery.TryGetKnockoutRemaining(out float remaining);
+            bool restrained = _restraint != null && _restraint.IsRestrained;
+            ActorStatusFeed.Publish(SceneHandle, new ActorStatusState(true, kind, hasRemaining, hasRemaining ? remaining : 0f, restrained), this);
+        }
+
+        private IIncapacitationQuery _incapacitationQuery;
+        private NetworkRestraintAuthority _restraint;
 
         // 내가 붙들고 있는 홀드의 진행을 UI 가 읽는 자리(입력 권한자 피어, 매 프레임) — 아홉 번째 표면.
         //
