@@ -25,6 +25,7 @@ namespace GetOut.Tests
 
         private Volume _volume;
         private InGameSettingsRuntimeSource _source;
+        private UiPreferencesService _service;
         private string _storePath;
 
         /// 값을 들고 있는 가짜 Sound. 채널별로 「못 읽는 상태」를 만들 수 있다.
@@ -83,8 +84,8 @@ namespace GetOut.Tests
             }
 
             _storePath = Path.Combine(Path.GetTempPath(), "getout-settings-volume-" + Path.GetRandomFileName() + ".json");
-            var service = new UiPreferencesService(new Platform(), new UiPreferencesStore(_storePath));
-            _source = new InGameSettingsRuntimeSource(service, () => true, () => true, Scene, Context);
+            _service = new UiPreferencesService(new Platform(), new UiPreferencesStore(_storePath));
+            _source = new InGameSettingsRuntimeSource(_service, () => true, () => true, Scene, Context);
             _source.OpenSession();
         }
 
@@ -226,6 +227,68 @@ namespace GetOut.Tests
 
             var audio = _source.CurrentSnapshot.Categories.First(c => c.Id == "audio");
             Assert.IsFalse(audio.CanReset, "되돌릴 값이 없으면 초기화를 열지 않는다");
+        }
+
+        // --- 저장 (D3) ---
+
+        [Test]
+        public void 손을_뗄_때만_저장한다()
+        {
+            Change("master", .3, ended: false);
+            Assert.IsFalse(_service.TryGetSavedVolume(VolumeChannel.Master, out _), "끄는 동안에는 저장하지 않는다");
+
+            Change("master", .35, ended: true);
+            Assert.IsTrue(_service.TryGetSavedVolume(VolumeChannel.Master, out float saved));
+            Assert.AreEqual(.35f, saved, 1e-4f);
+        }
+
+        [Test]
+        public void 요청값이_아니라_공급자가_돌려준_값을_저장한다()
+        {
+            // 가짜 Sound 가 0~1 로 클램프한다. 1.5 를 요청하면 실제로는 1 이 적용된다.
+            Change("sfx", 1.5);
+
+            Assert.IsTrue(_service.TryGetSavedVolume(VolumeChannel.Sfx, out float saved));
+            Assert.AreEqual(1f, saved, 1e-4f, "클램프된 실제 값이 저장돼야 다음 실행에 같은 소리가 선다");
+        }
+
+        [Test]
+        public void 저장값은_통로가_새로_설_때_다시_적용된다()
+        {
+            Change("music", .2);
+
+            // 통로가 갈린다 — Multi-Peer 에서 Fusion 이 씬 오브젝트를 옮기면 일어나는 일이다.
+            var fresh = new Volume();
+            fresh.Values[VolumeChannel.Master] = .8f;
+            fresh.Values[VolumeChannel.Bgm] = .99f;   // 저장값과 다른 시작값
+            fresh.Values[VolumeChannel.Sfx] = 1f;
+            LocalSoundControl.Publish(Scene, fresh);
+            _source.Refresh();
+
+            Assert.AreEqual(.2f, fresh.Values[VolumeChannel.Bgm], 1e-4f, "저장된 채널은 새 통로에 다시 밀린다");
+            Assert.AreEqual(.8f, fresh.Values[VolumeChannel.Master], 1e-4f, "저장된 적 없는 채널은 건드리지 않는다");
+        }
+
+        [Test]
+        public void 같은_통로에는_저장값을_다시_밀지_않는다()
+        {
+            Change("music", .2);
+            _volume.Values[VolumeChannel.Bgm] = .9f;   // 사용자가 방금 움직인 셈
+            _source.Refresh();
+
+            Assert.AreEqual(.9f, _volume.Values[VolumeChannel.Bgm], 1e-4f,
+                "매 새로고침마다 밀면 방금 움직인 슬라이더가 저장값으로 되돌아간다");
+        }
+
+        [Test]
+        public void 초기화도_저장된다()
+        {
+            Change("master", .1);
+            _source.Request(new InGameSettingsRequest(InGameSettingsAction.ResetCategory, Context,
+                _source.CurrentSnapshot.Revision, "audio"));
+
+            Assert.IsTrue(_service.TryGetSavedVolume(VolumeChannel.Master, out float saved));
+            Assert.AreEqual(VolumeDefaults.Master, saved, 1e-4f, "초기화 뒤 다시 켜도 기본값이어야 한다");
         }
 
         [Test]
