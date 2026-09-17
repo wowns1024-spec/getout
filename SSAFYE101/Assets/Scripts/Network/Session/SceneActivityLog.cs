@@ -36,6 +36,7 @@ namespace GetOut.Network
     /// 우리 코드가 넘긴 값도 아니다(저장소 전체에서 Single·Additive 만 쓴다).
     /// <b>그래서 숫자만 찍지 않고 이름이 없다는 것을 같이 적는다</b> —
     /// <c>모드=2</c> 만 보면 읽는 사람이 열거형에서 찾다가 못 찾는다.
+    /// <b>그 값을 조사한 것과 출처는 <c>Mode</c> 도우미 주석에 있다.</b>
     /// </para>
     /// </summary>
     public static class SceneActivityLog
@@ -166,6 +167,45 @@ namespace GetOut.Network
         /// <para>
         /// <c>ToString()</c> 은 열거형에 없는 값에 이미 숫자를 돌려준다. 그래서
         /// <see cref="Enum.IsDefined"/> 로 가르는 것은 <b>꼬리표를 붙일지</b>만 정한다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>찾아본 것 — 공식 문서에는 답이 없다.</b> Unity 스크립팅 레퍼런스의
+        /// <see cref="LoadSceneMode"/> 에는 Single·Additive 둘뿐이고 숫자 값도 안 적혀 있다.
+        /// 같은 증상을 신고한 스레드에서 한 사용자가 네이티브 코드를 읽어 적은 표가 아래다.
+        /// </para>
+        ///
+        /// <code>
+        /// 0  Single
+        /// 1  Additive
+        /// 2  Single 비슷하되 추가 콜백과 게임 매니저 조작이 따른다   &lt;- 우리가 보는 값
+        /// 3  Preload manager, load scene editor
+        /// 4  Preload manager, load scene editor
+        /// 5  Additive
+        /// 6  Additive
+        ///
+        /// 콜백은 mode &lt;= 2 || mode == 4 일 때만 불린다 -- 그래서 0·1·2·4 만 새어 나온다
+        /// </code>
+        ///
+        /// <para>
+        /// 관측과 앞뒤가 맞는다. 그 스레드는 <b>에디터 재생</b>의 첫 씬에서 4 를 받았고
+        /// 우리는 <b>빌드된 플레이어</b>의 첫 씬에서 2 를 받는다 — 둘 다 「시작할 때의 첫 씬」이고
+        /// 띄운 주체만 다르다.
+        /// </para>
+        ///
+        /// <para>
+        /// ⚠️ <b>그래도 이 표를 믿고 접지 않는다.</b> Unity 공식 답변이 아니라
+        /// 커뮤니티 한 사람의 역공학이고, 그 스레드에 Unity 쪽 답변은 없다.
+        /// 기준도 Unity 2020 LTS 라 우리 6000.3 에서 같은 번호인지 확인된 바 없다.
+        /// <b>남의 역공학에 우리 로그를 걸지 않는다</b> — 숫자를 그대로 남기고
+        /// 이름이 없다는 것만 적는 지금 방식이 이 자료를 보고 나서도 맞다.
+        /// 이 표는 다음 사람이 같은 검색을 다시 하지 않게 적어 둔 것이다.
+        /// </para>
+        ///
+        /// <para>
+        /// 출처 (2026-09-17 확인)
+        /// <br/>discussions.unity.com/t/scenemanager-sceneloaded-reports-a-loadscenemode-that-doesnt-exist/877403
+        /// <br/>docs.unity3d.com/ScriptReference/SceneManagement.LoadSceneMode.html
         /// </para>
         /// </summary>
         private static string Mode(LoadSceneMode mode)
