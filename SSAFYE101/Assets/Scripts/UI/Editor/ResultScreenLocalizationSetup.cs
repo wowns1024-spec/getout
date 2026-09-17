@@ -53,6 +53,12 @@ namespace GetOut.UI.Editor
                                                      "Leaving the match takes you out of the party and to the main menu." },
                 { ResultScreenTextKeys.LeaveAction,  "경기 나가기", "Leave match" },
 
+                // C7 실패 진단 — 승인본에 없다. 계약 주석의 뜻만 옮겼고 승패를 말하지 않는다.
+                { ResultScreenTextKeys.FailureTitle, "경기 결과를 아직 받지 못했습니다.",
+                                                     "The match result has not arrived yet." },
+                { ResultScreenTextKeys.FailureBody,  "경기는 끝났습니다. 결과가 도착하면 이 화면에 표시됩니다.",
+                                                     "The match has ended. The result will appear here once it arrives." },
+
                 { ResultScreenTextKeys.ConfirmTitle,      "경기에서 나갈까요?", "Leave the match?" },
                 { ResultScreenTextKeys.ConfirmHostImpact, "방장이 나가면 현재 세션이 종료됩니다.",
                                                           "If you leave as host, the current session will end." },

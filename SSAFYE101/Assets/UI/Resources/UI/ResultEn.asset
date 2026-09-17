@@ -150,6 +150,14 @@ MonoBehaviour:
     m_Localized: The money bag was not taken out.
     m_Metadata:
       m_Items: []
+  - m_Id: 60565825638400
+    m_Localized: The match result has not arrived yet.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 60565867581440
+    m_Localized: The match has ended. The result will appear here once it arrives.
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

@@ -22,9 +22,10 @@ namespace GetOut.UI
     /// </para>
     ///
     /// <para>
-    /// <b>게시 실패는 여기서 읽지 않는다.</b> <c>TryGetPublishFailure</c> 소비는 C7 이고,
-    /// <c>TryGetCurrentMatchResult</c> 가 실패를 참조하지 않으므로 거짓 실패가 확정 결과를
-    /// 덮지 않는다. 실패 배너가 없다고 결과 화면이 막히지 않는다.
+    /// <b>게시 실패는 확정 결과와 겹치지 않는다.</b> <c>MatchResultStore.Settle</c> 이
+    /// <c>ClearFailure</c> 를 부르고, <c>SetFailure</c> 는 확정된 판을 덮지 못하게 막혀 있다.
+    /// 그래서 실패는 <b>「결과가 없는 화면」</b>으로 나타난다 — 배너를 결과 위에 얹는 것이 아니라,
+    /// 결과 자리가 빈 채로 화면이 뜬다. 그 상태에서도 나가기·복귀는 살아 있어야 한다.
     /// </para>
     /// </summary>
     public sealed class NetworkResultScreenSource : IResultScreenSource, IDisposable
@@ -43,6 +44,9 @@ namespace GetOut.UI
         /// 나가기 요청을 이미 보냈는가.
         private bool _leaveSent;
 
+        /// 이번 새로고침에서 찾은 내 명부 항목.
+        private MatchParticipant _self;
+
         public ResultScreenSnapshot CurrentSnapshot { get; private set; } = new ResultScreenSnapshot();
 
         public event Action Changed;
@@ -52,6 +56,9 @@ namespace GetOut.UI
             _services = services ?? throw new ArgumentNullException(nameof(services));
             _services.MatchResultSettled += OnMatchChanged;
             _services.MatchResultClosed += OnMatchChanged;
+            // 실패 알림도 받는다. 안 받으면 실패가 생겨도 다시 읽을 계기가 없어
+            // 「경기는 끝났는데 아무 화면도 없음」으로 남는다 — 조회는 그 구간 내내 답하는데도.
+            _services.MatchResultPublishFailing += OnFailing;
             Refresh();
         }
 
@@ -64,6 +71,8 @@ namespace GetOut.UI
         }
 
         private void OnMatchChanged(MatchId matchId) => Refresh();
+
+        private void OnFailing(MatchResultPublishFailure failure) => Refresh();
 
         /// <summary>
         /// 공급값을 다시 읽어 한 장을 만든다.
@@ -81,13 +90,20 @@ namespace GetOut.UI
 
             var next = new ResultScreenSnapshot();
 
-            if (_services.TryGetCurrentMatchResult(out MatchResultSnapshot result, out _))
+            bool hasResult = _services.TryGetCurrentMatchResult(out MatchResultSnapshot result, out _);
+            bool hasFailure = _services.TryGetPublishFailure(out MatchResultPublishFailure failure);
+
+            if (hasResult) { Fill(next, result); }
+            if (hasFailure) { FillFailure(next, failure); }
+
+            // <b>실패만 있어도 화면은 뜬다.</b> 경기는 끝났는데 결과가 없는 상태이고,
+            // 그때도 나가기와 전원 복귀는 살아 있어야 한다 — 숨기면 갇힌다.
+            next.IsShown = hasResult || hasFailure;
+            next.HasResult = hasResult;
+
+            if (!next.IsShown)
             {
-                Fill(next, result);
-            }
-            else
-            {
-                // 결과가 내려갔으면 확인창도 같이 닫는다. 화면 없는 확인창이 남지 않게 한다.
+                // 그릴 것이 없으면 확인창도 같이 닫는다. 화면 없는 확인창이 남지 않게 한다.
                 _confirmOpen = false;
             }
 
@@ -96,7 +112,6 @@ namespace GetOut.UI
 
         private void Fill(ResultScreenSnapshot next, in MatchResultSnapshot result)
         {
-            next.IsShown = true;
             next.Outcome = Text(result.HomeownerWins
                 ? ResultScreenTextKeys.OutcomeHomeownerWin
                 : ResultScreenTextKeys.OutcomeHomeownerLose);
@@ -108,26 +123,60 @@ namespace GetOut.UI
 
             // 내가 누구인가는 스냅샷의 명부가 정본이다 — IsSelf 가 이 스냅샷을 만든 피어 기준이라
             // 아바타가 사라진 뒤에도 남는다. 명부에서 나를 못 찾을 때만 살아 있는 명부로 물러난다.
-            bool found = TryFindSelf(result.Participants, out MatchParticipant self)
-                         || TryFindSelf(_services.MatchParticipants, out self);
+            if (!FillSelf(next, result.Participants)) { return; }
+
+            next.PersonalOutcome = Text(PersonalKey(_self, result));
+        }
+
+        /// <summary>
+        /// 게시가 끝내 안 올라온 상태. <b>결과 자리는 비고 배너만 선다.</b>
+        ///
+        /// <para>
+        /// 이 화면에서도 신원과 다음 행동을 채운다 — 결과가 없다고 나가기까지 막으면
+        /// 사용자가 경기에 갇힌다. Host 의 전원 복귀도 살려 둔다. 경기는 이미 끝났고
+        /// (그래서 결과를 기다리는 중이고) 복귀는 그 상태에서 유효한 회복 경로다.
+        /// </para>
+        /// </summary>
+        private void FillFailure(ResultScreenSnapshot next, in MatchResultPublishFailure failure)
+        {
+            // 제목은 View 가 키에서 직접 읽는다(다른 묶음과 같은 방식). 여기는 본문만 싣고,
+            // 이 값이 비었는가로 배너 유무를 가른다.
+            next.FailureText = Text(ResultScreenTextKeys.FailureBody);
+            // 사용자에게는 내부 열거형 이름을 보이지 않는다. 진단은 검사 요약으로만 남긴다.
+            next.FailureDetail = failure.Kind == MatchResultPublishFailureKind.RepeatedlyRejected
+                ? $"{failure.Kind}/{failure.AttemptCount}/{failure.LastRejection}"
+                : $"{failure.Kind}/{failure.AttemptCount}";
+
+            if (next.HasResult) { return; }     // 결과가 이미 신원을 채웠다
+            FillSelf(next, _services.MatchParticipants);
+        }
+
+        /// <summary>
+        /// 내가 누구이고 무엇을 누를 수 있는가. <b>결과가 없어도 채운다.</b>
+        /// </summary>
+        /// <returns>명부에서 나를 찾았으면 참.</returns>
+        private bool FillSelf(ResultScreenSnapshot next, IReadOnlyList<MatchParticipant> roster)
+        {
+            bool found = TryFindSelf(roster, out _self)
+                         || TryFindSelf(_services.MatchParticipants, out _self);
 
             if (!found)
             {
-                // 전체 결과는 확정값이므로 그대로 그린다. 개인 줄만 비우고 복귀 행동은 주지 않는다 —
                 // 내가 누구인지 모르는 채로 전원 복귀 버튼을 내면 비-Host 가 그것을 누른다.
+                // 나가기는 남긴다 — 신원을 몰라도 세션을 떠나는 것은 언제나 내 행동이다.
                 next.CanLeave = !_leaveSent;
-                return;
+                return false;
             }
 
-            next.Nickname = self.DisplayName ?? string.Empty;
-            next.IsThief = self.Role == FinalRole.Thief;
-            next.IsHost = self.IsHost;
-            next.PersonalOutcome = Text(PersonalKey(self, result));
+            next.Nickname = _self.DisplayName ?? string.Empty;
+            next.IsThief = _self.Role == FinalRole.Thief;
+            next.IsHost = _self.IsHost;
 
             // 버튼이 그려졌다는 사실이 실행 가능을 뜻하지 않는다(승인본 §5).
             // 보낸 뒤에는 거둔다 — 결과 화면 버튼을 두 번 누르는 것이 실제로 일어난다.
-            next.CanReturnParty = self.IsHost && !_returnSent && !_leaveSent;
+            next.CanReturnParty = _self.IsHost && !_returnSent && !_leaveSent;
             next.CanLeave = !_leaveSent;
+            return true;
         }
 
         /// <summary>
@@ -213,7 +262,9 @@ namespace GetOut.UI
                && a.Nickname == b.Nickname && a.PersonalOutcome == b.PersonalOutcome
                && a.IsThief == b.IsThief && a.IsHost == b.IsHost
                && a.CanReturnParty == b.CanReturnParty && a.CanLeave == b.CanLeave
-               && a.ConfirmOpen == b.ConfirmOpen;
+               && a.ConfirmOpen == b.ConfirmOpen
+               && a.HasResult == b.HasResult && a.FailureText == b.FailureText
+               && a.FailureDetail == b.FailureDetail;
 
         /// <summary>문구가 없으면 빈 문자열이다. <b>키를 화면에 내보이지 않는다.</b></summary>
         public string Format(string key, params object[] args)
@@ -285,6 +336,7 @@ namespace GetOut.UI
             _disposed = true;
             _services.MatchResultSettled -= OnMatchChanged;
             _services.MatchResultClosed -= OnMatchChanged;
+            _services.MatchResultPublishFailing -= OnFailing;
             CurrentSnapshot = new ResultScreenSnapshot();
             Changed?.Invoke();
             Changed = null;

@@ -103,6 +103,16 @@ namespace GetOut.UI
         public const string PersonalHomeownerWin = "result.personal.homeowner.win";
         public const string PersonalHomeownerLose = "result.personal.homeowner.lose";
 
+        // --- C7 게시 실패 진단 ---
+        //
+        // <b>승인본에 실패 문구가 없다.</b> 시안 8장은 전부 결과가 도착한 화면이다.
+        //
+        // 문구는 계약 주석이 못박아 둔 뜻만 옮긴다 — <b>패배도, 이탈도, 재시도 중단도 아니고</b>
+        // 「결과가 나왔어야 하는데 아직 못 받았다」이다. 늦게라도 게시가 성공하면 사라지므로
+        // 「도착하면 표시된다」는 약속은 계약이 실제로 보장하는 범위 안이다.
+        public const string FailureTitle = "result.failure.title";
+        public const string FailureBody = "result.failure.body";
+
         // 나가기 확인창
         public const string ConfirmTitle = "result.confirm.title";
         public const string ConfirmHostImpact = "result.confirm.hostImpact";   // Host 에게만 덧붙인다
