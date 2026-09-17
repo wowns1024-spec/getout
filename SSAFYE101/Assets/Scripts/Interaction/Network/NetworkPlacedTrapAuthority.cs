@@ -194,23 +194,36 @@ namespace GetOut.Interaction.Network
         }
 
         // 발사 뒤 <b>천장 박치기</b> 감시(바운스 패드). Host 로컬 — 복제하지 않는다(한 번 걸면 끝인 예약이고,
-        // Host 가 바뀌는 구성이 아니다). 매 틱 피해자 머리 위로 짧게 쏘아 위층 바닥 타일이 닿으면 그 순간
-        // 행동 불가를 걸고 타일을 구멍처럼 보이게 한다(BounceCeilingView). 창이 지나도록 안 닿으면(천장 없음)
-        // 기절 없이 그냥 내려온다 — 사용자 확정 2026-09-17. 대상이 사라졌으면(디스폰·탈출) 조용히 버린다.
+        // Host 가 바뀌는 구성이 아니다). 대상이 사라졌으면(디스폰·탈출) 조용히 버리되 끈 충돌은 되살린다.
+        //
+        // 두 갈래다(사용자 확정 2026-09-17: "머리는 위층, 몸통은 아래").
+        //  ① Player 가 매달리기(ILaunchHang)를 지원하면 — 머리가 천장에 가까워질 때 <b>그 타일과의 충돌을 끄고</b>
+        //     눈이 위층 바닥 윗면을 넘어선 틱에 매달리기 + 행동 불가 + 자국. 머리만 위층에 내민 채 멈췄다가 중력으로
+        //     떨어지고, 머리가 타일 아래로 내려오면 충돌을 되살린다. 위층 바닥은 그대로라 남이 떨어질 구멍이 아니다.
+        //  ② 지원이 없으면 — 머리가 타일 아랫면에 닿는 순간 행동 불가 + 자국(천장 아래서 멈춘다).
+        // 창이 지나도록 천장이 없으면(야외·뚫린 홀) 기절 없이 그냥 내려온다.
         //
         // 발사 틱 자신은 건너뛴다(StartTick + 1 부터) — 아직 바닥에 서 있는 머리 위를 재면 낮은 문틀을 천장으로 본다.
+        private enum LaunchPhase { Rising, PokedThrough }
+
         private struct PendingLaunchStun
         {
             public PlayerRef Victim;
             public int StartTick;
             public int EndTick;
             public float Seconds;
+            public LaunchPhase Phase;
+            public Collider Tile;       // ①에서 충돌을 끈 천장 타일
+            public Collider[] Body;     // 그 타일과 충돌을 끈 아바타 콜라이더들
         }
 
         private readonly List<PendingLaunchStun> _pendingLaunchStuns = new List<PendingLaunchStun>();
 
-        // 머리 위 접촉 판정 사거리 — 캡슐 꼭대기에서 이만큼 안에 타일 아랫면이 오면 "닿았다".
-        private const float CeilingContactMeters = 0.35f;
+        private const float CeilingContactMeters = 0.35f;    // ② 접촉 판정 — 캡슐 꼭대기에서 이만큼 안에 타일 아랫면
+        private const float CeilingApproachMeters = 0.6f;    // ① 충돌을 끄기 시작하는 거리
+        private const float HeadAboveFloorMeters = 0.25f;    // ① 캡슐 꼭대기가 위층 바닥 윗면을 이만큼 넘으면 매달린다
+        private const float MarkBelowCeilingMeters = 0.3f;   // 자국 지점 — 타일 아랫면 아래 이만큼(각 피어가 위로 재어 타일을 찾는다)
+        private const float RestoreGraceSeconds = 2f;        // 매달린 뒤 충돌 복구 한도(머리가 안 내려와도 이때 되살린다)
         private const float CeilingTileMaxSpan = 6f;
 
         private void TickPendingLaunchStuns()
@@ -226,28 +239,114 @@ namespace GetOut.Interaction.Network
                 {
                     continue;
                 }
-                if (Runner.Tick > pending.EndTick || Context == null
-                    || !TryGetVictim(pending.Victim, out NetworkObject avatar, out IDamageable damageable))
+                if (Context == null || !TryGetVictim(pending.Victim, out NetworkObject avatar, out IDamageable damageable))
                 {
-                    _pendingLaunchStuns.RemoveAt(i);   // 창이 지났거나 대상이 없다 — 기절 없음
+                    SetCollision(in pending, true);
+                    _pendingLaunchStuns.RemoveAt(i);   // 대상이 없다 — 기절 없음
                     continue;
                 }
-                Collider body = avatar.GetComponent<Collider>();
-                Vector3 head = body != null
-                    ? new Vector3(avatar.transform.position.x, body.bounds.max.y, avatar.transform.position.z)
-                    : avatar.transform.position + Vector3.up * 2f;
-                if (!BounceCeilingView.TryFindCeilingTile(Runner.GetPhysicsScene(), head, CeilingContactMeters, CeilingTileMaxSpan, out _, out _))
+                Vector3 head = HeadOf(avatar);
+                if (pending.Phase == LaunchPhase.PokedThrough)
+                {
+                    // 머리가 타일 아래로 내려왔거나 한도가 지났으면 충돌을 되살리고 끝.
+                    if (pending.Tile == null || head.y < pending.Tile.bounds.min.y - 0.02f || Runner.Tick > pending.EndTick)
+                    {
+                        SetCollision(in pending, true);
+                        _pendingLaunchStuns.RemoveAt(i);
+                    }
+                    continue;
+                }
+                if (Runner.Tick > pending.EndTick)
+                {
+                    SetCollision(in pending, true);
+                    _pendingLaunchStuns.RemoveAt(i);   // 창이 지났다 — 천장 없음, 기절 없음
+                    continue;
+                }
+                PhysicsScene physics = Runner.GetPhysicsScene();
+                if (damageable is ILaunchHang hang)
+                {
+                    if (pending.Tile == null)
+                    {
+                        if (!BounceCeilingView.TryFindCeilingTile(physics, head, CeilingApproachMeters, CeilingTileMaxSpan, out Collider tile, out _))
+                        {
+                            continue;   // 아직 천장이 멀다
+                        }
+                        pending.Tile = tile;
+                        pending.Body = BodyCollidersOf(avatar);
+                        SetCollision(in pending, false);   // 머리가 타일을 뚫고 오르게
+                        _pendingLaunchStuns[i] = pending;
+                        continue;
+                    }
+                    if (head.y < pending.Tile.bounds.max.y + HeadAboveFloorMeters)
+                    {
+                        continue;   // 뚫는 중
+                    }
+                    hang.ApplyHang(pending.Seconds);
+                    ApplyLaunchStun(pending.Victim, damageable, pending.Seconds,
+                        new Vector3(head.x, pending.Tile.bounds.min.y - MarkBelowCeilingMeters, head.z));
+                    pending.Phase = LaunchPhase.PokedThrough;
+                    pending.EndTick = Runner.Tick + Mathf.RoundToInt((pending.Seconds + RestoreGraceSeconds) * Runner.TickRate);
+                    _pendingLaunchStuns[i] = pending;
+                    continue;
+                }
+                // ② 매달리기 지원 없음 — 아랫면에 닿는 순간 기절.
+                if (!BounceCeilingView.TryFindCeilingTile(physics, head, CeilingContactMeters, CeilingTileMaxSpan, out _, out _))
                 {
                     continue;   // 아직 올라가는 중
                 }
                 _pendingLaunchStuns.RemoveAt(i);
-                damageable.ApplyIncapacitation(IncapacitationKind.Disabled, pending.Seconds, DamageSourceKind.Trap);
-                Context.HostCancelActorActions(pending.Victim,
-                    HoldReasonMapping.ToCancelReason(HoldDenyReason.ActorIncapacitated, IncapacitationKind.Disabled));
-                BounceCeilingView ceiling = GetComponent<BounceCeilingView>();
-                if (ceiling != null)
+                ApplyLaunchStun(pending.Victim, damageable, pending.Seconds, head);
+            }
+        }
+
+        // 행동 불가 + 진행 중 행위 취소 + 천장 자국. markPoint 는 타일 <b>아래</b>의 점이어야 한다(각 피어가 위로 재어 타일을 찾는다).
+        private void ApplyLaunchStun(PlayerRef victim, IDamageable damageable, float seconds, Vector3 markPoint)
+        {
+            damageable.ApplyIncapacitation(IncapacitationKind.Disabled, seconds, DamageSourceKind.Trap);
+            Context.HostCancelActorActions(victim,
+                HoldReasonMapping.ToCancelReason(HoldDenyReason.ActorIncapacitated, IncapacitationKind.Disabled));
+            BounceCeilingView ceiling = GetComponent<BounceCeilingView>();
+            if (ceiling != null)
+            {
+                ceiling.HostRecordHole(markPoint);
+            }
+        }
+
+        // 캡슐 꼭대기(머리 끝) — 콜라이더가 없으면 발밑 + 2m.
+        private static Vector3 HeadOf(NetworkObject avatar)
+        {
+            Collider body = avatar.GetComponent<Collider>();
+            return body != null
+                ? new Vector3(avatar.transform.position.x, body.bounds.max.y, avatar.transform.position.z)
+                : avatar.transform.position + Vector3.up * 2f;
+        }
+
+        // 아바타의 실체 콜라이더들(트리거 제외) — 천장 타일과 충돌을 끄고 켤 대상.
+        private static Collider[] BodyCollidersOf(NetworkObject avatar)
+        {
+            Collider[] all = avatar.GetComponentsInChildren<Collider>(false);
+            var kept = new List<Collider>(all.Length);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (all[i] != null && !all[i].isTrigger)
                 {
-                    ceiling.HostRecordHole(head);
+                    kept.Add(all[i]);
+                }
+            }
+            return kept.ToArray();
+        }
+
+        private static void SetCollision(in PendingLaunchStun pending, bool enabled)
+        {
+            if (pending.Tile == null || pending.Body == null)
+            {
+                return;
+            }
+            for (int i = 0; i < pending.Body.Length; i++)
+            {
+                if (pending.Body[i] != null)
+                {
+                    Physics.IgnoreCollision(pending.Body[i], pending.Tile, !enabled);
                 }
             }
         }
