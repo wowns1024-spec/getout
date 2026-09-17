@@ -100,14 +100,13 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _flourArmingSeconds = 1f;
         // 바운스 패드 — 바닥 전용. 밟으면 수직으로 쏜다(Player 428, IDamageable.ApplyLaunch).
         // 발사 속도 12 = 중력 -9.81 에서 정점 7.3m·1.22초 — 실내 천장(3~4.7m)은 전부 닿고 야외에선 7m 뜬다.
-        // 행동 불가는 발동 틱이 아니라 정점 시각에 건다(TrapEffect.LaunchStunDelaySeconds 주석). 지연 = 속도 ÷ 중력 —
-        // 중력은 Player 설정(PlayerMovementSettings.gravity)의 사본이라 그쪽이 바뀌면 여기도 바꾼다.
-        // 재무장 3초 = 올라갔다 내려오는 시간(1.22 × 2)보다 길게 — 수직 발사라 같은 자리에 떨어지므로,
-        // 짧으면 착지하자마자 다시 쏘아 올려 무한히 튄다. 기절 중 착지는 Player가 발사를 버리지만 재무장이 1차 방어다.
+        // 행동 불가는 발동 틱이 아니라 <b>천장에 닿는 순간</b> 건다(사용자 확정 2026-09-17: 천장 박치기). 천장이 없으면
+        // 기절 없이 그냥 내려온다. 접촉 감시 창 3초 = 올라갔다 내려오는 시간(1.22 × 2)보다 길게.
+        // 재무장 3초 = 같은 이유 — 수직 발사라 같은 자리에 떨어지므로, 짧으면 착지하자마자 다시 쏘아 올려 무한히 튄다.
         [SerializeField] private float _bounceDetectionRadius = 0.6f;
         [SerializeField] private float _bounceArmingSeconds = 1f;
         [SerializeField] private float _bounceLaunchSpeed = 12f;
-        [SerializeField] private float _bounceStunDelaySeconds = 1.22f;
+        [SerializeField] private float _bounceCeilingWindowSeconds = 3f;
         [SerializeField] private float _bounceStunSeconds = 1f;
         [SerializeField] private float _bounceRearmSeconds = 3f;
         // 구름 수명. 이 값이 곧 재무장 간격이다 — 남은 효과의 수명이 그 역할을 한다.
@@ -695,8 +694,9 @@ namespace GetOut.Interaction.Network
             // 바운스 패드 — 밟은 도둑이 수직으로 발사되어 천장에 부딪히고 기절한 채 떨어진다(기획 확정).
             //
             // 효과 축이 둘로 갈린다: 발동 틱에는 <b>발사만</b> 하고(행동 불가 없음 — 있으면 Player가 "행동 불가 중
-            // 발사"로 보고 버린다), 정점 시각에 행동 불가 1초를 따로 건다. 천장 높이가 곧 위력이다 — 낮은 복도에선
-            // 즉시 처박히고 뚫린 홀에선 위층을 훔쳐본다. 후자를 막지 않는다(기획).
+            // 발사"로 보고 버린다), <b>천장에 닿는 순간</b> 행동 불가 1초를 따로 건다. 천장 타일은 콜라이더는 두고
+            // 보이기만 구멍으로(BounceCeilingView). 천장이 없으면(뚫린 홀·야외) 기절 없이 그냥 내려온다 — 위층을
+            // 훔쳐보는 대가는 없다(사용자 확정 2026-09-17).
             //
             // 소모되지 않는다(팀 결정 09-04 — 함정은 발동 시 소모되지 않고 은닉만 풀린다). 대신 재무장으로
             // 되튐을 막는다 — 수직 발사는 같은 자리에 떨어진다.
@@ -714,7 +714,7 @@ namespace GetOut.Interaction.Network
                     dropsMoneyBag: true,
                     consumedOnTrigger: false,
                     launchUpwardSpeed: _bounceLaunchSpeed,
-                    launchStunDelaySeconds: _bounceStunDelaySeconds,
+                    launchStunWindowSeconds: _bounceCeilingWindowSeconds,
                     launchStunSeconds: _bounceStunSeconds),
                 rearmSeconds: _bounceRearmSeconds));
             TrapActivation = new TrapActivationRule(TrapPlacements, TrapCatalog, MoneyBag, Restraints);
