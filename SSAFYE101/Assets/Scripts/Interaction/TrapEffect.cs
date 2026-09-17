@@ -54,6 +54,20 @@ namespace GetOut.Interaction
         // 좌표는 어댑터가 내고 여기서는 자리만 고른다 — 코어는 월드를 모른다.
         public readonly TrapMoneyBagDropSpot MoneyBagDropSpot;
 
+        // 발사 축(바운스 패드). 0이면 쏘지 않는다. 값은 Player가 수직 초기 속도(m/s)로 읽는다 —
+        // 넉백과 다른 통로(IDamageable.ApplyLaunch)인 이유는 넉백이 지수 감쇠라 포물선이 안 나오기 때문이다.
+        // 기절·수면·행동 불가 중인 대상에게는 Player가 버린다(넉백 면역 목록과 같다).
+        public readonly float LaunchUpwardSpeed;
+
+        // 발사 뒤 몇 초 만에, 몇 초 동안 행동 불가를 거는가. 발동 축(IncapacitationOnTrigger)과 다른 시각에
+        // 거는 이유: 발동 틱에 걸면 Player가 "행동 불가 중 발사"로 보고 버린다. 정점 도달 시각(속도 ÷ 중력)에
+        // 걸면 천장에 부딪히든 야외에서 정점을 찍든 같은 시각이라 "최대 상승 높이 이후 무조건 기절"이 된다.
+        // 기절이 <b>공중에서</b> 걸려 낙하 중 조작이 없다 — 상태 규칙이 이미 그렇다(기절은 이동 차단).
+        public readonly float LaunchStunDelaySeconds;
+        public readonly float LaunchStunSeconds;
+
+        public bool Launches => LaunchUpwardSpeed > 0f;
+
         // 생성자를 거쳤으면 항상 참 (중립 배수 1도 0보다 크다) — default 우회 탐지용.
         public bool IsInitialized => MoveSpeedMultiplier > 0f;
 
@@ -70,8 +84,19 @@ namespace GetOut.Interaction
             float knockbackDistanceMeters = 0f,
             TrapKnockbackOrigin knockbackOrigin = TrapKnockbackOrigin.VictimMotion,
             TrapMoneyBagDropSpot moneyBagDropSpot = TrapMoneyBagDropSpot.VictimFeet,
-            float incapacitationSeconds = 0f)
+            float incapacitationSeconds = 0f,
+            float launchUpwardSpeed = 0f,
+            float launchStunDelaySeconds = 0f,
+            float launchStunSeconds = 0f)
         {
+            if (launchUpwardSpeed < 0f)
+            {
+                throw new ArgumentOutOfRangeException(nameof(launchUpwardSpeed), "발사 속도는 음수일 수 없다 (0 = 쏘지 않음).");
+            }
+            if (launchStunDelaySeconds < 0f || launchStunSeconds < 0f)
+            {
+                throw new ArgumentOutOfRangeException(nameof(launchStunSeconds), "발사 뒤 행동 불가의 지연·길이는 음수일 수 없다.");
+            }
             // 이 검사가 없으면 default(TrapEffect)의 배수 0이 "완전 이동 불가 함정"으로 읽힌다.
             // 중립값은 1(둔화 없음)이지 0이 아니므로, 채워지지 않은 효과 블록이 조용히
             // 최강 함정이 되는 길을 막는다.
@@ -107,6 +132,9 @@ namespace GetOut.Interaction
             KnockbackDistanceMeters = knockbackDistanceMeters;
             KnockbackOrigin = knockbackOrigin;
             MoneyBagDropSpot = moneyBagDropSpot;
+            LaunchUpwardSpeed = launchUpwardSpeed;
+            LaunchStunDelaySeconds = launchStunDelaySeconds;
+            LaunchStunSeconds = launchStunSeconds;
         }
     }
 }

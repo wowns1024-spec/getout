@@ -189,7 +189,43 @@ namespace GetOut.Interaction.Network
             base.FixedUpdateNetwork(); // 회수 홀드 생명주기
             TickArming();
             TickPendingImpacts();
+            TickPendingLaunchStuns();
             PruneInside();
+        }
+
+        // 발사 뒤 정점 시각에 거는 행동 불가(바운스 패드). Host 로컬 — 복제하지 않는다(한 번 걸면 끝인 예약이고,
+        // Host 가 바뀌는 구성이 아니다). 대상이 이미 사라졌으면(디스폰·탈출) 조용히 버린다.
+        private struct PendingLaunchStun
+        {
+            public PlayerRef Victim;
+            public int DueTick;
+            public float Seconds;
+        }
+
+        private readonly List<PendingLaunchStun> _pendingLaunchStuns = new List<PendingLaunchStun>();
+
+        private void TickPendingLaunchStuns()
+        {
+            if (!HasStateAuthority || _pendingLaunchStuns.Count == 0)
+            {
+                return;
+            }
+            for (int i = _pendingLaunchStuns.Count - 1; i >= 0; i--)
+            {
+                PendingLaunchStun pending = _pendingLaunchStuns[i];
+                if (Runner.Tick < pending.DueTick)
+                {
+                    continue;
+                }
+                _pendingLaunchStuns.RemoveAt(i);
+                if (Context == null || !TryGetVictim(pending.Victim, out _, out IDamageable damageable))
+                {
+                    continue;
+                }
+                damageable.ApplyIncapacitation(IncapacitationKind.Disabled, pending.Seconds, DamageSourceKind.Trap);
+                Context.HostCancelActorActions(pending.Victim,
+                    HoldReasonMapping.ToCancelReason(HoldDenyReason.ActorIncapacitated, IncapacitationKind.Disabled));
+            }
         }
 
         // 나간 것이 확정된 배우를 걷어낸다 — 안 지우면 사전이 판이 끝날 때까지 자란다.
@@ -610,11 +646,27 @@ namespace GetOut.Interaction.Network
                     DamageSourceKind.Trap,
                     knockbackPower));
             }
+            // 발사 축(바운스 패드) — 수직 초기 속도를 Player 에 넘긴다(넉백과 다른 통로: 넉백은 지수 감쇠라 포물선이
+            // 안 나온다). 기절·수면·행동 불가 중이면 Player 가 버린다. 행동 불가는 지금 걸지 않고 정점 시각에 건다 —
+            // 같은 틱에 걸면 Player 가 "행동 불가 중 발사"로 보고 버린다(TrapEffect.LaunchStunDelaySeconds 주석).
+            if (effect.Launches)
+            {
+                damageable.ApplyLaunch(effect.LaunchUpwardSpeed);
+                if (effect.LaunchStunSeconds > 0f)
+                {
+                    _pendingLaunchStuns.Add(new PendingLaunchStun
+                    {
+                        Victim = victim,
+                        DueTick = Runner.Tick + Mathf.Max(1, Mathf.RoundToInt(effect.LaunchStunDelaySeconds * Runner.TickRate)),
+                        Seconds = effect.LaunchStunSeconds,
+                    });
+                }
+            }
             // 맞은 것도 진행 중이던 행위를 끊는다. 상태 축이 이미 끊었으면 여기서는 잡을
             // 홀드가 남아 있지 않아 아무 일도 일어나지 않는다 — 다만 명중이 늦는 함정에서는
             // 떨어지는 동안 새로 시작한 행위가 있을 수 있어 여기서도 물어야 한다.
             HoldCancelReason cancel = HoldCancelReason.None;
-            if (effect.KnockbackDistanceMeters > 0f)
+            if (effect.KnockbackDistanceMeters > 0f || effect.Launches)
             {
                 cancel = HoldCancelReason.Knockback;
             }

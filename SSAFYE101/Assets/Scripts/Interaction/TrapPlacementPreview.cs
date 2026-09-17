@@ -46,6 +46,14 @@ namespace GetOut.Interaction
 
         public int ShapeCount => Shapes != null ? Shapes.Length : 0;
 
+        // 면을 없애는 종류(붕괴)에서 <b>꺼질 타일</b>의 발자국(월드, 축 정렬). 붕괴는 밟은 타일 하나를 끄므로 자리를
+        // 조준점이 아니라 타일 윗면 중심에 잠그고, UI 는 이 사각형을 타일 위에 그린다(초록/빨강은 IsValid 그대로).
+        // 조준한 타일이 유효하지 않으면 가장 가까운 유효 타일로 옮겨 붙으므로 Position·TileCenter 가 조준점과 다를 수 있다.
+        // HasTile 이 거짓이면(다른 종류·타일 없음) 두 값은 의미가 없다.
+        public readonly bool HasTile;
+        public readonly Vector3 TileCenter;   // 타일 윗면의 중심 = Position
+        public readonly Vector3 TileSize;     // x·z = 타일 한 변, y = 타일 두께
+
         public Vector3 SurfaceNormal => Rotation * Vector3.up;
 
         public TrapPlacementPreview(bool isShown, bool isValid, bool isLocked, HoldDenyReason reason, TrapKind kind,
@@ -64,7 +72,18 @@ namespace GetOut.Interaction
         public TrapPlacementPreview(bool isShown, bool isValid, bool isLocked, HoldDenyReason reason, TrapKind kind,
             Vector3 position, Quaternion rotation, float detectionRadius, Vector3 detectionCenter, bool detectionFrontOnly,
             TrapDetectionShape[] shapes)
+            : this(isShown, isValid, isLocked, reason, kind, position, rotation, detectionRadius, detectionCenter,
+                detectionFrontOnly, shapes, false, default, default)
         {
+        }
+
+        public TrapPlacementPreview(bool isShown, bool isValid, bool isLocked, HoldDenyReason reason, TrapKind kind,
+            Vector3 position, Quaternion rotation, float detectionRadius, Vector3 detectionCenter, bool detectionFrontOnly,
+            TrapDetectionShape[] shapes, bool hasTile, Vector3 tileCenter, Vector3 tileSize)
+        {
+            HasTile = hasTile;
+            TileCenter = tileCenter;
+            TileSize = tileSize;
             Shapes = shapes;
             IsShown = isShown;
             IsValid = isValid;
