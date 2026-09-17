@@ -113,7 +113,7 @@ namespace GetOut.Interaction.Network
         //   치기: 왼쪽 아래로 쓸어 넘기며 앞으로 기울이고 손을 앞·왼쪽·아래로 뻗는다 — 가장 빠른 구간
         //   마무리: 넘긴 자리에서 잠깐 멈췄다가 제자리로
         // 세 각도: 기울기(카메라 오른쪽 축, + 가 앞으로 넘어감) · 돌림(카메라 위 축, - 가 왼쪽) ·
-        // 눕힘(카메라 앞 축, - 가 윗끝을 오른쪽으로).
+        // 눕힘(카메라 앞 축, <b>+ 가 윗끝을 오른쪽으로</b> — 필름으로 확인, 처음엔 반대로 넣어 왼쪽으로 들었다).
         //
         // <b>뒤로 젖히면 안 된다.</b> 처음엔 45도를 카메라 쪽으로 젖혔는데 원근 때문에 화면에서는 거의
         // 수직(80도)으로 보였다(사용자 지적 2026-09-17). 화면에서 45도로 읽히려면 옆으로 눕혀야 한다 —
@@ -139,9 +139,9 @@ namespace GetOut.Interaction.Network
         private static readonly SwingKey[] SwingKeys =
         {
             new SwingKey(0.00f, 0f, 0f, 0f, Vector3.zero),
-            new SwingKey(0.30f, -20f, 15f, -50f, new Vector3(0.06f, 0.04f, -0.02f)),
-            new SwingKey(0.55f, 40f, -20f, 60f, new Vector3(-0.10f, -0.06f, 0.08f)),
-            new SwingKey(0.72f, 30f, -15f, 50f, new Vector3(-0.08f, -0.06f, 0.06f)),
+            new SwingKey(0.30f, -20f, 15f, 50f, new Vector3(0.06f, 0.04f, -0.02f)),
+            new SwingKey(0.55f, 40f, -20f, -60f, new Vector3(-0.10f, -0.06f, 0.08f)),
+            new SwingKey(0.72f, 30f, -15f, -50f, new Vector3(-0.08f, -0.06f, 0.06f)),
             new SwingKey(1.00f, 0f, 0f, 0f, Vector3.zero),
         };
 
