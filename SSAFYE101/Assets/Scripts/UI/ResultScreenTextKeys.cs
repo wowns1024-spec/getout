@@ -52,15 +52,37 @@ namespace GetOut.UI
         // <b>승인본 §4 표에 없다.</b> 시안의 「집주인 패배」·「탈출함」은 예시값이라
         // 상수로 굳히지 않고, 실제로 공급되는 열거형 값에 하나씩 맞춰 새로 잡았다.
         //
-        // <b>⚠️ 시안의 이유 예시 「돈보따리가 반출되었습니다.」에 대응하는 공급값이 없다.</b>
-        // <c>MatchEndReason</c> 은 5종(None 포함)이고 그중 반출을 뜻하는 항목이 없다 —
-        // 반출 여부는 <c>HomeownerWins</c> 로 오고, 종료 이유와는 다른 축이다.
-        // 승인 문구를 받기 전까지 아래 넷은 열거형 주석의 GAME_RULES 문장을 옮긴 것이다.
+        // <b>시안의 이유 예시 「돈보따리가 반출되었습니다.」는 이유 줄에 오지 않는다</b>
+        // (2026-09-17 Interaction 확인). <c>MatchEndReason</c> 에 반출 항목이 빠진 것이 아니라
+        // <b>반출과 종료 이유가 서로 다른 축이다.</b>
+        //
+        // 반출은 그 도둑의 개인 결과 <c>Victory</c> 로 확정되고, 경기는 그 뒤 네 이유 중
+        // 아무것으로나 끝난다 — <c>AllThievesRestrained</c> 분기 주석이 「이미 돈보따리가
+        // 반출되었다면 집주인의 패배는 유지하고」라고 적어 둔 것이 그 증거다.
+        // <b>반출된 판이 특정 이유로 끝나지 않는다.</b>
+        //
+        // 반출 여부는 <c>HomeownerWins</c> 가 답한다 — 정의가
+        // <c>IsEnded &amp;&amp; !_moneyBag.IsExtracted</c>(<c>MatchResolution.cs:83</c>)라,
+        // <b>확정 스냅샷에서는 거짓이 곧 반출됨이다.</b> 우리는 확정된 것만 읽으므로
+        // 그 값으로 반출을 말하는 것은 규칙 재계산이 아니라 같은 값의 다른 문구다.
+        //
+        // 아래 이유 넷은 열거형 주석의 GAME_RULES 문장을 옮긴 것이고 그대로 승인받았다.
 
         // 승패 한 줄 — <c>MatchResultSnapshot.HomeownerWins</c> 를 그대로 옮긴다.
         // <b>도둑 결과 목록에서 계산하지 않는다</b>(계약 주석: 받는 쪽에서 다시 계산하면 규칙이 두 곳이 된다).
         public const string OutcomeHomeownerWin = "result.outcome.homeowner.win";
         public const string OutcomeHomeownerLose = "result.outcome.homeowner.lose";
+
+        // 반출 여부 한 줄 — <c>HomeownerWins</c> 를 뒤집어 읽는다. <b>이유 줄의 앞 문장이다.</b>
+        //
+        // 승인본 시안이 이 자리에 「돈보따리가 반출되었습니다.」를 두었고, 그것이 집주인이 진
+        // 이유다. 종료 이유만 남기면 <b>화면이 「왜 졌는지」를 말하지 않게 된다</b> —
+        // 「집주인 패배 / 모든 도둑의 결과가 확정되었습니다」는 패배 원인을 가린다.
+        //
+        // 반출된 쪽 문구는 승인본 §4 표 그대로다. 반대쪽은 표에 없어서 <b>공급값을 그대로
+        // 뒤집은 중립 문장</b>으로 뒀다 — 「지켜냈습니다」 같은 말은 값에 없는 뉘앙스를 더한다.
+        public const string ExtractionDone = "result.extraction.done";
+        public const string ExtractionNone = "result.extraction.none";
 
         // 종료 이유 한 줄 — <c>MatchEndReason</c>. <c>None</c> 은 게시가 거절되므로 문구가 없다.
         public const string ReasonEscapeRoutesExhausted = "result.reason.escapeRoutesExhausted";

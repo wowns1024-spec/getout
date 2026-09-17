@@ -79,6 +79,11 @@ namespace GetOut.UI.Editor
                 if (expected) { Entries(ko, en, key, "개인 결과 " + outcome); }
             }
 
+            // 2-b. 반출 여부 — 두 갈래 다 문구가 있어야 한다. 한쪽이 비면 이유 줄이
+            //      「· 모든 도둑의 결과가 확정되었습니다」처럼 앞이 잘린 채 나온다.
+            Entries(ko, en, ResultScreenTextKeys.ExtractionDone, "반출됨");
+            Entries(ko, en, ResultScreenTextKeys.ExtractionNone, "반출 안 됨");
+
             // 3. 승패·집주인 개인 결과 — 두 갈래 다 문구가 있어야 한다.
             Entries(ko, en, ResultScreenTextKeys.OutcomeHomeownerWin, "승패 집주인 승리");
             Entries(ko, en, ResultScreenTextKeys.OutcomeHomeownerLose, "승패 집주인 패배");
@@ -99,6 +104,7 @@ namespace GetOut.UI.Editor
             foreach (var key in new[]
             {
                 ResultScreenTextKeys.OutcomeHomeownerWin, ResultScreenTextKeys.OutcomeHomeownerLose,
+                ResultScreenTextKeys.ExtractionDone, ResultScreenTextKeys.ExtractionNone,
                 ResultScreenTextKeys.ReasonEscapeRoutesExhausted, ResultScreenTextKeys.ReasonAllThievesRestrained,
                 ResultScreenTextKeys.ReasonAllOutcomesSettled, ResultScreenTextKeys.ReasonPoliceArrived,
                 ResultScreenTextKeys.PersonalVictory, ResultScreenTextKeys.PersonalEscaped,

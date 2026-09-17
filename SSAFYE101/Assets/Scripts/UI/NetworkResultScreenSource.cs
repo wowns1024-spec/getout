@@ -100,7 +100,11 @@ namespace GetOut.UI
             next.Outcome = Text(result.HomeownerWins
                 ? ResultScreenTextKeys.OutcomeHomeownerWin
                 : ResultScreenTextKeys.OutcomeHomeownerLose);
-            next.Reason = Text(ReasonKey(result.EndReason));
+            // 이유 줄은 두 문장이다 — <b>왜 졌나(반출) + 어떻게 끝났나(종료 이유).</b>
+            // 둘은 서로 다른 축이다. 반출된 판도 네 이유 중 아무것으로나 끝난다.
+            next.Reason = Join(
+                Text(result.HomeownerWins ? ResultScreenTextKeys.ExtractionNone : ResultScreenTextKeys.ExtractionDone),
+                Text(ReasonKey(result.EndReason)));
 
             // 내가 누구인가는 스냅샷의 명부가 정본이다 — IsSelf 가 이 스냅샷을 만든 피어 기준이라
             // 아바타가 사라진 뒤에도 남는다. 명부에서 나를 못 찾을 때만 살아 있는 명부로 물러난다.
@@ -150,6 +154,14 @@ namespace GetOut.UI
                 if (outcomes[i].Id == self.Id) { return OutcomeKey(outcomes[i].Outcome); }
             }
             return string.Empty;
+        }
+
+        /// <summary>빈 문구는 건너뛴다 — 한쪽이 없다고 가운뎃점만 남지 않게 한다.</summary>
+        private static string Join(string first, string second)
+        {
+            if (first.Length == 0) { return second; }
+            if (second.Length == 0) { return first; }
+            return first + " · " + second;
         }
 
         private static string OutcomeKey(PersonalOutcome outcome)

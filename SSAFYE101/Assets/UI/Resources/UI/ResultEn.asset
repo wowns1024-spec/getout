@@ -142,6 +142,14 @@ MonoBehaviour:
     m_Localized: Defeat
     m_Metadata:
       m_Items: []
+  - m_Id: 53948447051776
+    m_Localized: The money bag was taken out.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 53948497383424
+    m_Localized: The money bag was not taken out.
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []
