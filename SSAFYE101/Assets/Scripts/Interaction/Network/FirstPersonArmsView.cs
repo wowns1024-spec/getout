@@ -587,13 +587,15 @@ namespace GetOut.Interaction.Network
             PlaceArm(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, rightHand, rightElbow);
             PlaceArm(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, leftHand, leftElbow);
 
-            // <b>손 각도는 3인칭과 같게.</b> 3인칭은 유니티 IK 에 오른손 회전 목표로 aimRot 을 준다(HeldItemHandView.
-            // WriteIkGoals) — 손 +Z 가 총열, +Y 가 총의 오른쪽. 2026-09-16 사진의 총 잡은 손이 그것이다. 바인드 자세에서
-            // IK 로만 놓은 손은 비틀림이 제멋대로라 주먹이 총 위를 덮었다(사용자 지적 2026-09-17). 왼손은 3인칭에
-            // 회전 목표가 없어 애니메이션 값이 남는데, 여기서는 총열 밑을 받치게 오른손을 거울로 뒤집는다.
+            // <b>손은 총을 감싸 쥔 모양으로.</b> 손 뼈 축은 +Y 가 손목→손가락, +Z 가 도구가 서는 쪽(주먹으로 방망이를 쥐면
+            // 방망이 축)이다. 총 손잡이는 위아래로 서 있으니 +Z 를 총의 위쪽에 두고, 손가락은 손잡이를 <b>안쪽으로</b>
+            // 감아야 한다 — 오른손은 왼쪽으로, 왼손은 오른쪽으로. 한때 3인칭 IK 회전 목표(aimRot: +Z 총열, +Y 오른쪽)를
+            // 그대로 썼는데 손가락이 바깥을 가리켜 손목이 반대로 꺾여 보였다(사용자 지적 2026-09-17). 3인칭은 그 목표가
+            // 실기에서 안 먹어(HeldItemHandView 주석) 애니메이션 손이 남았던 것이라 같은 값이 아니었다.
             Vector3 aimRight = aimRot * Vector3.up;
-            _fpRightHand.rotation = aimRot;
-            _fpLeftHand.rotation = Quaternion.LookRotation(aimRot * Vector3.forward, -aimRight);
+            Vector3 aimUp = -(aimRot * Vector3.right);
+            _fpRightHand.rotation = Quaternion.LookRotation(aimUp, -aimRight);
+            _fpLeftHand.rotation = Quaternion.LookRotation(aimUp, aimRight);
         }
 
         // 한 손 도구 — 오른손을 정해진 자리·각도에 놓고 왼팔은 화면 밖으로 내린다.
