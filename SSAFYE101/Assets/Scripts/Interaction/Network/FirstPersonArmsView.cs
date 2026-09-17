@@ -64,6 +64,14 @@ namespace GetOut.Interaction.Network
         // (사용자 지적 2026-09-17) — 단면은 어디에 있든 화면 밖에 있어야 하고, 어깨가 그러기 가장 쉽다.
         private static readonly Vector3 RigLocalPosition = new Vector3(0f, -0.75f, 0.22f);
 
+        // <b>빈손이면 3인칭 애니메이션을 그대로 따라간다</b>(-455). 끄면 예전처럼 빈손에는 팔이 안 나온다.
+        public static bool FollowBodyWhenEmpty = true;
+
+        // <b>든 손의 덧입히기 세기</b>(-455). 0 이면 흔들림 없음(예전 동작), 1 이면 진짜 위팔이 벗어난 각도를
+        // 그대로 리그에 얹는다. 리그를 돌리는 값이라 크게 주면 어깨가 화면에 들어온다 — 0.2~0.3 이 눈에 보이면서
+        // 단면이 안 드는 범위다(실측 전 초기값).
+        public static float SwayWeight = 0.25f;
+
         // <b>총을 들었을 때만</b> 골격을 8cm 앞으로 민다. 이 캐릭터는 팔이 0.26m 라 어깨가 카메라 앞 0.21 이면 손이
         // 0.47 까지밖에 못 가는데 총은 앞으로 뻗어 쥔다(사용자 요청: 손을 0.5 까지). 리그 자체를 앞으로 옮겼더니
         // 한 손 도구의 팔꿈치까지 같이 움직여 팔 모양이 바뀌었다(사용자 지적 2026-09-17) — 한 손 도구는 그대로 둔다.
@@ -204,17 +212,22 @@ namespace GetOut.Interaction.Network
             }
         }
 
-        // 진짜 뼈 ↔ 1인칭용 복제 뼈, 그리고 복제가 매 프레임 되돌아갈 <b>기준 자세</b>(로컬 회전).
+        // 진짜 뼈 ↔ 1인칭용 복제 뼈, 그리고 복제가 매 프레임 되돌아갈 <b>기준 자세</b>(로컬 위치·회전).
+        //
+        // 위치까지 들고 있는 이유: 빈손 갈래가 진짜 골격을 통째로 베끼면서 로컬 위치도 건드리므로,
+        // 든 손으로 돌아올 때 되돌릴 값이 있어야 한다(-455).
         private readonly struct BoneLink
         {
             public readonly Transform Real;
             public readonly Transform Copy;
+            public readonly Vector3 RestPosition;
             public readonly Quaternion RestRotation;
 
-            public BoneLink(Transform real, Transform copy, Quaternion restRotation)
+            public BoneLink(Transform real, Transform copy, Vector3 restPosition, Quaternion restRotation)
             {
                 Real = real;
                 Copy = copy;
+                RestPosition = restPosition;
                 RestRotation = restRotation;
             }
         }
@@ -235,6 +248,9 @@ namespace GetOut.Interaction.Network
         private Transform _fpLeftUpperArm;
         private Transform _fpLeftLowerArm;
         private Transform _fpLeftHand;
+
+        // 덧입히기가 읽는 뼈 — 진짜 오른 위팔. 걷기·점프에서 가장 크게 움직이는 팔 뼈라 흔들림의 원천으로 쓴다.
+        private BoneLink _swaySource;
 
         private IInteractionStateQuery _state;
         private NetworkObject _networkObject;
@@ -431,6 +447,14 @@ namespace GetOut.Interaction.Network
                 return false;
             }
             SortBones(animator);
+            for (int i = 0; i < _bones.Count; i++)
+            {
+                if (_bones[i].Copy == _fpRightUpperArm)
+                {
+                    _swaySource = _bones[i];
+                    break;
+                }
+            }
             return true;
         }
 
@@ -485,7 +509,7 @@ namespace GetOut.Interaction.Network
             copy.localRotation = rotation;
             copy.localScale = scale;
             _boneMap[real] = copy;
-            _bones.Add(new BoneLink(real, copy, rotation));
+            _bones.Add(new BoneLink(real, copy, copy.localPosition, rotation));
             for (int i = 0; i < real.childCount; i++)
             {
                 CopyChain(real.GetChild(i), copy, false, bind);
@@ -529,9 +553,24 @@ namespace GetOut.Interaction.Network
         // 화면에서는 늘 같은 자리다.
         private void Pose()
         {
-            for (int i = 0; i < _armBones.Count; i++)
+            HeldItemKind kind = _state != null ? _state.HeldItem : HeldItemKind.None;
+            if (kind == HeldItemKind.None && FollowBodyWhenEmpty)
             {
-                _armBones[i].Copy.localRotation = _armBones[i].RestRotation;
+                PoseFollowingBody();
+                return;
+            }
+            // <b>든 손 — 기준 자세로 통째로 되돌린 뒤 IK 로 놓는다.</b> 팔 여섯 뼈만 되돌리면 안 된다:
+            // 빈손 갈래가 척추·목까지 진짜 자세로 돌려놓고 지나가므로, 손에 무언가를 드는 순간
+            // 그 자세가 굳은 채 팔만 IK 로 놓여 어깨가 엉뚱한 곳에서 나온다.
+            for (int i = 0; i < _bones.Count; i++)
+            {
+                BoneLink link = _bones[i];
+                if (link.Copy == null)
+                {
+                    continue;
+                }
+                link.Copy.localPosition = link.RestPosition;
+                link.Copy.localRotation = link.RestRotation;
             }
             for (int i = 0; i < _fingerBones.Count; i++)
             {
@@ -541,7 +580,7 @@ namespace GetOut.Interaction.Network
                     link.Copy.localRotation = link.Real.localRotation;
                 }
             }
-            HeldItemKind kind = _state != null ? _state.HeldItem : HeldItemKind.None;
+            ApplySway();
             if (kind == HeldItemKind.None)
             {
                 return;   // 안 보이는 자세다 — 놓을 이유가 없다
@@ -560,6 +599,67 @@ namespace GetOut.Interaction.Network
             {
                 PoseOneHanded();
             }
+        }
+
+        // <b>빈손일 때는 3인칭 애니메이션을 통째로 따라간다</b>(사용자 결정 2026-09-17 밤).
+        //
+        // 09-17 낮에 버린 것은 <b>도구를 든 채</b> 따라가는 것이었다 — 걷기가 총을 내리고 점프가 만세를 시켰다.
+        // 빈손에는 자리를 지켜야 할 도구가 없으므로 그 이유가 통째로 사라진다. 남는 것은 "내려다보면 내 팔이
+        // 있다"는 그림이고, 그건 IK 로 고정된 자세로는 못 만든다.
+        //
+        // <b>맞추는 것이 아니라 겹친다.</b> 복제 사슬의 뿌리를 진짜 뿌리의 세계 좌표에 얹고 나머지 뼈는 로컬
+        // 값을 그대로 베낀다 — 복제가 진짜 골격과 정확히 같은 곳에 서므로 팔이 있어야 할 자리에 정확히 있다.
+        // 리그가 카메라 자식이지만 뿌리를 세계 좌표로 박으므로 카메라 오프셋(RigLocalPosition)은 이 갈래에
+        // 영향을 주지 않는다 — 고개를 숙여도 몸이 같이 기울지 않는다.
+        //
+        // 그려지는 것은 여전히 팔뿐이다(구운 메시). 그래서 가만히 서 있으면 팔이 몸 옆에 내려가 화면에 거의
+        // 안 들어오고, 걷거나 점프하면 앞뒤로 흔들리며 시야에 들어온다.
+        private void PoseFollowingBody()
+        {
+            if (_bones.Count == 0)
+            {
+                return;
+            }
+            BoneLink root = _bones[0];
+            if (root.Real == null || root.Copy == null)
+            {
+                return;
+            }
+            root.Copy.position = root.Real.position;
+            root.Copy.rotation = root.Real.rotation;
+            for (int i = 1; i < _bones.Count; i++)
+            {
+                BoneLink link = _bones[i];
+                if (link.Real == null || link.Copy == null)
+                {
+                    continue;
+                }
+                link.Copy.localPosition = link.Real.localPosition;
+                link.Copy.localRotation = link.Real.localRotation;
+            }
+        }
+
+        // <b>든 손에는 덧입히기 — 자세는 그대로 두고 리그만 흔든다</b>(사용자 요청 2026-09-17 밤).
+        //
+        // 3인칭 클립을 팔 뼈에 섞으면 손이 움직여 도구가 화면에서 춤춘다(09-17 낮에 버린 그것). 대신 진짜 위팔이
+        // 기준 자세에서 벗어난 각도의 일부를 <b>리그 전체</b>에 얹는다 — 강체 회전이라 자세가 망가지지 않는다.
+        //
+        // 손은 그대로 있는다. IK 목표가 카메라 기준 세계 좌표라 리그가 돌아도 손은 같은 화면 자리에 놓이고,
+        // 어깨만 움직여 팔의 굽힘이 바뀐다. 걸을 때 팔이 미세하게 접혔다 펴지는 것이 그 결과다.
+        private void ApplySway()
+        {
+            if (_rigRoot == null)
+            {
+                return;
+            }
+            Quaternion baseRotation = Quaternion.Euler(RigLocalEuler);
+            if (SwayWeight <= 0f || _swaySource.Real == null)
+            {
+                _rigRoot.localRotation = baseRotation;
+                return;
+            }
+            Quaternion delta = _swaySource.Real.localRotation * Quaternion.Inverse(_swaySource.RestRotation);
+            _rigRoot.localRotation = Quaternion.Slerp(baseRotation, baseRotation * delta, Mathf.Clamp01(SwayWeight));
         }
 
         // 지금 휘두름의 어느 지점인가 — 키프레임 사이를 부드럽게 잇는다. 휘두르는 중이 아니면 0 자세.
@@ -801,11 +901,14 @@ namespace GetOut.Interaction.Network
             }
         }
 
-        // <b>든 것이 있을 때만 내보낸다</b>(사용자 확정 2026-09-17).
+        // <b>든 것이 있으면 언제나, 빈손이면 3인칭을 따라갈 때만 내보낸다.</b>
         //
-        // 1인칭 팔이 가장 어색한 자리가 맨손으로 가만히 선 자세다 — 들고 있는 것도 없는데 팔만
-        // 화면에 떠 있다. 자세가 고정이라 점프·피격 같은 「움직임」을 보여줄 이유도 없다.
-        private bool ShouldShow => _state != null && _state.HeldItem != HeldItemKind.None;
+        // 09-17 낮에는 빈손을 통째로 감췄다 — 자세가 고정이라 "들고 있는 것도 없는데 팔만 화면에 떠 있다"가
+        // 됐기 때문이다. 그 이유는 <b>고정 자세</b>에 있었지 빈손에 있지 않았다. 빈손이 3인칭 애니메이션을
+        // 따라가면(-455) 걷고 뛸 때 팔이 함께 흔들리므로 감출 이유가 사라진다. 끄면(FollowBodyWhenEmpty=false)
+        // 예전 동작으로 돌아간다.
+        private bool ShouldShow => _state != null
+                                   && (_state.HeldItem != HeldItemKind.None || FollowBodyWhenEmpty);
 
         private bool IsOurs(SkinnedMeshRenderer renderer)
         {
