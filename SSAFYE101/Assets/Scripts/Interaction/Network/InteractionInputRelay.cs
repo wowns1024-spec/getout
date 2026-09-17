@@ -205,6 +205,16 @@ namespace GetOut.Interaction.Network
         {
             get
             {
+                // 돈보따리가 가장 먼저다 — 운반 중에는 무기도 함정도 잠기므로(함정 슬롯 잠금·무기 사용
+                // 차단) 손에 있을 수 있는 것이 자루뿐이다. 값은 돈보따리 어댑터의 복제 상태라
+                // (CarrierActorId) 모든 피어에서 같은 답이 나온다 — 우리가 따로 복제하지 않는 이유다.
+                //
+                // 손에 안 들리면 운반 중인지 본인이 알 수 없었다(사용자 지적 2026-09-17). 등 뒤에 붙던
+                // 자루는 1인칭에서 영영 시야 밖이다.
+                if (IsCarryingMoneyBag)
+                {
+                    return HeldItemKind.MoneyBag;
+                }
                 // 카바리 — 케이블타이는 일반 칸이 아니라 전용 슬롯에 중첩되어(EquipmentKind 주석) 손 칸에 오를 길이
                 // 없다. 그런데 3초 홀드 내내 빈손이면 무엇을 하는 중인지 남의 화면에 안 보인다(사용자 확정 2026-09-16).
                 // 대는 동안만 손에 쇥여 준다 — 표시뿐이라 장부도 재고도 건드리지 않는다.
@@ -217,6 +227,24 @@ namespace GetOut.Interaction.Network
                     return HeldItemMapping.FromTrap(HeldTrapKind);
                 }
                 return HasHeldEquipment ? HeldItemMapping.FromEquipment(HeldEquipmentKind) : HeldItemKind.None;
+            }
+        }
+
+        // 내가 돈보따리를 나르는 중인가(전 피어). 장부(MoneyBagLedger)는 Host 것이라 묻지 않고
+        // 어댑터의 복제 상태를 읽는다 — 어댑터 등록도 모든 피어에서 일어난다(NetworkMoneyBagAuthority.Spawned).
+        //
+        // 0 을 먼저 거른다 — 「운반자 없음」도 0 이고 입력 권한자가 없는 아바타의 배우 번호도 0 이라,
+        // 그냥 비교하면 아무도 안 든 자루가 그 아바타 손에 들린다.
+        public bool IsCarryingMoneyBag
+        {
+            get
+            {
+                if (_context == null || _context.MoneyBagAuthority == null || Object == null)
+                {
+                    return false;
+                }
+                int carrierId = _context.MoneyBagAuthority.CarrierActorId;
+                return carrierId != 0 && carrierId == ActorIds.From(Object.InputAuthority);
             }
         }
 
