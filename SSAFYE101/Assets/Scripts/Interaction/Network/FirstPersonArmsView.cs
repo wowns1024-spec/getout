@@ -64,41 +64,62 @@ namespace GetOut.Interaction.Network
         // (사용자 지적 2026-09-17) — 단면은 어디에 있든 화면 밖에 있어야 하고, 어깨가 그러기 가장 쉽다.
         private static readonly Vector3 RigLocalPosition = new Vector3(0f, -0.75f, 0.22f);
 
-        // <b>빈손이면 3인칭 애니메이션을 그대로 따라간다</b>(-455). <b>기본값은 꺼짐</b> — 이 캐릭터 비율에서는
-        // 아직 쓸 수 없다(실측 2026-09-17 밤, 아래). 켜면 빈손에도 팔이 나오고 걷기·점프가 그대로 실린다.
+        // <b>빈손이면 3인칭 애니메이션을 그대로 따라간다</b>(-455, 사용자 확인 2026-09-17 밤).
         //
-        // <b>왜 못 쓰는가.</b> 팔 길이가 0.25m 인데 카메라는 어깨보다 0.66m 위·0.26m 앞에 있다. 어깨를 진짜
-        // 자리에 두면 손이 카메라 뒤·아래라 걸어도 화면에 한 픽셀도 안 든다(손 뷰포트 z −0.30). 보이게 어깨를
-        // 올리면(눈 아래 0.35~0.40) 이번엔 팔 전체가 렌즈에서 0.2m 안에 들어와 <b>화면 좌우를 팔이 덮는다</b>.
-        // 그 사이에 쓸 만한 높이가 없다 — 짧은 팔과 큰 머리의 비율 문제라 값으로 못 푼다.
-        //
-        // 쓰려면 둘 중 하나가 필요하다: ① 1인칭 전용으로 팔을 길게 구운 메시(FPS 뷰모델의 흔한 방법),
-        // ② 자세는 IK 로 두고 걷기 흔들림만 손 목표에 더하는 방식(덧입히기의 확장).
-        public static bool FollowBodyWhenEmpty = false;
+        // 09-17 밤에는 기본값이 꺼짐이었다 — 어깨를 진짜 자리에 두면 손이 카메라 뒤·아래라 걸어도 화면에 한
+        // 픽셀도 안 들고(손 뷰포트 z −0.30), 보이게 올리면 팔이 렌즈를 덮었다. 팔 0.25m 에 카메라가 어깨보다
+        // 0.66m 위·0.26m 앞인 비율 탓이다. 그 사이의 값을 실기로 찾아 켰다(FollowRigLocal) — <b>서 있으면 팔이
+        // 화면 밖이고, 걸을 때 앞뒤로 흔드는 그 순간에만 잠깐 든다.</b> 사용자가 원한 그림이 이것이다.
+        public static bool FollowBodyWhenEmpty = true;
 
         // <b>빈손 갈래의 어깨 자리</b>(눈 기준, 몸 방향). 도구를 들 때(RigLocalPosition, -0.75)보다 높이 단다 —
         // 애니메이션 자세는 팔이 <b>아래로</b> 내려가 있어서 같은 높이로 달면 손이 화면 한참 아래에 있다
-        // (실측 2026-09-17 밤: -0.75 에서 손 뷰포트 y -0.54 ~ -1.84, 전부 화면 밖). 너무 올리면 어깨의 잘린
-        // 단면이 화면 아래에 든다 — 그 사이를 실기로 맞춘다.
-        public static Vector3 FollowRigLocal = new Vector3(0f, -0.45f, 0.10f);
-
-        // <b>덧입히기 세기</b>(-455). 0 이면 흔들림 없음(예전 동작), 1 이면 진짜 위팔이 벗어난 각도를 그대로
-        // 리그에 얹는다. 리그를 돌리는 값이라 크게 주면 어깨가 화면에 들어온다.
-        public static float SwayWeight = 0.25f;
-
-        // <b>흔들림의 상한과 따라가는 빠르기.</b> 둘 다 점프 때문에 있다(사용자 지적 2026-09-17 밤: "점프할 때
-        // 부들부들 떨린다"). 점프 클립은 위팔이 한두 프레임 만에 크게 꺾여서, 그대로 얹으면 리그가 매 프레임
-        // 튀어 떨림으로 보였다. 상한이 큰 각도를 자르고, 시간 상수가 급한 변화를 뭉갠다 — 걷기처럼 느리고
-        // 반복되는 흔들림은 그대로 남는다(주기 0.5초 안팎이라 0.1초 상수에 거의 안 깎인다).
-        public static float SwayMaxDegrees = 14f;
-        public static float SwaySmoothSeconds = 0.10f;
-
-        // <b>빈손에도 팔을 보여 준다 — 도구 없이 손만 놓는 자세로</b>(사용자 요청 2026-09-17 밤).
+        // (실측 2026-09-17 밤: -0.75 에서 손 뷰포트 y -0.54 ~ -1.84, 전부 화면 밖).
         //
-        // 3인칭을 통째로 따라가는 길은 이 캐릭터 비율에서 막혔다(FollowBodyWhenEmpty 주석). 대신 도구를 들 때와
-        // 같은 IK 로 <b>양손을 화면 아래 좌우에 놓고</b> 흔들림만 얹는다 — 크기·거리는 도구를 들 때와 같아
-        // 렌즈를 덮지 않고, 걸으면 팔이 같이 움직인다.
-        public static bool ShowEmptyHands = true;
+        // y −0.55 · z −0.05 는 실기로 잡은 값이다(사용자 요청 "빈손 이거 더 뒤로 땡겨라"). 더 올리면 팔이
+        // 늘 화면에 있고, 더 내리면 걸어도 안 보인다. z 를 뒤로 뺀 것은 어깨가 렌즈 앞에 서는 것을 막는다.
+        public static Vector3 FollowRigLocal = new Vector3(0f, -0.55f, -0.05f);
+
+        // <b>도구를 들었을 때 팔이 흔들리는 방식</b>(사용자 결정 2026-09-18: "리썰컴퍼니마냥 간단하게,
+        // 괜히 애니메이션 따라하지 말고").
+        //
+        // 09-17 밤에 넣었던 덧입히기는 <b>진짜 위팔의 각도</b>를 읽어 리그에 얹는 방식이었다. 3인칭 클립에
+        // 매인 탓에 점프에서 떨었고(상한·시간 상수로 눌러야 했다), 걷기 흔들림의 크기·주기를 우리가 못 정했다.
+        // 여기서는 클립을 아예 안 본다 — 흔들림을 <b>직접 만든다</b>:
+        //
+        //   ① <b>걷기 바브</b> — 지나온 거리로 위상을 돌린다. 좌우는 한 주기, 위아래는 <b>두 주기</b>(한 걸음에
+        //      한 번씩 내려앉는다), 거기에 아주 작은 롤. 크기는 속도에 비례하고 공중에서는 0 이다.
+        //   ② <b>시선 지연</b> — 고개를 돌리면 팔이 <b>반대쪽으로</b> 밀렸다가 제자리로 돌아온다. 마우스를 멈추면
+        //      목표가 0 이므로 저절로 돌아온다 — 스프링을 따로 안 둔다.
+        //
+        // 둘 다 리그(어깨) 하나만 움직인다. 손의 IK 목표는 카메라 기준이라 그대로고, 어깨만 흔들려 팔의 굽힘이
+        // 바뀐다 — 도구는 화면에서 춤추지 않는다.
+        public static float BobSideMeters = 0.014f;
+        public static float BobUpMeters = 0.020f;
+        public static float BobRollDegrees = 1.6f;
+
+        // 한 걸음(반 주기)에 지나는 거리와, 흔들림이 최대가 되는 속도. 크기가 붙고 빠지는 데 걸리는 시간도 여기.
+        public static float StrideMeters = 0.95f;
+        public static float FullSwingSpeed = 3.2f;
+        public static float SwingSettleSeconds = 0.12f;
+
+        // <b>시선 지연</b> — 고개가 1도 돌면 팔이 몇 도 밀리는가, 그 상한, 그리고 돌아오는 빠르기.
+        // 위치로도 조금 민다(LookShiftMeters, 회전 1도당 m).
+        public static float LookSwayDegreesPerDegree = 0.45f;
+        public static float LookSwayMaxDegrees = 7f;
+        public static float LookSwaySmoothSeconds = 0.09f;
+        public static float LookShiftMeters = 0.0016f;
+
+        // <b>빈손으로 공중에 뜨면 팔을 통째로 감춘다</b>(사용자 요청 2026-09-18: "빈손팔 상태로 점프할 때
+        // 아무것도 안 보였으면"). 점프 클립은 팔을 만세로 올려서 따라가면 화면을 가린다.
+        //
+        // 접지 판정이 한두 프레임 깜빡여도 팔이 사라지지 않게 유예를 둔다. 내려서면 바로 다시 보인다.
+        public static bool HideEmptyWhenAirborne = true;
+        public static float AirborneGraceSeconds = 0.08f;
+
+        // <b>빈손에도 도구를 든 것과 같은 IK 자세를 놓는 갈래</b>(09-17 밤). 통째 따라가기를 못 쓰던 때의
+        // 대안이라 지금은 꺼 둔다 — 켜면 손이 늘 화면 아래 모서리에 머문다(FollowBodyWhenEmpty 가 우선한다).
+        public static bool ShowEmptyHands = false;
 
         // 빈손일 때 <b>오른손</b>이 갈 자리(카메라 기준 m). 왼손은 x 를 뒤집어 쓴다. 도구를 쥘 때(RightHandLocal,
         // y −0.14)보다 낮게 둔다 — 손에 아무것도 없으면 팔을 들고 있을 이유가 없다.
@@ -281,10 +302,23 @@ namespace GetOut.Interaction.Network
         private Transform _fpLeftLowerArm;
         private Transform _fpLeftHand;
 
-        // 덧입히기가 읽는 뼈 — 진짜 오른 위팔. 걷기·점프에서 가장 크게 움직이는 팔 뼈라 흔들림의 원천으로 쓴다.
-        private BoneLink _swaySource;
-        // 지금 얹혀 있는 흔들림 — 목표로 바로 튀지 않고 이 값이 따라간다.
-        private Quaternion _sway = Quaternion.identity;
+        // <b>절차적 흔들림의 상태.</b> 걷기는 「지나온 거리」로 위상을 돌리고(프레임 수가 아니라 거리라
+        // 프레임률이 바뀌어도 걸음이 같다), 크기는 속도를 따라 붙고 빠진다. 시선 지연은 카메라가 프레임
+        // 사이에 돈 각도를 본다.
+        private float _stridePhase;
+        private float _swingAmount;
+        private Vector3 _lastPosition;
+        private bool _hasLastPosition;
+        private float _lastEyeYaw;
+        private float _lastEyePitch;
+        private bool _hasLastEyeAngles;
+        private float _lookYaw;
+        private float _lookPitch;
+
+        // 접지 — 빈손 팔을 공중에서 감추는 판정. CharacterController 는 플레이어 루트에 있다.
+        private CharacterController _controller;
+        private bool _controllerResolved;
+        private float _airborneFor;
 
         private IInteractionStateQuery _state;
         private NetworkObject _networkObject;
@@ -347,6 +381,7 @@ namespace GetOut.Interaction.Network
                 return;
             }
             TrackAttack();
+            TrackMotion();
             Pose();
             MirrorSourceState();
         }
@@ -481,14 +516,6 @@ namespace GetOut.Interaction.Network
                 return false;
             }
             SortBones(animator);
-            for (int i = 0; i < _bones.Count; i++)
-            {
-                if (_bones[i].Copy == _fpRightUpperArm)
-                {
-                    _swaySource = _bones[i];
-                    break;
-                }
-            }
             return true;
         }
 
@@ -614,7 +641,7 @@ namespace GetOut.Interaction.Network
                     link.Copy.localRotation = link.Real.localRotation;
                 }
             }
-            ApplySway();
+            PlaceRig();
             if (kind == HeldItemKind.None)
             {
                 if (ShowEmptyHands)
@@ -678,7 +705,7 @@ namespace GetOut.Interaction.Network
 
         // <b>빈손 자세 — 양손을 화면 아래 좌우에 늘어뜨린다.</b> 도구를 들 때와 같은 IK 라 팔 크기·거리가 같고,
         // 손 각도는 따로 정하지 않는다 — 아래팔에서 이어지는 대로 두는 것이 빈손에 맞다(도구를 쥘 때만 손을 돌린다).
-        // 걷기·점프의 움직임은 덧입히기(ApplySway)가 리그를 돌려서 만든다.
+        // 걷기·점프의 움직임은 절차적 흔들림(PlaceRig)이 리그를 흔들어서 만든다.
         private void PoseEmptyHands()
         {
             Transform eye = _eye.transform;
@@ -694,43 +721,107 @@ namespace GetOut.Interaction.Network
             PlaceArm(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, leftTarget, leftHint);
         }
 
-        // <b>든 손에는 덧입히기 — 자세는 그대로 두고 리그만 흔든다</b>(사용자 요청 2026-09-17 밤).
+        // <b>든 손에는 우리가 만든 흔들림을 얹는다 — 자세는 그대로 두고 리그만 흔든다.</b>
         //
-        // 3인칭 클립을 팔 뼈에 섞으면 손이 움직여 도구가 화면에서 춤춘다(09-17 낮에 버린 그것). 대신 진짜 위팔이
-        // 기준 자세에서 벗어난 각도의 일부를 <b>리그 전체</b>에 얹는다 — 강체 회전이라 자세가 망가지지 않는다.
-        //
-        // 손은 그대로 있는다. IK 목표가 카메라 기준 세계 좌표라 리그가 돌아도 손은 같은 화면 자리에 놓이고,
+        // 손은 그대로 있는다. IK 목표가 카메라 기준 세계 좌표라 리그가 흔들려도 손은 같은 화면 자리에 놓이고,
         // 어깨만 움직여 팔의 굽힘이 바뀐다. 걸을 때 팔이 미세하게 접혔다 펴지는 것이 그 결과다.
-        private void ApplySway()
+        //
+        // 값은 전부 위의 상수에서 온다(BobSideMeters·LookSwayDegreesPerDegree 등). 읽는 것은 <b>이 프레임에
+        // 지나온 거리와 고개가 돈 각도</b>뿐이고, 애니메이션 클립은 보지 않는다.
+        private void PlaceRig()
         {
             if (_rigRoot == null)
             {
                 return;
             }
             // 통째 따라가기 갈래가 리그를 세계 좌표로 박아 두고 지나가므로, 여기서는 카메라 기준 자리로 되돌린다.
-            _rigRoot.localPosition = RigLocalPosition;
-            Quaternion baseRotation = Quaternion.Euler(RigLocalEuler);
-            Quaternion target = Quaternion.identity;
-            if (SwayWeight > 0f && _swaySource.Real != null)
+            Vector3 position = RigLocalPosition;
+            Quaternion rotation = Quaternion.Euler(RigLocalEuler);
+
+            // ① 걷기 바브 — 좌우 한 주기, 위아래 두 주기(한 걸음에 한 번 내려앉는다), 롤은 좌우와 같은 주기.
+            if (_swingAmount > 0.001f)
             {
-                Quaternion delta = _swaySource.Real.localRotation * Quaternion.Inverse(_swaySource.RestRotation);
-                float angle;
-                Vector3 axis;
-                delta.ToAngleAxis(out angle, out axis);
-                if (angle > 180f)
+                float side = Mathf.Sin(_stridePhase);
+                float drop = Mathf.Cos(_stridePhase * 2f);
+                position += new Vector3(side * BobSideMeters, drop * BobUpMeters, 0f) * _swingAmount;
+                rotation *= Quaternion.Euler(0f, 0f, -side * BobRollDegrees * _swingAmount);
+            }
+
+            // ② 시선 지연 — 고개가 돈 반대쪽으로 밀린다. 목표가 0 이라 마우스를 놓으면 저절로 돌아온다.
+            position += new Vector3(_lookYaw * LookShiftMeters, _lookPitch * LookShiftMeters, 0f);
+            rotation *= Quaternion.Euler(_lookPitch, _lookYaw, 0f);
+
+            _rigRoot.localPosition = position;
+            _rigRoot.localRotation = rotation;
+        }
+
+        // <b>흔들림의 입력을 모은다 — 이 프레임에 지나온 거리와 고개가 돈 각도.</b> 자세를 놓기 전에 돈다.
+        //
+        // 거리로 위상을 돌리는 이유는 걸음을 <b>발에 맞추기</b> 위해서다. 시간으로 돌리면 느리게 걸을 때
+        // 팔만 빨리 흔들린다. 공중에서는 크기를 0 으로 죽인다 — 점프 중에 팔이 흔들리면 그게 떨림으로 보인다.
+        private void TrackMotion()
+        {
+            float dt = Mathf.Max(1e-5f, Time.deltaTime);
+            Vector3 now = transform.position;
+            if (!_hasLastPosition)
+            {
+                _lastPosition = now;
+                _hasLastPosition = true;
+            }
+            Vector3 delta = now - _lastPosition;
+            _lastPosition = now;
+            delta.y = 0f;
+            float distance = delta.magnitude;
+            bool grounded = IsGrounded();
+            _airborneFor = grounded ? 0f : _airborneFor + dt;
+
+            float want = grounded ? Mathf.Clamp01(distance / dt / Mathf.Max(0.01f, FullSwingSpeed)) : 0f;
+            float settle = 1f - Mathf.Exp(-dt / Mathf.Max(0.01f, SwingSettleSeconds));
+            _swingAmount = Mathf.Lerp(_swingAmount, want, settle);
+            if (grounded)
+            {
+                _stridePhase += distance / Mathf.Max(0.05f, StrideMeters) * Mathf.PI;
+                if (_stridePhase > Mathf.PI * 2f)
                 {
-                    angle -= 360f;   // 짧은 쪽으로 — 안 그러면 350도가 큰 흔들림으로 읽힌다
-                }
-                if (axis.sqrMagnitude > 1e-6f && !float.IsNaN(angle))
-                {
-                    angle = Mathf.Clamp(angle * SwayWeight, -SwayMaxDegrees, SwayMaxDegrees);
-                    target = Quaternion.AngleAxis(angle, axis.normalized);
+                    _stridePhase -= Mathf.PI * 2f;
                 }
             }
-            // <b>부드럽게 따라간다.</b> 매 프레임 목표로 바로 튀면 점프 클립의 급한 팔이 떨림이 된다.
-            float follow = 1f - Mathf.Exp(-Time.deltaTime / Mathf.Max(0.01f, SwaySmoothSeconds));
-            _sway = Quaternion.Slerp(_sway, target, follow);
-            _rigRoot.localRotation = baseRotation * _sway;
+
+            if (_eye != null)
+            {
+                Vector3 angles = _eye.transform.eulerAngles;
+                if (!_hasLastEyeAngles)
+                {
+                    _lastEyeYaw = angles.y;
+                    _lastEyePitch = angles.x;
+                    _hasLastEyeAngles = true;
+                }
+                float yawDelta = Mathf.DeltaAngle(_lastEyeYaw, angles.y);
+                float pitchDelta = Mathf.DeltaAngle(_lastEyePitch, angles.x);
+                _lastEyeYaw = angles.y;
+                _lastEyePitch = angles.x;
+                float wantYaw = Mathf.Clamp(-yawDelta * LookSwayDegreesPerDegree, -LookSwayMaxDegrees, LookSwayMaxDegrees);
+                float wantPitch = Mathf.Clamp(-pitchDelta * LookSwayDegreesPerDegree, -LookSwayMaxDegrees, LookSwayMaxDegrees);
+                float follow = 1f - Mathf.Exp(-dt / Mathf.Max(0.01f, LookSwaySmoothSeconds));
+                _lookYaw = Mathf.Lerp(_lookYaw, wantYaw, follow);
+                _lookPitch = Mathf.Lerp(_lookPitch, wantPitch, follow);
+            }
+        }
+
+        // 땅에 서 있는가. 컨트롤러가 없으면(다른 이동 구현) 서 있는 것으로 본다 — 없는 판정 때문에 팔이
+        // 사라지는 편보다 낫다.
+        private bool IsGrounded()
+        {
+            if (!_controllerResolved)
+            {
+                _controller = GetComponent<CharacterController>();
+                if (_controller == null)
+                {
+                    _controller = GetComponentInParent<CharacterController>();
+                }
+                _controllerResolved = true;
+            }
+            return _controller == null || _controller.isGrounded;
         }
 
         // 지금 휘두름의 어느 지점인가 — 키프레임 사이를 부드럽게 잇는다. 휘두르는 중이 아니면 0 자세.
@@ -972,14 +1063,34 @@ namespace GetOut.Interaction.Network
             }
         }
 
-        // <b>든 것이 있으면 언제나, 빈손이면 3인칭을 따라갈 때만 내보낸다.</b>
+        // <b>든 것이 있으면 언제나, 빈손이면 땅에 서 있을 때만 내보낸다.</b>
         //
         // 09-17 낮에는 빈손을 통째로 감췄다 — 자세가 고정이라 "들고 있는 것도 없는데 팔만 화면에 떠 있다"가
         // 됐기 때문이다. 그 이유는 <b>고정 자세</b>에 있었지 빈손에 있지 않았다. 빈손이 3인칭 애니메이션을
-        // 따라가면(-455) 걷고 뛸 때 팔이 함께 흔들리므로 감출 이유가 사라진다. 끄면(FollowBodyWhenEmpty=false)
-        // 예전 동작으로 돌아간다.
-        private bool ShouldShow => _state != null
-                                   && (_state.HeldItem != HeldItemKind.None || FollowBodyWhenEmpty || ShowEmptyHands);
+        // 따라가면(-455) 걷고 뛸 때 팔이 함께 흔들리므로 감출 이유가 사라진다.
+        //
+        // 다만 <b>공중은 예외다</b>(사용자 요청 2026-09-18). 점프 클립은 팔을 위로 올려서, 따라가면 화면 가운데를
+        // 팔이 덮는다. 빈손이라 지킬 도구도 없으니 그동안은 아무것도 안 그리는 편이 낫다. 도구를 들었으면
+        // 공중에서도 그대로 보인다 — 손에 든 것이 사라지면 그게 더 이상하다.
+        private bool ShouldShow
+        {
+            get
+            {
+                if (_state == null)
+                {
+                    return false;
+                }
+                if (_state.HeldItem != HeldItemKind.None)
+                {
+                    return true;
+                }
+                if (!FollowBodyWhenEmpty && !ShowEmptyHands)
+                {
+                    return false;
+                }
+                return !HideEmptyWhenAirborne || _airborneFor <= AirborneGraceSeconds;
+            }
+        }
 
         private bool IsOurs(SkinnedMeshRenderer renderer)
         {
