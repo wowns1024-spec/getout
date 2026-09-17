@@ -77,9 +77,16 @@ namespace GetOut.Interaction.Network
         //
         // 상수가 아닌 이유는 튜너 창이 플레이 중에 바꿔 보기 위해서다. 값이 정해지면 여기 박는다.
         public static Vector3 RightHandLocal = new Vector3(0.20f, -0.14f, 0.38f);
-        // y -25: 손을 손가락 축으로 살짝 돌린다 — 프라이팬 면이 손등과 나란해 손등에 붙은 것처럼 보이던 것을
-        // 비스듬히 튼다(사용자 지적 2026-09-17). 사진으로 확인해야 하는 값이다.
-        public static Vector3 RightHandEuler = new Vector3(0f, -25f, 0f);
+        public static Vector3 RightHandEuler = new Vector3(0f, 0f, 0f);
+
+        // <b>도구가 서는 쪽(카메라 기준).</b> 손의 +Z 를 정확히 이 방향에 둔다 — 위, 살짝 앞(카메라에서 멀어지는 쪽), 살짝 오른쪽.
+        //
+        // 처음엔 「화면 위를 아래팔에 수직인 평면에 투영」한 방향을 썼다. 아래팔이 위·앞을 향하면 그 투영이
+        // <b>카메라 쪽</b>으로 기울어, 도구가 카메라를 향해 50도 누운 채 화면에서는 수직으로 보였다(실측 2026-09-17:
+        // 손 +Z 가 카메라 기준 (0.31, 0.55, -0.77)). 방망이가 코앞까지 다가와 크게 보이고 프라이팬 원반이
+        // 손등에 붙은 것처럼 보인 원인이 그것이다. 도구 방향을 카메라 기준으로 직접 박으면 그 문제가 사라지고,
+        // 손목은 아래팔에 가장 가깝게 남는 각도로 따라온다.
+        public static Vector3 ToolStand = new Vector3(0.10f, 0.95f, 0.30f);
 
         // <b>총은 화면 가운데에서 오른쪽 아래로 비켜 든다</b>(카메라 기준 미터).
         //
@@ -93,9 +100,12 @@ namespace GetOut.Interaction.Network
         private const float LeftArmDropLength = 0.95f;
         private const float LeftArmDropBack = 0.10f;
 
-        // 팔꿈치가 향할 쪽(한 손 도구, 카메라 기준, 팔 길이 배수) — 아래·바깥·살짝 뒤. 총은 HeldItemHandView 가 정한다.
-        // 아래로 충분히 보내야 팔꿈치가 화면 밖에 머문다 — 구운 메시가 팔꿈치에서 잘려 있어 그 단면이 화면에 들면 속이 보인다.
-        private static readonly Vector3 RightElbowHint = new Vector3(0.35f, -1.00f, -0.25f);
+        // 팔꿈치가 향할 쪽(한 손 도구, 카메라 기준, 팔 길이 배수) — <b>오른쪽</b>, 살짝 아래·뒤. 총은 HeldItemHandView 가 정한다.
+        //
+        // 아래로 보내면 아래팔이 가파르게 서서(실측 52도) 손목을 크게 꺾어야 도구가 선다. 오른쪽으로 보내면
+        // 아래팔이 낮게 앞을 향해 들어와(약 30도) 주먹을 앞에 든 자세가 된다. 팔꿈치는 화면 오른쪽 아래 모서리
+        // 바로 밖이다(실측 viewport (0.81, -0.10)).
+        private static readonly Vector3 RightElbowHint = new Vector3(0.90f, -0.30f, -0.30f);
 
         // <b>휘두름 키프레임</b> — 3인칭 공격 클립(Punch)의 궤적을 손 자리 오프셋(카메라 기준 m)과
         // 카메라 축 회전(도)으로 옮긴 것. 0 = 시작, 1 = 끝.
@@ -569,17 +579,12 @@ namespace GetOut.Interaction.Network
             Vector3 hint = _fpRightUpperArm.position + eye.TransformDirection(RightElbowHint) * armLength;
             PlaceArm(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, target, hint);
             Vector3 forearm = _fpRightHand.position - _fpRightLowerArm.position;
-            if (forearm.sqrMagnitude > 1e-8f)
+            Vector3 stand = eye.TransformDirection(ToolStand.sqrMagnitude > 1e-6f ? ToolStand.normalized : Vector3.up);
+            if (forearm.sqrMagnitude > 1e-8f && Vector3.Cross(stand, forearm).sqrMagnitude > 1e-6f)
             {
-                forearm.Normalize();
-                Vector3 stand = Vector3.ProjectOnPlane(eye.up, forearm);
-                if (stand.sqrMagnitude < 1e-6f)
-                {
-                    stand = eye.forward;
-                }
-                // +Y(손목→손가락)를 아래팔 방향에, +Z(도구가 서는 쪽)를 화면 위쪽에 맞춘다.
+                // +Z(도구가 서는 쪽)를 ToolStand 에 정확히, +Y(손목→손가락)는 그에 수직인 평면에서 아래팔에 가장 가깝게.
                 // 휘두름은 그 위에 카메라 축으로 돈다 — 앞뒤 기울기는 카메라 오른쪽 축, 좌우 돌림은 카메라 위 축.
-                Quaternion rest = Quaternion.LookRotation(stand.normalized, forearm) * Quaternion.Euler(RightHandEuler);
+                Quaternion rest = Quaternion.LookRotation(stand, forearm.normalized) * Quaternion.Euler(RightHandEuler);
                 _fpRightHand.rotation = Quaternion.AngleAxis(swingYaw, eye.up) * Quaternion.AngleAxis(swingPitch, eye.right)
                                         * Quaternion.AngleAxis(swingRoll, eye.forward) * rest;
             }

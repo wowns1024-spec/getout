@@ -68,6 +68,7 @@ namespace GetOut.Interaction.Editor
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("한 손 도구 — 오른손", EditorStyles.boldLabel);
             FirstPersonArmsView.RightHandLocal = EditorGUILayout.Vector3Field("손 자리(카메라 기준 m)", FirstPersonArmsView.RightHandLocal);
+            FirstPersonArmsView.ToolStand = EditorGUILayout.Vector3Field("도구가 서는 쪽(카메라 기준)", FirstPersonArmsView.ToolStand);
             FirstPersonArmsView.RightHandEuler = EditorGUILayout.Vector3Field("손목에서 더 꺾는 양(도)", FirstPersonArmsView.RightHandEuler);
             EditorGUILayout.LabelField("기본은 아래팔에 곧게 이어진 손이다. x 는 앞뒤 꺾임, z 는 도구 기울기.", EditorStyles.wordWrappedMiniLabel);
 
@@ -82,13 +83,15 @@ namespace GetOut.Interaction.Editor
                 Vector3 hand = FirstPersonArmsView.RightHandLocal;
                 Vector3 euler = FirstPersonArmsView.RightHandEuler;
                 Vector3 gun = FirstPersonArmsView.GunViewOffset;
+                Vector3 stand = FirstPersonArmsView.ToolStand;
                 EditorGUIUtility.systemCopyBuffer =
                     $"private static readonly Vector3 RigLocalPosition = new Vector3("
                     + $"{rig.localPosition.x:F2}f, {rig.localPosition.y:F2}f, {rig.localPosition.z:F2}f);\n"
                     + $"// 축척 {rig.localScale.x:F2} — FirstPersonArmsView 의 리그에 걸 것\n"
                     + $"public static Vector3 RightHandLocal = new Vector3({hand.x:F2}f, {hand.y:F2}f, {hand.z:F2}f);\n"
                     + $"public static Vector3 RightHandEuler = new Vector3({euler.x:F0}f, {euler.y:F0}f, {euler.z:F0}f);\n"
-                    + $"public static Vector3 GunViewOffset = new Vector3({gun.x:F2}f, {gun.y:F2}f, {gun.z:F2}f);";
+                    + $"public static Vector3 GunViewOffset = new Vector3({gun.x:F2}f, {gun.y:F2}f, {gun.z:F2}f);\n"
+                    + $"public static Vector3 ToolStand = new Vector3({stand.x:F2}f, {stand.y:F2}f, {stand.z:F2}f);";
                 ShowNotification(new GUIContent("복사했다"));
             }
             EditorGUILayout.LabelField("FirstPersonArmsView 에 붙이면 다음 판부터 그 값으로 선다.",
