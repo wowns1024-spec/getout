@@ -754,6 +754,7 @@ namespace GetOut.Interaction.Network
                 case HeldItemKind.TrapCollapse: size = 0.20f; return true;
                 case HeldItemKind.TrapPunch: size = 0.20f; return true;
                 case HeldItemKind.TrapFlour: size = 0.24f; return true;
+                case HeldItemKind.TrapBounce: size = 0.20f; return true;
                 default: size = 0f; return false;
             }
         }
@@ -853,6 +854,7 @@ namespace GetOut.Interaction.Network
                 case HeldItemKind.TrapPunch: trap = TrapKind.Punch; return true;
                 case HeldItemKind.TrapCollapse: trap = TrapKind.Collapse; return true;
                 case HeldItemKind.TrapFlour: trap = TrapKind.Flour; return true;
+                case HeldItemKind.TrapBounce: trap = TrapKind.Bounce; return true;
                 default: trap = TrapKind.Lego; return false;
             }
         }
@@ -873,6 +875,7 @@ namespace GetOut.Interaction.Network
                 case HeldItemKind.TrapPunch:
                 case HeldItemKind.TrapCollapse:
                 case HeldItemKind.TrapFlour:
+                case HeldItemKind.TrapBounce:
                     return new Grip(new Vector3(0f, 0.05f, 0.06f), Vector3.zero, 1f);
                 // 야구방망이 — 손잡이가 +X 쪽(얇은 끝)이라 +90 이다. -90 이면 굵은 타격부를 쥔다.
                 // 0.8 × 0.9 × 1.22 = 약 0.88m.

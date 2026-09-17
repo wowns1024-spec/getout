@@ -10,6 +10,7 @@ namespace GetOut.Core
         public float stamina;   //스태미나 양    
         public float timeSinceRun;  //달리기 이후 시간지연 계산 변수
         public Vector3 knockbackVelocity;   //수평 넉백 잔여 속도 (y=0 유지)
+        public float pendingLaunch;   // 외부 수직 임펄스(바운스 패드 -428). 0 = 없음. 계산기가 소비하고 0으로 되돌린다
     }
     public struct MoveIntent
     {
@@ -35,10 +36,12 @@ namespace GetOut.Core
             // 행동불능이면 이동 의도 전체를 무효화 — 이동·점프·스프린트 동시 차단 (GAME_RULES, -199).
             // 중력·넉백은 죽이지 않는다: 공중에서 기절하면 떨어져야 하고, 넉백은 intent를 거치지 않는다.
                 if (movementBlocked) intent = default;
-           
-                isRunning = intent.sprintHeld && state.stamina > 0f; 
-            
-                bool isJumping = intent.jumpPressed && state.stamina > settings.JumpStaminaCost;  //점프 키 눌러져있고 스테미나 남아있다면
+
+            float moveSqr = intent.moveX * intent.moveX + intent.moveZ * intent.moveZ;
+            bool hasMoveInput = moveSqr > 0.0001f;   // 0.01 미만 입력은 정지로 본다 — 아날로그 스틱 드리프트 차단
+            isRunning = intent.sprintHeld && hasMoveInput && state.stamina > 0f;
+
+            bool isJumping = intent.jumpPressed && state.stamina > settings.JumpStaminaCost;  //점프 키 눌러져있고 스테미나 남아있다면
                 float speed = isRunning ? settings.RunSpeed : settings.WalkSpeed;   //달리기속도 혹은 걷는 속도
 
                 // 대각선 입력에서도 축 하나를 누를 때와 같은 최대 이동 속도를 유지한다.
@@ -63,9 +66,13 @@ namespace GetOut.Core
                         state.stamina += settings.StaminaRecoverPerSecond * deltaTime;  //스테미나 초당 회복속도*dt값으로 회복
                 }
 
-
+            if (!movementBlocked && state.pendingLaunch > 0f)
+            {
+                vertical = state.pendingLaunch;
+                state.pendingLaunch = 0f;
+            }
             //수직 속도값 결정 + 점프포함
-            if (state.isGrounded && isJumping)
+            else if (state.isGrounded && isJumping)
             {
                 vertical = settings.JumpImpulse;
                 state.stamina -= settings.JumpStaminaCost;
