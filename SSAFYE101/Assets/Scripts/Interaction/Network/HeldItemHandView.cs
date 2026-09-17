@@ -751,8 +751,10 @@ namespace GetOut.Interaction.Network
                 // 보였다(사용자 지적 2026-09-17). 3인칭에서는 팔에 가려 안 드러나던 오차다.
                 // z 0.17 → 0.21: 원반 가장자리가 손목에서 13cm 뿐이라 1인칭에서 주먹에 닿아 보였다(사용자 지적, 세 번째).
                 // 4cm 더 밀어도 손잡이 끝이 손목 중심 앞 1.5cm 라 손은 아직 손잡이를 쥔다.
+                // 방망이와 같은 쥠(사용자 결정 2026-09-17): 손바닥 오프셋 없이(y 0) 손 뼈에서 곧장 뻗는다. z 는 손잡이
+                // 끝이 손목 앞 5cm 에 오게 — 방망이(0.36)보다 짧은 것은 팬 손잡이가 짧아서다.
                 case HeldItemKind.FryingPan:
-                    return new Grip(new Vector3(0f, 0.05f, 0.21f), new Vector3(0f, 0f, 90f), 0.9f);
+                    return new Grip(new Vector3(0f, 0f, 0.30f), new Vector3(0f, 0f, 90f), 0.9f);
                 // 빠루 — 갈고리가 -X 쪽이다. 갈고리를 앞으로 보내고 평평한 끝을 쥔다.
                 // 0.7 × 0.8 × 1.22 = 약 0.68m.
                 case HeldItemKind.Crowbar:

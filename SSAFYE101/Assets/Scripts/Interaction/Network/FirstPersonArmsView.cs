@@ -576,6 +576,14 @@ namespace GetOut.Interaction.Network
             Vector3 offset = eye.TransformDirection(GunViewOffset);
             PlaceArm(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, aimPos + offset, rightHint + offset);
             PlaceArm(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, supportPos + offset, leftHint + offset);
+
+            // <b>손 각도는 3인칭과 같게.</b> 3인칭은 유니티 IK 에 오른손 회전 목표로 aimRot 을 준다(HeldItemHandView.
+            // WriteIkGoals) — 손 +Z 가 총열, +Y 가 총의 오른쪽. 2026-09-16 사진의 총 잡은 손이 그것이다. 바인드 자세에서
+            // IK 로만 놓은 손은 비틀림이 제멋대로라 주먹이 총 위를 덮었다(사용자 지적 2026-09-17). 왼손은 3인칭에
+            // 회전 목표가 없어 애니메이션 값이 남는데, 여기서는 총열 밑을 받치게 오른손을 거울로 뒤집는다.
+            Vector3 aimRight = aimRot * Vector3.up;
+            _fpRightHand.rotation = aimRot;
+            _fpLeftHand.rotation = Quaternion.LookRotation(aimRot * Vector3.forward, -aimRight);
         }
 
         // 한 손 도구 — 오른손을 정해진 자리·각도에 놓고 왼팔은 화면 밖으로 내린다.
