@@ -648,7 +648,7 @@ namespace GetOut.Interaction.Network
         {
             switch (kind)
             {
-                case HeldItemKind.TrapLego: size = 0.20f; pose = TrapLaidToViewer; return true;
+                case HeldItemKind.TrapLego: size = 0.20f; pose = TrapTilted; return true;
                 case HeldItemKind.TrapBanana: size = 0.20f; pose = TrapLaidToViewer; return true;
                 case HeldItemKind.TrapSlime: size = 0.26f; pose = TrapLaidToViewer; return true;
                 case HeldItemKind.TrapCollapse: size = 0.20f; pose = TrapLaidToViewer; return true;
@@ -657,14 +657,18 @@ namespace GetOut.Interaction.Network
             }
         }
 
-        // 설치된 자세 그대로 손바닥에 <b>올려놓는다</b> — 프리팹의 위(+Y)를 소켓의 +Z(도구가 서는 쪽, 1인칭에서는
-        // 화면 위)로 보낸다. 그래서 펀치 기계는 선다(사용자 요청 2026-09-17: "주먹은 세우셈").
-        private static readonly Quaternion TrapUpright = Quaternion.Euler(90f, 0f, 0f);
-
-        // 납작한 것(판자·슬라임·레고·바나나)은 <b>윗면이 보는 사람 쪽으로 기울게</b> 눕힌다. 곧게 세운 소켓 +Z 는
-        // 위·앞(카메라에서 멀어지는 쪽)이라 윗면이 저쪽을 보고 뒷면이 보였다(사용자 지적: "북동쪽으로 기울어져
-        // 뒷면이 보인다"). 소켓 +Y 는 아래팔이 앞으로 뻗는 쪽이라 -Y 가 카메라 쪽 — 그쪽으로 40도 더 넘긴다.
-        private static readonly Quaternion TrapLaidToViewer = Quaternion.Euler(130f, 0f, 0f);
+        // 자세는 소켓 X 축 회전 하나로 정한다 — 프리팹의 위(+Y)가 어디를 보느냐다. 90 이면 소켓 +Z(1인칭에서
+        // 도구가 서는 쪽 = 위·17도 앞), 커질수록 -Y(아래팔 반대 = 카메라) 쪽으로 넘어간다. 실측(2026-09-17,
+        // 카메라 기준 위 방향): 90 → (0.10, 0.95, 0.30) 앞으로 기욺 · 130 → (0.24, 0.90, -0.37) 카메라 쪽 22도.
+        //
+        // 펀치 기계는 <b>곧게</b> 선다 — 90 은 카메라에서 멀어지는 쪽으로 기울어 보였다(사용자 지적). 107 이 수직.
+        private static readonly Quaternion TrapUpright = Quaternion.Euler(107f, 0f, 0f);
+        // 레고는 바닥에 놓인 그대로 조금만 기울인다(130 = 22도). 수직으로 서 보인다는 지적을 받은 값보다는 낮춘다.
+        private static readonly Quaternion TrapTilted = Quaternion.Euler(130f, 0f, 0f);
+        // 판자·슬라임·바나나는 <b>윗면이 보는 사람 쪽으로 확실히</b> 기울게(140 = 카메라 쪽 40도). 뒷면이 보이던 것
+        // (사용자 지적: "북동쪽으로 기울어져 뒷면이 보인다"). 바나나는 실물이 높이 0.43 짜리 선 껍질이라 곧게 두면
+        // 수직으로 서 보인다 — 같이 눕힌다.
+        private static readonly Quaternion TrapLaidToViewer = Quaternion.Euler(140f, 0f, 0f);
 
         // <b>함정은 재서 맞춘다 — 상수 축척이 아니라.</b>
         //
