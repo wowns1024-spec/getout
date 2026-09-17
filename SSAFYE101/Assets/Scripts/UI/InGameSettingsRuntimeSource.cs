@@ -14,6 +14,10 @@ namespace GetOut.UI
         private readonly int _scene;
         private readonly string _context;
         private long _revision;
+
+        /// 저장된 음량을 이미 밀어 넣은 통로. <b>통로가 갈릴 때만 다시 민다</b> —
+        /// 매 새로고침마다 밀면 사용자가 방금 움직인 슬라이더를 저장값으로 되돌린다.
+        private IVolumeControl _volumeApplied;
         private string _session, _lastRow, _lastOption;
         public event Action Changed;
         public InGameSettingsSnapshot CurrentSnapshot { get; private set; }
@@ -39,6 +43,8 @@ namespace GetOut.UI
             // 기본값을 받아(2026-09-17 Player/Sound) 초기화를 연다. 되돌릴 값이 없을 때는 열지 않았다.
             // 읽을 수 있는 채널이 하나도 없으면 되돌릴 대상도 없으므로 닫아 둔다.
             bool soundReady = LocalSoundControl.TryGet(_scene, out IVolumeControl volume);
+            if (soundReady && !ReferenceEquals(volume, _volumeApplied)) { ApplySavedVolumes(volume); }
+            else if (!soundReady) { _volumeApplied = null; }
             bool anyReadable = soundReady &&
                 (volume.TryGetVolume(VolumeChannel.Master, out _) ||
                  volume.TryGetVolume(VolumeChannel.Bgm, out _) ||
@@ -152,6 +158,33 @@ namespace GetOut.UI
             };
         }
 
+        /// <summary>
+        /// 저장된 음량을 새 통로에 민다. <b>한 통로에 한 번만</b> 한다.
+        ///
+        /// <para>
+        /// Multi-Peer 에서 Fusion 이 씬 오브젝트를 러너 씬으로 옮기면 통로가 새로 서는데, 그때
+        /// 저장값을 다시 밀지 않으면 <b>사용자가 저장해 둔 음량이 그 판에만 적용되지 않는다.</b>
+        /// 반대로 매번 밀면 방금 움직인 슬라이더를 되돌린다 — 그래서 통로가 갈릴 때만 민다.
+        /// </para>
+        ///
+        /// <para>
+        /// 저장된 적이 없는 채널은 건드리지 않는다. <b>공급자의 현재 값이 그대로 선다</b> —
+        /// 기본값을 UI 가 밀어 넣으면 공급자가 정한 시작값을 덮는다.
+        /// </para>
+        /// </summary>
+        private void ApplySavedVolumes(IVolumeControl control)
+        {
+            _volumeApplied = control;
+            if (_service == null) { return; }
+            foreach (var channel in new[] { VolumeChannel.Master, VolumeChannel.Bgm, VolumeChannel.Sfx })
+            {
+                if (!_service.TryGetSavedVolume(channel, out float saved)) { continue; }
+                // 못 읽는 채널에는 쓰지 않는다 — 믹서가 안 붙은 자리다.
+                if (!control.TryGetVolume(channel, out _)) { continue; }
+                control.TrySetVolume(channel, saved, out _);
+            }
+        }
+
         /// 0~1 을 사람이 읽는 값으로. 반올림해 표시하지만 <b>보관하는 값은 건드리지 않는다.</b>
         private string Percent(double value01)
         {
@@ -192,7 +225,9 @@ namespace GetOut.UI
                     {
                         foreach (var target in new[] { VolumeChannel.Master, VolumeChannel.Bgm, VolumeChannel.Sfx })
                         {
-                            if (control.TryGetVolume(target, out _)) { control.TrySetVolume(target, VolumeDefaults.For(target), out _); }
+                            if (!control.TryGetVolume(target, out _)) { continue; }
+                            control.TrySetVolume(target, VolumeDefaults.For(target), out float reset);
+                            _service?.SaveVolume(target, reset);
                         }
                     }
                     Refresh();
@@ -208,10 +243,16 @@ namespace GetOut.UI
                 row.Kind == InGameSettingKind.Slider && TryVolumeChannel(row.Id, out VolumeChannel channel))
             {
                 if (!row.Enabled || !LocalSoundControl.TryGet(_scene, out IVolumeControl control)) { return; }
-                control.TrySetVolume(channel, (float)request.Number, out _);
-                // <b>끌고 있는 동안에는 다시 그리지 않는다.</b> 매 틱 Refresh 하면 Revision 이 올라가
-                // 아직 옛 값을 들고 있는 화면의 다음 요청이 튕긴다. 손을 뗄 때만 실제 값으로 맞춘다.
-                if (request.InteractionEnded) { Refresh(); }
+                control.TrySetVolume(channel, (float)request.Number, out float applied);
+                // <b>끌고 있는 동안에는 저장도 다시 그리기도 하지 않는다.</b> 매 틱 저장하면 파일을
+                // 수십 번 쓰고, 매 틱 Refresh 하면 Revision 이 올라가 아직 옛 값을 든 화면의 다음 요청이
+                // 튕긴다. 손을 뗄 때 한 번만 한다.
+                if (request.InteractionEnded)
+                {
+                    // 요청값이 아니라 공급자가 돌려준 applied 를 저장한다.
+                    _service?.SaveVolume(channel, applied);
+                    Refresh();
+                }
                 return;
             }
 
