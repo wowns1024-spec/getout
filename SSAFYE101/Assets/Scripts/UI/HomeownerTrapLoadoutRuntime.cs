@@ -94,7 +94,7 @@ namespace GetOut.UI
             for (int i = 0; i < _openIds.Length; i++) _openIds[i] = snapshot.Items[i].Id;
             _anchor = Mathf.Max(0, snapshot.SelectedIndex);
             _open = true; _releasePending = _cancelPending = false; _openedFrame = Time.frameCount;
-            InputFocus.Acquire(_scene.Value, this);
+            InputFocus.Acquire(_scene.Value, this, InputFocusKind.Overlay);
             PresentInput(-1);
             Canvas.ForceUpdateCanvases();
             Mouse.current.WarpCursorPosition(View.WheelScreenCenter);
@@ -118,7 +118,8 @@ namespace GetOut.UI
             if (!_cancelPending && !_releasePending) return;
             // Esc의 다른 UI 콜백들이 포커스를 확인한 뒤 해제한다. 같은 Esc로 메뉴가 열리지 않는다.
             TrapKind kind = TrapKind.None;
-            bool send = !_cancelPending && candidate >= 0 && Enum.TryParse(_openIds[candidate], out kind) && kind != TrapKind.None;
+            bool send = !_cancelPending && InputFocus.TryGetKind(_scene.Value, out var focusKind) && focusKind == InputFocusKind.Overlay &&
+                candidate >= 0 && Enum.TryParse(_openIds[candidate], out kind) && kind != TrapKind.None;
             int scene = _scene.Value;
             CloseWheel();
             if (send) InteractionInputRequests.RequestHoldTrap(scene, kind);

@@ -138,6 +138,15 @@ namespace GetOut.UI.Editor
                 await Keys(UnityEngine.InputSystem.Key.G); await Point(runtime.View.WheelScreenCenter);
                 Check(runtime.View.WheelVisible && InputFocus.IsUiFocused(scene) && runtime.CurrentSnapshot.CandidateIndex == -1, "G 유지·휠 표시·중앙 후보 없음·입력 잠금: wheel=" + runtime.View.WheelVisible + ", focus=" + InputFocus.IsUiFocused(scene) + ", candidate=" + runtime.CurrentSnapshot.CandidateIndex + ", app=" + typeof(HomeownerTrapLoadoutRuntime).GetField("_focused", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(runtime) + ", pressed=" + keyboard.gKey.isPressed + ", visible=" + runtime.CurrentSnapshot.Visible);
                 Check(runtime.CurrentSnapshot.SelectedIndex == 0 && requests == 0, "열기만으로 확정 선택·요청 변경 없음");
+                Check(InputFocus.TryGetKind(scene, out var overlay) && overlay == InputFocusKind.Overlay, "제품 휠은 Overlay 등급 취득");
+                InputFocus.Acquire(scene, other, InputFocusKind.Panel);
+                Check(InputFocus.TryGetKind(scene, out var panel) && panel == InputFocusKind.Panel, "Panel이 Overlay보다 우선");
+                InputFocus.Release(scene, other);
+                Check(InputFocus.TryGetKind(scene, out overlay) && overlay == InputFocusKind.Overlay, "다른 요청자 Panel 해제 뒤 Overlay 복원");
+                InputFocus.Acquire(scene, other);
+                Check(InputFocus.TryGetKind(scene, out var modal) && modal == InputFocusKind.Modal, "Modal이 Overlay보다 우선");
+                InputFocus.Release(scene, other);
+                Check(InputFocus.TryGetKind(scene, out overlay) && overlay == InputFocusKind.Overlay, "Modal만 해제 뒤 Overlay 유지");
                 await Keys(); Check(!runtime.View.WheelVisible && requests == 0 && !InputFocus.IsUiFocused(scene), "중앙 release 취소·포커스 해제");
                 await Keys(UnityEngine.InputSystem.Key.G);
                 var wheel = (RectTransform)Part(runtime.View, "Wheel").transform;
@@ -161,6 +170,10 @@ namespace GetOut.UI.Editor
                 Check(runtime.CurrentSnapshot.SelectedIndex == 0 && runtime.CurrentSnapshot.Items[0].Quantity == "8", "Host 응답 전 선택·수량 예측 금지");
                 await Frames(); Check(requests == 1, "release 후 요청 중복 없음");
                 Publish(kind); await Frames(); Check(runtime.CurrentSnapshot.Items[runtime.CurrentSnapshot.SelectedIndex].Id == kind.ToString(), "Host 확정 피드 이후 선택 반영");
+                await Keys(UnityEngine.InputSystem.Key.G); await Point(destination);
+                InputFocus.Acquire(scene, other, InputFocusKind.Panel); await Keys();
+                Check(!runtime.View.WheelVisible && requests == 1 && InputFocus.IsUiFocused(scene), "선택 중 Panel이 생기면 release 요청 차단·Panel 소유권 보존");
+                InputFocus.Release(scene, other);
                 await Keys(UnityEngine.InputSystem.Key.G); await Point(destination); await Keys(UnityEngine.InputSystem.Key.G, UnityEngine.InputSystem.Key.Escape);
                 Check(!runtime.View.WheelVisible && !InputFocus.IsUiFocused(scene) && requests == 1, "Esc 취소·요청 없음");
                 await Keys(); Check(requests == 1, "Esc 이후 G release는 요청하지 않음");

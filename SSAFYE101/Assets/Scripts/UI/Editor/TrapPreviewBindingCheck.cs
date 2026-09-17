@@ -220,6 +220,30 @@ namespace GetOut.UI.Editor
                         Capture(camera, Path.Combine(directory, kind + "-" + (valid ? "valid" : "invalid") + ".png"), 1920, 1080, view);
                     }
                 }
+                position = camera.transform.position + camera.transform.forward * 6;
+                foreach (var shape in new[] {
+                    TrapDetectionShape.Box(position + Vector3.right, Quaternion.Euler(25, 40, 10), new Vector3(.8f, 3, .8f)),
+                    TrapDetectionShape.Capsule(position - Vector3.up, Quaternion.identity, .65f, 3.41f),
+                    TrapDetectionShape.Capsule(position - Vector3.up * .5f, Quaternion.Euler(0, 0, 25), .65f, 1),
+                    TrapDetectionShape.Sphere(position, .9f) })
+                {
+                    var p = new TrapPlacementPreview(true, true, false, default, TrapKind.Flour, position,
+                        Quaternion.Euler(160, 0, 0), 1.15f, position + Vector3.down * .3f, true,
+                        new[] { TrapDetectionShape.Sphere(position + Vector3.down * .3f, 1.15f), shape });
+                    TrapPreviewFeed.Publish(scene, p); await Frames();
+                    var extra = Part(view, "DetectionExtra0"); var mesh = extra.GetComponent<MeshFilter>().sharedMesh;
+                    Check(extra.gameObject.activeSelf && Vector3.Distance(extra.position, shape.Center) < .0001f &&
+                        Quaternion.Angle(extra.rotation, shape.Rotation) < .01f, "형상 월드 중심·회전 보존 " + shape.Kind);
+                    Vector3 expected = shape.Kind == TrapDetectionShapeKind.Box ? shape.Size :
+                        new Vector3(shape.Radius * 2, shape.Kind == TrapDetectionShapeKind.Capsule ? Mathf.Max(shape.Size.y, shape.Radius * 2) : shape.Radius * 2, shape.Radius * 2);
+                    Check(Vector3.Distance(mesh.bounds.size, expected) < .001f, "박스 전체 크기·캡슐 반구 포함 높이 " + shape.Kind + "/" + shape.Size.y);
+                    Check(Part(view, "DetectionSphere").gameObject.activeSelf, "새 목록의 루트 구도 표시");
+                    Capture(camera, Path.Combine(directory, "shapes-" + shape.Kind + "-" + shape.Size.y.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + ".png"), 1920, 1080, view);
+                    var sameMesh = mesh; view.SendMessage("LateUpdate");
+                    Check(extra.GetComponent<MeshFilter>().sharedMesh == sameMesh, "같은 형상 매 프레임 메시 재생성 없음");
+                }
+                TrapPreviewFeed.Publish(scene, whole); await Frames();
+                Check(!Part(view, "DetectionExtra0").gameObject.activeSelf, "새 형상→옛/null 목록 전환 잔류 없음");
                 var unsupported = new TrapPlacementPreview(true, true, false, HoldDenyReason.None, (TrapKind)99,
                     whole.Position, whole.Rotation, whole.DetectionRadius, whole.DetectionCenter, true);
                 foreach (var p in new[] { unsupported, whole, unsupported, whole })
