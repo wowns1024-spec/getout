@@ -18,7 +18,37 @@ namespace GetOut.Interaction.Tests
             TrapPreviewFeed.ClearAll();
             SafeMinigameFeed.ClearAll();
             MatchOutcomeFeed.ClearAll();
+            ActorStatusFeed.ClearAll();
             InteractionInputRequests.ClearSubscribers();
+        }
+
+        [Test]
+        public void 내_상태도_피어별로_갈리고_속박은_따로_실린다()
+        {
+            // 개인 상태 표시(B4a) — Disabled 하나로 오는 속박과 테이저를 IsRestrained 로 가른다. 발행 전은 IsReady 거짓.
+            Assert.That(ActorStatusFeed.Get(PeerA).IsReady, Is.False);
+            ActorStatusFeed.Publish(PeerA, new ActorStatusState(true, IncapacitationKind.Disabled, false, 0f, true));
+            ActorStatusFeed.Publish(PeerB, new ActorStatusState(true, IncapacitationKind.KnockedOut, true, 12.5f, false));
+
+            ActorStatusState a = ActorStatusFeed.Get(PeerA);
+            Assert.That(a.IsReady, Is.True);
+            Assert.That(a.Kind, Is.EqualTo(IncapacitationKind.Disabled));
+            Assert.That(a.IsRestrained, Is.True, "속박은 종류가 아니라 장부 사실로 온다");
+            ActorStatusState b = ActorStatusFeed.Get(PeerB);
+            Assert.That(b.IsRestrained, Is.False, "다른 피어의 값이 새면 안 된다");
+            Assert.That(b.HasRemaining, Is.True);
+            Assert.That(b.RemainingSeconds, Is.EqualTo(12.5f));
+        }
+
+        [Test]
+        public void 내_상태_정리는_게시자가_같을_때만_지운다()
+        {
+            object oldRelay = new object(), newRelay = new object();
+            ActorStatusFeed.Publish(PeerA, new ActorStatusState(true, IncapacitationKind.None, false, 0f, false), newRelay);
+            ActorStatusFeed.Clear(PeerA, oldRelay);   // 옛 아바타의 늦은 정리
+            Assert.That(ActorStatusFeed.Get(PeerA).IsReady, Is.True, "새 게시자의 값을 옛 정리가 지우면 안 된다");
+            ActorStatusFeed.Clear(PeerA, newRelay);
+            Assert.That(ActorStatusFeed.Get(PeerA).IsReady, Is.False);
         }
 
         [Test]

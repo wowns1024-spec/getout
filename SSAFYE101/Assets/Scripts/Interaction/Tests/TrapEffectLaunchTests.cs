@@ -26,11 +26,11 @@ namespace GetOut.Interaction.Tests
             // 발동 틱에는 행동 불가가 없어야 한다 — 있으면 Player 가 "행동 불가 중 발사"로 버린다.
             TrapEffect effect = new TrapEffect(alertsOnTrigger: true, moveSpeedMultiplier: 1f, effectSeconds: 0f,
                 incapacitationOnTrigger: IncapacitationKind.None, damage: 0f, dropsMoneyBag: true, consumedOnTrigger: false,
-                launchUpwardSpeed: 12f, launchStunDelaySeconds: 1.22f, launchStunSeconds: 1f);
+                launchUpwardSpeed: 12f, launchStunWindowSeconds: 3f, launchStunSeconds: 1f);
 
             Assert.IsTrue(effect.Launches);
             Assert.AreEqual(12f, effect.LaunchUpwardSpeed);
-            Assert.AreEqual(1.22f, effect.LaunchStunDelaySeconds, 1e-6f);
+            Assert.AreEqual(3f, effect.LaunchStunWindowSeconds, 1e-6f);
             Assert.AreEqual(1f, effect.LaunchStunSeconds);
             Assert.AreEqual(IncapacitationKind.None, effect.IncapacitationOnTrigger);
         }
