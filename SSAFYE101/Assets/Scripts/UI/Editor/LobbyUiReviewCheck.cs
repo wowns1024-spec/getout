@@ -54,6 +54,12 @@ namespace GetOut.UI.Editor
         public static void RunBatch()
         {
             if (!Application.isBatchMode) throw new InvalidOperationException("전용 배치 진입점입니다.");
+            // 🔴 -nographics 로 띄우면 Renderer 가 Null Device 라 아무것도 래스터화되지 않는다.
+            // 아이콘·타이포·휠 검사는 개체 그래프만 보므로 그대로 PASS 가 찍히고,
+            // 캡처만 전부 같은 빈 회색으로 남는다 — 눈으로 열어보기 전에는 아무도 모른다.
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+                throw new InvalidOperationException(
+                    "그래픽 장치가 없습니다(-nographics). 이대로 두면 빈 화면이 PASS 로 저장됩니다.");
             foreach (string name in new[] { "action-copy", "action-settings", "action-leave", "role-homeowner-standard",
                 "role-thief-standard", "role-homeowner-compact", "role-thief-compact", "ready-off", "ready-on",
                 "button-hover-arrow", "radial-selection-arrow" })
