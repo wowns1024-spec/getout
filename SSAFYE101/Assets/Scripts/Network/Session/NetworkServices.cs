@@ -282,8 +282,15 @@ namespace GetOut.Network
         /// </para>
         ///
         /// <para>
-        /// 안 비운다 — 다음 경기가 서면 <see cref="PhaseForLog"/> 가 새 값으로 덮는다.
-        /// 그 사이의 줄은 옛값이라는 꼬리표를 달고 나가므로 헷갈리지 않는다.
+        /// <b>쓰는 곳은 <see cref="HandleMatchPhaseChanged"/> 가 주다.</b> 국면이 바뀔 때마다
+        /// 잡아 둔다 — 씬 로그 쪽에서만 잡으면 경기 중에는 씬 사건이 없어 빈 채로 남는다.
+        /// <see cref="PhaseForLog"/> 도 읽는 김에 갱신하지만 그건 보조다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>비우는 곳은 둘이다</b> — <see cref="HandleLobbyExited"/> 와
+        /// <see cref="HandleLobbyEntered"/>. 앞엣것만으로는 연결이 끊기거나 방장이 사라져
+        /// 그 경로를 안 지나는 세션에서 값이 다음 방으로 넘어간다.
         /// </para>
         /// </summary>
         private MatchPhase? _lastSeenPhase;
@@ -1053,6 +1060,16 @@ namespace GetOut.Network
             // 표시가 남아 있을 수 있어 여기서도 내린다.
             _returningToParty = false;
             _partyReturnInFlight = false;
+
+            // 씬 활동 로그의 옛 국면도 같은 이유로 내린다 (S15P21E101-451).
+            //
+            // ★ HandleLobbyExited 하나로는 모자란다. 연결이 끊기거나 방장이 사라져
+            // 그 경로를 안 지나고 세션이 끝나면, 다음 방의 로비 씬 로드 줄에
+            // 지난 세션의 국면이 「(마지막)」 꼬리표를 달고 붙는다.
+            //
+            // 파티 복귀에서 이 자리가 지나가도 잃는 것이 없다 — 게임 씬 해체 줄은
+            // 로비에 들어오기 전에 이미 찍혔다.
+            _lastSeenPhase = null;
 
             _awaitingLobbyBackend = true;
             _lobbyBackendSpawnRequested = false;
@@ -2901,6 +2918,16 @@ namespace GetOut.Network
         /// </summary>
         private void HandleMatchPhaseChanged(MatchPhase phase)
         {
+            // 씬 활동 로그가 쓸 마지막 국면을 여기서 잡는다 (S15P21E101-451).
+            //
+            // ★ 여기여야 한다. 씬 로그 쪽에서만 갱신하면 경기 중에는 씬 사건이 없어
+            // 캐시가 빈 채로 남고, 정작 게임 씬이 내려갈 때 「국면=없음」이 찍힌다 —
+            // 그 줄이 제일 알고 싶은 줄이다.
+            //
+            // 아래 구독자 알림보다 먼저 한다. 구독자가 던져도 이 값은 남아야 한다 —
+            // 바로 아래 시계를 먼저 돌리는 것과 같은 이유다.
+            _lastSeenPhase = phase;
+
             // 종료로 바뀌는 순간부터 결과를 기다린다. 구독자 알림보다 먼저 하는 이유는,
             // 구독자가 던져도 시계는 돌아야 하기 때문이다 — 아래 catch 가 예외를 삼키지만
             // 그 뒤 줄들은 실행되지 않는다.
@@ -3597,6 +3624,12 @@ namespace GetOut.Network
         /// <b>그 줄이 제일 알고 싶은 줄이라 마지막 값을 들고 있는다.</b> 「없음」으로
         /// 적으면 경기가 끝난 판과 경기가 없던 판이 같은 줄이 된다.
         /// 옛값이라는 것은 <see cref="SceneActivityLog.StalePhaseMark"/> 로 드러난다.
+        /// </para>
+        ///
+        /// <para>
+        /// ⚠️ <b>그 값을 채우는 것은 여기가 아니라 <see cref="HandleMatchPhaseChanged"/> 다.</b>
+        /// 여기서만 채우면 경기 중에 씬 사건이 없어 캐시가 빈 채로 남고, 정작 게임 씬이
+        /// 내려갈 때 「없음」이 찍힌다. 아래 대입은 읽는 김에 하는 보조다.
         /// </para>
         /// </summary>
         private MatchPhase? PhaseForLog(out bool observedNow)
