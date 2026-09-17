@@ -273,6 +273,50 @@ namespace GetOut.Network
         private FusionMatchBackend _matchBackend;
 
         /// <summary>
+        /// 마지막으로 읽은 경기 국면. 씬 활동 로그에만 쓴다 (S15P21E101-451).
+        ///
+        /// <para>
+        /// <b>판정에는 쓰지 않는다.</b> 이 값은 백엔드가 사라진 뒤에도 남으므로
+        /// 「지금 국면」이 아니다. 지금 국면은 <see cref="CurrentMatchPhase"/> 로 묻고,
+        /// 물어볼 수 있는지는 <see cref="IsMatchPhaseReady"/> 가 답한다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>쓰는 곳은 <see cref="HandleMatchPhaseChanged"/> 가 주다.</b> 국면이 바뀔 때마다
+        /// 잡아 둔다 — 씬 로그 쪽에서만 잡으면 경기 중에는 씬 사건이 없어 빈 채로 남는다.
+        /// <see cref="PhaseForLog"/> 도 읽는 김에 갱신하지만 그건 보조다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>비우는 곳은 둘이다.</b> 둘 다 <b>세션 경계</b>다 — 방이 새로 열리거나
+        /// 로비를 나가는 자리이고, 그때 넘어간 국면은 다음 세션에서 거짓이 된다.
+        /// </para>
+        ///
+        /// <code>
+        /// HandleLobbyEntered   방을 새로 연다.  끊김·방장 이탈로 나가기를 안 지난 세션을 받는다
+        /// HandleLobbyExited    로비를 정상으로 나간다
+        /// </code>
+        ///
+        /// <para>
+        /// <b>경기 경계에서는 안 비운다.</b> 파티 복귀로 이어 도는 둘째 경기의 씬 줄에는
+        /// 앞 경기의 「Ended(마지막)」 이 붙는 것이 맞다 — 그 판에는 끝난 경기가 실제로
+        /// 있었고, 「없음」으로 만들면 <see cref="SceneActivityLog.NoPhase"/> 의 뜻대로
+        /// 「경기를 한 번도 본 적이 없다」는 거짓이 된다. 경기 백엔드를 붙이는 자리와
+        /// <see cref="ReleaseMatchBackend"/> 에서 비우지 않는 이유가 이것이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>이 값이 실제로 쓰이는 줄은 파티 복귀의 로비 씬 줄이다.</b> 그 순간 경기
+        /// 백엔드가 이미 사라져 <see cref="CurrentMatchPhase"/> 는 기본값
+        /// <see cref="MatchPhase.Preparation"/> 을 돌려준다 — 그것을 그대로 찍으면
+        /// 끝난 경기가 이제 막 시작한 것처럼 읽힌다.
+        /// 2026-09-17 실측에서 프로브가 <c>"phase": "Preparation"</c> 을 찍는 동안
+        /// 이 로그는 <c>국면=Ended(마지막)</c> 을 찍었다.
+        /// </para>
+        /// </summary>
+        private MatchPhase? _lastSeenPhase;
+
+        /// <summary>
         /// 등록된 경기 시작 조건 검사. 백엔드가 뜨기 전에 등록될 수 있어 여기서 들고 있다가
         /// 붙는 순간 넘긴다.
         /// </summary>
@@ -909,6 +953,22 @@ namespace GetOut.Network
             _instance = this;
             DontDestroyOnLoad(gameObject);
 
+            // 씬 활동을 제품 로그에 남긴다 (S15P21E101-451).
+            //
+            // ⚠️ 이 줄이 없으면 씬 활동 여섯 중 하나만 찍힌다. Fusion 이 주관하는 전환만
+            // RunnerCallbackRelay 로 오고(SceneLoadStarting), Bootstrap·로비 해체처럼
+            // SceneManager 가 직접 도는 것은 관측할 통로가 없었다.
+            //
+            // 여기가 자리인 이유 — 위 두 가드를 통과한 인스턴스가 하나뿐이고,
+            // 이 오브젝트는 DontDestroyOnLoad 라 씬을 넘어 살아 있다. 그래서
+            // 「씬이 바뀌는 동안 구독이 끊기는」 구간이 없다.
+            SceneManager.sceneLoaded += HandleSceneLoadedForLog;
+            SceneManager.sceneUnloaded += HandleSceneUnloadedForLog;
+
+            // 구간의 시작을 글로 남긴다. 검증에서 분모를 세는 계측 도구는 설치 시점이
+            // 여기와 달라, 이 줄이 없으면 「몇 건 차이가 정상인가」를 매번 추정하게 된다.
+            Debug.Log(SceneActivityLog.Started(), this);
+
             // 지금 씬을 기본값으로 잡아둔다. Bootstrap 에서 초기화하면 Bootstrap 이 들어간다.
             // 로비로 넘어갈 때 SetNetworkScene 으로 바뀐다.
             //
@@ -1021,6 +1081,18 @@ namespace GetOut.Network
             // 표시가 남아 있을 수 있어 여기서도 내린다.
             _returningToParty = false;
             _partyReturnInFlight = false;
+
+            // 씬 활동 로그의 옛 국면도 같은 이유로 내린다 (S15P21E101-451).
+            //
+            // ★ HandleLobbyExited 하나로는 모자란다. 연결이 끊기거나 방장이 사라져
+            // 그 경로를 안 지나고 세션이 끝나면, 다음 방의 로비 씬 로드 줄에
+            // 지난 세션의 국면이 「(마지막)」 꼬리표를 달고 붙는다.
+            //
+            // ★ 파티 복귀는 이 자리를 지나지 않는다 (2026-09-17 실측). 방을 새로
+            // 만드는 것이 아니라 같은 방의 로비를 다시 세우기 때문이다 — 그래서
+            // 복귀의 로비 씬 줄에는 앞 경기의 「Ended(마지막)」 이 그대로 붙는다.
+            // 그 줄이 이 값을 만든 이유이므로 잃는 것이 아니라 얻는 것이다.
+            _lastSeenPhase = null;
 
             _awaitingLobbyBackend = true;
             _lobbyBackendSpawnRequested = false;
@@ -2869,6 +2941,16 @@ namespace GetOut.Network
         /// </summary>
         private void HandleMatchPhaseChanged(MatchPhase phase)
         {
+            // 씬 활동 로그가 쓸 마지막 국면을 여기서 잡는다 (S15P21E101-451).
+            //
+            // ★ 여기여야 한다. 씬 로그 쪽에서만 갱신하면 경기 중에는 씬 사건이 없어
+            // 캐시가 빈 채로 남고, 정작 경기가 끝난 뒤 파티 복귀의 로비 씬 줄에
+            // 「국면=없음」이 찍힌다 — 그 줄이 제일 알고 싶은 줄이다.
+            //
+            // 아래 구독자 알림보다 먼저 한다. 구독자가 던져도 이 값은 남아야 한다 —
+            // 바로 아래 시계를 먼저 돌리는 것과 같은 이유다.
+            _lastSeenPhase = phase;
+
             // 종료로 바뀌는 순간부터 결과를 기다린다. 구독자 알림보다 먼저 하는 이유는,
             // 구독자가 던져도 시계는 돌아야 하기 때문이다 — 아래 catch 가 예외를 삼키지만
             // 그 뒤 줄들은 실행되지 않는다.
@@ -3279,6 +3361,24 @@ namespace GetOut.Network
                     // 등록이 백엔드보다 먼저 올 수 있다. 들고 있던 검사를 여기서 넘긴다.
                     _matchBackend.SetStartCheck(_matchStartCheck);
 
+                    // ★ 씬 활동 로그의 옛 국면(_lastSeenPhase)을 여기서 버리지 않는다.
+                    //   한 번 버리게 해 봤고, 실측에서 두 가지가 드러나 되돌렸다
+                    //   (2026-09-17, 3인 두 판 · 파티 복귀로 이어 돌림).
+                    //
+                    //   ① 늦다. 게임 씬은 이 자리보다 먼저 로드된다 —
+                    //      「씬 로드 — Game Main … 틱=19515」 이 백엔드가 붙기 전에 찍힌다.
+                    //      그 줄 뒤로는 IsMatchPhaseReady 가 참이라 PhaseForLog 가
+                    //      지금 값을 읽는다. 즉 여기서 버려도 바뀌는 줄이 없다.
+                    //
+                    //   ② 버려서 얻는 값이 거짓이다. 둘째 경기의 씬 로드 줄을 「없음」으로
+                    //      만들면 SceneActivityLog.NoPhase 의 뜻대로 「경기를 한 번도 본
+                    //      적이 없다」가 되는데, 그 판에는 끝난 경기가 실제로 있었다.
+                    //      「Ended(마지막)」 이 맞는 값이고, 꼬리표가 이미 「지금 읽은 값이
+                    //      아니다」를 말한다.
+                    //
+                    //   첫 경기가 「없음」이고 둘째가 「Ended(마지막)」 인 것은 어긋난 것이
+                    //   아니라 두 상황이 다른 것이다.
+
                     // 국면 전이를 밖으로 이어 낸다. 백엔드는 경기마다 교체되는
                     // 오브젝트라 UI 가 직접 구독하면 판마다 다시 붙어야 한다 —
                     // 여기서 한 번 받아 이 클래스의 이벤트로 넘긴다.
@@ -3411,6 +3511,16 @@ namespace GetOut.Network
             _partyReturnInFlight = false;
             _matchSceneActive = false;
 
+            // 씬 활동 로그가 들고 있던 옛 국면을 여기서 버린다 (S15P21E101-451).
+            //
+            // ★ 세션 경계다. 이 값이 넘어가면 다음 방의 로비 씬 로드 줄에
+            // 「국면=Ended(마지막)」 이 붙어, 경기가 한 번도 없었던 세션이
+            // 경기가 끝난 세션처럼 읽힌다.
+            //
+            // 파티 복귀는 여기를 지나지 않는다 — 로비를 나가는 것이 아니라 다시 세운다.
+            // 그래서 복귀의 로비 씬 줄에 찍히는 「Ended(마지막)」 은 그대로 살아 있다.
+            _lastSeenPhase = null;
+
             // 제공을 「닫고」 나서 비운다. 아래 Clear 도 제공을 내리지만 알림을 안 내서,
             // 이 경로로만 끝나면 화면이 결과를 띄운 채 남는다 — 씬 전환으로 끝날 때는
             // 늘 알리는데 세션이 끊겨 끝날 때만 조용했다.
@@ -3494,7 +3604,109 @@ namespace GetOut.Network
 
         private void OnDestroy()
         {
+            // 구독을 먼저 뺀다. 빼기는 멱등이라 구독한 적 없는 인스턴스에서도 안전하고,
+            // 대리자는 대상 인스턴스까지 같아야 지워지므로 Awake 에서 버려진 중복
+            // 인스턴스가 살아남은 쪽의 구독을 지우지 못한다.
+            //
+            // ★ 구간의 끝을 글로 남긴 뒤에 뺀다. 종료할 때 이 컴포넌트와 검증용 계측
+            // 도구 중 누가 먼저 파괴되는지는 유니티가 보장하지 않는다 — 그래서
+            // 「마지막 해체가 이 로그에 있나 없나」가 판마다 갈린다. 구간을 적어 두면
+            // 세는 쪽이 그 한 건을 추정하지 않고 읽을 수 있다.
+            if (_instance == this) { Debug.Log(SceneActivityLog.Stopped(), this); }
+
+            SceneManager.sceneLoaded -= HandleSceneLoadedForLog;
+            SceneManager.sceneUnloaded -= HandleSceneUnloadedForLog;
+
             if (_instance == this) { _instance = null; }
+        }
+
+        /// <summary>
+        /// 씬이 열렸다 — 한 줄 남긴다 (S15P21E101-451).
+        ///
+        /// <para>
+        /// <b>줄을 만드는 일은 <see cref="SceneActivityLog"/> 가 한다.</b> 여기서는 값만 모은다.
+        /// 국면은 <see cref="IsMatchPhaseReady"/> 로 걸러서 넘긴다 —
+        /// <see cref="CurrentMatchPhase"/> 가 경기 백엔드 없이도 값을 돌려주므로,
+        /// 그대로 넘기면 로비 줄에 「Preparation」이 찍힌다.
+        /// </para>
+        /// </summary>
+        private void HandleSceneLoadedForLog(Scene scene, LoadSceneMode mode)
+        {
+            var phase = PhaseForLog(out var observedNow);
+
+            Debug.Log(
+                SceneActivityLog.Loaded(
+                    scene.name, scene.buildIndex, scene.handle, mode, phase, observedNow, TickForLog()),
+                this);
+        }
+
+        /// <summary>씬이 내려갔다 — 한 줄 남긴다. 모드 칸이 없는 이유는 <see cref="SceneActivityLog.Unloaded"/> 에 있다.</summary>
+        private void HandleSceneUnloadedForLog(Scene scene)
+        {
+            var phase = PhaseForLog(out var observedNow);
+
+            Debug.Log(
+                SceneActivityLog.Unloaded(
+                    scene.name, scene.buildIndex, scene.handle, phase, observedNow, TickForLog()),
+                this);
+        }
+
+        /// <summary>
+        /// 로그에 실을 국면과 「지금 물어본 값인가」.
+        ///
+        /// <para>
+        /// <b>파티 복귀의 씬 줄에서는 경기 백엔드가 이미 없다.</b> 그 경로는
+        /// <see cref="RestorePreGameScene"/> 안에서 백엔드를 놓은 뒤에 씬을 전파하므로,
+        /// 뒤따르는 로비 씬 로드·해체에서 물으면 언제나 못 읽는다.
+        /// </para>
+        ///
+        /// <para>
+        /// ⚠️ <b>게임 씬 해체가 아니다.</b> Fusion 은 씬을 Additive 로 연 뒤 곧바로
+        /// <c>SceneManager.MergeScenes</c> 로 러너 씬에 합쳐서, 이름 붙은 게임 씬의
+        /// 해체는 경기가 <b>시작하고 200ms 안</b>에 일어난다 (2026-09-17 실측, 187ms).
+        /// 경기가 끝나는 자리에는 이름 붙은 씬 활동이 없다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>그 줄이 제일 알고 싶은 줄이라 마지막 값을 들고 있는다.</b> 「없음」으로
+        /// 적으면 경기가 끝난 판과 경기가 없던 판이 같은 줄이 된다.
+        /// 옛값이라는 것은 <see cref="SceneActivityLog.StalePhaseMark"/> 로 드러난다.
+        /// </para>
+        ///
+        /// <para>
+        /// ⚠️ <b>그 값을 채우는 것은 여기가 아니라 <see cref="HandleMatchPhaseChanged"/> 다.</b>
+        /// 여기서만 채우면 경기 중에 씬 사건이 없어 캐시가 빈 채로 남고, 정작 복귀의
+        /// 로비 씬 줄에 「없음」이 찍힌다. 아래 대입은 읽는 김에 하는 보조다.
+        /// </para>
+        /// </summary>
+        private MatchPhase? PhaseForLog(out bool observedNow)
+        {
+            if (IsMatchPhaseReady)
+            {
+                _lastSeenPhase = CurrentMatchPhase;
+                observedNow = true;
+
+                return _lastSeenPhase;
+            }
+
+            observedNow = false;
+
+            return _lastSeenPhase;
+        }
+
+        /// <summary>
+        /// 로그에 실을 틱. 러너가 없으면 <c>null</c> 이다.
+        ///
+        /// <para>
+        /// <b>0 으로 채우지 않는다.</b> 0 은 유효한 틱이라, 세션 밖의 씬 활동과
+        /// 세션이 막 선 첫 틱의 씬 활동이 같은 줄이 된다 — 이 로그가 가르려는 구간이다.
+        /// </para>
+        /// </summary>
+        private int? TickForLog()
+        {
+            var runner = _sessionBackend?.ActiveRunner;
+
+            return runner == null ? (int?)null : runner.Tick;
         }
     }
 }
