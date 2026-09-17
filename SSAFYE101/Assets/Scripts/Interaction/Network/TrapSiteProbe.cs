@@ -40,7 +40,18 @@ namespace GetOut.Interaction.Network
         public readonly Collider Surface;
         public readonly TrapPlacementSite Facts;
 
+        // 타일 스냅 측정(MeasureOnTile)이 고른 타일의 경계(월드). HasTile 이 거짓이면 의미가 없다 —
+        // 미리보기가 "이 타일이 꺼진다"를 사각형으로 그리는 데 쓴다.
+        public readonly bool HasTile;
+        public readonly Bounds TileBounds;
+
         public TrapSiteMeasurement(bool hasSite, Vector3 point, Vector3 normal, Quaternion rotation, Collider surface, TrapPlacementSite facts)
+            : this(hasSite, point, normal, rotation, surface, facts, false, default)
+        {
+        }
+
+        public TrapSiteMeasurement(bool hasSite, Vector3 point, Vector3 normal, Quaternion rotation, Collider surface, TrapPlacementSite facts,
+            bool hasTile, Bounds tileBounds)
         {
             HasSite = hasSite;
             Point = point;
@@ -48,6 +59,8 @@ namespace GetOut.Interaction.Network
             Rotation = rotation;
             Surface = surface;
             Facts = facts;
+            HasTile = hasTile;
+            TileBounds = tileBounds;
         }
 
         public static TrapSiteMeasurement None(Vector3 ghostPoint) =>
@@ -94,6 +107,95 @@ namespace GetOut.Interaction.Network
             TrapPlacementSite facts = MeasureFacts(hit.Point, hit.Normal, hit.Collider, placer, detectionRadius, in settings, physics);
             return new TrapSiteMeasurement(true, hit.Point, hit.Normal, rotation, hit.Collider, facts);
         }
+
+        // <b>타일 스냅 측정</b> — 면을 없애는 종류(붕괴)가 쓴다. 자리는 조준점이 아니라 <b>꺼질 타일의 윗면 중심</b>이다.
+        //
+        // 붕괴는 "밟은 타일 하나를 끈다"인데 설치는 바닥 어느 점에나 됐다 — 조준점이 타일 가장자리면 설치한 자리와
+        // 실제로 뚫리는 타일이 달랐다(2026-09-17 실측). 그래서 붕괴만 조준점이 속한 타일로 자리를 옮기고, 그 타일이
+        // 유효하지 않으면(너무 크다·아래 공간 없음) 반경 안에서 <b>가장 가까운 유효 타일</b>로 옮겨 붙는다 — 빨간
+        // 표시 대신 놓을 수 있는 자리로 건너뛰는 것이다(사용자 확정). 바닥이 아닌 표면(벽·천장)을 조준했거나 반경 안에
+        // 유효 타일이 없으면 보통 측정을 그대로 돌려준다 — 그때는 평소처럼 빨강(InvalidTrapSurface·NoSpaceBelowTrap)이다.
+        //
+        // 타일의 기준은 붕괴 표시(FloorCollapseView)와 같다: 바닥·가구 윗면으로 분류되고 한 변이 상한 이하인 콜라이더.
+        // Host 의 사이트 소스와 클라이언트 미리보기가 같은 함수를 부르므로 잠긴 자리와 그려진 자리가 어긋나지 않는다.
+        public static TrapSiteMeasurement MeasureOnTile(
+            AimProbe aim, Transform placer, float detectionRadius, in TrapSiteProbeSettings settings)
+        {
+            TrapSiteMeasurement aimed = Measure(aim, placer, detectionRadius, in settings);
+            if (!aimed.HasSite || !aim.TryGetPhysicsScene(out PhysicsScene physics))
+            {
+                return aimed;
+            }
+            TrapSurfaceKind aimedKind = TrapSurfaceOrientation.Refine(TrapSurface.Resolve(aimed.Surface), aimed.Normal);
+            if (!IsTileKind(aimedKind))
+            {
+                return aimed;   // 벽·천장 — 평소대로 표면 거부가 난다
+            }
+            if (!TryFindNearestTile(aimed.Point, settings.SearchRadius, physics, out Collider tile))
+            {
+                return aimed;   // 반경 안에 놓을 타일이 없다 — 평소대로(아래 공간 없음 등) 거부가 난다
+            }
+            Bounds bounds = tile.bounds;
+            Vector3 top = new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
+            Quaternion rotation = SurfaceRotation(Vector3.up, placer.forward);
+            TrapPlacementSite facts = MeasureFacts(top, Vector3.up, tile, placer, detectionRadius, in settings, physics);
+            return new TrapSiteMeasurement(true, top, Vector3.up, rotation, tile, facts, true, bounds);
+        }
+
+        // 타일 한 변 상한 — FloorCollapseView._maxTileSpan 과 같은 값. 이보다 크면 방바닥이라 꺼지지 않으므로 자리도 아니다.
+        public const float TileMaxSpanMeters = 6f;
+
+        // 후보 타일의 윗면이 조준점 높이에서 이만큼 안에 있어야 한다 — 위층·아래층 타일을 끌어오지 않게.
+        private const float TileHeightToleranceMeters = 0.5f;
+
+        private static bool IsTileKind(TrapSurfaceKind kind) =>
+            kind == TrapSurfaceKind.Floor || kind == TrapSurfaceKind.FurnitureTop;
+
+        // 조준점에서 가장 가까운 <b>유효</b> 타일 — 조준점이 안에 든 타일은 거리 0 이라 유효하기만 하면 그것이다.
+        // 유효 = 타일 기준을 만족하고 윗면 중심 아래에 떨어질 공간이 있다(HasSpaceBelow, 설치 규칙과 같은 검사).
+        private static bool TryFindNearestTile(Vector3 point, float radius, PhysicsScene physics, out Collider tile)
+        {
+            int count = physics.OverlapSphere(point, radius, TileCandidates, ~0, QueryTriggerInteraction.Ignore);
+            tile = null;
+            float nearest = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                Collider candidate = TileCandidates[i];
+                if (candidate == null || candidate.isTrigger || !IsTileKind(TrapSurface.Resolve(candidate)))
+                {
+                    continue;
+                }
+                Bounds bounds = candidate.bounds;
+                if (bounds.size.x > TileMaxSpanMeters || bounds.size.z > TileMaxSpanMeters
+                    || Mathf.Abs(bounds.max.y - point.y) > TileHeightToleranceMeters)
+                {
+                    continue;
+                }
+                float distance = DistanceOutsideXZ(bounds, point);
+                if (distance >= nearest)
+                {
+                    continue;
+                }
+                Vector3 top = new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
+                if (!HasSpaceBelow(top, candidate, physics))
+                {
+                    continue;
+                }
+                nearest = distance;
+                tile = candidate;
+            }
+            return tile != null;
+        }
+
+        // 점이 경계의 XZ 사각형 밖으로 얼마나 나갔는가(안이면 0).
+        private static float DistanceOutsideXZ(Bounds bounds, Vector3 point)
+        {
+            float dx = Mathf.Max(bounds.min.x - point.x, 0f, point.x - bounds.max.x);
+            float dz = Mathf.Max(bounds.min.z - point.z, 0f, point.z - bounds.max.z);
+            return Mathf.Sqrt(dx * dx + dz * dz);
+        }
+
+        private static readonly Collider[] TileCandidates = new Collider[64];
 
         // 지점 하나의 사실 — 잠긴 지점의 매 틱 재측정도 이 함수다("잠기는 것은 자리이지 판정이 아니다").
         public static TrapPlacementSite MeasureFacts(
