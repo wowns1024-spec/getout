@@ -303,6 +303,7 @@ namespace GetOut.Interaction.Network
         private void ApplyLaunchStun(PlayerRef victim, IDamageable damageable, float seconds, Vector3 markPoint)
         {
             damageable.ApplyIncapacitation(IncapacitationKind.Disabled, seconds, DamageSourceKind.Trap);
+            Context.IncapacitationCauses.NoteApplied(ActorIds.From(victim), IncapacitationKind.Disabled, IncapacitationCause.Trap);
             Context.HostCancelActorActions(victim,
                 HoldReasonMapping.ToCancelReason(HoldDenyReason.ActorIncapacitated, IncapacitationKind.Disabled));
             BounceCeilingView ceiling = GetComponent<BounceCeilingView>();
@@ -725,6 +726,9 @@ namespace GetOut.Interaction.Network
             if (effect.IncapacitationOnTrigger != IncapacitationKind.None)
             {
                 damageable.ApplyIncapacitation(effect.IncapacitationOnTrigger, effect.IncapacitationSeconds, DamageSourceKind.Trap);
+                // 무엇에 당했는지 적어 둔다 — 개인 상태 표시가 읽는다(-452). 종류(Disabled)만으로는
+                // 테이저와 구분되지 않는다.
+                Context.IncapacitationCauses.NoteApplied(ActorIds.From(victim), effect.IncapacitationOnTrigger, IncapacitationCause.Trap);
                 // 상태이상은 진행 중이던 행위를 끊는다 — 매 틱 재검증이 못 잡는 축이다
                 // (GAME_RULES 298행, 금고 절). 둔화만 있는 함정(슬라임)은 끊지 않는다.
                 Context.HostCancelActorActions(victim,
