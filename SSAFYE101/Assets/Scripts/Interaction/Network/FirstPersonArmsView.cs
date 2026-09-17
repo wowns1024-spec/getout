@@ -80,39 +80,10 @@ namespace GetOut.Interaction.Network
         // 늘 화면에 있고, 더 내리면 걸어도 안 보인다. z 를 뒤로 뺀 것은 어깨가 렌즈 앞에 서는 것을 막는다.
         public static Vector3 FollowRigLocal = new Vector3(0f, -0.55f, -0.05f);
 
-        // <b>도구를 들었을 때 팔이 흔들리는 방식</b>(사용자 결정 2026-09-18: "리썰컴퍼니마냥 간단하게,
-        // 괜히 애니메이션 따라하지 말고").
-        //
-        // 09-17 밤에 넣었던 덧입히기는 <b>진짜 위팔의 각도</b>를 읽어 리그에 얹는 방식이었다. 3인칭 클립에
-        // 매인 탓에 점프에서 떨었고(상한·시간 상수로 눌러야 했다), 걷기 흔들림의 크기·주기를 우리가 못 정했다.
-        // 여기서는 클립을 아예 안 본다 — 흔들림을 <b>직접 만든다</b>:
-        //
-        //   ① <b>걷기 바브</b> — 지나온 거리로 위상을 돌린다. 좌우는 한 주기, 위아래는 <b>두 주기</b>(한 걸음에
-        //      한 번씩 내려앉는다), 거기에 아주 작은 롤. 크기는 속도에 비례하고 공중에서는 0 이다.
-        //   ② <b>시선 지연</b> — 고개를 돌리면 팔이 <b>반대쪽으로</b> 밀렸다가 제자리로 돌아온다. 마우스를 멈추면
-        //      목표가 0 이므로 저절로 돌아온다 — 스프링을 따로 안 둔다.
-        //
-        // 둘 다 리그(어깨) 하나만 움직인다. 손의 IK 목표는 카메라 기준이라 그대로고, 어깨만 흔들려 팔의 굽힘이
-        // 바뀐다 — 도구는 화면에서 춤추지 않는다.
-        //
-        // 좌우와 롤은 <b>0 이 기본이다</b>(사용자 지적 2026-09-18: "리썰 팔은 그냥 위아래로만 흔들지 않냐,
-        // 프라이팬 드니 안쪽을 보여 준다"). 옆으로 밀고 굴리면 넓적한 도구가 자기 안쪽 면을 돌려 보인다.
-        // 위아래만 흔들면 그 일이 없다. 값은 남겨 둔다 — 쓰고 싶으면 올리면 된다.
-        public static float BobSideMeters = 0f;
-        public static float BobUpMeters = 0.020f;
-        public static float BobRollDegrees = 0f;
-
-        // 한 걸음(반 주기)에 지나는 거리와, 흔들림이 최대가 되는 속도. 크기가 붙고 빠지는 데 걸리는 시간도 여기.
-        public static float StrideMeters = 0.95f;
+        // <b>걸음의 세기</b> — 걷기 표를 적을 때 「지금 걷고 있는가」를 가르는 데만 쓴다. 0 이면 서 있고
+        // 1 이면 제 속도로 걷는 중이다. 도구를 든 팔을 흔드는 데는 쓰지 않는다(PlaceRig 주석).
         public static float FullSwingSpeed = 3.2f;
         public static float SwingSettleSeconds = 0.12f;
-
-        // <b>시선 지연</b> — 고개가 1도 돌면 팔이 몇 도 밀리는가, 그 상한, 그리고 돌아오는 빠르기.
-        // 위치로도 조금 민다(LookShiftMeters, 회전 1도당 m).
-        public static float LookSwayDegreesPerDegree = 0.45f;
-        public static float LookSwayMaxDegrees = 7f;
-        public static float LookSwaySmoothSeconds = 0.09f;
-        public static float LookShiftMeters = 0.0016f;
 
         // <b>아래를 보면 팔을 뒤로 물린다</b>(사용자 지적 2026-09-18: "걷기 시 아예 밑으로 볼 때 팔 속이 보인다").
         //
@@ -334,19 +305,13 @@ namespace GetOut.Interaction.Network
         private Transform _fpLeftLowerArm;
         private Transform _fpLeftHand;
 
-        // <b>절차적 흔들림의 상태.</b> 걷기는 「지나온 거리」로 위상을 돌리고(프레임 수가 아니라 거리라
-        // 프레임률이 바뀌어도 걸음이 같다), 크기는 속도를 따라 붙고 빠진다. 시선 지연은 카메라가 프레임
-        // 사이에 돈 각도를 본다.
-        private float _stridePhase;
+        // <b>이동의 상태.</b> 이 프레임에 몇 미터 갔는지(걷기 표를 거리로 읽는 데 쓴다)와, 지금 걷고 있는가
+        // (표에 적을 때만 본다). 둘 다 프레임 수가 아니라 거리를 기준으로 삼는다 — 프레임률이 바뀌어도
+        // 걸음이 같아야 해서다.
         private float _swingAmount;
         private float _frameDistance;
         private Vector3 _lastPosition;
         private bool _hasLastPosition;
-        private float _lastEyeYaw;
-        private float _lastEyePitch;
-        private bool _hasLastEyeAngles;
-        private float _lookYaw;
-        private float _lookPitch;
 
         // <b>걷기 한 바퀴를 받아 적었다가 달릴 때 그것을 빠르게 되감는다</b>(사용자 요청 2026-09-18:
         // "달리기 클립 쓰지 말고 걷기 클립을 빠르게 감으면 안 되나").
@@ -910,13 +875,15 @@ namespace GetOut.Interaction.Network
             PlaceArm(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, leftTarget, leftHint);
         }
 
-        // <b>든 손에는 우리가 만든 흔들림을 얹는다 — 자세는 그대로 두고 리그만 흔든다.</b>
+        // <b>도구를 들면 리그는 가만히 있는다</b>(사용자 결정 2026-09-18: "도구 들었을 시 애니메이션
+        // 적용시키려던 거 다 취소").
         //
-        // 손은 그대로 있는다. IK 목표가 카메라 기준 세계 좌표라 리그가 흔들려도 손은 같은 화면 자리에 놓이고,
-        // 어깨만 움직여 팔의 굽힘이 바뀐다. 걸을 때 팔이 미세하게 접혔다 펴지는 것이 그 결과다.
+        // 09-17~18 에 두 가지를 넣었다가 둘 다 뺐다. 처음에는 3인칭 위팔 각도를 리그에 얹는 덧입히기였고
+        // (점프에서 떨었다), 다음에는 걸음과 시선으로 직접 만든 바브·지연이었다. 흔들리는 것 자체가
+        // 원하는 그림이 아니었다 — <b>든 도구는 화면에 못 박혀 있어야 한다.</b>
         //
-        // 값은 전부 위의 상수에서 온다(BobSideMeters·LookSwayDegreesPerDegree 등). 읽는 것은 <b>이 프레임에
-        // 지나온 거리와 고개가 돈 각도</b>뿐이고, 애니메이션 클립은 보지 않는다.
+        // 그래서 여기는 리그를 카메라 기준 제자리로 되돌리는 일만 한다. 빈손 갈래가 리그를 세계 좌표로
+        // 박아 두고 지나가므로 그 되돌림은 여전히 필요하다.
         private void PlaceRig()
         {
             if (_rigRoot == null)
@@ -924,30 +891,14 @@ namespace GetOut.Interaction.Network
                 return;
             }
             // 통째 따라가기 갈래가 리그를 세계 좌표로 박아 두고 지나가므로, 여기서는 카메라 기준 자리로 되돌린다.
-            Vector3 position = RigLocalPosition;
-            Quaternion rotation = Quaternion.Euler(RigLocalEuler);
-
-            // ① 걷기 바브 — 좌우 한 주기, 위아래 두 주기(한 걸음에 한 번 내려앉는다), 롤은 좌우와 같은 주기.
-            if (_swingAmount > 0.001f)
-            {
-                float side = Mathf.Sin(_stridePhase);
-                float drop = Mathf.Cos(_stridePhase * 2f);
-                position += new Vector3(side * BobSideMeters, drop * BobUpMeters, 0f) * _swingAmount;
-                rotation *= Quaternion.Euler(0f, 0f, -side * BobRollDegrees * _swingAmount);
-            }
-
-            // ② 시선 지연 — 고개가 돈 반대쪽으로 밀린다. 목표가 0 이라 마우스를 놓으면 저절로 돌아온다.
-            position += new Vector3(_lookYaw * LookShiftMeters, _lookPitch * LookShiftMeters, 0f);
-            rotation *= Quaternion.Euler(_lookPitch, _lookYaw, 0f);
-
-            _rigRoot.localPosition = position;
-            _rigRoot.localRotation = rotation;
+            _rigRoot.localPosition = RigLocalPosition;
+            _rigRoot.localRotation = Quaternion.Euler(RigLocalEuler);
         }
 
-        // <b>흔들림의 입력을 모은다 — 이 프레임에 지나온 거리와 고개가 돈 각도.</b> 자세를 놓기 전에 돈다.
+        // <b>이동을 읽는다 — 이 프레임에 몇 미터 갔는가, 땅에 있는가.</b> 자세를 놓기 전에 돈다.
         //
-        // 거리로 위상을 돌리는 이유는 걸음을 <b>발에 맞추기</b> 위해서다. 시간으로 돌리면 느리게 걸을 때
-        // 팔만 빨리 흔들린다. 공중에서는 크기를 0 으로 죽인다 — 점프 중에 팔이 흔들리면 그게 떨림으로 보인다.
+        // 거리를 기준으로 삼는 이유는 걷기 표를 <b>발에 맞춰</b> 읽기 위해서다. 시간으로 읽으면 느리게
+        // 걸을 때도 표가 제 속도로 넘어간다. 공중에서는 걸음의 세기를 0 으로 둔다 — 표에 적지 않는다.
         private void TrackMotion()
         {
             float dt = Mathf.Max(1e-5f, Time.deltaTime);
@@ -968,34 +919,6 @@ namespace GetOut.Interaction.Network
             float want = grounded ? Mathf.Clamp01(distance / dt / Mathf.Max(0.01f, FullSwingSpeed)) : 0f;
             float settle = 1f - Mathf.Exp(-dt / Mathf.Max(0.01f, SwingSettleSeconds));
             _swingAmount = Mathf.Lerp(_swingAmount, want, settle);
-            if (grounded)
-            {
-                _stridePhase += distance / Mathf.Max(0.05f, StrideMeters) * Mathf.PI;
-                if (_stridePhase > Mathf.PI * 2f)
-                {
-                    _stridePhase -= Mathf.PI * 2f;
-                }
-            }
-
-            if (_eye != null)
-            {
-                Vector3 angles = _eye.transform.eulerAngles;
-                if (!_hasLastEyeAngles)
-                {
-                    _lastEyeYaw = angles.y;
-                    _lastEyePitch = angles.x;
-                    _hasLastEyeAngles = true;
-                }
-                float yawDelta = Mathf.DeltaAngle(_lastEyeYaw, angles.y);
-                float pitchDelta = Mathf.DeltaAngle(_lastEyePitch, angles.x);
-                _lastEyeYaw = angles.y;
-                _lastEyePitch = angles.x;
-                float wantYaw = Mathf.Clamp(-yawDelta * LookSwayDegreesPerDegree, -LookSwayMaxDegrees, LookSwayMaxDegrees);
-                float wantPitch = Mathf.Clamp(-pitchDelta * LookSwayDegreesPerDegree, -LookSwayMaxDegrees, LookSwayMaxDegrees);
-                float follow = 1f - Mathf.Exp(-dt / Mathf.Max(0.01f, LookSwaySmoothSeconds));
-                _lookYaw = Mathf.Lerp(_lookYaw, wantYaw, follow);
-                _lookPitch = Mathf.Lerp(_lookPitch, wantPitch, follow);
-            }
         }
 
         // 땅에 서 있는가. 컨트롤러가 없으면(다른 이동 구현) 서 있는 것으로 본다 — 없는 판정 때문에 팔이
