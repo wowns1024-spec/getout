@@ -331,6 +331,7 @@ namespace GetOut.Interaction.Network
                 TrapLoadoutFeed.Clear(SceneHandle, this);
                 WeaponLoadoutFeed.Clear(SceneHandle, this);
                 ActorStatusFeed.Clear(SceneHandle, this);
+                MoneyBagStatusFeed.Clear(SceneHandle, this);
                 TrapWorkFeed.Clear(SceneHandle, this);
                 InteractionHoldFeed.Clear(SceneHandle, this);
             }
@@ -1197,6 +1198,7 @@ namespace GetOut.Interaction.Network
             PublishTrapWork();
             PublishInteractionHold();
             PublishActorStatus();
+            PublishMoneyBagStatus();
         }
 
         // 내 배우의 상태(행동 불가 종류·기절 남은 시간·속박)를 UI 가 읽는 자리 — 개인 상태 표시(B4a)용(445).
@@ -1233,6 +1235,27 @@ namespace GetOut.Interaction.Network
 
         private IIncapacitationQuery _incapacitationQuery;
         private NetworkRestraintAuthority _restraint;
+
+        // 돈보따리가 어디 있고 내가 나르는 중인가를 UI 가 읽는 자리 — 도둑 HUD 의 보따리 슬롯(-454).
+        //
+        // 값의 정본은 돈보따리 어댑터의 복제 상태다(LocationState·CarrierActorId). 어댑터 등록이 모든
+        // 피어에서 일어나므로 클라이언트에서도 읽힌다 — 우리가 따로 복제할 값을 만들지 않는 이유다.
+        //
+        // <b>어댑터가 아직 없으면 발행하지 않는다.</b> 스폰 전·경기 밖에서 「금고 안」이나 「안 들었다」로
+        // 답하면 UI 가 그것을 사실로 그린다. 미수신과 없음은 다른 화면이다(MoneyBagStatusState 주석).
+        private void PublishMoneyBagStatus()
+        {
+            NetworkMoneyBagAuthority bag = _context != null ? _context.MoneyBagAuthority : null;
+            if (bag == null || Object == null)
+            {
+                return;
+            }
+            int carrierId = bag.CarrierActorId;
+            MoneyBagStatusFeed.Publish(SceneHandle,
+                new MoneyBagStatusState(true, bag.Location,
+                    carrierId != 0 && carrierId == ActorIds.From(Object.InputAuthority), carrierId),
+                this);
+        }
 
         // 무기 종류 → 원인. 상태를 거는 무기는 둘뿐이고, 근접은 상태를 걸지 않는다(피해만).
         private static IncapacitationCause CauseOfWeapon(EquipmentKind weapon)
