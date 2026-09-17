@@ -82,10 +82,27 @@ namespace GetOut.Interaction.Network
         // 단면이 화면 아래에 든다 — 그 사이를 실기로 맞춘다.
         public static Vector3 FollowRigLocal = new Vector3(0f, -0.45f, 0.10f);
 
-        // <b>든 손의 덧입히기 세기</b>(-455). 0 이면 흔들림 없음(예전 동작), 1 이면 진짜 위팔이 벗어난 각도를
-        // 그대로 리그에 얹는다. 리그를 돌리는 값이라 크게 주면 어깨가 화면에 들어온다 — 0.2~0.3 이 눈에 보이면서
-        // 단면이 안 드는 범위다(실측 전 초기값).
+        // <b>덧입히기 세기</b>(-455). 0 이면 흔들림 없음(예전 동작), 1 이면 진짜 위팔이 벗어난 각도를 그대로
+        // 리그에 얹는다. 리그를 돌리는 값이라 크게 주면 어깨가 화면에 들어온다.
         public static float SwayWeight = 0.25f;
+
+        // <b>흔들림의 상한과 따라가는 빠르기.</b> 둘 다 점프 때문에 있다(사용자 지적 2026-09-17 밤: "점프할 때
+        // 부들부들 떨린다"). 점프 클립은 위팔이 한두 프레임 만에 크게 꺾여서, 그대로 얹으면 리그가 매 프레임
+        // 튀어 떨림으로 보였다. 상한이 큰 각도를 자르고, 시간 상수가 급한 변화를 뭉갠다 — 걷기처럼 느리고
+        // 반복되는 흔들림은 그대로 남는다(주기 0.5초 안팎이라 0.1초 상수에 거의 안 깎인다).
+        public static float SwayMaxDegrees = 14f;
+        public static float SwaySmoothSeconds = 0.10f;
+
+        // <b>빈손에도 팔을 보여 준다 — 도구 없이 손만 놓는 자세로</b>(사용자 요청 2026-09-17 밤).
+        //
+        // 3인칭을 통째로 따라가는 길은 이 캐릭터 비율에서 막혔다(FollowBodyWhenEmpty 주석). 대신 도구를 들 때와
+        // 같은 IK 로 <b>양손을 화면 아래 좌우에 놓고</b> 흔들림만 얹는다 — 크기·거리는 도구를 들 때와 같아
+        // 렌즈를 덮지 않고, 걸으면 팔이 같이 움직인다.
+        public static bool ShowEmptyHands = true;
+
+        // 빈손일 때 <b>오른손</b>이 갈 자리(카메라 기준 m). 왼손은 x 를 뒤집어 쓴다. 도구를 쥘 때(RightHandLocal,
+        // y −0.14)보다 낮게 둔다 — 손에 아무것도 없으면 팔을 들고 있을 이유가 없다.
+        public static Vector3 EmptyHandLocal = new Vector3(0.17f, -0.26f, 0.30f);
 
         // <b>총을 들었을 때만</b> 골격을 8cm 앞으로 민다. 이 캐릭터는 팔이 0.26m 라 어깨가 카메라 앞 0.21 이면 손이
         // 0.47 까지밖에 못 가는데 총은 앞으로 뻗어 쥔다(사용자 요청: 손을 0.5 까지). 리그 자체를 앞으로 옮겼더니
@@ -266,6 +283,8 @@ namespace GetOut.Interaction.Network
 
         // 덧입히기가 읽는 뼈 — 진짜 오른 위팔. 걷기·점프에서 가장 크게 움직이는 팔 뼈라 흔들림의 원천으로 쓴다.
         private BoneLink _swaySource;
+        // 지금 얹혀 있는 흔들림 — 목표로 바로 튀지 않고 이 값이 따라간다.
+        private Quaternion _sway = Quaternion.identity;
 
         private IInteractionStateQuery _state;
         private NetworkObject _networkObject;
@@ -598,7 +617,11 @@ namespace GetOut.Interaction.Network
             ApplySway();
             if (kind == HeldItemKind.None)
             {
-                return;   // 안 보이는 자세다 — 놓을 이유가 없다
+                if (ShowEmptyHands)
+                {
+                    PoseEmptyHands();
+                }
+                return;
             }
             bool twoHanded = HeldItemHandView.IsTwoHanded(kind);
             if (_bones.Count > 0 && _bones[0].Copy != null)
@@ -653,6 +676,24 @@ namespace GetOut.Interaction.Network
             }
         }
 
+        // <b>빈손 자세 — 양손을 화면 아래 좌우에 늘어뜨린다.</b> 도구를 들 때와 같은 IK 라 팔 크기·거리가 같고,
+        // 손 각도는 따로 정하지 않는다 — 아래팔에서 이어지는 대로 두는 것이 빈손에 맞다(도구를 쥘 때만 손을 돌린다).
+        // 걷기·점프의 움직임은 덧입히기(ApplySway)가 리그를 돌려서 만든다.
+        private void PoseEmptyHands()
+        {
+            Transform eye = _eye.transform;
+            float armLength = Vector3.Distance(_fpRightUpperArm.position, _fpRightLowerArm.position)
+                              + Vector3.Distance(_fpRightLowerArm.position, _fpRightHand.position);
+            Vector3 mirrored = new Vector3(-EmptyHandLocal.x, EmptyHandLocal.y, EmptyHandLocal.z);
+            Vector3 rightTarget = eye.TransformPoint(EmptyHandLocal);
+            Vector3 leftTarget = eye.TransformPoint(mirrored);
+            // 팔꿈치는 바깥·아래·뒤 — 팔이 화면 아래 양쪽 모서리에서 들어온다(두 손 물건과 같은 규칙).
+            Vector3 rightHint = rightTarget + (eye.right * 0.9f - eye.up * 1.0f - eye.forward * 0.6f) * armLength;
+            Vector3 leftHint = leftTarget + (-eye.right * 0.9f - eye.up * 1.0f - eye.forward * 0.6f) * armLength;
+            PlaceArm(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, rightTarget, rightHint);
+            PlaceArm(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, leftTarget, leftHint);
+        }
+
         // <b>든 손에는 덧입히기 — 자세는 그대로 두고 리그만 흔든다</b>(사용자 요청 2026-09-17 밤).
         //
         // 3인칭 클립을 팔 뼈에 섞으면 손이 움직여 도구가 화면에서 춤춘다(09-17 낮에 버린 그것). 대신 진짜 위팔이
@@ -666,16 +707,30 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            // 빈손 갈래가 리그를 세계 좌표로 박아 두고 지나가므로, 든 손에서는 카메라 기준 자리로 되돌린다.
+            // 통째 따라가기 갈래가 리그를 세계 좌표로 박아 두고 지나가므로, 여기서는 카메라 기준 자리로 되돌린다.
             _rigRoot.localPosition = RigLocalPosition;
             Quaternion baseRotation = Quaternion.Euler(RigLocalEuler);
-            if (SwayWeight <= 0f || _swaySource.Real == null)
+            Quaternion target = Quaternion.identity;
+            if (SwayWeight > 0f && _swaySource.Real != null)
             {
-                _rigRoot.localRotation = baseRotation;
-                return;
+                Quaternion delta = _swaySource.Real.localRotation * Quaternion.Inverse(_swaySource.RestRotation);
+                float angle;
+                Vector3 axis;
+                delta.ToAngleAxis(out angle, out axis);
+                if (angle > 180f)
+                {
+                    angle -= 360f;   // 짧은 쪽으로 — 안 그러면 350도가 큰 흔들림으로 읽힌다
+                }
+                if (axis.sqrMagnitude > 1e-6f && !float.IsNaN(angle))
+                {
+                    angle = Mathf.Clamp(angle * SwayWeight, -SwayMaxDegrees, SwayMaxDegrees);
+                    target = Quaternion.AngleAxis(angle, axis.normalized);
+                }
             }
-            Quaternion delta = _swaySource.Real.localRotation * Quaternion.Inverse(_swaySource.RestRotation);
-            _rigRoot.localRotation = Quaternion.Slerp(baseRotation, baseRotation * delta, Mathf.Clamp01(SwayWeight));
+            // <b>부드럽게 따라간다.</b> 매 프레임 목표로 바로 튀면 점프 클립의 급한 팔이 떨림이 된다.
+            float follow = 1f - Mathf.Exp(-Time.deltaTime / Mathf.Max(0.01f, SwaySmoothSeconds));
+            _sway = Quaternion.Slerp(_sway, target, follow);
+            _rigRoot.localRotation = baseRotation * _sway;
         }
 
         // 지금 휘두름의 어느 지점인가 — 키프레임 사이를 부드럽게 잇는다. 휘두르는 중이 아니면 0 자세.
@@ -924,7 +979,7 @@ namespace GetOut.Interaction.Network
         // 따라가면(-455) 걷고 뛸 때 팔이 함께 흔들리므로 감출 이유가 사라진다. 끄면(FollowBodyWhenEmpty=false)
         // 예전 동작으로 돌아간다.
         private bool ShouldShow => _state != null
-                                   && (_state.HeldItem != HeldItemKind.None || FollowBodyWhenEmpty);
+                                   && (_state.HeldItem != HeldItemKind.None || FollowBodyWhenEmpty || ShowEmptyHands);
 
         private bool IsOurs(SkinnedMeshRenderer renderer)
         {
