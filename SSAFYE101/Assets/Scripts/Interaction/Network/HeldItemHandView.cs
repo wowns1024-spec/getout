@@ -636,7 +636,6 @@ namespace GetOut.Interaction.Network
                 return;
             }
             _socket.SetParent(want, false);
-            ApplyFirstPersonPanFlip();
         }
 
         private void Rebuild(Transform socket, HeldItemKind kind)
@@ -678,25 +677,7 @@ namespace GetOut.Interaction.Network
             }
 
             _hiddenApplied = false;   // 새 모형이니 1인칭 처리를 다시 건다
-            ApplyFirstPersonPanFlip();
             ApplyFirstPersonVisibility();
-        }
-
-        // <b>프라이팬만 1인칭에서 면을 180도 뒤집는다.</b>
-        //
-        // 3인칭 손(애니메이션)과 1인칭 손(카메라 기준 IK)은 축 방향이 달라, 같은 쥠 각도로는 한쪽이 팬 바닥으로
-        // 때리면 다른 쪽은 안쪽 면으로 친다(사용자 지적 2026-09-17, 양쪽 다). 쥠 값은 3인칭 기준으로 두고 소켓이
-        // 1인칭 손 밑에 있을 때만 손잡이 축(Z)으로 반 바퀴 돌린다. 소켓이 1인칭 손으로 옮겨질 때와 모형이 새로
-        // 만들어질 때 둘 다 거쳐야 한다 — 소켓은 한 번 옮겨지면 그대로 남고 모형만 바뀌기 때문이다.
-        private void ApplyFirstPersonPanFlip()
-        {
-            if (_model == null || _socket == null || _applied != HeldItemKind.FryingPan)
-            {
-                return;
-            }
-            bool firstPerson = FirstPersonArmsView.TryGetSocketParent(gameObject, out Transform fpHand) && _socket.parent == fpHand;
-            Quaternion grip = Quaternion.Euler(GripOf(_applied).LocalEuler);
-            _model.transform.localRotation = firstPerson ? grip * Quaternion.Euler(0f, 0f, 180f) : grip;
         }
 
         // 1인칭에서 이 도구를 숨길지 가른다.
@@ -772,10 +753,10 @@ namespace GetOut.Interaction.Network
                 // 4cm 더 밀어도 손잡이 끝이 손목 중심 앞 1.5cm 라 손은 아직 손잡이를 쥔다.
                 // 방망이 손잡이처럼 <b>손바닥 안에</b> 쥔다(사용자 결정 2026-09-17): 손바닥 오프셋 없이(y 0), 손잡이 끝이
                 // 손목 뒤 4cm 까지 들어오게(z 0.20 — 손잡이 반 길이 0.245). 0.30 으로 밀었더니 허공에 떴다.
-                // Z 회전 +90 은 3인칭 기준(면이 서서 바닥으로 때린다). 1인칭 손은 각도가 달라 같은 값이면 안쪽 면으로
-                // 치는 것처럼 보여, 1인칭에서만 180도 뒤집는다(FirstPersonPanFlip) — 한쪽을 고치면 다른 쪽이 뒤집혔다.
+                // Z 회전 -90: 1인칭에서 팬 <b>바닥</b>으로 때리게 면을 뒤집은 값이고, 3인칭도 이 값을 따른다
+                // (사용자 결정 2026-09-17: "3인칭을 1인칭 기준으로"). +90 이던 때는 1인칭에서 안쪽 면으로 쳤다.
                 case HeldItemKind.FryingPan:
-                    return new Grip(new Vector3(0f, 0f, 0.20f), new Vector3(0f, 0f, 90f), 0.9f);
+                    return new Grip(new Vector3(0f, 0f, 0.20f), new Vector3(0f, 0f, -90f), 0.9f);
                 // 빠루 — 갈고리가 -X 쪽이다. 갈고리를 앞으로 보내고 평평한 끝을 쥔다.
                 // 0.7 × 0.8 × 1.22 = 약 0.68m.
                 case HeldItemKind.Crowbar:
