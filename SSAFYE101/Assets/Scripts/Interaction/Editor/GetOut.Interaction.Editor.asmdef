@@ -1,0 +1,20 @@
+{
+    "name": "GetOut.Interaction.Editor",
+    "rootNamespace": "GetOut.Interaction.Editor",
+    "references": [
+        "GetOut.Interaction",
+        "GetOut.Interaction.Network",
+        "GetOut.Core"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

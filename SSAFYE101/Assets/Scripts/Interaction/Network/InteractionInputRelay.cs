@@ -234,6 +234,8 @@ namespace GetOut.Interaction.Network
             // 손에 든 것 3인칭 표시 — 같은 이유로 자동 부착이다(-416). 모든 피어에서 돈다:
             // HeldItem 이 복제 상태라 남의 아바타 손에 든 것이 내 화면에 보여야 한다.
             HeldItemHandView.GetOrAttach(gameObject);
+            // 1인칭 팔 — 같은 이유로 자동 부착이다. 안에서 입력 권한자인지 가리고, 아니면 스스로 꺼진다.
+            FirstPersonArmsView.GetOrAttach(gameObject);
             // UI가 보내는 요청을 받는다(입력 권한자만).
             SubscribeUiRequests(true);
             if (!HasStateAuthority)
