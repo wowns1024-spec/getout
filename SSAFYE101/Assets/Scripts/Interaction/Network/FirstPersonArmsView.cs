@@ -113,7 +113,9 @@ namespace GetOut.Interaction.Network
         public static float RifleSupportDrop = 0.03f;
         // 총을 주먹 위로 띄우는 양(손 +Z = 총의 위, m) — 주먹이 총을 감싸는 게 아니라 총이 주먹 위에 얹히게.
         // 1인칭 소켓에만 건다(3인칭 손은 축이 달라 같은 값이 다른 곳으로 간다).
-        public static float GunLiftInHand = 0.04f;
+        public static float GunLiftInHand = 0f;
+        // 왼손을 총에서 옆으로 벌리는 양(m) — 두 팔이 붙어 총과 겹쳐 보였다(사용자: "팔 사이 벌리면", "딱 총 면이랑 맞닿게").
+        public static float GunHandSpread = 0.05f;
         // 손가락이 앞에서 안쪽으로 꺾이는 각도. 0 이면 손가락이 정면, 90 이면 정확히 안쪽(손목이 너무 꺾여 보인다).
         public static float GunGripInwardDegrees = 40f;
 
@@ -605,8 +607,9 @@ namespace GetOut.Interaction.Network
             // 반동은 손 목표에 얹는다 — 손이 카메라 기준 자리에 박혀 있어 리그를 밀어도 총이 안 움직였다(사용자 지적).
             // 두 손이 같이 밀리니 총도 같이 밀린다. 뒤로 5cm, 위로 살짝.
             Vector3 kick = eye.forward * (-RecoilBackMeters * _recoil) + eye.up * (RecoilUpMeters * _recoil);
+            // 벌리는 것은 왼손뿐이다 — 총은 오른손 소켓의 자식이라 오른손을 옮기면 총도 같이 간다.
             rightHand += kick;
-            leftHand += kick;
+            leftHand += kick - eye.right * GunHandSpread;
             float armLength = Vector3.Distance(_fpRightUpperArm.position, _fpRightLowerArm.position)
                               + Vector3.Distance(_fpRightLowerArm.position, _fpRightHand.position);
             // 팔꿈치는 양쪽 다 바깥·아래·뒤 — 팔이 화면 아래 양쪽 모서리에서 들어온다.
