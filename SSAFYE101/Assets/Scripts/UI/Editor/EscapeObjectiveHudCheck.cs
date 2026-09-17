@@ -110,7 +110,9 @@ namespace GetOut.UI.Editor
                 await Until(() => SceneManager.GetActiveScene().path == BootstrapSceneSetup.LobbyPath, "실제 Bootstrap Play → Lobby");
                 var load = SceneManager.LoadSceneAsync(BootstrapSceneSetup.GamePath, LoadSceneMode.Single);
                 await Until(() => load.isDone, "오프라인 Game Main");
-                Check(UnityEngine.Object.FindObjectsByType<EscapeObjectiveHudView>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length == 0, "제품 자동 생성·가짜 공급값 없음");
+                var product = UnityEngine.Object.FindObjectsByType<EscapeObjectiveRuntime>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+                Check(product.Length == 1 && !product[0].CurrentSnapshot.Visible, "제품 설치·실데이터 미수신 숨김");
+                product[0].enabled = false;
                 var camera = Camera.main; Check(camera != null, "실제 맵 카메라");
                 var hud = new GameObject("OfflineEscapeObjectiveFixture").AddComponent<EscapeObjectiveHudView>();
                 var source = new Source(); hud.Bind(source); var initial = State("base"); source.Publish(initial);
@@ -231,7 +233,7 @@ namespace GetOut.UI.Editor
                 Check(Part(hud, "EscapeObjectiveHud").activeInHierarchy == expected.Visible, "가시 상태 " + Path.GetFileName(path));
                 if (expected.Visible)
                 {
-                    Check(hud.NoticeVisible == expected.RequestEscapeNotice, "요청된 배너만 표시");
+                    Check(hud.NoticeVisible == expected.RequestEscapeNotice, "요청된 배너만 표시: " + Path.GetFileName(path) + "/age=" + hud.NoticeAge);
                     Check(Part(hud, "CurrentObjective").activeInHierarchy == (expected.ShowObjective && !string.IsNullOrWhiteSpace(expected.ObjectiveText)), "미수신 목표를 조작하지 않음");
                     Check(Text(hud, "CurrentObjectiveText") == expected.ObjectiveText, "목표 원문 보존");
                     Check(hud.ObjectiveBlend == (expected.RequestEscapeNotice ? 0 : 1), "전환 전후 목표 상태");

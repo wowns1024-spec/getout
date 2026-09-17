@@ -1,0 +1,61 @@
+{
+  "createdAt": "2026-09-16T11:35:56.7508787+09:00",
+  "buildPath": "C:/w397-ui-bindings-build-0916",
+  "base": "d21aea6df0a8b868e4b14d77c6841e23d65160c9",
+  "branch": "codex/S15P21E101-397-ui-bindings-integration",
+  "unity": "6000.3.22f1",
+  "target": "StandaloneWindows64",
+  "development": true,
+  "result": "Succeeded",
+  "errors": 0,
+  "exitCode": 0,
+  "sourceManifestSha256": "CB30B427D1F8B340A16B9D97AAA6A249E75CABD4CFC425BF4542CEAF660A489F",
+  "includedUiTasks": [
+    "S359",
+    "S362",
+    "S368",
+    "S371",
+    "S397"
+  ],
+  "consumedContract": "S401",
+  "committed": false,
+  "startupScenes": [
+    "Assets/Scenes/Bootstrap.unity",
+    "Assets/Scenes/UI/Lobby.unity",
+    "Assets/Scenes/LevelDesign/Game Main.unity"
+  ],
+  "standaloneGameplayTested": false,
+  "networkPeersTested": false,
+  "files": [
+    {
+      "file": "GetOut.exe",
+      "sha256": "4E015F1B6628D598B2983A999F1004634C40DA3A9454DE9FA2F9542F0FA1318F",
+      "bytes": 667136
+    },
+    {
+      "file": "GetOut_Data/Managed/GetOut.UI.dll",
+      "sha256": "17E9C28B90B9A16ECEC9461A84A8DA4DC0B46D826C6F5EA4ADE896820DC166A9",
+      "bytes": 356352
+    },
+    {
+      "file": "GetOut_Data/Managed/GetOut.Core.dll",
+      "sha256": "7B9DF10C20D7F8CB36A808BDC7CC005C2B5CA81CB8B6A33EAC648AB52BECA26A",
+      "bytes": 13824
+    },
+    {
+      "file": "GetOut_Data/Managed/GetOut.Interaction.dll",
+      "sha256": "8AAE4281B9FDB2DB81DB829AB3236D2C5F6F3B2B4A1C7BB170F55175E142521D",
+      "bytes": 86016
+    },
+    {
+      "file": "GetOut_Data/Managed/GetOut.Network.dll",
+      "sha256": "757F9C4990B02D14A1CB0D49197D37A15D857A1CEAAD8B89BAA99803ED43142D",
+      "bytes": 114688
+    },
+    {
+      "file": "GetOut_Data/globalgamemanagers",
+      "sha256": "42BEB8BADF597E4FF6065EACDE0273AB7C67BF70E76A7FCEB972F6881C464CBA",
+      "bytes": 422900
+    }
+  ]
+}
