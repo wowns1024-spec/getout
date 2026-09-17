@@ -27,13 +27,24 @@ namespace GetOut.Interaction
         // 케이블타이에 묶였는가 — Disabled 와 함께 오면 속박 화면, Disabled 만 오면 테이저(행동 불가) 화면.
         public readonly bool IsRestrained;
 
-        public ActorStatusState(bool isReady, IncapacitationKind kind, bool hasRemaining, float remainingSeconds, bool isRestrained)
+        // 무엇에 당했는가 — 알약의 둘째 줄("마취총 피격")이 읽는다(UI 요청 2026-09-17).
+        //
+        // 종류는 화면을 반만 만든다. 수면이면 무엇에 잤는지가 없고, 행동 불가는 테이저와 함정이
+        // 같은 값으로 온다. 원인은 <b>거는 쪽</b>인 우리가 안다(IncapacitationCause 주석).
+        //
+        // Unknown 이면 UI 는 둘째 줄을 그리지 않는다 — 우리가 걸지 않은 전이(체력 소진 기절)가
+        // 그렇다. 지어내지 않는 것이 이 칸의 목적이다.
+        public readonly IncapacitationCause Cause;
+
+        public ActorStatusState(bool isReady, IncapacitationKind kind, bool hasRemaining, float remainingSeconds,
+            bool isRestrained, IncapacitationCause cause = IncapacitationCause.Unknown)
         {
             IsReady = isReady;
             Kind = kind;
             HasRemaining = hasRemaining;
             RemainingSeconds = remainingSeconds;
             IsRestrained = isRestrained;
+            Cause = cause;
         }
 
         public static ActorStatusState Hidden => default;

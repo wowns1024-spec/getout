@@ -140,6 +140,10 @@ namespace GetOut.Interaction.Network
         // 케이블타이를 대는 중인가 — 표시 전용(HeldItem 이 읽는다). 복제값이라 남의 손도 모든 피어에서 보인다.
         [Networked] public NetworkBool ApplyingCableTieState { get; private set; }
 
+        // 지금 걸린 행동 불가를 무엇이 걸었나(IncapacitationCause) — 개인 상태 표시(B4a)가 읽는다(-452).
+        // 종류·남은 시간은 Player 것이지만 원인은 거는 쪽인 우리만 안다. 장부는 Host 것이라 복제한다.
+        [Networked] public byte IncapacitationCauseState { get; private set; }
+
         // 좌석 번호 + 1 — 0 은 「안 타고 있다」(423). 자세는 복제하지 않는다. 번호만 보내고 앵커는 각 피어가
         // 자기 자동차에서 찾는다 — 자동차 트랜스폼이 이미 복제되므로 출발 연출 1초 동안에도 좌석이 정확히 따라간다.
         [Networked] public byte SeatSlotState { get; private set; }
@@ -347,6 +351,7 @@ namespace GetOut.Interaction.Network
             SyncWeaponLoadout();
             SyncApplyingCableTie();
             SyncSeat();
+            SyncIncapacitationCause();
             // 입력 권한자의 입력만 도착한다(Host는 전원 것을 받는다).
             if (GetInput(out PlayerInputData input))
             {
@@ -363,6 +368,7 @@ namespace GetOut.Interaction.Network
             SyncWeaponLoadout();
             SyncApplyingCableTie();
             SyncSeat();
+            SyncIncapacitationCause();
         }
 
         private void ProcessInput(in PlayerInputData input)
@@ -710,6 +716,9 @@ namespace GetOut.Interaction.Network
             if (effect.Incapacitation != IncapacitationKind.None)
             {
                 damageable.ApplyIncapacitation(effect.Incapacitation, effect.IncapacitationSeconds, DamageSourceKind.OwnerAttack);
+                // 무엇에 당했는지는 여기서만 안다 — Player 에게 넘기는 DamageSourceKind 는 OwnerAttack
+                // 하나라 마취총과 테이저가 같은 값이 된다(개인 상태 표시 B4a, -452).
+                _context.IncapacitationCauses.NoteApplied(victimId, effect.Incapacitation, CauseOfWeapon(weapon.Kind));
                 cancelReason = effect.Incapacitation == IncapacitationKind.Asleep ? HoldCancelReason.Sleep : HoldCancelReason.Incapacitated;
             }
             if (effect.Damage > 0f || effect.KnockbackMeters > 0f)
@@ -1216,11 +1225,50 @@ namespace GetOut.Interaction.Network
             }
             bool hasRemaining = _incapacitationQuery.TryGetKnockoutRemaining(out float remaining);
             bool restrained = _restraint != null && _restraint.IsRestrained;
-            ActorStatusFeed.Publish(SceneHandle, new ActorStatusState(true, kind, hasRemaining, hasRemaining ? remaining : 0f, restrained), this);
+            ActorStatusFeed.Publish(SceneHandle,
+                new ActorStatusState(true, kind, hasRemaining, hasRemaining ? remaining : 0f, restrained,
+                    (IncapacitationCause)IncapacitationCauseState),
+                this);
         }
 
         private IIncapacitationQuery _incapacitationQuery;
         private NetworkRestraintAuthority _restraint;
+
+        // 무기 종류 → 원인. 상태를 거는 무기는 둘뿐이고, 근접은 상태를 걸지 않는다(피해만).
+        private static IncapacitationCause CauseOfWeapon(EquipmentKind weapon)
+        {
+            switch (weapon)
+            {
+                case EquipmentKind.TranquilizerGun: return IncapacitationCause.TranquilizerGun;
+                case EquipmentKind.TaserGun: return IncapacitationCause.TaserGun;
+                default: return IncapacitationCause.Unknown;
+            }
+        }
+
+        // 지금 걸린 행동 불가의 원인 복제(Host, 매 틱) — 바뀔 때만 쓴다.
+        //
+        // 장부가 「적어 둔 종류가 지금 종류와 같을 때만」 답하므로(IncapacitationCauseLedger), 상태가
+        // 풀리거나 다른 것으로 바뀌면 여기서도 Unknown 이 된다. Host 가 쓰는 이유는 장부가 Host 것이기
+        // 때문이고, UI 는 이 복제값을 릴레이의 발행으로 읽는다.
+        private void SyncIncapacitationCause()
+        {
+            if (_incapacitationQuery == null)
+            {
+                _incapacitationQuery = GetComponent<IIncapacitationQuery>();
+            }
+            IncapacitationKind kind = IncapacitationKind.None;
+            if (_incapacitationQuery != null && !_incapacitationQuery.TryGetIncapacitation(out kind))
+            {
+                kind = IncapacitationKind.None;
+            }
+            byte cause = _context != null
+                ? (byte)_context.IncapacitationCauses.CauseOf(ActorIds.From(Object.InputAuthority), kind)
+                : (byte)IncapacitationCause.Unknown;
+            if (IncapacitationCauseState != cause)
+            {
+                IncapacitationCauseState = cause;
+            }
+        }
 
         // 내가 붙들고 있는 홀드의 진행을 UI 가 읽는 자리(입력 권한자 피어, 매 프레임) — 아홉 번째 표면.
         //
