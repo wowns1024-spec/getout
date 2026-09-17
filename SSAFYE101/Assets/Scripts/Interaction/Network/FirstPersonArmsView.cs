@@ -106,19 +106,20 @@ namespace GetOut.Interaction.Network
         // 소총은 오른팔을 접고 왼팔을 뻗어야 왼손이 총열 밑 앞쪽을 받친다 — 팔 길이가 같으니 오른손이 어깨 가까이
         // 있어야 왼손이 그만큼 앞으로 나간다. 3인칭의 받침 자리(오른손 앞 37cm)는 이 팔로는 못 닿아 절반쯤(RifleSupportStretch)만
         // 쓴다. 권총은 두 손을 모아 앞으로 곧게 뻗는다(사용자 요청: 손을 0.5 까지, 양쪽 대칭으로 손잡이를 감쌈).
-        public static Vector3 RifleHandLocal = new Vector3(0.12f, -0.22f, 0.40f);
-        public static Vector3 PistolHandLocal = new Vector3(0.03f, -0.22f, 0.50f);
+        // y -0.25: 오른손만 3cm 더 아래(사용자 요청 2026-09-17). 총과 왼손은 GunLiftInHand 3cm 로 되올려 제자리.
+        public static Vector3 RifleHandLocal = new Vector3(0.12f, -0.25f, 0.40f);
+        public static Vector3 PistolHandLocal = new Vector3(0.03f, -0.25f, 0.50f);
         public static float RifleSupportStretch = 0.90f;
         // 왼손을 총열보다 더 아래로(m) — 받침 자리 그대로면 왼 주먹이 총몸과 겹친다(사용자 지적 2026-09-17).
         public static float RifleSupportDrop = 0.03f;
         // 총을 주먹 위로 띄우는 양(손 +Z = 총의 위, m) — 주먹이 총을 감싸는 게 아니라 총이 주먹 위에 얹히게.
         // 1인칭 소켓에만 건다(3인칭 손은 축이 달라 같은 값이 다른 곳으로 간다).
-        public static float GunLiftInHand = 0f;
+        public static float GunLiftInHand = 0.03f;
         // 왼손을 총에서 옆으로 벌리는 양(m) — 두 팔이 붙어 총과 겹쳐 보였다(사용자: "팔 사이 벌리면", "딱 총 면이랑 맞닿게").
         public static float GunHandSpread = 0.05f;
         // 총을 오른손에서 <b>총의 왼쪽</b>으로 미는 양(m) — 오른 주먹과 총 사이를 벌린다(사용자: "오른손과 총 사이를 벌리면
         // 완벽"). 총은 오른손 소켓의 자식이라 소켓을 손 안에서 옆으로 옮겨야 한다. 왼손은 총을 따라 같이 간다.
-        public static float GunSideGap = 0.04f;
+        public static float GunSideGap = 0.06f;
         // 손가락이 앞에서 안쪽으로 꺾이는 각도. 0 이면 손가락이 정면, 90 이면 정확히 안쪽(손목이 너무 꺾여 보인다).
         public static float GunGripInwardDegrees = 40f;
 
@@ -605,16 +606,19 @@ namespace GetOut.Interaction.Network
             // 3인칭 계산에서 가져오는 것은 총의 각도(aimRot)와 「오른손에서 왼손까지」의 상대 자리뿐이다.
             bool rifle = kind == HeldItemKind.TranquilizerGun;
             Vector3 rightHand = eye.TransformPoint(rifle ? RifleHandLocal : PistolHandLocal);
-            Vector3 leftHand = rightHand + (supportPos - aimPos) * (rifle ? RifleSupportStretch : 1f)
-                               - eye.up * (rifle ? RifleSupportDrop : 0f);
+            // 총은 오른손 소켓의 자식이라 오른손을 옮기면 총도 같이 간다. 총을 오른손에서 떼는 것은 소켓을 손 안에서
+            // 옮기는 것뿐이다 — 옆으로(GunSideGap) 그리고 위로(GunLiftInHand). 왼손은 <b>총</b>을 따라간다, 오른손이 아니라.
+            Vector3 aimUpAxis = -(aimRot * Vector3.right);
+            Vector3 gunOffset = -(aimRot * Vector3.up) * GunSideGap + aimUpAxis * GunLiftInHand;
+            Vector3 leftHand = rightHand + gunOffset
+                               + (supportPos - aimPos) * (rifle ? RifleSupportStretch : 1f)
+                               - eye.up * (rifle ? RifleSupportDrop : 0f)
+                               - eye.right * GunHandSpread;
             // 반동은 손 목표에 얹는다 — 손이 카메라 기준 자리에 박혀 있어 리그를 밀어도 총이 안 움직였다(사용자 지적).
             // 두 손이 같이 밀리니 총도 같이 밀린다. 뒤로 5cm, 위로 살짝.
             Vector3 kick = eye.forward * (-RecoilBackMeters * _recoil) + eye.up * (RecoilUpMeters * _recoil);
-            // 벌리는 것은 왼손뿐이다 — 총은 오른손 소켓의 자식이라 오른손을 옮기면 총도 같이 간다.
-            // 총 자체는 소켓을 옆으로 옮겨(GunSideGap) 오른손에서 떼고, 왼손은 그 총을 따라간다.
-            Vector3 gunSide = -(aimRot * Vector3.up) * GunSideGap;
             rightHand += kick;
-            leftHand += kick + gunSide - eye.right * GunHandSpread;
+            leftHand += kick;
             float armLength = Vector3.Distance(_fpRightUpperArm.position, _fpRightLowerArm.position)
                               + Vector3.Distance(_fpRightLowerArm.position, _fpRightHand.position);
             // 팔꿈치는 양쪽 다 바깥·아래·뒤 — 팔이 화면 아래 양쪽 모서리에서 들어온다.
@@ -642,7 +646,7 @@ namespace GetOut.Interaction.Network
             Transform socket = _fpRightHand.Find("HeldItemSocket");
             if (socket != null)
             {
-                socket.localPosition = _fpRightHand.InverseTransformVector(gunSide) + new Vector3(0f, 0f, GunLiftInHand);
+                socket.localPosition = _fpRightHand.InverseTransformVector(gunOffset);
             }
         }
 
