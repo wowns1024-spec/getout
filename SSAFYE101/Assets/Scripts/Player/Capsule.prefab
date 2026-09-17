@@ -191,6 +191,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: GetOut.Player::GetOut.Player.PlayerMovementController
   settings: {fileID: 11400000, guid: 3259b47202e897b4a86f0d7e2d2f38f8, type: 2}
+  attackSwingClip: {fileID: 7400000, guid: b25d4914b18445b2bb0f064c0ba81751, type: 2}
 --- !u!114 &4433578025599098476
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -309,10 +310,18 @@ MonoBehaviour:
   _HeldSlotState: 0
   _HeldTrapKindState: 0
   _HeldEquipmentKindState: 0
+  _AttackSequenceState: 0
+  _AttackWeaponState: 0
   _OperatingSafeState:
     RawValue: 0
   _CanUseTrapsState:
     RawValue: 0
+  _BasicWeaponItemIdState: 0
+  _BasicWeaponKindState: 0
+  _BasicWeaponAmmoState: 0
+  _FreeSlotItemIdState: 0
+  _FreeSlotKindState: 0
+  _FreeSlotAmmoState: 0
 --- !u!114 &-1853522402987096077
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -360,6 +369,14 @@ MonoBehaviour:
     Prefab: {fileID: 6159803966052039404, guid: bc064a2eee1c73f41a05805f48bca57f, type: 3}
   - Kind: 3
     Prefab: {fileID: 6931517795406786562, guid: 0995835ac3173844db6cc61666446734, type: 3}
+  - Kind: 4
+    Prefab: {fileID: 7042344832467412847, guid: 0ae62accb8a3eb842a9d180879cf248d, type: 3}
+  - Kind: 5
+    Prefab: {fileID: 7042344832467412847, guid: dd72aa383c13d474187c6cba7abe1d2b, type: 3}
+  - Kind: 6
+    Prefab: {fileID: 7042344832467412847, guid: 77e5044a1ad291a40884db554381d462, type: 3}
+  - Kind: 7
+    Prefab: {fileID: 6159803966052039404, guid: 023483804c908df47b4be92f2658062b, type: 3}
   _attachPlaceholderPreview: 1
   _IsPlacing:
     RawValue: 0
