@@ -937,6 +937,10 @@ namespace GetOut.Network
             SceneManager.sceneLoaded += HandleSceneLoadedForLog;
             SceneManager.sceneUnloaded += HandleSceneUnloadedForLog;
 
+            // 구간의 시작을 글로 남긴다. 검증에서 분모를 세는 계측 도구는 설치 시점이
+            // 여기와 달라, 이 줄이 없으면 「몇 건 차이가 정상인가」를 매번 추정하게 된다.
+            Debug.Log(SceneActivityLog.Started(), this);
+
             // 지금 씬을 기본값으로 잡아둔다. Bootstrap 에서 초기화하면 Bootstrap 이 들어간다.
             // 로비로 넘어갈 때 SetNetworkScene 으로 바뀐다.
             //
@@ -3439,6 +3443,16 @@ namespace GetOut.Network
             _partyReturnInFlight = false;
             _matchSceneActive = false;
 
+            // 씬 활동 로그가 들고 있던 옛 국면을 여기서 버린다 (S15P21E101-451).
+            //
+            // ★ 세션 경계다. 이 값이 넘어가면 다음 방의 로비 씬 로드 줄에
+            // 「국면=Ended(마지막)」 이 붙어, 경기가 한 번도 없었던 세션이
+            // 경기가 끝난 세션처럼 읽힌다.
+            //
+            // 파티 복귀는 여기를 지나지 않는다 — 로비를 나가는 것이 아니라 다시 세운다.
+            // 그래서 게임 씬이 내려갈 때의 「Ended(마지막)」 은 그대로 살아 있다.
+            _lastSeenPhase = null;
+
             // 제공을 「닫고」 나서 비운다. 아래 Clear 도 제공을 내리지만 알림을 안 내서,
             // 이 경로로만 끝나면 화면이 결과를 띄운 채 남는다 — 씬 전환으로 끝날 때는
             // 늘 알리는데 세션이 끊겨 끝날 때만 조용했다.
@@ -3525,6 +3539,13 @@ namespace GetOut.Network
             // 구독을 먼저 뺀다. 빼기는 멱등이라 구독한 적 없는 인스턴스에서도 안전하고,
             // 대리자는 대상 인스턴스까지 같아야 지워지므로 Awake 에서 버려진 중복
             // 인스턴스가 살아남은 쪽의 구독을 지우지 못한다.
+            //
+            // ★ 구간의 끝을 글로 남긴 뒤에 뺀다. 종료할 때 이 컴포넌트와 검증용 계측
+            // 도구 중 누가 먼저 파괴되는지는 유니티가 보장하지 않는다 — 그래서
+            // 「마지막 해체가 이 로그에 있나 없나」가 판마다 갈린다. 구간을 적어 두면
+            // 세는 쪽이 그 한 건을 추정하지 않고 읽을 수 있다.
+            if (_instance == this) { Debug.Log(SceneActivityLog.Stopped(), this); }
+
             SceneManager.sceneLoaded -= HandleSceneLoadedForLog;
             SceneManager.sceneUnloaded -= HandleSceneUnloadedForLog;
 

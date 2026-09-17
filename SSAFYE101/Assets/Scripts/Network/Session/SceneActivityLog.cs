@@ -48,17 +48,23 @@ namespace GetOut.Network
         /// </summary>
         public const string StalePhaseMark = "(마지막)";
 
-        /// <summary>
-        /// 씬이 열렸다. <paramref name="mode"/> 는 유니티가 주는 값 그대로다.
+        /// <summary>씬이 열렸다. <paramref name="mode"/> 는 유니티가 주는 값 그대로다.</summary>
+        /// <param name="phase">
+        /// 경기 국면. <b><c>null</c> 은 「한 번도 본 적이 없다」는 뜻이다.</b>
+        /// <see cref="NetworkServices.CurrentMatchPhase"/> 는 경기 백엔드가 없을 때도
+        /// <see cref="MatchPhase.Preparation"/> 을 돌려주므로 그대로 넘기면 안 된다 —
+        /// 로비 줄에 「준비 국면」이 적히고, 읽는 사람은 경기가 있었다고 믿는다.
+        /// </param>
+        /// <param name="phaseObservedNow">
+        /// <b>지금 물어서 얻은 값인가.</b> 거짓이면 <see cref="StalePhaseMark"/> 꼬리표가 붙는다.
         ///
         /// <para>
-        /// <b><paramref name="phase"/> 가 <c>null</c> 이면 「경기가 없다」는 뜻이다.</b>
-        /// <see cref="NetworkServices.CurrentMatchPhase"/> 는 경기 백엔드가 없을 때
-        /// <see cref="MatchPhase.Preparation"/> 을 돌려주는데, 그것을 그대로 찍으면
-        /// <b>로비에서도 「준비 국면」이라고 적힌다.</b> 그 줄을 나중에 읽는 사람은
-        /// 경기가 있었다고 믿는다 — 없는 국면은 없다고 적는다.
+        /// ⚠️ <b>확실하지 않으면 거짓을 넘긴다.</b> 죽은 경기의 옛값에 참을 넘기면
+        /// <b>끝난 경기가 살아 있는 것처럼 찍힌다</b> — 이 함수가 막으려는 오독이 그것이다.
+        /// 게임 씬 해체는 언제나 거짓이다(경기 백엔드가 씬보다 먼저 사라진다).
         /// </para>
-        /// </summary>
+        /// </param>
+        /// <param name="tick">틱. <b><c>null</c> 은 「러너가 없다」는 뜻이다.</b> 0 은 유효한 틱이라 0 으로 채우면 안 된다.</param>
         public static string Loaded(
             string sceneName, int buildIndex, int sceneHandle,
             LoadSceneMode mode, MatchPhase? phase, bool phaseObservedNow, int? tick)
@@ -70,11 +76,37 @@ namespace GetOut.Network
         /// 없는 칸을 비워 두지 않고 아예 안 적는 쪽을 골랐다. 빈 칸은 「모드가 없다」와
         /// 「모드를 못 읽었다」를 가르지 못한다.
         /// </summary>
+        /// <param name="phase">경기 국면. <c>null</c> 은 「한 번도 본 적이 없다」 — <see cref="Loaded"/> 와 같다.</param>
+        /// <param name="phaseObservedNow">
+        /// 지금 물어서 얻은 값인가. <b>게임 씬 해체는 언제나 거짓이다</b> —
+        /// 경기 백엔드가 씬보다 먼저 사라져 그 순간에는 물어볼 곳이 없다.
+        /// </param>
+        /// <param name="tick">틱. <c>null</c> 은 「러너가 없다」 — <see cref="Loaded"/> 와 같다.</param>
         public static string Unloaded(
             string sceneName, int buildIndex, int sceneHandle,
             MatchPhase? phase, bool phaseObservedNow, int? tick)
             => $"씬 해체 — 이름={Name(sceneName)} 번호={buildIndex} " +
                $"국면={Phase(phase, phaseObservedNow)} 틱={Tick(tick)} 핸들={sceneHandle}";
+
+        /// <summary>
+        /// 기록을 시작했다 — 이 줄 <b>뒤부터</b> 씬 활동이 남는다.
+        ///
+        /// <para>
+        /// <b>구간을 짐작하지 않게 하려고 찍는다.</b> 이 로그와 검증용 계측 도구는
+        /// 설치·해체 시점이 서로 다르고, 특히 종료할 때 둘 중 누가 먼저 죽는지
+        /// 유니티가 보장하지 않는다. 구간이 글로 남아 있지 않으면 세는 쪽이
+        /// <b>「몇 건 차이가 나는 게 정상인가」를 매번 다시 추정</b>하게 된다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>머리말이 씬 활동 줄과 겹치지 않는다.</b> 「씬 로드 —」·「씬 해체 —」로
+        /// 세는 정규식에 이 줄이 걸리면 분자가 조용히 부풀어 오른다.
+        /// </para>
+        /// </summary>
+        public static string Started() => "씬 활동 기록 시작 — 이 줄 뒤부터 로드·해체가 남는다";
+
+        /// <summary>기록을 멈췄다 — 이 줄 <b>뒤의</b> 씬 활동은 이 로그에 없다. 이유는 <see cref="Started"/> 에 있다.</summary>
+        public static string Stopped() => "씬 활동 기록 종료 — 이 줄 뒤의 로드·해체는 남지 않는다";
 
         /// <summary>
         /// 빈 이름을 눈에 보이는 표시로 바꾼다.

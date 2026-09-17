@@ -144,5 +144,24 @@ namespace GetOut.Network.Tests
             Assert.That(unloaded.StartsWith("씬 해체 —"), Is.True);
             Assert.That(unloaded.StartsWith("씬 로드"), Is.False);
         }
+
+        // 구간 표시가 활동 줄로 세어지면 분자가 조용히 부풀어 오른다.
+        // 세는 쪽은 「씬 로드 —」·「씬 해체 —」로 잡으므로 그 둘에 안 걸려야 한다.
+        [Test]
+        public void 구간_표시는_활동_줄로_세어지지_않는다()
+        {
+            foreach (var mark in new[] { SceneActivityLog.Started(), SceneActivityLog.Stopped() })
+            {
+                Assert.That(mark.StartsWith("씬 로드 —"), Is.False, mark);
+                Assert.That(mark.StartsWith("씬 해체 —"), Is.False, mark);
+            }
+        }
+
+        [Test]
+        public void 구간_표시_둘은_서로_다르다()
+        {
+            Assert.That(SceneActivityLog.Started(), Is.Not.EqualTo(SceneActivityLog.Stopped()),
+                "시작과 끝이 같은 줄이면 구간을 못 가른다.");
+        }
     }
 }
