@@ -1,0 +1,32 @@
+[
+  {
+    "peer": 0,
+    "logExceptionMatches": 0,
+    "observerErrorCount": 0,
+    "error": ""
+  },
+  {
+    "peer": 1,
+    "logExceptionMatches": 0,
+    "observerErrorCount": 0,
+    "error": ""
+  },
+  {
+    "peer": 2,
+    "logExceptionMatches": 0,
+    "observerErrorCount": 0,
+    "error": ""
+  },
+  {
+    "peer": 3,
+    "logExceptionMatches": 0,
+    "observerErrorCount": 0,
+    "error": ""
+  },
+  {
+    "peer": 4,
+    "logExceptionMatches": 0,
+    "observerErrorCount": 0,
+    "error": ""
+  }
+]

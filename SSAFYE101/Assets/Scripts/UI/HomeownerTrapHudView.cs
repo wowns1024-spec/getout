@@ -7,6 +7,7 @@ namespace GetOut.UI
 {
     /// <summary>집주인 함정 표시 전용. 제품 생성·입력·월드 모델·Host 판정 연결은 S362에서 담당한다.</summary>
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(110)] // 탈출 공지 배치 이후, 일반 Prompt 표시 이전에 영역을 게시한다.
     public sealed class HomeownerTrapHudView : MonoBehaviour
     {
         private sealed class Slot
@@ -45,7 +46,11 @@ namespace GetOut.UI
         private void OnDestroy() { Unsubscribe(); ReleasePresentation(); }
         private void ReleasePresentation()
         {
-            if (_presentationScene.HasValue) TrapWheelPresentation.SetOpen(_presentationScene.Value, this, false);
+            if (_presentationScene.HasValue)
+            {
+                TrapWheelPresentation.SetOpen(_presentationScene.Value, this, false);
+                HudFeedbackLayout.Release(_presentationScene.Value, this);
+            }
             _presentationScene = null;
         }
         private void PublishPresentation()
@@ -53,6 +58,7 @@ namespace GetOut.UI
             int scene = gameObject.scene.handle;
             if (_presentationScene != scene) { ReleasePresentation(); _presentationScene = scene; }
             TrapWheelPresentation.SetOpen(scene, this, WheelVisible);
+            HudFeedbackLayout.SetCentralFeedback(scene, this, isActiveAndEnabled && _snapshot?.Visible == true && ShowMicro());
         }
         public void Bind(IHomeownerTrapHudSource source)
         {
@@ -71,13 +77,13 @@ namespace GetOut.UI
         private void Refresh()
         {
             _snapshot = _source?.CurrentSnapshot;
-            PublishPresentation();
             if (_snapshot != null && _feedbackId != _snapshot.FeedbackId)
             {
                 _feedbackId = _snapshot.FeedbackId;
                 float duration = _snapshot.FeedbackDurationSeconds;
                 _feedbackEndsAt = Time.unscaledTimeAsDouble + (float.IsNaN(duration) || float.IsInfinity(duration) ? 0 : Mathf.Max(0, duration));
             }
+            PublishPresentation();
             _dirty = true;
             if (_snapshot?.Visible != true) { _root.gameObject.SetActive(false); AccessibleText = string.Empty; }
         }
@@ -85,6 +91,7 @@ namespace GetOut.UI
         {
             // 씬 이동도 이전 씬의 표시 소유권을 남기지 않는다. 객체 탐색·할당은 하지 않는다.
             PublishPresentation();
+            _notice.anchoredPosition = new Vector2(0, HudFeedbackLayout.TrapNoticeTop(gameObject.scene.handle));
             if (Time.unscaledTimeAsDouble >= _feedbackEndsAt)
             {
                 _notice.gameObject.SetActive(false);
@@ -103,6 +110,10 @@ namespace GetOut.UI
         }
         public int CandidateAt(Vector2 localWheelPoint) => _snapshot?.ShowWheel != true ? -1 :
             HomeownerTrapRadialLayout.HitTest(localWheelPoint, _snapshot.Items.Count, _snapshot.WheelAnchorIndex);
+        public Vector2 WheelScreenCenter => RectTransformUtility.WorldToScreenPoint(HudCanvas.worldCamera, _wheel.position);
+        public int CandidateAtScreenPoint(Vector2 point) =>
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(_wheel, point, HudCanvas.worldCamera, out var local)
+                ? CandidateAt(local) : -1;
 
         private void RenderStrip()
         {
@@ -115,11 +126,12 @@ namespace GetOut.UI
             _trapIcon.gameObject.SetActive(valid);
             if (valid) _trapIcon.texture = Icon(item);
             float details = Mathf.Max(70, Mathf.Max(_name.preferredWidth, Mathf.Max(_quantity.preferredWidth, _availability.preferredWidth))) + 4;
-            _selection.gameObject.SetActive(s.Items?.Count > 1);
+            bool showSelection = s.Items?.Count > 1 && !string.IsNullOrEmpty(s.SelectionBinding);
+            _selection.gameObject.SetActive(showSelection);
             _selectionHint.text = s.SelectionHint;
             float bindingWidth = Key(_selectionKey, s.SelectionBinding, false);
             Set(_selectionHint.rectTransform, bindingWidth + 12, 0, _selectionHint.preferredWidth, 40);
-            float selectWidth = s.Items?.Count > 1 ? bindingWidth + 12 + _selectionHint.preferredWidth + 16 : 0;
+            float selectWidth = showSelection ? bindingWidth + 12 + _selectionHint.preferredWidth + 16 : 0;
             float iconWidth = valid ? 64 : 0;
             float width = selectWidth + iconWidth + details;
             Set(_strip, -48, 44, width, 124);
@@ -155,7 +167,17 @@ namespace GetOut.UI
                 slot.Root.anchoredPosition = selected ? direction * 24 : Vector2.zero;
                 slot.Fill.Configure(angle - span / 2, angle + span / 2, 128, 288, LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, .81f));
                 slot.Border.Configure(angle - span / 2, angle + span / 2, 126, 290, selected ? LobbyUiTokens.PlayfulYellow : LobbyUiTokens.WithAlpha(LobbyUiTokens.WarmIvory, .78f), true, !selected);
-                slot.Content.anchoredPosition = direction * 220 + new Vector2(0, direction.y < -.5f ? 92 : 80);
+                bool compact = count >= 6;
+                float contentWidth = compact ? 144 : 180;
+                slot.Content.sizeDelta = new Vector2(contentWidth, compact ? 132 : 172);
+                slot.Content.anchoredPosition = compact ? direction * 208 + Vector2.up * 64 :
+                    direction * 220 + new Vector2(0, direction.y < -.5f ? 92 : 80);
+                float iconSize = compact ? 64 : 72;
+                Set(slot.Icon.rectTransform, (contentWidth - iconSize) * .5f, 0, iconSize, iconSize);
+                slot.Name.enableAutoSizing = compact; slot.Name.fontSizeMin = 16; slot.Name.fontSizeMax = compact ? 20 : 22;
+                slot.Name.fontSize = compact ? 20 : 22; slot.Count.fontSize = compact ? 20 : 22;
+                Set(slot.Name.rectTransform, 0, compact ? -68 : -78, contentWidth, compact ? 32 : 36);
+                Set(slot.Count.rectTransform, 0, compact ? -98 : -118, contentWidth, compact ? 34 : 58);
                 slot.Icon.texture = Icon(s.Items[i]); slot.Name.text = s.Items[i].Name; slot.Count.text = s.Items[i].Quantity;
                 slot.Name.color = selected ? LobbyUiTokens.PlayfulYellow : LobbyUiTokens.WarmIvory;
                 slot.Arrow.gameObject.SetActive(selected);
@@ -174,6 +196,13 @@ namespace GetOut.UI
             Set(_release.rectTransform, -full / 2 + key + 12, -320, _release.preferredWidth, 40);
             Set(_cancel.rectTransform, -210, -368, 420, 28);
         }
+        private bool ShowMicro()
+        {
+            var s = _snapshot;
+            return s != null && s.State != HomeownerTrapHudState.Idle &&
+                s.State != HomeownerTrapHudState.PlacementComplete && s.State != HomeownerTrapHudState.RecoveryComplete &&
+                !s.ShowWheel && (s.State != HomeownerTrapHudState.Cancelled || Time.unscaledTimeAsDouble < _feedbackEndsAt);
+        }
         private void RenderFeedback()
         {
             var s = _snapshot;
@@ -181,11 +210,11 @@ namespace GetOut.UI
             bool hold = s.State == HomeownerTrapHudState.Placing || s.State == HomeownerTrapHudState.Recovering;
             bool blocked = s.State == HomeownerTrapHudState.PlacementBlocked || s.State == HomeownerTrapHudState.RecoveryBlocked;
             bool feedbackAlive = Time.unscaledTimeAsDouble < _feedbackEndsAt;
-            bool micro = s.State != HomeownerTrapHudState.Idle && !complete && !s.ShowWheel && (s.State != HomeownerTrapHudState.Cancelled || feedbackAlive);
+            bool micro = ShowMicro();
             _micro.gameObject.SetActive(micro); _notice.gameObject.SetActive(complete && !s.ShowWheel && feedbackAlive);
             _noticeTitle.text = s.ActionLabel; _noticeDetail.text = s.DetailLabel;
             float noticeWidth = Mathf.Max(_noticeTitle.preferredWidth, _noticeDetail.preferredWidth) + 72;
-            Set(_notice, 0, -150, noticeWidth, 64);
+            Set(_notice, 0, HudFeedbackLayout.TrapNoticeTop(gameObject.scene.handle), noticeWidth, 64);
             Set(_noticeTitle.rectTransform, 52, -4, noticeWidth - 64, 28);
             Set(_noticeDetail.rectTransform, 52, -33, noticeWidth - 64, 22);
             if (!micro) return;
@@ -207,14 +236,19 @@ namespace GetOut.UI
             _statusIcon.gameObject.SetActive(warning || available);
             _statusIcon.texture = LobbyUiResources.LoadUiIcon(warning ? "trap-hud-warning" : "trap-hud-success");
             _statusIcon.color = warning ? LobbyUiTokens.Warning : LobbyUiTokens.Success;
-            float lead = showProgress || warning || available ? 48 : 0;
             float key = Key(_actionKey, s.ActionBinding, blocked);
-            float width = Mathf.Max(180, Mathf.Max(lead + _action.preferredWidth, key + 8 + _detail.preferredWidth) + 16);
+            float iconStart = key > 0 ? key + 20 : 10;
+            float lead = iconStart + (showProgress ? 46 : warning || available ? 36 : 0);
+            float width = Mathf.Max(180, lead + Mathf.Max(_action.preferredWidth, _detail.preferredWidth) + 12);
             Set(_micro, 0, -68, width, 70);
-            Set(_action.rectTransform, lead + 8, 0, width - lead - 16, 30);
-            Set((RectTransform)_actionKey.transform.parent, 8, -38, key, 28);
-            Set(_detail.rectTransform, key > 0 ? key + 16 : 8, -36, width - (key > 0 ? key + 24 : 16), 32);
-            Set(_statusIcon.rectTransform, 16, -3, 24, 24);
+            Set(_action.rectTransform, lead, -5, width - lead - 8, 30);
+            Set((RectTransform)_actionKey.transform.parent, 10, -21, key, 28);
+            Set(_detail.rectTransform, lead, -35, width - lead - 8, 32);
+            Set(_statusIcon.rectTransform, iconStart, -23, 24, 24);
+            Set(_track.rectTransform, iconStart + 17, -35, 34, 34);
+            Set(_progress.rectTransform, iconStart + 17, -35, 34, 34);
+            _percent.fontSize = 12;
+            Set(_percent.rectTransform, iconStart, -18, 34, 34);
         }
         private float Key(TMP_Text label, string text, bool disabled)
         {

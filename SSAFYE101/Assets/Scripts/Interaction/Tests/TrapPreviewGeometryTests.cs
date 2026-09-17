@@ -64,6 +64,23 @@ namespace GetOut.Interaction.Tests
 
             AssertNear(new Vector3(1f, 2f, 3f), preview.DetectionCenter, "중심");
             Assert.IsTrue(preview.DetectionFrontOnly);
+            Assert.IsFalse(preview.HasTile, "타일 스냅을 모르는 호출부는 타일이 없다");
+        }
+
+        [Test]
+        public void 붕괴_미리보기는_꺼질_타일의_발자국을_싣는다()
+        {
+            // 자리는 타일 윗면 중심이고, UI 는 이 사각형을 타일 위에 그린다 — 설치 자리와 뚫리는 자리가 같아 보이게.
+            Vector3 tileTop = new Vector3(4f, 0f, -6f);
+            Vector3 tileSize = new Vector3(3.96f, 0.2f, 3.96f);
+            var preview = new TrapPlacementPreview(true, true, false, HoldDenyReason.None, TrapKind.Collapse,
+                tileTop, Quaternion.identity, 0.6f, tileTop + Vector3.up * 0.3f, true, null,
+                hasTile: true, tileCenter: tileTop, tileSize: tileSize);
+
+            Assert.IsTrue(preview.HasTile);
+            AssertNear(tileTop, preview.TileCenter, "타일 중심");
+            AssertNear(tileSize, preview.TileSize, "타일 크기");
+            AssertNear(preview.Position, preview.TileCenter, "자리 = 타일 윗면 중심");
         }
 
         [Test]

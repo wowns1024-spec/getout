@@ -6,6 +6,7 @@ using static GetOut.UI.PersonalStatusHudElements;
 namespace GetOut.UI
 {
     /// <summary>S358 표시 상태·진행률 계약과 전환기를 재사용한 구조 전용 배치. 입력을 받지 않는다.</summary>
+    [DefaultExecutionOrder(120)]
     public sealed class RescueHudView : MonoBehaviour
     {
         private readonly InteractionPromptPresentation _presentation = new();
@@ -69,11 +70,12 @@ namespace GetOut.UI
         {
             if (!_allowed) return;
             _presentation.Advance(Time.unscaledDeltaTime);
-            _panel.gameObject.SetActive(_presentation.Alpha > 0); _group.alpha = _presentation.Alpha;
+            bool showing = _presentation.Alpha > 0 && !HudFeedbackLayout.HasCentralFeedback(gameObject.scene.handle);
+            _panel.gameObject.SetActive(showing); _group.alpha = _presentation.Alpha;
             var size = ((RectTransform)transform).rect.size;
             if (_revision != _presentation.Revision || size != _size)
             { _revision = _presentation.Revision; _size = size; Render(_presentation.Displayed); }
-            if (_presentation.Alpha == 0) AccessibleText = "";
+            if (!showing) { AccessibleText = ""; _revision = -1; }
         }
         private void Render(InteractionPromptSnapshot s)
         {

@@ -55,9 +55,22 @@ namespace GetOut.Interaction.Network
         // "정원은 도둑 전원인 최대 4명" — 집주인에게는 후보가 아니다(역할 분리 2026-09-06).
         public override bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole) => requesterRole == PlayerRole.Thief;
 
+        // 러너별 등록부(전 피어) — 좌석 앵커를 찾는 쪽이 클라이언트라 Host 전용으로 두면 못 찾는다.
+        // 자동차는 한 경기에 하나지만 하네스가 한 프로세스에 러너를 여럿 띄우므로 러너로 가른다(419 와 같은 문법).
+        // Context.CarAuthority 는 Host 전용으로 남긴다 — 그쪽은 장부를 직접 비우는 어댑터가 쓰는 자리다.
+        private static readonly Dictionary<NetworkRunner, NetworkCarAuthority> ByRunner =
+            new Dictionary<NetworkRunner, NetworkCarAuthority>();
+
+        public static NetworkCarAuthority FindInRunner(NetworkRunner runner) =>
+            runner != null && ByRunner.TryGetValue(runner, out NetworkCarAuthority car) && car != null ? car : null;
+
         public override void Spawned()
         {
             base.Spawned();
+            if (Runner != null)
+            {
+                ByRunner[Runner] = this;
+            }
             if (!HasStateAuthority || Context == null)
             {
                 return;
@@ -65,6 +78,15 @@ namespace GetOut.Interaction.Network
             // 이탈 정리처럼 좌석 장부를 직접 비우는 다른 어댑터가 복제 동기화를 부를 수 있게 자기 등록.
             Context.CarAuthority = this;
             SyncSeatState();
+        }
+
+        public override void Despawned(NetworkRunner runner, bool hasState)
+        {
+            if (runner != null && ByRunner.TryGetValue(runner, out NetworkCarAuthority mine) && mine == this)
+            {
+                ByRunner.Remove(runner);
+            }
+            base.Despawned(runner, hasState);
         }
 
         // --- 좌석 읽기(전 피어) — Player 파트의 구독 지점 ---
