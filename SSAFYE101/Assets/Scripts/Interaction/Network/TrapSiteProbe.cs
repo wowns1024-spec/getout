@@ -168,6 +168,10 @@ namespace GetOut.Interaction.Network
         // <b>그리고 "뭐라도 있으면 참"이 아니다.</b> 떨어진다는 것이 이 함정의 전부라, 한 층을
         // 내려가지 못하는 낙차는 함정이 아니라 턱이다. 실측 층 간격은 2층→1층 4.65m, 1층→지하
         // 3.5m 이고 위의 가짜 자리는 0.10m 였다 — 그 사이에 선을 긋는다.
+        //
+        // <b>타일과 함께 꺼지는 조각도 낙차가 아니다.</b> 지하 천장 슬래브를 타일 크기로 쪼갠 조각이
+        // 타일 바로 아래 깔려 있으면 붕괴가 그것도 같이 끈다(FloorCollapseView) — 그러니 여기서도
+        // 건너뛰고 그 밑까지 잰다. 조각인지는 붕괴 쪽과 같은 술어(CollapseCompanion)로 본다.
         private static bool HasSpaceBelow(Vector3 point, Collider surface, PhysicsScene physics)
         {
             if (surface == null)
@@ -183,6 +187,10 @@ namespace GetOut.Interaction.Network
                 if (BelowHits[i].collider == null || BelowHits[i].collider == surface)
                 {
                     continue;   // 딛고 선 타일 자신은 낙차가 아니다
+                }
+                if (CollapseCompanion.IsCompanion(BelowHits[i].collider, surface, CollapseCompanion.DefaultMaxSpanMeters))
+                {
+                    continue;   // 타일과 함께 꺼질 조각 — 그 밑을 본다
                 }
                 if (BelowHits[i].distance < nearest)
                 {
