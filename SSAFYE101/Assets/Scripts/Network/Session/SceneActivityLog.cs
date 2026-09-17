@@ -1,0 +1,116 @@
+using UnityEngine.SceneManagement;
+
+namespace GetOut.Network
+{
+    /// <summary>
+    /// 씬 로드·해체 한 건을 제품 로그 한 줄로 만든다. 상태를 들고 있지 않은 순수 함수다.
+    ///
+    /// <para>
+    /// <b>줄을 만드는 일을 여기로 뺀 이유는 표를 그리기 위해서다.</b> 이 계산이
+    /// <see cref="NetworkServices"/> 안에 있으면 씬을 실제로 열지 않고는 확인할 수 없고,
+    /// 그러면 「로드일 때와 해체일 때가 같은 모양인가」를 눈으로 대조하게 된다.
+    /// <see cref="MatchPhaseRules"/> 를 뺀 것과 같은 이유다.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>로드와 해체를 한 함수로 합치지 않는다.</b> 유니티의
+    /// <see cref="SceneManager.sceneUnloaded"/> 는 <see cref="LoadSceneMode"/> 를 주지 않는다 —
+    /// 합치면 해체에 넘길 모드가 없어서 「없는 값」을 지어내거나 의미 없는 기본값을
+    /// 흘려보내게 된다. <b>함수를 둘로 두면 그 자리가 타입으로 막힌다.</b>
+    /// </para>
+    ///
+    /// <para>
+    /// <b>모르는 열거값에 던지지 않는다.</b> <see cref="MatchPhaseRules.ResolveByTime"/> 쪽은
+    /// 전이표가 조용히 틀리는 것을 막으려고 던지지만, 여기는 로그다 —
+    /// <b>로그를 만들다 예외가 나면 그 예외가 씬 콜백 사슬을 끊는다.</b> 뒤에 걸린
+    /// 다른 구독자가 같이 죽으므로, 모르는 값은 그대로 찍고 넘어간다.
+    /// </para>
+    /// </summary>
+    public static class SceneActivityLog
+    {
+        /// <summary>이름이 빈 씬을 찍을 때 쓰는 표시. 러너가 만드는 씬이 그렇다(번호 -1).</summary>
+        public const string NamelessScene = "(이름없음)";
+
+        /// <summary>경기 국면을 한 번도 본 적이 없을 때 찍는 표시. 로비·부트스트랩이 그렇다.</summary>
+        public const string NoPhase = "없음";
+
+        /// <summary>틱을 물어볼 수 없을 때 찍는 표시. 러너가 없으면 그렇다.</summary>
+        public const string NoTick = "없음";
+
+        /// <summary>
+        /// 지금 물어본 값이 아니라 <b>마지막으로 본 값</b>이라는 꼬리표.
+        ///
+        /// <para>
+        /// <b>게임 씬이 내려갈 때가 이 경우다.</b> 경기 백엔드가 씬보다 먼저 사라지므로
+        /// 그 순간에는 국면을 못 묻는다. 그렇다고 「없음」으로 적으면
+        /// <b>경기가 없었던 것처럼 읽힌다</b> — 정작 가장 알고 싶은 줄이 그 줄이다.
+        /// </para>
+        /// </summary>
+        public const string StalePhaseMark = "(마지막)";
+
+        /// <summary>
+        /// 씬이 열렸다. <paramref name="mode"/> 는 유니티가 주는 값 그대로다.
+        ///
+        /// <para>
+        /// <b><paramref name="phase"/> 가 <c>null</c> 이면 「경기가 없다」는 뜻이다.</b>
+        /// <see cref="NetworkServices.CurrentMatchPhase"/> 는 경기 백엔드가 없을 때
+        /// <see cref="MatchPhase.Preparation"/> 을 돌려주는데, 그것을 그대로 찍으면
+        /// <b>로비에서도 「준비 국면」이라고 적힌다.</b> 그 줄을 나중에 읽는 사람은
+        /// 경기가 있었다고 믿는다 — 없는 국면은 없다고 적는다.
+        /// </para>
+        /// </summary>
+        public static string Loaded(
+            string sceneName, int buildIndex, int sceneHandle,
+            LoadSceneMode mode, MatchPhase? phase, bool phaseObservedNow, int? tick)
+            => $"씬 로드 — 이름={Name(sceneName)} 번호={buildIndex} 모드={mode} " +
+               $"국면={Phase(phase, phaseObservedNow)} 틱={Tick(tick)} 핸들={sceneHandle}";
+
+        /// <summary>
+        /// 씬이 내려갔다. <b>모드 칸이 없다</b> — 유니티가 해체에는 주지 않는다.
+        /// 없는 칸을 비워 두지 않고 아예 안 적는 쪽을 골랐다. 빈 칸은 「모드가 없다」와
+        /// 「모드를 못 읽었다」를 가르지 못한다.
+        /// </summary>
+        public static string Unloaded(
+            string sceneName, int buildIndex, int sceneHandle,
+            MatchPhase? phase, bool phaseObservedNow, int? tick)
+            => $"씬 해체 — 이름={Name(sceneName)} 번호={buildIndex} " +
+               $"국면={Phase(phase, phaseObservedNow)} 틱={Tick(tick)} 핸들={sceneHandle}";
+
+        /// <summary>
+        /// 빈 이름을 눈에 보이는 표시로 바꾼다.
+        /// <b>그대로 두면 「이름= 번호=-1」 이 되어 칸이 빠진 것처럼 보인다.</b>
+        /// </summary>
+        private static string Name(string sceneName)
+            => string.IsNullOrEmpty(sceneName) ? NamelessScene : sceneName;
+
+        /// <summary>
+        /// 국면 칸. 세 상태를 가른다.
+        ///
+        /// <code>
+        /// 지금 물어봤다        Intrusion
+        /// 지금은 못 묻고 옛값   Ended(마지막)
+        /// 한 번도 못 봤다      없음
+        /// </code>
+        ///
+        /// <b>가운데를 「없음」으로 접으면 안 된다.</b> 게임 씬 해체가 늘 그 경우인데,
+        /// 그러면 경기가 끝난 판과 경기가 없던 판이 같은 줄이 된다.
+        /// </summary>
+        private static string Phase(MatchPhase? phase, bool observedNow)
+        {
+            if (phase.HasValue == false) { return NoPhase; }
+
+            return observedNow ? phase.Value.ToString() : phase.Value + StalePhaseMark;
+        }
+
+        /// <summary>
+        /// 틱 칸. 러너가 없으면 <see cref="NoTick"/> 이다.
+        ///
+        /// <para>
+        /// <b>0 으로 접지 않는다.</b> 0 은 유효한 틱이라, 세션이 없을 때와 세션이 막 선
+        /// 첫 틱이 같은 줄이 된다 — 이 로그가 가르려는 것이 바로 그 구간이다.
+        /// </para>
+        /// </summary>
+        private static string Tick(int? tick)
+            => tick.HasValue ? tick.Value.ToString() : NoTick;
+    }
+}

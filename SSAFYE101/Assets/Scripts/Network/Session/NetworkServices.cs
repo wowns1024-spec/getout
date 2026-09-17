@@ -273,6 +273,22 @@ namespace GetOut.Network
         private FusionMatchBackend _matchBackend;
 
         /// <summary>
+        /// 마지막으로 읽은 경기 국면. 씬 활동 로그에만 쓴다 (S15P21E101-451).
+        ///
+        /// <para>
+        /// <b>판정에는 쓰지 않는다.</b> 이 값은 백엔드가 사라진 뒤에도 남으므로
+        /// 「지금 국면」이 아니다. 지금 국면은 <see cref="CurrentMatchPhase"/> 로 묻고,
+        /// 물어볼 수 있는지는 <see cref="IsMatchPhaseReady"/> 가 답한다.
+        /// </para>
+        ///
+        /// <para>
+        /// 안 비운다 — 다음 경기가 서면 <see cref="PhaseForLog"/> 가 새 값으로 덮는다.
+        /// 그 사이의 줄은 옛값이라는 꼬리표를 달고 나가므로 헷갈리지 않는다.
+        /// </para>
+        /// </summary>
+        private MatchPhase? _lastSeenPhase;
+
+        /// <summary>
         /// 등록된 경기 시작 조건 검사. 백엔드가 뜨기 전에 등록될 수 있어 여기서 들고 있다가
         /// 붙는 순간 넘긴다.
         /// </summary>
@@ -908,6 +924,18 @@ namespace GetOut.Network
 
             _instance = this;
             DontDestroyOnLoad(gameObject);
+
+            // 씬 활동을 제품 로그에 남긴다 (S15P21E101-451).
+            //
+            // ⚠️ 이 줄이 없으면 씬 활동 여섯 중 하나만 찍힌다. Fusion 이 주관하는 전환만
+            // RunnerCallbackRelay 로 오고(SceneLoadStarting), Bootstrap·로비 해체처럼
+            // SceneManager 가 직접 도는 것은 관측할 통로가 없었다.
+            //
+            // 여기가 자리인 이유 — 위 두 가드를 통과한 인스턴스가 하나뿐이고,
+            // 이 오브젝트는 DontDestroyOnLoad 라 씬을 넘어 살아 있다. 그래서
+            // 「씬이 바뀌는 동안 구독이 끊기는」 구간이 없다.
+            SceneManager.sceneLoaded += HandleSceneLoadedForLog;
+            SceneManager.sceneUnloaded += HandleSceneUnloadedForLog;
 
             // 지금 씬을 기본값으로 잡아둔다. Bootstrap 에서 초기화하면 Bootstrap 이 들어간다.
             // 로비로 넘어갈 때 SetNetworkScene 으로 바뀐다.
@@ -3494,7 +3522,90 @@ namespace GetOut.Network
 
         private void OnDestroy()
         {
+            // 구독을 먼저 뺀다. 빼기는 멱등이라 구독한 적 없는 인스턴스에서도 안전하고,
+            // 대리자는 대상 인스턴스까지 같아야 지워지므로 Awake 에서 버려진 중복
+            // 인스턴스가 살아남은 쪽의 구독을 지우지 못한다.
+            SceneManager.sceneLoaded -= HandleSceneLoadedForLog;
+            SceneManager.sceneUnloaded -= HandleSceneUnloadedForLog;
+
             if (_instance == this) { _instance = null; }
+        }
+
+        /// <summary>
+        /// 씬이 열렸다 — 한 줄 남긴다 (S15P21E101-451).
+        ///
+        /// <para>
+        /// <b>줄을 만드는 일은 <see cref="SceneActivityLog"/> 가 한다.</b> 여기서는 값만 모은다.
+        /// 국면은 <see cref="IsMatchPhaseReady"/> 로 걸러서 넘긴다 —
+        /// <see cref="CurrentMatchPhase"/> 가 경기 백엔드 없이도 값을 돌려주므로,
+        /// 그대로 넘기면 로비 줄에 「Preparation」이 찍힌다.
+        /// </para>
+        /// </summary>
+        private void HandleSceneLoadedForLog(Scene scene, LoadSceneMode mode)
+        {
+            var phase = PhaseForLog(out var observedNow);
+
+            Debug.Log(
+                SceneActivityLog.Loaded(
+                    scene.name, scene.buildIndex, scene.handle, mode, phase, observedNow, TickForLog()),
+                this);
+        }
+
+        /// <summary>씬이 내려갔다 — 한 줄 남긴다. 모드 칸이 없는 이유는 <see cref="SceneActivityLog.Unloaded"/> 에 있다.</summary>
+        private void HandleSceneUnloadedForLog(Scene scene)
+        {
+            var phase = PhaseForLog(out var observedNow);
+
+            Debug.Log(
+                SceneActivityLog.Unloaded(
+                    scene.name, scene.buildIndex, scene.handle, phase, observedNow, TickForLog()),
+                this);
+        }
+
+        /// <summary>
+        /// 로그에 실을 국면과 「지금 물어본 값인가」.
+        ///
+        /// <para>
+        /// <b>게임 씬이 내려갈 때는 경기 백엔드가 이미 없다.</b> 파티 복귀 경로는
+        /// <see cref="RestorePreGameScene"/> 안에서 백엔드를 놓은 뒤에 씬을 전파하고,
+        /// 클라이언트에서는 유니티가 씬 오브젝트를 먼저 파괴한 뒤
+        /// <c>sceneUnloaded</c> 를 낸다. 그래서 그 줄에서 물으면 언제나 못 읽는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>그 줄이 제일 알고 싶은 줄이라 마지막 값을 들고 있는다.</b> 「없음」으로
+        /// 적으면 경기가 끝난 판과 경기가 없던 판이 같은 줄이 된다.
+        /// 옛값이라는 것은 <see cref="SceneActivityLog.StalePhaseMark"/> 로 드러난다.
+        /// </para>
+        /// </summary>
+        private MatchPhase? PhaseForLog(out bool observedNow)
+        {
+            if (IsMatchPhaseReady)
+            {
+                _lastSeenPhase = CurrentMatchPhase;
+                observedNow = true;
+
+                return _lastSeenPhase;
+            }
+
+            observedNow = false;
+
+            return _lastSeenPhase;
+        }
+
+        /// <summary>
+        /// 로그에 실을 틱. 러너가 없으면 <c>null</c> 이다.
+        ///
+        /// <para>
+        /// <b>0 으로 채우지 않는다.</b> 0 은 유효한 틱이라, 세션 밖의 씬 활동과
+        /// 세션이 막 선 첫 틱의 씬 활동이 같은 줄이 된다 — 이 로그가 가르려는 구간이다.
+        /// </para>
+        /// </summary>
+        private int? TickForLog()
+        {
+            var runner = _sessionBackend?.ActiveRunner;
+
+            return runner == null ? (int?)null : runner.Tick;
         }
     }
 }

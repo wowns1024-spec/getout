@@ -1,0 +1,148 @@
+using NUnit.Framework;
+using UnityEngine.SceneManagement;
+
+namespace GetOut.Network.Tests
+{
+    /// <summary>
+    /// 씬 활동 로그 한 줄의 모양을 표로 고정한다.
+    ///
+    /// <para>
+    /// <b>이 줄은 사람이 세는 대상이다.</b> 티켓의 완료 조건이 「분모(콜백 횟수)와
+    /// 분자(로그 줄 수)가 같다」인데, 줄 모양이 갈리면 세는 쪽이 정규식을 두 벌 들게 된다.
+    /// 그래서 머리말(<c>씬 로드</c> · <c>씬 해체</c>)과 칸 이름을 여기서 잠근다.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>해체에는 모드 칸이 없다.</b> 유니티가 <c>sceneUnloaded</c> 에 주지 않기 때문이고,
+    /// 그것이 사고가 아니라 설계라는 것을 아래 테스트가 못 박는다.
+    /// </para>
+    /// </summary>
+    public class SceneActivityLogTests
+    {
+        [Test]
+        public void 로드는_Single_모드를_그대로_적는다()
+        {
+            var line = SceneActivityLog.Loaded(
+                "Lobby", 1, -7162, LoadSceneMode.Single, MatchPhase.Preparation, true, 847);
+
+            Assert.That(line, Is.EqualTo(
+                "씬 로드 — 이름=Lobby 번호=1 모드=Single 국면=Preparation 틱=847 핸들=-7162"));
+        }
+
+        [Test]
+        public void 로드는_Additive_모드를_그대로_적는다()
+        {
+            var line = SceneActivityLog.Loaded(
+                "Game Main", 2, -7176, LoadSceneMode.Additive, MatchPhase.Intrusion, true, 9242);
+
+            Assert.That(line, Is.EqualTo(
+                "씬 로드 — 이름=Game Main 번호=2 모드=Additive 국면=Intrusion 틱=9242 핸들=-7176"));
+        }
+
+        [Test]
+        public void 해체는_모드_칸이_없다()
+        {
+            var line = SceneActivityLog.Unloaded("Lobby", 1, -7162, MatchPhase.Preparation, true, 847);
+
+            Assert.That(line, Is.EqualTo(
+                "씬 해체 — 이름=Lobby 번호=1 국면=Preparation 틱=847 핸들=-7162"));
+            Assert.That(line, Does.Not.Contain("모드"),
+                "해체에는 유니티가 모드를 주지 않는다. 칸이 생겼다면 없는 값을 지어낸 것이다.");
+        }
+
+        // ── 국면 세 상태 ──────────────────────────────────────────────
+        //
+        // 「지금 물어본 값」·「마지막으로 본 값」·「한 번도 못 본 값」이 서로 다른 줄이어야 한다.
+        // 가운데를 「없음」으로 접으면 경기가 끝난 판과 경기가 없던 판이 같아진다.
+
+        [Test]
+        public void 국면을_한_번도_못_봤으면_없음이다()
+        {
+            var line = SceneActivityLog.Loaded(
+                "Lobby", 1, -7162, LoadSceneMode.Single, null, false, null);
+
+            Assert.That(line, Does.Contain($"국면={SceneActivityLog.NoPhase}"));
+            Assert.That(line, Does.Not.Contain("국면=Preparation"),
+                "경기가 없을 때 Preparation 을 찍으면 없는 경기를 있었다고 적는 것이다.");
+        }
+
+        // 게임 씬이 내려갈 때가 늘 이 경우다 — 경기 백엔드가 씬보다 먼저 사라진다.
+        [Test]
+        public void 지금_못_물으면_마지막_값에_꼬리표를_단다()
+        {
+            var line = SceneActivityLog.Unloaded("Game Main", 2, -7176, MatchPhase.Ended, false, 22288);
+
+            Assert.That(line, Does.Contain($"국면=Ended{SceneActivityLog.StalePhaseMark}"));
+        }
+
+        [Test]
+        public void 지금_물어본_국면에는_꼬리표가_없다()
+        {
+            var line = SceneActivityLog.Unloaded("Game Main", 2, -7176, MatchPhase.Ended, true, 22288);
+
+            Assert.That(line, Does.Contain("국면=Ended "));
+            Assert.That(line, Does.Not.Contain(SceneActivityLog.StalePhaseMark),
+                "지금 읽은 값에 「마지막」을 붙이면 살아 있는 경기를 끝난 것처럼 읽게 한다.");
+        }
+
+        // ── 틱 ────────────────────────────────────────────────────────
+
+        // 0 은 유효한 틱이다. 러너가 없을 때 0 을 찍으면 세션 밖 씬 활동과
+        // 세션이 막 선 첫 틱의 씬 활동이 같은 줄이 된다.
+        [Test]
+        public void 틱을_못_물으면_없음이다()
+        {
+            var line = SceneActivityLog.Loaded(
+                "Bootstrap", 0, 5, LoadSceneMode.Single, null, false, null);
+
+            Assert.That(line, Does.Contain($"틱={SceneActivityLog.NoTick}"));
+        }
+
+        [Test]
+        public void 틱_0_은_없음과_다른_줄이_된다()
+        {
+            var 없음 = SceneActivityLog.Loaded("A", 0, 1, LoadSceneMode.Single, null, false, null);
+            var 영 = SceneActivityLog.Loaded("A", 0, 1, LoadSceneMode.Single, null, false, 0);
+
+            Assert.That(영, Does.Contain("틱=0"));
+            Assert.That(없음, Is.Not.EqualTo(영),
+                "세션이 없는 것과 틱 0 은 다른 사실이다.");
+        }
+
+        // ── 나머지 ────────────────────────────────────────────────────
+
+        // 러너가 만드는 씬이 이 모양이다 — 이름이 비고 번호가 -1 이다.
+        // 실측에서 실제로 나왔다 (2026-09-17 팀 판, 「해체 — 러너 씬(#-1)」).
+        [Test]
+        public void 이름이_비면_표시로_바꾼다()
+        {
+            var line = SceneActivityLog.Unloaded(string.Empty, -1, 12345, MatchPhase.Ended, false, 22288);
+
+            Assert.That(line, Does.Contain($"이름={SceneActivityLog.NamelessScene}"));
+            Assert.That(line, Does.Not.Contain("이름= "),
+                "빈 이름을 그대로 두면 칸이 빠진 것처럼 보인다.");
+        }
+
+        [Test]
+        public void 이름이_null_이어도_던지지_않는다()
+        {
+            Assert.That(
+                () => SceneActivityLog.Loaded(null, 0, 1, LoadSceneMode.Single, MatchPhase.Preparation, true, 0),
+                Throws.Nothing,
+                "로그를 만들다 던지면 그 예외가 씬 콜백 사슬을 끊는다.");
+        }
+
+        // 머리말은 세는 쪽이 정규식으로 잡는 자리다. 둘이 서로의 접두사가 되면 안 된다 —
+        // 「씬 로드」로 세면서 「씬 로드 완료」 같은 줄이 생기면 분자가 조용히 부풀어 오른다.
+        [Test]
+        public void 두_머리말은_서로의_접두사가_아니다()
+        {
+            var loaded = SceneActivityLog.Loaded("A", 0, 1, LoadSceneMode.Single, MatchPhase.Preparation, true, 0);
+            var unloaded = SceneActivityLog.Unloaded("A", 0, 1, MatchPhase.Preparation, true, 0);
+
+            Assert.That(loaded.StartsWith("씬 로드 —"), Is.True);
+            Assert.That(unloaded.StartsWith("씬 해체 —"), Is.True);
+            Assert.That(unloaded.StartsWith("씬 로드"), Is.False);
+        }
+    }
+}
