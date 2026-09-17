@@ -176,6 +176,8 @@ namespace GetOut.Interaction.Network
         public WeaponUseRule WeaponRule { get; private set; }
 
         public RestraintLedger Restraints { get; private set; }
+        // 행동 불가의 원인(Host) — 거는 어댑터가 적고 릴레이가 읽어 복제한다(개인 상태 표시 B4a).
+        public IncapacitationCauseLedger IncapacitationCauses { get; private set; }
         public CarSeats CarSeats { get; private set; }
         public MoneyBagLedger MoneyBag { get; private set; }
         public EquipmentInventory Equipment { get; private set; }
@@ -487,6 +489,7 @@ namespace GetOut.Interaction.Network
         private void Awake()
         {
             Restraints = new RestraintLedger();
+            IncapacitationCauses = new IncapacitationCauseLedger();
             CarSeats = new CarSeats(new CarEscapeSettings(_carDepartureHoldSeconds, _maxInteractDistance, _carSeatCount));
             MoneyBag = new MoneyBagLedger(Restraints, new MoneyBagSettings(_repickupBlockSeconds, _maxInteractDistance));
             WeaponSettings weaponSettings = new WeaponSettings(
@@ -595,10 +598,14 @@ namespace GetOut.Interaction.Network
             // 근접 무기보다 세게 잡았다. 기절은 주지 않는다 — 미는 것으로 끝내야 밀려난 곳이
             // 값이 되고, 기절까지 주면 그 조합을 볼 수 없다.
             //
-            // 원점이 함정 자리라 벽에서 바깥으로 밀린다(318의 방향 축). 설치 자세가 로컬
-            // 위쪽을 표면 법선에 맞추므로 팔이 나가는 방향과 밀리는 방향이 같다 — 연출과
+            // 원점이 설치면 법선이라 벽에서 곧장 바깥으로 밀린다(318의 방향 축). 설치 자세가
+            // 로컬 위쪽을 표면 법선에 맞추므로 팔이 나가는 방향과 밀리는 방향이 같다 — 연출과
             // 판정이 어긋나지 않는다. 복도 끝을 막는 벽에 깔면 되밀리고 옆벽에 깔면 옆으로
             // 밀리므로, 어느 쪽으로 밀지를 집주인이 벽으로 고른다(사용자 확정 2026-09-13).
+            //
+            // 함정 자리를 원점으로 쓰던 것을 법선으로 바꿨다 — 자리를 쓰면 방향이 "자리 →
+            // 피해자"라 비스듬히 지나가는 사람은 그만큼 옆으로 밀리고 감지 반경 가장자리에서는
+            // 벽을 따라 미끄러졌다. 집주인이 고른 것은 벽이므로 방향도 벽만 본다.
             //
             // 바나나의 "진행 방향 반대"를 쓰면 벽을 따라 앞으로 미끄러져 벽 함정의 뜻이
             // 사라지고, 바나나와 축도 겹친다.
@@ -624,7 +631,7 @@ namespace GetOut.Interaction.Network
                     dropsMoneyBag: true,
                     consumedOnTrigger: false,
                     knockbackDistanceMeters: _punchKnockbackMeters,
-                    knockbackOrigin: TrapKnockbackOrigin.TrapPosition,
+                    knockbackOrigin: TrapKnockbackOrigin.SurfaceNormal,
                     incapacitationSeconds: _punchStunSeconds),
                 rearmSeconds: _punchRearmSeconds));
             // 바닥 붕괴 — 밟으면 그 자리 타일이 꺼진다. 효과 축은 거의 비어 있다: 떨어지는 것은

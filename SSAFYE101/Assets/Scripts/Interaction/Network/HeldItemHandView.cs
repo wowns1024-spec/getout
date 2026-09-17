@@ -194,14 +194,14 @@ namespace GetOut.Interaction.Network
                 // 회전 목표만 안 먹었다 — 손 각도가 애니메이션 그대로라 총이 위로 섰다.
                 // 그래서 팔 위치는 유니티 IK(가중치·관절 한계)에 맡기고 손목 각도만 여기서 쓴다.
                 ApplyWristOnly(animator);
-                KeepTrapUpright();
+                KeepMeasuredUpright();
                 return;
             }
             if (wantPose)
             {
                 ApplyTwoHandedPose(transform, animator, _socket, _applied);
             }
-            KeepTrapUpright();
+            KeepMeasuredUpright();
         }
 
         // 한 손으로 드는 것의 쥔 각도를 바로잡는다.
@@ -668,12 +668,12 @@ namespace GetOut.Interaction.Network
                 : new Vector3(grip.LocalPosition.x, 0f, grip.LocalPosition.z);
             _model.transform.localRotation = Quaternion.Euler(grip.LocalEuler);
             _model.transform.localScale = Vector3.one * grip.Scale;
-            _trapUpright = TrapFitOf(kind, out float trapSize);
-            if (_trapUpright)
+            _measuredUpright = MeasuredFitOf(kind, out float trapSize);
+            if (_measuredUpright)
             {
-                FitToHand(_model.transform, trapSize, out _trapBottom, out _trapFactor);
-                _trapPalm = grip.LocalPosition;
-                KeepTrapUpright();
+                FitToHand(_model.transform, trapSize, out _measuredBottom, out _measuredFactor);
+                _measuredPalm = grip.LocalPosition;
+                KeepMeasuredUpright();
             }
 
 
@@ -730,6 +730,17 @@ namespace GetOut.Interaction.Network
             {
                 return null;
             }
+            // <b>돈보따리는 세계에 있는 그 자루에서 빌린다.</b> 한 판에 하나뿐인 실물이라 프리팹을
+            // 따로 둘 이유가 없고, 바닥에 놓인 자루와 손에 든 자루가 달라 보이면 그게 버그다
+            // (바닥 장비를 빌리는 것과 같은 이유). 운반 중에는 실물 쪽 렌더러가 꺼져 있으므로
+            // 사본에서 다시 켠다 — InstantiateVisualOnly 가 한다.
+            if (kind == HeldItemKind.MoneyBag)
+            {
+                MoneyBagCarryView carry = context.MoneyBagAuthority != null
+                    ? context.MoneyBagAuthority.GetComponent<MoneyBagCarryView>()
+                    : null;
+                return carry != null ? carry.CarriedVisual : null;
+            }
             NetworkEquipmentManager manager = context.GetComponent<NetworkEquipmentManager>();
             GameObject prefab = manager != null ? manager.GroundItemModelSource : null;
             if (prefab == null)
@@ -741,10 +752,13 @@ namespace GetOut.Interaction.Network
             return found != null ? found.gameObject : null;
         }
 
-        // 재서 맞추는 함정(여섯 전부)과 그 가장 긴 변(소켓 기준 m — 손 뼈 축척 약 1.22 가 곱해진다).
+        // 재서 맞추는 종류(함정 여섯 + 돈보따리)와 그 가장 긴 변(소켓 기준 m — 손 뼈 축척 약 1.22 가 곱해진다).
         // 실물 크기가 제각각이라(레고 1.1m, 펀치 1.3m, 밀가루 2.4m) 상수로는 어떤 것은 파묻히고 어떤 것은 팔뚝만 했다.
         // 슬라임은 납작해서 조금 크게(사용자 요청).
-        private static bool TrapFitOf(HeldItemKind kind, out float size)
+        //
+        // 돈보따리는 이 목록에서 <b>가장 크다</b> — 훔친 돈 자루는 한눈에 보여야 하고, 들면 다른 것을
+        // 아무것도 못 하는 물건이라 손을 꽉 채우는 편이 맞다.
+        private static bool MeasuredFitOf(HeldItemKind kind, out float size)
         {
             switch (kind)
             {
@@ -755,15 +769,16 @@ namespace GetOut.Interaction.Network
                 case HeldItemKind.TrapPunch: size = 0.20f; return true;
                 case HeldItemKind.TrapFlour: size = 0.24f; return true;
                 case HeldItemKind.TrapBounce: size = 0.20f; return true;
+                case HeldItemKind.MoneyBag: size = 0.40f; return true;
                 default: size = 0f; return false;
             }
         }
 
-        // 손에 든 함정의 자세 — 재서 맞출 때 남겨 두는 값. KeepTrapUpright 가 매 프레임 쓴다.
-        private bool _trapUpright;
-        private Vector3 _trapBottom;
-        private float _trapFactor = 1f;
-        private Vector3 _trapPalm;
+        // 손에 든 함정의 자세 — 재서 맞출 때 남겨 두는 값. KeepMeasuredUpright 가 매 프레임 쓴다.
+        private bool _measuredUpright;
+        private Vector3 _measuredBottom;
+        private float _measuredFactor = 1f;
+        private Vector3 _measuredPalm;
 
         // <b>함정은 바닥에 놓인 그대로 든다 — 위가 늘 세계의 위(바닥 법선)다.</b>
         //
@@ -772,9 +787,9 @@ namespace GetOut.Interaction.Network
         // 그래서 매 프레임 세계 위를 함정의 위로 잡고, 앞은 손가락이 뻗는 쪽(소켓 +Y)을 수평으로 눕힌 방향으로
         // 잡는다 — 몸을 돌리면 같이 돈다. 경계의 바닥 가운데는 손바닥 자리에 둔다.
         // 3인칭에서도 같다(남이 든 함정도 똑바로 보인다).
-        private void KeepTrapUpright()
+        private void KeepMeasuredUpright()
         {
-            if (!_trapUpright || _model == null || _socket == null)
+            if (!_measuredUpright || _model == null || _socket == null)
             {
                 return;
             }
@@ -789,13 +804,13 @@ namespace GetOut.Interaction.Network
             }
             Transform model = _model.transform;
             model.rotation = Quaternion.LookRotation(forward.normalized, Vector3.up);
-            model.localPosition = _trapPalm - model.localRotation * (_trapBottom * _trapFactor);
+            model.localPosition = _measuredPalm - model.localRotation * (_measuredBottom * _measuredFactor);
         }
 
         // <b>함정은 재서 맞춘다 — 상수 축척이 아니라.</b>
         //
         // 렌더러 경계를 재서 가장 긴 변이 정해진 크기가 되게 줄인다. 경계의 <b>바닥 가운데</b>(프리팹 기준)를
-        // 돌려주면 KeepTrapUpright 가 그 점을 손바닥 자리에 둔다. 가운데를 맞췄더니 흩어진 레고 조각이 손 위
+        // 돌려주면 KeepMeasuredUpright 가 그 점을 손바닥 자리에 둔다. 가운데를 맞췄더니 흩어진 레고 조각이 손 위
         // 허공에 떴다(사용자 지적) — 바닥에 놓인 물건은 바닥으로 놓아야 한다. 피벗이 어디 있든 상관없다.
         private static void FitToHand(Transform model, float size, out Vector3 bottomCenter, out float factor)
         {
@@ -867,7 +882,7 @@ namespace GetOut.Interaction.Network
             switch (kind)
             {
                 // 함정 — 설치된 실물을 그대로 빌려 오므로 <b>그 크기 그대로면 손보다 크다.</b>
-                // 넷은 FitToHand 가 실물을 재서 축척·자세·자리를 정한다(TrapFitOf). 자리는 손바닥 — 손가락 쪽으로
+                // 넷은 FitToHand 가 실물을 재서 축척·자세·자리를 정한다(MeasuredFitOf). 자리는 손바닥 — 손가락 쪽으로
                 // 조금 올려 쥔 것처럼 보이게 한다.
                 case HeldItemKind.TrapLego:
                 case HeldItemKind.TrapBanana:
@@ -877,6 +892,10 @@ namespace GetOut.Interaction.Network
                 case HeldItemKind.TrapFlour:
                 case HeldItemKind.TrapBounce:
                     return new Grip(new Vector3(0f, 0.05f, 0.06f), Vector3.zero, 1f);
+                // 돈보따리 — 함정과 같은 문법으로 재서 맞춘다(실물에서 빌려 오므로 크기가 제각각인 것도 같다).
+                // 자루는 무거운 물건이라 손가락 앞으로 밀지 않고 손바닥 위에 얹는다.
+                case HeldItemKind.MoneyBag:
+                    return new Grip(new Vector3(0f, 0.06f, 0.04f), Vector3.zero, 1f);
                 // 야구방망이 — 손잡이가 +X 쪽(얇은 끝)이라 +90 이다. -90 이면 굵은 타격부를 쥔다.
                 // 0.8 × 0.9 × 1.22 = 약 0.88m.
                 case HeldItemKind.BaseballBat:
@@ -993,6 +1012,14 @@ namespace GetOut.Interaction.Network
             }
             // 원본은 바닥 프리팹에서 꺼져 있다(GroundItemKindView 가 켜는 구조라 기본이 비활성).
             model.SetActive(true);
+            // <b>렌더러도 켠다.</b> 꺼지는 방식이 출처마다 다르다 — 바닥 장비는 오브젝트를 끄고,
+            // 돈보따리는 렌더러를 끈다(운반 중에는 실물을 안 그리고 손이 그린다). 사본은 그 끈 상태를
+            // 그대로 물려받으므로 여기서 켜 주지 않으면 손이 빈 채로 보인다.
+            Renderer[] copied = model.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < copied.Length; i++)
+            {
+                copied[i].enabled = true;
+            }
             model.transform.SetParent(socket, false);
             Destroy(staging);
             return model;

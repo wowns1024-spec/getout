@@ -16,10 +16,17 @@ namespace GetOut.Interaction.Network
     //   바닥(운반 뒤)   보따리 형태(_view) — 누군가 들었다 놓은 것이라 자루째 바닥에 있다.
     //   운반 중        Host가 뿌리를 운반자 아바타 자리로 매 틱 옮긴다 — NetworkTransform이
     //                  복제하므로 거리·시야 판정이 보는 위치가 운반자와 같아진다.
-    //                  전 피어는 표시 자식을 운반자 아바타에 직접 붙인다 — 뿌리 복제는
-    //                  보간 한 박자 늦어 몸과 자루가 어긋나 보인다.
+    //                  <b>그리는 것은 우리가 아니라 손이다</b> — 아래를 보라.
     //
-    // 부착 지점은 아바타 뿌리 + 오프셋(등 뒤). Player 파트가 운반 전용 앵커를 내면 교체.
+    // <b>운반 중 표시는 손에 든 것 체계가 맡는다(-450).</b> 예전에는 여기서 표시 자식을 운반자 뿌리
+    // + 오프셋(등 뒤 어깨 높이)에 붙였다. 그 자리는 1인칭에서 영영 시야 밖이라 「들었는지 본인이
+    // 모른다」가 됐고(사용자 지적 2026-09-17), 오프셋 값도 캡슐 보정(-395) 전 뿌리(몸 중앙) 기준이라
+    // 지금은 머리 위를 가리킨다.
+    //
+    // 그래서 운반 중에는 실물 자루를 <b>그리지 않는다.</b> 대신 HeldItemHandView 가 이 자루를 원본으로
+    // 손 소켓에 사본을 걸고(CarriedVisual), 1인칭 팔도 같은 값(HeldItem)으로 선다. 자루를 둘로 보이게
+    // 하지 않으려면 한쪽은 꺼져 있어야 하고, 실물 쪽이 꺼지는 쪽이다 — 판정이 보는 것은 뿌리의 자리지
+    // 렌더러가 아니기 때문이다(뿌리는 그대로 운반자를 따라간다).
     [RequireComponent(typeof(NetworkMoneyBagAuthority))]
     public sealed class MoneyBagCarryView : NetworkBehaviour
     {
@@ -32,8 +39,13 @@ namespace GetOut.Interaction.Network
         [SerializeField] private Transform _untouchedView;
         [SerializeField] private Renderer[] _untouchedRenderers;
         private Collider[] _colliders = System.Array.Empty<Collider>();
-        // 운반자 뿌리 기준 오프셋 — 등 뒤 어깨 높이.
-        [SerializeField] private Vector3 _carryLocalOffset = new Vector3(0f, 1.1f, -0.35f);
+        // 운반 중 뿌리를 운반자 어디에 둘지 — 표시가 아니라 <b>판정이 보는 자리</b>다(거리·시야).
+        // 몸 한가운데면 충분하다. 손에 보이는 자루는 HeldItemHandView 가 따로 건다.
+        [SerializeField] private Vector3 _carryLocalOffset = new Vector3(0f, 0.9f, 0f);
+
+        // 손에 걸 원본 — HeldItemHandView 가 사본을 떠 간다(실물을 옮기지 않는 이유는 뿌리가
+        // NetworkTransform 의 것이고 판정도 그 자리를 보기 때문이다).
+        public GameObject CarriedVisual => _view != null ? _view.gameObject : null;
 
         private NetworkMoneyBagAuthority _moneyBag;
         private Vector3 _viewRestLocalPosition;
@@ -92,17 +104,14 @@ namespace GetOut.Interaction.Network
             bool untouchedOnGround = location == MoneyBagLocation.OnGround
                 && !_moneyBag.HasBeenCarried && _untouchedView != null;
             SetVisible(_untouchedRenderers, untouchedOnGround);
-            SetVisible(_renderers, location == MoneyBagLocation.Carried
-                || (location == MoneyBagLocation.OnGround && !untouchedOnGround));
+            // 운반 중에는 끈다 — 그 자루는 손이 그린다(HeldItemHandView, -450).
+            SetVisible(_renderers, location == MoneyBagLocation.OnGround && !untouchedOnGround);
             if (_view == null)
             {
                 return;
             }
-            if (location == MoneyBagLocation.Carried && TryGetCarrier(out Transform carrier))
-            {
-                _view.SetPositionAndRotation(carrier.TransformPoint(_carryLocalOffset), carrier.rotation);
-                return;
-            }
+            // 표시 자식은 늘 제자리다. 운반 중에 뿌리가 운반자를 따라가므로 자식도 같이 간다 —
+            // 보이지는 않지만 그 자리가 곧 판정이 보는 자리다.
             _view.localPosition = _viewRestLocalPosition;
             _view.localRotation = _viewRestLocalRotation;
         }
