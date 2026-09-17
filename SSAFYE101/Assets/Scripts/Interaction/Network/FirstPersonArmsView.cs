@@ -103,8 +103,8 @@ namespace GetOut.Interaction.Network
         // 소총은 오른팔을 접고 왼팔을 뻗어야 왼손이 총열 밑 앞쪽을 받친다 — 팔 길이가 같으니 오른손이 어깨 가까이
         // 있어야 왼손이 그만큼 앞으로 나간다. 3인칭의 받침 자리(오른손 앞 37cm)는 이 팔로는 못 닿아 절반쯤(RifleSupportStretch)만
         // 쓴다. 권총은 두 손을 모아 앞으로 곧게 뻗는다(사용자 요청: 손을 0.5 까지, 양쪽 대칭으로 손잡이를 감쌈).
-        public static Vector3 RifleHandLocal = new Vector3(0.12f, -0.15f, 0.40f);
-        public static Vector3 PistolHandLocal = new Vector3(0.03f, -0.16f, 0.50f);
+        public static Vector3 RifleHandLocal = new Vector3(0.12f, -0.22f, 0.40f);
+        public static Vector3 PistolHandLocal = new Vector3(0.03f, -0.22f, 0.50f);
         public static float RifleSupportStretch = 0.55f;
 
         // 왼팔은 한 손 도구를 들었을 때 화면 밖으로 내린다 — 팔 길이 배수로 어깨 아래·살짝 뒤.
