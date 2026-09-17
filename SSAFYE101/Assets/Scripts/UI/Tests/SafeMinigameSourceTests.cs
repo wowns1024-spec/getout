@@ -60,6 +60,15 @@ namespace GetOut.Tests
             _source.Refresh();
         }
 
+        /// 형식을 아직 안 실은 상태. 옛 12인자 생성자가 셋을 0 으로 채운다.
+        private static SafeMinigameState Hidden() => new SafeMinigameState(
+            true, SafeStage.Dial, 7, null, 0, 0, 0, 0, 0, 0, 0, 0);
+
+        /// 형식을 실은 상태.
+        private static SafeMinigameState Published(int digitCount, int poolMin, int poolMax) =>
+            new SafeMinigameState(true, SafeStage.Dial, 7, null, 0, 0, 0, 0, 0, 0, 0, 0,
+                digitCount, poolMin, poolMax);
+
         private void Type(string digits)
         {
             foreach (char c in digits) _source.AppendDigit(c - '0');
@@ -70,12 +79,40 @@ namespace GetOut.Tests
         [Test]
         public void 네자리_1에서9_중복없음만_제출형식이다()
         {
-            Assert.IsTrue(SafeDialRules.IsSubmittable("3719"));
-            Assert.IsFalse(SafeDialRules.IsSubmittable("371"), "세 자리는 안 된다");
-            Assert.IsFalse(SafeDialRules.IsSubmittable("37199"), "다섯 자리는 안 된다");
-            Assert.IsFalse(SafeDialRules.IsSubmittable("3701"), "0 은 풀에 없다");
-            Assert.IsFalse(SafeDialRules.IsSubmittable("3719".Replace('1', '3')), "중복은 안 된다");
-            Assert.IsFalse(SafeDialRules.IsSubmittable(null));
+            var format = SafeDialFormat.Fallback;
+            Assert.IsTrue(format.IsSubmittable("3719"));
+            Assert.IsFalse(format.IsSubmittable("371"), "세 자리는 안 된다");
+            Assert.IsFalse(format.IsSubmittable("37199"), "다섯 자리는 안 된다");
+            Assert.IsFalse(format.IsSubmittable("3701"), "0 은 풀에 없다");
+            Assert.IsFalse(format.IsSubmittable("3719".Replace('1', '3')), "중복은 안 된다");
+            Assert.IsFalse(format.IsSubmittable(null));
+        }
+
+        [Test]
+        public void 형식은_피드값을_쓰고_미발행이면_폴백이다()
+        {
+            // 0 은 「발행되지 않았다」 — 옛 12인자 생성자와 Hidden 이 그렇다.
+            Assert.AreEqual(SafeDialFormat.Fallback, SafeDialFormat.From(Hidden()),
+                "미발행이면 폴백이다");
+
+            var published = SafeDialFormat.From(Published(digitCount: 3, poolMin: 2, poolMax: 7));
+            Assert.AreEqual(3, published.DigitCount);
+            Assert.AreEqual(2, published.DigitMin);
+            Assert.AreEqual(7, published.DigitMax);
+            Assert.IsTrue(published.IsSubmittable("357"));
+            Assert.IsFalse(published.IsSubmittable("3579"), "피드 자릿수를 넘으면 안 된다");
+            Assert.IsFalse(published.IsSubmittable("135"), "1 은 새 풀 밖이다");
+        }
+
+        [Test]
+        public void 표현할_수_없는_형식은_폴백으로_물러난다()
+        {
+            // 제출은 한 글자당 한 숫자다. 10 이상은 문자열로 실을 수 없다.
+            Assert.AreEqual(SafeDialFormat.Fallback, SafeDialFormat.From(Published(4, 1, 12)),
+                "풀 상한이 9 를 넘으면 문자열로 못 싣는다");
+            // 자릿수가 풀보다 크면 중복 없는 제출 자체가 불가능하다 — 영영 못 누르는 버튼이 된다.
+            Assert.AreEqual(SafeDialFormat.Fallback, SafeDialFormat.From(Published(5, 1, 3)),
+                "자릿수가 풀 크기를 넘으면 제출이 불가능하다");
         }
 
         [Test]

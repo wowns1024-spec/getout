@@ -32,7 +32,12 @@ namespace GetOut.UI
         private readonly int _sceneHandle;
         private readonly Func<double> _clock;
         private readonly SafeMinigameSnapshot _snapshot = new();
-        private readonly StringBuilder _entry = new(SafeDialRules.DigitCount);
+        private readonly StringBuilder _entry = new(SafeDialRules.FallbackDigitCount);
+
+        /// 이번 판의 입력 형식. 피드가 실어 줄 때까지는 폴백이다.
+        /// <b>입력 처리는 마지막으로 읽은 형식을 쓴다</b> — 키 입력은 프레임 사이에 오고
+        /// 형식은 매 프레임 갱신되므로, 둘을 같은 값으로 묶어 두지 않으면 어긋난다.
+        private SafeDialFormat _format = SafeDialFormat.Fallback;
 
         private StringTable _copy;
         private bool _allowed, _disposed;
@@ -64,8 +69,8 @@ namespace GetOut.UI
 
         public void AppendDigit(int digit)
         {
-            if (!CanType || !SafeDialRules.IsAllowedDigit(digit)) return;
-            if (_entry.Length >= SafeDialRules.DigitCount) return;
+            if (!CanType || !_format.IsAllowedDigit(digit)) return;
+            if (_entry.Length >= _format.DigitCount) return;
             int bit = 1 << digit;
             if ((_usedDigits & bit) != 0) return;         // 중복 금지를 UI 가 먼저 반영한다
             _usedDigits |= bit;
@@ -93,7 +98,7 @@ namespace GetOut.UI
         {
             if (!CanType) return false;
             string guess = _entry.ToString();
-            if (!SafeDialRules.IsSubmittable(guess)) return false;
+            if (!_format.IsSubmittable(guess)) return false;
             if (_clock() < _submitBlockedUntil) return false;
 
             InteractionInputRequests.RequestSafeDialGuess(_sceneHandle, guess);
@@ -162,9 +167,20 @@ namespace GetOut.UI
             _snapshot.TotalGuessCount = state.DialTotalGuessCount;
             _snapshot.MissCount = state.DialMissCount;
             _snapshot.MissesUntilBeep = SafeDialRules.MissesUntilBeep(state.DialMissCount);
+            // 형식을 먼저 잡는다 — 아래 제출 가능 판정이 이 값을 쓴다.
+            // <b>형식이 갈리면 쓰던 입력을 버린다.</b> 옛 형식으로 찍어 둔 네 자리는
+            // 새 형식에서 제출할 수 없는데, 남겨 두면 눌리지 않는 제출 버튼만 보인다.
+            var format = SafeDialFormat.From(state);
+            if (format != _format)
+            {
+                _format = format;
+                ResetEntry();
+            }
+            _snapshot.Format = _format;
+
             _snapshot.Entry = _entry.ToString();
             _snapshot.UsedDigits = _usedDigits;
-            _snapshot.CanSubmit = CanType && SafeDialRules.IsSubmittable(_snapshot.Entry) &&
+            _snapshot.CanSubmit = CanType && _format.IsSubmittable(_snapshot.Entry) &&
                                   _clock() >= _submitBlockedUntil;
 
             _snapshot.BarPosition01 = state.BarPosition01;
