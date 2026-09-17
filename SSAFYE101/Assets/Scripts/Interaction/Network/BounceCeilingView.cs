@@ -72,12 +72,23 @@ namespace GetOut.Interaction.Network
             }
         }
 
+        // 이 거리 안에 이미 자국이 있으면 새로 만들지 않는다 — 재무장마다 같은 자리에 박으면 자국이 여덟 장 겹쳐
+        // 검은 덩어리가 됐다(2026-09-17 실기). 한 자리 한 자국이면 충분하다.
+        private const float MarkMergeMeters = 1.0f;
+
         private void OpenHole(Vector3 headPoint)
         {
             if (_markPrefab == null
                 || !TryFindCeilingTile(Runner.GetPhysicsScene(), headPoint, _probeUp, _maxTileSpan, out _, out Vector3 point))
             {
                 return;   // 천장이 그새 사라졌다(붕괴) — 자국 없음
+            }
+            for (int i = 0; i < _marks.Count; i++)
+            {
+                if (_marks[i] != null && (_marks[i].transform.position - point).sqrMagnitude < MarkMergeMeters * MarkMergeMeters)
+                {
+                    return;   // 이미 그 자리에 자국이 있다
+                }
             }
             // 보이는 면(-Z)이 아래를 향하게 눕히고, 자국마다 다르게 보이도록 제자리에서 돌린다.
             Quaternion facing = Quaternion.AngleAxis(Mathf.Repeat(point.x * 37f + point.z * 91f, 360f), Vector3.up)
