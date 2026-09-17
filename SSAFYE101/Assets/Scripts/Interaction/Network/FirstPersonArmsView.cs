@@ -94,9 +94,13 @@ namespace GetOut.Interaction.Network
         //
         // 둘 다 리그(어깨) 하나만 움직인다. 손의 IK 목표는 카메라 기준이라 그대로고, 어깨만 흔들려 팔의 굽힘이
         // 바뀐다 — 도구는 화면에서 춤추지 않는다.
-        public static float BobSideMeters = 0.014f;
+        //
+        // 좌우와 롤은 <b>0 이 기본이다</b>(사용자 지적 2026-09-18: "리썰 팔은 그냥 위아래로만 흔들지 않냐,
+        // 프라이팬 드니 안쪽을 보여 준다"). 옆으로 밀고 굴리면 넓적한 도구가 자기 안쪽 면을 돌려 보인다.
+        // 위아래만 흔들면 그 일이 없다. 값은 남겨 둔다 — 쓰고 싶으면 올리면 된다.
+        public static float BobSideMeters = 0f;
         public static float BobUpMeters = 0.020f;
-        public static float BobRollDegrees = 1.6f;
+        public static float BobRollDegrees = 0f;
 
         // 한 걸음(반 주기)에 지나는 거리와, 흔들림이 최대가 되는 속도. 크기가 붙고 빠지는 데 걸리는 시간도 여기.
         public static float StrideMeters = 0.95f;
@@ -110,8 +114,20 @@ namespace GetOut.Interaction.Network
         public static float LookSwaySmoothSeconds = 0.09f;
         public static float LookShiftMeters = 0.0016f;
 
+        // <b>아래를 보면 팔을 뒤로 물린다</b>(사용자 지적 2026-09-18: "걷기 시 아예 밑으로 볼 때 팔 속이 보인다").
+        //
+        // 구운 팔 메시는 위팔에서 잘려 있다 — 뚜껑이 없으니 단면을 들여다보면 속이 보인다. 앞을 볼 때는 그
+        // 단면이 화면 위쪽 밖이라 안 보이지만, 고개를 숙이면 어깨가 시야 안으로 들어온다. 리그를 몸 뒤로
+        // 밀면 단면이 카메라 뒤로 빠진다 — 감췄다 켜는 것과 달리 툭 끊기지 않는다.
+        public static float LookDownStartDegrees = 32f;
+        public static float LookDownFullDegrees = 62f;
+        public static Vector3 LookDownRigOffset = new Vector3(0f, -0.12f, -0.45f);
+
         // <b>달릴 때 좁아지는 팔 간격만 되돌린다</b>(사용자 지적 2026-09-18: "뛸 때도 걸을 때 팔 모션이
         // 빨라지기만 했으면 좋겠음, 갑자기 팔 사이 간격이 좁아지더라").
+        //
+        // 이것은 <b>걷기 되감기(WalkReplay)가 아직 못 설 때의 대비책</b>이다 — 걷기 한 바퀴를 다 받아 적기
+        // 전에는 되감을 것이 없으므로, 그동안만 벌림으로 때운다. 표가 차면 되감기가 대신하고 여기는 쉰다.
         //
         // 3인칭 이동은 걷기와 달리기 두 클립을 State(0→1)로 섞는다. 달리기 클립은 팔을 몸 앞으로 모으는데,
         // 1인칭에서는 그것이 「화면 양옆에서 들어오던 팔이 갑자기 가운데로 붙는」 그림이 된다. 클립을 바꿀
@@ -318,6 +334,7 @@ namespace GetOut.Interaction.Network
         // 사이에 돈 각도를 본다.
         private float _stridePhase;
         private float _swingAmount;
+        private float _frameDistance;
         private Vector3 _lastPosition;
         private bool _hasLastPosition;
         private float _lastEyeYaw;
@@ -326,10 +343,33 @@ namespace GetOut.Interaction.Network
         private float _lookYaw;
         private float _lookPitch;
 
+        // <b>걷기 한 바퀴를 받아 적었다가 달릴 때 그것을 빠르게 되감는다</b>(사용자 요청 2026-09-18:
+        // "달리기 클립 쓰지 말고 걷기 클립을 빠르게 감으면 안 되나").
+        //
+        // 애니메이터는 3인칭과 <b>같은 것 하나</b>다. 거기서 달리기를 빼면 남의 화면에서도 안 달린다. 그래서
+        // 클립을 바꾸는 대신, 걸을 때 지나가는 자세를 한 바퀴만큼 표에 적어 둔다. 달릴 때는 그 표를
+        // <b>지나온 거리</b>로 읽는다 — 빨리 달리면 표를 빨리 넘기므로 걷기 동작이 그대로 빨라진다.
+        //
+        // 표의 칸은 걷기 클립의 제 위상으로 나눈다(애니메이터의 normalizedTime). 우리 마음대로 나누면
+        // 같은 칸에 걸음의 다른 지점이 섞여 들어가 표가 뭉개진다. 한 바퀴가 몇 미터인지도 같이 재 둔다 —
+        // 그 값이 있어야 거리로 위상을 돌릴 수 있다.
+        private const int WalkSamples = 32;
+        private Quaternion[] _walkCycle;
+        private bool[] _walkFilled;
+        private int _walkFilledCount;
+        private float _walkMetersPerCycle = 1.8f;
+        private float _lastWalkPhase = -1f;
+        private float _replayPhase;
+
         // 3인칭 애니메이터와, 그것이 물고 있는 「달리기 섞임」 값의 이름. 이동 컨트롤러가 걷기 0 · 달리기 1 로
         // 써 넣고 블렌드 트리가 그 값으로 두 클립을 섞는다 — 우리는 읽기만 한다.
         private static readonly int RunBlendId = Animator.StringToHash("State");
+        private static readonly int ForwardId = Animator.StringToHash("Vert");
+        private static readonly int SideId = Animator.StringToHash("Hor");
         private Animator _realAnimator;
+
+        // 이 값보다 달리기가 덜 섞였을 때만 표에 적는다 — 달리기가 섞인 자세를 적으면 되감아도 소용이 없다.
+        public static float WalkRecordMaxBlend = 0.25f;
 
         // 접지 — 빈손 팔을 공중에서 감추는 판정. CharacterController 는 플레이어 루트에 있다.
         private CharacterController _controller;
@@ -533,6 +573,11 @@ namespace GetOut.Interaction.Network
                 return false;
             }
             SortBones(animator);
+            // 걷기 표는 뼈 차례가 정해진 뒤에 자리를 잡는다 — 자리 번호가 곧 뼈 번호다.
+            _walkCycle = new Quaternion[WalkSamples * _bones.Count];
+            _walkFilled = new bool[WalkSamples];
+            _walkFilledCount = 0;
+            _lastWalkPhase = -1f;
             return true;
         }
 
@@ -705,8 +750,15 @@ namespace GetOut.Interaction.Network
                 return;
             }
             Quaternion body = transform.rotation;
-            _rigRoot.position = _eye.transform.position + body * FollowRigLocal;
+            _rigRoot.position = _eye.transform.position + body * (FollowRigLocal + LookDownOffset());
             _rigRoot.rotation = body;
+            RecordWalkCycle();
+            float run = RunWeight();
+            bool replay = _walkFilledCount >= WalkSamples && run > 0.01f;
+            if (replay)
+            {
+                AdvanceReplayPhase(run);
+            }
             for (int i = 0; i < _bones.Count; i++)
             {
                 BoneLink link = _bones[i];
@@ -716,9 +768,89 @@ namespace GetOut.Interaction.Network
                 }
                 // 사슬 뿌리는 리그가 자리를 정한다(세운 때와 같은 규칙) — 진짜 위치를 따라가면 몸으로 돌아간다.
                 link.Copy.localPosition = i == 0 ? link.RestPosition : link.Real.localPosition;
-                link.Copy.localRotation = link.Real.localRotation;
+                link.Copy.localRotation = replay
+                    ? Quaternion.Slerp(link.Real.localRotation, SampleWalkCycle(i), run)
+                    : link.Real.localRotation;
             }
-            SpreadArmsWhileRunning(body);
+            if (!replay)
+            {
+                SpreadArmsWhileRunning(body);
+            }
+        }
+
+        // 고개를 숙인 만큼 리그를 몸 뒤로 물린다(LookDownRigOffset 주석).
+        private Vector3 LookDownOffset()
+        {
+            if (_eye == null || LookDownFullDegrees <= LookDownStartDegrees)
+            {
+                return Vector3.zero;
+            }
+            float pitch = Mathf.DeltaAngle(0f, _eye.transform.eulerAngles.x);   // 아래를 보면 +
+            float amount = Mathf.Clamp01((pitch - LookDownStartDegrees) / (LookDownFullDegrees - LookDownStartDegrees));
+            return LookDownRigOffset * amount;
+        }
+
+        // <b>걷는 동안 한 바퀴를 받아 적는다.</b> 앞으로 곧게 걸을 때만 적는다 — 옆걸음·뒷걸음은 자세가 달라서
+        // 같은 표에 섞으면 둘 다 아닌 것이 된다. 한 칸이라도 비어 있으면 되감기는 서지 않는다.
+        private void RecordWalkCycle()
+        {
+            if (_realAnimator == null || _walkCycle == null || _walkFilledCount >= WalkSamples)
+            {
+                return;
+            }
+            if (!IsGrounded() || RunWeight() > WalkRecordMaxBlend || _swingAmount < 0.2f)
+            {
+                return;
+            }
+            if (_realAnimator.GetFloat(ForwardId) < 0.6f || Mathf.Abs(_realAnimator.GetFloat(SideId)) > 0.35f)
+            {
+                return;
+            }
+            float phase = Mathf.Repeat(_realAnimator.GetCurrentAnimatorStateInfo(0).normalizedTime, 1f);
+            // 한 바퀴가 몇 미터인지 — 위상이 얼마나 돌았는지와 그동안 간 거리로 잰다. 튀는 프레임은 버린다.
+            if (_lastWalkPhase >= 0f)
+            {
+                float turned = Mathf.Repeat(phase - _lastWalkPhase, 1f);
+                if (turned > 1e-4f && turned < 0.25f && _frameDistance > 1e-4f)
+                {
+                    float meters = Mathf.Clamp(_frameDistance / turned, 0.4f, 6f);
+                    _walkMetersPerCycle = Mathf.Lerp(_walkMetersPerCycle, meters, 0.08f);
+                }
+            }
+            _lastWalkPhase = phase;
+
+            int slot = Mathf.Clamp((int)(phase * WalkSamples), 0, WalkSamples - 1);
+            int at = slot * _bones.Count;
+            for (int i = 0; i < _bones.Count; i++)
+            {
+                _walkCycle[at + i] = _bones[i].Real != null ? _bones[i].Real.localRotation : Quaternion.identity;
+            }
+            if (!_walkFilled[slot])
+            {
+                _walkFilled[slot] = true;
+                _walkFilledCount++;
+            }
+        }
+
+        // 되감기 위상 — 걸을 때는 진짜 클립에 붙여 두고(그래야 달리기로 넘어갈 때 안 튄다), 달리면 거리로 돈다.
+        private void AdvanceReplayPhase(float run)
+        {
+            if (run < 0.5f && _realAnimator != null)
+            {
+                _replayPhase = Mathf.Repeat(_realAnimator.GetCurrentAnimatorStateInfo(0).normalizedTime, 1f);
+                return;
+            }
+            _replayPhase = Mathf.Repeat(_replayPhase + _frameDistance / Mathf.Max(0.4f, _walkMetersPerCycle), 1f);
+        }
+
+        // 표에서 이 뼈의 자세를 꺼낸다 — 칸과 칸 사이는 이어서 읽는다(칸이 32 개뿐이라 안 이으면 덜컥거린다).
+        private Quaternion SampleWalkCycle(int bone)
+        {
+            float at = _replayPhase * WalkSamples;
+            int a = (int)at % WalkSamples;
+            int b = (a + 1) % WalkSamples;
+            float t = at - Mathf.Floor(at);
+            return Quaternion.Slerp(_walkCycle[a * _bones.Count + bone], _walkCycle[b * _bones.Count + bone], t);
         }
 
         // 달리기 클립이 모아 놓은 팔을 그만큼 다시 벌린다(RunArmSpreadDegrees 주석).
@@ -824,6 +956,7 @@ namespace GetOut.Interaction.Network
             _lastPosition = now;
             delta.y = 0f;
             float distance = delta.magnitude;
+            _frameDistance = distance;
             bool grounded = IsGrounded();
             _airborneFor = grounded ? 0f : _airborneFor + dt;
 
