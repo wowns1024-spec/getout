@@ -169,14 +169,14 @@ namespace GetOut.Interaction.Tests
                 () => new TrapDefinition(TrapKind.Lego, 0.75f, TrapSurfaceKind.All, 1f, default));
         }
 
-        // 주먹 기계 — 벽에서 바깥으로 미는 첫 종류. 원점이 함정 자리여야 그 방향이 나온다.
+        // 주먹 기계 — 벽에서 바깥으로 미는 첫 종류. 원점이 설치면 법선이어야 그 방향이 나온다.
         [Test]
-        public void Definition_PunchPushesFromTrapAndHasNoLingering()
+        public void Definition_PunchPushesAlongSurfaceNormalAndHasNoLingering()
         {
             TrapEffect punch = new TrapEffect(
                 true, 1f, 0f, IncapacitationKind.None, 0f, true, false,
                 knockbackDistanceMeters: 4.5f,
-                knockbackOrigin: TrapKnockbackOrigin.TrapPosition);
+                knockbackOrigin: TrapKnockbackOrigin.SurfaceNormal);
             TrapDefinition def = new TrapDefinition(
                 TrapKind.Punch, 1.2f,
                 TrapSurfaceKind.Wall | TrapSurfaceKind.FurnitureSide, 1f, punch);
@@ -188,7 +188,8 @@ namespace GetOut.Interaction.Tests
             Assert.IsFalse(def.Allows(TrapSurfaceKind.Ceiling));
 
             // 원점이 진행 방향 반대면 벽을 따라 앞으로 미끄러져 벽 함정이 아니게 된다.
-            Assert.AreEqual(TrapKnockbackOrigin.TrapPosition, def.OnTrigger.KnockbackOrigin);
+            // 방향이 어디로 나는지는 TrapKnockbackGeometryTests 가 잰다.
+            Assert.AreEqual(TrapKnockbackOrigin.SurfaceNormal, def.OnTrigger.KnockbackOrigin);
             // 기절을 주지 않는다 — 밀려난 곳이 값이라 기절까지 주면 그 조합을 볼 수 없다.
             Assert.AreEqual(IncapacitationKind.None, def.OnTrigger.IncapacitationOnTrigger);
             // 팔이 들어간 뒤 같은 자리에 서 있어도 다시 맞지 않는다.
@@ -240,12 +241,12 @@ namespace GetOut.Interaction.Tests
                 moneyBagDropSpot: TrapMoneyBagDropSpot.HoleEdge);
             Assert.AreEqual(TrapMoneyBagDropSpot.HoleEdge, collapse.MoneyBagDropSpot);
 
-            // 벽에 붙는 종류는 함정 자리에서 밀어낸다 — 원점이 곧 방향이다.
+            // 벽에 붙는 종류는 설치면 법선으로 밀어낸다 — 원점이 곧 방향이다.
             TrapEffect wallPush = new TrapEffect(
                 true, 1f, 0f, IncapacitationKind.None, 0f, true, false,
                 knockbackDistanceMeters: 3f,
-                knockbackOrigin: TrapKnockbackOrigin.TrapPosition);
-            Assert.AreEqual(TrapKnockbackOrigin.TrapPosition, wallPush.KnockbackOrigin);
+                knockbackOrigin: TrapKnockbackOrigin.SurfaceNormal);
+            Assert.AreEqual(TrapKnockbackOrigin.SurfaceNormal, wallPush.KnockbackOrigin);
         }
 
         [Test]

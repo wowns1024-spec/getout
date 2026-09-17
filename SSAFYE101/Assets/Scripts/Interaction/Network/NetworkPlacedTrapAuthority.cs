@@ -303,6 +303,7 @@ namespace GetOut.Interaction.Network
         private void ApplyLaunchStun(PlayerRef victim, IDamageable damageable, float seconds, Vector3 markPoint)
         {
             damageable.ApplyIncapacitation(IncapacitationKind.Disabled, seconds, DamageSourceKind.Trap);
+            Context.IncapacitationCauses.NoteApplied(ActorIds.From(victim), IncapacitationKind.Disabled, IncapacitationCause.Trap);
             Context.HostCancelActorActions(victim,
                 HoldReasonMapping.ToCancelReason(HoldDenyReason.ActorIncapacitated, IncapacitationKind.Disabled));
             BounceCeilingView ceiling = GetComponent<BounceCeilingView>();
@@ -313,12 +314,15 @@ namespace GetOut.Interaction.Network
         }
 
         // 캡슐 꼭대기(머리 끝) — 콜라이더가 없으면 발밑 + 2m.
+        // x·z 는 눈(카메라)이 있으면 눈 자리 — 자국이 "내가 본 바로 위"에 나게. 카메라는 프리팹 자식이라 모든 피어에 같은
+        // 오프셋으로 있고(꺼져 있어도 위치는 따라온다), 없으면 아바타 중심. 아바타 중심은 눈보다 0.25m 뒤라 자국이 살짝 뒤에 났다.
         private static Vector3 HeadOf(NetworkObject avatar)
         {
             Collider body = avatar.GetComponent<Collider>();
-            return body != null
-                ? new Vector3(avatar.transform.position.x, body.bounds.max.y, avatar.transform.position.z)
-                : avatar.transform.position + Vector3.up * 2f;
+            float top = body != null ? body.bounds.max.y : avatar.transform.position.y + 2f;
+            Camera eye = avatar.GetComponentInChildren<Camera>(true);
+            Vector3 anchor = eye != null ? eye.transform.position : avatar.transform.position;
+            return new Vector3(anchor.x, top, anchor.z);
         }
 
         // 아바타의 실체 콜라이더들(트리거 제외) — 천장 타일과 충돌을 끄고 켤 대상.
@@ -666,27 +670,16 @@ namespace GetOut.Interaction.Network
         // 방향을 내므로, 원점을 어디에 두느냐가 곧 미는 방향이다.
         private Vector3 ResolveKnockbackOrigin(Transform victim, TrapKnockbackOrigin origin)
         {
-            if (origin == TrapKnockbackOrigin.TrapPosition)
-            {
-                // 벽에 붙은 종류 — 함정 자리에서 바깥으로. 벽 법선을 따로 받지 않아도
-                // 함정이 벽에 박혀 있으므로 그 방향이 곧 법선 쪽이다.
-                return transform.position;
-            }
-            return VictimMotionOrigin(victim);
-        }
-
-        // 피해자의 이동 방향 반대편 1m 지점. 서 있으면 바라보는 방향의 반대편.
-        private static Vector3 VictimMotionOrigin(Transform victim)
-        {
+            // 계산은 코어(TrapKnockbackGeometry)가 한다 — 여기서는 트랜스폼에서 실측값만 읽는다.
+            // 설치면 법선은 로컬 위쪽이다: 설치 자세가 그렇게 맞춘다(TrapSiteProbe.SurfaceRotation).
             CharacterController controller = victim.GetComponent<CharacterController>();
-            Vector3 move = controller != null ? controller.velocity : Vector3.zero;
-            move.y = 0f;
-            if (move.sqrMagnitude < 0.01f)
-            {
-                move = victim.forward;
-                move.y = 0f;
-            }
-            return victim.position - move.normalized;
+            return TrapKnockbackGeometry.ResolveOrigin(
+                origin,
+                victim.position,
+                controller != null ? controller.velocity : Vector3.zero,
+                victim.forward,
+                transform.position,
+                transform.up);
         }
 
         private bool TryGetVictim(PlayerRef victim, out NetworkObject avatar, out IDamageable damageable)
@@ -736,6 +729,9 @@ namespace GetOut.Interaction.Network
             if (effect.IncapacitationOnTrigger != IncapacitationKind.None)
             {
                 damageable.ApplyIncapacitation(effect.IncapacitationOnTrigger, effect.IncapacitationSeconds, DamageSourceKind.Trap);
+                // 무엇에 당했는지 적어 둔다 — 개인 상태 표시가 읽는다(-452). 종류(Disabled)만으로는
+                // 테이저와 구분되지 않는다.
+                Context.IncapacitationCauses.NoteApplied(ActorIds.From(victim), effect.IncapacitationOnTrigger, IncapacitationCause.Trap);
                 // 상태이상은 진행 중이던 행위를 끊는다 — 매 틱 재검증이 못 잡는 축이다
                 // (GAME_RULES 298행, 금고 절). 둔화만 있는 함정(슬라임)은 끊지 않는다.
                 Context.HostCancelActorActions(victim,
@@ -762,7 +758,7 @@ namespace GetOut.Interaction.Network
                 // 원점을 어디에 두느냐가 곧 미는 방향이고, 그것은 정의가 고른다.
                 // 바나나(VictimMotion)는 피해자 뒤쪽이다 — 함정 중심을 쓰면 감지 반경 가장자리에서
                 // 터질 때 피해자가 다가온 쪽에 있어 왔던 길로 되밀린다. "밟고 앞으로 미끄러진다"가
-                // 맞다(사용자 확정 2026-09-04). 벽에 붙은 종류는 TrapPosition 을 쓴다.
+                // 맞다(사용자 확정 2026-09-04). 벽에 붙은 종류는 SurfaceNormal 을 쓴다.
                 damageable.ApplyDamage(new DamageRequest(
                     effect.Damage,
                     ResolveKnockbackOrigin(avatar.transform, effect.KnockbackOrigin),
