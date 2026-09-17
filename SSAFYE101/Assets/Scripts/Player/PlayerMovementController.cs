@@ -153,13 +153,35 @@ namespace GetOut.Player
         }
         public override void FixedUpdateNetwork()
         {
-
             // 낙하 복귀는 틱의 첫 행동 — 같은 틱에 Move를 돌리지 않는다 (텔레포트 위치를 스윕이 흔들지 않게)
             if (HasStateAuthority && transform.position.y < settings.KillFloorY)
             {
                 RecoverFromFall();
                 return;
             }
+
+            // 탑승 중 갈래 (-429). 좌석 위치는 Interaction이 정하고 아바타를 옮기는 것은 Player다
+            // (IInteractionStateQuery.IsSeated 주석: "아바타 위치는 Player 컨트롤러가 매 틱 덮어쓰기 때문").
+            //
+            // 계산기를 통째로 건너뛴다 — intent만 잠그면 좌석은 공중이라 isGrounded가 거짓이고,
+            // 중력이 매 틱 누적돼 내릴 때 그 속도로 땅에 꽂힌다. AnimVerticalVelocity(-167)가 그 값을 읽어
+            // 차 안에서 낙하 모션도 난다.
+            //
+            // SeatRotation은 쓰지 않는다: PlayerLookController가 매 틱 몸통 yaw를 덮어쓰고(113줄),
+            // 조수석·뒷좌석에서 운전석 NPC와 다른 탑승자를 봐야 하므로 시점은 플레이어 것이다. J3 공유 필요.
+            if (interaction != null && interaction.IsSeated)
+            {
+                controller.enabled = false;
+                transform.position = interaction.SeatPosition;
+                controller.enabled = true;
+                VerticalVelocity = 0f; KnockbackVelocity = Vector3.zero; PendingLaunch = 0f;
+                AnimIsGrounded = true;
+                AnimMoveDir = Vector2.zero; 
+                AnimIsRunning = false;
+
+                return;   // 계산기·Move 건너뜀
+            }
+
             // 입력 수신
             //         if (GetInput(out PlayerInputData data)) { ... }
             //         실패하면 입력 없이 진행 — 아래 참고
