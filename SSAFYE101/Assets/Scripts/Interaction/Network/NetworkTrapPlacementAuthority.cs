@@ -458,7 +458,7 @@ namespace GetOut.Interaction.Network
             }
             else
             {
-                TrapSiteMeasurement measurement = TrapSiteProbe.Measure(_aim, transform, radius, in probeSettings);
+                TrapSiteMeasurement measurement = MeasureFor(in definition, _aim, radius, in probeSettings);
                 position = measurement.Point;
                 rotation = measurement.Rotation;
                 if (!measurement.HasSite)
@@ -469,6 +469,8 @@ namespace GetOut.Interaction.Network
                 facts = measurement.Facts;
                 _lastPreviewSurface = measurement.Surface;
                 _lastPreviewSurfaceKind = facts.Surface;
+                _lastPreviewHasTile = measurement.HasTile;
+                _lastPreviewTile = measurement.TileBounds;
             }
             int actorId = ActorIds.From(Object.InputAuthority);
             if (!_context.TryGetRole(actorId, out PlayerRole role))
@@ -482,13 +484,26 @@ namespace GetOut.Interaction.Network
             // 감지 형상: 중심은 실물 트리거의 월드 중심, 부착면 뒤쪽은 발동 제외(TrapSurfaceSide) — UI 가 그대로 그린다.
             // 구 밖의 부피까지 포함한 목록을 같이 싣는다(422) — 주먹의 박스·밀가루의 기둥.
             Vector3 detectionCenter = TrapPlacementPreview.DetectionCenterOf(position, rotation, triggerCenter);
+            // 꺼질 타일의 발자국 — 타일 스냅 측정이 고른 타일. 잠긴 동안은 잠금 직전 프레임의 타일이다(표면과 같은 이유).
             return new TrapPlacementPreview(true, verdict.Allowed, locked, verdict.Reason, kind, position, rotation, radius,
-                detectionCenter, true, ShapesFor(kind, position, rotation, radius, detectionCenter));
+                detectionCenter, true, ShapesFor(kind, position, rotation, radius, detectionCenter),
+                _lastPreviewHasTile, _lastPreviewHasTile ? new Vector3(_lastPreviewTile.center.x, _lastPreviewTile.max.y, _lastPreviewTile.center.z) : default,
+                _lastPreviewHasTile ? _lastPreviewTile.size : default);
         }
 
         // 잠금 직전 프레임의 표면(콜라이더·분류) — 잠긴 동안의 미리보기가 쓴다(위 주석).
         private Collider _lastPreviewSurface;
         private TrapSurfaceKind _lastPreviewSurfaceKind;
+        // 잠금 직전 프레임에 스냅된 타일 — 붕괴만 참이다.
+        private bool _lastPreviewHasTile;
+        private Bounds _lastPreviewTile;
+
+        // 종류에 맞는 측정 — 면을 없애는 종류(붕괴)는 자리를 꺼질 타일로 스냅한다(TrapSiteProbe.MeasureOnTile).
+        // Host 의 사이트 소스(TryMeasureAimed)와 미리보기가 같은 갈래를 타야 잠긴 자리와 그려진 자리가 같다.
+        private TrapSiteMeasurement MeasureFor(in TrapDefinition definition, AimProbe aim, float radius, in TrapSiteProbeSettings settings) =>
+            definition.RemovesSurface
+                ? TrapSiteProbe.MeasureOnTile(aim, transform, radius, in settings)
+                : TrapSiteProbe.Measure(aim, transform, radius, in settings);
 
         // --- ITrapSiteSource (Host, 자기 배우 전용) ---
 
@@ -568,7 +583,7 @@ namespace GetOut.Interaction.Network
                 measurement = default;
                 return false;
             }
-            _aimed = TrapSiteProbe.Measure(_aim, transform, DetectionRadiusFor(kind, in definition), _context.TrapSiteProbeSettings);
+            _aimed = MeasureFor(in definition, _aim, DetectionRadiusFor(kind, in definition), _context.TrapSiteProbeSettings);
             _aimedTick = Runner.Tick;
             _aimedKind = kind;
             measurement = _aimed;
