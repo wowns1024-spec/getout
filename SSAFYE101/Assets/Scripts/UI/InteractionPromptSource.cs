@@ -5,7 +5,10 @@ using UnityEngine.Localization.Tables;
 
 namespace GetOut.UI
 {
-    /// <summary>현재 공개된 조준 후보만 표시한다. 행동·성공·홀드 진행률은 추론하지 않는다.</summary>
+    // 같은 경기 Runtime의 비활성/재활성 동안 결과 번호를 유지한다. 씬/경기 교체 시 Runtime과 함께 폐기한다.
+    public sealed class InteractionHoldFeedbackMemory { public int AttemptId; }
+
+    /// <summary>조준 후보와 Host가 공급한 홀드 진행률을 표시한다. 행동·성공은 추론하지 않는다.</summary>
     public sealed class InteractionPromptSource : IInteractionPromptSource, IDisposable
     {
         private readonly int _sceneHandle;
@@ -15,33 +18,120 @@ namespace GetOut.UI
         private InteractableKind _lastKind;
         private int _lastId;
         private string _targetKey;
+        private readonly InteractionHoldFeedbackMemory _memory;
+        private readonly Func<double> _clock;
+        private InteractionHoldResult _result;
+        private double _resultUntil;
+        private bool _configured;
+        private int _notifiedAttempt;
+        private bool _localThief;
+        private int _progressAttempt;
+        private float _progress;
+        private int _keyAttempt = -1, _keyId;
+        private InteractableKind _keyKind;
+        private string _holdKey;
+        public bool IsRescueSnapshot { get; private set; }
         public InteractionPromptSnapshot CurrentSnapshot { get; private set; }
         public event Action Changed;
-        // 현재 Denial은 대상/시도 ID가 없다. 상관관계 계약 전에는 기존 대상에 피드백을 붙이지 않는다.
-        public event Action<InteractionPromptSnapshot> Feedback { add { } remove { } }
+        public event Action<InteractionPromptSnapshot> Feedback;
 
-        public InteractionPromptSource(int sceneHandle)
+        public InteractionPromptSource(int sceneHandle, InteractionHoldFeedbackMemory memory = null, Func<double> clock = null)
         {
             _sceneHandle = sceneHandle;
+            _memory = memory ?? new InteractionHoldFeedbackMemory();
+            _clock = clock ?? (() => UnityEngine.Time.unscaledTimeAsDouble);
+            InteractionHoldFeed.Completed += OnResult;
             InputFocus.Changed += OnFocusChanged;
             LocalAvatarCamera.Lost += OnCameraChanged;
             LocalAvatarCamera.Ready += OnCameraChanged;
         }
 
         public void SetCopy(StringTable copy) { if (_disposed) return; _copy = copy; Refresh(); }
+        // 역할은 실제 경기 명부에서 공급한다. 조준 후보만으로 구조 가능/장비 보유를 추론하지 않는다.
+        public void SetLocalThief(bool thief) { if (_disposed || _localThief == thief) return; _localThief = thief; _result = default; Refresh(); }
         public void SetBinding(string binding) { if (_disposed) return; _binding = binding ?? string.Empty; Refresh(); }
-        public void SetPresentationAllowed(bool allowed) { if (_disposed) return; _allowed = allowed; Refresh(); }
+        public void SetPresentationAllowed(bool allowed) { if (_disposed) return; _configured = true; _allowed = allowed; Refresh(); }
         private void OnFocusChanged(int scene, bool focused) { if (scene == _sceneHandle) Refresh(); }
         private void OnCameraChanged(int scene) { if (scene == _sceneHandle) Refresh(); }
+        private void OnResult(int scene, InteractionHoldResult result)
+        {
+            if (_disposed || scene != _sceneHandle) return;
+            Accept(result);
+            Refresh();
+        }
+
+        private bool CanPresent => _allowed && _copy != null && LocalAvatarCamera.IsReady(_sceneHandle) &&
+            !InputFocus.IsUiFocused(_sceneHandle) && !SafeMinigameFeed.Get(_sceneHandle).IsShown &&
+            !TrapPreviewFeed.Get(_sceneHandle).IsShown && !TrapWorkFeed.Get(_sceneHandle).IsWorking;
+
+        private void Accept(InteractionHoldResult result)
+        {
+            if (!_configured || !result.HasValue || result.AttemptId <= _memory.AttemptId) return;
+            _memory.AttemptId = result.AttemptId;
+            var hold = InteractionHoldFeed.Get(_sceneHandle);
+            // 늦게 온 이전 시도가 현재 새 시도의 게이지를 덮지 않게 한다.
+            if (!CanPresent || !SupportsResult(result) ||
+                (hold.IsHolding && hold.AttemptId > result.AttemptId)) return;
+            _result = result;
+            _resultUntil = _clock() + (result.Outcome == HoldOutcome.Denied ? 1.0 : result.Outcome == HoldOutcome.Canceled ? .4 : .6);
+        }
 
         public void Refresh()
         {
             if (_disposed) return;
             var aim = AimStateFeed.Get(_sceneHandle);
             var work = TrapWorkFeed.Get(_sceneHandle);
-            string key = TargetCopyKey(aim.Interactable);
+            var hold = InteractionHoldFeed.Get(_sceneHandle);
+            Accept(hold.LastResult);
+            if (!CanPresent || (hold.IsHolding && hold.AttemptId > _result.AttemptId)) _result = default;
+            if (_result.HasValue && _clock() >= _resultUntil) _result = default;
+            if (_result.HasValue)
+            {
+                var resultKey = TargetCopyKey(_result.Target);
+                string stateKey = _result.Outcome == HoldOutcome.Completed ? "hold-complete" :
+                    _result.Outcome == HoldOutcome.Canceled ? "hold-canceled" : "hold-denied";
+                var state = _result.Outcome == HoldOutcome.Completed ? InteractionPromptState.Complete :
+                    _result.Outcome == HoldOutcome.Canceled ? InteractionPromptState.Interrupted : InteractionPromptState.Error;
+                bool rescue = _localThief && _result.Target == InteractableKind.RestrainedPlayer;
+                string primary = _copy.GetEntry(rescue ? stateKey.Replace("hold-", "rescue-") : stateKey)?.LocalizedValue;
+                string secondary = _copy.GetEntry(resultKey)?.LocalizedValue;
+                if (_result.Outcome == HoldOutcome.Denied)
+                {
+                    string reasonKey = _result.DenyReason switch
+                    {
+                        HoldDenyReason.TooFar => "hold-too-far",
+                        HoldDenyReason.NoLineOfSight => "hold-no-sight",
+                        HoldDenyReason.TargetBusy or HoldDenyReason.AlreadyInProgress => "hold-busy",
+                        HoldDenyReason.MissingEquipment => "hold-equipment",
+                        HoldDenyReason.EscapeNotOpen => "hold-not-open",
+                        HoldDenyReason.EscapeClosed => "hold-closed",
+                        _ => "hold-unavailable"
+                    };
+                    secondary += " · " + _copy.GetEntry(reasonKey)?.LocalizedValue;
+                }
+                if (!string.IsNullOrEmpty(primary) && !string.IsNullOrEmpty(secondary))
+                {
+                    // 결과는 조준 후보가 아니라 Host가 지정한 시도/대상에 붙인다. 구체 행동은 추측하지 않는다.
+                    var feedback = new InteractionPromptSnapshot(HoldKey(_result.Target, _result.TargetId, _result.AttemptId),
+                        state, string.Empty, primary, secondary,
+                        state == InteractionPromptState.Interrupted ? (_progressAttempt == _result.AttemptId ? _progress : (float?)null) : null);
+                    Publish(feedback, rescue);
+                    if (_notifiedAttempt != _result.AttemptId) { _notifiedAttempt = _result.AttemptId; Feedback?.Invoke(feedback); }
+                    return;
+                }
+            }
+            // 종료 결과가 먼저 도착한 뒤 남아 있는 같은 시도의 진행 패킷은 다시 재생하지 않는다.
+            bool holding = hold.IsHolding && !(hold.AttemptId > 0 && hold.AttemptId <= _memory.AttemptId);
+            // 진행 중에는 움직이는 조준점 대신 실제 예약 대상에 게이지를 고정한다.
+            var targetKind = holding ? hold.Target : aim.Interactable;
+            int targetId = holding ? hold.TargetId : aim.InteractableId;
+            bool validHold = holding && IsCommonHoldTarget(targetKind) &&
+                !float.IsNaN(hold.ElapsedSeconds) && !float.IsInfinity(hold.ElapsedSeconds) &&
+                !float.IsNaN(hold.TotalSeconds) && !float.IsInfinity(hold.TotalSeconds) && hold.TotalSeconds >= 0f;
+            string key = TargetCopyKey(targetKind);
             bool visible = _allowed && _copy != null && LocalAvatarCamera.IsReady(_sceneHandle) &&
-                !InputFocus.IsUiFocused(_sceneHandle) && aim.IsShown && aim.HasInteractable && key != null &&
+                !InputFocus.IsUiFocused(_sceneHandle) && key != null &&
+                (holding ? validHold : aim.IsShown && aim.HasInteractable) &&
                 !SafeMinigameFeed.Get(_sceneHandle).IsShown && !(work.IsShown && work.IsWorking) &&
                 !TrapPreviewFeed.Get(_sceneHandle).IsShown;
             string action = visible ? _copy.GetEntry("interact")?.LocalizedValue : null;
@@ -52,16 +142,47 @@ namespace GetOut.UI
                 Publish(default);
                 return;
             }
-            if (_targetKey == null || _lastKind != aim.Interactable || _lastId != aim.InteractableId)
+            if (_targetKey == null || _lastKind != targetKind || _lastId != targetId)
             {
-                _lastKind = aim.Interactable;
-                _lastId = aim.InteractableId;
+                _lastKind = targetKind;
+                _lastId = targetId;
                 // ID=0인 종류는 종류 단위 안내만 가능하다. 결과 식별용으로 사용하지 않는다.
                 _targetKey = _sceneHandle + ":" + (int)_lastKind + ":" + _lastId;
             }
-            Publish(new InteractionPromptSnapshot(_targetKey, InteractionPromptState.Available, _binding,
-                action, target));
+            bool rescueHold = holding && _localThief && targetKind == InteractableKind.RestrainedPlayer;
+            if (holding) { _progressAttempt = hold.AttemptId; _progress = hold.Progress01; }
+            if (rescueHold) action = _copy.GetEntry("rescue-hold")?.LocalizedValue;
+            if (string.IsNullOrEmpty(action)) { Publish(default); return; }
+            // 100%나 홀드 소멸은 성공 사건이 아니다. 종료 후에는 최신 조준 안내로만 돌아간다.
+            Publish(new InteractionPromptSnapshot(holding ? HoldKey(targetKind, targetId, hold.AttemptId) : _targetKey,
+                holding ? InteractionPromptState.Hold : InteractionPromptState.Available, _binding,
+                action, target, holding ? hold.Progress01 : (float?)null), rescueHold);
         }
+
+        private string HoldKey(InteractableKind kind, int id, int attempt)
+        {
+            if (_holdKey == null || _keyKind != kind || _keyId != id || _keyAttempt != attempt)
+            {
+                _keyKind = kind; _keyId = id; _keyAttempt = attempt;
+                _holdKey = _sceneHandle + ":hold:" + (int)kind + ":" + id + ":" + attempt;
+            }
+            return _holdKey;
+        }
+
+        private static bool IsCommonHoldTarget(InteractableKind kind) => kind is
+            InteractableKind.Sewer or InteractableKind.EscapeCar or InteractableKind.RestrainedPlayer;
+
+        // 금고는 조준/진입 거절만 여기서 표시한다. 자체 진행은 SafeMinigameFeed 소유다.
+        // 탈출 성공은 요청자 Despawn으로 이 피드에서 배달되지 않는다. 개인 결과 통로에서 처리해야 한다.
+        private static bool SupportsResult(InteractionHoldResult result) => result.Target switch
+        {
+            InteractableKind.Safe => result.Outcome == HoldOutcome.Denied,
+            InteractableKind.Sewer or InteractableKind.EscapeCar =>
+                result.Outcome is HoldOutcome.Canceled or HoldOutcome.Denied,
+            InteractableKind.RestrainedPlayer =>
+                result.Outcome is HoldOutcome.Completed or HoldOutcome.Canceled or HoldOutcome.Denied,
+            _ => false
+        };
 
         private static string TargetCopyKey(InteractableKind kind) => kind switch
         {
@@ -76,9 +197,10 @@ namespace GetOut.UI
             _ => null
         };
 
-        private void Publish(InteractionPromptSnapshot snapshot)
+        private void Publish(InteractionPromptSnapshot snapshot, bool rescue = false)
         {
-            if (CurrentSnapshot.SameContent(snapshot) && CurrentSnapshot.Progress01 == snapshot.Progress01) return;
+            if (IsRescueSnapshot == rescue && CurrentSnapshot.SameContent(snapshot) && CurrentSnapshot.Progress01 == snapshot.Progress01) return;
+            IsRescueSnapshot = rescue;
             CurrentSnapshot = snapshot;
             Changed?.Invoke();
         }
@@ -87,11 +209,13 @@ namespace GetOut.UI
         {
             if (_disposed) return;
             _disposed = true;
+            InteractionHoldFeed.Completed -= OnResult;
             InputFocus.Changed -= OnFocusChanged;
             LocalAvatarCamera.Lost -= OnCameraChanged;
             LocalAvatarCamera.Ready -= OnCameraChanged;
             Publish(default);
             Changed = null;
+            Feedback = null;
             _copy = null;
         }
     }

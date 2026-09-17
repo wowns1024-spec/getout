@@ -12,10 +12,13 @@ namespace GetOut.UI
     {
         private int? _scene;
         private bool _allowed;
+        private bool _localThief;
         private InputActionReference _input;
         private StringTable _ko, _en;
         private InteractionPromptSource _source;
+        private readonly InteractionHoldFeedbackMemory _holdMemory = new();
         public InteractionPromptView View { get; private set; }
+        public RescueHudView Rescue { get; private set; }
         public InteractionPromptSnapshot CurrentSnapshot => _source?.CurrentSnapshot ?? default;
 
         public void Initialize(int sceneHandle)
@@ -30,22 +33,32 @@ namespace GetOut.UI
             _scene = sceneHandle;
             View = gameObject.AddComponent<InteractionPromptView>();
             View.enabled = false;
+            var rescueRoot = new GameObject("RescueHud", typeof(RectTransform));
+            var rect = (RectTransform)rescueRoot.transform;
+            rect.SetParent(View.HudCanvas.transform, false);
+            rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one;
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            Rescue = rescueRoot.AddComponent<RescueHudView>();
             UiLanguage.Initialize();
             if (isActiveAndEnabled) Connect();
         }
 
         public void SetPresentationAllowed(bool allowed) { _allowed = allowed; Refresh(); }
+        public void SetLocalThief(bool thief) { _localThief = thief; _source?.SetLocalThief(thief); }
 
         private void Connect()
         {
             if (!_scene.HasValue || _source != null) return;
-            _source = new InteractionPromptSource(_scene.Value);
+            _source = new InteractionPromptSource(_scene.Value, _holdMemory);
+            _source.SetLocalThief(_localThief);
+            _source.Changed += Route;
             UiLanguage.Changed += OnLanguageChanged;
             InputSystem.onActionChange += OnActionChange;
             SceneManager.sceneUnloaded += OnSceneUnloaded;
             ApplyCopy();
             ApplyBinding();
             View.Bind(_source);
+            Rescue.Bind(_source);
             Refresh();
         }
 
@@ -85,7 +98,14 @@ namespace GetOut.UI
         {
             if (_source == null) return;
             _source.SetPresentationAllowed(_allowed && UiLanguage.IsReady && _input.action.enabled);
-            View.enabled = CurrentSnapshot.State != InteractionPromptState.Hidden;
+            Route();
+        }
+        private void Route()
+        {
+            bool rescue = _source != null && _source.IsRescueSnapshot && CurrentSnapshot.State != InteractionPromptState.Hidden;
+            // 두 표시가 같은 공급자를 읽는다. 전환 시 기존 표시를 즉시 닫아 이중 게이지를 막는다.
+            View.enabled = !rescue && CurrentSnapshot.State != InteractionPromptState.Hidden;
+            Rescue.DisplayAllowed = rescue;
         }
         private void OnEnable() { if (_scene.HasValue) Connect(); }
         private void OnDisable() => Disconnect();
@@ -104,6 +124,8 @@ namespace GetOut.UI
             InputSystem.onActionChange -= OnActionChange;
             SceneManager.sceneUnloaded -= OnSceneUnloaded;
             if (View != null) { View.Bind(null); View.enabled = false; }
+            if (Rescue != null) { Rescue.DisplayAllowed = false; Rescue.Bind(null); }
+            if (_source != null) _source.Changed -= Route;
             _source?.Dispose();
             _source = null;
         }
