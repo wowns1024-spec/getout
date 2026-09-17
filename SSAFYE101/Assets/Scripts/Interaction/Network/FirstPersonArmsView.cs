@@ -110,6 +110,17 @@ namespace GetOut.Interaction.Network
         public static float LookSwaySmoothSeconds = 0.09f;
         public static float LookShiftMeters = 0.0016f;
 
+        // <b>달릴 때 좁아지는 팔 간격만 되돌린다</b>(사용자 지적 2026-09-18: "뛸 때도 걸을 때 팔 모션이
+        // 빨라지기만 했으면 좋겠음, 갑자기 팔 사이 간격이 좁아지더라").
+        //
+        // 3인칭 이동은 걷기와 달리기 두 클립을 State(0→1)로 섞는다. 달리기 클립은 팔을 몸 앞으로 모으는데,
+        // 1인칭에서는 그것이 「화면 양옆에서 들어오던 팔이 갑자기 가운데로 붙는」 그림이 된다. 클립을 바꿀
+        // 수는 없다 — 3인칭이 같이 바뀐다. 그래서 섞인 만큼 위팔을 <b>바깥으로 되돌린다</b>. 흔드는 속도는
+        // 달리기 클립 그대로라 남는 차이는 "빨라진 것"뿐이다.
+        //
+        // 축은 몸의 앞 방향이다 — 아래로 늘어뜨린 팔을 그 축으로 돌리면 좌우로 벌어진다.
+        public static float RunArmSpreadDegrees = 18f;
+
         // <b>빈손으로 공중에 뜨면 팔을 통째로 감춘다</b>(사용자 요청 2026-09-18: "빈손팔 상태로 점프할 때
         // 아무것도 안 보였으면"). 점프 클립은 팔을 만세로 올려서 따라가면 화면을 가린다.
         //
@@ -315,6 +326,11 @@ namespace GetOut.Interaction.Network
         private float _lookYaw;
         private float _lookPitch;
 
+        // 3인칭 애니메이터와, 그것이 물고 있는 「달리기 섞임」 값의 이름. 이동 컨트롤러가 걷기 0 · 달리기 1 로
+        // 써 넣고 블렌드 트리가 그 값으로 두 클립을 섞는다 — 우리는 읽기만 한다.
+        private static readonly int RunBlendId = Animator.StringToHash("State");
+        private Animator _realAnimator;
+
         // 접지 — 빈손 팔을 공중에서 감추는 판정. CharacterController 는 플레이어 루트에 있다.
         private CharacterController _controller;
         private bool _controllerResolved;
@@ -480,6 +496,7 @@ namespace GetOut.Interaction.Network
             {
                 return false;
             }
+            _realAnimator = animator;
             Transform hips = animator.GetBoneTransform(HumanBodyBones.Hips);
             if (hips == null)
             {
@@ -701,6 +718,41 @@ namespace GetOut.Interaction.Network
                 link.Copy.localPosition = i == 0 ? link.RestPosition : link.Real.localPosition;
                 link.Copy.localRotation = link.Real.localRotation;
             }
+            SpreadArmsWhileRunning(body);
+        }
+
+        // 달리기 클립이 모아 놓은 팔을 그만큼 다시 벌린다(RunArmSpreadDegrees 주석).
+        //
+        // 위팔만 돌린다 — 아래팔과 손은 그 밑에 달려 같이 따라오므로 팔의 <b>모양</b>은 그대로고
+        // 어깨에서 벌어지는 각도만 바뀐다.
+        private void SpreadArmsWhileRunning(Quaternion body)
+        {
+            float run = RunWeight();
+            if (run <= 0.01f || RunArmSpreadDegrees <= 0.01f)
+            {
+                return;
+            }
+            Vector3 axis = body * Vector3.forward;
+            float degrees = RunArmSpreadDegrees * run;
+            if (_fpRightUpperArm != null)
+            {
+                _fpRightUpperArm.rotation = Quaternion.AngleAxis(degrees, axis) * _fpRightUpperArm.rotation;
+            }
+            if (_fpLeftUpperArm != null)
+            {
+                _fpLeftUpperArm.rotation = Quaternion.AngleAxis(-degrees, axis) * _fpLeftUpperArm.rotation;
+            }
+        }
+
+        // 지금 달리기 클립이 얼마나 섞여 있는가(0 걷기 ~ 1 달리기). 이동 컨트롤러가 3인칭 애니메이터에
+        // 써 넣는 값을 그대로 읽는다 — 우리가 속도로 다시 판정하면 그쪽의 감속·보간과 어긋난다.
+        private float RunWeight()
+        {
+            if (_realAnimator == null)
+            {
+                return 0f;
+            }
+            return Mathf.Clamp01(_realAnimator.GetFloat(RunBlendId));
         }
 
         // <b>빈손 자세 — 양손을 화면 아래 좌우에 늘어뜨린다.</b> 도구를 들 때와 같은 IK 라 팔 크기·거리가 같고,
