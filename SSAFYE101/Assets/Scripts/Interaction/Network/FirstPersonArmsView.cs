@@ -93,11 +93,13 @@ namespace GetOut.Interaction.Network
         // 3인칭 계산 그대로면 총이 시선 축 바로 위에 놓여 <b>총구 쪽에서 본 단면</b>만 보인다 — 실측에서
         // 소총이 손끝의 고리 하나로 보였다(2026-09-17). 시선과 나란한 물건은 축에서 비켜야 옆면이 원근으로
         // 드러난다. 겨누는 방향은 그대로 앞이다(소켓 회전은 HeldItemHandView 가 정한다) — 자리만 옮긴다.
-        // <b>총은 화면 가운데다 — 오른쪽으로 비키지 않는다.</b> 한때 (0.10, -0.06) 로 비켜 들어 봤는데 사용자가
-        // 2026-09-16 사진(양팔이 아래에서 가운데로 모이고 총이 정면을 겨눈 것)을 원했다. y 0.11 은 리그를
-        // -0.75 로 내린 몫을 되돌리는 것 — 총 자리는 어깨 기준으로 계산되므로 같이 내려간다.
-        // y 0: 0.11 로 되올렸더니 주먹이 총을 가렸고 0.05 도 마찬가지였다(실측 사진). 2026-09-16 사진의 주먹 높이(화면 세로 0.12)가 이쯤이다.
-        public static Vector3 GunViewOffset = new Vector3(0f, 0f, 0f);
+        // <b>총 쥔 오른손이 갈 자리(카메라 기준 m).</b> 3인칭의 어깨 기준 계산을 버리고 1인칭 슈터의 흔한 조준 자세로
+        // 직접 정한다(사용자 결정 2026-09-17: "자연스러운 총 조준 자세로"). 소총은 개머리판이 오른쪽 어깨에 붙도록
+        // 오른손이 오른쪽 아래에 머물고 왼손이 총열 밑으로 멀리 나간다. 권총은 두 손을 모아 가운데 아래에서 앞으로.
+        // 겨누는 방향은 언제나 카메라 정면이라 총열은 화면 가운데로 수렴한다. 왼손 자리는 3인칭의 SupportLocal
+        // (총 기준 받침 자리)을 그대로 쓴다 — 총열 위의 어디를 받치는지는 총마다 정해져 있다.
+        public static Vector3 RifleHandLocal = new Vector3(0.14f, -0.17f, 0.32f);
+        public static Vector3 PistolHandLocal = new Vector3(0.04f, -0.18f, 0.36f);
 
         // 왼팔은 한 손 도구를 들었을 때 화면 밖으로 내린다 — 팔 길이 배수로 어깨 아래·살짝 뒤.
         private const float LeftArmDropLength = 0.95f;
@@ -573,9 +575,17 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            Vector3 offset = eye.TransformDirection(GunViewOffset);
-            PlaceArm(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, aimPos + offset, rightHint + offset);
-            PlaceArm(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, supportPos + offset, leftHint + offset);
+            // 3인칭 계산에서 가져오는 것은 총의 각도(aimRot)와 「오른손에서 왼손까지」의 상대 자리뿐이다.
+            Vector3 handLocal = kind == HeldItemKind.TranquilizerGun ? RifleHandLocal : PistolHandLocal;
+            Vector3 rightHand = eye.TransformPoint(handLocal);
+            Vector3 leftHand = rightHand + (supportPos - aimPos);
+            float armLength = Vector3.Distance(_fpRightUpperArm.position, _fpRightLowerArm.position)
+                              + Vector3.Distance(_fpRightLowerArm.position, _fpRightHand.position);
+            // 팔꿈치는 양쪽 다 바깥·아래·뒤 — 팔이 화면 아래 양쪽 모서리에서 들어온다.
+            Vector3 rightElbow = rightHand + (eye.right * 0.9f - eye.up * 1.0f - eye.forward * 0.6f) * armLength;
+            Vector3 leftElbow = leftHand + (-eye.right * 0.9f - eye.up * 1.0f - eye.forward * 0.6f) * armLength;
+            PlaceArm(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, rightHand, rightElbow);
+            PlaceArm(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, leftHand, leftElbow);
 
             // <b>손 각도는 3인칭과 같게.</b> 3인칭은 유니티 IK 에 오른손 회전 목표로 aimRot 을 준다(HeldItemHandView.
             // WriteIkGoals) — 손 +Z 가 총열, +Y 가 총의 오른쪽. 2026-09-16 사진의 총 잡은 손이 그것이다. 바인드 자세에서

@@ -74,15 +74,17 @@ namespace GetOut.Interaction.Editor
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("총 — 두 손", EditorStyles.boldLabel);
-            FirstPersonArmsView.GunViewOffset = EditorGUILayout.Vector3Field("비켜 드는 양(카메라 기준 m)", FirstPersonArmsView.GunViewOffset);
-            EditorGUILayout.LabelField("x 를 키우면 오른쪽으로, y 를 내리면 아래로. 겨누는 방향은 안 바뀐다.", EditorStyles.wordWrappedMiniLabel);
+            FirstPersonArmsView.RifleHandLocal = EditorGUILayout.Vector3Field("소총 오른손 자리(카메라 기준 m)", FirstPersonArmsView.RifleHandLocal);
+            FirstPersonArmsView.PistolHandLocal = EditorGUILayout.Vector3Field("권총 오른손 자리(카메라 기준 m)", FirstPersonArmsView.PistolHandLocal);
+            EditorGUILayout.LabelField("왼손은 총 기준 받침 자리를 따라온다. 겨누는 방향은 안 바뀐다.", EditorStyles.wordWrappedMiniLabel);
 
             EditorGUILayout.Space();
             if (GUILayout.Button("이 값을 코드에 박을 문장으로 복사", GUILayout.Height(26f)))
             {
                 Vector3 hand = FirstPersonArmsView.RightHandLocal;
                 Vector3 euler = FirstPersonArmsView.RightHandEuler;
-                Vector3 gun = FirstPersonArmsView.GunViewOffset;
+                Vector3 rifle = FirstPersonArmsView.RifleHandLocal;
+                Vector3 pistol = FirstPersonArmsView.PistolHandLocal;
                 Vector3 stand = FirstPersonArmsView.ToolStand;
                 EditorGUIUtility.systemCopyBuffer =
                     $"private static readonly Vector3 RigLocalPosition = new Vector3("
@@ -90,7 +92,8 @@ namespace GetOut.Interaction.Editor
                     + $"// 축척 {rig.localScale.x:F2} — FirstPersonArmsView 의 리그에 걸 것\n"
                     + $"public static Vector3 RightHandLocal = new Vector3({hand.x:F2}f, {hand.y:F2}f, {hand.z:F2}f);\n"
                     + $"public static Vector3 RightHandEuler = new Vector3({euler.x:F0}f, {euler.y:F0}f, {euler.z:F0}f);\n"
-                    + $"public static Vector3 GunViewOffset = new Vector3({gun.x:F2}f, {gun.y:F2}f, {gun.z:F2}f);\n"
+                    + $"public static Vector3 RifleHandLocal = new Vector3({rifle.x:F2}f, {rifle.y:F2}f, {rifle.z:F2}f);\n"
+                    + $"public static Vector3 PistolHandLocal = new Vector3({pistol.x:F2}f, {pistol.y:F2}f, {pistol.z:F2}f);\n"
                     + $"public static Vector3 ToolStand = new Vector3({stand.x:F2}f, {stand.y:F2}f, {stand.z:F2}f);";
                 ShowNotification(new GUIContent("복사했다"));
             }
