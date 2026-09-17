@@ -33,5 +33,6 @@
         TrapPunch,
         TrapCollapse,
         TrapFlour,
+        TrapBounce,
     }
 }
