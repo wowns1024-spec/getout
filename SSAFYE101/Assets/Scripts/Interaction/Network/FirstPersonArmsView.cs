@@ -93,8 +93,10 @@ namespace GetOut.Interaction.Network
         // 3인칭 계산 그대로면 총이 시선 축 바로 위에 놓여 <b>총구 쪽에서 본 단면</b>만 보인다 — 실측에서
         // 소총이 손끝의 고리 하나로 보였다(2026-09-17). 시선과 나란한 물건은 축에서 비켜야 옆면이 원근으로
         // 드러난다. 겨누는 방향은 그대로 앞이다(소켓 회전은 HeldItemHandView 가 정한다) — 자리만 옮긴다.
-        // y 가 + 인 것은 리그를 -0.75 로 내린 몫을 되돌리는 것이다 — 총 자리는 어깨 기준으로 계산되므로 같이 내려간다.
-        public static Vector3 GunViewOffset = new Vector3(0.10f, 0.05f, 0.04f);
+        // <b>총은 화면 가운데다 — 오른쪽으로 비키지 않는다.</b> 한때 (0.10, -0.06) 로 비켜 들어 봤는데 사용자가
+        // 2026-09-16 사진(양팔이 아래에서 가운데로 모이고 총이 정면을 겨눈 것)을 원했다. y 0.11 은 리그를
+        // -0.75 로 내린 몫을 되돌리는 것 — 총 자리는 어깨 기준으로 계산되므로 같이 내려간다.
+        public static Vector3 GunViewOffset = new Vector3(0f, 0.11f, 0f);
 
         // 왼팔은 한 손 도구를 들었을 때 화면 밖으로 내린다 — 팔 길이 배수로 어깨 아래·살짝 뒤.
         private const float LeftArmDropLength = 0.95f;
@@ -136,12 +138,15 @@ namespace GetOut.Interaction.Network
             }
         }
 
+        // <b>손이 크게 움직여야 한다.</b> 각도만 주고 손을 몇 cm 만 옮겼더니 손잡이만 까딱 올렸다 내리는 것으로
+        // 읽혔다(사용자 지적 2026-09-17). 무기 전체를 머리 높이 오른쪽 위로 들어 올렸다가 왼쪽 아래로 사선으로
+        // 내리친다 — 손이 16cm 올라갔다 28cm 내려온다. 팔이 안 닿는 자리면 IK 가 팔을 쭉 펴서 최대한 간다.
         private static readonly SwingKey[] SwingKeys =
         {
             new SwingKey(0.00f, 0f, 0f, 0f, Vector3.zero),
-            new SwingKey(0.30f, -20f, 15f, 50f, new Vector3(0.06f, 0.04f, -0.02f)),
-            new SwingKey(0.55f, 40f, -20f, -60f, new Vector3(-0.10f, -0.06f, 0.08f)),
-            new SwingKey(0.72f, 30f, -15f, -50f, new Vector3(-0.08f, -0.06f, 0.06f)),
+            new SwingKey(0.32f, -25f, 10f, 35f, new Vector3(0.10f, 0.16f, -0.04f)),
+            new SwingKey(0.55f, 55f, -25f, -35f, new Vector3(-0.16f, -0.12f, 0.10f)),
+            new SwingKey(0.72f, 45f, -20f, -30f, new Vector3(-0.14f, -0.13f, 0.08f)),
             new SwingKey(1.00f, 0f, 0f, 0f, Vector3.zero),
         };
 
@@ -584,7 +589,12 @@ namespace GetOut.Interaction.Network
             {
                 // +Z(도구가 서는 쪽)를 ToolStand 에 정확히, +Y(손목→손가락)는 그에 수직인 평면에서 아래팔에 가장 가깝게.
                 // 휘두름은 그 위에 카메라 축으로 돈다 — 앞뒤 기울기는 카메라 오른쪽 축, 좌우 돌림은 카메라 위 축.
-                Quaternion rest = Quaternion.LookRotation(stand, forearm.normalized) * Quaternion.Euler(RightHandEuler);
+                Quaternion rest = Quaternion.LookRotation(stand, forearm.normalized);
+                if (_state != null && _state.HeldItem == HeldItemKind.FryingPan)
+                {
+                    rest = FaceToCamera(rest, stand, eye);
+                }
+                rest *= Quaternion.Euler(RightHandEuler);
                 _fpRightHand.rotation = Quaternion.AngleAxis(swingYaw, eye.up) * Quaternion.AngleAxis(swingPitch, eye.right)
                                         * Quaternion.AngleAxis(swingRoll, eye.forward) * rest;
             }
@@ -640,6 +650,31 @@ namespace GetOut.Interaction.Network
         }
 
         // 공격 승인 순번이 오르면 무기에 따라 갈린다 — 총은 반동, 근접은 휘두름 키프레임 시작.
+        // <b>프라이팬은 면이 카메라를 보게 든다.</b> 원반의 면은 손의 ±X 를 향하는데(3인칭 쥠 각도가 그렇다),
+        // 손목을 아래팔에 이어 두면 그 축이 화면 왼쪽을 향해 원반이 비스듬히 서고 손잡이가 손등 위에 얹힌 것처럼
+        // 보인다(사용자 지적 2026-09-17, 두 번). 2026-09-16 사진에서 원반이 정면을 보던 것이 원했던 모습이다.
+        // 도구 축(stand)을 그대로 두고 그 축으로만 돌려 X 가 카메라 쪽에 가장 가깝게 한다 — 양면이 다 면이라
+        // 90도 넘게 돌릴 일은 없다. 방망이·빠루는 축 대칭이라 이 회전이 의미가 없고, 가위·케이블타이는 안 돌린다.
+        private static Quaternion FaceToCamera(Quaternion rest, Vector3 stand, Transform eye)
+        {
+            Vector3 want = Vector3.ProjectOnPlane(-eye.forward, stand);
+            if (want.sqrMagnitude < 1e-6f)
+            {
+                return rest;
+            }
+            Vector3 have = rest * Vector3.right;
+            float angle = Vector3.SignedAngle(have, want.normalized, stand);
+            if (angle > 90f)
+            {
+                angle -= 180f;
+            }
+            else if (angle < -90f)
+            {
+                angle += 180f;
+            }
+            return Quaternion.AngleAxis(angle, stand) * rest;
+        }
+
         private void TrackAttack()
         {
             if (_state == null)

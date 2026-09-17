@@ -749,8 +749,10 @@ namespace GetOut.Interaction.Network
                 // 넓은 바닥으로 치려면 면이 서 있어야 한다(사용자 확정 2026-09-16).
                 // 손바닥 쪽으로 조금 올린다 — 1인칭에서 손을 코앞에서 보니 팬이 <b>손등에 얹힌</b> 것처럼
                 // 보였다(사용자 지적 2026-09-17). 3인칭에서는 팔에 가려 안 드러나던 오차다.
+                // z 0.17 → 0.21: 원반 가장자리가 손목에서 13cm 뿐이라 1인칭에서 주먹에 닿아 보였다(사용자 지적, 세 번째).
+                // 4cm 더 밀어도 손잡이 끝이 손목 중심 앞 1.5cm 라 손은 아직 손잡이를 쥔다.
                 case HeldItemKind.FryingPan:
-                    return new Grip(new Vector3(0f, 0.05f, 0.17f), new Vector3(0f, 0f, 90f), 0.9f);
+                    return new Grip(new Vector3(0f, 0.05f, 0.21f), new Vector3(0f, 0f, 90f), 0.9f);
                 // 빠루 — 갈고리가 -X 쪽이다. 갈고리를 앞으로 보내고 평평한 끝을 쥔다.
                 // 0.7 × 0.8 × 1.22 = 약 0.68m.
                 case HeldItemKind.Crowbar:
