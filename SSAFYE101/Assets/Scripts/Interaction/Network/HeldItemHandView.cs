@@ -95,6 +95,8 @@ namespace GetOut.Interaction.Network
 
         private IInteractionStateQuery _state;
         private NetworkObject _networkObject;
+        // 1인칭 숨김을 지금 걸어 둔 상태인가 — 매 프레임 렌더러를 훑지 않으려고 든다.
+        private bool _hiddenApplied;
         private Transform _socket;
         private GameObject _model;
         private HeldItemKind _applied = Unapplied;
@@ -166,6 +168,9 @@ namespace GetOut.Interaction.Network
                 _applied = kind;
                 Rebuild(socket, kind);
             }
+            // 팔이 늦게 설 수 있다 — 갈림이 바뀌었으면 그때 다시 건다(안 바뀌면 아무 일도 안 한다).
+            ApplyFirstPersonVisibility();
+            ReparentSocketForFirstPerson();
             // 자세는 매 프레임 다시 잡는다 — 애니메이션이 방금 팔을 다시 놓았기 때문이다.
             Animator animator = GetComponentInChildren<Animator>(true);
             bool wantPose = _socket != null && _model != null && GripOf(_applied).TwoHanded;
@@ -314,6 +319,37 @@ namespace GetOut.Interaction.Network
         // 손수 푸는 쪽보다 나은 점 둘이다. ① 가중치가 있어 자세가 서서히 붙고 떨어진다.
         // ② 유니티가 휴머노이드 관절 가동 범위를 지켜서 팔꿈치가 꺾이지 않는다.
         // 팔꿈치가 향할 쪽은 힌트로 준다 — 없으면 접히는 방향이 안 정해진다.
+        // 한 손 도구를 들었을 때 손을 <b>조금 들어 올린다</b>(3인칭).
+        //
+        // 기본 자세는 팔이 몸 옆에 내려온 채라 도구가 허리 높이에서 앞으로 향한다. 3인칭만 보면
+        // 그게 자연스러운데, <b>1인칭에서는 화면 아래에 깔려</b> 무엇을 들었는지 잘 안 읽힌다.
+        // 1인칭 쪽을 기준으로 삼기로 하고(사용자 확정 2026-09-17), 3인칭을 거기에 맞춘다.
+        //
+        // 통째로 들어 올리지는 않는다 — 겨누는 물건이 아니라 들고 있는 물건이다. 애니메이션이 놓은
+        // 자리에서 몸 위쪽으로 조금 밀고, 가중치도 절반쯤만 준다. 휘두르는 동안에도 그만큼만 얹힌다.
+        //
+        // 이 구간은 애니메이터 레이어의 IK Pass 가 켜져 있어야 돈다 — 상체 레이어에 켜져 있다.
+        private const float OneHandedLiftMeters = 0.12f;
+        private const float OneHandedLiftWeight = 0.55f;
+
+        // <b>프라이팬만 빼고</b> 들어 올린다.
+        //
+        // 팬은 원반이 커서(0.405m) 손잡이 끝을 쥐는데, 팔을 접으면 그 원반이 아래팔 위로 올라와
+        // <b>손목에 얹힌 것처럼</b> 보인다(사용자 지적 2026-09-17). 잡는 자리를 더 밀어 피할 수도 없다 —
+        // 손이 손잡이 밖으로 나가 허공에 뜬다. 겹치는 도구가 팬 하나뿐이라 팬만 예외로 둔다.
+        private void WriteOneHandedLift(Animator animator)
+        {
+            if (_applied == Unapplied || _applied == HeldItemKind.None || GripOf(_applied).TwoHanded
+                || _applied == HeldItemKind.FryingPan)
+            {
+                animator.SetIKPositionWeight(AvatarIKGoal.RightHand, 0f);
+                return;
+            }
+            Vector3 hand = animator.GetIKPosition(AvatarIKGoal.RightHand);
+            animator.SetIKPositionWeight(AvatarIKGoal.RightHand, OneHandedLiftWeight);
+            animator.SetIKPosition(AvatarIKGoal.RightHand, hand + transform.up * OneHandedLiftMeters);
+        }
+
         private void WriteIkGoals(Animator animator)
         {
             if (animator == null)
@@ -322,9 +358,9 @@ namespace GetOut.Interaction.Network
             }
             if (_poseWeight <= 0.001f || _socket == null)
             {
-                animator.SetIKPositionWeight(AvatarIKGoal.RightHand, 0f);
                 animator.SetIKRotationWeight(AvatarIKGoal.RightHand, 0f);
                 animator.SetIKPositionWeight(AvatarIKGoal.LeftHand, 0f);
+                WriteOneHandedLift(animator);
                 return;
             }
             Vector3 aimPos;
@@ -416,24 +452,42 @@ namespace GetOut.Interaction.Network
         private static bool TryComputeGunTargets(Transform root, Animator animator, HeldItemKind kind, Vector3 aimDirection,
             out Vector3 aimPos, out Quaternion aimRot, out Vector3 supportPos, out Vector3 rightHint, out Vector3 leftHint)
         {
+            if (root == null || animator == null || !animator.isHuman)
+            {
+                aimPos = Vector3.zero;
+                aimRot = Quaternion.identity;
+                supportPos = Vector3.zero;
+                rightHint = Vector3.zero;
+                leftHint = Vector3.zero;
+                return false;
+            }
+            return TryComputeGunTargets(kind,
+                animator.GetBoneTransform(HumanBodyBones.RightUpperArm),
+                animator.GetBoneTransform(HumanBodyBones.RightLowerArm),
+                animator.GetBoneTransform(HumanBodyBones.RightHand),
+                animator.GetBoneTransform(HumanBodyBones.LeftUpperArm),
+                aimDirection, root.up, root.right, root.forward,
+                out aimPos, out aimRot, out supportPos, out rightHint, out leftHint);
+        }
+
+        // 뼈와 축을 직접 받는 갈래 — 1인칭 팔(FirstPersonArmsView)이 <b>복제 골격</b>과 <b>카메라 축</b>으로
+        // 같은 계산을 돌리려고 쓴다. 3인칭은 몸 축(up = 몸의 위)으로 풀어 위아래를 보면 팔이 따라 오르내리고,
+        // 1인칭은 카메라 축으로 풀어 화면에서 안 움직인다. 식은 하나, 축만 다르다.
+        internal static bool TryComputeGunTargets(HeldItemKind kind,
+            Transform rightUpper, Transform rightFore, Transform rightHand, Transform leftUpper,
+            Vector3 aimDirection, Vector3 up, Vector3 right, Vector3 forward,
+            out Vector3 aimPos, out Quaternion aimRot, out Vector3 supportPos, out Vector3 rightHint, out Vector3 leftHint)
+        {
             aimPos = Vector3.zero;
             aimRot = Quaternion.identity;
             supportPos = Vector3.zero;
             rightHint = Vector3.zero;
             leftHint = Vector3.zero;
-            if (root == null || animator == null || !animator.isHuman)
-            {
-                return false;
-            }
             Grip grip = GripOf(kind);
             if (!grip.TwoHanded)
             {
                 return false;
             }
-            Transform rightUpper = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
-            Transform rightFore = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
-            Transform rightHand = animator.GetBoneTransform(HumanBodyBones.RightHand);
-            Transform leftUpper = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
             if (rightUpper == null || rightFore == null || rightHand == null || leftUpper == null)
             {
                 return false;
@@ -446,12 +500,12 @@ namespace GetOut.Interaction.Network
                 + Vector3.Distance(rightFore.position, rightHand.position);
 
             // 겨누는 방향을 축 셋으로 푼다. 몸의 축을 그대로 쓰면 위아래를 봐도 총이 수평으로 남는다.
-            Vector3 aimForward = aimDirection.sqrMagnitude > 1e-6f ? aimDirection.normalized : root.forward;
-            Vector3 aimRight = Vector3.Cross(root.up, aimForward);
+            Vector3 aimForward = aimDirection.sqrMagnitude > 1e-6f ? aimDirection.normalized : forward;
+            Vector3 aimRight = Vector3.Cross(up, aimForward);
             if (aimRight.sqrMagnitude < 1e-6f)
             {
                 // 똑바로 위나 아래를 볼 때 — 가로축이 정해지지 않으므로 몸의 오른쪽을 쓴다.
-                aimRight = root.right;
+                aimRight = right;
             }
             aimRight = aimRight.normalized;
             Vector3 aimUp = Vector3.Cross(aimForward, aimRight).normalized;
@@ -472,8 +526,8 @@ namespace GetOut.Interaction.Network
             //
             // <b>여기도 팔 길이 배수다.</b> 절대 미터로 두면 캐릭터를 바꿨을 때(커스터마이징) 큰 몸에서는
             // 힘이 약해지고 작은 몸에서는 과해진다. 이 파일에서 길이를 다루는 값은 전부 팔 길이 기준이다.
-            Vector3 hintOffset = (-root.up * 0.92f - root.forward * 0.15f) * armLength;
-            Vector3 hintSide = root.right * (0.37f * armLength);
+            Vector3 hintOffset = (-up * 0.92f - forward * 0.15f) * armLength;
+            Vector3 hintSide = right * (0.37f * armLength);
             rightHint = rightUpper.position + hintOffset + hintSide;
             leftHint = leftUpper.position + hintOffset - hintSide;
             return true;
@@ -562,6 +616,30 @@ namespace GetOut.Interaction.Network
             return true;
         }
 
+        // 도구를 <b>어느 손에 달지</b> 고른다.
+        //
+        // 1인칭 팔이 서 있으면 그쪽 손이다. 1인칭 팔은 화면 안으로 들어 올린 복제본이라, 진짜 손에
+        // 달아 두면 <b>내 화면에서만</b> 도구가 골반에 남아 빈손으로 휘두르는 그림이 된다.
+        // 남의 화면은 그대로 진짜 손이다 — 1인칭 팔은 내 피어에만 있기 때문이다.
+        //
+        // 두 손의 로컬 좌표계가 같아서(복제가 진짜 것의 로컬값을 그대로 베낀다) 옮겨 달 때
+        // 쥔 자세를 다시 잡을 필요가 없다.
+        private void ReparentSocketForFirstPerson()
+        {
+            if (_socket == null || _networkObject == null || !_networkObject.HasInputAuthority)
+            {
+                return;
+            }
+            Transform want = FirstPersonArmsView.TryGetSocketParent(gameObject, out Transform fpHand)
+                ? fpHand
+                : null;
+            if (want == null || _socket.parent == want)
+            {
+                return;
+            }
+            _socket.SetParent(want, false);
+        }
+
         private void Rebuild(Transform socket, HeldItemKind kind)
         {
             if (_model != null)
@@ -599,14 +677,34 @@ namespace GetOut.Interaction.Network
             }
 
 
-            if (_networkObject != null && _networkObject.HasInputAuthority)
+            _hiddenApplied = false;   // 새 모형이니 1인칭 처리를 다시 건다
+            ApplyFirstPersonVisibility();
+        }
+
+        // 1인칭에서 이 도구를 숨길지 가른다.
+        //
+        // 예전에는 무조건 숨겼다 — 몸이 안 그려지는데 도구만 보이면 허공에 떠서다. 지금은 1인칭 팔이
+        // 서면(FirstPersonArmsView) <b>손이 보이므로 도구도 보여야 한다.</b> 팔은 늦게 설 수 있어
+        // (아바타 모델 로드 대기) 그 갈림이 바뀌는 순간에만 다시 건다.
+        private void ApplyFirstPersonVisibility()
+        {
+            if (_model == null || _networkObject == null || !_networkObject.HasInputAuthority)
             {
-                // 1인칭 — 몸과 같은 처리(그림자만). 몸이 안 그려지는데 도구만 보이면 허공에 뜬다.
-                Renderer[] renderers = _model.GetComponentsInChildren<Renderer>(true);
-                for (int i = 0; i < renderers.Length; i++)
-                {
-                    renderers[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
-                }
+                return;
+            }
+            bool hide = !FirstPersonArmsView.IsShowingOn(gameObject);
+            if (hide == _hiddenApplied)
+            {
+                return;
+            }
+            _hiddenApplied = hide;
+            UnityEngine.Rendering.ShadowCastingMode mode = hide
+                ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly
+                : UnityEngine.Rendering.ShadowCastingMode.On;
+            Renderer[] renderers = _model.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                renderers[i].shadowCastingMode = mode;
             }
         }
 
@@ -759,6 +857,9 @@ namespace GetOut.Interaction.Network
             }
         }
 
+        // 두 손으로 드는 것인가 — 1인칭 팔이 자세 갈래를 고를 때 읽는다.
+        internal static bool IsTwoHanded(HeldItemKind kind) => GripOf(kind).TwoHanded;
+
         private static Grip GripOf(HeldItemKind kind)
         {
             switch (kind)
@@ -783,20 +884,30 @@ namespace GetOut.Interaction.Network
                 //
                 // Z 로 90도 굴린다 — 팬 면이 위를 보면(요리 자세) 휘둘러도 <b>테두리로</b> 때린다.
                 // 넓은 바닥으로 치려면 면이 서 있어야 한다(사용자 확정 2026-09-16).
+                // 손바닥 쪽으로 조금 올린다 — 1인칭에서 손을 코앞에서 보니 팬이 <b>손등에 얹힌</b> 것처럼
+                // 보였다(사용자 지적 2026-09-17). 3인칭에서는 팔에 가려 안 드러나던 오차다.
+                // z 0.17 → 0.21: 원반 가장자리가 손목에서 13cm 뿐이라 1인칭에서 주먹에 닿아 보였다(사용자 지적, 세 번째).
+                // 4cm 더 밀어도 손잡이 끝이 손목 중심 앞 1.5cm 라 손은 아직 손잡이를 쥔다.
+                // 방망이 손잡이처럼 <b>손바닥 안에</b> 쥔다(사용자 결정 2026-09-17): 손바닥 오프셋 없이(y 0), 손잡이 끝이
+                // 손목 뒤 4cm 까지 들어오게(z 0.20 — 손잡이 반 길이 0.245). 0.30 으로 밀었더니 허공에 떴다.
+                // Z 회전 -90: 1인칭에서 팬 <b>바닥</b>으로 때리게 면을 뒤집은 값이고, 3인칭도 이 값을 따른다
+                // (사용자 결정 2026-09-17: "3인칭을 1인칭 기준으로"). +90 이던 때는 1인칭에서 안쪽 면으로 쳤다.
                 case HeldItemKind.FryingPan:
-                    return new Grip(new Vector3(0f, 0f, 0.20f), new Vector3(0f, 0f, 90f), 0.9f);
+                    return new Grip(new Vector3(0f, 0f, 0.20f), new Vector3(0f, 0f, -90f), 0.9f);
                 // 빠루 — 갈고리가 -X 쪽이다. 갈고리를 앞으로 보내고 평평한 끝을 쥔다.
                 // 0.7 × 0.8 × 1.22 = 약 0.68m.
                 case HeldItemKind.Crowbar:
-                    return new Grip(new Vector3(0f, 0f, 0.28f), new Vector3(0f, 90f, 0f), 0.8f);
+                    // z 0.28 → 0.24: 1인칭에서 손 위에 떠 보였다(사용자 지적 2026-09-17) — 방망이처럼 손바닥 깊이 쥔다(끝이 손목 뒤 10cm).
+                    return new Grip(new Vector3(0f, 0f, 0.24f), new Vector3(0f, 90f, 0f), 0.8f);
                 // 가위 — 손잡이 고리가 +X 쪽, 날이 -X 쪽이다. 날이 앞으로 가야 한다.
                 //
                 // <b>이것만 y 가 0 이 아니다.</b> 손 뼈는 손목 관절에 있고 손가락은 거기서 +Y 로 0.085 떨어져 있다(실측).
                 // 긴 도구는 y 0 에서도 몸집이 손 밖으로 많이 나가 상관없는데, 가위는 짧아서
                 // 무게 중심이 그대로 손목에 머물러 팔에 묻혔다(사용자 지적). 손바닥 높이로 내린다.
                 // 0.3 × 0.9 × 1.22 = 약 0.33m.
+                // 손가락 끝을 넘어가 있었다 — 손목 쪽으로 당긴다(같은 날 같은 지적).
                 case HeldItemKind.Scissors:
-                    return new Grip(new Vector3(0f, 0.06f, 0.18f), new Vector3(0f, 90f, 0f), 0.9f);
+                    return new Grip(new Vector3(0f, 0.03f, 0.13f), new Vector3(0f, 90f, 0f), 0.9f);
                 // 마취총 — 개머리판이 -X, 총구가 +X 라 -90 이 맞다(총구가 앞으로 간다).
                 // 원본이 0.9m 짜리 장총이라 가장 많이 줄인다. 0.9 × 0.65 × 1.22 = 약 0.71m.
                 case HeldItemKind.TranquilizerGun:
