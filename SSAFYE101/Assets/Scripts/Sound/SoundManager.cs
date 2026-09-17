@@ -23,7 +23,8 @@ namespace GetOut.Sound
         private const string MasterParam = "MasterVolume";
         private const string SfxParam = "SfxVolume";
         private const string BgmParam = "BgmVolume";
-
+        private int publishedSceneHandle;   // 마지막으로 게시한 씬. 0 = 미게시
+        private bool volumeApiReady;        // mixer·파라미터 검증 통과 여부
 
 
         private void Awake()
@@ -51,7 +52,6 @@ namespace GetOut.Sound
                 // 부모 = this → 피어 씬 안 (-91 한계 3). 그룹·PlayOnAwake·감쇠는 템플릿 프리팹이 정본 — 덮어쓰지 않고 그룹 누락만 확인 (-91 한계 1)
                 pool[i] = Instantiate(sfx3DTemplate, transform);
                 if (i == 0 && pool[i].outputAudioMixerGroup == null)
-                    if (i == 0 && pool[i].outputAudioMixerGroup == null)
                     Debug.LogError("[SoundManager] SetupPool: 템플릿에 믹서 그룹 없음 — SFX 볼륨이 먹지 않는다");
                 pool[i].name = $"Sfx3D_{i}";
             }
@@ -77,7 +77,25 @@ namespace GetOut.Sound
             }
             if (!ok) return;
 
-            LocalSoundControl.Publish(gameObject.scene.handle, this);
+            volumeApiReady = true;
+
+        }
+        // Multi-Peer: Fusion이 세션 시작 시 씬 오브젝트를 러너 씬으로 옮긴다 — Awake보다 뒤.
+        // Awake 시점 핸들로 게시하면 UI가 러너 씬 핸들로 조회할 때 못 찾는다(-390 실기: -6684 → -29130).
+        // 그래서 "지금 씬 ≠ 게시한 씬"일 때마다 옮겨 게시한다. 정수 비교 하나라 매 프레임 비용은 무시.
+        private void EnsurePublished()
+        {
+            if (!volumeApiReady) return;
+            int now=gameObject.scene.handle;
+            if (now == publishedSceneHandle) return;
+            if (publishedSceneHandle != 0)
+                LocalSoundControl.Clear(publishedSceneHandle, this);
+            LocalSoundControl.Publish(now, this);
+            publishedSceneHandle = now;
+        }
+        private void Update()
+        {
+            EnsurePublished();
         }
         public void Play2D(AudioClip clip)
         {
@@ -133,7 +151,7 @@ namespace GetOut.Sound
         }
         private void OnDestroy()
         {
-            LocalSoundControl.Clear(gameObject.scene.handle, this);   // 본인 등록만 지움 — ReferenceEquals 가드는 등록소 쪽
+            LocalSoundControl.Clear(publishedSceneHandle, this);   // 본인 등록만 지움 — ReferenceEquals 가드는 등록소 쪽
         }
         // IVolumeControl
         public bool TrySetVolume(VolumeChannel channel, float value01, out float applied)
