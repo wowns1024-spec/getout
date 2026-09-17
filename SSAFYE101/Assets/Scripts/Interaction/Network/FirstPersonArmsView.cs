@@ -64,8 +64,23 @@ namespace GetOut.Interaction.Network
         // (사용자 지적 2026-09-17) — 단면은 어디에 있든 화면 밖에 있어야 하고, 어깨가 그러기 가장 쉽다.
         private static readonly Vector3 RigLocalPosition = new Vector3(0f, -0.75f, 0.22f);
 
-        // <b>빈손이면 3인칭 애니메이션을 그대로 따라간다</b>(-455). 끄면 예전처럼 빈손에는 팔이 안 나온다.
-        public static bool FollowBodyWhenEmpty = true;
+        // <b>빈손이면 3인칭 애니메이션을 그대로 따라간다</b>(-455). <b>기본값은 꺼짐</b> — 이 캐릭터 비율에서는
+        // 아직 쓸 수 없다(실측 2026-09-17 밤, 아래). 켜면 빈손에도 팔이 나오고 걷기·점프가 그대로 실린다.
+        //
+        // <b>왜 못 쓰는가.</b> 팔 길이가 0.25m 인데 카메라는 어깨보다 0.66m 위·0.26m 앞에 있다. 어깨를 진짜
+        // 자리에 두면 손이 카메라 뒤·아래라 걸어도 화면에 한 픽셀도 안 든다(손 뷰포트 z −0.30). 보이게 어깨를
+        // 올리면(눈 아래 0.35~0.40) 이번엔 팔 전체가 렌즈에서 0.2m 안에 들어와 <b>화면 좌우를 팔이 덮는다</b>.
+        // 그 사이에 쓸 만한 높이가 없다 — 짧은 팔과 큰 머리의 비율 문제라 값으로 못 푼다.
+        //
+        // 쓰려면 둘 중 하나가 필요하다: ① 1인칭 전용으로 팔을 길게 구운 메시(FPS 뷰모델의 흔한 방법),
+        // ② 자세는 IK 로 두고 걷기 흔들림만 손 목표에 더하는 방식(덧입히기의 확장).
+        public static bool FollowBodyWhenEmpty = false;
+
+        // <b>빈손 갈래의 어깨 자리</b>(눈 기준, 몸 방향). 도구를 들 때(RigLocalPosition, -0.75)보다 높이 단다 —
+        // 애니메이션 자세는 팔이 <b>아래로</b> 내려가 있어서 같은 높이로 달면 손이 화면 한참 아래에 있다
+        // (실측 2026-09-17 밤: -0.75 에서 손 뷰포트 y -0.54 ~ -1.84, 전부 화면 밖). 너무 올리면 어깨의 잘린
+        // 단면이 화면 아래에 든다 — 그 사이를 실기로 맞춘다.
+        public static Vector3 FollowRigLocal = new Vector3(0f, -0.45f, 0.10f);
 
         // <b>든 손의 덧입히기 세기</b>(-455). 0 이면 흔들림 없음(예전 동작), 1 이면 진짜 위팔이 벗어난 각도를
         // 그대로 리그에 얹는다. 리그를 돌리는 값이라 크게 주면 어깨가 화면에 들어온다 — 0.2~0.3 이 눈에 보이면서
@@ -607,34 +622,33 @@ namespace GetOut.Interaction.Network
         // 빈손에는 자리를 지켜야 할 도구가 없으므로 그 이유가 통째로 사라진다. 남는 것은 "내려다보면 내 팔이
         // 있다"는 그림이고, 그건 IK 로 고정된 자세로는 못 만든다.
         //
-        // <b>맞추는 것이 아니라 겹친다.</b> 복제 사슬의 뿌리를 진짜 뿌리의 세계 좌표에 얹고 나머지 뼈는 로컬
-        // 값을 그대로 베낀다 — 복제가 진짜 골격과 정확히 같은 곳에 서므로 팔이 있어야 할 자리에 정확히 있다.
-        // 리그가 카메라 자식이지만 뿌리를 세계 좌표로 박으므로 카메라 오프셋(RigLocalPosition)은 이 갈래에
-        // 영향을 주지 않는다 — 고개를 숙여도 몸이 같이 기울지 않는다.
+        // <b>자세만 빌리고 자리는 뷰모델 그대로다.</b> 처음에는 복제를 진짜 골격 위에 그대로 겹쳤는데,
+        // 이 캐릭터는 머리가 커서 <b>팔이 카메라 뒤·아래</b>에 있다 — 실측(2026-09-17 밤) 손이 눈보다 0.9m
+        // 아래, 뷰포트 z −0.30(카메라 뒤)이라 걸어도 화면에 한 픽셀도 안 들어왔다. 정직한 몸은 이 리그에서
+        // 보이지 않는다. 그래서 어깨는 도구를 들 때와 같은 자리(RigLocalPosition)에 두고 <b>회전만</b> 진짜
+        // 애니메이션에서 베낀다.
         //
-        // 그려지는 것은 여전히 팔뿐이다(구운 메시). 그래서 가만히 서 있으면 팔이 몸 옆에 내려가 화면에 거의
-        // 안 들어오고, 걷거나 점프하면 앞뒤로 흔들리며 시야에 들어온다.
+        // <b>몸 기준으로 세운다 — 카메라 기준이 아니라.</b> 리그가 카메라 자식이라 그대로 두면 고개를 숙일 때
+        // 몸 전체가 같이 기울어 팔이 화면에 붙어 다닌다. 위치·회전을 아바타의 방향(요만 있고 피치는 없다)으로
+        // 매 프레임 다시 박으면, 고개를 숙이면 팔이 화면 위로 올라오고 들면 내려간다 — 몸에 달린 팔처럼.
         private void PoseFollowingBody()
         {
-            if (_bones.Count == 0)
+            if (_bones.Count == 0 || _eye == null || _rigRoot == null)
             {
                 return;
             }
-            BoneLink root = _bones[0];
-            if (root.Real == null || root.Copy == null)
-            {
-                return;
-            }
-            root.Copy.position = root.Real.position;
-            root.Copy.rotation = root.Real.rotation;
-            for (int i = 1; i < _bones.Count; i++)
+            Quaternion body = transform.rotation;
+            _rigRoot.position = _eye.transform.position + body * FollowRigLocal;
+            _rigRoot.rotation = body;
+            for (int i = 0; i < _bones.Count; i++)
             {
                 BoneLink link = _bones[i];
                 if (link.Real == null || link.Copy == null)
                 {
                     continue;
                 }
-                link.Copy.localPosition = link.Real.localPosition;
+                // 사슬 뿌리는 리그가 자리를 정한다(세운 때와 같은 규칙) — 진짜 위치를 따라가면 몸으로 돌아간다.
+                link.Copy.localPosition = i == 0 ? link.RestPosition : link.Real.localPosition;
                 link.Copy.localRotation = link.Real.localRotation;
             }
         }
@@ -652,6 +666,8 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
+            // 빈손 갈래가 리그를 세계 좌표로 박아 두고 지나가므로, 든 손에서는 카메라 기준 자리로 되돌린다.
+            _rigRoot.localPosition = RigLocalPosition;
             Quaternion baseRotation = Quaternion.Euler(RigLocalEuler);
             if (SwayWeight <= 0f || _swaySource.Real == null)
             {
