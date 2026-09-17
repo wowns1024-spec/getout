@@ -76,7 +76,8 @@ namespace GetOut.Interaction.Editor
             EditorGUILayout.LabelField("총 — 두 손", EditorStyles.boldLabel);
             FirstPersonArmsView.RifleHandLocal = EditorGUILayout.Vector3Field("소총 오른손 자리(카메라 기준 m)", FirstPersonArmsView.RifleHandLocal);
             FirstPersonArmsView.PistolHandLocal = EditorGUILayout.Vector3Field("권총 오른손 자리(카메라 기준 m)", FirstPersonArmsView.PistolHandLocal);
-            EditorGUILayout.LabelField("왼손은 총 기준 받침 자리를 따라온다. 겨누는 방향은 안 바뀐다.", EditorStyles.wordWrappedMiniLabel);
+            FirstPersonArmsView.RifleSupportStretch = EditorGUILayout.Slider("소총 왼손 뻗는 비율", FirstPersonArmsView.RifleSupportStretch, 0.2f, 1.5f);
+            EditorGUILayout.LabelField("왼손은 총 기준 받침 자리를 따라온다(소총은 그 비율만큼). 겨누는 방향은 안 바뀐다.", EditorStyles.wordWrappedMiniLabel);
 
             EditorGUILayout.Space();
             if (GUILayout.Button("이 값을 코드에 박을 문장으로 복사", GUILayout.Height(26f)))
@@ -94,6 +95,7 @@ namespace GetOut.Interaction.Editor
                     + $"public static Vector3 RightHandEuler = new Vector3({euler.x:F0}f, {euler.y:F0}f, {euler.z:F0}f);\n"
                     + $"public static Vector3 RifleHandLocal = new Vector3({rifle.x:F2}f, {rifle.y:F2}f, {rifle.z:F2}f);\n"
                     + $"public static Vector3 PistolHandLocal = new Vector3({pistol.x:F2}f, {pistol.y:F2}f, {pistol.z:F2}f);\n"
+                    + $"public static float RifleSupportStretch = {FirstPersonArmsView.RifleSupportStretch:F2}f;\n"
                     + $"public static Vector3 ToolStand = new Vector3({stand.x:F2}f, {stand.y:F2}f, {stand.z:F2}f);";
                 ShowNotification(new GUIContent("복사했다"));
             }

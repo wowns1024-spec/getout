@@ -62,7 +62,9 @@ namespace GetOut.Interaction.Network
         // <b>-0.75 는 어깨를 화면 밖으로 내리는 값이다.</b> 구운 메시가 위팔부터라(어깨에서 잘림) 어깨가 화면에
         // 들면 잘린 속이 보인다. 팔꿈치 아래만 굽던 때는 -0.64 였고 그때는 팔꿈치 단면이 화면에 들어 속이 보였다
         // (사용자 지적 2026-09-17) — 단면은 어디에 있든 화면 밖에 있어야 하고, 어깨가 그러기 가장 쉽다.
-        private static readonly Vector3 RigLocalPosition = new Vector3(0f, -0.75f, 0.22f);
+        // z 0.30: 이 캐릭터는 팔이 0.26m 라 어깨가 카메라 앞 0.21 이면 손이 카메라 앞 0.47 까지밖에 못 간다. 총을 앞으로
+        // 뻗어 쥐려면(사용자 요청 2026-09-17: 손을 0.5 까지) 어깨를 8cm 앞으로 — 어깨는 어차피 화면 밖이다.
+        private static readonly Vector3 RigLocalPosition = new Vector3(0f, -0.75f, 0.30f);
         private static readonly Vector3 RigLocalEuler = new Vector3(0f, 0f, 0f);
 
         // <b>한 손 도구를 쥔 오른손이 갈 자리(카메라 기준 미터)와 손목에서 더 꺾는 양(손 로컬 오일러).</b>
@@ -98,8 +100,12 @@ namespace GetOut.Interaction.Network
         // 오른손이 오른쪽 아래에 머물고 왼손이 총열 밑으로 멀리 나간다. 권총은 두 손을 모아 가운데 아래에서 앞으로.
         // 겨누는 방향은 언제나 카메라 정면이라 총열은 화면 가운데로 수렴한다. 왼손 자리는 3인칭의 SupportLocal
         // (총 기준 받침 자리)을 그대로 쓴다 — 총열 위의 어디를 받치는지는 총마다 정해져 있다.
-        public static Vector3 RifleHandLocal = new Vector3(0.14f, -0.17f, 0.32f);
-        public static Vector3 PistolHandLocal = new Vector3(0.04f, -0.18f, 0.36f);
+        // 소총은 오른팔을 접고 왼팔을 뻗어야 왼손이 총열 밑 앞쪽을 받친다 — 팔 길이가 같으니 오른손이 어깨 가까이
+        // 있어야 왼손이 그만큼 앞으로 나간다. 3인칭의 받침 자리(오른손 앞 37cm)는 이 팔로는 못 닿아 절반쯤(RifleSupportStretch)만
+        // 쓴다. 권총은 두 손을 모아 앞으로 곧게 뻗는다(사용자 요청: 손을 0.5 까지, 양쪽 대칭으로 손잡이를 감쌈).
+        public static Vector3 RifleHandLocal = new Vector3(0.12f, -0.15f, 0.40f);
+        public static Vector3 PistolHandLocal = new Vector3(0.03f, -0.16f, 0.50f);
+        public static float RifleSupportStretch = 0.55f;
 
         // 왼팔은 한 손 도구를 들었을 때 화면 밖으로 내린다 — 팔 길이 배수로 어깨 아래·살짝 뒤.
         private const float LeftArmDropLength = 0.95f;
@@ -576,9 +582,9 @@ namespace GetOut.Interaction.Network
                 return;
             }
             // 3인칭 계산에서 가져오는 것은 총의 각도(aimRot)와 「오른손에서 왼손까지」의 상대 자리뿐이다.
-            Vector3 handLocal = kind == HeldItemKind.TranquilizerGun ? RifleHandLocal : PistolHandLocal;
-            Vector3 rightHand = eye.TransformPoint(handLocal);
-            Vector3 leftHand = rightHand + (supportPos - aimPos);
+            bool rifle = kind == HeldItemKind.TranquilizerGun;
+            Vector3 rightHand = eye.TransformPoint(rifle ? RifleHandLocal : PistolHandLocal);
+            Vector3 leftHand = rightHand + (supportPos - aimPos) * (rifle ? RifleSupportStretch : 1f);
             float armLength = Vector3.Distance(_fpRightUpperArm.position, _fpRightLowerArm.position)
                               + Vector3.Distance(_fpRightLowerArm.position, _fpRightHand.position);
             // 팔꿈치는 양쪽 다 바깥·아래·뒤 — 팔이 화면 아래 양쪽 모서리에서 들어온다.
