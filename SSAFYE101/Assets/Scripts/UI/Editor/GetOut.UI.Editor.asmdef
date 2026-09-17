@@ -12,7 +12,8 @@
     "Unity.ResourceManager",
     "UnityEngine.UI",
     "Unity.InputSystem",
-    "GetOut.Interaction"
+    "GetOut.Interaction",
+    "GetOut.Interaction.Network"
   ],
   "includePlatforms": [
     "Editor"
