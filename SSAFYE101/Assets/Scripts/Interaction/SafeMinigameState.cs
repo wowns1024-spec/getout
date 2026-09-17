@@ -37,10 +37,20 @@ namespace GetOut.Interaction
         // 미니게임 안에서 실수할 때마다 는다 — 소리(실패음)와 화면 표시가 같은 값을 본다
         public readonly int BeepCount;
 
+        // 1단계 입력 형식 — 자릿수와 숫자 풀(닫힌 구간). 키패드가 이 값으로 버튼을 만들고 제출 전에 형식을 거른다.
+        //
+        // <b>UI 가 상수로 추정하지 않게 싣는다.</b> 형식 불량 제출은 Host 가 통지 없이 버리므로, 상수가 설정과
+        // 어긋나면 "제출했는데 아무 반응이 없음"으로만 드러나고 로그도 없다. 그런 조용한 어긋남은 값을 한 곳
+        // (금고 설정)에서 흘려 보내는 것으로 막는다. 0 은 "발행되지 않았다"(옛 생성자·Hidden)이다.
+        public readonly int DialDigitCount;
+        public readonly int DialPoolMin;
+        public readonly int DialPoolMax;
+
         public SafeMinigameState(bool isShown, SafeStage stage, int operatorActorId,
             IReadOnlyList<SafeDialGuessRecord> dialRecords, int dialTotalGuessCount, int dialMissCount,
             float barPosition01, float zoneCenter01, float zoneHalfWidth01, int lockStreak,
-            float openProgress01, int beepCount)
+            float openProgress01, int beepCount,
+            int dialDigitCount, int dialPoolMin, int dialPoolMax)
         {
             IsShown = isShown;
             Stage = stage;
@@ -54,6 +64,19 @@ namespace GetOut.Interaction
             LockStreak = lockStreak;
             OpenProgress01 = openProgress01;
             BeepCount = beepCount;
+            DialDigitCount = dialDigitCount;
+            DialPoolMin = dialPoolMin;
+            DialPoolMax = dialPoolMax;
+        }
+
+        // 옛 시그니처 — 입력 형식을 모르는 호출부(UI 에디터 검사·테스트)가 그대로 컴파일되게 남긴다. 형식은 0(미발행).
+        public SafeMinigameState(bool isShown, SafeStage stage, int operatorActorId,
+            IReadOnlyList<SafeDialGuessRecord> dialRecords, int dialTotalGuessCount, int dialMissCount,
+            float barPosition01, float zoneCenter01, float zoneHalfWidth01, int lockStreak,
+            float openProgress01, int beepCount)
+            : this(isShown, stage, operatorActorId, dialRecords, dialTotalGuessCount, dialMissCount,
+                barPosition01, zoneCenter01, zoneHalfWidth01, lockStreak, openProgress01, beepCount, 0, 0, 0)
+        {
         }
 
         public static SafeMinigameState Hidden => default;

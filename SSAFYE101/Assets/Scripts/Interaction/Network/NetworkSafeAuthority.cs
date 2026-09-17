@@ -123,11 +123,13 @@ namespace GetOut.Interaction.Network
                     _dialSnapshot.Add(record);
                 }
             }
+            // 1단계 입력 형식은 설정에서 흘린다 — UI 가 자릿수·풀을 상수로 추정하면 설정과 어긋나도 조용히 틀린다.
             SafeMinigameFeed.Publish(gameObject.scene.handle, new SafeMinigameState(
                 true, Stage, OperatorActorId,
                 _dialSnapshot, DialTotalGuessCount, DialMissCount,
                 LockBarPosition01, LockZoneCenter01, LockZoneHalfWidth01, LockStreakState,
-                OpenProgress01, BeepCount));
+                OpenProgress01, BeepCount,
+                _crackingSettings.DialDigitCount, _crackingSettings.DialPoolMin, _crackingSettings.DialPoolMax));
         }
 
         // 매 프레임 새로 만들지 않으려고 들고 있는다 — 목록은 발행 시점의 스냅샷이다.

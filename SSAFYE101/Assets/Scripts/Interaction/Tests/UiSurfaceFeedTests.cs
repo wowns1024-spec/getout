@@ -108,5 +108,31 @@ namespace GetOut.Interaction.Tests
 
             Assert.AreEqual(0, calls);
         }
+
+        [Test]
+        public void 금고_화면은_1단계_입력_형식을_싣는다()
+        {
+            // UI 가 자릿수·풀을 상수로 추정하지 않게 — 설정값이 그대로 흘러야 한다.
+            SafeMinigameFeed.Publish(PeerA, new SafeMinigameState(
+                true, SafeStage.Dial, 7, null, 0, 0, 0f, 0.5f, 0.08f, 0, 0f, 0,
+                dialDigitCount: 4, dialPoolMin: 1, dialPoolMax: 9));
+
+            SafeMinigameState shown = SafeMinigameFeed.Get(PeerA);
+            Assert.AreEqual(4, shown.DialDigitCount);
+            Assert.AreEqual(1, shown.DialPoolMin);
+            Assert.AreEqual(9, shown.DialPoolMax);
+        }
+
+        [Test]
+        public void 형식을_모르는_옛_생성자와_감춘_상태는_형식이_0이다()
+        {
+            // 옛 시그니처는 그대로 컴파일되고, 형식은 "미발행"(0)으로 읽힌다.
+            SafeMinigameFeed.Publish(PeerA, new SafeMinigameState(
+                true, SafeStage.Dial, 7, null, 0, 0, 0f, 0.5f, 0.08f, 0, 0f, 0));
+
+            Assert.AreEqual(0, SafeMinigameFeed.Get(PeerA).DialDigitCount);
+            Assert.AreEqual(0, SafeMinigameFeed.Get(PeerB).DialDigitCount, "감춘 상태도 0");
+            Assert.AreEqual(0, SafeMinigameState.Hidden.DialPoolMax);
+        }
 }
 }
