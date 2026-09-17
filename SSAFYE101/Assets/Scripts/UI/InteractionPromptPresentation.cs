@@ -46,8 +46,23 @@ namespace GetOut.UI
 
         public void SetCurrent(InteractionPromptSnapshot current)
         {
-            // 일회성 상태는 Feedback 경로로만 수신한다. 반복 Snapshot이 표시 시간을 연장하지 않는다.
-            if (IsFeedback(current.State)) return;
+            // 늦은 구독의 결과 Snapshot도 받되, 반복 공급이 표시 시간을 연장하지 않는다.
+            if (IsFeedback(current.State))
+            {
+                // 결과 Snapshot은 늦은 구독/한 틱 완료에서도 표시한다. 같은 사건의 반복 공급은 시간을 늘리지 않는다.
+                if (_feedback.SameContent(current)) return;
+                if (_hasFeedback && _feedback.TargetId == current.TargetId && _feedback.State == current.State)
+                {
+                    // 표시 중 언어만 바뀐 경우 남은 시간을 늘리지 않는다.
+                    _feedback = current; SetDisplayed(current); return;
+                }
+                _live = new InteractionPromptSnapshot(current.TargetId, InteractionPromptState.Available,
+                    string.Empty, current.Primary, current.Secondary);
+                ShowFeedback(current);
+                // 실제 현재 대상은 Source의 다음 Snapshot으로만 복귀한다. 결과 문구를 일반 안내로 재사용하지 않는다.
+                _live = default;
+                return;
+            }
             _live = current;
             _suppressed = false;
             if (current.State == InteractionPromptState.Hidden)
@@ -67,6 +82,7 @@ namespace GetOut.UI
 
         public void ShowFeedback(InteractionPromptSnapshot feedback)
         {
+            if (_hasFeedback && _feedback.SameContent(feedback)) return;
             if (!IsFeedback(feedback.State) || _live.State == InteractionPromptState.Hidden || feedback.TargetId != _live.TargetId) return;
             _beforeFeedback = Displayed;
             _feedback = feedback;
@@ -116,6 +132,7 @@ namespace GetOut.UI
                         _suppressed = true;
                         SetDisplayed(default);
                     }
+                    else if (_live.State == InteractionPromptState.Hidden) SetDisplayed(default);
                     else Queue(_live);
                 }
             }

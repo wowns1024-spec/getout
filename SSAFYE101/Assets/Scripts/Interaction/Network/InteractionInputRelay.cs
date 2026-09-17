@@ -137,6 +137,13 @@ namespace GetOut.Interaction.Network
                 ? _context.WeaponRule.Settings.ReuseSecondsFor(attackKind)
                 : 0f;
 
+        // 케이블타이를 대는 중인가 — 표시 전용(HeldItem 이 읽는다). 복제값이라 남의 손도 모든 피어에서 보인다.
+        [Networked] public NetworkBool ApplyingCableTieState { get; private set; }
+
+        // 좌석 번호 + 1 — 0 은 「안 타고 있다」(423). 자세는 복제하지 않는다. 번호만 보내고 앵커는 각 피어가
+        // 자기 자동차에서 찾는다 — 자동차 트랜스폼이 이미 복제되므로 출발 연출 1초 동안에도 좌석이 정확히 따라간다.
+        [Networked] public byte SeatSlotState { get; private set; }
+
         // 금고 조작 중인가 — Player가 점프(스페이스바)를 무시할지 묻는 조회(IInteractionStateQuery, Core). 금고 장부는 Host 것이라
         // Host가 매 틱 다시 계산해 복제한다(SyncOperatingSafe) — 클라이언트의 자기 아바타에서도 읽힌다.
         [Networked] public NetworkBool OperatingSafeState { get; private set; }
@@ -173,12 +180,38 @@ namespace GetOut.Interaction.Network
         [Networked] public byte FreeSlotKindState { get; private set; }
         [Networked] public byte FreeSlotAmmoState { get; private set; }
 
+        // 좌석 조회(IInteractionStateQuery, Core) — Player 가 탑승 중 아바타를 좌석으로 옮기는 자리다.
+        // 자리를 못 찾으면 제자리를 답한다 — 아바타가 원점으로 순간이동하는 것보다 그 자리에 서 있는 편이 낫다.
+        public bool IsSeated => SeatSlotState > 0;
+
+        public Vector3 SeatPosition => TryGetSeatAnchor(out Transform anchor) ? anchor.position : transform.position;
+
+        public Quaternion SeatRotation => TryGetSeatAnchor(out Transform anchor) ? anchor.rotation : transform.rotation;
+
+        private bool TryGetSeatAnchor(out Transform anchor)
+        {
+            anchor = null;
+            if (SeatSlotState == 0 || Runner == null)
+            {
+                return false;
+            }
+            NetworkCarAuthority car = NetworkCarAuthority.FindInRunner(Runner);
+            return car != null && car.TryGetSeatAnchor(SeatSlotState - 1, out anchor);
+        }
+
         // 손에 든 것 — Player가 손 소켓에 붙일 모델을 고르는 조회(IInteractionStateQuery, Core).
         // 우리 값 셋(손 칸·장비 종류·함정 종류)을 하나로 접어 낸다. 전부 복제값이라 모든 피어에서 읽힌다.
         public HeldItemKind HeldItem
         {
             get
             {
+                // 카바리 — 케이블타이는 일반 칸이 아니라 전용 슬롯에 중첩되어(EquipmentKind 주석) 손 칸에 오를 길이
+                // 없다. 그런데 3초 홀드 내내 빈손이면 무엇을 하는 중인지 남의 화면에 안 보인다(사용자 확정 2026-09-16).
+                // 대는 동안만 손에 쇥여 준다 — 표시뿐이라 장부도 재고도 건드리지 않는다.
+                if (ApplyingCableTieState)
+                {
+                    return HeldItemKind.CableTie;
+                }
                 if (HeldSlot == HandSlot.Trap)
                 {
                     return HeldItemMapping.FromTrap(HeldTrapKind);
@@ -198,6 +231,11 @@ namespace GetOut.Interaction.Network
             _trapPlacement = GetComponent<NetworkTrapPlacementAuthority>();
             // 조준층 — 프리팹에 없으면 붙인다(눈 찾기뿐이라 자동 부착이 안전하다).
             _aim = AimProbe.GetOrAttach(gameObject);
+            // 손에 든 것 3인칭 표시 — 같은 이유로 자동 부착이다(-416). 모든 피어에서 돈다:
+            // HeldItem 이 복제 상태라 남의 아바타 손에 든 것이 내 화면에 보여야 한다.
+            HeldItemHandView.GetOrAttach(gameObject);
+            // 1인칭 팔 — 같은 이유로 자동 부착이다. 안에서 입력 권한자인지 가리고, 아니면 스스로 꺼진다.
+            FirstPersonArmsView.GetOrAttach(gameObject);
             // UI가 보내는 요청을 받는다(입력 권한자만).
             SubscribeUiRequests(true);
             if (!HasStateAuthority)
@@ -261,6 +299,7 @@ namespace GetOut.Interaction.Network
                 TrapLoadoutFeed.Clear(SceneHandle, this);
                 WeaponLoadoutFeed.Clear(SceneHandle, this);
                 TrapWorkFeed.Clear(SceneHandle, this);
+                InteractionHoldFeed.Clear(SceneHandle, this);
             }
         }
 
@@ -277,6 +316,8 @@ namespace GetOut.Interaction.Network
             SyncOperatingSafe();
             SyncTrapCounts();
             SyncWeaponLoadout();
+            SyncApplyingCableTie();
+            SyncSeat();
             // 입력 권한자의 입력만 도착한다(Host는 전원 것을 받는다).
             if (GetInput(out PlayerInputData input))
             {
@@ -291,6 +332,8 @@ namespace GetOut.Interaction.Network
             SyncOperatingSafe();
             SyncTrapCounts();
             SyncWeaponLoadout();
+            SyncApplyingCableTie();
+            SyncSeat();
         }
 
         private void ProcessInput(in PlayerInputData input)
@@ -979,6 +1022,29 @@ namespace GetOut.Interaction.Network
             RpcTrapWork(sequence, (byte)kind, (byte)trap, placementId, (byte)outcome, (byte)denyReason, (byte)cancelReason);
         }
 
+        // 홀드 결과(421) — 요청자 한 명에게만 간다. Host 자신이면 RPC 없이 바로 올린다(거부 통지와 같은 문법).
+        public void HostNotifyHoldResult(in InteractionHoldResult result)
+        {
+            if (!HasStateAuthority || Object == null)
+            {
+                return;
+            }
+            if (Object.InputAuthority == Runner.LocalPlayer)
+            {
+                InteractionHoldFeed.Raise(SceneHandle, in result);
+                return;
+            }
+            RpcHoldResult(result.AttemptId, (byte)result.Target, result.TargetId, (byte)result.Outcome,
+                (byte)result.DenyReason, (byte)result.CancelReason);
+        }
+
+        [Rpc(RpcSources.StateAuthority, RpcTargets.InputAuthority, InvokeLocal = false)]
+        private void RpcHoldResult(int attemptId, byte target, int targetId, byte outcome, byte denyReason, byte cancelReason)
+        {
+            InteractionHoldFeed.Raise(SceneHandle, new InteractionHoldResult(attemptId, (InteractableKind)target, targetId,
+                (HoldOutcome)outcome, (HoldDenyReason)denyReason, (HoldCancelReason)cancelReason));
+        }
+
         [Rpc(RpcSources.StateAuthority, RpcTargets.InputAuthority, InvokeLocal = false)]
         private void RpcTrapWork(int sequence, byte kind, byte trap, int placementId, byte outcome, byte denyReason, byte cancelReason)
         {
@@ -1091,6 +1157,30 @@ namespace GetOut.Interaction.Network
             PublishTrapLoadout();
             PublishWeaponLoadout();
             PublishTrapWork();
+            PublishInteractionHold();
+        }
+
+        // 내가 붙들고 있는 홀드의 진행을 UI 가 읽는 자리(입력 권한자 피어, 매 프레임) — 아홉 번째 표면.
+        //
+        // 금고 진입·하수구 탈출·자동차 출발·케이블타이 속박·가위 구조·함정 회수가 전부 같은 심판
+        // (NetworkHoldAuthorityBase)를 물려받으므로, 기믹별로 묻지 않고 「내가 예약자인 심판」 하나를 찾아 그대로 낸다.
+        // 분자(경과)와 분모(총 시간)를 <b>같은 심판 하나에서</b> 읽으므로 두 값이 다른 홀드의 것으로 섞일 수 없다.
+        //
+        // 함정 <b>설치</b>는 여기 안 나온다 — 그것만 홀드 심판이 아니라 설치 어댑터가 따로 재고 있고
+        // (좌클릭 확정 뒤 2초), 그쪽은 TrapWorkFeed 가 이미 난다.
+        private void PublishInteractionHold()
+        {
+            InteractionHoldResult last = InteractionHoldFeed.Get(SceneHandle).LastResult;
+            NetworkHoldAuthorityBase held = NetworkHoldAuthorityBase.FindHeldBy(Runner, Object.InputAuthority);
+            if (held == null)
+            {
+                InteractionHoldFeed.Publish(SceneHandle,
+                    new InteractionHold(true, InteractableKind.None, 0, 0f, 0f, 0, in last), this);
+                return;
+            }
+            InteractionHoldFeed.Publish(SceneHandle,
+                new InteractionHold(true, held.Interactable, held.InteractableId,
+                    held.ReplicatedElapsedSeconds, held.ReplicatedTotalSeconds, held.AttemptId, in last), this);
         }
 
         // 내 함정 작업(설치·회수)의 진행을 UI 가 읽는 자리(입력 권한자 피어, 매 프레임). 경과는 Host 가 복제한 값이다 —
@@ -1334,6 +1424,45 @@ namespace GetOut.Interaction.Network
                 {
                     TrapCountsState.Set(kind, state);
                 }
+            }
+        }
+
+        // 케이블타이를 대는 중인가 복제(Host, 매 틱) — 바뀔 때만 쓴다.
+        //
+        // 속박 심판은 한 창구로 두 행위를 받는다(집주인=케이블타이 적용, 도둑=가위 구조). 갈라내는 것은
+        // 심판과 같은 기준인 <b>요청자 역할</b>이다(ResolveRule) — 구조 중인 도둑은 이미 가위를 손에 들고 있다.
+        //
+        // 누른 것이 아니라 <b>홀드가 실제로 시작된 것</b>을 본다(Holder) — 거부당했거나 피해로 끊긴 뒤에도
+        // E 를 계속 누르고 있을 수 있고, 그때까지 손에 들려 있으면 거짓말이 된다.
+        private void SyncApplyingCableTie()
+        {
+            NetworkRestraintAuthority restraint = _target as NetworkRestraintAuthority;
+            bool applying = restraint != null
+                && restraint.Holder == Object.InputAuthority
+                && _context != null
+                && _context.TryGetRole(ActorIds.From(Object.InputAuthority), out PlayerRole role)
+                && role == PlayerRole.Homeowner;
+            if (ApplyingCableTieState != applying)
+            {
+                ApplyingCableTieState = applying;
+            }
+        }
+
+        // 좌석 번호 복제(Host, 매 틱) — 바뀔 때만 쓴다(423).
+        //
+        // 장부(CarSeats)가 아니라 <b>자동차 어댑터</b>에 묻는다 — 앵커를 찾는 쪽도 같은 어댑터라
+        // 번호와 앵커가 한 곳에서 나와야 어긋나지 않는다.
+        private void SyncSeat()
+        {
+            byte slot = 0;
+            NetworkCarAuthority car = NetworkCarAuthority.FindInRunner(Runner);
+            if (car != null && car.TryGetSeatIndex(ActorIds.From(Object.InputAuthority), out int seatIndex))
+            {
+                slot = (byte)(seatIndex + 1);
+            }
+            if (SeatSlotState != slot)
+            {
+                SeatSlotState = slot;
             }
         }
 

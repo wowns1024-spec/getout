@@ -33,17 +33,58 @@ namespace GetOut.Interaction
         // 평면은 법선 반대 방향으로 TrapSurfaceSide.Tolerance 만큼 여유가 있다(면에 살짝 파묻힌 발도 앞쪽).
         public readonly bool DetectionFrontOnly;
 
+        // 이 함정이 도둑을 잡는 부피 전부(월드). 위의 구도 첫 칸으로 들어 있다 — 이걸 그리면 끝이다.
+        //
+        // 기존 구 필드(DetectionRadius · DetectionCenter · DetectionFrontOnly)를 남겨 둔 것은 이미 그것을
+        // 읽고 있는 쪽을 깨지 않기 위해서다. 둘 중 어느 쪽을 써도 구는 같은 값이다.
+        //
+        // 빈 배열이 아니라 <b>null 일 수 있다</b>(감춰진 미리보기). Count 를 먼저 보면 된다.
+        //
+        // <b>받은 배열은 그 프레임에 그리는 용도다.</b> 발행한 배열을 나중에 고치지는 않지만(값이
+        // 바뀜면 새 배열을 만든다) 보관해 두면 조준을 옮긴 뒤에도 옛 자리를 그리게 된다.
+        public readonly TrapDetectionShape[] Shapes;
+
+        public int ShapeCount => Shapes != null ? Shapes.Length : 0;
+
+        // 면을 없애는 종류(붕괴)에서 <b>꺼질 타일</b>의 발자국(월드, 축 정렬). 붕괴는 밟은 타일 하나를 끄므로 자리를
+        // 조준점이 아니라 타일 윗면 중심에 잠그고, UI 는 이 사각형을 타일 위에 그린다(초록/빨강은 IsValid 그대로).
+        // 조준한 타일이 유효하지 않으면 가장 가까운 유효 타일로 옮겨 붙으므로 Position·TileCenter 가 조준점과 다를 수 있다.
+        // HasTile 이 거짓이면(다른 종류·타일 없음) 두 값은 의미가 없다.
+        public readonly bool HasTile;
+        public readonly Vector3 TileCenter;   // 타일 윗면의 중심 = Position
+        public readonly Vector3 TileSize;     // x·z = 타일 한 변, y = 타일 두께
+
         public Vector3 SurfaceNormal => Rotation * Vector3.up;
 
         public TrapPlacementPreview(bool isShown, bool isValid, bool isLocked, HoldDenyReason reason, TrapKind kind,
             Vector3 position, Quaternion rotation, float detectionRadius)
-            : this(isShown, isValid, isLocked, reason, kind, position, rotation, detectionRadius, position, true)
+            : this(isShown, isValid, isLocked, reason, kind, position, rotation, detectionRadius, position, true, null)
         {
         }
 
         public TrapPlacementPreview(bool isShown, bool isValid, bool isLocked, HoldDenyReason reason, TrapKind kind,
             Vector3 position, Quaternion rotation, float detectionRadius, Vector3 detectionCenter, bool detectionFrontOnly)
+            : this(isShown, isValid, isLocked, reason, kind, position, rotation, detectionRadius, detectionCenter,
+                detectionFrontOnly, null)
         {
+        }
+
+        public TrapPlacementPreview(bool isShown, bool isValid, bool isLocked, HoldDenyReason reason, TrapKind kind,
+            Vector3 position, Quaternion rotation, float detectionRadius, Vector3 detectionCenter, bool detectionFrontOnly,
+            TrapDetectionShape[] shapes)
+            : this(isShown, isValid, isLocked, reason, kind, position, rotation, detectionRadius, detectionCenter,
+                detectionFrontOnly, shapes, false, default, default)
+        {
+        }
+
+        public TrapPlacementPreview(bool isShown, bool isValid, bool isLocked, HoldDenyReason reason, TrapKind kind,
+            Vector3 position, Quaternion rotation, float detectionRadius, Vector3 detectionCenter, bool detectionFrontOnly,
+            TrapDetectionShape[] shapes, bool hasTile, Vector3 tileCenter, Vector3 tileSize)
+        {
+            HasTile = hasTile;
+            TileCenter = tileCenter;
+            TileSize = tileSize;
+            Shapes = shapes;
             IsShown = isShown;
             IsValid = isValid;
             IsLocked = isLocked;

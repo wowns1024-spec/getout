@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using Fusion;
 using GetOut.Core;
@@ -13,7 +13,7 @@ namespace GetOut.Interaction.Network
     //   ② 빠루(3초 홀드, 베이스 재사용): "현재 금고 조작 권한을 가진 도둑만" — 같은 E를
     //      권한자+빠루 보유일 때만 홀드로 분기한다(자동차의 탑승/출발과 같은 문법).
     //   ③ 개방 연쇄: 조작 완료든 빠루의 마지막 단계 생략이든, 열리는 순간 돈보따리가
-    //      금고 앞 바닥으로 해방된다. 돈보따리는 장부 컨텍스트에 스스로 등록하므로
+    //      금고 안 바닥으로 해방된다. 돈보따리는 장부 컨텍스트에 스스로 등록하므로
     //      (NetworkMoneyBagAuthority.Spawned) 인스펙터 참조 없이 Context에서 읽는다 —
     //      금고와 돈보따리가 둘 다 스폰형이라 프리팹에 서로를 담을 수도 없다.
     //
@@ -53,7 +53,9 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _lockBarPeriodSeconds = 1.6f;
         [SerializeField] private float[] _lockZoneHalfWidths01 = { 0.10f, 0.08f, 0.06f, 0.045f };
         [SerializeField] private int _lockPressToleranceTicks = 1;
-        // 개방 시 돈보따리가 나올 자리(금고 앞) — 프리팹 안의 자식. 비우면 금고 위치.
+        // 개방 시 돈이 나올 자리 — 프리팹 안의 자식으로 금고 내부 바닥 한가운데에 둔다(안쪽 바닥 윗면, 좌우·앞뒤 중앙).
+        // 미운반 상태의 돈 더미는 이 자리를 밑면 한가운데로 삼아 쌓인다(MoneyBag 프리팹의 UntouchedView).
+        // 비우면 금고 위치 — 그러면 더미가 바닥 아래로 절반 잠긴다.
         [SerializeField] private Transform _moneyBagDropPoint;
 
         // 복제 상태 — 클라이언트 표시용. 확정은 Host의 진행도가 한다.
@@ -121,11 +123,13 @@ namespace GetOut.Interaction.Network
                     _dialSnapshot.Add(record);
                 }
             }
+            // 1단계 입력 형식은 설정에서 흘린다 — UI 가 자릿수·풀을 상수로 추정하면 설정과 어긋나도 조용히 틀린다.
             SafeMinigameFeed.Publish(gameObject.scene.handle, new SafeMinigameState(
                 true, Stage, OperatorActorId,
                 _dialSnapshot, DialTotalGuessCount, DialMissCount,
                 LockBarPosition01, LockZoneCenter01, LockZoneHalfWidth01, LockStreakState,
-                OpenProgress01, BeepCount));
+                OpenProgress01, BeepCount,
+                _crackingSettings.DialDigitCount, _crackingSettings.DialPoolMin, _crackingSettings.DialPoolMax));
         }
 
         // 매 프레임 새로 만들지 않으려고 들고 있는다 — 목록은 발행 시점의 스냅샷이다.
@@ -146,10 +150,47 @@ namespace GetOut.Interaction.Network
             return true;
         }
 
-        public override InteractableKind Interactable => InteractableKind.Safe;
+        // <b>열린 금고는 돈을 집는 창구가 된다.</b> 그래서 십자선 이름표도 그때부터 돈보따리다.
+        //
+        // 돈은 금고 <b>안쪽 바닥</b>에 쌓인다(_moneyBagDropPoint). 그런데 금고 몸체 콜라이더는 구멍 없는
+        // 상자라 조준 광선이 금고에서 끊긴다 — 돈보따리 자체를 겨눌 길이 물리적으로 없다.
+        // 열린 금고를 후보에서 빼 봤더니 이번엔 금고가 <b>막는 물체</b>가 되어 십자선이 아무것도 못 물었다
+        // (하네스 실측: 십자선 None, Input:NoTarget). 그래서 금고가 그 E를 대신 받아 넘긴다.
+        //
+        // 금고 안의 돈이 남아 있는 동안만이다. 한 번 들렸다 놓인 돈은 제 실물이 바깥에 있으므로
+        // 돈보따리 어댑터가 직접 받는다.
+        public override InteractableKind Interactable =>
+            Stage == SafeStage.Opened ? InteractableKind.MoneyBag : InteractableKind.Safe;
+
+        // 돈보따리로 답할 때는 식별값도 돈보따리의 것(0)으로 낸다 — 이름표와 번호가 다른 물건을
+        // 가리키면 UI 가 둘을 짝지을 수 없다.
+        public override int InteractableId =>
+            Stage == SafeStage.Opened ? 0 : base.InteractableId;
+
         // "집주인은 금고 미니게임을 조작하거나 금고를 직접 열 수 없다" — 집주인에게는 후보가 아니다(역할 분리 2026-09-06).
         // 안 빼면 금고 옆 문을 열려는 집주인의 E를 금고가 가로챈다.
-        public override bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole) => requesterRole == PlayerRole.Thief;
+        //
+        // <b>열린 뒤에는 그 제한이 뒤집힌다.</b> 남은 일이 "안의 돈을 집는 것" 하나뿐이고 그것은
+        // "금고가 열린 뒤에는 집주인과 도둑 모두 돈보따리를 획득할 수 있다"라 역할을 안 가린다.
+        // 돈이 나간 뒤에는 남은 일이 없으니 후보에서 빠진다 — 빈 금고가 옆 문의 E를 가로채지 않게.
+        //
+        // 단계도 돈의 자리도 복제값에서 읽는다. 후보 판정은 각 피어의 십자선도 하는 질문이라
+        // Host 전용 상태로는 답할 수 없다.
+        public override bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole) =>
+            Stage == SafeStage.Opened ? HoldsUntouchedMoney : requesterRole == PlayerRole.Thief;
+
+        // 금고 안에 손 타지 않은 돈이 그대로 있는가. 한 번이라도 운반되면(한 방향 래치) 실물이
+        // 금고 밖으로 나온 것이라 이 창구는 닫힌다 — 표시(MoneyBagCarryView)가 보따리 형태로
+        // 바뀌는 조건과 같은 값을 본다.
+        private bool HoldsUntouchedMoney
+        {
+            get
+            {
+                NetworkMoneyBagAuthority moneyBag = Context != null ? Context.MoneyBagAuthority : null;
+                return moneyBag != null && !moneyBag.HasBeenCarried
+                       && moneyBag.Location == MoneyBagLocation.OnGround;
+            }
+        }
 
         private SafeCrackingProgress _progress;
         private SafeCrackingSettings _crackingSettings;
@@ -199,6 +240,17 @@ namespace GetOut.Interaction.Network
         {
             if (!HasStateAuthority || Context == null || _operationRule == null)
             {
+                return;
+            }
+            // 열린 금고의 E는 조작이 아니라 <b>안의 돈 집기</b>다. 판정도 거절 사유도 돈보따리 쪽
+            // 한 곳에서 나오게 그대로 넘긴다 — 여기서 미리 거르면 사유가 두 곳에서 나온다.
+            if (Stage == SafeStage.Opened)
+            {
+                NetworkMoneyBagAuthority moneyBag = Context.MoneyBagAuthority;
+                if (moneyBag != null)
+                {
+                    moneyBag.HostInteractPressed(requester);
+                }
                 return;
             }
             if (!TryBuildSnapshot(requester, out ActorSnapshot snapshot))

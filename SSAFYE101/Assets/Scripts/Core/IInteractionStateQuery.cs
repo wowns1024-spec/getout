@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace GetOut.Core
 {
     // Interaction → Player 방향의 조회 계약 — IIncapacitationQuery(Player → Interaction)의 반대 방향.
@@ -8,6 +10,24 @@ namespace GetOut.Core
         // 이 아바타의 배우가 지금 금고를 조작 중인가(조작 권한자). 금고 2·3단계 입력이 스페이스바(점프 키)라 Player가 조작 중
         // 점프를 무시하는 데 쓴다(사용자 확정 2026-09-07). 조작이 끝나거나 취소되면 거짓으로 돌아온다.
         bool IsOperatingSafe { get; }
+
+        // 이 아바타의 배우가 지금 탈출 자동차에 타고 있는가.
+        //
+        // 탑승 판정·좌석 배정·출발은 전부 Interaction 이 하는데, 아바타를 좌석으로 옮기는 것은 Player 다 —
+        // 아바타 위치는 Player 컨트롤러가 매 틱 덮어쓰기 때문이다. 그래서 「탑승 중」 갈래가 거기 있어야 한다.
+        //
+        // 이 값이 없던 동안 Player 는 좌석을 읽을 <b>방법이 없었다</b>. 자동차 어댑터는 Interaction 어셈블리에
+        // 있고 Player 는 그것을 참조하지 않는다 — 두 파트는 이 계약을 통해서만 만난다(2026-09-16).
+        bool IsSeated { get; }
+
+        // 앉을 자리(월드). IsSeated 가 거짓이면 의미가 없다.
+        //
+        // <b>자세는 복제하지 않는다.</b> 좌석 번호만 복제하고 앵커는 각 피어가 자기 자동차에서 찾는다 —
+        // 자동차 자신의 트랜스폼이 이미 복제되므로 자세가 어긋날 수 없고, 출발 연출로 차가 움직이는 1초 동안에도
+        // 좌석이 차를 정확히 따라간다. 자세를 따로 복제하면 그 1초가 한 틱씩 밀린다.
+        Vector3 SeatPosition { get; }
+
+        Quaternion SeatRotation { get; }
 
         // 이 아바타가 지금 손에 든 것. 맨손이면 None이다.
         // Player가 손 소켓에 붙일 모델을 고르는 데 쓴다 — HeldItemKind 주석 참조.

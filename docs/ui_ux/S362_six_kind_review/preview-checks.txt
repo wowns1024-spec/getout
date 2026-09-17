@@ -1,0 +1,186 @@
+PASS | 리소스 준비 후 원반 억제
+PASS | 미게시 상태 숨김
+PASS | 고스트에 Collider 없음
+PASS | 고스트에 Network 컴포넌트 없음
+PASS | 실제 맵 카메라 준비
+PASS | 외형 원점 Lego/floor/True
+PASS | 감지 중심·반경 Lego/floor/True
+PASS | 공개 Tolerance 절단 평면 Lego/floor/True
+PASS | 표식 화면 내부·HUD 여백 Lego-floor-valid.png
+PASS | 표식 화면 크기 48/1080 Lego-floor-valid.png
+PASS | 외형 원점 Lego/floor/False
+PASS | 감지 중심·반경 Lego/floor/False
+PASS | 공개 Tolerance 절단 평면 Lego/floor/False
+PASS | 표식 화면 내부·HUD 여백 Lego-floor-invalid.png
+PASS | 표식 화면 크기 48/1080 Lego-floor-invalid.png
+PASS | 외형 원점 Lego/wall/True
+PASS | 감지 중심·반경 Lego/wall/True
+PASS | 공개 Tolerance 절단 평면 Lego/wall/True
+PASS | 표식 화면 내부·HUD 여백 Lego-wall-valid.png
+PASS | 표식 화면 크기 48/1080 Lego-wall-valid.png
+PASS | 외형 원점 Lego/wall/False
+PASS | 감지 중심·반경 Lego/wall/False
+PASS | 공개 Tolerance 절단 평면 Lego/wall/False
+PASS | 표식 화면 내부·HUD 여백 Lego-wall-invalid.png
+PASS | 표식 화면 크기 48/1080 Lego-wall-invalid.png
+PASS | 외형 원점 Lego/ceiling/True
+PASS | 감지 중심·반경 Lego/ceiling/True
+PASS | 공개 Tolerance 절단 평면 Lego/ceiling/True
+PASS | 표식 화면 내부·HUD 여백 Lego-ceiling-valid.png
+PASS | 표식 화면 크기 48/1080 Lego-ceiling-valid.png
+PASS | 외형 원점 Lego/ceiling/False
+PASS | 감지 중심·반경 Lego/ceiling/False
+PASS | 공개 Tolerance 절단 평면 Lego/ceiling/False
+PASS | 표식 화면 내부·HUD 여백 Lego-ceiling-invalid.png
+PASS | 표식 화면 크기 48/1080 Lego-ceiling-invalid.png
+PASS | 외형 원점 Banana/floor/True
+PASS | 감지 중심·반경 Banana/floor/True
+PASS | 공개 Tolerance 절단 평면 Banana/floor/True
+PASS | 표식 화면 내부·HUD 여백 Banana-floor-valid.png
+PASS | 표식 화면 크기 48/1080 Banana-floor-valid.png
+PASS | 외형 원점 Banana/floor/False
+PASS | 감지 중심·반경 Banana/floor/False
+PASS | 공개 Tolerance 절단 평면 Banana/floor/False
+PASS | 표식 화면 내부·HUD 여백 Banana-floor-invalid.png
+PASS | 표식 화면 크기 48/1080 Banana-floor-invalid.png
+PASS | 외형 원점 Banana/wall/True
+PASS | 감지 중심·반경 Banana/wall/True
+PASS | 공개 Tolerance 절단 평면 Banana/wall/True
+PASS | 표식 화면 내부·HUD 여백 Banana-wall-valid.png
+PASS | 표식 화면 크기 48/1080 Banana-wall-valid.png
+PASS | 외형 원점 Banana/wall/False
+PASS | 감지 중심·반경 Banana/wall/False
+PASS | 공개 Tolerance 절단 평면 Banana/wall/False
+PASS | 표식 화면 내부·HUD 여백 Banana-wall-invalid.png
+PASS | 표식 화면 크기 48/1080 Banana-wall-invalid.png
+PASS | 외형 원점 Banana/ceiling/True
+PASS | 감지 중심·반경 Banana/ceiling/True
+PASS | 공개 Tolerance 절단 평면 Banana/ceiling/True
+PASS | 표식 화면 내부·HUD 여백 Banana-ceiling-valid.png
+PASS | 표식 화면 크기 48/1080 Banana-ceiling-valid.png
+PASS | 외형 원점 Banana/ceiling/False
+PASS | 감지 중심·반경 Banana/ceiling/False
+PASS | 공개 Tolerance 절단 평면 Banana/ceiling/False
+PASS | 표식 화면 내부·HUD 여백 Banana-ceiling-invalid.png
+PASS | 표식 화면 크기 48/1080 Banana-ceiling-invalid.png
+PASS | 외형 원점 Slime/floor/True
+PASS | 감지 중심·반경 Slime/floor/True
+PASS | 공개 Tolerance 절단 평면 Slime/floor/True
+PASS | 표식 화면 내부·HUD 여백 Slime-floor-valid.png
+PASS | 표식 화면 크기 48/1080 Slime-floor-valid.png
+PASS | 외형 원점 Slime/floor/False
+PASS | 감지 중심·반경 Slime/floor/False
+PASS | 공개 Tolerance 절단 평면 Slime/floor/False
+PASS | 표식 화면 내부·HUD 여백 Slime-floor-invalid.png
+PASS | 표식 화면 크기 48/1080 Slime-floor-invalid.png
+PASS | 외형 원점 Slime/wall/True
+PASS | 감지 중심·반경 Slime/wall/True
+PASS | 공개 Tolerance 절단 평면 Slime/wall/True
+PASS | 표식 화면 내부·HUD 여백 Slime-wall-valid.png
+PASS | 표식 화면 크기 48/1080 Slime-wall-valid.png
+PASS | 외형 원점 Slime/wall/False
+PASS | 감지 중심·반경 Slime/wall/False
+PASS | 공개 Tolerance 절단 평면 Slime/wall/False
+PASS | 표식 화면 내부·HUD 여백 Slime-wall-invalid.png
+PASS | 표식 화면 크기 48/1080 Slime-wall-invalid.png
+PASS | 외형 원점 Slime/ceiling/True
+PASS | 감지 중심·반경 Slime/ceiling/True
+PASS | 공개 Tolerance 절단 평면 Slime/ceiling/True
+PASS | 표식 화면 내부·HUD 여백 Slime-ceiling-valid.png
+PASS | 표식 화면 크기 48/1080 Slime-ceiling-valid.png
+PASS | 외형 원점 Slime/ceiling/False
+PASS | 감지 중심·반경 Slime/ceiling/False
+PASS | 공개 Tolerance 절단 평면 Slime/ceiling/False
+PASS | 표식 화면 내부·HUD 여백 Slime-ceiling-invalid.png
+PASS | 표식 화면 크기 48/1080 Slime-ceiling-invalid.png
+PASS | 근접에서도 공급 형상 유지 Lego/floor
+PASS | 표식 화면 내부·HUD 여백 Lego-floor-near.png
+PASS | 표식 화면 크기 48/1080 Lego-floor-near.png
+PASS | 근접에서도 공급 형상 유지 Lego/wall
+PASS | 표식 화면 내부·HUD 여백 Lego-wall-near.png
+PASS | 표식 화면 크기 48/1080 Lego-wall-near.png
+PASS | 근접에서도 공급 형상 유지 Lego/ceiling
+PASS | 표식 화면 내부·HUD 여백 Lego-ceiling-near.png
+PASS | 표식 화면 크기 48/1080 Lego-ceiling-near.png
+PASS | 근접에서도 공급 형상 유지 Banana/floor
+PASS | 표식 화면 내부·HUD 여백 Banana-floor-near.png
+PASS | 표식 화면 크기 48/1080 Banana-floor-near.png
+PASS | 근접에서도 공급 형상 유지 Banana/wall
+PASS | 표식 화면 내부·HUD 여백 Banana-wall-near.png
+PASS | 표식 화면 크기 48/1080 Banana-wall-near.png
+PASS | 근접에서도 공급 형상 유지 Banana/ceiling
+PASS | 표식 화면 내부·HUD 여백 Banana-ceiling-near.png
+PASS | 표식 화면 크기 48/1080 Banana-ceiling-near.png
+PASS | 근접에서도 공급 형상 유지 Slime/floor
+PASS | 표식 화면 내부·HUD 여백 Slime-floor-near.png
+PASS | 표식 화면 크기 48/1080 Slime-floor-near.png
+PASS | 근접에서도 공급 형상 유지 Slime/wall
+PASS | 표식 화면 내부·HUD 여백 Slime-wall-near.png
+PASS | 표식 화면 크기 48/1080 Slime-wall-near.png
+PASS | 근접에서도 공급 형상 유지 Slime/ceiling
+PASS | 표식 화면 내부·HUD 여백 Slime-ceiling-near.png
+PASS | 표식 화면 크기 48/1080 Slime-ceiling-near.png
+PASS | 표식 화면 내부·HUD 여백 near-ceiling-720.png
+PASS | 표식 화면 크기 48/1080 near-ceiling-720.png
+PASS | 표식 화면 내부·HUD 여백 near-ceiling-4x3.png
+PASS | 표식 화면 크기 48/1080 near-ceiling-4x3.png
+PASS | 표식 화면 내부·HUD 여백 near-ceiling-wide.png
+PASS | 표식 화면 크기 48/1080 near-ceiling-wide.png
+PASS | 표식 화면 내부·HUD 여백 badge-behind-opaque-surface.png
+PASS | 표식 화면 크기 48/1080 badge-behind-opaque-surface.png
+PASS | FrontOnly false는 절단하지 않음
+PASS | 잠금은 피드 상태만 보존·진행률 생성 없음
+PASS | 실제 임시 View 억제 중 UI만 표시
+PASS | UI 비활성 후 실제 임시 원반 복귀
+PASS | 임시 View OnDisable 원반 숨김
+PASS | 임시 View 재활성 복원
+PASS | 제품 UI 재활성 후 임시 원반 숨김
+PASS | 신규 외형·유효성 표시 및 원반 중복 없음 Punch/True
+PASS | 설치 전 활성 메시만 재사용·비활성 잔해 제외 Punch
+PASS | 계약 없는 박스·낙하 기둥을 구로 오표기하지 않음 Punch
+PASS | 표식 화면 내부·HUD 여백 Punch-valid.png
+PASS | 표식 화면 크기 48/1080 Punch-valid.png
+PASS | 신규 외형·유효성 표시 및 원반 중복 없음 Punch/False
+PASS | 설치 전 활성 메시만 재사용·비활성 잔해 제외 Punch
+PASS | 계약 없는 박스·낙하 기둥을 구로 오표기하지 않음 Punch
+PASS | 표식 화면 내부·HUD 여백 Punch-invalid.png
+PASS | 표식 화면 크기 48/1080 Punch-invalid.png
+PASS | 신규 외형·유효성 표시 및 원반 중복 없음 Collapse/True
+PASS | 설치 전 활성 메시만 재사용·비활성 잔해 제외 Collapse
+PASS | 계약 없는 박스·낙하 기둥을 구로 오표기하지 않음 Collapse
+PASS | 표식 화면 내부·HUD 여백 Collapse-valid.png
+PASS | 표식 화면 크기 48/1080 Collapse-valid.png
+PASS | 신규 외형·유효성 표시 및 원반 중복 없음 Collapse/False
+PASS | 설치 전 활성 메시만 재사용·비활성 잔해 제외 Collapse
+PASS | 계약 없는 박스·낙하 기둥을 구로 오표기하지 않음 Collapse
+PASS | 표식 화면 내부·HUD 여백 Collapse-invalid.png
+PASS | 표식 화면 크기 48/1080 Collapse-invalid.png
+PASS | 신규 외형·유효성 표시 및 원반 중복 없음 Flour/True
+PASS | 설치 전 활성 메시만 재사용·비활성 잔해 제외 Flour
+PASS | 계약 없는 박스·낙하 기둥을 구로 오표기하지 않음 Flour
+PASS | 표식 화면 내부·HUD 여백 Flour-valid.png
+PASS | 표식 화면 크기 48/1080 Flour-valid.png
+PASS | 신규 외형·유효성 표시 및 원반 중복 없음 Flour/False
+PASS | 설치 전 활성 메시만 재사용·비활성 잔해 제외 Flour
+PASS | 계약 없는 박스·낙하 기둥을 구로 오표기하지 않음 Flour
+PASS | 표식 화면 내부·HUD 여백 Flour-invalid.png
+PASS | 표식 화면 크기 48/1080 Flour-invalid.png
+PASS | 미지원↔지원 같은 프레임 전환 중복·공백 없음 99
+PASS | 미지원↔지원 같은 프레임 전환 중복·공백 없음 Slime
+PASS | 미지원↔지원 같은 프레임 전환 중복·공백 없음 99
+PASS | 미지원↔지원 같은 프레임 전환 중복·공백 없음 Slime
+PASS | 미지원 종류도 UI 포커스 중 양쪽 숨김
+PASS | 미지원 종류 포커스 반환 후 원반 복원
+PASS | 미지원 상태 비활성 억제 반환
+PASS | 메뉴/휠 포커스 중 양쪽 미리보기 숨김
+PASS | 포커스 반환 최신 피드 복원
+PASS | 중복 렌더러가 기존 소유자 억제를 해제하지 않음
+PASS | Runtime 비활성 억제 반환
+PASS | UI 비활성은 게시값 유지
+PASS | 재활성 최신 피드·억제 복원
+PASS | 역할/경기 게이트 종료 숨김
+PASS | 발행자 Clear 후 잔상 없음
+PASS | 다른 씬 피드 격리
+PASS | 씬 종료 UI 파괴·억제 반환
+PASS | 실행 오류/예외 없음:
+PASS 185 checks, 38 captures. Bootstrap Play→offline Game Main. 실제 S399 피드·임시 View Preview 주입. 물리 G/실제 조준/설치/Host+Client/UI-원반 교체 실피어 미검증.

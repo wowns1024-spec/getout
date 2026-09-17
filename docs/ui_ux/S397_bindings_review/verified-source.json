@@ -1,0 +1,624 @@
+{
+  "createdAt": "2026-09-16T11:31:09.7374058+09:00",
+  "branch": "codex/S15P21E101-397-ui-bindings-integration",
+  "base": "d21aea6df0a8b868e4b14d77c6841e23d65160c9",
+  "scope": "현재 UI 코드·리소스 변경. Unity 생성 폰트 캐시는 별도 보존 기록.",
+  "count": 123,
+  "entries": [
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/EscapeObjectiveBindingCheck.cs",
+      "blob": "863f613566d76d3216c50b0eb379ce990924b249",
+      "sha256": "E706525B08AD2B7A66756E2A6F8F418399120E74E807DDA366C5B7588F2A7D04"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/EscapeObjectiveBindingCheck.cs.meta",
+      "blob": "aace17798da98028ce67fa58794f98c35c15b28d",
+      "sha256": "46A5FB06F4D0FAD1EE9FFC7256C2F1574ADD7F46150B48570054D5422A79DE86"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/EscapeObjectiveHudCheck.cs",
+      "blob": "9241c9f2d7b380d205f0c3e224d6e37f6e3a6ab3",
+      "sha256": "40925D1EAC58E7F60E84224500F6E4322DA32F28974B8E2608600DC71092FE30"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/EscapeObjectiveLocalizationSetup.cs",
+      "blob": "f3481aa6972a1684673d3a788531dccd76b35069",
+      "sha256": "3DDEF580ED960AB6831C6A6CD5EF9ED7ACCB8DE338F2F79947516459128B8DE1"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/EscapeObjectiveLocalizationSetup.cs.meta",
+      "blob": "39c96f2664e1579755e9098d779666a300d96df8",
+      "sha256": "44FC35EE6C57508AF7E16151BDBE99CD87F5A77218A528EEA78A1A948ECC63CE"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/InteractionPromptBindingCheck.cs",
+      "blob": "3d95fc75932e1d397d1fae8602f5ead93f926628",
+      "sha256": "59C88F95E39E051714C748F7B7554D927B849A61C3CEA32CFEEB73D1FFFCAAD8"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/InteractionPromptBindingCheck.cs.meta",
+      "blob": "ba7e450c82d19a761b556b1f7ea2ba7abb6d54be",
+      "sha256": "13A6EBBAE3EF0D5DDFE8DEB76FF4B05FA8E5316D348B0727DF2F1E7AE8BBA4FD"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/InteractionPromptBindingSetup.cs",
+      "blob": "2127a1d6f631bfac496898bab8a17330273139ce",
+      "sha256": "228775683702ADF3EB752E2F3AF9FA89B17A55EA1770A92DBD52EBB437684520"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/InteractionPromptBindingSetup.cs.meta",
+      "blob": "033ee68839587aa8fde55a997cf340a8360f17bb",
+      "sha256": "055F4A8416176F7B85FD536352D98E5B28D5E3402DD3EDC25F6D38AB5B7ABA7E"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/ThiefEquipmentBindingCheck.cs",
+      "blob": "290605cab37c1c7005ba3acbe12ddd1e25680113",
+      "sha256": "A27458626BDD61F6DC0266AD6157F9A54442EAAE6C89588322DDA662877C355A"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/ThiefEquipmentBindingCheck.cs.meta",
+      "blob": "de074daf6d151f16b58d1d76fb5ccc66e57941eb",
+      "sha256": "14E07B93E60D7CA7525F0F518FAC751DE480F3500575C9CCF17C4C425B612CF1"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/ThiefEquipmentLocalizationSetup.cs",
+      "blob": "c54cfd26bd196ac0fefff3483eb31ff4cfa89911",
+      "sha256": "ECBD8BC6BAE82307DBCF7327283F8C85F2E51404ECF954B3A6E0D740DA125C90"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/ThiefEquipmentLocalizationSetup.cs.meta",
+      "blob": "23cc7c42f41cedf12a2f2c9d37fe2ec70eca606c",
+      "sha256": "346FAAF15B4814E3A30A2FA352446780E8198A4C850279C8CAF76767F9AEB897"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/ThiefHudCheck.cs",
+      "blob": "cfc292f7c9ead58749cb12d6b605d63615a7a9e2",
+      "sha256": "1D1D78D5CD0432FCD82A1C7B216581ACB2C9D6BDDF593FCEFA0903C84F209E04"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapArmingVisibilityCheck.cs",
+      "blob": "31583a637b518b0ffd7679a774a6db9d981a5ed7",
+      "sha256": "F6A7AF444E6411327D469290F56E05B6F3A9382DC74093285AD19F95EB6EE438"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapArmingVisibilityCheck.cs.meta",
+      "blob": "56ae2906050889f8b1753ad69c9704708442d2df",
+      "sha256": "7BD063644B4924645941D963ACBAB39819D02FD1434013BB915E3A1274B002FE"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapLoadoutBindingCheck.cs",
+      "blob": "ce4eea055ab0bb81b58a396831d7926a897ff07c",
+      "sha256": "3D80B31D7B1B7896725C693D56630340252A2FDF8558C07C5E40716E6ABAF769"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapLoadoutBindingCheck.cs.meta",
+      "blob": "0281bff874f58809139f478c166e8d7a4bc0a9ec",
+      "sha256": "315120E60B39D100F8E7A86C07864BEEA7199681025869585061050087E40FA3"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapModelIconBake.cs",
+      "blob": "1c235e681f43d68e5275a5ea322109d3f442a15b",
+      "sha256": "8F9C12068D354FF9AC212827671BB59ABF01496D17F14D7DDB9877D833556A85"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapModelIconBake.cs.meta",
+      "blob": "bc5b3d5b4bbf1ef91af33de8a78770f32b00c2c5",
+      "sha256": "7B58E5DE4ADFEED35AE7D8442CF4914162758D9965E30F61AB82EAE8FCD5BAFC"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapPreviewBindingCheck.cs",
+      "blob": "4833d11a6308f9b1fbc6cb21e4c70850c4178d11",
+      "sha256": "2E715E84117A56F72E885D34E92C21FD27F38387ECD0AC8B75C4DF03D64679EF"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapPreviewBindingCheck.cs.meta",
+      "blob": "1483e2c865b9474f005c5b92d52fd52170b39e9a",
+      "sha256": "9C07BAB1CC9C52F7A47E069D9E3395D1FE2848DDCD88EA7A94D5AD588868879E"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapWheelDeviceCheck.cs",
+      "blob": "c537028a7fa967db0cc6f42bf4dc69bb3c71063f",
+      "sha256": "9B4318EFD84BA94ECF48A7D642ECB75BD6204D798C3CA72A997F26BDBBF21034"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapWheelDeviceCheck.cs.meta",
+      "blob": "c8d598fb6d09b60909c727946e6b54e4527d05be",
+      "sha256": "36F8654BE7FC5B878B92FE8F35E2AD05B741266C9D70D9D6A5C866620C658AF8"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapWheelPeerBuild.cs",
+      "blob": "7ce998b1882e2bf3e65733746ef208128abc7609",
+      "sha256": "EF202206DBE2997A521AE2AAE36999BABD4CBC49A47C71D83E83A165F37982F9"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapWheelPeerBuild.cs.meta",
+      "blob": "e7c8051a986aec7581f551a4fd23d9f8682ed96f",
+      "sha256": "95E7BAAD07DA31DC501342CB9D2E86AFCA3D195DC437EDDBAFF59E7F79BFF00D"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapWorkBindingCheck.cs",
+      "blob": "9da5f0ed2e1d838511368fd3e05387c4f2f81455",
+      "sha256": "0657EA1E9727B0D48C742EA6424639D8EE5F991EC762A817FDD501C682AFC10E"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapWorkBindingCheck.cs.meta",
+      "blob": "8db0f045699e261a3986a000f610c397e527d695",
+      "sha256": "3805214AF2BBF588BF579D1B477D03BCE6D8999EC7EB12F3FC89CAB8A8BBCD96"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/UiBindingsIntegrationCheck.cs",
+      "blob": "05732d0ab3b5be728c15be3f37b6f8978531964a",
+      "sha256": "A43F0EA4DB608BBC89DE6A3D0CF1D25A668045908E890D48BCD4CA475906325E"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Editor/UiBindingsIntegrationCheck.cs.meta",
+      "blob": "2810ade0a319b9fb3b1250b812d5e2d8d69e3cb1",
+      "sha256": "A1690F3EA656C6854A453751EB74A86E5B0F5763ED29DDAF0E243E5A55C28623"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/EscapeObjectiveBinding.cs",
+      "blob": "7fa62d369419dcae5071b612ceaaf63e2437a5b3",
+      "sha256": "18D065B25198C289B476D941081FBF1FFFE244506CE7CA377359AA86BB42A856"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/EscapeObjectiveBinding.cs.meta",
+      "blob": "06757693aee0586cda808c257ea1e41d606085a8",
+      "sha256": "7A031B643A52F58FE12058A31907E9EBA1C0F4647876136B5E531A30D4FD94CA"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/EscapeObjectiveHudView.cs",
+      "blob": "96cff5907e1d7729fa293d7fa67448da40e1bf95",
+      "sha256": "5761D939632CC4D35568B5EC21A9949CE9D7710E747785B4DE2C8B1EC9BECA4B"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/EscapeObjectiveInstaller.cs",
+      "blob": "aa118d0519513d41b92e45922900820348a4772d",
+      "sha256": "1AD6B1BCA13ABBB0CAE43178C0CC703306D90304A76AA435883E650C5BA9781E"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/EscapeObjectiveInstaller.cs.meta",
+      "blob": "6bc6affc49356412117387f7728170c3f5cc1ec5",
+      "sha256": "027C85E34C5958600538D060905F04F946655C02D9EDA0E00B88E4329BFD53AA"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/EscapeObjectiveMatchState.cs",
+      "blob": "d179889b7440741ad6dd0272cfa406ebc95517ad",
+      "sha256": "84610441667D8B3251CC78C6E446C123F237132C9D84E3D5E46E402CC8FD1AC1"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/EscapeObjectiveMatchState.cs.meta",
+      "blob": "862e2670e0166d82bea542edfe2b9d440958e9ad",
+      "sha256": "268135F95F3F5CE5265B3B73696BAA0AC24742C1A3747D8BE05439964E11B3C7"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/EscapeObjectiveRuntime.cs",
+      "blob": "a253fd9eb3c64503346d47a06c0bbe5303aa812f",
+      "sha256": "4176D74537A0D9074F3219E0410CCE7780A6EBF7967C6438871D89F8E8CAD934"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/EscapeObjectiveRuntime.cs.meta",
+      "blob": "34f767e7ea7da805b550ad4bbdb68a1994582083",
+      "sha256": "C3A4BB4EFBD4C63C2AAF78ABD7CAFEEE30EA2D29D70341AEC1B08DCBD5B4E395"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapHudView.cs",
+      "blob": "db4c8aba50de1b3ef800dded8eea837b16805eda",
+      "sha256": "B3CC3988D1C9D3FB08043E9856B28C87BD9B1BC0B407962571008095666203C8"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapLoadoutInstaller.cs",
+      "blob": "59956f59ed31ded0e57d1fce2562f84f48c61b47",
+      "sha256": "73A0E420D108E52DAF4588CBDF5B363C0F045894409A02560A143EEF7B02BE8A"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapLoadoutInstaller.cs.meta",
+      "blob": "8f2d80e0d2747afa1608baab7cf4abff8a7d8990",
+      "sha256": "25F9FEE97489D0A3E91A36CD644308B184D0B16235B7058DA371433C6FC64CCC"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapLoadoutRuntime.cs",
+      "blob": "4a1655f58d650b47329699dffc3c87e50c6fb272",
+      "sha256": "7EA834EAE4DEEC2B3FF96F375DFA0A4FDD121BEF718AE865EC369E7915FAB96A"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapLoadoutRuntime.cs.meta",
+      "blob": "f1acc50f5143a10da13194dcdc69aab95d57e93c",
+      "sha256": "C3637BCA4D1A9B54BFFD50F73B0F53A7C489F90852C15AA19A72DDFF213343E5"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapLoadoutSource.cs",
+      "blob": "dd3fbde89d88b1839e882b5542cfcd14fbfd852d",
+      "sha256": "804570E4C939DD8D8E67E2C077263184D50B8AF6FC34DD5C0C7877CF56E548A3"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapLoadoutSource.cs.meta",
+      "blob": "67817a382bef69f94d206436e17b05e322e90498",
+      "sha256": "9FE23069DDFAAF91D3B928DFBF0A8AF5EBA7BDE6CDFB4C8879EAE27902B4D585"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapPreviewLease.cs",
+      "blob": "af24b4a9cc108fe268ce01244b376b093963e0b9",
+      "sha256": "1D04BCDA0222269601E3ED8E1BE74C9DAA61323207D175CD93673E3F51A772FF"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapPreviewLease.cs.meta",
+      "blob": "9ca2deb6e2c91f5823d22b4d8d7c4308ede3fe51",
+      "sha256": "547D4E0AB4ACB596AE847FB0FCAF96042AC051E75E353A528B2F95E487F8BCDA"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapPreviewView.cs",
+      "blob": "5b70cfe2d9c89617f00da11fdc81fe9b548e7e7b",
+      "sha256": "ABE4E6EEC39FAA8F9F792B2C73FD70ECDD244BC0C97C11A83F7F2B3A4C38FED2"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapPreviewView.cs.meta",
+      "blob": "b706777666ea16069a8213077fba7781f4bb8169",
+      "sha256": "97CF988C581714DC70A4ECC79594EF5103242254023AAEA143049F3B59FBA2B8"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/HudFeedbackLayout.cs",
+      "blob": "59a23e24f2b622651126a516d53d3c0f84c89ca8",
+      "sha256": "4919E7521735C26C1A6FD900B3FDAE941AE5DFDDF804A15101F9659B89D1C01A"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/HudFeedbackLayout.cs.meta",
+      "blob": "4f56f5c0b7025b91af346e9d46a17329eee5561a",
+      "sha256": "588EEB4F8B192BC0F95361224514D0ADE6EECE2DA514F6681F3CABD2205C164B"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/InteractionPromptInstaller.cs",
+      "blob": "9b128d533c1cd87fc78a28dab5633ef0af79fd41",
+      "sha256": "9D5F5FEE17D6C4FB657D903A24256000648DF1039772A7097039601CBB3C4F2C"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/InteractionPromptInstaller.cs.meta",
+      "blob": "c994ae46ebef1af999d793047e9734c26391f891",
+      "sha256": "F60382127D67AD272C147ABB1F146AB12855C9C0EFBAA357A86B87A70E931C15"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/InteractionPromptRuntime.cs",
+      "blob": "79d1db66bd8aef32d7eab5e68217d148a121e254",
+      "sha256": "4B466FE9FFEB2AB4934D20B7C3055846603569FFBCC354D53F714669037E19BA"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/InteractionPromptRuntime.cs.meta",
+      "blob": "3012ee41f36fc4d989dff3669703e26ebd1eebfb",
+      "sha256": "B0229A24A1D30032DF72DF70B53E007FF25B6F14AC13D03C5EDFFE37DC3AFC8A"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/InteractionPromptSource.cs",
+      "blob": "1797ff8cd96406e6dc5de64ccbe936d1c2e271de",
+      "sha256": "437640AF2AE2E30128B06C99F78CD58401719AA6A8389B4580F81264E8EC0A51"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/InteractionPromptSource.cs.meta",
+      "blob": "1d74cf93fc55bf897a1580e2a66daa89eb838e6b",
+      "sha256": "8429EF3BB17041A0B9E2803B03209B3598A2C6A7601E4F1E7E7E79740077F423"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/InteractionPromptView.cs",
+      "blob": "ac87c6a6b9154afb697933c77dfaaa88e6a6b199",
+      "sha256": "86AC974210E9FB0950FB1003C2C3EA01A2AF110FC3DDEE28140632A5368834E4"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/LobbyUiResources.cs",
+      "blob": "ac3b9f75d5ebd847a269dda39bd0bf0d31eb87af",
+      "sha256": "CAC5970B6C72AD8DBD4379F7DE24EBDC64A32494E754CB11978C01963B1A278C"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/NetworkEscapeObjectiveContext.cs",
+      "blob": "89eff698fdec9b980817a2131f7413ccc4107ce7",
+      "sha256": "4044B1ADB4EABADC607AEAB52BEBCD2C7166D35DD5FBEE29258046F42C41405A"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/NetworkEscapeObjectiveContext.cs.meta",
+      "blob": "9fc9dcaa1d43e56e1b07e3b52b403b34e257419b",
+      "sha256": "E14DD3B097037FE9AD5A285090C032AD787835C6725F200EEE60C64282AFE62E"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Tests.meta",
+      "blob": "8dc41a9713c6c693b583be3be32a28fd7203cbea",
+      "sha256": "E04DD045E5DD328042E4787667A839F24B499A20DEFBF73982744EAE9A7D8587"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Tests/GetOut.UI.Tests.asmdef",
+      "blob": "52538e0aeda3a59246bbaf2f523d8bd22e963cd8",
+      "sha256": "1CA4D9F31DFCF57CE7B20A73C38AE49D10B72FA3B11A32829D1B4D065B2A5E69"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Tests/GetOut.UI.Tests.asmdef.meta",
+      "blob": "b54652efef76ca74916ceb06b328d92346078151",
+      "sha256": "052234A2065EA29B5DD61E44474D67902DFA28B82AB5E63730AC3FDD83B213D1"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Tests/HudFeedbackLayoutTests.cs",
+      "blob": "62b6349c8bb60a28aa5ac8786468d306fbf8f3f1",
+      "sha256": "6A7D591F4BB723ACF3766A55E04FF6E2E40476418DD22819CDEDE15C587C2713"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/Tests/HudFeedbackLayoutTests.cs.meta",
+      "blob": "1051b006c38827ee57527b9ceac1574a3717d802",
+      "sha256": "24BC51F3CFCDF6A37CE588F79713A7DC9471AD0D162980A7F59265D67CBF8402"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/ThiefEquipmentContext.cs",
+      "blob": "1b8b301da33658bef4b2e87a4c497fbf269bf761",
+      "sha256": "A31D9BBF94C24A8FB4AC53A2F335BC3E2C045B6AD95680BD31E554D3FEE08172"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/ThiefEquipmentContext.cs.meta",
+      "blob": "bb4940b92d2aed615075fcd889740b27e0340d2f",
+      "sha256": "20654B341FB1D63F9A82483BD769014B083471B8908614FC23CA11D4E889350F"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/ThiefEquipmentInstaller.cs",
+      "blob": "e09e04842e141d70d2f5323215e25191eecf3bfc",
+      "sha256": "0FEA443D0110B333BC8AD7691CD34F27555A9C6A69A93BD6F1248C8C3972CC8D"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/ThiefEquipmentInstaller.cs.meta",
+      "blob": "3287f86288a2807b568db4077b74d9676b523eb9",
+      "sha256": "523643292C114414B41DDD3C4367CBB3833A261492FDBA47C78F91B8DF5A2A41"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/ThiefEquipmentRuntime.cs",
+      "blob": "3d1ad534f734379b87906742e6e7c57c61e4af1f",
+      "sha256": "BD44334551FB15D7FAF21EA559D790DC223CD6ADB37AEE343C436D91124708BD"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/ThiefEquipmentRuntime.cs.meta",
+      "blob": "d54566e94edf5ff01e333d2f941841dc5bdb05c8",
+      "sha256": "EC8E267A2B4DC6550E30752F376A2CEC49D4135A7B5245CD2BD4543BDC17E5DD"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/ThiefEquipmentSnapshot.cs",
+      "blob": "9d1c9b5ee655c7207d8d46516dbd4dbe90fd195c",
+      "sha256": "B0FC75ECE382FCBEF29CB3184E83000C0938BAC4A8536F91076562B969DC513A"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/ThiefEquipmentSource.cs",
+      "blob": "28e0b618c07ef1b323aa18700cc43d00611036ba",
+      "sha256": "6CAA02D096D7555F760E3C1473D8934E00FBE68B7EF0FDE1E85B8579DA394A21"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/ThiefEquipmentSource.cs.meta",
+      "blob": "579ae01a0e149e610d0f28d419ae3eee5714d7e2",
+      "sha256": "3435BB437A0F263A2F76A58A1E6FABA740712033DC9D51C392E2C98E833BE816"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/ThiefHudView.cs",
+      "blob": "81b315f700124fb134ca0ebb3fce01924c17912a",
+      "sha256": "90EA555A806ED84CCE53424CFD804AE637E7A1E95A99859C7184F96E5E0DE15A"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/TrapArmingView.cs",
+      "blob": "accf213ff4fea2d38287ea923339d7460821ede7",
+      "sha256": "2723225C0B8898DB871966D0A440615A6B6B0842312BA809ABEC4BB5796F65D1"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/TrapArmingView.cs.meta",
+      "blob": "79f8808f9a0b6d23e59017c83ada2859c856230a",
+      "sha256": "EC0DBBC0C070201EB82D1C4DB7A9DE32EDFAA8D9215692B5FE48FF8B6CD01A66"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/TrapPreviewVisualCatalog.cs",
+      "blob": "2f018cf373fa9c45091b23d16b68dc6fe1b69958",
+      "sha256": "DF6B58255E02EA8AE9208EDBBD7C5FF6032E7D15F2F86F2B97DDA765547DFA30"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/TrapPreviewVisualCatalog.cs.meta",
+      "blob": "7bc31c533b094e270820c53400d44e3e8b62581f",
+      "sha256": "27FD28841BB9F929C05D2BA665FD98F01B14A93A3963852954A1B980469093B5"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/TrapWheelPeerProbe.cs",
+      "blob": "35ea4c7c52d8723715cd3e2072c03a44d806d940",
+      "sha256": "67172074DEC7E291F01C2435E00EBBEBE92492D11AD0F3C2B9639E2FC6D6CE4B"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/TrapWheelPeerProbe.cs.meta",
+      "blob": "e5a80970cae3fcc1d0bf909bd87a6fc12ad0e117",
+      "sha256": "0BEB4DBA20F3E4085A8AB477C8C50A1AA96A82C0727751D0DAC55D19AC8805D2"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/TrapWorkPresentation.cs",
+      "blob": "a7077f7675668c7bddbf1393197d31f7dd95c640",
+      "sha256": "A1B6B60EF9C2578FE3747AB416A34243445491458980DA9DE8E351C45EEFBE1F"
+    },
+    {
+      "path": "SSAFYE101/Assets/Scripts/UI/TrapWorkPresentation.cs.meta",
+      "blob": "892acdc4f3a1a90968686c5420e2861c515b204b",
+      "sha256": "05621CDD735791B2EC1F1698FCE420910C4E9028AC3834B6CE1857FBD0BC46AF"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/EscapeObjectiveEn.asset",
+      "blob": "8fde1d88996d9a22a26b72624d94b19c15dbabd7",
+      "sha256": "A5F2794AEB834B00C463AE1AF7E1D2E8BC7246C6B2120DA0C7139C9F1B6F9FE2"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/EscapeObjectiveEn.asset.meta",
+      "blob": "2a54def216e76435d9f307b9326cb2020725f528",
+      "sha256": "FB769BE4D86FD323AF4CA021BA6695F68C7DC34F0F0BD7369F3BAC4868AB251A"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/EscapeObjectiveKo.asset",
+      "blob": "49723ea81f09d641d0459a86afb5924ed693353a",
+      "sha256": "22711FFB537C8965B0BEB10381A103075C95D7F6DE6ABE1CC515F2309D5035FB"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/EscapeObjectiveKo.asset.meta",
+      "blob": "47da36a968621968928b9e64d5e85733e009ae24",
+      "sha256": "4BA0859CC37F78F389E3FAA44FCCCCD859B7C3B7817E7C005C198BFCCDF2120A"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/EscapeObjectiveShared.asset",
+      "blob": "e56422e1f7612d5f910e82a38510e7f6d1bf4523",
+      "sha256": "45AD40688C8185BAFF52408E4485DBAF2A48C1660E49CB3C9EDDE2DFD6A71F25"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/EscapeObjectiveShared.asset.meta",
+      "blob": "2135c8a45c661b41b406bb79a3e11e4089295521",
+      "sha256": "505C5BBEA48375DF4A13C6601E289D6FC376BC0DD51640BD718110907F6E7B87"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/trap-collapse-model.png",
+      "blob": "81895d670984db17c095753de7fd0e0f1c7bd6a9",
+      "sha256": "76AAF55B28118821A79168F142CC9CB95BB1A33F30F22AC2F3435361E369C9E6"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/trap-collapse-model.png.meta",
+      "blob": "dc0b44a39fbd2bb5161a8fa9c5383047f983f118",
+      "sha256": "3E43D35B3F589A306B4096B75D72AD7B97B4F1C76D0B16943AFF2CBA9D13393F"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/trap-flour-model.png",
+      "blob": "64a79ea95de2377b44b76af8cbfb069d66b7177b",
+      "sha256": "1E898D6342DB30EFC35689CB5CAA46350A4B32D25864D66F32B3698FED281D87"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/trap-flour-model.png.meta",
+      "blob": "c38ec98cbaa8b763b783d19f6f3a6b47c0962b17",
+      "sha256": "79FD85EAC665908D738FE911ABF52944B2D03D87DFCFD8715FACDB3930A6FD30"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/trap-punch-model.png",
+      "blob": "5e400ee244634e41c48d4a2ac053a0cdcc2c7f48",
+      "sha256": "398FDB6E0F7C7482A26C62A480488AFD31A0CFB1096CD1CC37AF34E656B2CE44"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/trap-punch-model.png.meta",
+      "blob": "af86ff070af35cdf5615ee4901f1cfcaa314a03e",
+      "sha256": "7EB16401FFCDE6BEB2A5F4FB53A7C9495D0862063C311B1E12C86DD44DE94B7E"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/InteractionEn.asset",
+      "blob": "d18f411c9ff584ef7cc06a606957c52fa2d3af26",
+      "sha256": "4A3CA1E9C2EB3B8C67CA55A6BD17F07D5C5FD45469E7510044023EA552E89DEE"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/InteractionEn.asset.meta",
+      "blob": "a834abf1e5f4a7836e447b935c637c1f245d5765",
+      "sha256": "994347B46AFBF3EEF4DEB631A3D517859538439FAF401906409F2A84845B0875"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/InteractionInput.asset",
+      "blob": "8f6f92e77a0680da80b71111e2d34ef9fceb6c51",
+      "sha256": "8F574CA0C9C2F9785CF0138078F5985BD22C7D00DD057E097D357A3343DDC2FB"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/InteractionInput.asset.meta",
+      "blob": "7d4df1486a1d0417336edcdfa862cacc1efd430f",
+      "sha256": "18A61F42AE1B4FD5B83A1D6C8209D13D84757D5C3BA6AE8CC226D5A0300D8EFF"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/InteractionKo.asset",
+      "blob": "c878b122b7c540269bae8f580104fd121cf34801",
+      "sha256": "1DC051D90C322D5E5C243247D3E3FDF1BFB7DEBB546511C105C2F34DD1D0B53E"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/InteractionKo.asset.meta",
+      "blob": "4ebe82c22a129a2eea837dc5850e3537f60ccaa5",
+      "sha256": "1020B432ABC25EDC5328150F167048B697A18E7721C772C67BBC7D1FB77B69B6"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/InteractionShared.asset",
+      "blob": "3058511fbef8c8b0d978533af7173619a6d8eccc",
+      "sha256": "DA332C686442184F601B56CAB238962129A71601F52A6B2DB5C03218E624A9D1"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/InteractionShared.asset.meta",
+      "blob": "60ba32bbbd70527c67cb4606eae45aa56f952cda",
+      "sha256": "D9BFB819A76BE24D6CAA65EF7C7AE6828162EA8279CBBFFB9813C38B0BE3BA05"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/ThiefEquipmentEn.asset",
+      "blob": "09f930635ff69c21185d7efddc50af7c9e59d65f",
+      "sha256": "E51142FA703F6661DE0382247E5E3894EAC3CA56FA7CFFBBB2DABB7BF5ED572F"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/ThiefEquipmentEn.asset.meta",
+      "blob": "84a36161a676db859f5127f885907b75660b212b",
+      "sha256": "A5206ADD5A49AD42DA05884EBA324ABBEE8597B09DFD977CD42A0317F203D376"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/ThiefEquipmentKo.asset",
+      "blob": "3653ed248018e889fb503b9b57e576bd0fac400a",
+      "sha256": "0841037FB88D44AAD9729C5B12DF6CAF16A027A6B26747C2BD01E239D5743463"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/ThiefEquipmentKo.asset.meta",
+      "blob": "3fb93439ffd3e7a1ecd515f6c7d056d1ea4e5f06",
+      "sha256": "6F70E5754A22B3628297C892E1683677388B9882AEA19E8FE3FD03B6F8E54F51"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/ThiefEquipmentShared.asset",
+      "blob": "6d5b4664e1b6cff3fd6655927bab2c1a7eb4c4c5",
+      "sha256": "1DE983FCA4BB1EE70F34FD1F8D0F2304262FA6DAB0C26FB17ECCF8036B9192EE"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/ThiefEquipmentShared.asset.meta",
+      "blob": "481715ae8072900586d75ca210f48833558942de",
+      "sha256": "4CCACAF28B8C56543776F6EF1F77565AF193FED4FB3984654EB938F1DE6AF734"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/TrapLoadoutEn.asset",
+      "blob": "3b14457c973a9b58dfe70ade687d89455490a90c",
+      "sha256": "14521690E1186E23E4EB5F6A32687CDAA7207B6D693E8B9309A1BDF0C10E06F6"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/TrapLoadoutEn.asset.meta",
+      "blob": "5593500d3ac0f82f94d3fdc27abfc2f2b74015e7",
+      "sha256": "F49765C2AA51539AD6F2C5A241DE36B8670C01EA68173ADD075DB136580606FB"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/TrapLoadoutKo.asset",
+      "blob": "8092c028d23bc9060476783500707d6c96244fd0",
+      "sha256": "3BE7CF5A26825F8FF18FBD9AEE4726A0ED4A70A3655D7FE7E1ECDEA53654764F"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/TrapLoadoutKo.asset.meta",
+      "blob": "7c15193379443a4a482421576b4934a0ab235230",
+      "sha256": "BF9D27A506D635917B116854A5C510F07FD7AD717C88029AF1C4DC905CA3AA8D"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/TrapLoadoutShared.asset",
+      "blob": "4d5347666a0033c68f963564d72efa7abe5421df",
+      "sha256": "5542A74FCA8A251ADA2592601E4D60BBF2B9679964B60ACA41F447BE41DD24C8"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/TrapLoadoutShared.asset.meta",
+      "blob": "e2a0933340f0a9bdfbd8fa3afc4946b3b85b2f2d",
+      "sha256": "F77A07E0A21C23248D84F6AD0F8ECB9EFE6E10291971996E0C052BDF340BE11C"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/TrapPreview.shader",
+      "blob": "4d99afc5e56c0c92d15b0d1bbd28862537b8ccf2",
+      "sha256": "B9DE2583B2EA6C5309A5EDBAF5CBABEEF0001C2C4FDAC7D521970727DC777EA0"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/TrapPreview.shader.meta",
+      "blob": "74a10ca4dfda15adc56736f50d2086905920181f",
+      "sha256": "95CEF6F18B54B8CF8D8D7E958719F6F0F648F33E7618A8AD18FBD4E405645175"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/TrapPreviewVisualCatalog.asset",
+      "blob": "8a394e177156142e27a9ecdfd9d690f90c5ee2ed",
+      "sha256": "EF2031815A724B870B66DE2DFBFAECA4B6CB41C3662A614E8A8644AF2DEC06A1"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/TrapPreviewVisualCatalog.asset.meta",
+      "blob": "a048a556b505e339145f33c625d7ea99b8de4e4c",
+      "sha256": "650FF258C2DC71DD9503EC112B8337965E5421B4B1730EAFBDBBB9EC8B32FC63"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/TrapWheelAction.asset",
+      "blob": "d4cbe6b86ad25d81b0f7044e5aae28f88b9533f6",
+      "sha256": "56C15370A1423D63D384A91D7CBD0EF6359BE1985F4262FE0E0071AC70DA62FF"
+    },
+    {
+      "path": "SSAFYE101/Assets/UI/Resources/UI/TrapWheelAction.asset.meta",
+      "blob": "14bab456ad335752ddaf90e2cc41f033899cd398",
+      "sha256": "65C6C3ADB718A27AE2933D487A1988627CDD67FF374F5BBB8FB9BF7105C710FA"
+    }
+  ]
+}
