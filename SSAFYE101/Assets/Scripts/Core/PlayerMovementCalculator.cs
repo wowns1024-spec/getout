@@ -10,6 +10,7 @@ namespace GetOut.Core
         public float stamina;   //스태미나 양    
         public float timeSinceRun;  //달리기 이후 시간지연 계산 변수
         public Vector3 knockbackVelocity;   //수평 넉백 잔여 속도 (y=0 유지)
+        public float pendingLaunch;   // 외부 수직 임펄스(바운스 패드 -428). 0 = 없음. 계산기가 소비하고 0으로 되돌린다
     }
     public struct MoveIntent
     {
@@ -63,9 +64,13 @@ namespace GetOut.Core
                         state.stamina += settings.StaminaRecoverPerSecond * deltaTime;  //스테미나 초당 회복속도*dt값으로 회복
                 }
 
-
+            if (!movementBlocked && state.pendingLaunch > 0f)
+            {
+                vertical = state.pendingLaunch;
+                state.pendingLaunch = 0f;
+            }
             //수직 속도값 결정 + 점프포함
-            if (state.isGrounded && isJumping)
+            else if (state.isGrounded && isJumping)
             {
                 vertical = settings.JumpImpulse;
                 state.stamina -= settings.JumpStaminaCost;

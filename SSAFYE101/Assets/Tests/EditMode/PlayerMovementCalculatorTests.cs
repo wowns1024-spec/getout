@@ -390,4 +390,51 @@ public class PlayerMovementCalculatorTests
 
         Assert.AreEqual(settings.Gravity*dt, next.verticalVelocity,0.001f);
     }
+    [Test]
+    public void 런치는_접지_점프보다_우선한다()
+    {
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = default;
+        state.isGrounded = true;
+        state.pendingLaunch = 12f;
+        MoveIntent intent = default;
+        intent.jumpPressed = true;   // 점프도 같이 눌렀다
+
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, 0.1f, 1f, false, out Vector3 displacement, out bool isRunning);
+
+        Assert.AreEqual(12f, next.verticalVelocity, 0.01f);
+        Assert.AreEqual(0f, next.pendingLaunch);
+    }
+
+    [Test]
+    public void 런치가_공중에서도_작동한다()
+    {
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = default;
+        state.isGrounded = false;
+        state.pendingLaunch = 12f;
+        MoveIntent intent = default;
+        
+
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, 0.1f, 1f, false, out Vector3 displacement, out bool isRunning);
+
+        Assert.AreEqual(12f, next.verticalVelocity, 0.01f);
+
+    }
+    [Test]
+    public void 행동불능이면_런치가_보류된다()
+    {
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = default;
+        state.isGrounded = true;
+        state.pendingLaunch = 12f;
+
+        MoveState next = PlayerMovementCalculator.Calculate(state, default, settings, 0.1f, 1f,
+                                                            true,   // movementBlocked
+                                                            out  _, out _);
+
+        Assert.AreEqual(settings.GroundedSnap, next.verticalVelocity, 0.01f);
+        Assert.AreEqual(12f, next.pendingLaunch, 0.01f);
+    }
+
 }
