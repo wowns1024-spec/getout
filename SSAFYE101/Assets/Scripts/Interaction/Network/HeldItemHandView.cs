@@ -588,9 +588,9 @@ namespace GetOut.Interaction.Network
                 : new Vector3(grip.LocalPosition.x, 0f, grip.LocalPosition.z);
             _model.transform.localRotation = Quaternion.Euler(grip.LocalEuler);
             _model.transform.localScale = Vector3.one * grip.Scale;
-            if (TrapFitOf(kind, out float trapSize))
+            if (TrapFitOf(kind, out float trapSize, out Quaternion trapPose))
             {
-                FitToHand(_model.transform, trapSize, grip.LocalPosition);
+                FitToHand(_model.transform, trapSize, grip.LocalPosition, trapPose);
             }
 
 
@@ -638,34 +638,40 @@ namespace GetOut.Interaction.Network
             return found != null ? found.gameObject : null;
         }
 
-        // 재서 맞추는 함정과 그 가장 긴 변(소켓 기준 m — 손 뼈 축척 약 1.22 가 곱해진다).
+        // 재서 맞추는 함정과 그 가장 긴 변(소켓 기준 m — 손 뼈 축척 약 1.22 가 곱해진다), 그리고 손바닥 위 자세.
         //
-        // 바나나·밀가루는 여기 없다 — 상수 축척·피벗 그대로가 더 나았다(사용자 확인 2026-09-17). 재서 맞추는 넷은
+        // 밀가루는 여기 없다 — 상수 축척·피벗 그대로가 더 나았다(사용자 확인 2026-09-17). 재서 맞추는 것들은
         // 실물 크기가 제각각이라(레고 1.1m, 펀치 1.3m) 상수로는 어떤 것은 파묻히고 어떤 것은 팔뚝만 했다.
-        // 슬라임은 납작해서 조금 크게(사용자 요청).
-        private static bool TrapFitOf(HeldItemKind kind, out float size)
+        // 슬라임은 납작해서 조금 크게(사용자 요청). 바나나는 상수 축척으로 두었더니 피벗 너머 7cm 에 실물이
+        // 있어 1인칭에서 주먹 뒤에 숨었다("왜 손에서 사라짐") — 재서 손바닥 위에 올린다.
+        private static bool TrapFitOf(HeldItemKind kind, out float size, out Quaternion pose)
         {
             switch (kind)
             {
-                case HeldItemKind.TrapLego: size = 0.20f; return true;
-                case HeldItemKind.TrapSlime: size = 0.26f; return true;
-                case HeldItemKind.TrapPunch: size = 0.20f; return true;
-                case HeldItemKind.TrapCollapse: size = 0.20f; return true;
-                default: size = 0f; return false;
+                case HeldItemKind.TrapLego: size = 0.20f; pose = TrapLaidToViewer; return true;
+                case HeldItemKind.TrapBanana: size = 0.20f; pose = TrapLaidToViewer; return true;
+                case HeldItemKind.TrapSlime: size = 0.26f; pose = TrapLaidToViewer; return true;
+                case HeldItemKind.TrapCollapse: size = 0.20f; pose = TrapLaidToViewer; return true;
+                case HeldItemKind.TrapPunch: size = 0.20f; pose = TrapUpright; return true;
+                default: size = 0f; pose = Quaternion.identity; return false;
             }
         }
 
         // 설치된 자세 그대로 손바닥에 <b>올려놓는다</b> — 프리팹의 위(+Y)를 소켓의 +Z(도구가 서는 쪽, 1인칭에서는
-        // 화면 위)로 보낸다. 그래서 판자는 눕고 펀치 기계는 서고 레고는 바닥에 놓인 그대로 손바닥에 놓인다
-        // (사용자 요청 2026-09-17: "판자는 눕히고 주먹은 세우셈").
-        private static readonly Quaternion TrapUpToSocket = Quaternion.Euler(90f, 0f, 0f);
+        // 화면 위)로 보낸다. 그래서 펀치 기계는 선다(사용자 요청 2026-09-17: "주먹은 세우셈").
+        private static readonly Quaternion TrapUpright = Quaternion.Euler(90f, 0f, 0f);
+
+        // 납작한 것(판자·슬라임·레고·바나나)은 <b>윗면이 보는 사람 쪽으로 기울게</b> 눕힌다. 곧게 세운 소켓 +Z 는
+        // 위·앞(카메라에서 멀어지는 쪽)이라 윗면이 저쪽을 보고 뒷면이 보였다(사용자 지적: "북동쪽으로 기울어져
+        // 뒷면이 보인다"). 소켓 +Y 는 아래팔이 앞으로 뻗는 쪽이라 -Y 가 카메라 쪽 — 그쪽으로 40도 더 넘긴다.
+        private static readonly Quaternion TrapLaidToViewer = Quaternion.Euler(130f, 0f, 0f);
 
         // <b>함정은 재서 맞춘다 — 상수 축척이 아니라.</b>
         //
         // 렌더러 경계를 재서 가장 긴 변이 정해진 크기가 되게 줄이고, 경계의 <b>바닥 가운데</b>가 손바닥 자리에
         // 오게 민다. 가운데를 맞췄더니 흩어진 레고 조각이 손 위 허공에 떴다(사용자 지적) — 바닥에 놓인 물건은
         // 바닥으로 놓아야 한다. 피벗이 어디 있든 상관없다.
-        private static void FitToHand(Transform model, float size, Vector3 palm)
+        private static void FitToHand(Transform model, float size, Vector3 palm, Quaternion pose)
         {
             model.localPosition = Vector3.zero;
             model.localRotation = Quaternion.identity;
@@ -708,8 +714,8 @@ namespace GetOut.Interaction.Network
             float factor = longest > 1e-4f ? size / longest : 1f;
             Vector3 bottomCenter = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
             model.localScale = Vector3.one * factor;
-            model.localRotation = TrapUpToSocket;
-            model.localPosition = palm - TrapUpToSocket * (bottomCenter * factor);
+            model.localRotation = pose;
+            model.localPosition = palm - pose * (bottomCenter * factor);
         }
 
         private static bool TrapKindOf(HeldItemKind kind, out TrapKind trap)
@@ -734,14 +740,13 @@ namespace GetOut.Interaction.Network
                 // 넷은 FitToHand 가 실물을 재서 축척·자세·자리를 정한다(TrapFitOf). 자리는 손바닥 — 손가락 쪽으로
                 // 조금 올려 쥔 것처럼 보이게 한다.
                 case HeldItemKind.TrapLego:
+                case HeldItemKind.TrapBanana:
                 case HeldItemKind.TrapSlime:
                 case HeldItemKind.TrapPunch:
                 case HeldItemKind.TrapCollapse:
                     return new Grip(new Vector3(0f, 0.05f, 0.06f), Vector3.zero, 1f);
-                // 바나나·밀가루는 상수 축척 그대로 — 재서 맞춘 것보다 이쪽이 나았다(사용자 확인 2026-09-17).
-                // 밀가루는 자루·밧줄까지 한 벌이라 실물이 2.4m 다 — 0.35 로는 손에서 0.8m 짜리가 솟는다.
-                case HeldItemKind.TrapBanana:
-                    return new Grip(new Vector3(0f, 0.05f, 0.06f), Vector3.zero, 0.35f);
+                // 밀가루는 상수 축척 그대로 — 재서 맞춘 것보다 이쪽이 나았다(사용자 확인 2026-09-17).
+                // 자루·밧줄까지 한 벌이라 실물이 2.4m 다 — 0.35 로는 손에서 0.8m 짜리가 솟는다.
                 case HeldItemKind.TrapFlour:
                     return new Grip(new Vector3(0f, 0.05f, 0.06f), Vector3.zero, 0.15f);
                 // 야구방망이 — 손잡이가 +X 쪽(얇은 끝)이라 +90 이다. -90 이면 굵은 타격부를 쥔다.
