@@ -666,27 +666,16 @@ namespace GetOut.Interaction.Network
         // 방향을 내므로, 원점을 어디에 두느냐가 곧 미는 방향이다.
         private Vector3 ResolveKnockbackOrigin(Transform victim, TrapKnockbackOrigin origin)
         {
-            if (origin == TrapKnockbackOrigin.TrapPosition)
-            {
-                // 벽에 붙은 종류 — 함정 자리에서 바깥으로. 벽 법선을 따로 받지 않아도
-                // 함정이 벽에 박혀 있으므로 그 방향이 곧 법선 쪽이다.
-                return transform.position;
-            }
-            return VictimMotionOrigin(victim);
-        }
-
-        // 피해자의 이동 방향 반대편 1m 지점. 서 있으면 바라보는 방향의 반대편.
-        private static Vector3 VictimMotionOrigin(Transform victim)
-        {
+            // 계산은 코어(TrapKnockbackGeometry)가 한다 — 여기서는 트랜스폼에서 실측값만 읽는다.
+            // 설치면 법선은 로컬 위쪽이다: 설치 자세가 그렇게 맞춘다(TrapSiteProbe.SurfaceRotation).
             CharacterController controller = victim.GetComponent<CharacterController>();
-            Vector3 move = controller != null ? controller.velocity : Vector3.zero;
-            move.y = 0f;
-            if (move.sqrMagnitude < 0.01f)
-            {
-                move = victim.forward;
-                move.y = 0f;
-            }
-            return victim.position - move.normalized;
+            return TrapKnockbackGeometry.ResolveOrigin(
+                origin,
+                victim.position,
+                controller != null ? controller.velocity : Vector3.zero,
+                victim.forward,
+                transform.position,
+                transform.up);
         }
 
         private bool TryGetVictim(PlayerRef victim, out NetworkObject avatar, out IDamageable damageable)
@@ -762,7 +751,7 @@ namespace GetOut.Interaction.Network
                 // 원점을 어디에 두느냐가 곧 미는 방향이고, 그것은 정의가 고른다.
                 // 바나나(VictimMotion)는 피해자 뒤쪽이다 — 함정 중심을 쓰면 감지 반경 가장자리에서
                 // 터질 때 피해자가 다가온 쪽에 있어 왔던 길로 되밀린다. "밟고 앞으로 미끄러진다"가
-                // 맞다(사용자 확정 2026-09-04). 벽에 붙은 종류는 TrapPosition 을 쓴다.
+                // 맞다(사용자 확정 2026-09-04). 벽에 붙은 종류는 SurfaceNormal 을 쓴다.
                 damageable.ApplyDamage(new DamageRequest(
                     effect.Damage,
                     ResolveKnockbackOrigin(avatar.transform, effect.KnockbackOrigin),
