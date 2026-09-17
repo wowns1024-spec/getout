@@ -219,7 +219,7 @@ public class PlayerMovementCalculatorTests
         //       (Calculate 첫 줄 조건 확인해볼 것)
         var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
         MoveState state = new MoveState { verticalVelocity = 0f, isGrounded = false, stamina = settings.MaxStamina, timeSinceRun = settings.StaminaRecoverDelay };
-        MoveIntent intent = new MoveIntent { moveX = 0f, moveZ = 0f, jumpPressed = false, sprintHeld = true };
+        MoveIntent intent = new MoveIntent { moveX = 0f, moveZ = 1f, jumpPressed = false, sprintHeld = true };
         float dt = 0.02f;
 
         // 실행
@@ -436,5 +436,34 @@ public class PlayerMovementCalculatorTests
         Assert.AreEqual(settings.GroundedSnap, next.verticalVelocity, 0.01f);
         Assert.AreEqual(12f, next.pendingLaunch, 0.01f);
     }
+    [Test]
+    public void 제자리에서_Shift만_누르면_달리지_않는다()
+    {
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = default;
+        MoveIntent intent = default;
+        intent.sprintHeld = true;
+        state.stamina = settings.MaxStamina;
 
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, 0.1f, 1f, false, out Vector3 displacement, out bool isRunning);
+
+        Assert.IsFalse(isRunning);
+        Assert.AreEqual(settings.MaxStamina, next.stamina, 0.01f);
+    }
+
+    [Test]
+    public void 공중에서도_방향입력과_Shift면_달린다()
+    {
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = default;
+        state.stamina = settings.MaxStamina;
+        state.isGrounded = false;
+        MoveIntent intent = default;
+        intent.moveZ = 1f;
+        intent.sprintHeld = true;
+
+        PlayerMovementCalculator.Calculate(state, intent, settings, 0.1f, 1f, false, out _, out bool isRunning);
+
+        Assert.IsTrue(isRunning);
+    }
 }
