@@ -1,0 +1,65 @@
+[
+  {
+    "name": "InteractionPromptBindingCheck",
+    "started": "2026-09-16T11:23:43.9489182+09:00",
+    "ended": "2026-09-16T11:24:15.8181167+09:00",
+    "exitCode": 0,
+    "log": "C:/w397-ui-bindings/r1-InteractionPromptBindingCheck.log"
+  },
+  {
+    "name": "TrapLoadoutBindingCheck",
+    "started": "2026-09-16T11:24:15.8500985+09:00",
+    "ended": "2026-09-16T11:24:42.3231404+09:00",
+    "exitCode": 0,
+    "log": "C:/w397-ui-bindings/r1-TrapLoadoutBindingCheck.log"
+  },
+  {
+    "name": "TrapWorkBindingCheck",
+    "started": "2026-09-16T11:24:42.3287571+09:00",
+    "ended": "2026-09-16T11:25:17.5142272+09:00",
+    "exitCode": 0,
+    "log": "C:/w397-ui-bindings/r1-TrapWorkBindingCheck.log"
+  },
+  {
+    "name": "ThiefEquipmentBindingCheck",
+    "started": "2026-09-16T11:25:17.5165945+09:00",
+    "ended": "2026-09-16T11:25:43.9381093+09:00",
+    "exitCode": 0,
+    "log": "C:/w397-ui-bindings/r1-ThiefEquipmentBindingCheck.log"
+  },
+  {
+    "name": "EscapeObjectiveBindingCheck",
+    "started": "2026-09-16T11:25:43.9409243+09:00",
+    "ended": "2026-09-16T11:26:33.5215214+09:00",
+    "exitCode": 0,
+    "log": "C:/w397-ui-bindings/r1-EscapeObjectiveBindingCheck.log"
+  },
+  {
+    "name": "InteractionPromptCheck",
+    "started": "2026-09-16T11:26:33.5238345+09:00",
+    "ended": "2026-09-16T11:27:06.2941907+09:00",
+    "exitCode": 0,
+    "log": "C:/w397-ui-bindings/r1-InteractionPromptCheck.log"
+  },
+  {
+    "name": "HomeownerTrapHudCheck",
+    "started": "2026-09-16T11:27:06.2974598+09:00",
+    "ended": "2026-09-16T11:27:50.2554312+09:00",
+    "exitCode": 0,
+    "log": "C:/w397-ui-bindings/r1-HomeownerTrapHudCheck.log"
+  },
+  {
+    "name": "EscapeObjectiveHudCheck",
+    "started": "2026-09-16T11:27:50.2582732+09:00",
+    "ended": "2026-09-16T11:28:32.1732015+09:00",
+    "exitCode": 0,
+    "log": "C:/w397-ui-bindings/r1-EscapeObjectiveHudCheck.log"
+  },
+  {
+    "name": "ThiefHudCheck",
+    "started": "2026-09-16T11:28:32.1755351+09:00",
+    "ended": "2026-09-16T11:29:11.7328326+09:00",
+    "exitCode": 0,
+    "log": "C:/w397-ui-bindings/r1-ThiefHudCheck.log"
+  }
+]

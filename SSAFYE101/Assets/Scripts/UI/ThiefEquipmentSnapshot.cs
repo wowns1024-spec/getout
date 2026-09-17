@@ -11,5 +11,6 @@ namespace GetOut.UI
         public string Label { get; set; } = string.Empty;
         public string AvailabilityLabel { get; set; } = string.Empty;
         public Texture Icon { get; set; }
+        public bool MonochromeIcon { get; set; }
     }
 }
