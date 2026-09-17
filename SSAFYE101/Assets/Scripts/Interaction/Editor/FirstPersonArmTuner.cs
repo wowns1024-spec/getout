@@ -78,6 +78,8 @@ namespace GetOut.Interaction.Editor
             FirstPersonArmsView.PistolHandLocal = EditorGUILayout.Vector3Field("권총 오른손 자리(카메라 기준 m)", FirstPersonArmsView.PistolHandLocal);
             FirstPersonArmsView.RifleSupportStretch = EditorGUILayout.Slider("소총 왼손 뻗는 비율", FirstPersonArmsView.RifleSupportStretch, 0.2f, 1.5f);
             FirstPersonArmsView.GunGripInwardDegrees = EditorGUILayout.Slider("손가락 안쪽 꺾임(도)", FirstPersonArmsView.GunGripInwardDegrees, 0f, 90f);
+            FirstPersonArmsView.RifleSupportDrop = EditorGUILayout.Slider("소총 왼손 내림(m)", FirstPersonArmsView.RifleSupportDrop, 0f, 0.15f);
+            FirstPersonArmsView.GunLiftInHand = EditorGUILayout.Slider("총을 주먹 위로(m)", FirstPersonArmsView.GunLiftInHand, -0.05f, 0.15f);
             EditorGUILayout.LabelField("왼손은 총 기준 받침 자리를 따라온다(소총은 그 비율만큼). 겨누는 방향은 안 바뀐다.", EditorStyles.wordWrappedMiniLabel);
 
             EditorGUILayout.Space();
@@ -98,6 +100,8 @@ namespace GetOut.Interaction.Editor
                     + $"public static Vector3 PistolHandLocal = new Vector3({pistol.x:F2}f, {pistol.y:F2}f, {pistol.z:F2}f);\n"
                     + $"public static float RifleSupportStretch = {FirstPersonArmsView.RifleSupportStretch:F2}f;\n"
                     + $"public static float GunGripInwardDegrees = {FirstPersonArmsView.GunGripInwardDegrees:F0}f;\n"
+                    + $"public static float RifleSupportDrop = {FirstPersonArmsView.RifleSupportDrop:F2}f;\n"
+                    + $"public static float GunLiftInHand = {FirstPersonArmsView.GunLiftInHand:F2}f;\n"
                     + $"public static Vector3 ToolStand = new Vector3({stand.x:F2}f, {stand.y:F2}f, {stand.z:F2}f);";
                 ShowNotification(new GUIContent("복사했다"));
             }

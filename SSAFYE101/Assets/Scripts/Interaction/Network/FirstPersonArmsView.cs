@@ -108,7 +108,12 @@ namespace GetOut.Interaction.Network
         // 쓴다. 권총은 두 손을 모아 앞으로 곧게 뻗는다(사용자 요청: 손을 0.5 까지, 양쪽 대칭으로 손잡이를 감쌈).
         public static Vector3 RifleHandLocal = new Vector3(0.12f, -0.22f, 0.40f);
         public static Vector3 PistolHandLocal = new Vector3(0.03f, -0.22f, 0.50f);
-        public static float RifleSupportStretch = 0.55f;
+        public static float RifleSupportStretch = 0.90f;
+        // 왼손을 총열보다 더 아래로(m) — 받침 자리 그대로면 왼 주먹이 총몸과 겹친다(사용자 지적 2026-09-17).
+        public static float RifleSupportDrop = 0.03f;
+        // 총을 주먹 위로 띄우는 양(손 +Z = 총의 위, m) — 주먹이 총을 감싸는 게 아니라 총이 주먹 위에 얹히게.
+        // 1인칭 소켓에만 건다(3인칭 손은 축이 달라 같은 값이 다른 곳으로 간다).
+        public static float GunLiftInHand = 0.04f;
         // 손가락이 앞에서 안쪽으로 꺾이는 각도. 0 이면 손가락이 정면, 90 이면 정확히 안쪽(손목이 너무 꺾여 보인다).
         public static float GunGripInwardDegrees = 40f;
 
@@ -595,7 +600,8 @@ namespace GetOut.Interaction.Network
             // 3인칭 계산에서 가져오는 것은 총의 각도(aimRot)와 「오른손에서 왼손까지」의 상대 자리뿐이다.
             bool rifle = kind == HeldItemKind.TranquilizerGun;
             Vector3 rightHand = eye.TransformPoint(rifle ? RifleHandLocal : PistolHandLocal);
-            Vector3 leftHand = rightHand + (supportPos - aimPos) * (rifle ? RifleSupportStretch : 1f);
+            Vector3 leftHand = rightHand + (supportPos - aimPos) * (rifle ? RifleSupportStretch : 1f)
+                               - eye.up * (rifle ? RifleSupportDrop : 0f);
             // 반동은 손 목표에 얹는다 — 손이 카메라 기준 자리에 박혀 있어 리그를 밀어도 총이 안 움직였다(사용자 지적).
             // 두 손이 같이 밀리니 총도 같이 밀린다. 뒤로 5cm, 위로 살짝.
             Vector3 kick = eye.forward * (-RecoilBackMeters * _recoil) + eye.up * (RecoilUpMeters * _recoil);
@@ -622,6 +628,14 @@ namespace GetOut.Interaction.Network
             Vector3 leftFingers = Quaternion.AngleAxis(GunGripInwardDegrees, aimUp) * aimForward;
             _fpRightHand.rotation = Quaternion.LookRotation(aimUp, rightFingers);
             _fpLeftHand.rotation = Quaternion.LookRotation(aimUp, leftFingers);
+
+            // 소켓(HeldItemHandView 가 오른손 밑에 둔 것)을 손 +Z 로 띄운다. 두 손 물건은 저쪽이 소켓 자리를 안 만지므로
+            // 여기서 정해도 충돌하지 않고, 한 손 물건으로 바꾸면 저쪽이 다시 잡는다.
+            Transform socket = _fpRightHand.Find("HeldItemSocket");
+            if (socket != null)
+            {
+                socket.localPosition = new Vector3(0f, 0f, GunLiftInHand);
+            }
         }
 
         // 한 손 도구 — 오른손을 정해진 자리·각도에 놓고 왼팔은 화면 밖으로 내린다.
