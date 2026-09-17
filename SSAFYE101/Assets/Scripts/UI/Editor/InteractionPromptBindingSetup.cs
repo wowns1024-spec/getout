@@ -39,6 +39,20 @@ namespace GetOut.UI.Editor
                 Add(table, "car", ko ? "· 자동차" : "· Car");
                 Add(table, "sewer", ko ? "· 하수구" : "· Sewer");
                 Add(table, "player", ko ? "· 플레이어" : "· Player");
+                Add(table, "hold-complete", ko ? "상호작용 완료" : "Interaction completed");
+                Add(table, "hold-canceled", ko ? "상호작용 취소" : "Interaction canceled");
+                Add(table, "hold-denied", ko ? "상호작용 거절" : "Interaction denied");
+                Add(table, "hold-too-far", ko ? "거리가 멉니다" : "Too far away");
+                Add(table, "hold-no-sight", ko ? "시야가 가려졌습니다" : "Line of sight blocked");
+                Add(table, "hold-busy", ko ? "이미 진행 중입니다" : "Already in progress");
+                Add(table, "hold-equipment", ko ? "필요한 장비가 없습니다" : "Required equipment missing");
+                Add(table, "hold-not-open", ko ? "탈출이 개방되지 않았습니다" : "Escape is not open");
+                Add(table, "hold-closed", ko ? "탈출이 마감되었습니다" : "Escape is closed");
+                Add(table, "hold-unavailable", ko ? "현재 조건에서 진행할 수 없습니다" : "Cannot proceed in the current state");
+                Add(table, "rescue-hold", ko ? "길게 누르기 · 동료 구조" : "Hold · Rescue teammate");
+                Add(table, "rescue-complete", ko ? "구조 완료" : "Rescue complete");
+                Add(table, "rescue-canceled", ko ? "구조 취소" : "Rescue canceled");
+                Add(table, "rescue-denied", ko ? "구조 거절" : "Rescue denied");
                 EditorUtility.SetDirty(table);
             }
             EditorUtility.SetDirty(shared);
