@@ -38,6 +38,16 @@ namespace GetOut.Network
         /// </summary>
         private readonly Action _leaveSession;
 
+        /// <summary>
+        /// 신규 접수를 열거나 닫는 통로 (S15P21E101-459).
+        ///
+        /// <b>부르는 곳은 둘이고 짝이다</b> — <c>StartCountdown</c> 에서 닫고
+        /// <c>AbortCountdown</c> 에서 연다. <b>한쪽만 두면 취소된 방이 영원히 닫힌다.</b>
+        /// 카운트다운이 끝까지 가면 경기로 넘어가므로 그 자리에서는 열지 않는다 —
+        /// 파티 로비로 돌아올 때 세션 쪽이 다시 연다.
+        /// </summary>
+        private readonly Action<bool> _setSessionOpen;
+
         private readonly List<LobbyPlayerState> _players = new List<LobbyPlayerState>();
         private readonly List<LobbyPlayerInfo> _playerInfos = new List<LobbyPlayerInfo>();
 
@@ -64,23 +74,41 @@ namespace GetOut.Network
         private LobbyRoomInfo _room;
         private LobbyPermissions _permissions;
 
+        /// <param name="setSessionOpen">
+        /// 세션의 신규 접수를 열거나 닫는 통로 (S15P21E101-459).
+        ///
+        /// <para>
+        /// <b>카운트다운이 시작되면 닫고, 접히면 다시 연다.</b> 그 둘이 짝이라
+        /// 한 파일에 붙여 둔다 — 닫는 쪽만 옮기면 <b>취소된 방이 영원히 닫힌다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// <b>왜 카운트다운 시작인가.</b> 전에는 씬 전파 직전에만 닫았다. 그 사이,
+        /// 즉 카운트다운이 도는 동안에는 접수가 열려 있어서 <b>역할 배정 뒤에 들어온
+        /// 사람이 역할 없이 경기로 간다.</b> 인원 조건이 정확히 5명이던 때는 6번째가
+        /// 정원에 막혀 드러나지 않았고, 시작 인원이 2~5 로 바뀌면서 열렸다.
+        /// </para>
+        /// </param>
         public LobbyCoordinator(
             ILobbyBackend backend,
             IRoleAssignmentPolicy rolePolicy,
             Func<double> now,
             Action notifySessionExited,
-            Action leaveSession)
+            Action leaveSession,
+            Action<bool> setSessionOpen)
         {
             _backend = backend ?? throw new ArgumentNullException(nameof(backend));
             _rolePolicy = rolePolicy ?? throw new ArgumentNullException(nameof(rolePolicy));
             _now = now ?? throw new ArgumentNullException(nameof(now));
 
-            // 아래 둘은 선택 인자가 아니다. 빠뜨리면 컴파일도 테스트도 통과하는데
-            // 이탈만 조용히 반쪽이 된다 (S15P21E101-126). 각 필드 설명을 볼 것.
+            // 아래 셋은 선택 인자가 아니다. 빠뜨리면 컴파일도 테스트도 통과하는데
+            // 이탈이나 접수만 조용히 반쪽이 된다 (S15P21E101-126). 각 필드 설명을 볼 것.
             _notifySessionExited = notifySessionExited
                 ?? throw new ArgumentNullException(nameof(notifySessionExited));
 
             _leaveSession = leaveSession ?? throw new ArgumentNullException(nameof(leaveSession));
+
+            _setSessionOpen = setSessionOpen ?? throw new ArgumentNullException(nameof(setSessionOpen));
         }
 
         public LobbyRoomInfo Room => _room;
@@ -447,6 +475,11 @@ namespace GetOut.Network
 
         private void StartCountdown()
         {
+            // ★ 접수를 먼저 닫는다 (S15P21E101-459). 역할 배정보다 앞이어야 한다 —
+            // 배정 뒤에 닫으면 그 틈에 들어온 사람이 역할 없이 경기로 간다.
+            // 접히면 AbortCountdown 이 다시 연다. 그 둘이 짝이다.
+            _setSessionOpen(false);
+
             // 역할을 먼저 확정한다. 카운트다운이 도는 동안 UI 가 역할을 보여줘야 한다.
             var assignments = _rolePolicy.Assign(_players);
 
@@ -469,9 +502,15 @@ namespace GetOut.Network
         }
 
         /// <summary>
-        /// 카운트다운을 접고 대기로 되돌린다. 인원이 깨졌을 때만 부른다.
+        /// 카운트다운을 접고 대기로 되돌린다. <b>구성이 깨졌을 때만 부른다.</b>
         /// 배정된 역할도 지운다. 남겨두면 다음 시작에서 이전 배정이 화면에 스쳐 보이고,
         /// 규칙상 역할은 매 경기 새로 정해야 한다.
+        ///
+        /// <para>
+        /// ★ <b>접수를 다시 연다 (S15P21E101-459).</b> <c>StartCountdown</c> 이 닫은 것을
+        /// 여기서 짝으로 되돌린다 — <b>안 열면 취소된 방이 영원히 닫혀</b> 나간 자리를
+        /// 아무도 못 채운다. 대기로 돌아간 방은 사람을 받아야 한다.
+        /// </para>
         /// </summary>
         private void AbortCountdown(CountdownAbortReason reason)
         {
@@ -482,6 +521,10 @@ namespace GetOut.Network
 
             _countdownEndsAt = 0d;
             _finalRoleAnnounced = false;
+
+            // ★ 상태를 되돌리기 전에 연다. 순서는 중요하지 않지만 닫은 것과 같은
+            // 함수 안에 두어 짝이 눈에 보이게 한다.
+            _setSessionOpen(true);
 
             _backend.PublishPlayers(_players);
             SetPhase(LobbyPhase.Waiting, 0, publish: true);

@@ -69,6 +69,14 @@ namespace GetOut.Network.Tests
         /// </summary>
         private int _leaveSessionCalls;
 
+        /// <summary>
+        /// 신규 접수를 여닫은 이력 (S15P21E101-459).
+        ///
+        /// <b>횟수가 아니라 순서를 담는다.</b> 「닫고 열었나」와 「열고 닫았나」가
+        /// 뜻이 정반대인데 횟수로는 갈리지 않는다.
+        /// </summary>
+        private readonly List<bool> _sessionOpenCalls = new List<bool>();
+
         private static readonly PlayerId Host = new PlayerId(1);
 
         [SetUp]
@@ -78,6 +86,7 @@ namespace GetOut.Network.Tests
             _clock = new FakeClock();
             _sessionExitedCalls = 0;
             _leaveSessionCalls = 0;
+            _sessionOpenCalls.Clear();
 
             // 후보 목록의 첫 자리를 고르는 고정 난수원.
             _sut = new LobbyCoordinator(
@@ -85,7 +94,8 @@ namespace GetOut.Network.Tests
                 new PreferenceRandomRoleAssignment(_ => 0),
                 _clock.Read,
                 () => _sessionExitedCalls++,
-                () => _leaveSessionCalls++);
+                () => _leaveSessionCalls++,
+                open => _sessionOpenCalls.Add(open));
 
             _sut.NotifyLobbyOpened("K7XM29", "테스트 방", Host);
         }
@@ -170,6 +180,54 @@ namespace GetOut.Network.Tests
                 FinalRole.Homeowner,
                 _sut.Players[2].FinalRole,
                 "3번이 집주인이어야 한다. 아니면 이 도우미로 세운 판이 엉뚱한 사람을 내보낸다.");
+        }
+
+        // ─── 신규 접수 여닫기 (S15P21E101-459) ─────────────────────
+        //
+        // ★ 짝으로 본다. 닫기만 검증하면 「취소된 방이 영원히 닫힌 상태」를 못 잡는다.
+
+        [Test]
+        public void 카운트다운이_시작되면_신규_접수를_닫는다()
+        {
+            JoinPlayers(2);
+            ReadyAll(2);
+
+            _sut.HandleRequest(Host, LobbyRequestKind.StartGame, RolePreference.Thief, false);
+
+            CollectionAssert.AreEqual(
+                new[] { false },
+                _sessionOpenCalls,
+                "카운트다운 시작에 한 번 닫아야 한다. 그 사이에 들어온 사람은 역할이 없다.");
+        }
+
+        [Test]
+        public void 카운트다운이_접히면_신규_접수를_다시_연다()
+        {
+            JoinPlayers(5);
+            ReadyAllWithHomeowner(5, 3);
+            _sut.HandleRequest(Host, LobbyRequestKind.StartGame, RolePreference.Thief, false);
+
+            _sut.NotifyPlayerLeft(new PlayerId(3));
+
+            CollectionAssert.AreEqual(
+                new[] { false, true },
+                _sessionOpenCalls,
+                "닫은 뒤 접히면 다시 열어야 한다. 안 열면 대기로 돌아간 방이 사람을 못 받는다.");
+        }
+
+        [Test]
+        public void 카운트다운이_끝까지_가면_다시_열지_않는다()
+        {
+            // 경기로 넘어가는 길이다. 여기서 열면 씬을 읽는 동안 들어온 사람이
+            // 로비를 거치지 않아 역할이 없다 — 세션 쪽이 파티 복귀에서 다시 연다.
+            JoinPlayers(2);
+            ReadyAll(2);
+            _sut.HandleRequest(Host, LobbyRequestKind.StartGame, RolePreference.Thief, false);
+
+            _clock.Now += LobbyCoordinator.CountdownSeconds + 1d;
+            _sut.Tick();
+
+            CollectionAssert.AreEqual(new[] { false }, _sessionOpenCalls);
         }
 
         // ─── 요청 반영 ──────────────────────────────────────────
@@ -878,22 +936,28 @@ namespace GetOut.Network.Tests
             var policy = new PreferenceRandomRoleAssignment(_ => 0);
             System.Action notify = () => { };
             System.Action leave = () => { };
+            System.Action<bool> setOpen = _ => { };
 
             Assert.That(
-                () => new LobbyCoordinator(null, policy, _clock.Read, notify, leave),
+                () => new LobbyCoordinator(null, policy, _clock.Read, notify, leave, setOpen),
                 Throws.ArgumentNullException.With.Property("ParamName").EqualTo("backend"));
             Assert.That(
-                () => new LobbyCoordinator(_backend, null, _clock.Read, notify, leave),
+                () => new LobbyCoordinator(_backend, null, _clock.Read, notify, leave, setOpen),
                 Throws.ArgumentNullException.With.Property("ParamName").EqualTo("rolePolicy"));
             Assert.That(
-                () => new LobbyCoordinator(_backend, policy, null, notify, leave),
+                () => new LobbyCoordinator(_backend, policy, null, notify, leave, setOpen),
                 Throws.ArgumentNullException.With.Property("ParamName").EqualTo("now"));
             Assert.That(
-                () => new LobbyCoordinator(_backend, policy, _clock.Read, null, leave),
+                () => new LobbyCoordinator(_backend, policy, _clock.Read, null, leave, setOpen),
                 Throws.ArgumentNullException.With.Property("ParamName").EqualTo("notifySessionExited"));
             Assert.That(
-                () => new LobbyCoordinator(_backend, policy, _clock.Read, notify, null),
+                () => new LobbyCoordinator(_backend, policy, _clock.Read, notify, null, setOpen),
                 Throws.ArgumentNullException.With.Property("ParamName").EqualTo("leaveSession"));
+
+            // ★ 접수 통로도 필수다 (S15P21E101-459). 빠뜨리면 카운트다운 시작에서 터진다.
+            Assert.That(
+                () => new LobbyCoordinator(_backend, policy, _clock.Read, notify, leave, null),
+                Throws.ArgumentNullException.With.Property("ParamName").EqualTo("setSessionOpen"));
         }
     }
 }

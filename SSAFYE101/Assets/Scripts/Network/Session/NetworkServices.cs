@@ -1464,7 +1464,18 @@ namespace GetOut.Network
                     var runner = _sessionBackend == null ? null : _sessionBackend.ActiveRunner;
 
                     if (runner != null) { runner.Shutdown(); }
-                });
+                },
+
+                // 신규 접수를 여닫는 통로 (S15P21E101-459).
+                //
+                // 카운트다운이 시작되면 닫고 접히면 다시 연다 — 코디네이터가 그 짝을
+                // 들고 있다. 전에는 씬 전파 직전에만 닫았고, 그 사이에 들어온 사람이
+                // 역할 없이 경기로 갔다.
+                //
+                // ★ 이 두 호출부는 로비 안이라 세션이 확실히 살아 있다.
+                // SetSessionOpen 설명이 「씬 전환 뒤에 만지는 것이 안전한지 모른다」고
+                // 적어 둔 그 위험 구간이 아니다.
+                open => SetSessionOpen(open));
 
             // 백엔드에는 먼저 물린다. 아래에서 터지면 백엔드가 버려질 코디네이터를 잠깐 들지만,
             // 구독자가 없어 무해하고 디스폰 때 정리된다.
