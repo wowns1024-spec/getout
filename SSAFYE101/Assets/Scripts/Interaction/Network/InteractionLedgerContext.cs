@@ -33,7 +33,14 @@ namespace GetOut.Interaction.Network
         // 종류 확장이 강함을 더하지 않고 선택지만 넓힌다. 함정은 비소모라 회수·재배치가 되고,
         // 그래서 이 한도가 「어디에 깔까」를 실제 선택으로 만든다. 집이 넓어 6은 너무 적었다.
         [SerializeField] private int _trapMaxActivePlacements = 16;
-        [SerializeField] private float _trapPlaceHoldSeconds = 2f;
+        // 설치는 <b>즉시</b>다(사용자 결정 2026-09-18). 원문의 「정확히 2초」를 눌러 둔 값이었는데
+        // 함정을 여러 개 까는 흐름에서 매번 2초가 붙어 손이 묶였다.
+        //
+        // ⚠️ 0 은 못 쓴다 — TrapPlacementSettings 생성자가 「홀드 시간은 0보다 커야 한다」로 막는다.
+        // 홀드 규칙(IHoldInteractionRule)의 시작·지속·완료 갈래가 시간 위에 서 있어, 0 으로 두면
+        // 게이지가 도는 구간 자체가 사라져 취소·재검증 경로가 의미를 잃는다.
+        // 0.01 은 한 틱(64Hz = 0.0156초)보다 짧아 <b>첫 틱에 완료</b>된다 — 화면에서는 즉시다.
+        [SerializeField] private float _trapPlaceHoldSeconds = 0.01f;
         [SerializeField] private float _trapRetrieveHoldSeconds = 1f;
         // 함정 설치·회수의 유효 거리 — 공용 3m 와 따로 둔다.
         //
@@ -188,6 +195,8 @@ namespace GetOut.Interaction.Network
         public RestraintLedger Restraints { get; private set; }
         // 행동 불가의 원인(Host) — 거는 어댑터가 적고 릴레이가 읽어 복제한다(개인 상태 표시 B4a).
         public IncapacitationCauseLedger IncapacitationCauses { get; private set; }
+        // 천장에 매달려 있는 사람 — 그동안은 넉백이 안 들어간다(LaunchHangLedger 주석).
+        public LaunchHangLedger LaunchHang { get; private set; }
         public CarSeats CarSeats { get; private set; }
         public MoneyBagLedger MoneyBag { get; private set; }
         public EquipmentInventory Equipment { get; private set; }
@@ -500,6 +509,7 @@ namespace GetOut.Interaction.Network
         {
             Restraints = new RestraintLedger();
             IncapacitationCauses = new IncapacitationCauseLedger();
+            LaunchHang = new LaunchHangLedger();
             CarSeats = new CarSeats(new CarEscapeSettings(_carDepartureHoldSeconds, _maxInteractDistance, _carSeatCount));
             MoneyBag = new MoneyBagLedger(Restraints, new MoneyBagSettings(_repickupBlockSeconds, _maxInteractDistance));
             WeaponSettings weaponSettings = new WeaponSettings(

@@ -29,6 +29,27 @@ namespace GetOut.Interaction
         public readonly InteractableKind Interactable;
         public readonly int InteractableId;
 
+        /// <summary>
+        /// <b>지금 누르면 왜 안 되는가.</b> <see cref="HoldDenyReason.None"/> 이면 막는 것이 없다.
+        ///
+        /// <para>
+        /// 대상은 잡혔는데 조건이 안 맞는 자리를 위한 칸이다 — 가위 없는 도둑이 묶인 동료를 볼 때가
+        /// 그 경우다. 전에는 <see cref="HasInteractable"/> 만 있어 「E 가 되는 대상」과 「돼 보이지만
+        /// 안 되는 대상」이 같은 값이었고, 눌러 보기 전에는 이유를 알 길이 없었다.
+        /// </para>
+        ///
+        /// <para>
+        /// ⚠️ <b>이것은 안내이지 판정이 아니다.</b> 확정은 Host 가 하고(같은 열거값을
+        /// <c>InteractionDenialFeed</c> 로 낸다), 여기 값은 클라이언트가 복제된 사실로 미리 그려 보는
+        /// 것이다. 그래서 <b>클라이언트가 확실히 아는 사유만 싣는다</b> — 모르면 <c>None</c> 이고,
+        /// 그때는 눌러서 Host 의 답을 받는다. 십자선이 초록인데 Host 가 거부할 수는 있어도
+        /// 그 반대(여기서 막았는데 Host 는 허용)는 없어야 한다.
+        /// </para>
+        ///
+        /// <para>문구는 UI 몫이다 — 이 층은 열거값까지만 낸다(<see cref="AimWeaponTarget"/> 과 같은 분담).</para>
+        /// </summary>
+        public readonly HoldDenyReason InteractableDeny;
+
         public AimState(bool isShown, bool hasInteractable, bool hasWeapon, EquipmentKind heldWeapon, AimWeaponTarget weaponTarget,
             float targetDistance, int targetActorId, Vector3 aimPoint)
             : this(isShown, hasInteractable, hasWeapon, heldWeapon, weaponTarget, targetDistance, targetActorId, aimPoint,
@@ -38,7 +59,16 @@ namespace GetOut.Interaction
 
         public AimState(bool isShown, bool hasInteractable, bool hasWeapon, EquipmentKind heldWeapon, AimWeaponTarget weaponTarget,
             float targetDistance, int targetActorId, Vector3 aimPoint, InteractableKind interactable, int interactableId)
+            : this(isShown, hasInteractable, hasWeapon, heldWeapon, weaponTarget, targetDistance, targetActorId, aimPoint,
+                interactable, interactableId, HoldDenyReason.None)
         {
+        }
+
+        public AimState(bool isShown, bool hasInteractable, bool hasWeapon, EquipmentKind heldWeapon, AimWeaponTarget weaponTarget,
+            float targetDistance, int targetActorId, Vector3 aimPoint, InteractableKind interactable, int interactableId,
+            HoldDenyReason interactableDeny)
+        {
+            InteractableDeny = interactableDeny;
             IsShown = isShown;
             HasInteractable = hasInteractable;
             HasWeapon = hasWeapon;

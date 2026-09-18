@@ -137,7 +137,17 @@ namespace GetOut.Interaction.Network
             }
             Bounds bounds = tile.bounds;
             Vector3 top = new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
-            Quaternion rotation = SurfaceRotation(Vector3.up, placer.forward);
+            // <b>설치자 정면으로 돌리지 않는다 — 타일 축에 맞춘다.</b>
+            //
+            // 붕괴가 끄는 것은 조준점 둘레가 아니라 <b>딛고 선 타일 하나</b>이고, 그 타일의 경계는
+            // 월드 축에 정렬된 AABB(Collider.bounds)다. 고스트만 설치자 정면으로 돌리면 네모난 타일
+            // 위에 <b>비스듬히 돌아간 네모</b>가 얹혀, 서 있는 각도에 따라 마름모로 보인다
+            // (사용자 지적 2026-09-18 "바닥붕괴 설치할 때 왜 마름모로 되냐").
+            //
+            // 보이는 네모와 실제로 꺼지는 네모가 같아야 한다 — 그래서 자리(top)를 타일 중심으로
+            // 옮긴 것과 같은 이유로 각도도 타일을 따른다. 다른 표면(벽·천장)은 이 갈래를 타지
+            // 않으므로 설치자 정면 정렬이 그대로다.
+            Quaternion rotation = SurfaceRotation(Vector3.up, Vector3.forward);
             TrapPlacementSite facts = MeasureFacts(top, Vector3.up, tile, placer, detectionRadius, in settings, physics);
             return new TrapSiteMeasurement(true, top, Vector3.up, rotation, tile, facts, true, bounds);
         }
@@ -299,8 +309,21 @@ namespace GetOut.Interaction.Network
                     nearest = BelowHits[i].distance;
                 }
             }
-            // 아무것도 없으면 허공 — 떨어지기는 하지만 돌아올 수 없다. 최하층·야외가 이 경우다.
-            return nearest < float.MaxValue && nearest >= MinimumDropMeters;
+            // ★ <b>허공도 자리다</b>(사용자 결정 2026-09-18 — 지하에도 깔리게).
+            //
+            //   예전에는 여기서 막았다: 아무것도 없으면 "떨어지기는 하지만 돌아올 수 없다"고 봤다.
+            //   그 전제가 틀렸다 — <b>Player 가 되돌린다.</b> 맵 아래로 벗어나면
+            //   PlayerMovementController 가 killFloorY(-50)에서 잡아 LastGroundedPosition
+            //   (접지 틱마다 갱신 = 밟기 직전 자리)으로 텔레포트한다. 실측으로 확인했다:
+            //   Game Main 최하층 윗면 -3.72, 씬 최저점 -15, killFloorY -50.
+            //
+            //   그래서 최하층 붕괴는 "떨어졌다가 제자리로" 가 된다 — 낙하와 복귀에 걸리는 시간이
+            //   곧 함정 효과다. 최하층 타일 637개가 전부 막혀 있던 것이 이 한 줄이었다.
+            //
+            // ⚠️ <b>턱은 여전히 거부한다.</b> 2m 미만 낙차는 함정이 아니라 계단 한 칸이다 —
+            //   지하 천장 슬래브를 지나쳐 0.10m 를 낙차로 읽던 버그(2026-09-14)가 그 자리였다.
+            //   막는 것은 「낮은 곳」이지 「빈 곳」이 아니다.
+            return nearest == float.MaxValue || nearest >= MinimumDropMeters;
         }
 
         // 아래 지형 탐색 사거리·시작 여유. 40m 는 층 높이(실측 최대 8m)에 여유를 크게 준 값이고,

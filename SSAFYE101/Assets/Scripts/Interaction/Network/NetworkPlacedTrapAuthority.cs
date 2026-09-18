@@ -252,8 +252,26 @@ namespace GetOut.Interaction.Network
                     if (pending.Tile == null || head.y < pending.Tile.bounds.min.y - 0.02f || Runner.Tick > pending.EndTick)
                     {
                         SetCollision(in pending, true);
+                        Context.LaunchHang.End(ActorIds.From(pending.Victim));
                         _pendingLaunchStuns.RemoveAt(i);
                     }
+                    continue;
+                }
+                // <b>못 움직이는 동안에는 창의 시계를 멈춘다</b>(사용자 결정 2026-09-18).
+                //
+                // 발사는 Player 가 「움직일 수 있을 때」만 소비한다 — 기절·수면·행동 불가 중이면 그 값이
+                // 그대로 남아 있다가 깨어나는 순간 튀어 오른다. 그런데 이 창은 <b>발동 시각</b>부터 재고
+                // 있어서, 기절이 창보다 길면 항목이 먼저 지워지고 뒤늦게 날아올라 천장을 박아도 기절도
+                // 구멍도 안 생겼다. 발사가 언제 일어났는지를 우리가 알 방법은 없다 — 소비를 알려 주는
+                // 계약이 없다. 그래서 거꾸로 <b>발사가 미뤄지는 만큼 창도 함께 미룬다.</b>
+                //
+                // 매달린 뒤(PokedThrough)에는 이 갈래를 타지 않는다. 그때는 우리가 건 행동 불가라
+                // 여기서 멈추면 충돌을 되살릴 시각이 영영 오지 않는다.
+                if (IsMovementBlocked(avatar))
+                {
+                    pending.StartTick++;
+                    pending.EndTick++;
+                    _pendingLaunchStuns[i] = pending;
                     continue;
                 }
                 if (Runner.Tick > pending.EndTick)
@@ -282,6 +300,10 @@ namespace GetOut.Interaction.Network
                         continue;   // 뚫는 중
                     }
                     hang.ApplyHang(pending.Seconds);
+                    // 매달린 동안에는 넉백을 받지 않는다 — 옆으로 밀리면 머리가 위층 바닥을 가로지르고,
+                    // 충돌을 되살릴 때 다른 타일과 겹쳐 튕겨 나온다(LaunchHangLedger 주석).
+                    Context.LaunchHang.Begin(ActorIds.From(pending.Victim),
+                        Context.MatchElapsedSeconds + pending.Seconds);
                     ApplyLaunchStun(pending.Victim, damageable, pending.Seconds,
                         new Vector3(head.x, pending.Tile.bounds.min.y - MarkBelowCeilingMeters, head.z));
                     pending.Phase = LaunchPhase.PokedThrough;
@@ -311,6 +333,16 @@ namespace GetOut.Interaction.Network
             {
                 ceiling.HostRecordHole(markPoint);
             }
+        }
+
+        // 지금 못 움직이는가 — 발사가 미뤄지는 조건과 같은 값이다(Player 의 이동 계산기가 같은 질문을 한다).
+        // 조회 계약이 없는 아바타는 움직일 수 있는 것으로 본다 — 없는 판정 때문에 창을 무한정 늘리지 않는다.
+        private static bool IsMovementBlocked(NetworkObject avatar)
+        {
+            IIncapacitationQuery query = avatar.GetComponent<IIncapacitationQuery>();
+            return query != null
+                && query.TryGetIncapacitation(out IncapacitationKind kind)
+                && HealthRules.BlocksMovement(kind);
         }
 
         // 캡슐 꼭대기(머리 끝) — 콜라이더가 없으면 발밑 + 2m.
@@ -754,13 +786,22 @@ namespace GetOut.Interaction.Network
             // 읽으므로 정의의 거리(m)를 여기서 속도로 바꿔 보낸다(계수는 컨텍스트, 감쇠 설정의 사본).
             if (effect.Damage > 0f || effect.KnockbackDistanceMeters > 0f)
             {
-                float knockbackPower = effect.KnockbackDistanceMeters * Context.KnockbackSpeedPerMeter;
+                // 무기와 같은 규칙 — 천장에 매달린 동안에는 밀리지 않는다(LaunchHangLedger 주석).
+                bool hanging = Context.LaunchHang.IsHanging(ActorIds.From(victim), Context.MatchElapsedSeconds);
+                float knockbackPower = hanging
+                    ? 0f
+                    : effect.KnockbackDistanceMeters * Context.KnockbackSpeedPerMeter;
                 // 원점을 어디에 두느냐가 곧 미는 방향이고, 그것은 정의가 고른다.
                 // 바나나(VictimMotion)는 피해자 뒤쪽이다 — 함정 중심을 쓰면 감지 반경 가장자리에서
                 // 터질 때 피해자가 다가온 쪽에 있어 왔던 길로 되밀린다. "밟고 앞으로 미끄러진다"가
                 // 맞다(사용자 확정 2026-09-04). 벽에 붙은 종류는 SurfaceNormal 을 쓴다.
+                // 준비 시간에는 피해만 0 으로 보낸다 — 무기와 같은 규칙이다(팀 요청 2026-09-18).
+                // 원문 "준비 시간에는 양측의 공격과 피해 판정을 비활성화한다" 중 <b>피해 판정 쪽</b>을
+                // 지키는 자리다. 넉백·둔화·기절은 그대로 간다 — 밟아 보는 것이 연습의 전부라,
+                // 아무 일도 안 일어나면 발동을 연 뜻이 없다. 체력만 지킨다.
+                float damage = Context.MatchElapsedSeconds < 0f ? 0f : effect.Damage;
                 damageable.ApplyDamage(new DamageRequest(
-                    effect.Damage,
+                    damage,
                     ResolveKnockbackOrigin(avatar.transform, effect.KnockbackOrigin),
                     DamageSourceKind.Trap,
                     knockbackPower));
