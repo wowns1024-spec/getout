@@ -1240,6 +1240,7 @@ namespace GetOut.UI
             {
                 view.CountdownRole.text = Localize("확인 중", "Checking");
                 view.CountdownRolePanel.color = LobbyUiTokens.ThiefTeal;
+                view.CountdownRoleIcon.texture = LobbyUiResources.LoadRoleIcon(false);
                 view.CountdownAssignmentHint.text = Localize("최종 역할을 확인하고 있습니다.", "Checking your final role.");
                 view.CountdownObjective.text = Localize(
                     "최종 역할과 목표를 확인하세요",
@@ -1253,6 +1254,7 @@ namespace GetOut.UI
             view.CountdownRolePanel.color = presentedFinalRole == FinalRole.Homeowner
                 ? LobbyUiTokens.HomeownerAmber
                 : LobbyUiTokens.ThiefTeal;
+            view.CountdownRoleIcon.texture = LobbyUiResources.LoadRoleIcon(presentedFinalRole == FinalRole.Homeowner);
             view.CountdownAssignmentHint.text = wasFinalRoleRandomlyAssigned
                 ? Localize("최종 역할이 무작위로\n배정되었습니다.", "Your final role was\nassigned randomly.")
                 : Localize("희망한 역할로\n배정되었습니다.", "Your preferred role\nwas assigned.");
