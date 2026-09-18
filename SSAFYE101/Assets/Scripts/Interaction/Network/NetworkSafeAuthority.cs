@@ -75,6 +75,10 @@ namespace GetOut.Interaction.Network
         // 조작자가 이어받는 도둑팀 공유 상태라 전 피어가 읽는다. 넘치면 오래된 것부터 버린다(DialTotalGuessCount는 계속 센다).
         public const int DialHistoryCapacity = 32;
         [Networked, Capacity(DialHistoryCapacity)] private NetworkArray<long> DialHistoryState { get; }
+
+        // 자리별 판정(스트라이크·볼 마스크)을 기록과 같은 인덱스로 싣는다. 코덱의 long 한 칸에는
+        // 자릿수·스트라이크·볼이 이미 접혀 있어 마스크를 더할 자리가 없다.
+        [Networked, Capacity(DialHistoryCapacity)] private NetworkArray<int> DialVerdictState { get; }
         [Networked] public byte DialRecordCount { get; private set; }
         [Networked] public byte DialTotalGuessCount { get; private set; }
         // 2단계 연속 성공 카운트(조작 일시 상태 — 취소·교대 시 0) — 게이지 UI용.
@@ -154,7 +158,11 @@ namespace GetOut.Interaction.Network
                 record = default;
                 return false;
             }
-            record = SafeDialHistoryCodec.Unpack(DialHistoryState[index]);
+            SafeDialGuessRecord packed = SafeDialHistoryCodec.Unpack(DialHistoryState[index]);
+            // 자리별 판정을 같은 인덱스에서 꺼내 붙인다 — 코덱은 개수까지만 안다.
+            int verdict = DialVerdictState[index];
+            record = new SafeDialGuessRecord(packed.Guess, packed.Strikes, packed.Balls,
+                verdict & 0xFFFF, (verdict >> VerdictBits) & 0xFFFF);
             return true;
         }
 
@@ -489,18 +497,32 @@ namespace GetOut.Interaction.Network
         private void AppendDialRecord(in SafeDialGuessRecord record)
         {
             long packed = SafeDialHistoryCodec.Pack(in record);
+            // 자리별 판정은 코덱에 넣지 않고 따로 싣는다 — long 한 칸에 자릿수·스트라이크·볼까지
+            // 이미 접혀 있어 마스크 둘(각 10비트)을 더할 자리가 없다. 같은 인덱스를 쓰므로
+            // 기록과 짝이 어긋나지 않는다.
+            int verdict = PackVerdict(record.StrikeMask, record.BallMask);
             if (DialRecordCount >= DialHistoryCapacity)
             {
                 for (int i = 1; i < DialHistoryCapacity; i++)
                 {
                     DialHistoryState.Set(i - 1, DialHistoryState[i]);
+                    DialVerdictState.Set(i - 1, DialVerdictState[i]);
                 }
                 DialHistoryState.Set(DialHistoryCapacity - 1, packed);
+                DialVerdictState.Set(DialHistoryCapacity - 1, verdict);
                 return;
             }
             DialHistoryState.Set(DialRecordCount, packed);
+            DialVerdictState.Set(DialRecordCount, verdict);
             DialRecordCount++;
         }
+
+        // 마스크 둘을 int 한 칸에 — 아래 절반이 스트라이크, 위 절반이 볼이다.
+        // 자릿수는 숫자 풀(0~9) 크기 이하라 최대 10 이므로 16비트씩이면 남는다.
+        private const int VerdictBits = 16;
+
+        private static int PackVerdict(int strikeMask, int ballMask) =>
+            (strikeMask & 0xFFFF) | ((ballMask & 0xFFFF) << VerdictBits);
 
         public void HostAddOpenProgress(PlayerRef requester, float amount)
         {

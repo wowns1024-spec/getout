@@ -68,15 +68,24 @@ namespace GetOut.Interaction
 
             int strikes = 0;
             int balls = 0;
+            // 개수만이 아니라 <b>어느 자리</b>가 맞았는지도 모은다(UI 요청 2026-09-18 — 자리마다
+            // 스트라이크는 초록, 볼은 연노랑). UI 가 스스로 알아낼 수 없는 값이다: 정답은 비공개다.
+            //
+            // ⚠️ 정답이 새지 않는다 — 실리는 것은 「몇 번째 자리가 맞았나」이지 그 자리의 숫자가
+            // 아니다. 그 숫자는 추측한 본인이 이미 아는 값이다.
+            int strikeMask = 0;
+            int ballMask = 0;
             for (int i = 0; i < guess.Length; i++)
             {
                 if (guess[i] == _secret[i])
                 {
                     strikes++;
+                    strikeMask |= 1 << i;
                 }
                 else if (_secret.IndexOf(guess[i]) >= 0)
                 {
                     balls++;
+                    ballMask |= 1 << i;
                 }
             }
 
@@ -87,7 +96,7 @@ namespace GetOut.Interaction
                 DialMissCount++;
                 beep = DialMissCount % _settings.DialMissesPerBeep == 0;
             }
-            _dialHistory.Add(new SafeDialGuessRecord(guess, strikes, balls));
+            _dialHistory.Add(new SafeDialGuessRecord(guess, strikes, balls, strikeMask, ballMask));
             if (solved)
             {
                 Stage = SafeStage.Lock;
