@@ -1,7 +1,11 @@
 using System;
+using System.Collections.Generic;
 using GetOut.Core;
 using GetOut.Network;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.Localization.Tables;
 
 namespace GetOut.UI
@@ -20,6 +24,14 @@ namespace GetOut.UI
         private NetworkServices _services;
         private NetworkResultScreenSource _source;
         private StringTable _ko, _en;
+
+        // 결과 화면 전용 EventSystem 한 벌. 아래 SetEvents 주석에 왜 필요한지 적어 뒀다.
+        private InputActionAsset _actions;
+        private GameObject _events;
+        private EventSystem _previousEvents;
+        private bool _previousEnabled;
+        private GameObject _previousSelection;
+        private readonly List<InputActionReference> _references = new();
 
         /// UI 포커스를 지금 쥐고 있는가. <b>전이에서만 움직인다</b> — 매 프레임 Acquire 하지 않는다.
         private bool _focusHeld;
@@ -78,6 +90,101 @@ namespace GetOut.UI
             if (shown) { InputFocus.Acquire(scene, this, InputFocusKind.Modal); }
             else { InputFocus.Release(scene, this); }
             _focusHeld = shown;
+            SetEvents(shown);
+        }
+
+        /// <summary>
+        /// 화면이 떠 있는 동안 <b>이 씬에 EventSystem 을 세운다.</b>
+        ///
+        /// <para>
+        /// 🔴 <b>포커스를 쥐는 것과 EventSystem 이 서는 것은 다른 일이다.</b>
+        /// <see cref="ApplyFocus"/> 가 푸는 것은 커서뿐이고, <b>클릭을 버튼까지 나르는 것은 EventSystem 이다.</b>
+        /// 없으면 화면은 멀쩡히 뜨는데 <b>어느 버튼도 눌리지 않는다</b> — 로그도 예외도 남지 않아
+        /// 「반응 없음」으로만 보인다(Network 결함 보고 2026-09-17).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>본게임 씬에는 EventSystem 이 없다.</b> 만드는 곳이 셋인데 —
+        /// <c>LobbyUiViewFactory</c> 는 로비 UI 뿌리에 붙어 <b>씬과 함께 사라지고</b>,
+        /// <c>InGameMenuRuntime</c> 와 <c>SafeMinigameRuntime</c> 는 <b>제 화면이 열린 동안만</b> 켠다.
+        /// 세 씬 파일에 배치된 것도 없다. 결과 화면은 그 어느 쪽도 아니었다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>남의 것을 끄고 내 것을 켠 뒤 되돌린다.</b> 인게임 메뉴와 같은 방식이다 —
+        /// 지금은 둘이 같이 뜨지 않지만(경기가 끝나면 <c>HasSeat</c> 이 false 다),
+        /// <b>그 규칙이 바뀌어도 여기서 깨지지 않게</b> 이전 것을 복원한다.
+        /// </para>
+        /// </summary>
+        private void SetEvents(bool shown)
+        {
+            if (!shown) { RestoreEvents(); return; }
+
+            PrepareEvents();
+            if (_events == null) { return; }
+
+            _previousEvents = EventSystem.current;
+            if (_previousEvents != null)
+            {
+                _previousSelection = _previousEvents.currentSelectedGameObject;
+                _previousEnabled = _previousEvents.enabled;
+                _previousEvents.enabled = false;
+            }
+
+            _events.SetActive(true);
+            EventSystem.current = _events.GetComponent<EventSystem>();
+        }
+
+        /// <summary>
+        /// 입력 액션은 인게임 메뉴가 쓰는 것을 그대로 읽는다. <b>새 에셋을 만들지 않는다</b> —
+        /// 두 벌이 되면 키를 한쪽만 고치는 날이 온다.
+        /// </summary>
+        private void PrepareEvents()
+        {
+            if (_events != null) { return; }
+
+            var json = Resources.Load<TextAsset>("UI/InGameMenuInput");
+            // 여기서 던지지 않는다. 입력 에셋이 없다고 결과 화면 자체가 사라지면
+            // 승패도 못 보게 된다 — 화면은 남기고 버튼만 죽는 편이 낫다.
+            if (json == null) { Debug.LogError("[결과] UI 입력 에셋이 없어 버튼을 받을 수 없습니다."); return; }
+
+            _actions = InputActionAsset.FromJson(json.text);
+            _events = new GameObject("ResultScreenEvents");
+            _events.SetActive(false);
+            _events.transform.SetParent(transform, false);
+            _events.AddComponent<EventSystem>();
+
+            var module = _events.AddComponent<InputSystemUIInputModule>();
+            module.actionsAsset = _actions;
+            module.point = Reference("Point");
+            module.leftClick = Reference("Click");
+            module.move = Reference("Navigate");
+            module.submit = Reference("Submit");
+            module.scrollWheel = Reference("ScrollWheel");
+            // Cancel 은 묶지 않는다. 결과 화면은 Esc 로 빠져나갈 곳이 없다 —
+            // 확인창을 닫는 것은 화면 제 취소 버튼이다.
+            module.cancel = null;
+        }
+
+        private InputActionReference Reference(string name)
+        {
+            var reference = InputActionReference.Create(_actions.FindAction("UI/" + name, true));
+            _references.Add(reference);
+            return reference;
+        }
+
+        private void RestoreEvents()
+        {
+            if (_events != null) { _events.SetActive(false); }
+            if (_previousEvents != null)
+            {
+                _previousEvents.enabled = _previousEnabled;
+                if (_previousEnabled) { EventSystem.current = _previousEvents; }
+                _previousEvents.SetSelectedGameObject(_previousSelection);
+            }
+
+            _previousEvents = null;
+            _previousSelection = null;
         }
 
         /// <summary>
@@ -90,7 +197,6 @@ namespace GetOut.UI
 
         private void OnEnable() => Connect();
         private void OnDisable() => Disconnect();
-        private void OnDestroy() => Disconnect();
 
         private void Disconnect()
         {
@@ -105,6 +211,19 @@ namespace GetOut.UI
                 InputFocus.Release(gameObject.scene.handle, this);
                 _focusHeld = false;
             }
+
+            // 남의 EventSystem 을 꺼 둔 채로 사라지면 다음 화면이 통째로 안 눌린다.
+            RestoreEvents();
+        }
+
+        private void OnDestroy()
+        {
+            Disconnect();
+            foreach (var reference in _references) { if (reference != null) { Destroy(reference); } }
+            _references.Clear();
+            _actions?.Disable();
+            if (_actions != null) { Destroy(_actions); }
+            _actions = null;
         }
     }
 }

@@ -20,7 +20,28 @@ namespace GetOut.UI
         private Rect _screenSafe;
         public Canvas HudCanvas { get; private set; }
         public PersonalStatusVfxView Vfx { get; private set; }
+        /// <summary>
+        /// 구조 프롬프트. <b>이 뷰가 만들지 않는다 — 받아서 잠그기만 한다.</b>
+        ///
+        /// <para>
+        /// 만드는 쪽은 <see cref="InteractionPromptRuntime"/> 하나다. 전에는 이 뷰도 제 것을 만들었는데,
+        /// 둘 다 제품에 서면 <b>구조 프롬프트가 화면에 두 개</b>가 된다. 그동안 드러나지 않은 것은
+        /// 이 뷰를 제품이 세우지 않았기 때문이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>잠그는 쪽이 여기인 것은 맞다</b> — 기절·수면·속박 중에는 동료를 구할 수 없다는 규칙은
+        /// 개인 상태가 정한다. 소유와 잠금을 나눈다.
+        /// </para>
+        /// </summary>
         public RescueHudView Rescue { get; private set; }
+
+        /// <summary>구조 프롬프트를 넘겨받는다. 받기 전에는 잠금도 걸지 않는다.</summary>
+        public void AttachRescue(RescueHudView rescue)
+        {
+            Rescue = rescue;
+            Render();
+        }
         public bool EntryVisible => _entry && _pill.gameObject.activeInHierarchy;
         public string AccessibleText { get; private set; } = "";
         public PersonalStatusEffect Effect => _snapshot.Active ? _snapshot.Effect : PersonalStatusEffect.Normal;
@@ -30,7 +51,8 @@ namespace GetOut.UI
         private void OnDisable()
         {
             Unsubscribe(); _pill.gameObject.SetActive(false); AccessibleText = "";
-            Vfx.SetEffect(PersonalStatusEffect.Normal, true); Rescue.DisplayAllowed = false;
+            Vfx.SetEffect(PersonalStatusEffect.Normal, true);
+            if (Rescue != null) { Rescue.DisplayAllowed = false; }
         }
         private void OnDestroy() => Unsubscribe();
         public void Bind(IPersonalStatusHudSource source)
@@ -73,8 +95,11 @@ namespace GetOut.UI
             bool visible = effect != PersonalStatusEffect.Normal;
             _pill.gameObject.SetActive(visible);
             Vfx.SetEffect(effect, _snapshot.ReduceMotion);
-            Rescue.ReduceMotion = _snapshot.ReduceMotion;
-            Rescue.DisplayAllowed = _snapshot.Active && effect == PersonalStatusEffect.Normal;
+            if (Rescue != null)
+            {
+                Rescue.ReduceMotion = _snapshot.ReduceMotion;
+                Rescue.DisplayAllowed = _snapshot.Active && effect == PersonalStatusEffect.Normal;
+            }
             if (!visible) { AccessibleText = ""; return; }
             string icon = effect switch { PersonalStatusEffect.Sleep => "thief-hud-sleep", PersonalStatusEffect.Taser => "status-taser", PersonalStatusEffect.Knockdown => "thief-hud-knockdown", _ => "thief-hud-bound" };
             _icon.texture = LobbyUiResources.LoadUiIcon(icon);
@@ -119,7 +144,6 @@ namespace GetOut.UI
             _cause = Label("PersonalStatusCause", _pill, 16, LobbyUiTokens.FontFace.NotoRegular);
             _cause.color = LobbyUiTokens.WithAlpha(LobbyUiTokens.WarmIvory, .72f);
             _time = Label("PersonalStatusTime", _pill, 16, LobbyUiTokens.FontFace.NotoRegular);
-            Rescue = Rect("RescueHud", root).gameObject.AddComponent<RescueHudView>(); Stretch((RectTransform)Rescue.transform);
             _pill.gameObject.SetActive(false);
         }
     }

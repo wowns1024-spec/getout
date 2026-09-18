@@ -139,6 +139,22 @@ MonoBehaviour:
     m_Key: result.personal.homeowner.lose
     m_Metadata:
       m_Items: []
+  - m_Id: 53948447051776
+    m_Key: result.extraction.done
+    m_Metadata:
+      m_Items: []
+  - m_Id: 53948497383424
+    m_Key: result.extraction.none
+    m_Metadata:
+      m_Items: []
+  - m_Id: 60565825638400
+    m_Key: result.failure.title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 60565867581440
+    m_Key: result.failure.body
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

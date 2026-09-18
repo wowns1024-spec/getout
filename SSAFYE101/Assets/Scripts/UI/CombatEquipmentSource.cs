@@ -15,6 +15,13 @@ namespace GetOut.UI
         private readonly string[] _names = new string[Enum.GetValues(typeof(EquipmentKind)).Length];
         private bool _disposed;
         private CombatHudSnapshot _snapshot;
+        // 1·2번 전환 표시 — 든 칸이 실제로 바뀐 순간만 번호를 올린다. 처음 본 값·함정(G 휠)로 가는 전환은 알리지 않는다.
+        private HandSlot _lastHeld;
+        private bool _heldKnown;
+        private int _switchId;
+        private string _switchKey;
+        private Texture2D _switchIcon;
+        private bool _switchMonochrome;
         public CombatHudSnapshot CurrentSnapshot => _snapshot;
         public event Action Changed;
 
@@ -71,9 +78,25 @@ namespace GetOut.UI
                         if (usesAmmo) { ammo = held.Ammo; maximum = held.MaxAmmo; }
                     }
                 }
+                if (loadout.IsShown)
+                {
+                    if (_heldKnown && loadout.Held != _lastHeld && loadout.Held != HandSlot.Trap)
+                    {
+                        _switchId++;
+                        _switchKey = loadout.Held == HandSlot.BasicWeapon ? "1" : "2";
+                        // 빈 보조 칸으로 바꿔도 「2번을 눌렀다」는 알린다 — 빈 칸 아이콘으로.
+                        _switchIcon = icon != null ? icon : LobbyUiResources.LoadUiIcon("hud-empty-equipment");
+                        _switchMonochrome = monochrome && icon != null;
+                    }
+                    _lastHeld = loadout.Held;
+                    _heldKnown = true;
+                }
+                else _heldKnown = false;
                 next = new CombatHudSnapshot(true, health.Health, health.MaxHealth, weapon, icon, name,
-                    ammo, maximum, MapCrosshair(in aim), monochrome, usesAmmo);
+                    ammo, maximum, MapCrosshair(in aim), monochrome, usesAmmo,
+                    health.Stamina, health.MaxStamina, _switchId, _switchKey, _switchIcon, _switchMonochrome);
             }
+            else _heldKnown = false;
             if (Same(_snapshot, next)) return;
             _snapshot = next;
             Changed?.Invoke();
@@ -94,7 +117,8 @@ namespace GetOut.UI
             a.Health == b.Health && a.MaxHealth == b.MaxHealth && a.WeaponState == b.WeaponState &&
             a.WeaponIcon == b.WeaponIcon && a.WeaponName == b.WeaponName && a.Ammo == b.Ammo &&
             a.AmmoCapacity == b.AmmoCapacity && a.Crosshair == b.Crosshair &&
-            a.MonochromeWeaponIcon == b.MonochromeWeaponIcon && a.UsesAmmo == b.UsesAmmo;
+            a.MonochromeWeaponIcon == b.MonochromeWeaponIcon && a.UsesAmmo == b.UsesAmmo &&
+            a.Stamina == b.Stamina && a.MaxStamina == b.MaxStamina && a.SwitchNoticeId == b.SwitchNoticeId;
         public void Dispose()
         {
             if (_disposed) return;

@@ -271,6 +271,22 @@ MonoBehaviour:
     m_Key: paused
     m_Metadata:
       m_Items: []
+  - m_Id: 1106847251943424
+    m_Key: percent
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1106847298080768
+    m_Key: sound-missing
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1106847298080769
+    m_Key: sound-unreadable
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1131967446110208
+    m_Key: reset-audio
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

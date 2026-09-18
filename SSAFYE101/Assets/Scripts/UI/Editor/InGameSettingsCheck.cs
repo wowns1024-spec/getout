@@ -135,6 +135,13 @@ namespace GetOut.UI.Editor
                 CancelLabel=L("되돌리기","Revert"),ConfirmLabel=L("변경 유지","Keep changes")};
             if(state=="reverted"){s.ToastId="revert-1";s.ToastText=L("이전 화면 설정으로 복구했습니다.","Previous display settings restored.");s.ToastDuration=3;}
             if(state=="disabled"){audio.Rows[0].Enabled=false;audio.Rows[0].DisabledReason=L("현재 사용할 수 없습니다.","Currently unavailable.");}
+            // 제품이 음량을 못 읽을 때 실제로 내는 모양(-390 계약: 값 0·라벨 「—」·HasValue 거짓).
+            // 위 disabled 와 다르다 — 저기는 값 50% 를 든 채 잠근 것이고, 여기는 값 자체가 없다.
+            // 슬라이더가 바닥에 붙는 것이 곧 증상이라는 계약 주석을 화면으로 확인하는 자리다.
+            if(state=="volume-unreadable")
+                foreach(var row in audio.Rows)
+                { row.Enabled=false; row.HasValue=false; row.Value=0;
+                  row.ValueLabel="—"; row.DisabledReason=L("음량을 읽지 못했습니다. 믹서 배선을 확인해 주세요.","The volume could not be read. Check the mixer wiring."); }
             if(state=="unknown"){foreach(var r in audio.Rows){r.HasValue=false;r.Enabled=false;r.ValueLabel="";r.DisabledReason=L("설정 값을 기다리는 중입니다.","Waiting for setting values.");}}
             if(state=="reduced")s.ReduceMotion=true;
             return s;
@@ -211,7 +218,7 @@ namespace GetOut.UI.Editor
                 menu.Close();await Until(()=>menu.PanelAlpha==0&&!InputFocus.IsUiFocused(scene),"전체 메뉴 닫기·퇴장 입력 반환");Check(!hud.IsOpen&&!InputFocus.IsUiFocused(scene),"메뉴 종료 수명 정리");
                 hud.Bind(source);UnityEngine.Object.Destroy(menuRoot);
                 string directory=Path.GetFullPath(Path.Combine(Application.dataPath,"../../docs/ui_ux/S383_review/captures"));Directory.CreateDirectory(directory);var report=new StringBuilder();
-                string[] states={"audio","saved","error","focus","graphics","controls","controls-bottom","gameplay","gameplay-bottom","rebinding","conflict","cancel-return","display15","display1","kept","reverted","reset","reset-cancel","reset-restored","reset-partial","dropdown","switch-focus","disabled","reduced","unknown"};
+                string[] states={"audio","volume-unreadable","saved","error","focus","graphics","controls","controls-bottom","gameplay","gameplay-bottom","rebinding","conflict","cancel-return","display15","display1","kept","reverted","reset","reset-cancel","reset-restored","reset-partial","dropdown","switch-focus","disabled","reduced","unknown"};
                 int captures=0;
                 foreach(bool ko in new[]{true,false})foreach(string state in states)
                 {

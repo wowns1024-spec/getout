@@ -25,7 +25,17 @@ namespace GetOut.UI.Editor
                 { "awaiting-objective", "목표 정보를 확인하고 있습니다", "Awaiting objective information" },
                 { "notice-category", "안내", "NOTICE" },
                 { "notice-title", "탈출 경로 활성화", "ESCAPE ROUTES ACTIVE" },
-                { "notice-detail", "위치는 직접 찾아야 합니다.", "Find the routes yourself." }
+                { "notice-detail", "위치는 직접 찾아야 합니다.", "Find the routes yourself." },
+                // 역할×국면 목표(2026-09-18 팀 테스트 후속) — 준비·본게임에도 역할별 한 줄.
+                { "homeowner-preparation", "함정을 설치하세요", "Set your traps." },
+                { "homeowner-intrusion", "금고를 지키세요", "Guard the safe." },
+                { "thief-preparation", "침입을 준비하세요", "Prepare to break in." },
+                { "thief-intrusion", "침입해서 금고를 터세요", "Break in and crack the safe." },
+                // 본게임 시작 공지 — 역할별 제목·설명.
+                { "intrusion-title-homeowner", "도둑들이 침입합니다", "THE THIEVES ARE COMING" },
+                { "intrusion-detail-homeowner", "금고를 지키세요.", "Guard the safe." },
+                { "intrusion-title-thief", "본게임 시작", "THE HEIST BEGINS" },
+                { "intrusion-detail-thief", "침입해서 금고를 터세요.", "Break in and crack the safe." }
             };
             foreach (bool ko in new[] { true, false })
             {
