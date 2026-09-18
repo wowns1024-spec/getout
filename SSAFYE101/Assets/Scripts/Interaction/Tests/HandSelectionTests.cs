@@ -111,15 +111,20 @@ namespace GetOut.Interaction.Tests
             Assert.That(reason, Is.EqualTo(InputDenyReason.None));
         }
 
+        // 빈 자유 칸도 고를 수 있다 — 고르면 맨손이 되고, 그 맨손이 "이 칸은 비었다"는 대답이다
+        // (사용자 결정 2026-09-18). 예전에는 EmptySlot 으로 거절해 손이 그대로였고, 화면에 아무 변화가
+        // 없어 키가 안 먹는 것으로 읽혔다.
         [Test]
-        public void 숫자2_자유칸이_비면_EmptySlot()
+        public void 숫자2_자유칸이_비어도_고를_수_있다_맨손이_된다()
         {
             _inventory.GrantBasicWeapon(Thief, EquipmentKind.TaserGun);
 
-            bool ok = HandSelection.TrySelectSlot(_inventory, Thief, 2, out _, out InputDenyReason reason);
+            bool ok = HandSelection.TrySelectSlot(_inventory, Thief, 2, out HandSlot slot, out InputDenyReason reason);
 
-            Assert.That(ok, Is.False);
-            Assert.That(reason, Is.EqualTo(InputDenyReason.EmptySlot));
+            Assert.That(ok, Is.True);
+            Assert.That(slot, Is.EqualTo(HandSlot.FreeSlot));
+            Assert.That(reason, Is.EqualTo(InputDenyReason.None));
+            Assert.That(_inventory.TryGetDroppableItem(Thief, out _), Is.False, "칸은 비어 있다");
         }
 
         [Test]

@@ -104,7 +104,13 @@ namespace GetOut.UI.Editor
                 Check(UnityEngine.Object.FindObjectsByType<PersonalStatusHudView>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length == 0, "제품 자동 생성·고정 상태 주입 없음");
                 var camera = Camera.main; Check(camera != null, "실제 맵 카메라");
                 var hud = new GameObject("OfflinePersonalStatusFixture").AddComponent<PersonalStatusHudView>();
-                var source = new Source(); var rescue = new RescueSource(); hud.Bind(source); hud.Rescue.Bind(rescue);
+                var source = new Source(); var rescue = new RescueSource(); hud.Bind(source);
+                // 구조 프롬프트는 이제 개인 상태 뷰가 만들지 않는다 — 제품에서는 InteractionPromptRuntime 이
+                // 만들어 넘긴다(둘 다 만들면 화면에 두 개가 된다). 여기서는 그 자리를 픽스처가 맡는다.
+                var rescueRoot = new GameObject("RescueHudFixture", typeof(RectTransform));
+                rescueRoot.transform.SetParent(hud.HudCanvas.transform, false);
+                hud.AttachRescue(rescueRoot.AddComponent<RescueHudView>());
+                hud.Rescue.Bind(rescue);
                 var s = State("sleep-entry"); source.Publish(s);
                 await Until(() => hud.EntryVisible, "수면 진입 단일 표시");
                 Check(Part(hud, "PersonalStatusPill").GetComponent<RectTransform>().rect.height == 56, "승인 Entry 높이");

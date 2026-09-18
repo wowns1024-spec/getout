@@ -45,10 +45,16 @@ namespace GetOut.UI
         /// 다음 삑까지 남은 미스 수.
         public int MissesUntilBeep;
 
-        /// 지금 키패드에 찍힌 숫자들. 최대 <see cref="SafeDialRules.DigitCount"/> 자리.
+        /// <summary>
+        /// 이번 판의 입력 형식(자릿수·풀). <b>View 가 키패드와 입력 칸을 이 값으로 짓는다</b> —
+        /// 상수로 지으면 공급 설정이 바뀔 때 화면만 옛 모양으로 남는다.
+        /// </summary>
+        public SafeDialFormat Format;
+
+        /// 지금 키패드에 찍힌 숫자들. 최대 <see cref="Format"/> 의 자릿수만큼.
         public string Entry;
 
-        /// 이미 쓴 숫자의 비트 집합(1~9). 중복 금지를 UI 가 먼저 반영해 버튼을 잠근다.
+        /// 이미 쓴 숫자의 비트 집합. 중복 금지를 UI 가 먼저 반영해 버튼을 잠근다.
         public int UsedDigits;
 
         /// 제출 버튼이 살아 있는가. 4칸이 차고 형식이 맞고 직전 제출 쿨다운이 끝났을 때만 참.

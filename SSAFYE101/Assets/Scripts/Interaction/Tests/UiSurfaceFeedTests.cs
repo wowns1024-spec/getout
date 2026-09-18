@@ -18,7 +18,82 @@ namespace GetOut.Interaction.Tests
             TrapPreviewFeed.ClearAll();
             SafeMinigameFeed.ClearAll();
             MatchOutcomeFeed.ClearAll();
+            ActorStatusFeed.ClearAll();
+            MoneyBagStatusFeed.ClearAll();
             InteractionInputRequests.ClearSubscribers();
+        }
+
+        // 도둑 HUD 의 보따리 슬롯(-454). UI 쪽 칸이 bool? 이고 「미수신을 없음으로 추정하지 않는다」가
+        // 그쪽 에디터 검사로 고정돼 있어, 발행 전과 「안 들었다」가 반드시 갈려야 한다.
+        [Test]
+        public void 돈보따리는_미수신과_안_들었음이_갈린다()
+        {
+            Assert.That(MoneyBagStatusFeed.Get(PeerA).IsReady, Is.False, "발행 전은 미수신이다");
+
+            MoneyBagStatusFeed.Publish(PeerA, new MoneyBagStatusState(true, MoneyBagLocation.InSafe, false, 0));
+            MoneyBagStatusState inSafe = MoneyBagStatusFeed.Get(PeerA);
+            Assert.That(inSafe.IsReady, Is.True);
+            Assert.That(inSafe.IsCarriedByMe, Is.False);
+            Assert.That(inSafe.IsCarriedByOther, Is.False, "금고 안은 아무도 안 든 것이다");
+            Assert.That(inSafe.CarrierActorId, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void 내가_든_것과_남이_든_것이_갈리고_피어별로_안_섞인다()
+        {
+            const int Me = 7, Other = 9;
+            MoneyBagStatusFeed.Publish(PeerA, new MoneyBagStatusState(true, MoneyBagLocation.Carried, true, Me));
+            MoneyBagStatusFeed.Publish(PeerB, new MoneyBagStatusState(true, MoneyBagLocation.Carried, false, Other));
+
+            MoneyBagStatusState mine = MoneyBagStatusFeed.Get(PeerA);
+            Assert.That(mine.IsCarriedByMe, Is.True);
+            Assert.That(mine.IsCarriedByOther, Is.False);
+            Assert.That(mine.CarrierActorId, Is.EqualTo(Me));
+
+            MoneyBagStatusState theirs = MoneyBagStatusFeed.Get(PeerB);
+            Assert.That(theirs.IsCarriedByMe, Is.False, "다른 피어의 값이 새면 안 된다");
+            Assert.That(theirs.IsCarriedByOther, Is.True, "남이 들었다는 것도 화면이다");
+            Assert.That(theirs.CarrierActorId, Is.EqualTo(Other));
+        }
+
+        [Test]
+        public void 돈보따리_정리는_게시자가_같을_때만_지운다()
+        {
+            object oldRelay = new object(), newRelay = new object();
+            MoneyBagStatusFeed.Publish(PeerA, new MoneyBagStatusState(true, MoneyBagLocation.OnGround, false, 0), newRelay);
+            MoneyBagStatusFeed.Clear(PeerA, oldRelay);   // 옛 아바타의 늦은 정리
+            Assert.That(MoneyBagStatusFeed.Get(PeerA).IsReady, Is.True, "새 게시자의 값을 옛 정리가 지우면 안 된다");
+            MoneyBagStatusFeed.Clear(PeerA, newRelay);
+            Assert.That(MoneyBagStatusFeed.Get(PeerA).IsReady, Is.False);
+        }
+
+        [Test]
+        public void 내_상태도_피어별로_갈리고_속박은_따로_실린다()
+        {
+            // 개인 상태 표시(B4a) — Disabled 하나로 오는 속박과 테이저를 IsRestrained 로 가른다. 발행 전은 IsReady 거짓.
+            Assert.That(ActorStatusFeed.Get(PeerA).IsReady, Is.False);
+            ActorStatusFeed.Publish(PeerA, new ActorStatusState(true, IncapacitationKind.Disabled, false, 0f, true));
+            ActorStatusFeed.Publish(PeerB, new ActorStatusState(true, IncapacitationKind.KnockedOut, true, 12.5f, false));
+
+            ActorStatusState a = ActorStatusFeed.Get(PeerA);
+            Assert.That(a.IsReady, Is.True);
+            Assert.That(a.Kind, Is.EqualTo(IncapacitationKind.Disabled));
+            Assert.That(a.IsRestrained, Is.True, "속박은 종류가 아니라 장부 사실로 온다");
+            ActorStatusState b = ActorStatusFeed.Get(PeerB);
+            Assert.That(b.IsRestrained, Is.False, "다른 피어의 값이 새면 안 된다");
+            Assert.That(b.HasRemaining, Is.True);
+            Assert.That(b.RemainingSeconds, Is.EqualTo(12.5f));
+        }
+
+        [Test]
+        public void 내_상태_정리는_게시자가_같을_때만_지운다()
+        {
+            object oldRelay = new object(), newRelay = new object();
+            ActorStatusFeed.Publish(PeerA, new ActorStatusState(true, IncapacitationKind.None, false, 0f, false), newRelay);
+            ActorStatusFeed.Clear(PeerA, oldRelay);   // 옛 아바타의 늦은 정리
+            Assert.That(ActorStatusFeed.Get(PeerA).IsReady, Is.True, "새 게시자의 값을 옛 정리가 지우면 안 된다");
+            ActorStatusFeed.Clear(PeerA, newRelay);
+            Assert.That(ActorStatusFeed.Get(PeerA).IsReady, Is.False);
         }
 
         [Test]

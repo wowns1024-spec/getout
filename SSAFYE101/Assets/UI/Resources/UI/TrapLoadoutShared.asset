@@ -179,6 +179,10 @@ MonoBehaviour:
     m_Key: work-seconds
     m_Metadata:
       m_Items: []
+  - m_Id: 847360561631232
+    m_Key: trap-Bounce
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

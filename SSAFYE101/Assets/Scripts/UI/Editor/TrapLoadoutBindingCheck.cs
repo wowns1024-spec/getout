@@ -60,9 +60,9 @@ namespace GetOut.UI.Editor
                 shared = ScriptableObject.CreateInstance<SharedTableData>(); shared.TableCollectionName = "TrapLoadoutHud";
                 AssetDatabase.CreateAsset(shared, root + "TrapLoadoutShared.asset");
             }
-            string[] keys = { "homeowner", "empty", "not-selected", "unknown", "trap-Lego", "trap-Banana", "trap-Slime", "selection", "release", "cancel", "trap-Punch", "trap-Collapse", "trap-Flour" };
-            string[] korean = { "집주인", "보유 함정 없음", "함정 미선택", "알 수 없는 함정", "레고 함정", "바나나", "슬라임", "길게 눌러 선택", "놓아서 선택", "중앙 또는 Esc로 취소", "주먹 기계", "바닥 붕괴", "밀가루 포대" };
-            string[] english = { "Homeowner", "No traps owned", "No trap selected", "Unknown trap", "Lego trap", "Banana", "Slime", "Hold to select", "Release to select", "Center or Esc to cancel", "Punch machine", "Floor collapse", "Flour sack" };
+            string[] keys = { "homeowner", "empty", "not-selected", "unknown", "trap-Lego", "trap-Banana", "trap-Slime", "selection", "release", "cancel", "trap-Punch", "trap-Collapse", "trap-Flour", "trap-Bounce" };
+            string[] korean = { "집주인", "보유 함정 없음", "함정 미선택", "알 수 없는 함정", "레고 함정", "바나나", "슬라임", "길게 눌러 선택", "놓아서 선택", "중앙 또는 Esc로 취소", "주먹 기계", "바닥 붕괴", "밀가루 포대", "바운스 패드" };
+            string[] english = { "Homeowner", "No traps owned", "No trap selected", "Unknown trap", "Lego trap", "Banana", "Slime", "Hold to select", "Release to select", "Center or Esc to cancel", "Punch machine", "Floor collapse", "Flour sack", "Bounce pad" };
             foreach (bool ko in new[] { true, false })
             {
                 string path = root + (ko ? "TrapLoadoutKo.asset" : "TrapLoadoutEn.asset");

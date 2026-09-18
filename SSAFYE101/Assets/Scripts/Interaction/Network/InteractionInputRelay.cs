@@ -24,7 +24,7 @@ namespace GetOut.Interaction.Network
     //                (역할 분리 2026-09-06 — IHostInteractable.IsCandidateFor). 탑승 중이면 자동차가 출발 홀드로 분기.
     //   Drop(Q)      문맥 분기 — 탑승 중이면 하차, 돈보따리 운반 중이면 내려놓기,
     //                아니면 자유 칸의 일반 장비 드롭. 셋 다 즉시형이라 상승 에지 한 번.
-    //   Slot1~4(숫자키) 손에 들 무기 칸 — 1 기본 무기, 2 자유 칸, 3·4 예약(빈 칸 = EmptySlot).
+    //   Slot1~4(숫자키) 손에 들 무기 칸 — 1 기본 무기, 2 자유 칸(비어도 고를 수 있다 — 맨손), 3·4 예약(EmptySlot).
     //                함정을 들고 있었으면 집어넣는다. 도구(빠루·가위·락픽)도 들 수는 있지만 좌클릭은 무응답.
     //   함정 휠(G)   종류 선택은 UI가 휠을 그리고 뗌 순간의 결과만 RPC로 보낸다(RequestHoldTrap).
     //                꺼내는 순간이 곧 설치 미리보기(설치 모드)다 — E 진입 단계가 없다(A안).
@@ -140,6 +140,10 @@ namespace GetOut.Interaction.Network
         // 케이블타이를 대는 중인가 — 표시 전용(HeldItem 이 읽는다). 복제값이라 남의 손도 모든 피어에서 보인다.
         [Networked] public NetworkBool ApplyingCableTieState { get; private set; }
 
+        // 지금 걸린 행동 불가를 무엇이 걸었나(IncapacitationCause) — 개인 상태 표시(B4a)가 읽는다(-452).
+        // 종류·남은 시간은 Player 것이지만 원인은 거는 쪽인 우리만 안다. 장부는 Host 것이라 복제한다.
+        [Networked] public byte IncapacitationCauseState { get; private set; }
+
         // 좌석 번호 + 1 — 0 은 「안 타고 있다」(423). 자세는 복제하지 않는다. 번호만 보내고 앵커는 각 피어가
         // 자기 자동차에서 찾는다 — 자동차 트랜스폼이 이미 복제되므로 출발 연출 1초 동안에도 좌석이 정확히 따라간다.
         [Networked] public byte SeatSlotState { get; private set; }
@@ -163,7 +167,35 @@ namespace GetOut.Interaction.Network
 
         // 발행용 스냅샷 — 매 프레임 새로 만들지 않는다(금고 화면의 추측 기록과 같은 문법).
         private readonly List<TrapLoadoutEntry> _loadoutSnapshot = new List<TrapLoadoutEntry>();
-        public bool IsOperatingSafe => OperatingSafeState;
+        // 조작이 끝난 <b>직후 잠깐</b>도 참으로 둔다 — 마지막 스페이스가 점프로 새지 않게.
+        //
+        // ★ 단계가 끝나는 순간이 정확히 그 자리다. 2단계 마지막 성공·3단계 게이지 완료는 스페이스를
+        // 연타하는 중에 일어나고, 그 틱에 OperatingSafeState 가 내려간다. 사람 손은 거기서 바로 멎지
+        // 않으므로 뒤이은 한두 번이 Player 로 흘러 금고 앞에서 펄쩍 뛰었다(사용자 지적 2026-09-18).
+        //
+        // 유예로 푸는 이유 — 단계 전이는 Host 가 정하고 손이 멎는 시점은 사람이 정한다. 둘을 맞출
+        // 방법이 없으니 「끝난 뒤 짧은 창 동안은 여전히 금고의 것」으로 본다. 0.2초는 연타 상한
+        // (초당 10회, _openTapMinIntervalTicks 6)의 두 배라 남은 한두 번을 덮는다.
+        //
+        // <b>점프를 영구히 막지 않는다.</b> 창이 지나면 평소대로 돌아온다 — 조작을 마친 사람이
+        // 그 자리에서 못 뛰면 그건 다른 버그다.
+        private const float SafeJumpGraceSeconds = 0.2f;
+        private bool _wasOperatingSafe;
+        private float _safeReleasedAt = float.NegativeInfinity;
+
+        // Render(입력 권한자에서만 돈다)에서 매 프레임 부른다 — 점프를 판단하는 그 피어가 여기다.
+        private void TickSafeJumpGrace()
+        {
+            bool operating = OperatingSafeState;
+            if (_wasOperatingSafe && !operating)
+            {
+                _safeReleasedAt = Time.unscaledTime;
+            }
+            _wasOperatingSafe = operating;
+        }
+
+        public bool IsOperatingSafe => OperatingSafeState
+            || Time.unscaledTime - _safeReleasedAt < SafeJumpGraceSeconds;
 
         // 무기 두 칸의 실물·잔탄 복제(Host, 매 틱) — 무기·탄약 HUD 가 읽는 자리(WeaponLoadoutFeed).
         //
@@ -205,6 +237,16 @@ namespace GetOut.Interaction.Network
         {
             get
             {
+                // 돈보따리가 가장 먼저다 — 운반 중에는 무기도 함정도 잠기므로(함정 슬롯 잠금·무기 사용
+                // 차단) 손에 있을 수 있는 것이 자루뿐이다. 값은 돈보따리 어댑터의 복제 상태라
+                // (CarrierActorId) 모든 피어에서 같은 답이 나온다 — 우리가 따로 복제하지 않는 이유다.
+                //
+                // 손에 안 들리면 운반 중인지 본인이 알 수 없었다(사용자 지적 2026-09-17). 등 뒤에 붙던
+                // 자루는 1인칭에서 영영 시야 밖이다.
+                if (IsCarryingMoneyBag)
+                {
+                    return HeldItemKind.MoneyBag;
+                }
                 // 카바리 — 케이블타이는 일반 칸이 아니라 전용 슬롯에 중첩되어(EquipmentKind 주석) 손 칸에 오를 길이
                 // 없다. 그런데 3초 홀드 내내 빈손이면 무엇을 하는 중인지 남의 화면에 안 보인다(사용자 확정 2026-09-16).
                 // 대는 동안만 손에 쇥여 준다 — 표시뿐이라 장부도 재고도 건드리지 않는다.
@@ -217,6 +259,24 @@ namespace GetOut.Interaction.Network
                     return HeldItemMapping.FromTrap(HeldTrapKind);
                 }
                 return HasHeldEquipment ? HeldItemMapping.FromEquipment(HeldEquipmentKind) : HeldItemKind.None;
+            }
+        }
+
+        // 내가 돈보따리를 나르는 중인가(전 피어). 장부(MoneyBagLedger)는 Host 것이라 묻지 않고
+        // 어댑터의 복제 상태를 읽는다 — 어댑터 등록도 모든 피어에서 일어난다(NetworkMoneyBagAuthority.Spawned).
+        //
+        // 0 을 먼저 거른다 — 「운반자 없음」도 0 이고 입력 권한자가 없는 아바타의 배우 번호도 0 이라,
+        // 그냥 비교하면 아무도 안 든 자루가 그 아바타 손에 들린다.
+        public bool IsCarryingMoneyBag
+        {
+            get
+            {
+                if (_context == null || _context.MoneyBagAuthority == null || Object == null)
+                {
+                    return false;
+                }
+                int carrierId = _context.MoneyBagAuthority.CarrierActorId;
+                return carrierId != 0 && carrierId == ActorIds.From(Object.InputAuthority);
             }
         }
 
@@ -298,6 +358,8 @@ namespace GetOut.Interaction.Network
                 AimStateFeed.Clear(SceneHandle, this);
                 TrapLoadoutFeed.Clear(SceneHandle, this);
                 WeaponLoadoutFeed.Clear(SceneHandle, this);
+                ActorStatusFeed.Clear(SceneHandle, this);
+                MoneyBagStatusFeed.Clear(SceneHandle, this);
                 TrapWorkFeed.Clear(SceneHandle, this);
                 InteractionHoldFeed.Clear(SceneHandle, this);
             }
@@ -318,6 +380,7 @@ namespace GetOut.Interaction.Network
             SyncWeaponLoadout();
             SyncApplyingCableTie();
             SyncSeat();
+            SyncIncapacitationCause();
             // 입력 권한자의 입력만 도착한다(Host는 전원 것을 받는다).
             if (GetInput(out PlayerInputData input))
             {
@@ -334,6 +397,7 @@ namespace GetOut.Interaction.Network
             SyncWeaponLoadout();
             SyncApplyingCableTie();
             SyncSeat();
+            SyncIncapacitationCause();
         }
 
         private void ProcessInput(in PlayerInputData input)
@@ -681,6 +745,9 @@ namespace GetOut.Interaction.Network
             if (effect.Incapacitation != IncapacitationKind.None)
             {
                 damageable.ApplyIncapacitation(effect.Incapacitation, effect.IncapacitationSeconds, DamageSourceKind.OwnerAttack);
+                // 무엇에 당했는지는 여기서만 안다 — Player 에게 넘기는 DamageSourceKind 는 OwnerAttack
+                // 하나라 마취총과 테이저가 같은 값이 된다(개인 상태 표시 B4a, -452).
+                _context.IncapacitationCauses.NoteApplied(victimId, effect.Incapacitation, CauseOfWeapon(weapon.Kind));
                 cancelReason = effect.Incapacitation == IncapacitationKind.Asleep ? HoldCancelReason.Sleep : HoldCancelReason.Incapacitated;
             }
             if (effect.Damage > 0f || effect.KnockbackMeters > 0f)
@@ -758,7 +825,8 @@ namespace GetOut.Interaction.Network
 
         // --- 손 선택 (Host 확정) ---
 
-        // 숫자키. 빈 칸이면 손은 그대로고 EmptySlot을 알린다 — "눌렀는데 아무 일도 없다"를 통지로.
+        // 숫자키. 자유 칸은 비어 있어도 고른다 — 고르면 맨손이 되고, 그 맨손이 곧 대답이다.
+        // 기본 무기 칸과 예약 칸은 여전히 비면 손을 그대로 두고 EmptySlot을 알린다.
         private void HostHoldSlot(int slotNumber)
         {
             if (_context == null)
@@ -1150,6 +1218,7 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
+            TickSafeJumpGrace();
             ReadTemporaryTrapKey();
             Aim = ComputeAimState();
             // UI가 읽는 자리로 흘린다 — UI는 Fusion을 물지 않는 GetOut.Interaction만 참조한다.
@@ -1158,6 +1227,100 @@ namespace GetOut.Interaction.Network
             PublishWeaponLoadout();
             PublishTrapWork();
             PublishInteractionHold();
+            PublishActorStatus();
+            PublishMoneyBagStatus();
+        }
+
+        // 내 배우의 상태(행동 불가 종류·기절 남은 시간·속박)를 UI 가 읽는 자리 — 개인 상태 표시(B4a)용(445).
+        //
+        // 정본은 Player 의 IIncapacitationQuery(같은 아바타의 컴포넌트, Core 계약)와 속박 어댑터의 복제값이다.
+        // UI 는 둘 다 닿을 어셈블리가 없어 여기서 접어 낸다. 속박은 별도 장부의 사실이라 그대로 싣는다 —
+        // Disabled 하나로 오는 속박과 테이저를 UI 가 추정으로 가르지 않게.
+        private void PublishActorStatus()
+        {
+            if (_incapacitationQuery == null)
+            {
+                _incapacitationQuery = GetComponent<IIncapacitationQuery>();
+            }
+            if (_restraint == null)
+            {
+                _restraint = GetComponent<NetworkRestraintAuthority>();
+            }
+            if (_incapacitationQuery == null)
+            {
+                return;   // Player 컴포넌트가 없는 프리팹(단독 검증) — 발행하지 않는다
+            }
+            IncapacitationKind kind = IncapacitationKind.None;
+            if (!_incapacitationQuery.TryGetIncapacitation(out kind))
+            {
+                kind = IncapacitationKind.None;
+            }
+            bool hasRemaining = _incapacitationQuery.TryGetKnockoutRemaining(out float remaining);
+            bool restrained = _restraint != null && _restraint.IsRestrained;
+            ActorStatusFeed.Publish(SceneHandle,
+                new ActorStatusState(true, kind, hasRemaining, hasRemaining ? remaining : 0f, restrained,
+                    (IncapacitationCause)IncapacitationCauseState),
+                this);
+        }
+
+        private IIncapacitationQuery _incapacitationQuery;
+        private NetworkRestraintAuthority _restraint;
+
+        // 돈보따리가 어디 있고 내가 나르는 중인가를 UI 가 읽는 자리 — 도둑 HUD 의 보따리 슬롯(-454).
+        //
+        // 값의 정본은 돈보따리 어댑터의 복제 상태다(LocationState·CarrierActorId). 어댑터 등록이 모든
+        // 피어에서 일어나므로 클라이언트에서도 읽힌다 — 우리가 따로 복제할 값을 만들지 않는 이유다.
+        //
+        // <b>어댑터가 아직 없으면 발행하지 않는다.</b> 스폰 전·경기 밖에서 「금고 안」이나 「안 들었다」로
+        // 답하면 UI 가 그것을 사실로 그린다. 미수신과 없음은 다른 화면이다(MoneyBagStatusState 주석).
+        private void PublishMoneyBagStatus()
+        {
+            NetworkMoneyBagAuthority bag = _context != null ? _context.MoneyBagAuthority : null;
+            if (bag == null || Object == null)
+            {
+                return;
+            }
+            int carrierId = bag.CarrierActorId;
+            MoneyBagStatusFeed.Publish(SceneHandle,
+                new MoneyBagStatusState(true, bag.Location,
+                    carrierId != 0 && carrierId == ActorIds.From(Object.InputAuthority), carrierId),
+                this);
+        }
+
+        // 무기 종류 → 원인. 상태를 거는 무기는 둘뿐이고, 근접은 상태를 걸지 않는다(피해만).
+        private static IncapacitationCause CauseOfWeapon(EquipmentKind weapon)
+        {
+            switch (weapon)
+            {
+                case EquipmentKind.TranquilizerGun: return IncapacitationCause.TranquilizerGun;
+                case EquipmentKind.TaserGun: return IncapacitationCause.TaserGun;
+                default: return IncapacitationCause.Unknown;
+            }
+        }
+
+        // 지금 걸린 행동 불가의 원인 복제(Host, 매 틱) — 바뀔 때만 쓴다.
+        //
+        // 장부가 「적어 둔 종류가 지금 종류와 같을 때만」 답하므로(IncapacitationCauseLedger), 상태가
+        // 풀리거나 다른 것으로 바뀌면 여기서도 Unknown 이 된다. Host 가 쓰는 이유는 장부가 Host 것이기
+        // 때문이고, UI 는 이 복제값을 릴레이의 발행으로 읽는다.
+        private void SyncIncapacitationCause()
+        {
+            if (_incapacitationQuery == null)
+            {
+                _incapacitationQuery = GetComponent<IIncapacitationQuery>();
+            }
+            IncapacitationKind kind = IncapacitationKind.None;
+            if (_incapacitationQuery != null && !_incapacitationQuery.TryGetIncapacitation(out kind))
+            {
+                kind = IncapacitationKind.None;
+            }
+            byte cause = _context != null
+                ? (byte)_context.IncapacitationCauses.CauseOf(ActorIds.From(Object.InputAuthority), kind)
+                : (byte)IncapacitationCause.Unknown;
+            if (IncapacitationCauseState != cause)
+            {
+                IncapacitationCauseState = cause;
+            }
         }
 
         // 내가 붙들고 있는 홀드의 진행을 UI 가 읽는 자리(입력 권한자 피어, 매 프레임) — 아홉 번째 표면.

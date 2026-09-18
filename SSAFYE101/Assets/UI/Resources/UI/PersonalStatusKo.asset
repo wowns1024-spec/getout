@@ -1,0 +1,59 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9620f8c34305754d8cc9a7e49e852d9, type: 3}
+  m_Name: PersonalStatusKo
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.StringTable
+  m_LocaleId:
+    m_Code: ko
+  m_SharedData: {fileID: 11400000, guid: b683780e0bf9ab148b885453c20b1835, type: 2}
+  m_Metadata:
+    m_Items: []
+  m_TableData:
+  - m_Id: 1178980352
+    m_Localized: "\uC218\uBA74"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1220923392
+    m_Localized: "\uD589\uB3D9 \uBD88\uAC00"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1220923393
+    m_Localized: "\uAE30\uC808"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1220923394
+    m_Localized: "\uC18D\uBC15"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1220923395
+    m_Localized: "\uB9C8\uCDE8\uCD1D \uD53C\uACA9"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1220923396
+    m_Localized: "\uD14C\uC774\uC800\uAC74 \uD53C\uACA9"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1220923397
+    m_Localized: "\uD568\uC815 \uC791\uB3D9"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1220923398
+    m_Localized: "\uCF00\uC774\uBE14\uD0C0\uC774 \uC18D\uBC15"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1220923399
+    m_Localized: "{0}\uCD08"
+    m_Metadata:
+      m_Items: []
+  references:
+    version: 2
+    RefIds: []
