@@ -38,6 +38,26 @@ MonoBehaviour:
     m_Localized: "{0} / {1} \xB7 {2}"
     m_Metadata:
       m_Items: []
+  - m_Id: 1199951876
+    m_Localized: "Carrying Money Bag"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1199951877
+    m_Localized: "No Money Bag"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1199951878
+    m_Localized: "Attack/equipment blocked"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1199951879
+    m_Localized: "Escape now"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1199951880
+    m_Localized: "Less than a minute until escape closes"
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []
