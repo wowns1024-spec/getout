@@ -209,10 +209,13 @@ namespace GetOut.Network
 
             _players.RemoveAt(index);
 
-            // 카운트다운이 도는 중에 인원이 깨지면 대기로 되돌린다.
-            // 그대로 두면 집주인으로 배정된 사람이 나간 뒤에도 카운트다운이 0까지 내려가
-            // 집주인 없는 경기가 시작된다. 정식 경기는 정확히 5명이다 (GAME_RULES 52행).
-            if (_phase == LobbyPhase.Countdown && _players.Count < LobbyRules.RequiredPlayerCount)
+            // 카운트다운이 도는 중에 구성이 깨지면 대기로 되돌린다.
+            //
+            // ★ 인원이 아니라 역할을 본다 (S15P21E101-459). 시작 인원이 2~5 로 바뀌면서
+            // 「인원이 찼나」와 「집주인이 남아 있나」가 갈라졌다 — 전에는 최소 인원이
+            // 정원과 같아 누가 나가도 무조건 접혔고, 그래서 둘이 한 조건으로 붙어 있었다.
+            // 그대로 인원만 세면 집주인이 나가도 머릿수가 남아 집주인 없는 경기가 시작된다.
+            if (_phase == LobbyPhase.Countdown && LobbyRules.CanContinueCountdown(_players) == false)
             {
                 AbortCountdown(CountdownAbortReason.NotEnoughPlayers);
                 return;
