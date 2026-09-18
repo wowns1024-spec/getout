@@ -138,7 +138,21 @@ namespace GetOut.Interaction.Network
         // 않으므로, 다섯 번은 서로 다른 함정 다섯 개를 뜻한다(동시 설치 한도 16). 접근과
         // 쿨다운을 지불하는 근접 무기와 서열이 뒤집히지 않는 것은 피해 크기가 아니라
         // 이 빈도 제약이 잡아 준다.
-        [SerializeField] private float _flourHitDamage = 20f;
+        [SerializeField] private float _flourHitDamage = 10f;
+
+        // 함정 명중 피해 — 밸런스 조정 (사용자 확정 2026-09-18). 밀가루는 20 -> 10 으로 내렸고
+        // 나머지 셋은 0 이던 것을 연다. 넷 다 <b>밟는(맞는) 순간</b>의 피해다.
+        //
+        // ⚠️ <b>레고는 원문과 어긋나는 값이다.</b> GAME_RULES 273행이 "직접 피해나 완전 기절은
+        // 주지 않는다"라고 적고 있고, 그래서 여기가 0 이었다. 5 는 그 문장을 바꾸는 결정이므로
+        // 기획 쪽에 원문 개정이 필요하다 — 코드만 바꿔 두면 다음 사람이 273행을 근거로 되돌린다.
+        [SerializeField] private float _legoHitDamage = 5f;
+        [SerializeField] private float _punchHitDamage = 10f;
+
+        // ⚠️ 바운스는 <b>밟는 순간</b>의 피해다. 천장에 부딪히는 순간이 아니다 — 그쪽은 별도 축
+        // (launchStunSeconds)이라 피해를 싣는 자리가 없다. 「박치기가 아프다」를 표현하려면
+        // 천장 충돌 쪽에 피해 축을 새로 내야 한다.
+        [SerializeField] private float _bounceHitDamage = 15f;
         // 함정에 당한 직후 잠깐 못 움직이는 길이. <b>종류별 값이 아니라 하나를 공유한다.</b>
         //
         // 밀가루는 뒤집어써서, 바운스 패드는 천장에 박혀서 — 원인은 달라도 결과는 "잠깐
@@ -550,11 +564,14 @@ namespace GetOut.Interaction.Network
                     alertsOnTrigger: true,
                     moveSpeedMultiplier: _legoMoveSpeedMultiplier,
                     effectSeconds: _legoEffectSeconds,
-                    // "직접 피해나 완전 기절은 주지 않는다"(GAME_RULES 273행)는 그대로다 —
-                    // KnockedOut 이 그 문장이 막는 것이고, 이쪽은 밟은 순간 0.1초 멈칫하는
-                    // 저항이다. 둔화 3초와 길이가 다르므로 축을 따로 적는다.
+                    // 완전 기절은 여전히 주지 않는다(GAME_RULES 273행) — KnockedOut 이 그 문장이
+                    // 막는 것이고, 이쪽은 밟은 순간 0.1초 멈칫하는 저항이다. 둔화 3초와 길이가
+                    // 다르므로 축을 따로 적는다.
+                    //
+                    // ⚠️ 같은 273행의 "직접 피해도 주지 않는다"는 <b>깨진다</b> — 사용자 확정으로
+                    // 피해 5 를 싣는다(2026-09-18). 원문 개정이 필요한 자리다.
                     incapacitationOnTrigger: IncapacitationKind.Disabled,
-                    damage: 0f,
+                    damage: _legoHitDamage,
                     dropsMoneyBag: true,
                     consumedOnTrigger: false,
                     incapacitationSeconds: _trapStumbleSeconds)));
@@ -647,7 +664,7 @@ namespace GetOut.Interaction.Network
                     // 돌진하면 그대로 밀고 들어갔다. Disabled 는 넉백 면역이 아니라
                     // (IsKnockbackImmune 은 기절·수면만) 밀림은 그대로 간다.
                     incapacitationOnTrigger: IncapacitationKind.Disabled,
-                    damage: 0f,
+                    damage: _punchHitDamage,
                     dropsMoneyBag: true,
                     consumedOnTrigger: false,
                     knockbackDistanceMeters: _punchKnockbackMeters,
@@ -737,7 +754,8 @@ namespace GetOut.Interaction.Network
                     moveSpeedMultiplier: 1f,
                     effectSeconds: 0f,
                     incapacitationOnTrigger: IncapacitationKind.None,
-                    damage: 0f,
+                    // 밟는 순간의 피해다 — 천장에 부딪히는 순간이 아니다(위 _bounceHitDamage 주석).
+                    damage: _bounceHitDamage,
                     dropsMoneyBag: true,
                     consumedOnTrigger: false,
                     launchUpwardSpeed: _bounceLaunchSpeed,

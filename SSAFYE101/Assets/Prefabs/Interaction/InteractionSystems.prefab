@@ -111,7 +111,14 @@ MonoBehaviour:
   _bounceStunSeconds: 1
   _bounceRearmSeconds: 3
   _flourCloudSeconds: 15
+<<<<<<< ours
   _flourHitDamage: 20
+=======
+  _flourHitDamage: 10
+  _legoHitDamage: 5
+  _punchHitDamage: 10
+  _bounceHitDamage: 15
+>>>>>>> theirs
   _trapStaggerSeconds: 1
   _slimeDetectionRadius: 0.5
   _slimeArmingSeconds: 1
