@@ -65,7 +65,9 @@ namespace GetOut.UI.Editor
         {
             var ko = Resources.Load<StringTable>("UI/ThiefEquipmentKo");
             var en = Resources.Load<StringTable>("UI/ThiefEquipmentEn");
-            Check(ko != null && en != null && ko.Count == 5 && en.Count == 5, "한영 5키 테이블");
+            // 돈보따리 상태 다섯이 더해져 열 키가 됐다(S15P21E101-504).
+            // 숫자를 세는 이유는 한영 표가 서로 어긋난 채로 지나가지 않게 하는 것이다.
+            Check(ko != null && en != null && ko.Count == 10 && en.Count == 10, "한영 10키 테이블");
             foreach (var entry in ko.Values) Check(!string.IsNullOrWhiteSpace(en.GetEntry(entry.KeyId)?.LocalizedValue), "영어 대응 " + entry.KeyId);
             object publisher = new(), replacement = new();
             using var source = new ThiefEquipmentSource(handle);
