@@ -898,8 +898,17 @@ namespace GetOut.Interaction.Network
                     return new Grip(new Vector3(0f, 0.06f, 0.04f), Vector3.zero, 1f);
                 // 야구방망이 — 손잡이가 +X 쪽(얇은 끝)이라 +90 이다. -90 이면 굵은 타격부를 쥔다.
                 // 0.8 × 0.9 × 1.22 = 약 0.88m.
+                //
+                // <b>남의 화면에서는 곧게 세운다</b>(사용자 요청 2026-09-18: "3인칭도 1인칭마냥 곧게").
+                // 3인칭 손과 1인칭 손은 자세가 다르다 — 같은 값을 주면 1인칭에서는 곧게 서고 3인칭에서는
+                // 사선으로 눕는다. 그래서 여기는 3인칭 기준으로 다시 잡고, 1인칭은 예전 값을 그대로
+                // FirstPersonGripOf 로 옮겼다(화면이 안 바뀌어야 한다).
+                //
+                // 값은 실기에서 쟀다: 3인칭 손의 회전에 이 로컬 회전을 곱하면 손잡이(+X)가 몸 기준 거의
+                // 아래(0.10, -0.97, 0.20)를 향한다 — 타격부가 위로 서고 조금 뒤로 눕는다. 자리는 손잡이
+                // 끝이 손바닥에 오게 역산했다(반 길이 0.34 × 축척).
                 case HeldItemKind.BaseballBat:
-                    return new Grip(new Vector3(0f, 0f, 0.36f), new Vector3(0f, 90f, 0f), 0.9f);
+                    return new Grip(new Vector3(-0.060f, -0.281f, 0.077f), new Vector3(353.4f, 352.6f, 73.4f), 0.9f);
                 // 프라이팬 — 긴 축이 이미 Z 고 손잡이가 -Z 쪽이라 회전이 필요 없다.
                 // 한 번 180도 굴려 봤다가 되돌렸다(사용자 확인) — 원래 방향이 맞다.
                 // 0.45 × 0.9 × 1.22 = 약 0.49m.
@@ -994,6 +1003,12 @@ namespace GetOut.Interaction.Network
             {
                 case HeldItemKind.CableTie:
                     grip = new Grip(new Vector3(0f, 0.03f, 0.06f), Vector3.zero, 0.45f);
+                    return true;
+                // 야구방망이 — <b>여기 값이 예전의 그 값이다</b>. 3인칭을 곧게 세우느라 GripOf 를 다시
+                // 잡았으므로, 내 화면이 그대로이려면 옛 값을 여기로 옮겨야 한다. 1인칭에서 이 값은
+                // 방망이를 곧게 세운다(사용자 확인).
+                case HeldItemKind.BaseballBat:
+                    grip = new Grip(new Vector3(0f, 0f, 0.36f), new Vector3(0f, 90f, 0f), 0.9f);
                     return true;
                 default:
                     grip = default(Grip);
