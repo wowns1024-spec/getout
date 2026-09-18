@@ -142,6 +142,7 @@ namespace GetOut.UI.Editor
                 var report = new StringBuilder();
                 report.AppendLine("결과 화면 오프라인 PlayMode 캡처. 승인본 GetOut_AlphaResult_v1_spec.md 시안 8종과 같은 구성.");
                 report.AppendLine("Editor 고정 값 공급. 실제 Network 결과 조회·복귀 요청 연결(C6)은 검증하지 않는다.");
+                report.AppendLine("결과 도착 화면 16장 + 게시 실패 화면(C7) 8장.");
                 report.AppendLine($"Camera: {camera.name} pos={camera.transform.position}");
                 report.AppendLine();
 
@@ -182,6 +183,45 @@ namespace GetOut.UI.Editor
                     }
                 }
 
+                // --- C7 게시 실패 화면 ---
+                report.AppendLine();
+                report.AppendLine("게시 실패 진단(C7). 확정 결과와 공존하지 않는다 — Settle 이 ClearFailure 를 부른다.");
+                foreach (bool korean in new[] { true, false })
+                {
+                    var table = korean ? ko : en;
+                    var source = new Source(table);
+                    view.Bind(source);
+                    foreach (bool isHost in new[] { true, false })
+                    {
+                        FillFailure(source.CurrentSnapshot, table, isHost);
+                        source.Raise();
+                        await Task.Yield();
+                        await Task.Yield();
+
+                        Check(source.CurrentSnapshot.FailureText.Length > 0, "실패 본문이 표에 있다");
+                        Check(Part(view, "FailureBand").activeInHierarchy, "실패 배너가 뜬다");
+                        // 빈 문자열을 큰 제목 자리에 두지 않는다 — 비어 보이는 것과 없는 것은 다르다.
+                        Check(!Part(view, "Outcome").activeInHierarchy, "결과가 없으면 승패 줄을 내린다");
+                        Check(!Part(view, "OutcomeEmblem").activeInHierarchy, "결과가 없으면 상징을 내린다");
+                        Check(!Part(view, "PersonalCard").activeInHierarchy, "결과가 없으면 개인 카드를 내린다");
+                        // 결과가 없다고 나가기까지 막으면 사용자가 경기에 갇힌다.
+                        Check(view.LeaveButton.interactable, "실패 화면에서도 나가기는 살아 있다");
+                        Check(Part(view, "HostBlock").activeInHierarchy == isHost,
+                            $"실패 화면에서도 Host 복귀 경로 유지 host={isHost}");
+                        Check(source.Leaves == 0 && source.Returns == 0, "실패 화면이 행동을 자동 실행하지 않는다");
+
+                        string tag = (korean ? "ko" : "en") + "-" + (isHost ? "host" : "participant") + "-failure";
+                        foreach (int width in new[] { 1920, 1440 })
+                        {
+                            string name = $"{tag}-{width}.png";
+                            await Capture(view, camera, width, 1080, Path.Combine(directory, name));
+                            report.AppendLine($"{name} | {view.AccessibleText}");
+                            _captures++;
+                            await Task.Yield();
+                        }
+                    }
+                }
+
                 view.Bind(null);
                 Check(error == null, "오류·예외 없음: " + error);
                 string result = $"[UI-RESULT] PASS {_checks} checks, {_captures} captures. 오프라인 표시 검사; 실제 결과 공급·복귀 연결 미검증.";
@@ -199,6 +239,7 @@ namespace GetOut.UI.Editor
         private static void Fill(ResultScreenSnapshot s, bool korean, bool isHost, bool confirm)
         {
             s.IsShown = true;
+            s.HasResult = true;
             s.Outcome = korean ? "집주인 패배" : "Homeowner defeated";
             s.Reason = korean ? "돈보따리가 반출되었습니다." : "The money bag was taken out.";
             s.Nickname = korean ? "야식먹고도망가는도둑" : "MidnightSnackBanditWithALongName";
@@ -208,6 +249,28 @@ namespace GetOut.UI.Editor
             s.CanReturnParty = isHost;
             s.CanLeave = true;
             s.ConfirmOpen = confirm;
+        }
+
+        /// <summary>
+        /// 게시가 끝내 안 올라온 화면(C7). <b>결과 자리가 비고 배너만 선다.</b>
+        ///
+        /// <para>
+        /// 문구를 여기 적지 않고 표에서 읽는다 — 시안 예시와 달리 이 문구는 <b>실제 제품 문구</b>라,
+        /// 검사가 표를 거치지 않으면 표가 비어도 캡처는 멀쩡해 보인다.
+        /// </para>
+        /// </summary>
+        private static void FillFailure(ResultScreenSnapshot s, StringTable copy, bool isHost)
+        {
+            s.IsShown = true;
+            s.HasResult = false;
+            s.Outcome = s.Reason = s.PersonalOutcome = s.Nickname = string.Empty;
+            s.IsThief = true;
+            s.IsHost = isHost;
+            s.CanReturnParty = isHost;
+            s.CanLeave = true;
+            s.ConfirmOpen = false;
+            s.FailureText = copy?.GetEntry(ResultScreenTextKeys.FailureBody)?.LocalizedValue ?? string.Empty;
+            s.FailureDetail = "NeverPublished/0";
         }
 
         private static async Task Capture(ResultScreenView view, Camera camera, int width, int height, string path)
