@@ -13,7 +13,35 @@ namespace GetOut.UI
     public sealed class ResultScreenSnapshot
     {
         /// 화면을 띄울 수 있는가. 거짓이면 아무것도 그리지 않는다.
+        /// <b>확정 결과가 있거나 게시 실패 진단이 있으면 참이다</b> — 둘 다 없을 때만 거짓이다.
         public bool IsShown;
+
+        /// <summary>
+        /// 확정 결과를 그릴 수 있는가. <b><see cref="IsShown"/> 과 다르다</b> —
+        /// 경기는 끝났는데 결과가 안 올라온 동안에는 화면은 뜨고 결과 자리만 빈다.
+        /// 거짓이면 승패·이유·개인 결과를 그리지 않는다. <b>빈 문자열을 큰 제목 자리에 두지 않는다.</b>
+        /// </summary>
+        public bool HasResult;
+
+        // --- 게시 실패 진단 (C7) ---
+
+        /// <summary>
+        /// 실패 배너 본문. <b>비어 있으면 배너가 없다.</b> 제목은 View 가 키에서 직접 읽는다.
+        ///
+        /// <para>
+        /// <b>이것은 패배 판정이 아니다</b> — 자동 이탈도, 재시도 중단도 아니다.
+        /// 공급 계약이 「결과가 나왔어야 하는데 아직 못 받았다」로 못박아 둔 진단이고,
+        /// 늦게라도 게시가 성공하면 사라지고 정상 결과로 바뀐다.
+        /// <b>UI 가 이 상태를 숨겨 우회하지 않는다.</b>
+        /// </para>
+        /// </summary>
+        public string FailureText;
+
+        /// <summary>
+        /// 실패의 종류와 시도 횟수. <b>화면에 그리지 않는다</b> — 검사 요약에만 넣는다.
+        /// 사용자에게 내부 열거형 이름을 보이지 않으면서 진단은 잃지 않으려는 자리다.
+        /// </summary>
+        public string FailureDetail;
 
         // --- 전체 결과 ---
 
@@ -54,5 +82,8 @@ namespace GetOut.UI
 
         /// <summary>그릴 것이 있는가.</summary>
         public bool HasAnything => IsShown;
+
+        /// <summary>실패 배너를 그리는가.</summary>
+        public bool HasFailure => !string.IsNullOrEmpty(FailureText);
     }
 }

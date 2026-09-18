@@ -131,10 +131,16 @@ namespace GetOut.UI
             Displayed = p; _root.SetActive(true);
             _pose.SetPositionAndRotation(p.Position, p.Rotation);
             foreach (var model in _models) model.Value.SetActive(model.Key == p.Kind);
-            // 새 계약이 있으면 종류별 예외 없이 전부 표시한다. 옛 생성자는 기존 구 표시 정책을 유지한다.
             var primary = p.ShapeCount > 0 ? p.Shapes[0] : TrapDetectionShape.Sphere(p.DetectionCenter, p.DetectionRadius);
-            bool showsSphere = p.ShapeCount > 0 ? ValidShape(primary) && primary.Kind == TrapDetectionShapeKind.Sphere : _sphereKinds.Contains(p.Kind);
-            if (showsSphere) { _sphere.position = primary.Center; _sphere.rotation = primary.Rotation; _sphere.localScale = Vector3.one * primary.Radius; }
+            // 감지 범위 구는 그리지 않는다 (사용자 결정 2026-09-18).
+            //
+            // ★ 카탈로그의 ShowsDetectionSphere 는 이미 주먹·밀가루에서 0 이었는데, 형상 계약(422)이
+            // 들어오면서 ShapesFor 의 첫 형상이 언제나 구가 되어 그 설정이 사문화됐다 — 끄기로 해 둔
+            // 함정에서도 위도·경도 와이어 구가 떴다. 설치 자리를 고르는 동안 화면을 가리는 쪽이 컸다.
+            //
+            // <b>구 밖의 부피는 그대로 그린다</b>(DrawExtraRanges) — 주먹의 박스·밀가루의 낙하 기둥은
+            // 범위 장식이 아니라 「어디까지 맞는가」라서, 자리를 고르는 데 실제로 쓰인다.
+            bool showsSphere = false;
             _sphere.gameObject.SetActive(showsSphere);
             DrawExtraRanges(p);
             var normal = p.SurfaceNormal.normalized;
@@ -193,7 +199,9 @@ namespace GetOut.UI
             for (int i = 0; i < _extraRanges.Count; i++)
             {
                 var filter = _extraRanges[i];
-                bool visible = i < count && ValidShape(preview.Shapes[i + 1]);
+                // 구는 여기서도 뺀다 — 첫 형상만 끄고 추가 형상의 구를 남기면 같은 것이 반쯤 남는다.
+                bool visible = i < count && ValidShape(preview.Shapes[i + 1])
+                    && preview.Shapes[i + 1].Kind != TrapDetectionShapeKind.Sphere;
                 filter.gameObject.SetActive(visible);
                 if (!visible) continue;
                 var shape = preview.Shapes[i + 1];

@@ -287,58 +287,12 @@ namespace GetOut.Interaction.Network
         // 형제를 가르는 기준은 구조가 아니라 <b>부피</b>다. 같은 묶음 아래 놓인 탁자·소품까지
         // 지우면 안 되므로, 꺼진 타일의 경계 안에 들어오는 것만 고른다. 맵이 바닥을 몇 장으로
         // 쪼개 두든 그 규칙은 그대로 성립한다.
-        private Renderer[] CollectTileRenderers(Bounds tileBounds)
-        {
-            Transform group = _tileCollider.transform.parent != null
-                ? _tileCollider.transform.parent
-                : _tileCollider.transform;
-            Bounds room = tileBounds;
-            room.Expand(TileRendererMargin);
-            var kept = new System.Collections.Generic.List<Renderer>();
-            foreach (Renderer renderer in group.GetComponentsInChildren<Renderer>(includeInactive: false))
-            {
-                if (renderer.transform.IsChildOf(_tileCollider.transform)
-                    || room.Contains(renderer.bounds.min) && room.Contains(renderer.bounds.max))
-                {
-                    kept.Add(renderer);
-                }
-            }
-            return kept.ToArray();
-        }
+        // 규칙은 FloorTileVisual 에 있다 — 바운스 패드의 천장 자국(BounceCeilingView)과 같은 눈으로 고른다.
+        private Renderer[] CollectTileRenderers(Bounds tileBounds) =>
+            FloorTileVisual.CollectRenderers(_tileCollider, tileBounds);
 
-        // 무늬 판은 타일 윗면·아랫면에 딱 붙어 있어 경계를 조금이라도 넘으면 걸러진다.
-        private const float TileRendererMargin = 0.1f;
-
-        // 타일을 보이게/안 보이게.
-        //
-        // <b>Renderer.enabled 를 쓰면 혼자서는 못 이긴다.</b> 멀티피어에서는 씬의 렌더러마다
-        // Fusion 이 RunnerVisibilityLink 를 붙여 "이 러너에게 보일 것인가"를 자기가 관리하는데,
-        // 가시성이 다시 평가될 때마다(오브젝트 스폰·러너 추가 등) 링크가 자기 DefaultState 를
-        // 렌더러에 도로 써 넣는다. 그래서 구멍을 뚫어 놓고 다른 함정 하나만 더 깔아도 바닥이
-        // 되살아났다 — 2026-09-13 플레이의 "씬에 있는 바닥은 안 사라지네"가 이것이다.
-        // 링크가 있으면 링크에게 말한다(DefaultState 까지 바꿔야 재평가를 견딘다).
-        private static void SetVisible(Renderer[] renderers, bool visible)
-        {
-            if (renderers == null)
-            {
-                return;
-            }
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                Renderer renderer = renderers[i];
-                if (renderer == null)
-                {
-                    continue;
-                }
-                RunnerVisibilityLink link = renderer.GetComponent<RunnerVisibilityLink>();
-                if (link != null)
-                {
-                    link.DefaultState = visible;
-                    link.SetEnabled(visible);
-                    continue;
-                }
-                renderer.enabled = visible;
-            }
-        }
+        // 타일을 보이게/안 보이게 — RunnerVisibilityLink 처리까지 FloorTileVisual 이 맡는다.
+        private static void SetVisible(Renderer[] renderers, bool visible) =>
+            FloorTileVisual.SetVisible(renderers, visible);
     }
 }
