@@ -232,7 +232,7 @@ namespace GetOut.Interaction.Network
             // 소켓의 월드 회전을 덮어써도 그대로 손을 따라간다.
             //
             // 길이 오프셋(z)은 모형이 소켓 안에서 들고 있으므로 자동으로 몸 기준이 된다.
-            _socket.localPosition = new Vector3(0f, GripOf(_applied).LocalPosition.y, 0f);
+            _socket.localPosition = new Vector3(0f, GripFor(_applied).LocalPosition.y, 0f);
             _socket.localRotation = RestCorrection;
         }
 
@@ -660,7 +660,7 @@ namespace GetOut.Interaction.Network
             _model = InstantiateVisualOnly(source, socket);
             _model.name = "Held_" + kind;
 
-            Grip grip = GripOf(kind);
+            Grip grip = GripFor(kind);
             // 한 손 물건은 y(손바닥 오프셋)를 소켓이 든다 — 그 값만 손 뼈 축에 남아야 해서다.
             // 두 손 물건(총)은 소켓 자체를 조준 각도로 세우므로 예전처럼 한 벡터로 둔다.
             _model.transform.localPosition = grip.TwoHanded
@@ -968,10 +968,49 @@ namespace GetOut.Interaction.Network
                 // 0.55 에서는 손 안에 파묻혀 띄는지 안 띄는지가 안 보였다(사용자 지적).
                 case HeldItemKind.CableTie:
                     return new Grip(new Vector3(0f, 0.05f, 0.14f), Vector3.zero, 0.8f);
+                // 이 값은 <b>남의 화면 기준</b>이다. 내 눈앞에서는 같은 크기가 손을 덮어서, 1인칭만
+                // 따로 잡는다(FirstPersonGripOf).
                 // 여기 오는 종류(락픽·함정)는 모형이 없어 실제로는 안 쓰인다 — 새 모형이 생겼을 때의 기본값.
                 default:
                     return new Grip(new Vector3(0f, 0f, 0.10f), Vector3.zero, 0.6f);
             }
+        }
+
+        // <b>내 화면(1인칭 팔)에서만 다른 값을 쓰는 종류 — 지금은 케이블타이 하나다.</b>
+        //
+        // 두 화면은 도구를 다른 거리에서 본다. 3인칭은 몇 미터 밖이고 1인칭은 렌즈에서 0.3m 다. 같은
+        // 크기가 저기서는 겨우 읽히고 여기서는 손을 덮는다. 케이블타이가 그랬다: 3인칭에서 안 보인다는
+        // 지적에 0.55 → 0.8 로 키웠는데(위 주석), 1인칭에서 재 보니 가장 긴 변이 0.23m 에 손바닥에서
+        // 0.15m 나 떠 있었다(실측 2026-09-18). 0.45 로 줄이고 앞으로 미는 양도 0.06 으로 당기면 0.13m —
+        // 실제 타이 묶음만 하고 손가락에 붙는다.
+        //
+        // 3인칭 값은 그대로 둔다. 남의 화면에서 작아지면 09-17 에 고친 그 문제로 돌아간다.
+        //
+        // <b>다른 종류는 여기 넣지 않는다</b>(사용자 지시 2026-09-18). 프라이팬과 방망이도 한 번 넣었다가
+        // 되돌렸다 — 도구를 든 모습은 예전 그대로 두기로 했다.
+        private static bool FirstPersonGripOf(HeldItemKind kind, out Grip grip)
+        {
+            switch (kind)
+            {
+                case HeldItemKind.CableTie:
+                    grip = new Grip(new Vector3(0f, 0.03f, 0.06f), Vector3.zero, 0.45f);
+                    return true;
+                default:
+                    grip = default(Grip);
+                    return false;
+            }
+        }
+
+        // 지금 이 모형이 <b>내 1인칭 팔</b>에 달려 있는가. 소켓을 1인칭 손으로 옮기는 조건과 같다
+        // (ReparentSocketForFirstPerson) — 입력 권한이 있는 아바타만 1인칭 팔을 세운다.
+        private Grip GripFor(HeldItemKind kind)
+        {
+            if (_networkObject != null && _networkObject.HasInputAuthority
+                && FirstPersonGripOf(kind, out Grip mine))
+            {
+                return mine;
+            }
+            return GripOf(kind);
         }
 
         // <b>외형만 복제한다 — 프리팹에 붙은 나머지는 전부 떼어 낸다.</b>
