@@ -137,7 +137,17 @@ namespace GetOut.Interaction.Network
             }
             Bounds bounds = tile.bounds;
             Vector3 top = new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
-            Quaternion rotation = SurfaceRotation(Vector3.up, placer.forward);
+            // <b>설치자 정면으로 돌리지 않는다 — 타일 축에 맞춘다.</b>
+            //
+            // 붕괴가 끄는 것은 조준점 둘레가 아니라 <b>딛고 선 타일 하나</b>이고, 그 타일의 경계는
+            // 월드 축에 정렬된 AABB(Collider.bounds)다. 고스트만 설치자 정면으로 돌리면 네모난 타일
+            // 위에 <b>비스듬히 돌아간 네모</b>가 얹혀, 서 있는 각도에 따라 마름모로 보인다
+            // (사용자 지적 2026-09-18 "바닥붕괴 설치할 때 왜 마름모로 되냐").
+            //
+            // 보이는 네모와 실제로 꺼지는 네모가 같아야 한다 — 그래서 자리(top)를 타일 중심으로
+            // 옮긴 것과 같은 이유로 각도도 타일을 따른다. 다른 표면(벽·천장)은 이 갈래를 타지
+            // 않으므로 설치자 정면 정렬이 그대로다.
+            Quaternion rotation = SurfaceRotation(Vector3.up, Vector3.forward);
             TrapPlacementSite facts = MeasureFacts(top, Vector3.up, tile, placer, detectionRadius, in settings, physics);
             return new TrapSiteMeasurement(true, top, Vector3.up, rotation, tile, facts, true, bounds);
         }
