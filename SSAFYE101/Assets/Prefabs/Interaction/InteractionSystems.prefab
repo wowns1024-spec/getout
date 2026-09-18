@@ -81,8 +81,9 @@ MonoBehaviour:
   _carSeatCount: 4
   _trapMaxCarried: 28
   _trapMaxActivePlacements: 16
-  _trapPlaceHoldSeconds: 2
+  _trapPlaceHoldSeconds: 0.01
   _trapRetrieveHoldSeconds: 1
+  _trapPlacementDistance: 4
   _trapMinPlayerDistance: 1
   _trapMinTrapSpacing: 0.5
   _legoDetectionRadius: 0.5
@@ -90,17 +91,50 @@ MonoBehaviour:
   _legoMoveSpeedMultiplier: 0.7
   _legoEffectSeconds: 3
   _trapStumbleSeconds: 0.3
-  _punchStunSeconds: 0.9
-  _punchDetectionRadius: 1.2
-  _flourDetectionRadius: 1.145
   _bananaDetectionRadius: 0.5
   _bananaArmingSeconds: 1
   _bananaKnockbackMeters: 6
   _knockbackSpeedPerMeter: 6.91
+  _punchDetectionRadius: 1.2
+  _punchArmingSeconds: 1
+  _punchKnockbackMeters: 6
+  _punchRearmSeconds: 0.9
+  _punchStunSeconds: 0.9
+  _collapseDetectionRadius: 0.6
+  _collapseArmingSeconds: 1
+  _flourDetectionRadius: 1.145
+  _flourArmingSeconds: 1
+  _bounceDetectionRadius: 0.6
+  _bounceArmingSeconds: 1
+  _bounceLaunchSpeed: 12
+  _bounceCeilingWindowSeconds: 3
+  _bounceStunSeconds: 1
+  _bounceRearmSeconds: 3
+  _flourCloudSeconds: 15
+  _flourHitDamage: 10
+  _legoHitDamage: 5
+  _punchHitDamage: 10
+  _bounceHitDamage: 15
+  _trapStaggerSeconds: 1
   _slimeDetectionRadius: 0.5
   _slimeArmingSeconds: 1
   _slimeMoveSpeedMultiplier: 0.5
   _slimeEffectSeconds: 1.5
+  _tranquilizerRange: 25
+  _taserRange: 15
+  _rangedReuseSeconds: 0.6
+  _fryingPanReach: 2.4
+  _baseballBatReach: 2.6
+  _meleeCastRadius: 0.5
+  _fryingPanReuseSeconds: 0.35
+  _baseballBatReuseSeconds: 1.2
+  _fryingPanDamage: 25
+  _baseballBatDamage: 35
+  _fryingPanKnockbackMeters: 1
+  _baseballBatKnockbackMeters: 3
+  _trapAimRange: 4
+  _trapSiteSearchRadius: 3
+  _trapObstructionClearance: 0.05
   _matchElapsedSecondsStub: 330
 --- !u!114 &3375543315346416687
 MonoBehaviour:
@@ -133,6 +167,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.NetworkMatchAuthority
   _context: {fileID: 6457749986392275417}
+  _removeAvatarOnEscape: 1
   _EndReasonState: 0
   _HomeownerWins:
     RawValue: 0
