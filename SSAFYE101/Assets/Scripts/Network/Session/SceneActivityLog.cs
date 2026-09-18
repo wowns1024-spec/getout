@@ -99,11 +99,15 @@ namespace GetOut.Network
         /// </para>
         /// </param>
         /// <param name="tick">틱. <b><c>null</c> 은 「러너가 없다」는 뜻이다.</b> 0 은 유효한 틱이라 0 으로 채우면 안 된다.</param>
+        /// <param name="sceneCount">
+        /// <b>이 사건이 끝난 뒤 열려 있는 씬의 수.</b> 뜻은 <see cref="Unloaded"/> 와 같다 —
+        /// 두 줄이 같은 칸 이름으로 다른 시점을 재면 읽는 사람이 조용히 틀리게 비교한다.
+        /// </param>
         public static string Loaded(
             string sceneName, int buildIndex, int sceneHandle,
-            LoadSceneMode mode, MatchPhase? phase, bool phaseObservedNow, int? tick)
+            LoadSceneMode mode, MatchPhase? phase, bool phaseObservedNow, int? tick, int sceneCount)
             => $"씬 로드 — 이름={Name(sceneName)} 번호={buildIndex} 모드={Mode(mode)} " +
-               $"국면={Phase(phase, phaseObservedNow)} 틱={Tick(tick)} 핸들={sceneHandle}";
+               $"국면={Phase(phase, phaseObservedNow)} 틱={Tick(tick)} 핸들={sceneHandle} 씬수={sceneCount}";
 
         /// <summary>
         /// 씬이 내려갔다. <b>모드 칸이 없다</b> — 유니티가 해체에는 주지 않는다.
@@ -116,11 +120,20 @@ namespace GetOut.Network
         /// 경기 백엔드가 이미 놓여 그 순간에는 물어볼 곳이 없다.
         /// </param>
         /// <param name="tick">틱. <c>null</c> 은 「러너가 없다」 — <see cref="Loaded"/> 와 같다.</param>
+        /// <param name="sceneCount">
+        /// <b>이 사건이 끝난 뒤 열려 있는 씬의 수.</b>
+        ///
+        /// <para>
+        /// ★ <b>해체 알림에서 이 값이 그 씬을 이미 뺀 수인지는 실측으로 확인했다</b> —
+        /// 부르는 쪽 주석에 그 결과가 있다. 유니티 문서가 답하지 않는 자리라
+        /// 숫자를 보고 정했다 (S15P21E101-467).
+        /// </para>
+        /// </param>
         public static string Unloaded(
             string sceneName, int buildIndex, int sceneHandle,
-            MatchPhase? phase, bool phaseObservedNow, int? tick)
+            MatchPhase? phase, bool phaseObservedNow, int? tick, int sceneCount)
             => $"씬 해체 — 이름={Name(sceneName)} 번호={buildIndex} " +
-               $"국면={Phase(phase, phaseObservedNow)} 틱={Tick(tick)} 핸들={sceneHandle}";
+               $"국면={Phase(phase, phaseObservedNow)} 틱={Tick(tick)} 핸들={sceneHandle} 씬수={sceneCount}";
 
         /// <summary>
         /// 기록을 시작했다 — 이 줄 <b>뒤부터</b> 씬 활동이 남는다.

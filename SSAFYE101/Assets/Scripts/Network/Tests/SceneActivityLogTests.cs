@@ -23,20 +23,20 @@ namespace GetOut.Network.Tests
         public void 로드는_Single_모드를_그대로_적는다()
         {
             var line = SceneActivityLog.Loaded(
-                "Lobby", 1, -7162, LoadSceneMode.Single, MatchPhase.Preparation, true, 847);
+                "Lobby", 1, -7162, LoadSceneMode.Single, MatchPhase.Preparation, true, 847, 3);
 
             Assert.That(line, Is.EqualTo(
-                "씬 로드 — 이름=Lobby 번호=1 모드=Single 국면=Preparation 틱=847 핸들=-7162"));
+                "씬 로드 — 이름=Lobby 번호=1 모드=Single 국면=Preparation 틱=847 핸들=-7162 씬수=3"));
         }
 
         [Test]
         public void 로드는_Additive_모드를_그대로_적는다()
         {
             var line = SceneActivityLog.Loaded(
-                "Game Main", 2, -7176, LoadSceneMode.Additive, MatchPhase.Intrusion, true, 9242);
+                "Game Main", 2, -7176, LoadSceneMode.Additive, MatchPhase.Intrusion, true, 9242, 3);
 
             Assert.That(line, Is.EqualTo(
-                "씬 로드 — 이름=Game Main 번호=2 모드=Additive 국면=Intrusion 틱=9242 핸들=-7176"));
+                "씬 로드 — 이름=Game Main 번호=2 모드=Additive 국면=Intrusion 틱=9242 핸들=-7176 씬수=3"));
         }
 
         // ── 열거형에 없는 모드 ────────────────────────────────────────
@@ -49,7 +49,7 @@ namespace GetOut.Network.Tests
         public void 정의되지_않은_모드는_숫자에_꼬리표를_단다()
         {
             var line = SceneActivityLog.Loaded(
-                "Bootstrap", 0, -74, (LoadSceneMode)2, null, false, null);
+                "Bootstrap", 0, -74, (LoadSceneMode)2, null, false, null, 3);
 
             Assert.That(line, Does.Contain($"모드=2{SceneActivityLog.UnnamedMode}"));
         }
@@ -60,7 +60,7 @@ namespace GetOut.Network.Tests
         public void 정의되지_않은_모드도_숫자를_지우지_않는다()
         {
             var line = SceneActivityLog.Loaded(
-                "Bootstrap", 0, -74, (LoadSceneMode)7, null, false, null);
+                "Bootstrap", 0, -74, (LoadSceneMode)7, null, false, null, 3);
 
             Assert.That(line, Does.Contain("모드=7"));
             Assert.That(line, Does.Not.Contain("모드=Single"),
@@ -72,7 +72,7 @@ namespace GetOut.Network.Tests
         {
             foreach (var mode in new[] { LoadSceneMode.Single, LoadSceneMode.Additive })
             {
-                var line = SceneActivityLog.Loaded("A", 0, 1, mode, null, false, null);
+                var line = SceneActivityLog.Loaded("A", 0, 1, mode, null, false, null, 3);
 
                 Assert.That(line, Does.Contain($"모드={mode} "));
                 Assert.That(line, Does.Not.Contain(SceneActivityLog.UnnamedMode), line);
@@ -82,12 +82,53 @@ namespace GetOut.Network.Tests
         [Test]
         public void 해체는_모드_칸이_없다()
         {
-            var line = SceneActivityLog.Unloaded("Lobby", 1, -7162, MatchPhase.Preparation, true, 847);
+            var line = SceneActivityLog.Unloaded("Lobby", 1, -7162, MatchPhase.Preparation, true, 847, 3);
 
             Assert.That(line, Is.EqualTo(
-                "씬 해체 — 이름=Lobby 번호=1 국면=Preparation 틱=847 핸들=-7162"));
+                "씬 해체 — 이름=Lobby 번호=1 국면=Preparation 틱=847 핸들=-7162 씬수=3"));
             Assert.That(line, Does.Not.Contain("모드"),
                 "해체에는 유니티가 모드를 주지 않는다. 칸이 생겼다면 없는 값을 지어낸 것이다.");
+        }
+
+        // ── 씬수 칸 ───────────────────────────────────────────────────
+        //
+        // ★ 같은 타입(int) 인자가 셋이라 자리가 바뀌어도 컴파일된다 —
+        //   번호·핸들·씬수. 로그에는 그럴듯한 숫자가 찍히고 읽는 사람이 핸들을 씬수로 읽는다.
+        //   그래서 셋을 서로 다른 값으로 주고 칸마다 값을 따로 확인한다 (S15P21E101-467).
+
+        [Test]
+        public void 로드의_세_숫자가_제_칸에_들어간다()
+        {
+            var line = SceneActivityLog.Loaded(
+                "Game Main", 2, -8222, LoadSceneMode.Additive, MatchPhase.Intrusion, true, 9242, 3);
+
+            Assert.That(line, Does.Contain("번호=2 "), line);
+            Assert.That(line, Does.Contain("핸들=-8222 "), line);
+            Assert.That(line, Does.Contain("씬수=3"), line);
+        }
+
+        [Test]
+        public void 해체의_세_숫자가_제_칸에_들어간다()
+        {
+            var line = SceneActivityLog.Unloaded(
+                "Game Main", 2, -8222, MatchPhase.Ended, true, 9242, 3);
+
+            Assert.That(line, Does.Contain("번호=2 "), line);
+            Assert.That(line, Does.Contain("핸들=-8222 "), line);
+            Assert.That(line, Does.Contain("씬수=3"), line);
+        }
+
+        // 두 줄이 같은 칸 이름을 쓰므로 뜻도 같아야 한다 — 「그 사건이 끝난 뒤 열린 씬 수」.
+        // 자리까지 같게 두면 로그를 훑을 때 눈이 같은 위치를 본다.
+        [Test]
+        public void 씬수는_두_줄에서_같은_자리에_온다()
+        {
+            var loaded = SceneActivityLog.Loaded(
+                "A", 0, 1, LoadSceneMode.Single, MatchPhase.Preparation, true, 0, 4);
+            var unloaded = SceneActivityLog.Unloaded("A", 0, 1, MatchPhase.Preparation, true, 0, 4);
+
+            Assert.That(loaded, Does.EndWith("씬수=4"), loaded);
+            Assert.That(unloaded, Does.EndWith("씬수=4"), unloaded);
         }
 
         // ── 국면 세 상태 ──────────────────────────────────────────────
@@ -99,7 +140,7 @@ namespace GetOut.Network.Tests
         public void 국면을_한_번도_못_봤으면_없음이다()
         {
             var line = SceneActivityLog.Loaded(
-                "Lobby", 1, -7162, LoadSceneMode.Single, null, false, null);
+                "Lobby", 1, -7162, LoadSceneMode.Single, null, false, null, 3);
 
             Assert.That(line, Does.Contain($"국면={SceneActivityLog.NoPhase}"));
             Assert.That(line, Does.Not.Contain("국면=Preparation"),
@@ -111,7 +152,7 @@ namespace GetOut.Network.Tests
         [Test]
         public void 지금_못_물으면_마지막_값에_꼬리표를_단다()
         {
-            var line = SceneActivityLog.Unloaded("Lobby", 1, -113914, MatchPhase.Ended, false, 14995);
+            var line = SceneActivityLog.Unloaded("Lobby", 1, -113914, MatchPhase.Ended, false, 14995, 3);
 
             Assert.That(line, Does.Contain($"국면=Ended{SceneActivityLog.StalePhaseMark}"));
         }
@@ -119,7 +160,7 @@ namespace GetOut.Network.Tests
         [Test]
         public void 지금_물어본_국면에는_꼬리표가_없다()
         {
-            var line = SceneActivityLog.Unloaded("Game Main", 2, -7176, MatchPhase.Ended, true, 22288);
+            var line = SceneActivityLog.Unloaded("Game Main", 2, -7176, MatchPhase.Ended, true, 22288, 3);
 
             Assert.That(line, Does.Contain("국면=Ended "));
             Assert.That(line, Does.Not.Contain(SceneActivityLog.StalePhaseMark),
@@ -134,7 +175,7 @@ namespace GetOut.Network.Tests
         public void 틱을_못_물으면_없음이다()
         {
             var line = SceneActivityLog.Loaded(
-                "Bootstrap", 0, 5, LoadSceneMode.Single, null, false, null);
+                "Bootstrap", 0, 5, LoadSceneMode.Single, null, false, null, 3);
 
             Assert.That(line, Does.Contain($"틱={SceneActivityLog.NoTick}"));
         }
@@ -142,8 +183,8 @@ namespace GetOut.Network.Tests
         [Test]
         public void 틱_0_은_없음과_다른_줄이_된다()
         {
-            var 없음 = SceneActivityLog.Loaded("A", 0, 1, LoadSceneMode.Single, null, false, null);
-            var 영 = SceneActivityLog.Loaded("A", 0, 1, LoadSceneMode.Single, null, false, 0);
+            var 없음 = SceneActivityLog.Loaded("A", 0, 1, LoadSceneMode.Single, null, false, null, 3);
+            var 영 = SceneActivityLog.Loaded("A", 0, 1, LoadSceneMode.Single, null, false, 0, 3);
 
             Assert.That(영, Does.Contain("틱=0"));
             Assert.That(없음, Is.Not.EqualTo(영),
@@ -157,7 +198,7 @@ namespace GetOut.Network.Tests
         [Test]
         public void 이름이_비면_표시로_바꾼다()
         {
-            var line = SceneActivityLog.Unloaded(string.Empty, -1, 12345, MatchPhase.Ended, false, 22288);
+            var line = SceneActivityLog.Unloaded(string.Empty, -1, 12345, MatchPhase.Ended, false, 22288, 3);
 
             Assert.That(line, Does.Contain($"이름={SceneActivityLog.NamelessScene}"));
             Assert.That(line, Does.Not.Contain("이름= "),
@@ -168,7 +209,7 @@ namespace GetOut.Network.Tests
         public void 이름이_null_이어도_던지지_않는다()
         {
             Assert.That(
-                () => SceneActivityLog.Loaded(null, 0, 1, LoadSceneMode.Single, MatchPhase.Preparation, true, 0),
+                () => SceneActivityLog.Loaded(null, 0, 1, LoadSceneMode.Single, MatchPhase.Preparation, true, 0, 3),
                 Throws.Nothing,
                 "로그를 만들다 던지면 그 예외가 씬 콜백 사슬을 끊는다.");
         }
@@ -178,8 +219,8 @@ namespace GetOut.Network.Tests
         [Test]
         public void 두_머리말은_서로의_접두사가_아니다()
         {
-            var loaded = SceneActivityLog.Loaded("A", 0, 1, LoadSceneMode.Single, MatchPhase.Preparation, true, 0);
-            var unloaded = SceneActivityLog.Unloaded("A", 0, 1, MatchPhase.Preparation, true, 0);
+            var loaded = SceneActivityLog.Loaded("A", 0, 1, LoadSceneMode.Single, MatchPhase.Preparation, true, 0, 3);
+            var unloaded = SceneActivityLog.Unloaded("A", 0, 1, MatchPhase.Preparation, true, 0, 3);
 
             Assert.That(loaded.StartsWith("씬 로드 —"), Is.True);
             Assert.That(unloaded.StartsWith("씬 해체 —"), Is.True);

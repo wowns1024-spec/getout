@@ -3634,9 +3634,12 @@ namespace GetOut.Network
         {
             var phase = PhaseForLog(out var observedNow);
 
+            // 씬수는 여기서 읽는다 — 로그 조립은 유니티를 안 보는 순수 함수로 둔다.
+            // 이 콜백은 그 씬이 올라온 뒤에 오므로 이 값에 방금 열린 씬이 포함된다.
             Debug.Log(
                 SceneActivityLog.Loaded(
-                    scene.name, scene.buildIndex, scene.handle, mode, phase, observedNow, TickForLog()),
+                    scene.name, scene.buildIndex, scene.handle, mode, phase, observedNow, TickForLog(),
+                    SceneManager.sceneCount),
                 this);
         }
 
@@ -3645,9 +3648,12 @@ namespace GetOut.Network
         {
             var phase = PhaseForLog(out var observedNow);
 
+            // ⚠️ 이 값이 「빠진 씬을 이미 뺀 수」인지는 유니티 문서가 답하지 않는다.
+            // ★ 실측으로 확인할 자리다 (S15P21E101-467) — 확인 결과를 이 줄 아래 적는다.
             Debug.Log(
                 SceneActivityLog.Unloaded(
-                    scene.name, scene.buildIndex, scene.handle, phase, observedNow, TickForLog()),
+                    scene.name, scene.buildIndex, scene.handle, phase, observedNow, TickForLog(),
+                    SceneManager.sceneCount),
                 this);
         }
 
