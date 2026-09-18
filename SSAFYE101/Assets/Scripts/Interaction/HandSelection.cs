@@ -37,8 +37,14 @@ namespace GetOut.Interaction
         }
 
         // 숫자키 n(1부터)이 가리키는 칸. 1 = 기본 무기, 2 = 자유 칸, 3 이상 = 예약(칸이 늘면 그때 배정).
-        // 칸이 비어 있으면 거짓 + EmptySlot — 손은 그대로 두고 "눌렀는데 아무 일도 없다"를 통지로 알린다.
         // 도구(빠루·락픽·가위)도 자유 칸에 있으면 들 수 있다 — 무기인지는 좌클릭 때 TryGetHeldWeapon이 가른다.
+        //
+        // <b>자유 칸은 비어 있어도 고를 수 있다</b>(사용자 결정 2026-09-18: "빈 자유 칸도 그냥 선택되게
+        // 해서 맨손인 걸 보여 줘야지"). 예전에는 비면 거짓 + EmptySlot 이라 손이 그대로였는데, 화면에
+        // 아무 표시가 없으니 "2번이 안 눌린다"로 읽혔다. 이제 고르면 맨손이 되고, 그 맨손이 곧 대답이다.
+        //
+        // 기본 무기 칸(1)과 예약 칸(3·4)은 그대로 거짓 + EmptySlot 이다. 1번은 지급 전에 고를 것이
+        // 없고 — 빈손은 2번이 맡는다 — 3·4 는 아직 아무 칸도 아니다.
         public static bool TrySelectSlot(EquipmentInventory inventory, int actorId, int slotNumber,
             out HandSlot slot, out InputDenyReason reason)
         {
@@ -57,13 +63,9 @@ namespace GetOut.Interaction
                     }
                     break;
                 case 2:
-                    if (inventory.TryGetDroppableItem(actorId, out _))
-                    {
-                        slot = HandSlot.FreeSlot;
-                        reason = InputDenyReason.None;
-                        return true;
-                    }
-                    break;
+                    slot = HandSlot.FreeSlot;
+                    reason = InputDenyReason.None;
+                    return true;
             }
             slot = HandSlot.BasicWeapon;
             reason = InputDenyReason.EmptySlot;
