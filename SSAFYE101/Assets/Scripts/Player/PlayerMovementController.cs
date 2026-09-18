@@ -54,6 +54,7 @@ namespace GetOut.Player
         // 배속 계산용. 상수 대신 클립에서 길이를 읽는다 — 클립을 갈아도 코드가 안 바뀌게
         [SerializeField] private AnimationClip attackSwingClip;
 
+        private bool wasSeated;   // 지난 틱 탑승 여부. CC 토글을 전이에만 돌리기 위해 (-429, J1 리뷰 ②③)
 
         private void Awake()
         {
@@ -162,26 +163,37 @@ namespace GetOut.Player
 
             // 탑승 중 갈래 (-429). 좌석 위치는 Interaction이 정하고 아바타를 옮기는 것은 Player다
             // (IInteractionStateQuery.IsSeated 주석: "아바타 위치는 Player 컨트롤러가 매 틱 덮어쓰기 때문").
-            //
+            
             // 계산기를 통째로 건너뛴다 — intent만 잠그면 좌석은 공중이라 isGrounded가 거짓이고,
-            // 중력이 매 틱 누적돼 내릴 때 그 속도로 땅에 꽂힌다. AnimVerticalVelocity(-167)가 그 값을 읽어
-            // 차 안에서 낙하 모션도 난다.
-            //
+            // 중력이 매 틱 누적돼 내릴 때 그 속도로 땅에 꽂힌다. Render의 VertSpeedId(280행)가
+            // VerticalVelocity를 읽으므로 차 안에서 낙하 모션도 난다.
+            
             // SeatRotation은 쓰지 않는다: PlayerLookController가 매 틱 몸통 yaw를 덮어쓰고(113줄),
             // 조수석·뒷좌석에서 운전석 NPC와 다른 탑승자를 봐야 하므로 시점은 플레이어 것이다. J3 공유 필요.
             if (interaction != null && interaction.IsSeated)
             {
-                controller.enabled = false;
+                // CC 토글은 착석 첫 틱에만. 좌석 중에는 Move를 부르지 않으므로 그 사이 캐시가 읽히지 않는다.
+                // 매 틱 껐다 켜면 OnTriggerExit가 매 틱 나가 트랩 겹침 판정을 흔든다 (J1 리뷰 ②③)
+                if (!wasSeated) controller.enabled = false;
                 transform.position = interaction.SeatPosition;
-                controller.enabled = true;
+                if (!wasSeated) controller.enabled = true;
+
+                wasSeated = true;
                 VerticalVelocity = 0f; KnockbackVelocity = Vector3.zero; PendingLaunch = 0f;
                 AnimIsGrounded = true;
-                AnimMoveDir = Vector2.zero; 
+                AnimMoveDir = Vector2.zero;
                 AnimIsRunning = false;
 
                 return;   // 계산기·Move 건너뜀
             }
 
+            // 하차 전이 — 좌석 중 차가 움직여 CC 캐시가 뒤처져 있다. 아래 Move가 옛 자리에서 스윕을 시작하지 않게 재초기화
+            if (wasSeated)
+            {
+                controller.enabled = false;
+                controller.enabled = true;
+                wasSeated = false;
+            }
             // 입력 수신
             //         if (GetInput(out PlayerInputData data)) { ... }
             //         실패하면 입력 없이 진행 — 아래 참고
