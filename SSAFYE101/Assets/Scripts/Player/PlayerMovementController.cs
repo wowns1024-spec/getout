@@ -28,6 +28,7 @@ namespace GetOut.Player
 
 
         private CharacterController controller;
+        private float groudedStepOffset;  // 접지 시 복원할 원래 단차 높이 (-449)
         private NetworkTransform networkTransform;   // 낙하 복귀 텔레포트용 — Spawned에서 캐싱
         private bool lastOverGround;                 // OnGUI 표시용 — FUN에서 갱신 (OnGUI는 프레임당 여러 번 돌아 레이캐스트 금지)
         private PlayerHealthController health;
@@ -54,13 +55,14 @@ namespace GetOut.Player
         // 배속 계산용. 상수 대신 클립에서 길이를 읽는다 — 클립을 갈아도 코드가 안 바뀌게
         [SerializeField] private AnimationClip attackSwingClip;
 
-        private bool wasSeated;   // 지난 틱 탑승 여부. CC 토글을 전이에만 돌리기 위해 (-429, J1 리뷰 ②③)
+        private bool wasSeated;   // 지난 틱 탑승 여부. CC 토글을 착석·하차 전이에만 돌린다 (-429, J1 리뷰 ②③)
 
         private void Awake()
         {
             // controller 캐싱은 여기 남겨도 된다.
             // 네트워크와 무관한 로컬 컴포넌트 참조이기 때문.
             controller = GetComponent<CharacterController>();
+            groudedStepOffset = controller.stepOffset;
             animator = GetComponentInChildren<Animator>();
         }
 
@@ -242,6 +244,14 @@ namespace GetOut.Player
             KnockbackVelocity = state.knockbackVelocity;
             PendingLaunch = state.pendingLaunch;
 
+            // 공중에서는 단차 오르기를 끈다 (-449, J3 요청). 붕괴 함정으로 발밑이 사라진 순간 이미 비접지인데
+            // stepOffset 0.3이 살아 있으면, 넉백으로 밀려가는 동안(바나나 약 41m/s) 구멍 건너편 타일 모서리를
+            // 계단으로 밟고 올라서 떨어지지 않는다. 4m 타일 통과가 약 0.1초인데 0.3m 낙하에는 0.25초가 필요하다(J3 계측).
+            // Move 앞에 둔다 — stepOffset은 이번 Move의 스윕이 읽는 값이라 뒤에 두면 한 틱 늦는다.
+            // controller.isGrounded 자체가 지난 Move의 결과라 판정은 한 틱 뒤처지지만, 60Hz에서 한 틱은
+            // 넉백 41m/s 기준 약 0.7m — 타일 한 변 2~4m 안이라 수용 가능.
+            controller.stepOffset = controller.isGrounded ? groudedStepOffset : 0f;
+            
             controller.Move(transform.TransformDirection(displacement)
                 + state.knockbackVelocity * Runner.DeltaTime);
 
