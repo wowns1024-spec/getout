@@ -36838,6 +36838,7 @@ MonoBehaviour:
   _trapPlacementDistance: 4
   _collapseFootprintMeters: 4
   _bounceCeilingHoleMeters: 2
+  _isPracticeRange: 1
   _trapMinPlayerDistance: 1
   _trapMinTrapSpacing: 0.5
   _legoDetectionRadius: 0.5

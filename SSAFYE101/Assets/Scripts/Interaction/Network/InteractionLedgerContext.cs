@@ -65,6 +65,18 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _bounceCeilingHoleMeters = 2f;
 
         public float CollapseFootprintMeters => _collapseFootprintMeters;
+
+        // <b>이 장부가 연습장인가</b> — 대기방(로비 축구장)만 참이다.
+        //
+        // 참이면 경기 전(경과 음수)에도 쏠 수 있고 탄약이 줄지 않는다. 거짓이면 원문대로
+        // "준비 시간에는 양측의 공격과 피해 판정을 비활성화한다"가 그대로 산다.
+        //
+        // 예전에는 이 둘을 「경과가 음수인가」 하나로 갈랐다. 그래서 대기방을 열었더니 본게임의
+        // 준비 60초까지 같이 열려 무한사격이 됐다(사용자 지적 2026-09-18). 자리가 다르면 신호도
+        // 달라야 한다 — 로비 장부만 이 값을 켠다.
+        [SerializeField] private bool _isPracticeRange;
+
+        public bool IsPracticeRange => _isPracticeRange;
         public float BounceCeilingHoleMeters => _bounceCeilingHoleMeters;
         [SerializeField] private float _trapMinPlayerDistance = 1f;
         // "서로 다른 함정의 트리거 경계 사이에는 최소 0.5m 간격을 둔다" — 원문 값.
@@ -554,7 +566,7 @@ namespace GetOut.Interaction.Network
                 _fryingPanDamage, _baseballBatDamage,
                 _fryingPanKnockbackMeters, _baseballBatKnockbackMeters);
             WeaponAmmo = new WeaponAmmoLedger(weaponSettings);
-            WeaponRule = new WeaponUseRule(WeaponAmmo, Restraints, MoneyBag, CarSeats, weaponSettings);
+            WeaponRule = new WeaponUseRule(WeaponAmmo, Restraints, MoneyBag, CarSeats, weaponSettings, _isPracticeRange);
             Equipment = new EquipmentInventory(Restraints, MoneyBag, CarSeats,
                 new EquipmentInventorySettings(_generalSlots, _repickupBlockSeconds, _maxInteractDistance, _cableTieMaxStack));
             Doors = new DoorLedger(Restraints, CarSeats, new DoorSettings(_maxInteractDistance));
