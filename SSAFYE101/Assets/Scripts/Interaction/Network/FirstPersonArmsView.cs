@@ -253,7 +253,10 @@ namespace GetOut.Interaction.Network
 
         // 젖히는 각도 — 총구가 들리는 만큼이다(사용자 요청 2026-09-18 "총구도 팔에 맞게 젖히게").
         // 총과 두 손이 <b>같은 각도로</b> 돌아 팔이 총을 따라간다. 너무 키우면 총이 하늘을 보고 조준선이 없어진다.
-        public static float RecoilPitchDegrees = 9f;
+        //
+        // 9도로 넣었다가 15도로 올렸다(사용자 확인: 화면에서 너무 얌전했다). 실기에서 잰 값은 설정 각도보다
+        // 한 도쯤 작다 — 손을 IK 로 다시 풀면서 조금 깎인다.
+        public static float RecoilPitchDegrees = 15f;
 
         // 원본 렌더러와 그 짝으로 세운 팔 렌더러. 원본이 꺼지면 팔도 꺼져야 해서 짝을 들고 있는다.
         private readonly struct Pair
