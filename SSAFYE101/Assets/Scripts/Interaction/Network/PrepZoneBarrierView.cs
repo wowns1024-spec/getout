@@ -2,20 +2,27 @@ using UnityEngine;
 
 namespace GetOut.Interaction.Network
 {
-    // 준비 구역 결계 표시 — 평소에는 꺼져 있다가, 누군가 이 트리거(PrepBoundary_FenceLine)에
-    // 닿아 있는 동안만 대응하는 담벼락 시각효과를 켠다. FenceLine 콜라이더 자체는
-    // PrepZoneFenceLineActivator가 준비 60초 동안만 활성화하므로, 그 바깥 국면에는
-    // 트리거가 꺼져 있어 이 클래스도 자동으로 아무 반응을 하지 않는다.
-    //
-    // 콜라이더가 실제로 놓인 자리(FenceLine)에 붙어야 OnTrigger 콜백을 받을 수 있어서,
-    // 표시할 벽(PrepZoneBarrierVisual_*)과는 다른 오브젝트에 산다 — _wallRenderers로
-    // 그 벽의 렌더러를 참조한다.
+    // 준비 구역 담벼락 접촉 표시 — PrepZone_OuterBoundary(항시 활성 콜라이더)의
+    // 트리거 자식에 붙는다. 평소엔 꺼져 있다가, 실제로 닿아 있는 동안만 노란색.
+    // 국면은 보지 않는다 — OuterBoundary 콜라이더 자체가 경기 내내 항상 켜져 있어서
+    // 접촉 판정도 경기 내내 그대로 살아있어야 한다.
     public sealed class PrepZoneBarrierView : MonoBehaviour
     {
         [SerializeField] private Renderer[] _wallRenderers;
+        [SerializeField] private Color _contactBaseColor = new Color(1f, 0.82f, 0.15f, 0.85f);
+        [SerializeField] private Color _contactRimColor = new Color(1f, 0.95f, 0.6f, 1f);
+
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int RimColorId = Shader.PropertyToID("_RimColor");
 
         // 여러 명이 동시에 닿아 있어도 마지막 한 명이 떨어질 때까지는 계속 보여야 한다.
         private int _contactCount;
+        private MaterialPropertyBlock _propertyBlock;
+
+        private void Awake()
+        {
+            _propertyBlock = new MaterialPropertyBlock();
+        }
 
         private void OnTriggerEnter(Collider other)
         {
@@ -24,7 +31,7 @@ namespace GetOut.Interaction.Network
                 return;
             }
             _contactCount++;
-            SetVisible(true);
+            Apply(true);
         }
 
         private void OnTriggerExit(Collider other)
@@ -36,16 +43,14 @@ namespace GetOut.Interaction.Network
             _contactCount = Mathf.Max(0, _contactCount - 1);
             if (_contactCount == 0)
             {
-                SetVisible(false);
+                Apply(false);
             }
         }
 
-        // 콜라이더가 비활성화(준비 단계 밖)되면 물리가 OnTriggerExit 없이 접촉을 끊을 수
-        // 있다 — 다음 활성화 때 낡은 카운트로 시작하지 않도록 비활성화 시 초기화한다.
         private void OnDisable()
         {
             _contactCount = 0;
-            SetVisible(false);
+            Apply(false);
         }
 
         private static bool IsPlayer(Collider other)
@@ -53,17 +58,27 @@ namespace GetOut.Interaction.Network
             return other.GetComponent<CharacterController>() != null;
         }
 
-        private void SetVisible(bool visible)
+        private void Apply(bool visible)
         {
             if (_wallRenderers == null)
             {
                 return;
             }
+
             for (int i = 0; i < _wallRenderers.Length; i++)
             {
-                if (_wallRenderers[i] != null && _wallRenderers[i].enabled != visible)
+                Renderer renderer = _wallRenderers[i];
+                if (renderer == null)
                 {
-                    _wallRenderers[i].enabled = visible;
+                    continue;
+                }
+                renderer.enabled = visible;
+                if (visible)
+                {
+                    renderer.GetPropertyBlock(_propertyBlock);
+                    _propertyBlock.SetColor(BaseColorId, _contactBaseColor);
+                    _propertyBlock.SetColor(RimColorId, _contactRimColor);
+                    renderer.SetPropertyBlock(_propertyBlock);
                 }
             }
         }
