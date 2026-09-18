@@ -36651,19 +36651,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &237661806067616233
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5974926364343476086}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3cae1c094cc443448f0c8451d1fca266, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.RoleSourceInstaller
-  _context: {fileID: 5147594042816705795}
 --- !u!4 &580135970325859620
 Transform:
   m_ObjectHideFlags: 0
@@ -36932,7 +36919,6 @@ GameObject:
   - component: {fileID: 2985362693581917404}
   - component: {fileID: 5147594042816705795}
   - component: {fileID: 3470360124140988661}
-  - component: {fileID: 237661806067616233}
   - component: {fileID: 5974926364343476087}
   m_Layer: 0
   m_Name: LobbyInteractionSystems
@@ -36953,7 +36939,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 964c0b3b268feec41925df0883bfa72c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.LobbyPracticeIssuer
-  _defaultWeapon: 1
+  _fallbackWeapon: 1
 --- !u!4 &6356852670184949005
 Transform:
   m_ObjectHideFlags: 0
