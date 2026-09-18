@@ -53,6 +53,12 @@ namespace GetOut.UI.Editor
                                                      "Leaving the match takes you out of the party and to the main menu." },
                 { ResultScreenTextKeys.LeaveAction,  "경기 나가기", "Leave match" },
 
+                // C7 실패 진단 — 승인본에 없다. 계약 주석의 뜻만 옮겼고 승패를 말하지 않는다.
+                { ResultScreenTextKeys.FailureTitle, "경기 결과를 아직 받지 못했습니다.",
+                                                     "The match result has not arrived yet." },
+                { ResultScreenTextKeys.FailureBody,  "경기는 끝났습니다. 결과가 도착하면 이 화면에 표시됩니다.",
+                                                     "The match has ended. The result will appear here once it arrives." },
+
                 { ResultScreenTextKeys.ConfirmTitle,      "경기에서 나갈까요?", "Leave the match?" },
                 { ResultScreenTextKeys.ConfirmHostImpact, "방장이 나가면 현재 세션이 종료됩니다.",
                                                           "If you leave as host, the current session will end." },
@@ -60,13 +66,20 @@ namespace GetOut.UI.Editor
                                                           "You will leave the party and go to the main menu." },
                 { ResultScreenTextKeys.ConfirmCancel,     "취소", "Cancel" },
 
-                // --- C6 공급값 매핑 --- 승인본 §4 표에 없다. 승인 문구를 받으면 이 블록을 교체한다.
+                // --- C6 공급값 매핑 --- 승인본 §4 표에 없다. 이유 4종은 2026-09-17 Interaction 승인.
                 // 승패: HomeownerWins 를 그대로 옮긴다. 시안 예시 「집주인 패배」·「Homeowner defeated」와
                 // 같은 주어·같은 대소문자를 쓴다 — 값은 첫 글자만 대문자다(§4 표).
                 { ResultScreenTextKeys.OutcomeHomeownerWin,  "집주인 승리", "Homeowner wins" },
                 { ResultScreenTextKeys.OutcomeHomeownerLose, "집주인 패배", "Homeowner defeated" },
 
-                // 이유: MatchEndReason 4종. 문장은 열거형 주석의 GAME_RULES 인용을 옮긴 것이다.
+                // 반출 여부 — 이유 줄의 앞 문장. 반출된 쪽은 승인본 §4 표 그대로다.
+                { ResultScreenTextKeys.ExtractionDone, "돈보따리가 반출되었습니다.",
+                                                       "The money bag was taken out." },
+                { ResultScreenTextKeys.ExtractionNone, "돈보따리가 반출되지 않았습니다.",
+                                                       "The money bag was not taken out." },
+
+                // 이유: MatchEndReason 4종. 문장은 열거형 주석의 GAME_RULES 인용을 옮긴 것이고
+                // 그대로 승인받았다. 반출은 여기 오지 않는다 — 종료 이유와 다른 축이다.
                 { ResultScreenTextKeys.ReasonEscapeRoutesExhausted, "자동차와 하수구가 모두 사용되었습니다.",
                                                                     "The car and the sewer have both been used." },
                 { ResultScreenTextKeys.ReasonAllThievesRestrained,  "남은 도둑이 모두 속박되었습니다.",
