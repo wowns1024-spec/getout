@@ -1488,33 +1488,44 @@ namespace GetOut.UI
             };
         }
 
+        /// <summary>
+        /// 참가 실패 안내. <b>원인만 말하지 않고 다음에 무엇을 할지까지 한 문장 안에서 말한다</b>
+        /// (승인 사양의 검토 기준: 「원인과 다음 행동을 한 문맥에서 설명하는가」).
+        ///
+        /// <para>
+        /// <b><c>CanRetry</c> 로 문구를 바꾸지 않는다.</b> 전에는 <c>CanRetry</c> 면 「같은 코드로 다시
+        /// 시도할 수 있습니다.」를 덧붙였는데, <c>RoomFull</c> 은 승인 Payload 가 <c>CanRetry=true</c> 이면서
+        /// 문구는 「다른 방 코드를 입력해 주세요」다 — <b>꽉 찬 방에 같은 코드를 다시 넣으라고 권하게 됐다.</b>
+        /// <c>CanRetry</c> 는 <c>참가</c> 버튼을 살릴지만 정하고, 무엇을 할지는 사유가 정한다.
+        /// </para>
+        /// </summary>
         private static (string Korean, string English) GetJoinRoomFailureMessage(JoinRoomResult result)
         {
-            (string korean, string english) = result.Failure switch
+            return result.Failure switch
             {
                 JoinRoomFailure.InvalidCode =>
-                    ("방 코드 형식을 확인해주세요.", "Check the room code format."),
+                    ("방 코드 형식이 올바르지 않습니다. 코드를 다시 확인해 주세요.",
+                        "That room code is not valid. Please check the code and try again."),
                 JoinRoomFailure.NotFound =>
-                    ("해당 방을 찾을 수 없습니다.", "That room could not be found."),
+                    ("방을 찾을 수 없습니다. 코드를 다시 확인해 주세요.",
+                        "We could not find that room. Please check the code and try again."),
                 JoinRoomFailure.RoomFull =>
-                    ("방이 가득 찼습니다.", "The room is full."),
+                    ("방이 가득 찼습니다. 다른 방 코드를 입력해 주세요.",
+                        "That room is full. Please enter a different room code."),
                 JoinRoomFailure.MatchInProgress =>
-                    ("이미 경기가 시작된 방입니다.", "The match has already started."),
+                    ("이미 경기가 시작되었습니다. 다른 방 코드를 입력해 주세요.",
+                        "That match has already started. Please enter a different room code."),
                 JoinRoomFailure.NetworkError =>
-                    ("네트워크 문제로 참가하지 못했습니다.", "A network error prevented joining."),
+                    ("연결에 실패했습니다. 네트워크 상태를 확인한 뒤 다시 시도해 주세요.",
+                        "The connection failed. Check your network and try again."),
                 JoinRoomFailure.ServiceCapacityReached =>
-                    ("현재 서비스 접속 인원이 가득 찼습니다.", "The service is currently at capacity."),
+                    ("현재 접속 인원이 많습니다. 잠시 후 다시 시도해 주세요.",
+                        "The service is busy right now. Please try again in a moment."),
+                // 서버가 사유를 가르지 못한 경우. 원인을 단정하지 않고 다음 행동만 말한다.
                 _ =>
-                    ("방에 참가하지 못했습니다.", "Could not join the room.")
+                    ("방에 참가하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+                        "Could not join the room. Please try again in a moment.")
             };
-
-            if (result.CanRetry)
-            {
-                korean += " 같은 코드로 다시 시도할 수 있습니다.";
-                english += " You can retry with the same code.";
-            }
-
-            return (korean, english);
         }
 
         private static (string Korean, string English) GetCountdownAbortMessage(CountdownAbortReason reason)

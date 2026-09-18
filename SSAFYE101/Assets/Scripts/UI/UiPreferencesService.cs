@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using GetOut.Core;
 using UnityEngine;
 
 namespace GetOut.UI
@@ -57,6 +59,42 @@ namespace GetOut.UI
             try { _store.Save(next); _confirmed = next.Copy(); Error = null; Notice = "saved"; return true; }
             catch (Exception) { Error = "save-error"; return false; }
         }
+        /// <summary>
+        /// 저장된 음량. 저장된 적이 없으면 거짓 — <b>0 을 「무음으로 저장됨」과 헷갈리지 않게</b> 값과 유무를 나눈다.
+        /// </summary>
+        public bool TryGetSavedVolume(VolumeChannel channel, out float value01)
+        {
+            value01 = 0f;
+            if (_confirmed?.volumes == null) { return false; }
+            foreach (var entry in _confirmed.volumes)
+            {
+                if (entry != null && entry.channel == channel.ToString()) { value01 = entry.value; return true; }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 음량을 저장한다. <b>넘기는 값은 공급자가 돌려준 <c>applied</c> 여야 한다</b> —
+        /// 요청값을 저장하면 공급자가 클램프한 실제 값과 갈려, 다음 실행에 다른 소리로 선다.
+        ///
+        /// <para>
+        /// 분담은 그대로다 — <b>검증·적용은 공급자, 저장은 UI.</b> 여기서는 값을 판단하지 않는다.
+        /// </para>
+        /// </summary>
+        public bool SaveVolume(VolumeChannel channel, float applied)
+        {
+            if (!CanSave || Restoring) { return false; }
+            var next = _confirmed.Copy();
+            next.quality = Current.quality; next.language = Current.language;
+            var list = next.volumes.Where(v => v != null && v.channel != channel.ToString()).ToList();
+            list.Add(new UiPreferencesVolume { channel = channel.ToString(), value = applied });
+            next.volumes = list.ToArray();
+            Error = Notice = null;
+            bool saved = Commit(next);
+            Publish();
+            return saved;
+        }
+
         public bool Change(string id, string option)
         {
             if (!CanSave || DisplayToken != null || Restoring) return false;

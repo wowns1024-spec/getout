@@ -8,12 +8,35 @@ using UnityEngine;
 
 namespace GetOut.UI.Editor
 {
-    /// <summary>사용자 승인에 따라 새 3종의 실제 설치 전 모델을 투명 아이콘으로 렌더한다.</summary>
+    /// <summary>
+    /// 실제 설치 전 모델을 투명 아이콘으로 렌더한다.
+    ///
+    /// <para>
+    /// <b>바닥에 놓이는 종류는 기본 법선(<c>Vector3.up</c>)을 쓴다.</b> 벽에 붙는 Punch 와
+    /// 천장에서 떨어지는 Flour 만 예외다 — 아래 <c>surfaceNormal</c> 분기가 그 둘만 가른다.
+    /// 바운스 패드(S438)는 바닥 종류라 분기를 늘리지 않는다.
+    /// </para>
+    /// </summary>
     public static class TrapModelIconBake
     {
         public static void RunBatch()
         {
-            foreach (var kind in new[] { TrapKind.Punch, TrapKind.Collapse, TrapKind.Flour }) Bake(kind);
+            foreach (var kind in new[] { TrapKind.Punch, TrapKind.Collapse, TrapKind.Flour, TrapKind.Bounce }) Bake(kind);
+            AssetDatabase.SaveAssets();
+            EditorApplication.Exit(0);
+        }
+
+        /// <summary>
+        /// 바운스 패드(S438) 한 종만 굽는다.
+        ///
+        /// <para>
+        /// <b><see cref="RunBatch"/> 를 쓰지 않는다.</b> 그쪽은 이미 보정이 끝난 Punch·Flour 까지 다시 구워
+        /// A6 보정 결과를 덮을 수 있다. 새 종류 하나를 더할 때 기존 아이콘을 건드릴 이유가 없다.
+        /// </para>
+        /// </summary>
+        public static void RunBounceBatch()
+        {
+            Bake(TrapKind.Bounce);
             AssetDatabase.SaveAssets();
             EditorApplication.Exit(0);
         }
@@ -29,6 +52,7 @@ namespace GetOut.UI.Editor
         private static void Bake(TrapKind kind)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Interaction/PlacedTrap_" + kind + ".prefab");
+            if (prefab == null) throw new InvalidOperationException("프리팹 없음: " + kind);
             var preview = new PreviewRenderUtility();
             Texture2D pixels = null;
             var previous = RenderTexture.active;
@@ -53,7 +77,23 @@ namespace GetOut.UI.Editor
                     kind == TrapKind.Flour ? Vector3.down : Vector3.up;
                 root.transform.rotation = TrapSiteProbe.SurfaceRotation(surfaceNormal, Vector3.forward);
                 var renderers = root.GetComponentsInChildren<MeshRenderer>();
-                if (renderers.Length == 0) throw new InvalidOperationException("아이콘 외형 없음: " + kind);
+                if (renderers.Length == 0)
+                {
+                    // 무엇이 없는지 말한다. 「외형 없음」만으로는 메시가 없는 것인지 걸러진 것인지 알 수 없다.
+                    var all = prefab.GetComponentsInChildren<MeshFilter>(true);
+                    var reasons = all.Select(f =>
+                    {
+                        var mr = f.GetComponent<MeshRenderer>();
+                        string why = mr == null ? "MeshRenderer 없음"
+                            : !mr.enabled ? "renderer 비활성"
+                            : f.sharedMesh == null ? "sharedMesh 없음"
+                            : "부모 비활성";
+                        return f.name + "(" + why + ")";
+                    }).ToArray();
+                    throw new InvalidOperationException("아이콘 외형 없음: " + kind +
+                        " — MeshFilter " + all.Length + "개, 통과 0개" +
+                        (all.Length == 0 ? " (프리팹에 메시 자체가 없다)" : " [" + string.Join(", ", reasons) + "]"));
+                }
                 var vertices = root.GetComponentsInChildren<MeshFilter>()
                     .SelectMany(f => f.sharedMesh.vertices.Select(v => f.transform.TransformPoint(v))).ToArray();
                 Bounds bounds = new Bounds(vertices[0], Vector3.zero);
