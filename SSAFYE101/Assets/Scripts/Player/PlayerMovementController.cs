@@ -28,6 +28,7 @@ namespace GetOut.Player
 
 
         private CharacterController controller;
+        private float groudedStepOffset;  // 접지 시 복원할 원래 단차 높이 (-449)
         private NetworkTransform networkTransform;   // 낙하 복귀 텔레포트용 — Spawned에서 캐싱
         private bool lastOverGround;                 // OnGUI 표시용 — FUN에서 갱신 (OnGUI는 프레임당 여러 번 돌아 레이캐스트 금지)
         private PlayerHealthController health;
@@ -54,12 +55,14 @@ namespace GetOut.Player
         // 배속 계산용. 상수 대신 클립에서 길이를 읽는다 — 클립을 갈아도 코드가 안 바뀌게
         [SerializeField] private AnimationClip attackSwingClip;
 
+        private bool wasSeated;   // 지난 틱 탑승 여부. CC 토글을 착석·하차 전이에만 돌린다 (-429, J1 리뷰 ②③)
 
         private void Awake()
         {
             // controller 캐싱은 여기 남겨도 된다.
             // 네트워크와 무관한 로컬 컴포넌트 참조이기 때문.
             controller = GetComponent<CharacterController>();
+            groudedStepOffset = controller.stepOffset;
             animator = GetComponentInChildren<Animator>();
         }
 
@@ -153,12 +156,45 @@ namespace GetOut.Player
         }
         public override void FixedUpdateNetwork()
         {
-
             // 낙하 복귀는 틱의 첫 행동 — 같은 틱에 Move를 돌리지 않는다 (텔레포트 위치를 스윕이 흔들지 않게)
             if (HasStateAuthority && transform.position.y < settings.KillFloorY)
             {
                 RecoverFromFall();
                 return;
+            }
+
+            // 탑승 중 갈래 (-429). 좌석 위치는 Interaction이 정하고 아바타를 옮기는 것은 Player다
+            // (IInteractionStateQuery.IsSeated 주석: "아바타 위치는 Player 컨트롤러가 매 틱 덮어쓰기 때문").
+            
+            // 계산기를 통째로 건너뛴다 — intent만 잠그면 좌석은 공중이라 isGrounded가 거짓이고,
+            // 중력이 매 틱 누적돼 내릴 때 그 속도로 땅에 꽂힌다. Render의 VertSpeedId(280행)가
+            // VerticalVelocity를 읽으므로 차 안에서 낙하 모션도 난다.
+            
+            // SeatRotation은 쓰지 않는다: PlayerLookController가 매 틱 몸통 yaw를 덮어쓰고(113줄),
+            // 조수석·뒷좌석에서 운전석 NPC와 다른 탑승자를 봐야 하므로 시점은 플레이어 것이다. J3 공유 필요.
+            if (interaction != null && interaction.IsSeated)
+            {
+                // CC 토글은 착석 첫 틱에만. 좌석 중에는 Move를 부르지 않으므로 그 사이 캐시가 읽히지 않는다.
+                // 매 틱 껐다 켜면 OnTriggerExit가 매 틱 나가 트랩 겹침 판정을 흔든다 (J1 리뷰 ②③)
+                if (!wasSeated) controller.enabled = false;
+                transform.position = interaction.SeatPosition;
+                if (!wasSeated) controller.enabled = true;
+
+                wasSeated = true;
+                VerticalVelocity = 0f; KnockbackVelocity = Vector3.zero; PendingLaunch = 0f;
+                AnimIsGrounded = true;
+                AnimMoveDir = Vector2.zero;
+                AnimIsRunning = false;
+
+                return;   // 계산기·Move 건너뜀
+            }
+
+            // 하차 전이 — 좌석 중 차가 움직여 CC 캐시가 뒤처져 있다. 아래 Move가 옛 자리에서 스윕을 시작하지 않게 재초기화
+            if (wasSeated)
+            {
+                controller.enabled = false;
+                controller.enabled = true;
+                wasSeated = false;
             }
             // 입력 수신
             //         if (GetInput(out PlayerInputData data)) { ... }
@@ -208,6 +244,14 @@ namespace GetOut.Player
             KnockbackVelocity = state.knockbackVelocity;
             PendingLaunch = state.pendingLaunch;
 
+            // 공중에서는 단차 오르기를 끈다 (-449, J3 요청). 붕괴 함정으로 발밑이 사라진 순간 이미 비접지인데
+            // stepOffset 0.3이 살아 있으면, 넉백으로 밀려가는 동안(바나나 약 41m/s) 구멍 건너편 타일 모서리를
+            // 계단으로 밟고 올라서 떨어지지 않는다. 4m 타일 통과가 약 0.1초인데 0.3m 낙하에는 0.25초가 필요하다(J3 계측).
+            // Move 앞에 둔다 — stepOffset은 이번 Move의 스윕이 읽는 값이라 뒤에 두면 한 틱 늦는다.
+            // controller.isGrounded 자체가 지난 Move의 결과라 판정은 한 틱 뒤처지지만, 60Hz에서 한 틱은
+            // 넉백 41m/s 기준 약 0.7m — 타일 한 변 2~4m 안이라 수용 가능.
+            controller.stepOffset = controller.isGrounded ? groudedStepOffset : 0f;
+            
             controller.Move(transform.TransformDirection(displacement)
                 + state.knockbackVelocity * Runner.DeltaTime);
 
