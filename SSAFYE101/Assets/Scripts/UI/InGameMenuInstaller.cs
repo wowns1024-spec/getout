@@ -32,7 +32,8 @@ namespace GetOut.UI
             var services=NetworkServices.Instance;
             if(_runtime!=null && _services!=services) { Destroy(_runtime.gameObject); _runtime=null; }
             if(_runtime!=null) return;
-            if(services==null || !LocalAvatarCamera.IsReady(gameObject.scene.handle)) return;
+            // 아바타가 없어도 관전 중이면 메뉴를 세운다 — 관전자의 유일한 나가기 통로다.
+            if(services==null || !InGameMenuNetworkContext.HasSeat(gameObject.scene.handle)) return;
             var context=new InGameMenuNetworkContext(services,gameObject.scene);
             if(!context.Ready) return;
             var root=new GameObject("InGameMenuRuntime");root.transform.SetParent(transform,false);

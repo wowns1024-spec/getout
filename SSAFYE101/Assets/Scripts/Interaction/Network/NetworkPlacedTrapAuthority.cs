@@ -797,9 +797,21 @@ namespace GetOut.Interaction.Network
             // 읽으므로 정의의 거리(m)를 여기서 속도로 바꿔 보낸다(계수는 컨텍스트, 감쇠 설정의 사본).
             if (effect.Damage > 0f || effect.KnockbackDistanceMeters > 0f)
             {
-                // 무기와 같은 규칙 — 천장에 매달린 동안에는 밀리지 않는다(LaunchHangLedger 주석).
+                // <b>천장에 매달린 동안에는 주먹 기계만 민다</b>(사용자 결정 2026-09-18).
+                //
+                // 원래는 매달린 동안 넉백을 통째로 막았다 — 옆으로 밀리면 머리가 위층 바닥을 가로지르고,
+                // 충돌을 되살릴 때 다른 타일과 겹쳐 튀었기 때문이다(LaunchHangLedger 주석).
+                //
+                // 그런데 주먹 기계에 밀려 옆 칸으로 연쇄되는 것이 바운스 패드의 그림이 됐다. 그래서
+                // 주먹 기계 하나만 연다. 방망이·다른 함정까지 열면 매달린 사람이 사방으로 튀어
+                // 감당이 안 된다 — 여는 문은 하나면 충분하다.
+                //
+                // ⚠️ 아직 <b>매달림 자체가 일어나지 않는다.</b> ILaunchHang 구현체가 없어 지금은 천장
+                // 아랫면에서 멈추는 갈래로 돈다(Player 요청 문서 참고). 그것이 붙기 전까지 이 갈래는
+                // 켜지지 않으므로, 여기서는 결정만 코드에 적어 둔다.
                 bool hanging = Context.LaunchHang.IsHanging(ActorIds.From(victim), Context.MatchElapsedSeconds);
-                float knockbackPower = hanging
+                bool pushesHanging = Kind == TrapKind.Punch;
+                float knockbackPower = hanging && !pushesHanging
                     ? 0f
                     : effect.KnockbackDistanceMeters * Context.KnockbackSpeedPerMeter;
                 // 원점을 어디에 두느냐가 곧 미는 방향이고, 그것은 정의가 고른다.
