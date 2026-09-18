@@ -62,6 +62,10 @@ namespace GetOut.UI
         private CanvasGroup _partyInputGroup;
         private AudioListener _environmentListener;
         private ILobbyPlayerMarkerSource _playerMarkerSource;
+        // 메인메뉴 설정 — 본게임 메뉴가 쓰는 설정 패널을 메뉴 없이(standalone) 띄운다. 값·저장은 같은 UiPreferencesService 다.
+        private InGameSettingsRuntimeSource _settingsSource;
+        private InGameSettingsView _settingsView;
+        private bool _applicationFocused = true;
 
         private static readonly WeaponSlotState[] PreviewWeapons =
         {
@@ -100,6 +104,7 @@ namespace GetOut.UI
             }
 
             WireActions();
+            InstallSettings();
             SetLanguage(UiLanguage.IsKorean);
             ShowScreen(ScreenId.MainMenu);
         }
@@ -124,6 +129,7 @@ namespace GetOut.UI
             _playerMarkerSource?.Clear();
             LocalAvatarCamera.Ready -= HandleAvatarCameraChanged;
             LocalAvatarCamera.Lost -= HandleAvatarCameraChanged;
+            _settingsSource?.CloseSession();
             // 비활성 중 G를 놓으면 KeyUp을 받지 못하므로 일시적인 휠은 닫는다.
             if (view != null) view.RadialWheel.SetActive(false);
             ReleaseInputFocus();
@@ -133,11 +139,17 @@ namespace GetOut.UI
 
         private void OnDestroy()
         {
+            if (_settingsView != null) _settingsView.ReturnedToMenu -= HandleSettingsReturned;
+            _settingsSource?.Dispose();
+            _settingsSource = null;
             ReleaseInputFocus();
         }
 
         private void OnApplicationFocus(bool hasFocus)
         {
+            _applicationFocused = hasFocus;
+            _settingsView?.SetApplicationFocused(hasFocus);
+            _settingsSource?.Refresh();
             if (!hasFocus && view != null) SetRadialVisible(false);
         }
 
@@ -187,6 +199,39 @@ namespace GetOut.UI
                 sceneEnvironmentCamera.enabled = useEnvironment;
             if (_environmentListener != null && _environmentListener.enabled != useEnvironment)
                 _environmentListener.enabled = useEnvironment;
+        }
+
+        private void InstallSettings()
+        {
+            _applicationFocused = Application.isFocused;
+            // Service 는 Bootstrap 씬이 만든다. 로비 씬을 바로 재생하면 null 이라 Ready 가 거짓으로 남고, 버튼은 토스트로 답한다.
+            _settingsSource = new InGameSettingsRuntimeSource(UiPreferencesBootstrap.Service,
+                () => currentScreen == ScreenId.MainMenu && !view.ExitModal.activeSelf && !view.TransitionOverlay.activeSelf,
+                () => _applicationFocused, gameObject.scene.handle, "main-menu");
+            _settingsView = gameObject.AddComponent<InGameSettingsView>();
+            _settingsView.Bind(_settingsSource);
+            _settingsView.SetApplicationFocused(_applicationFocused);
+            _settingsView.ReturnedToMenu += HandleSettingsReturned;
+        }
+
+        private bool SettingsOpen => _settingsView != null && _settingsView.IsOpen;
+
+        private void OpenSettings()
+        {
+            if (_settingsSource == null || _settingsView == null || SettingsOpen) return;
+            _settingsSource.OpenSession();
+            _settingsView.Open();
+            if (_settingsView.IsOpen) return;
+            // 서비스 미준비(설정 파일 복원 전·Bootstrap 미경유) 또는 창 비활성 — 열리지 않은 세션은 바로 접는다.
+            _settingsSource.CloseSession();
+            ShowToast("설정을 아직 불러오지 못했습니다.", "Settings are not available yet.");
+        }
+
+        private void HandleSettingsReturned()
+        {
+            _settingsSource?.CloseSession();
+            if (view != null && currentScreen == ScreenId.MainMenu)
+                EventSystem.current?.SetSelectedGameObject(view.SettingsButton.gameObject);
         }
 
         private void RefreshInputFocus()
@@ -256,6 +301,14 @@ namespace GetOut.UI
         private void Update()
         {
             if (view == null) return;
+            if (SettingsOpen)
+            {
+                // 설정 패널이 열린 동안 메뉴 단축키(G·Tab·Enter)는 패널이 소비한다.
+                if (Input.GetKeyDown(KeyCode.Escape)) _settingsView.HandleBack();
+                else if (Input.GetKeyDown(KeyCode.Tab))
+                    _settingsView.MoveTab(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+                return;
+            }
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 HandleBackInput();
@@ -376,9 +429,8 @@ namespace GetOut.UI
         {
             view.CreateRoomButton.onClick.AddListener(HandleCreateRoomRequested);
             view.JoinRoomButton.onClick.AddListener(() => ShowScreen(ScreenId.JoinRoom));
-            view.SettingsButton.onClick.AddListener(() => ShowToast(
-                "설정 화면은 다음 구현 범위입니다.",
-                "Settings are coming in the next implementation pass."));
+            view.SettingsButton.onClick.AddListener(OpenSettings);
+
             view.ExitButton.onClick.AddListener(OpenExitModal);
             view.ExitCancelButton.onClick.AddListener(CloseExitModal);
             view.ExitConfirmButton.onClick.AddListener(QuitGame);
@@ -631,6 +683,8 @@ namespace GetOut.UI
             isCountdownRunning = false;
             currentScreen = screen;
             _lobbyUiMode = false;
+            // 설정은 메인메뉴에서만 열린다 — 화면이 바뀌면 소스가 닫힘을 알린다.
+            _settingsSource?.Refresh();
 
             view.MainMenuScreen.SetActive(screen == ScreenId.MainMenu);
             view.JoinRoomScreen.SetActive(screen == ScreenId.JoinRoom);
@@ -1186,6 +1240,7 @@ namespace GetOut.UI
             {
                 view.CountdownRole.text = Localize("확인 중", "Checking");
                 view.CountdownRolePanel.color = LobbyUiTokens.ThiefTeal;
+                view.CountdownRoleIcon.texture = LobbyUiResources.LoadRoleIcon(false);
                 view.CountdownAssignmentHint.text = Localize("최종 역할을 확인하고 있습니다.", "Checking your final role.");
                 view.CountdownObjective.text = Localize(
                     "최종 역할과 목표를 확인하세요",
@@ -1199,6 +1254,7 @@ namespace GetOut.UI
             view.CountdownRolePanel.color = presentedFinalRole == FinalRole.Homeowner
                 ? LobbyUiTokens.HomeownerAmber
                 : LobbyUiTokens.ThiefTeal;
+            view.CountdownRoleIcon.texture = LobbyUiResources.LoadRoleIcon(presentedFinalRole == FinalRole.Homeowner);
             view.CountdownAssignmentHint.text = wasFinalRoleRandomlyAssigned
                 ? Localize("최종 역할이 무작위로\n배정되었습니다.", "Your final role was\nassigned randomly.")
                 : Localize("희망한 역할로\n배정되었습니다.", "Your preferred role\nwas assigned.");

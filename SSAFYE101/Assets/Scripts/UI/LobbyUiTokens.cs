@@ -57,6 +57,7 @@ namespace GetOut.UI
         public static readonly Color Warning = Hex("#F4B942");
         public static readonly Color Error = Hex("#E66050");
         public static readonly Color Critical = Hex("#BF3655");
+        public static readonly Color SkyBlue = Hex("#7FD1E8");   // 스태미너 막대 — 하늘색 계열(2026-09-18 디자인 결정)
         public static readonly Color DisabledSurface = Hex("#D2CEC5");
         public static readonly Color DisabledBorder = Hex("#85868A");
         public static readonly Color DisabledLabel = Hex("#454B55");

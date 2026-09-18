@@ -33,7 +33,7 @@ namespace GetOut.UI.Editor
                 { PersonalStatusTextKeys.Sleep,     "수면",      "Asleep" },
                 { PersonalStatusTextKeys.Taser,     "행동 불가", "Actions disabled" },
                 { PersonalStatusTextKeys.Knockdown, "기절",      "Knocked down" },
-                { PersonalStatusTextKeys.Bound,     "속박",      "Bound" },
+                { PersonalStatusTextKeys.Bound,     "포박",      "Bound" },
 
                 // 원인. 마취총만 시안 근거가 있다 — 「수면 진입」 시안의 둘째 줄이 그것이고,
                 // 원인 줄을 그리는 승인 시안은 그 하나뿐이다. 나머지 셋은 같은 어투로 맞췄으며
@@ -41,7 +41,7 @@ namespace GetOut.UI.Editor
                 { PersonalStatusTextKeys.CauseTranquilizer, "마취총 피격",   "Tranquilizer hit" },
                 { PersonalStatusTextKeys.CauseTaser,        "테이저건 피격", "Taser hit" },
                 { PersonalStatusTextKeys.CauseTrap,         "함정 작동",     "Trap triggered" },
-                { PersonalStatusTextKeys.CauseCableTie,     "케이블타이 속박", "Restrained with a cable tie" },
+                { PersonalStatusTextKeys.CauseCableTie,     "케이블타이 포박", "Restrained with a cable tie" },
 
                 // 남은 시간. 하네스가 「3.4초」·「3.4s」로 쓰고 있어 같은 모양을 쓴다.
                 { PersonalStatusTextKeys.Seconds, "{0}초", "{0}s" },

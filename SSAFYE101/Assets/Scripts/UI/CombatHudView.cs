@@ -28,7 +28,14 @@ namespace GetOut.UI
         private RawImage _weapon;
         private RawImage _crosshair;
         private Image _fill;
-        private Texture2D[] _crosshairTextures;
+        private RectTransform _staminaTrack;
+        private Image _staminaFill;
+        // 1·2번 전환 표시 — 하단 중앙, 번호가 바뀐 순간부터 1.5초(2026-09-18 디자인 결정: 전환 순간만).
+        private RectTransform _switchRoot;
+        private RawImage _switchIcon;
+        private TMP_Text _switchKey;
+        private int _switchSeen;
+        private double _switchUntil;        private Texture2D[] _crosshairTextures;
         private Rect _lastSafeArea;
         private Vector2Int _lastScreen;
 
@@ -48,6 +55,7 @@ namespace GetOut.UI
             TrapWheelPresentation.Changed -= OnWheelPresentationChanged;
             if (_panel != null) _panel.gameObject.SetActive(false);
             if (_crosshair != null) _crosshair.gameObject.SetActive(false);
+            if (_switchRoot != null) _switchRoot.gameObject.SetActive(false);
         }
         private void OnDestroy() { Unsubscribe(); TrapWheelPresentation.Changed -= OnWheelPresentationChanged; }
         private void OnWheelPresentationChanged(int sceneHandle)
@@ -88,6 +96,7 @@ namespace GetOut.UI
 
         private void LateUpdate()
         {
+            if (_switchRoot != null && _switchRoot.gameObject.activeSelf && Time.unscaledTimeAsDouble >= _switchUntil) _switchRoot.gameObject.SetActive(false);
             if (_presentationScene != gameObject.scene.handle) Render();
             // 안전 영역만 갱신한다. 게임 데이터는 공급자의 Changed 이벤트로 갱신한다.
             if (_lastSafeArea == Screen.safeArea && _lastScreen == new Vector2Int(Screen.width, Screen.height)) return;
@@ -114,7 +123,7 @@ namespace GetOut.UI
                 _crosshair.material = crosshair == 1 ? LobbyUiResources.LoadIconSilhouetteMaterial() : null;
                 _crosshair.color = crosshair == 1 ? Ivory : Color.white;
             }
-            if (!_snapshot.Visible) return;
+            if (!_snapshot.Visible) { _switchRoot.gameObject.SetActive(false); return; }
 
             _healthLabel.text = _copy.Health ?? string.Empty;
             _healthNumber.text = HealthNumber(_snapshot.Health, false) + " / " + HealthNumber(_snapshot.MaxHealth, true);
@@ -126,8 +135,31 @@ namespace GetOut.UI
                 rect.anchorMax = new Vector2(Mathf.Clamp01(_snapshot.Health.Value / _snapshot.MaxHealth.Value), 1);
             }
 
-            bool equipped = _snapshot.WeaponState == CombatHudWeaponState.Equipped;
-            _weaponText.gameObject.SetActive(_snapshot.WeaponState != CombatHudWeaponState.Hidden);
+            // 스태미너 — 게시가 없으면 막대 자체를 숨긴다. 숫자는 쓰지 않는다.
+            bool staminaValid = Valid(_snapshot.Stamina, false) && Valid(_snapshot.MaxStamina, true);
+            _staminaTrack.gameObject.SetActive(staminaValid);
+            if (staminaValid)
+            {
+                _staminaFill.gameObject.SetActive(_snapshot.Stamina.Value > 0);
+                _staminaFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(_snapshot.Stamina.Value / _snapshot.MaxStamina.Value), 1);
+            }
+            // 1·2번 전환 — 새 번호가 오면 1.5초 타이머를 건다. 같은 번호는 재생하지 않는다.
+            if (_snapshot.SwitchNoticeId != _switchSeen)
+            {
+                _switchSeen = _snapshot.SwitchNoticeId;
+                if (_snapshot.SwitchNoticeId > 0 && _snapshot.SwitchIcon != null && !string.IsNullOrEmpty(_snapshot.SwitchKey))
+                {
+                    _switchUntil = Time.unscaledTimeAsDouble + 1.5;
+                    _switchIcon.texture = _snapshot.SwitchIcon;
+                    _switchIcon.material = _snapshot.SwitchMonochromeIcon ? LobbyUiResources.LoadIconSilhouetteMaterial() : null;
+                    _switchIcon.color = _snapshot.SwitchMonochromeIcon ? Ivory : Color.white;
+                    float switchRatio = (float)_snapshot.SwitchIcon.width / _snapshot.SwitchIcon.height;
+                    _switchIcon.rectTransform.sizeDelta = switchRatio >= 1 ? new Vector2(56, 56 / switchRatio) : new Vector2(56 * switchRatio, 56);
+                    _switchKey.text = _snapshot.SwitchKey;
+                }
+            }
+            _switchRoot.gameObject.SetActive(!wheelOpen && Time.unscaledTimeAsDouble < _switchUntil);
+            bool equipped = _snapshot.WeaponState == CombatHudWeaponState.Equipped;            _weaponText.gameObject.SetActive(_snapshot.WeaponState != CombatHudWeaponState.Hidden);
             _weapon.gameObject.SetActive(equipped && _snapshot.WeaponIcon != null);
             if (_weapon.gameObject.activeSelf)
             {
@@ -206,7 +238,41 @@ namespace GetOut.UI
             _fill.type = Image.Type.Sliced;
             _fill.color = Yellow;
             _fill.raycastTarget = false;
-            _weapon = Rect("WeaponIcon", _panel, Vector2.zero, new Vector2(56, 34), new Vector2(80, 52)).gameObject.AddComponent<RawImage>();
+            // 스태미너 막대 — 체력 막대 바로 아래, 더 얇게. 게시 전에는 숨긴다.
+            _staminaTrack = Rect("StaminaTrack", _panel, new Vector2(0, 1), new Vector2(16, -62), new Vector2(-32, 6));
+            _staminaTrack.anchorMax = Vector2.one;
+            var staminaTrackImage = _staminaTrack.gameObject.AddComponent<Image>();
+            staminaTrackImage.sprite = panelImage.sprite;
+            staminaTrackImage.type = Image.Type.Sliced;
+            staminaTrackImage.color = LobbyUiTokens.WithAlpha(Ivory, .55f);
+            staminaTrackImage.raycastTarget = false;
+            var staminaFillRect = Rect("StaminaFill", _staminaTrack, Vector2.zero, Vector2.zero, Vector2.zero);
+            staminaFillRect.anchorMax = Vector2.one;
+            _staminaFill = staminaFillRect.gameObject.AddComponent<Image>();
+            _staminaFill.sprite = panelImage.sprite;
+            _staminaFill.type = Image.Type.Sliced;
+            _staminaFill.color = LobbyUiTokens.SkyBlue;
+            _staminaFill.raycastTarget = false;
+            _staminaTrack.gameObject.SetActive(false);
+            // 1·2번 전환 표시 — 하단 중앙: 무기 아이콘 위, 키캡 아래.
+            _switchRoot = Rect("WeaponSwitch", _safeArea, new Vector2(.5f, 0), new Vector2(0, 96), new Vector2(96, 96));
+            var switchGroup = _switchRoot.gameObject.AddComponent<CanvasGroup>();
+            switchGroup.blocksRaycasts = switchGroup.interactable = false;
+            _switchIcon = Rect("SwitchIcon", _switchRoot, new Vector2(.5f, 1), Vector2.zero, new Vector2(56, 56)).gameObject.AddComponent<RawImage>();
+            _switchIcon.raycastTarget = false;
+            var keycap = Rect("SwitchKeycap", _switchRoot, new Vector2(.5f, 0), Vector2.zero, new Vector2(30, 30));
+            var keycapImage = keycap.gameObject.AddComponent<Image>();
+            keycapImage.sprite = panelImage.sprite;
+            keycapImage.type = Image.Type.Sliced;
+            keycapImage.color = Ivory;
+            keycapImage.raycastTarget = false;
+            var keycapOutline = keycap.gameObject.AddComponent<Outline>();
+            keycapOutline.effectColor = LobbyUiTokens.InkNavy;
+            keycapOutline.effectDistance = new Vector2(1, -1);
+            _switchKey = Label("SwitchKey", keycap, new Vector2(.5f, .5f), Vector2.zero, new Vector2(30, 30), LobbyUiTokens.LabelL);
+            _switchKey.color = LobbyUiTokens.InkNavy;
+            _switchKey.alignment = TextAlignmentOptions.Center;
+            _switchRoot.gameObject.SetActive(false);            _weapon = Rect("WeaponIcon", _panel, Vector2.zero, new Vector2(56, 34), new Vector2(80, 52)).gameObject.AddComponent<RawImage>();
             _weapon.rectTransform.pivot = new Vector2(.5f, .5f);
             _weapon.raycastTarget = false;
             _weaponText = Label("WeaponStatus", _panel, Vector2.zero, new Vector2(104, 8), new Vector2(148, 52), LobbyUiTokens.HeadingM);
