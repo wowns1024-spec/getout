@@ -11,6 +11,8 @@ namespace GetOut.UI
         public string PhaseKey { get; }
         public long Seconds { get; }
         public bool IsEscape { get; }
+        /// <summary>탈출 마감 1분 미만. 디자인 결정(2026-09-18 팀 테스트) — 탈출 국면에서만 참이고, 60초 자체는 아직 아니다.</summary>
+        public bool IsClosing => IsEscape && Seconds < 60;
         public string TimeText => Visible
             ? (Seconds / 60).ToString("00", CultureInfo.InvariantCulture) + ":" +
               (Seconds % 60).ToString("00", CultureInfo.InvariantCulture)

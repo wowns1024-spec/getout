@@ -30,7 +30,11 @@ namespace GetOut.UI.Editor
                 { "bag-extracted", "돈보따리 반출됨", "Money bag taken out" },
                 { "empty", "장비 없음", "No equipment" },
                 { "usage-unknown", "사용 상태 확인 중", "Awaiting use status" },
-                { "ammo-format", "{0} / {1} · {2}", "{0} / {1} · {2}" }
+                { "ammo-format", "{0} / {1} · {2}", "{0} / {1} · {2}" },
+                { "carry-restriction", "공격·장비 불가", "Attack/equipment blocked" },
+                // 탈출 마감 1분 미만 재촉(도둑 전용 안내) — 디자인 결정 2026-09-18.
+                { "escape-closing-title", "지금 탈출하세요", "Escape now" },
+                { "escape-closing-detail", "탈출 마감 1분 전", "Less than a minute until escape closes" }
             };
             foreach (bool ko in new[] { true, false })
             {

@@ -1,4 +1,5 @@
 using System;
+using GetOut.Network;
 using UnityEngine;
 using UnityEngine.Localization.Tables;
 
@@ -9,15 +10,17 @@ namespace GetOut.UI
     public sealed class ThiefEquipmentRuntime : MonoBehaviour
     {
         private Func<bool> _isReady;
+        private Func<MatchPhaseSnapshot> _match;
         private ThiefEquipmentSource _source;
         private StringTable _ko, _en, _namesKo, _namesEn;
         public ThiefHudView View { get; private set; }
         public ThiefHudSnapshot CurrentSnapshot => _source?.CurrentSnapshot;
 
-        public void Initialize(Func<bool> isReady)
+        public void Initialize(Func<bool> isReady, Func<MatchPhaseSnapshot> match = null)
         {
             if (_isReady != null) throw new InvalidOperationException("장비 HUD를 중복 초기화할 수 없습니다.");
             _isReady = isReady ?? throw new ArgumentNullException(nameof(isReady));
+            _match = match;
             _ko = Resources.Load<StringTable>("UI/ThiefEquipmentKo");
             _en = Resources.Load<StringTable>("UI/ThiefEquipmentEn");
             _namesKo = Resources.Load<StringTable>("UI/CombatKo");
@@ -30,7 +33,7 @@ namespace GetOut.UI
         private void Connect()
         {
             if (_isReady == null || _source != null) return;
-            _source = new ThiefEquipmentSource(gameObject.scene.handle);
+            _source = new ThiefEquipmentSource(gameObject.scene.handle, _match);
             UiLanguage.Changed += LanguageChanged;
             ApplyCopy();
             EnsureView();
