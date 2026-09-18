@@ -143,6 +143,15 @@ namespace GetOut.Network
         private bool _transformWarned;
 
         /// <summary>
+        /// 역할 수신자 경고를 한 번만 내기 위한 표시.
+        ///
+        /// <b>경고는 역할이 정해진 스폰에서만 낸다.</b> 로비 스폰은 언제나
+        /// <see cref="FinalRole.Unassigned"/> 라서, 거기서도 내면 매 판 처음 다섯 줄이
+        /// 「역할을 못 넣었다」로 채워진다 — 정작 문제인 경기 씬 줄이 그 사이에 묻힌다.
+        /// </summary>
+        private bool _roleReceiverWarned;
+
+        /// <summary>
         /// 같은 역할 칸끼리 자리를 맞바꿀 때 쓰는 씨앗. <b>씬이 바뀔 때 한 번만 새로 뽑는다.</b>
         ///
         /// <para>
@@ -236,7 +245,11 @@ namespace GetOut.Network
                 position,
                 rotation,
                 player,
-                onBeforeSpawned: (spawnRunner, spawned) => ApplySpawnPose(spawned, position, rotation),
+                onBeforeSpawned: (spawnRunner, spawned) =>
+                {
+                    ApplySpawnPose(spawned, position, rotation);
+                    ApplySpawnRole(spawned, player);
+                },
                 onCompleted: operation => HandleSpawnCompleted(operation, player));
         }
 
@@ -273,6 +286,85 @@ namespace GetOut.Network
             spawned.transform.SetPositionAndRotation(position, rotation);
 
             if (wasEnabled) { controller.enabled = true; }
+        }
+
+        /// <summary>
+        /// 스폰될 아바타에 그 사람의 확정 역할을 넣는다.
+        /// <b>스폰이 네트워크에 올라가기 직전에 불린다.</b>
+        ///
+        /// <para>
+        /// <b>이 콜백 안이어야 한다.</b> 여기서 넣은 값은 스폰 스냅샷에 실려 모든 피어에
+        /// <b>첫 상태</b>로 간다 — 받는 쪽이 <c>Spawned()</c> 에서 바로 읽을 수 있다.
+        /// 스폰이 끝난 뒤에 넣으면 그 값이 한 박자 뒤에 도착해서, 그동안 아바타가 틀린
+        /// 외형으로 한 프레임 보인다. 2피어로 확인했다 (2026-09-18) — 이 콜백이 돌지 않는
+        /// 클라이언트에서도 두 아바타가 서로 다른 값을 정확히 갖고 있었다.
+        /// </para>
+        ///
+        /// <para>
+        /// ★ <b>로비 스폰에서는 <see cref="FinalRole.Unassigned"/> 가 들어간다.</b> 역할은
+        /// 경기 씬 로드에서 정해지기 때문이다. <b>안 부르는 것이 아니라 그 값으로 부른다</b> —
+        /// 받는 쪽이 「아직 안 왔다」와 「이 오브젝트는 역할을 안 갖는다」를 가르지 않아도
+        /// 되게 하려는 것이다. 로비 아바타는 경기 씬으로 넘어가지 않고 거기서 새로
+        /// 스폰되므로, 그 값이 나중에 채워지는 일은 없다.
+        /// </para>
+        /// </summary>
+        private void ApplySpawnRole(NetworkObject spawned, PlayerRef player)
+        {
+            var role = _resolveRole(player);
+
+            // 비활성 자식까지 본다. 역할로 갈리는 외형은 꺼둔 채 스폰될 수 있다.
+            var receivers = spawned.GetComponentsInChildren<ISpawnRoleReceiver>(true);
+
+            ApplyRoleToAll(receivers, role);
+
+            WarnIfNoRoleReceiver(receivers.Length, role, spawned);
+        }
+
+        /// <summary>
+        /// 받은 수신자 전부에게 같은 역할을 넘긴다.
+        ///
+        /// <para>
+        /// <b>찾는 일과 넣는 일을 가른 이유는 여기가 잴 수 있는 자리이기 때문이다.</b>
+        /// 찾는 쪽(<c>GetComponentsInChildren</c>)은 씬과 프리팹이 있어야 돌지만,
+        /// 이쪽은 유니티 타입을 받지 않아 표로 잴 수 있다.
+        /// </para>
+        ///
+        /// <para>
+        /// 수신자가 없으면 아무 일도 하지 않는다. <b>이 계약이 먼저 들어가고 구현이
+        /// 나중에 와도 스폰은 그대로 된다</b> — 없는 것은 실패가 아니라 아직 안 온 것이다.
+        /// </para>
+        /// </summary>
+        public static void ApplyRoleToAll(IReadOnlyList<ISpawnRoleReceiver> receivers, FinalRole role)
+        {
+            if (receivers == null) { return; }
+
+            for (var i = 0; i < receivers.Count; i++) { receivers[i]?.ApplySpawnRole(role); }
+        }
+
+        /// <summary>
+        /// 역할이 정해졌는데 받을 사람이 없으면 한 번 알린다.
+        ///
+        /// <para>
+        /// <b><see cref="FinalRole.Unassigned"/> 에서는 내지 않는다.</b> 로비 스폰이 언제나
+        /// 그 값이라, 거기서도 내면 매 판 처음 다섯 줄이 이 경고로 채워지고 정작 문제인
+        /// 경기 씬 줄이 묻힌다. <b>역할이 있는데 못 넣은 것만 결함이다.</b>
+        /// </para>
+        /// </summary>
+        private void WarnIfNoRoleReceiver(int receiverCount, FinalRole role, NetworkObject spawned)
+        {
+            if (receiverCount > 0) { return; }
+
+            if (role == FinalRole.Unassigned) { return; }
+
+            if (_roleReceiverWarned) { return; }
+
+            _roleReceiverWarned = true;
+
+            Debug.LogWarning(
+                $"스폰된 아바타 '{spawned.name}' 에 {nameof(ISpawnRoleReceiver)} 구현이 없어 " +
+                $"역할({role})을 넣지 못했습니다. 역할로 갈리는 외형·체력이 서지 않습니다. " +
+                "아바타 컴포넌트가 그 인터페이스를 구현해야 합니다 (Player 담당).",
+                spawned);
         }
 
         /// <summary>
