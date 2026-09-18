@@ -800,6 +800,18 @@ namespace GetOut.Network
             // 로비를 거치지 않아 역할이 없다 (UI 가 이 순서로 확정, 2026-09-07).
             SetSessionOpen(false);
 
+            // ⚠️ 반환값을 버린다 — 이 줄부터는 실패가 안 보인다 (S15P21E101-459 에서 확인).
+            //
+            // LoadScene 은 「읽기 시작했다」만 알려주고 곧바로 돌아온다. 그래서 아래 true 는
+            // 「전환을 시작했다」이지 「전환됐다」가 아니다. 읽다가 깨지면 AbandonGameSceneTransition
+            // 을 타는 길이 없고, 방은 바로 위에서 닫힌 채로 남는다 — 전원이 로비에 멈춘다.
+            //
+            // Fusion 은 NetworkSceneAsyncOp 로 Error·IsDone·AddOnCompleted 를 준다.
+            // 받지 않는 것은 우리 쪽 선택이다.
+            //
+            // 459 에서 고치지 않은 이유: 같은 모양이 파티 복귀 전파에도 있어(RequestPartyReturn)
+            // 실패를 본 뒤 할 일이 두 자리에서 다르다. 「시작 인원 2~5」와 범위가 다르므로
+            // 씬 전환 실패 처리로 묶어 후속에서 본다.
             runner.LoadScene(SceneRef.FromIndex(buildIndex));
 
             return true;
@@ -1286,6 +1298,12 @@ namespace GetOut.Network
             _partyReturnInFlight = true;
 
             // 되돌린 값으로 전파한다. RestorePreGameScene 이 _networkScene 을 세웠다.
+            //
+            // ⚠️ 여기도 반환값을 버린다 — LoadNetworkScene 의 전파와 같은 모양이다.
+            // 읽다가 깨지면 바로 위 걸쇠가 선 채로 남는다. 내리는 자리 넷 중 이 경로에
+            // 해당하는 것은 씬 로드 완료(HandleSceneLoadDone)뿐이고 그것이 안 오므로,
+            // 나머지 셋(방 새로 열기·정리)은 세션을 떠나야 닿는다 — 그 판에서는 재시도가 막힌다.
+            // 씬 전환 실패 처리로 묶어 후속에서 본다 (S15P21E101-459 에서 확인).
             runner.LoadScene(_networkScene);
 
             return true;

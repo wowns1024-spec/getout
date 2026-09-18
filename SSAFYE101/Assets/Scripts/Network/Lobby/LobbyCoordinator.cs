@@ -214,7 +214,30 @@ namespace GetOut.Network
             RefreshDerived();
         }
 
-        /// <summary>참가자가 들어왔다. Host 에서만 호출된다.</summary>
+        /// <summary>
+        /// 참가자가 들어왔다. Host 에서만 호출된다.
+        ///
+        /// <para>
+        /// <b>★ 국면을 보지 않는다. 막는 일은 세션이 한다</b> (S15P21E101-459).
+        /// 카운트다운이 시작되면 <c>StartCountdown</c> 이 신규 접수를 닫으므로
+        /// 여기까지 오는 사람이 없다는 전제다 — <b>이 함수에는 뒷받침이 없다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// <b>전에는 인원 조건이 이 일도 겸했다.</b> 최소 인원이 정원과 같아
+        /// 카운트다운이 시작될 때 방이 언제나 꽉 차 있었다. 시작 인원을 2~5 로
+        /// 내리면서 「자리는 남았는데 카운트다운 중」인 구간이 생겼다.
+        /// </para>
+        ///
+        /// <para>
+        /// ⚠️ <b>경합 구간은 이 전제가 닿지 않는다.</b> 접수를 닫기 직전에 세션이
+        /// 이미 받아들인 참가는 그 뒤에 이 함수로 도착한다. 그 사람은 확정 역할이
+        /// <see cref="FinalRole.Unassigned"/> 인 채로 경기에 선다. 손으로 재현할 수
+        /// 있는 폭이 아니라 실측으로는 닫히지 않는다 — <b>막으려면 들어온 사람을
+        /// 도로 내보내야 하고, 그러면 UI 계약에 사유가 하나 는다.</b> 그 값이 필요해지면
+        /// 그때 티켓을 연다.
+        /// </para>
+        /// </summary>
         public void NotifyPlayerJoined(PlayerId id, string displayName)
         {
             if (_backend.IsHost == false) { return; }
