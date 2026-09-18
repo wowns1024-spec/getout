@@ -212,6 +212,7 @@ namespace GetOut.Interaction.Network
             public int StartTick;
             public int EndTick;
             public float Seconds;
+            public float Damage;        // 천장에 닿는 순간의 피해 — 닿지 못하면 쓰이지 않는다
             public LaunchPhase Phase;
             public Collider Tile;       // ①에서 충돌을 끈 천장 타일
             public Collider[] Body;     // 그 타일과 충돌을 끈 아바타 콜라이더들
@@ -304,7 +305,7 @@ namespace GetOut.Interaction.Network
                     // 충돌을 되살릴 때 다른 타일과 겹쳐 튕겨 나온다(LaunchHangLedger 주석).
                     Context.LaunchHang.Begin(ActorIds.From(pending.Victim),
                         Context.MatchElapsedSeconds + pending.Seconds);
-                    ApplyLaunchStun(pending.Victim, damageable, pending.Seconds,
+                    ApplyLaunchStun(pending.Victim, damageable, pending.Seconds, pending.Damage,
                         new Vector3(head.x, pending.Tile.bounds.min.y - MarkBelowCeilingMeters, head.z));
                     pending.Phase = LaunchPhase.PokedThrough;
                     pending.EndTick = Runner.Tick + Mathf.RoundToInt((pending.Seconds + RestoreGraceSeconds) * Runner.TickRate);
@@ -317,17 +318,27 @@ namespace GetOut.Interaction.Network
                     continue;   // 아직 올라가는 중
                 }
                 _pendingLaunchStuns.RemoveAt(i);
-                ApplyLaunchStun(pending.Victim, damageable, pending.Seconds, head);
+                ApplyLaunchStun(pending.Victim, damageable, pending.Seconds, pending.Damage, head);
             }
         }
 
         // 행동 불가 + 진행 중 행위 취소 + 천장 자국. markPoint 는 타일 <b>아래</b>의 점이어야 한다(각 피어가 위로 재어 타일을 찾는다).
-        private void ApplyLaunchStun(PlayerRef victim, IDamageable damageable, float seconds, Vector3 markPoint)
+        private void ApplyLaunchStun(PlayerRef victim, IDamageable damageable, float seconds, float damage, Vector3 markPoint)
         {
             damageable.ApplyIncapacitation(IncapacitationKind.Disabled, seconds, DamageSourceKind.Trap);
             Context.IncapacitationCauses.NoteApplied(ActorIds.From(victim), IncapacitationKind.Disabled, IncapacitationCause.Trap);
             Context.HostCancelActorActions(victim,
                 HoldReasonMapping.ToCancelReason(HoldDenyReason.ActorIncapacitated, IncapacitationKind.Disabled));
+            // <b>박치기 피해는 여기에서만 난다.</b> 이 함수는 천장 접촉을 확인한 뒤에만 불리므로,
+            // 위가 뚫려 있으면 도달하지 않는다 — 「천장이 없으면 피해도 없다」가 구조로 지켜진다.
+            //
+            // 넉백은 0 이다. 머리를 찧은 것이라 미는 방향이 없고, 공중에서 밀면 발사 포물선이 깨진다.
+            // 0 피해는 보내지 않는다 — 체력이 0 인 대상에게 0 을 보내면 Player 계산기가 기절을
+            // 새로 걸어 타이머가 되돌아간다(무기 경로가 같은 이유로 거른다).
+            if (damage > 0f)
+            {
+                damageable.ApplyDamage(new DamageRequest(damage, markPoint, DamageSourceKind.Trap, 0f));
+            }
             BounceCeilingView ceiling = GetComponent<BounceCeilingView>();
             if (ceiling != null)
             {
@@ -820,6 +831,9 @@ namespace GetOut.Interaction.Network
                         StartTick = Runner.Tick,
                         EndTick = Runner.Tick + Mathf.Max(1, Mathf.RoundToInt(effect.LaunchStunWindowSeconds * Runner.TickRate)),
                         Seconds = effect.LaunchStunSeconds,
+                        // 박치기 피해는 여기에 실어 둔다 — 접촉은 몇 틱 뒤에 일어나고 그때는
+                        // 정의(effect)를 다시 읽지 않는다.
+                        Damage = effect.LaunchStunDamage,
                     });
                 }
             }

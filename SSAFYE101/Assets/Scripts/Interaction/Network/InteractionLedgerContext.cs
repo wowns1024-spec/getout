@@ -149,9 +149,9 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _legoHitDamage = 5f;
         [SerializeField] private float _punchHitDamage = 10f;
 
-        // ⚠️ 바운스는 <b>밟는 순간</b>의 피해다. 천장에 부딪히는 순간이 아니다 — 그쪽은 별도 축
-        // (launchStunSeconds)이라 피해를 싣는 자리가 없다. 「박치기가 아프다」를 표현하려면
-        // 천장 충돌 쪽에 피해 축을 새로 내야 한다.
+        // 바운스는 <b>천장에 부딪히는 순간</b>의 피해다(사용자 확정 2026-09-18 "박치기가 피해다").
+        // 밟는 순간에는 0 이고, 위가 뚫려 있으면(야외·뚫린 홀) 접촉을 못 찾아 피해도 기절도 없다 —
+        // TrapEffect.LaunchStunDamage 로 실려 기절과 같은 자리에서 적용된다.
         [SerializeField] private float _bounceHitDamage = 15f;
         // 함정에 당한 직후 잠깐 못 움직이는 길이. <b>종류별 값이 아니라 하나를 공유한다.</b>
         //
@@ -754,13 +754,16 @@ namespace GetOut.Interaction.Network
                     moveSpeedMultiplier: 1f,
                     effectSeconds: 0f,
                     incapacitationOnTrigger: IncapacitationKind.None,
-                    // 밟는 순간의 피해다 — 천장에 부딪히는 순간이 아니다(위 _bounceHitDamage 주석).
-                    damage: _bounceHitDamage,
+                    // 밟는 순간에는 피해가 없다 — 아픈 것은 패드가 아니라 천장이다.
+                    damage: 0f,
                     dropsMoneyBag: true,
                     consumedOnTrigger: false,
                     launchUpwardSpeed: _bounceLaunchSpeed,
                     launchStunWindowSeconds: _bounceCeilingWindowSeconds,
-                    launchStunSeconds: _bounceStunSeconds),
+                    launchStunSeconds: _bounceStunSeconds,
+                    // 박치기 피해 — 천장에 닿는 그 순간에만 실린다. 위가 뚫려 있으면(야외·뚫린 홀)
+                    // 접촉을 못 찾고 창이 지나 기절도 피해도 없이 내려온다.
+                    launchStunDamage: _bounceHitDamage),
                 rearmSeconds: _bounceRearmSeconds));
             TrapActivation = new TrapActivationRule(TrapPlacements, TrapCatalog, MoneyBag, Restraints);
         }
