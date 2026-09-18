@@ -12,8 +12,8 @@ namespace GetOut.Interaction.Network
     {
         [SerializeField] private Collider[] _fenceLineColliders;
         [SerializeField] private Renderer[] _fenceLineRenderers;
-        [SerializeField] private Color _baseColor = new Color(0.35f, 0.55f, 0.95f, 0.6f);
-        [SerializeField] private Color _rimColor = new Color(0.75f, 0.9f, 1f, 1f);
+        [SerializeField] private Color _baseColor = new Color(0.35f, 0.55f, 0.95f, 0.15f);
+        [SerializeField] private Color _rimColor = new Color(0.75f, 0.9f, 1f, 0.2f);
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int RimColorId = Shader.PropertyToID("_RimColor");
