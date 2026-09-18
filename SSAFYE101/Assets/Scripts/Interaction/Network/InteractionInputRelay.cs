@@ -767,6 +767,16 @@ namespace GetOut.Interaction.Network
 
         private void ApplyHit(PlayerRole attackerRole, in EquipmentItem weapon, NetworkObject victim)
         {
+            // 준비 시간에는 맞아도 아무 일이 없다 — 「양측의 공격과 피해 판정을 비활성화한다」(GAME_RULES 343행)
+            // 중 <b>피해 판정 쪽</b>을 여기서 지킨다. 쏘는 동작만 WeaponUseRule 이 열어 뒀다
+            // (팀 요청 2026-09-18 — 시작 전에 조작을 익힐 자리).
+            //
+            // ★ <b>탄약·쿨다운보다 뒤, 효과 적용보다 앞</b>이 이 자리다. 앞에 두면 쏜 티도 안 나고
+            //   (연출·소리가 명중 경로와 엮여 있다), 뒤에 두면 피해가 이미 들어간 뒤다.
+            if (_context != null && _context.MatchElapsedSeconds < 0f)
+            {
+                return;
+            }
             if (!TryResolveHit(attackerRole, weapon.Kind, victim, out int victimId, out WeaponHitEffect effect))
             {
                 return;
