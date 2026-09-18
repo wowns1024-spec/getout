@@ -24,7 +24,7 @@ namespace GetOut.Interaction.Network
     //                (역할 분리 2026-09-06 — IHostInteractable.IsCandidateFor). 탑승 중이면 자동차가 출발 홀드로 분기.
     //   Drop(Q)      문맥 분기 — 탑승 중이면 하차, 돈보따리 운반 중이면 내려놓기,
     //                아니면 자유 칸의 일반 장비 드롭. 셋 다 즉시형이라 상승 에지 한 번.
-    //   Slot1~4(숫자키) 손에 들 무기 칸 — 1 기본 무기, 2 자유 칸, 3·4 예약(빈 칸 = EmptySlot).
+    //   Slot1~4(숫자키) 손에 들 무기 칸 — 1 기본 무기, 2 자유 칸(비어도 고를 수 있다 — 맨손), 3·4 예약(EmptySlot).
     //                함정을 들고 있었으면 집어넣는다. 도구(빠루·가위·락픽)도 들 수는 있지만 좌클릭은 무응답.
     //   함정 휠(G)   종류 선택은 UI가 휠을 그리고 뗌 순간의 결과만 RPC로 보낸다(RequestHoldTrap).
     //                꺼내는 순간이 곧 설치 미리보기(설치 모드)다 — E 진입 단계가 없다(A안).
@@ -797,7 +797,8 @@ namespace GetOut.Interaction.Network
 
         // --- 손 선택 (Host 확정) ---
 
-        // 숫자키. 빈 칸이면 손은 그대로고 EmptySlot을 알린다 — "눌렀는데 아무 일도 없다"를 통지로.
+        // 숫자키. 자유 칸은 비어 있어도 고른다 — 고르면 맨손이 되고, 그 맨손이 곧 대답이다.
+        // 기본 무기 칸과 예약 칸은 여전히 비면 손을 그대로 두고 EmptySlot을 알린다.
         private void HostHoldSlot(int slotNumber)
         {
             if (_context == null)
