@@ -35,6 +35,26 @@ MonoBehaviour:
     m_Key: ammo-format
     m_Metadata:
       m_Items: []
+  - m_Id: 749858273480704
+    m_Key: bag-in-safe
+    m_Metadata:
+      m_Items: []
+  - m_Id: 749858323812352
+    m_Key: bag-on-ground
+    m_Metadata:
+      m_Items: []
+  - m_Id: 749858328006656
+    m_Key: bag-carried-me
+    m_Metadata:
+      m_Items: []
+  - m_Id: 749858328006657
+    m_Key: bag-carried-other
+    m_Metadata:
+      m_Items: []
+  - m_Id: 749858328006658
+    m_Key: bag-extracted
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:
