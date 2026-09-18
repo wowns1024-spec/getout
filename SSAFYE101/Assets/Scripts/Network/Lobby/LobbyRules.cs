@@ -12,8 +12,33 @@ namespace GetOut.Network
     /// </summary>
     public static class LobbyRules
     {
-        /// <summary>정식 경기 인원. GAME_RULES 52행.</summary>
-        public const int RequiredPlayerCount = 5;
+        /// <summary>
+        /// 게임 시작에 필요한 최소 인원. <b>이 값 이상이면 시작이 열린다.</b>
+        ///
+        /// <para>
+        /// <b>★ <see cref="SessionCapacity"/> 와 같은 값이면 안 된다.</b> 둘이 같으면
+        /// 「정확히 N명」이 되고, 더 나쁜 것은 <b>정원 쪽이 복제 배열의
+        /// <c>Capacity</c> 라</b> 최소 인원을 낮추려고 이 값을 건드리면 <b>정원까지
+        /// 줄어 그만큼만 접속된다.</b> 한 상수가 두 뜻을 겸하던 것을 가른 이유다
+        /// (S15P21E101-459).
+        /// </para>
+        ///
+        /// <para>
+        /// 상한은 여기서 판정하지 않는다 — 세션 정원이 초과 접속 자체를 거절하므로
+        /// 이 판정에 정원보다 많은 인원이 올 수 없다.
+        /// </para>
+        /// </summary>
+        public const int MinPlayersToStart = 2;
+
+        /// <summary>
+        /// 세션 정원. <b>복제 배열의 <c>Capacity</c> 가 이 값에서 온다.</b>
+        ///
+        /// <para>
+        /// <c>Capacity</c> 특성이 컴파일 시점 상수만 받으므로 런타임에 못 바꾼다.
+        /// <b>줄이면 그만큼만 접속되고, 늘리면 매 복제에 그만큼 대역을 쓴다.</b>
+        /// </para>
+        /// </summary>
+        public const int SessionCapacity = 5;
 
         /// <summary>
         /// <b>로비 규칙이 지금 이동을 막고 있나.</b> 로비가 이 화면의 관할이 아니면 막지 않는다.
@@ -58,6 +83,44 @@ namespace GetOut.Network
             return permissions.Value.CanMove == false;
         }
 
+        /// <summary>
+        /// 카운트다운을 계속해도 되는 구성인지. <b>이탈 직후에 묻는다.</b>
+        ///
+        /// <para>
+        /// <b>인원을 세지 않고 역할을 센다.</b> 지켜야 하는 것은 머릿수가 아니라
+        /// <b>집주인 1명과 도둑 1명 이상</b>이다 — 그것이 경기가 성립하는 최소 구성이다
+        /// (GAME_RULES: 집주인 대 도둑).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>★ 전에는 인원 조건이 이 일을 겸하고 있었다.</b> 최소 인원이 정원과 같아서
+        /// <b>누가 나가든 무조건 접혔고</b>, 그래서 「집주인이 나갔다」를 따로 볼 필요가
+        /// 없었다. 최소 인원을 내리자 그 덮개가 벗겨졌다 — 집주인이 나가도 머릿수가
+        /// 남아 있으면 <b>집주인 없는 경기가 시작된다</b> (S15P21E101-459).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>배정 전에는 묻지 않는다.</b> 역할은 카운트다운이 시작될 때 실리므로,
+        /// 대기 국면의 목록에는 확정 역할이 없다. 부르는 쪽이 국면을 먼저 본다.
+        /// </para>
+        /// </summary>
+        public static bool CanContinueCountdown(IReadOnlyList<LobbyPlayerState> players)
+        {
+            if (players == null) { return false; }
+
+            var homeowners = 0;
+            var thieves = 0;
+
+            for (var i = 0; i < players.Count; i++)
+            {
+                if (players[i].FinalRole == FinalRole.Homeowner) { homeowners++; }
+                else if (players[i].FinalRole == FinalRole.Thief) { thieves++; }
+            }
+
+            // 집주인이 둘 이상이면 배정이 깨진 것이다. 계속하면 그 상태로 경기가 선다.
+            return homeowners == 1 && thieves >= 1;
+        }
+
         /// <summary>전원이 준비를 마쳤는지. 아무도 없으면 false 다.</summary>
         public static bool AllPlayersReady(IReadOnlyList<LobbyPlayerState> players)
         {
@@ -97,15 +160,20 @@ namespace GetOut.Network
         ///
         /// 방 전체에 걸린 사유를 방장 여부보다 먼저 본다. 그래야 인원이 부족한 동안
         /// 방장이 아닌 사람도 NotHost 가 아니라 NotEnoughPlayers 를 받아
-        /// "5명이 모여야 시작할 수 있습니다" 안내를 같이 볼 수 있다.
+        /// <b>인원 안내를 같이 볼 수 있다.</b>
         /// 순서를 뒤집으면 비방장에게는 영영 "당신은 방장이 아닙니다"만 뜬다.
+        ///
+        /// ★ 전에는 이 자리에 "5명이 모여야 시작할 수 있습니다" 를 적어 두었다.
+        /// 최소 인원이 <see cref="MinPlayersToStart"/> 로 바뀌어 그 문구가 거짓이 됐다
+        /// (S15P21E101-459). <b>순서를 이렇게 두는 이유는 숫자와 무관하다</b> —
+        /// 안내 문구를 여기 적으면 규칙이 바뀔 때마다 주석이 썩는다.
         /// </summary>
         public static StartBlockedReason EvaluateStartBlockedReason(
             IReadOnlyList<LobbyPlayerState> players,
             LobbyPhase phase,
             PlayerId hostPlayerId,
             PlayerId viewerPlayerId,
-            int requiredPlayerCount = RequiredPlayerCount)
+            int requiredPlayerCount = MinPlayersToStart)
         {
             if (phase != LobbyPhase.Waiting) { return StartBlockedReason.PhaseNotAllowed; }
 
@@ -138,7 +206,7 @@ namespace GetOut.Network
             LobbyPhase phase,
             PlayerId hostPlayerId,
             PlayerId viewerPlayerId,
-            int requiredPlayerCount = RequiredPlayerCount)
+            int requiredPlayerCount = MinPlayersToStart)
         {
             var isWaiting = phase == LobbyPhase.Waiting;
             var viewer = Find(players, viewerPlayerId);
@@ -183,7 +251,7 @@ namespace GetOut.Network
             string roomName,
             PlayerId hostPlayerId,
             LobbyPhase phase,
-            int maxPlayerCount = RequiredPlayerCount)
+            int maxPlayerCount = SessionCapacity)
             => new LobbyRoomInfo(
                 roomCode,
                 roomName,

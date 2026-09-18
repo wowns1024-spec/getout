@@ -2715,7 +2715,7 @@ namespace GetOut.Network
         /// <para>
         /// <b>1번을 이 클래스가 하는 것은 UI 요청이다</b> (2026-09-04) — 공개 표면의
         /// 약속이 술어 구현과 무관해야 한다. 명부를 이미 들고 있고 정원이
-        /// <see cref="LobbyRules.RequiredPlayerCount"/> 명이라 훑는 비용은 없다.
+        /// <see cref="LobbyRules.SessionCapacity"/> 명이라 훑는 비용은 없다.
         /// </para>
         ///
         /// <para>
