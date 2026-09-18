@@ -43,6 +43,56 @@ namespace GetOut.Player
         private static readonly int StateId = Animator.StringToHash("State");
         private static readonly int IsJumpId = Animator.StringToHash("IsJump");
         private static readonly int IsSeatedId = Animator.StringToHash("IsSeated");
+<<<<<<< ours
+=======
+
+        /// <summary>
+        /// 탑승 중 모델 축척 — <b>캐릭터가 차보다 크다.</b>
+        ///
+        /// <para>
+        /// 앉은 몸이 원점에서 1.576m(모자 포함)인데 차 실내는 좌석면 0.90 ~ 지붕 2.00 으로 1.1m 다.
+        /// 앉은 상체(1.576 - 0.41 = 1.166m)가 실내보다 크므로, <b>좌석을 아무리 내려도 머리가
+        /// 지붕을 뚫는다</b> — 엉덩이를 좌석면에 맞추면 꼭대기가 2.066 으로 7cm 초과였다.
+        /// 모자를 빼도 1.562 라 모자 탓이 아니다.
+        /// </para>
+        ///
+        /// <para>
+        /// 0.85 면 꼭대기 1.891 로 지붕 아래 10cm 여유이고 엉덩이는 0.90 그대로다(실측 계산).
+        /// 0.90 은 1.949 로 아슬아슬해 흔들리면 다시 걸린다.
+        /// </para>
+        ///
+        /// <para>
+        /// ⚠️ <b>모델만 줄인다.</b> 카메라는 모델의 형제라(Capsule / Main Camera · Base_Model)
+        /// 이 축척에 딸려가지 않는다 — 탄 사람의 1인칭 시점 높이는 그대로다.
+        /// 콜라이더(CharacterController)도 루트에 있어 건드리지 않는다.
+        /// </para>
+        /// </summary>
+        private const float SeatedModelScale = 0.85f;
+
+        // 프리팹이 정한 본래 축척(Base_Model 은 1.2 배로 들어와 있다). 첫 Render 에서 기록한다 —
+        // 여기에 곱해야 「원래대로」가 1 로 고정되지 않는다.
+        private Vector3 _modelScaleBase;
+        private bool _modelScaleCaptured;
+
+        private void ApplySeatedScale(bool seated)
+        {
+            if (animator == null)
+            {
+                return;
+            }
+            Transform model = animator.transform;
+            if (!_modelScaleCaptured)
+            {
+                _modelScaleBase = model.localScale;
+                _modelScaleCaptured = true;
+            }
+            Vector3 target = _modelScaleBase * (seated ? SeatedModelScale : 1f);
+            if (model.localScale != target)
+            {
+                model.localScale = target;
+            }
+        }
+>>>>>>> theirs
         private static readonly int VertSpeedId = Animator.StringToHash("VertSpeed");
         private static readonly int HitId = Animator.StringToHash("Hit");
         private static readonly int IsDownId = Animator.StringToHash("IsDown");
@@ -269,7 +319,13 @@ namespace GetOut.Player
             // (Cute_Characters)에는 앉기가 없지만 양쪽 다 Humanoid 라 리타게팅으로 실린다.
             // 조수석과 트렁크를 같은 자세로 둔다 — 좌석 계약이 IsSeated 한 칸이라 어디에 앉았는지는
             // 아직 구분할 수 없다(나누려면 Interaction 쪽 계약에 칸이 하나 더 필요하다).
+<<<<<<< ours
             animator.SetBool(IsSeatedId, interaction != null && interaction.IsSeated);
+=======
+            bool seated = interaction != null && interaction.IsSeated;
+            animator.SetBool(IsSeatedId, seated);
+            ApplySeatedScale(seated);
+>>>>>>> theirs
             //       damping 없이 그대로 — 부호가 바뀌는 순간이 중요하므로 보간하면 전환이 늦는다
             bool isDown = health != null
                 && health.TryGetIncapacitation(out IncapacitationKind kind)
