@@ -35,6 +35,16 @@ namespace GetOut.Interaction.Network
         [SerializeField] private int _trapMaxActivePlacements = 16;
         [SerializeField] private float _trapPlaceHoldSeconds = 2f;
         [SerializeField] private float _trapRetrieveHoldSeconds = 1f;
+        // 함정 설치·회수의 유효 거리 — 공용 3m 와 따로 둔다.
+        //
+        // ★ 함정만 천장을 쓴다. 다른 기믹의 대상(문 손잡이·금고·자동차)은 눈높이 언저리에 있어
+        // 3m 로 충분하지만, 천장은 Game Main 실측(2026-09-18) 454곳의 중앙값이 바닥에서 4.35m 다.
+        // 공용값을 올리면 문·금고까지 멀리서 열리므로 여기만 연다.
+        //
+        // 4m 는 조준 사거리(TrapSiteProbeSettings.AimRange)와 같은 값이다 — 「조준선에 잡히면
+        // 설치 판정도 받는다」가 성립해, 초록이 안 뜨는 자리를 헤매지 않는다. 거리를 재는 원점도
+        // 조준과 같은 눈이다(NetworkTrapPlacementAuthority.DistanceOrigin).
+        [SerializeField] private float _trapPlacementDistance = 4f;
         [SerializeField] private float _trapMinPlayerDistance = 1f;
         // "서로 다른 함정의 트리거 경계 사이에는 최소 0.5m 간격을 둔다" — 원문 값.
         [SerializeField] private float _trapMinTrapSpacing = 0.5f;
@@ -507,7 +517,7 @@ namespace GetOut.Interaction.Network
             TrapInventory = new TrapInventory(_trapMaxCarried);
             TrapPlacements = new TrapPlacementLedger(_trapMaxActivePlacements);
             TrapPlacementSettings = new TrapPlacementSettings(
-                _trapPlaceHoldSeconds, _trapRetrieveHoldSeconds, _maxInteractDistance,
+                _trapPlaceHoldSeconds, _trapRetrieveHoldSeconds, _trapPlacementDistance,
                 _trapMinPlayerDistance, _trapMinTrapSpacing);
             TrapCatalog = new TrapCatalog();
             // 레고 — 정의 데이터의 첫 인스턴스. 값 확정은 밸런싱 몫, 추후 ScriptableObject로 이동.

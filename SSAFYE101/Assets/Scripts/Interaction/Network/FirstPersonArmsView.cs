@@ -64,6 +64,65 @@ namespace GetOut.Interaction.Network
         // (사용자 지적 2026-09-17) — 단면은 어디에 있든 화면 밖에 있어야 하고, 어깨가 그러기 가장 쉽다.
         private static readonly Vector3 RigLocalPosition = new Vector3(0f, -0.75f, 0.22f);
 
+        // <b>빈손이면 3인칭 애니메이션을 그대로 따라간다</b>(-455, 사용자 확인 2026-09-17 밤).
+        //
+        // 09-17 밤에는 기본값이 꺼짐이었다 — 어깨를 진짜 자리에 두면 손이 카메라 뒤·아래라 걸어도 화면에 한
+        // 픽셀도 안 들고(손 뷰포트 z −0.30), 보이게 올리면 팔이 렌즈를 덮었다. 팔 0.25m 에 카메라가 어깨보다
+        // 0.66m 위·0.26m 앞인 비율 탓이다. 그 사이의 값을 실기로 찾아 켰다(FollowRigLocal) — <b>서 있으면 팔이
+        // 화면 밖이고, 걸을 때 앞뒤로 흔드는 그 순간에만 잠깐 든다.</b> 사용자가 원한 그림이 이것이다.
+        public static bool FollowBodyWhenEmpty = true;
+
+        // <b>빈손 갈래의 어깨 자리</b>(눈 기준, 몸 방향). 도구를 들 때(RigLocalPosition, -0.75)보다 높이 단다 —
+        // 애니메이션 자세는 팔이 <b>아래로</b> 내려가 있어서 같은 높이로 달면 손이 화면 한참 아래에 있다
+        // (실측 2026-09-17 밤: -0.75 에서 손 뷰포트 y -0.54 ~ -1.84, 전부 화면 밖).
+        //
+        // y −0.55 · z −0.05 는 실기로 잡은 값이다(사용자 요청 "빈손 이거 더 뒤로 땡겨라"). 더 올리면 팔이
+        // 늘 화면에 있고, 더 내리면 걸어도 안 보인다. z 를 뒤로 뺀 것은 어깨가 렌즈 앞에 서는 것을 막는다.
+        public static Vector3 FollowRigLocal = new Vector3(0f, -0.55f, -0.05f);
+
+        // <b>걸음의 세기</b> — 걷기 표를 적을 때 「지금 걷고 있는가」를 가르는 데만 쓴다. 0 이면 서 있고
+        // 1 이면 제 속도로 걷는 중이다. 도구를 든 팔을 흔드는 데는 쓰지 않는다(PlaceRig 주석).
+        public static float FullSwingSpeed = 3.2f;
+        public static float SwingSettleSeconds = 0.12f;
+
+        // <b>아래를 보면 팔을 뒤로 물린다</b>(사용자 지적 2026-09-18: "걷기 시 아예 밑으로 볼 때 팔 속이 보인다").
+        //
+        // 구운 팔 메시는 위팔에서 잘려 있다 — 뚜껑이 없으니 단면을 들여다보면 속이 보인다. 앞을 볼 때는 그
+        // 단면이 화면 위쪽 밖이라 안 보이지만, 고개를 숙이면 어깨가 시야 안으로 들어온다. 리그를 몸 뒤로
+        // 밀면 단면이 카메라 뒤로 빠진다 — 감췄다 켜는 것과 달리 툭 끊기지 않는다.
+        public static float LookDownStartDegrees = 32f;
+        public static float LookDownFullDegrees = 62f;
+        public static Vector3 LookDownRigOffset = new Vector3(0f, -0.12f, -0.45f);
+
+        // <b>달릴 때 좁아지는 팔 간격만 되돌린다</b>(사용자 지적 2026-09-18: "뛸 때도 걸을 때 팔 모션이
+        // 빨라지기만 했으면 좋겠음, 갑자기 팔 사이 간격이 좁아지더라").
+        //
+        // 이것은 <b>걷기 되감기(WalkReplay)가 아직 못 설 때의 대비책</b>이다 — 걷기 한 바퀴를 다 받아 적기
+        // 전에는 되감을 것이 없으므로, 그동안만 벌림으로 때운다. 표가 차면 되감기가 대신하고 여기는 쉰다.
+        //
+        // 3인칭 이동은 걷기와 달리기 두 클립을 State(0→1)로 섞는다. 달리기 클립은 팔을 몸 앞으로 모으는데,
+        // 1인칭에서는 그것이 「화면 양옆에서 들어오던 팔이 갑자기 가운데로 붙는」 그림이 된다. 클립을 바꿀
+        // 수는 없다 — 3인칭이 같이 바뀐다. 그래서 섞인 만큼 위팔을 <b>바깥으로 되돌린다</b>. 흔드는 속도는
+        // 달리기 클립 그대로라 남는 차이는 "빨라진 것"뿐이다.
+        //
+        // 축은 몸의 앞 방향이다 — 아래로 늘어뜨린 팔을 그 축으로 돌리면 좌우로 벌어진다.
+        public static float RunArmSpreadDegrees = 18f;
+
+        // <b>빈손으로 공중에 뜨면 팔을 통째로 감춘다</b>(사용자 요청 2026-09-18: "빈손팔 상태로 점프할 때
+        // 아무것도 안 보였으면"). 점프 클립은 팔을 만세로 올려서 따라가면 화면을 가린다.
+        //
+        // 접지 판정이 한두 프레임 깜빡여도 팔이 사라지지 않게 유예를 둔다. 내려서면 바로 다시 보인다.
+        public static bool HideEmptyWhenAirborne = true;
+        public static float AirborneGraceSeconds = 0.08f;
+
+        // <b>빈손에도 도구를 든 것과 같은 IK 자세를 놓는 갈래</b>(09-17 밤). 통째 따라가기를 못 쓰던 때의
+        // 대안이라 지금은 꺼 둔다 — 켜면 손이 늘 화면 아래 모서리에 머문다(FollowBodyWhenEmpty 가 우선한다).
+        public static bool ShowEmptyHands = false;
+
+        // 빈손일 때 <b>오른손</b>이 갈 자리(카메라 기준 m). 왼손은 x 를 뒤집어 쓴다. 도구를 쥘 때(RightHandLocal,
+        // y −0.14)보다 낮게 둔다 — 손에 아무것도 없으면 팔을 들고 있을 이유가 없다.
+        public static Vector3 EmptyHandLocal = new Vector3(0.17f, -0.14f, 0.30f);
+
         // <b>총을 들었을 때만</b> 골격을 8cm 앞으로 민다. 이 캐릭터는 팔이 0.26m 라 어깨가 카메라 앞 0.21 이면 손이
         // 0.47 까지밖에 못 가는데 총은 앞으로 뻗어 쥔다(사용자 요청: 손을 0.5 까지). 리그 자체를 앞으로 옮겼더니
         // 한 손 도구의 팔꿈치까지 같이 움직여 팔 모양이 바뀌었다(사용자 지적 2026-09-17) — 한 손 도구는 그대로 둔다.
@@ -183,10 +242,21 @@ namespace GetOut.Interaction.Network
         private const float SwingMaxSeconds = 0.8f;
         private const float SwingMinSeconds = 0.25f;
 
-        // <b>쏘면 뒤로 밀린다</b>(1인칭에만). 위로 젖히는 것은 총구가 들려 어색해서 안 넣는다.
-        private const float RecoilBackMeters = 0.05f;
-        private const float RecoilUpMeters = 0.015f;
-        private const float RecoilRecoverSeconds = 0.18f;
+        // <b>쏘면 뒤로 밀린다</b>(1인칭에만). 총구를 크게 젖히지는 않는다 — 총이 들리면 조준선이 어긋나 보인다.
+        //
+        // 2026-09-18 에 키웠다(사용자 요청 "반동 좀 더 살려봐"): 뒤로 5→10cm, 위로 1.5→3cm. 돌아오는 시간도
+        // 조금 늘려 밀린 것이 눈에 남게 했다 — 너무 빨리 제자리면 쏜 티가 안 난다. 손 목표에 얹는 값이라
+        // 두 손이 같이 밀리고 총도 같이 밀린다.
+        public static float RecoilBackMeters = 0.10f;
+        public static float RecoilUpMeters = 0.03f;
+        public static float RecoilRecoverSeconds = 0.22f;
+
+        // 젖히는 각도 — 총구가 들리는 만큼이다(사용자 요청 2026-09-18 "총구도 팔에 맞게 젖히게").
+        // 총과 두 손이 <b>같은 각도로</b> 돌아 팔이 총을 따라간다. 너무 키우면 총이 하늘을 보고 조준선이 없어진다.
+        //
+        // 9도로 넣었다가 15도로 올렸다(사용자 확인: 화면에서 너무 얌전했다). 실기에서 잰 값은 설정 각도보다
+        // 한 도쯤 작다 — 손을 IK 로 다시 풀면서 조금 깎인다.
+        public static float RecoilPitchDegrees = 15f;
 
         // 원본 렌더러와 그 짝으로 세운 팔 렌더러. 원본이 꺼지면 팔도 꺼져야 해서 짝을 들고 있는다.
         private readonly struct Pair
@@ -204,17 +274,22 @@ namespace GetOut.Interaction.Network
             }
         }
 
-        // 진짜 뼈 ↔ 1인칭용 복제 뼈, 그리고 복제가 매 프레임 되돌아갈 <b>기준 자세</b>(로컬 회전).
+        // 진짜 뼈 ↔ 1인칭용 복제 뼈, 그리고 복제가 매 프레임 되돌아갈 <b>기준 자세</b>(로컬 위치·회전).
+        //
+        // 위치까지 들고 있는 이유: 빈손 갈래가 진짜 골격을 통째로 베끼면서 로컬 위치도 건드리므로,
+        // 든 손으로 돌아올 때 되돌릴 값이 있어야 한다(-455).
         private readonly struct BoneLink
         {
             public readonly Transform Real;
             public readonly Transform Copy;
+            public readonly Vector3 RestPosition;
             public readonly Quaternion RestRotation;
 
-            public BoneLink(Transform real, Transform copy, Quaternion restRotation)
+            public BoneLink(Transform real, Transform copy, Vector3 restPosition, Quaternion restRotation)
             {
                 Real = real;
                 Copy = copy;
+                RestPosition = restPosition;
                 RestRotation = restRotation;
             }
         }
@@ -235,6 +310,47 @@ namespace GetOut.Interaction.Network
         private Transform _fpLeftUpperArm;
         private Transform _fpLeftLowerArm;
         private Transform _fpLeftHand;
+
+        // <b>이동의 상태.</b> 이 프레임에 몇 미터 갔는지(걷기 표를 거리로 읽는 데 쓴다)와, 지금 걷고 있는가
+        // (표에 적을 때만 본다). 둘 다 프레임 수가 아니라 거리를 기준으로 삼는다 — 프레임률이 바뀌어도
+        // 걸음이 같아야 해서다.
+        private float _swingAmount;
+        private float _frameDistance;
+        private Vector3 _lastPosition;
+        private bool _hasLastPosition;
+
+        // <b>걷기 한 바퀴를 받아 적었다가 달릴 때 그것을 빠르게 되감는다</b>(사용자 요청 2026-09-18:
+        // "달리기 클립 쓰지 말고 걷기 클립을 빠르게 감으면 안 되나").
+        //
+        // 애니메이터는 3인칭과 <b>같은 것 하나</b>다. 거기서 달리기를 빼면 남의 화면에서도 안 달린다. 그래서
+        // 클립을 바꾸는 대신, 걸을 때 지나가는 자세를 한 바퀴만큼 표에 적어 둔다. 달릴 때는 그 표를
+        // <b>지나온 거리</b>로 읽는다 — 빨리 달리면 표를 빨리 넘기므로 걷기 동작이 그대로 빨라진다.
+        //
+        // 표의 칸은 걷기 클립의 제 위상으로 나눈다(애니메이터의 normalizedTime). 우리 마음대로 나누면
+        // 같은 칸에 걸음의 다른 지점이 섞여 들어가 표가 뭉개진다. 한 바퀴가 몇 미터인지도 같이 재 둔다 —
+        // 그 값이 있어야 거리로 위상을 돌릴 수 있다.
+        private const int WalkSamples = 32;
+        private Quaternion[] _walkCycle;
+        private bool[] _walkFilled;
+        private int _walkFilledCount;
+        private float _walkMetersPerCycle = 1.8f;
+        private float _lastWalkPhase = -1f;
+        private float _replayPhase;
+
+        // 3인칭 애니메이터와, 그것이 물고 있는 「달리기 섞임」 값의 이름. 이동 컨트롤러가 걷기 0 · 달리기 1 로
+        // 써 넣고 블렌드 트리가 그 값으로 두 클립을 섞는다 — 우리는 읽기만 한다.
+        private static readonly int RunBlendId = Animator.StringToHash("State");
+        private static readonly int ForwardId = Animator.StringToHash("Vert");
+        private static readonly int SideId = Animator.StringToHash("Hor");
+        private Animator _realAnimator;
+
+        // 이 값보다 달리기가 덜 섞였을 때만 표에 적는다 — 달리기가 섞인 자세를 적으면 되감아도 소용이 없다.
+        public static float WalkRecordMaxBlend = 0.25f;
+
+        // 접지 — 빈손 팔을 공중에서 감추는 판정. CharacterController 는 플레이어 루트에 있다.
+        private CharacterController _controller;
+        private bool _controllerResolved;
+        private float _airborneFor;
 
         private IInteractionStateQuery _state;
         private NetworkObject _networkObject;
@@ -297,6 +413,7 @@ namespace GetOut.Interaction.Network
                 return;
             }
             TrackAttack();
+            TrackMotion();
             Pose();
             MirrorSourceState();
         }
@@ -395,6 +512,7 @@ namespace GetOut.Interaction.Network
             {
                 return false;
             }
+            _realAnimator = animator;
             Transform hips = animator.GetBoneTransform(HumanBodyBones.Hips);
             if (hips == null)
             {
@@ -431,6 +549,11 @@ namespace GetOut.Interaction.Network
                 return false;
             }
             SortBones(animator);
+            // 걷기 표는 뼈 차례가 정해진 뒤에 자리를 잡는다 — 자리 번호가 곧 뼈 번호다.
+            _walkCycle = new Quaternion[WalkSamples * _bones.Count];
+            _walkFilled = new bool[WalkSamples];
+            _walkFilledCount = 0;
+            _lastWalkPhase = -1f;
             return true;
         }
 
@@ -485,7 +608,7 @@ namespace GetOut.Interaction.Network
             copy.localRotation = rotation;
             copy.localScale = scale;
             _boneMap[real] = copy;
-            _bones.Add(new BoneLink(real, copy, rotation));
+            _bones.Add(new BoneLink(real, copy, copy.localPosition, rotation));
             for (int i = 0; i < real.childCount; i++)
             {
                 CopyChain(real.GetChild(i), copy, false, bind);
@@ -529,9 +652,24 @@ namespace GetOut.Interaction.Network
         // 화면에서는 늘 같은 자리다.
         private void Pose()
         {
-            for (int i = 0; i < _armBones.Count; i++)
+            HeldItemKind kind = _state != null ? _state.HeldItem : HeldItemKind.None;
+            if (kind == HeldItemKind.None && FollowBodyWhenEmpty)
             {
-                _armBones[i].Copy.localRotation = _armBones[i].RestRotation;
+                PoseFollowingBody();
+                return;
+            }
+            // <b>든 손 — 기준 자세로 통째로 되돌린 뒤 IK 로 놓는다.</b> 팔 여섯 뼈만 되돌리면 안 된다:
+            // 빈손 갈래가 척추·목까지 진짜 자세로 돌려놓고 지나가므로, 손에 무언가를 드는 순간
+            // 그 자세가 굳은 채 팔만 IK 로 놓여 어깨가 엉뚱한 곳에서 나온다.
+            for (int i = 0; i < _bones.Count; i++)
+            {
+                BoneLink link = _bones[i];
+                if (link.Copy == null)
+                {
+                    continue;
+                }
+                link.Copy.localPosition = link.RestPosition;
+                link.Copy.localRotation = link.RestRotation;
             }
             for (int i = 0; i < _fingerBones.Count; i++)
             {
@@ -541,10 +679,14 @@ namespace GetOut.Interaction.Network
                     link.Copy.localRotation = link.Real.localRotation;
                 }
             }
-            HeldItemKind kind = _state != null ? _state.HeldItem : HeldItemKind.None;
+            PlaceRig();
             if (kind == HeldItemKind.None)
             {
-                return;   // 안 보이는 자세다 — 놓을 이유가 없다
+                if (ShowEmptyHands)
+                {
+                    PoseEmptyHands();
+                }
+                return;
             }
             bool twoHanded = HeldItemHandView.IsTwoHanded(kind);
             if (_bones.Count > 0 && _bones[0].Copy != null)
@@ -560,6 +702,245 @@ namespace GetOut.Interaction.Network
             {
                 PoseOneHanded();
             }
+        }
+
+        // <b>빈손일 때는 3인칭 애니메이션을 통째로 따라간다</b>(사용자 결정 2026-09-17 밤).
+        //
+        // 09-17 낮에 버린 것은 <b>도구를 든 채</b> 따라가는 것이었다 — 걷기가 총을 내리고 점프가 만세를 시켰다.
+        // 빈손에는 자리를 지켜야 할 도구가 없으므로 그 이유가 통째로 사라진다. 남는 것은 "내려다보면 내 팔이
+        // 있다"는 그림이고, 그건 IK 로 고정된 자세로는 못 만든다.
+        //
+        // <b>자세만 빌리고 자리는 뷰모델 그대로다.</b> 처음에는 복제를 진짜 골격 위에 그대로 겹쳤는데,
+        // 이 캐릭터는 머리가 커서 <b>팔이 카메라 뒤·아래</b>에 있다 — 실측(2026-09-17 밤) 손이 눈보다 0.9m
+        // 아래, 뷰포트 z −0.30(카메라 뒤)이라 걸어도 화면에 한 픽셀도 안 들어왔다. 정직한 몸은 이 리그에서
+        // 보이지 않는다. 그래서 어깨는 도구를 들 때와 같은 자리(RigLocalPosition)에 두고 <b>회전만</b> 진짜
+        // 애니메이션에서 베낀다.
+        //
+        // <b>몸 기준으로 세운다 — 카메라 기준이 아니라.</b> 리그가 카메라 자식이라 그대로 두면 고개를 숙일 때
+        // 몸 전체가 같이 기울어 팔이 화면에 붙어 다닌다. 위치·회전을 아바타의 방향(요만 있고 피치는 없다)으로
+        // 매 프레임 다시 박으면, 고개를 숙이면 팔이 화면 위로 올라오고 들면 내려간다 — 몸에 달린 팔처럼.
+        private void PoseFollowingBody()
+        {
+            if (_bones.Count == 0 || _eye == null || _rigRoot == null)
+            {
+                return;
+            }
+            Quaternion body = transform.rotation;
+            _rigRoot.position = _eye.transform.position + body * (FollowRigLocal + LookDownOffset());
+            _rigRoot.rotation = body;
+            RecordWalkCycle();
+            float run = RunWeight();
+            bool replay = _walkFilledCount >= WalkSamples && run > 0.01f;
+            if (replay)
+            {
+                AdvanceReplayPhase(run);
+            }
+            for (int i = 0; i < _bones.Count; i++)
+            {
+                BoneLink link = _bones[i];
+                if (link.Real == null || link.Copy == null)
+                {
+                    continue;
+                }
+                // 사슬 뿌리는 리그가 자리를 정한다(세운 때와 같은 규칙) — 진짜 위치를 따라가면 몸으로 돌아간다.
+                link.Copy.localPosition = i == 0 ? link.RestPosition : link.Real.localPosition;
+                link.Copy.localRotation = replay
+                    ? Quaternion.Slerp(link.Real.localRotation, SampleWalkCycle(i), run)
+                    : link.Real.localRotation;
+            }
+            if (!replay)
+            {
+                SpreadArmsWhileRunning(body);
+            }
+        }
+
+        // 고개를 숙인 만큼 리그를 몸 뒤로 물린다(LookDownRigOffset 주석).
+        private Vector3 LookDownOffset()
+        {
+            if (_eye == null || LookDownFullDegrees <= LookDownStartDegrees)
+            {
+                return Vector3.zero;
+            }
+            float pitch = Mathf.DeltaAngle(0f, _eye.transform.eulerAngles.x);   // 아래를 보면 +
+            float amount = Mathf.Clamp01((pitch - LookDownStartDegrees) / (LookDownFullDegrees - LookDownStartDegrees));
+            return LookDownRigOffset * amount;
+        }
+
+        // <b>걷는 동안 한 바퀴를 받아 적는다.</b> 앞으로 곧게 걸을 때만 적는다 — 옆걸음·뒷걸음은 자세가 달라서
+        // 같은 표에 섞으면 둘 다 아닌 것이 된다. 한 칸이라도 비어 있으면 되감기는 서지 않는다.
+        private void RecordWalkCycle()
+        {
+            if (_realAnimator == null || _walkCycle == null || _walkFilledCount >= WalkSamples)
+            {
+                return;
+            }
+            if (!IsGrounded() || RunWeight() > WalkRecordMaxBlend || _swingAmount < 0.2f)
+            {
+                return;
+            }
+            if (_realAnimator.GetFloat(ForwardId) < 0.6f || Mathf.Abs(_realAnimator.GetFloat(SideId)) > 0.35f)
+            {
+                return;
+            }
+            float phase = Mathf.Repeat(_realAnimator.GetCurrentAnimatorStateInfo(0).normalizedTime, 1f);
+            // 한 바퀴가 몇 미터인지 — 위상이 얼마나 돌았는지와 그동안 간 거리로 잰다. 튀는 프레임은 버린다.
+            if (_lastWalkPhase >= 0f)
+            {
+                float turned = Mathf.Repeat(phase - _lastWalkPhase, 1f);
+                if (turned > 1e-4f && turned < 0.25f && _frameDistance > 1e-4f)
+                {
+                    float meters = Mathf.Clamp(_frameDistance / turned, 0.4f, 6f);
+                    _walkMetersPerCycle = Mathf.Lerp(_walkMetersPerCycle, meters, 0.08f);
+                }
+            }
+            _lastWalkPhase = phase;
+
+            int slot = Mathf.Clamp((int)(phase * WalkSamples), 0, WalkSamples - 1);
+            int at = slot * _bones.Count;
+            for (int i = 0; i < _bones.Count; i++)
+            {
+                _walkCycle[at + i] = _bones[i].Real != null ? _bones[i].Real.localRotation : Quaternion.identity;
+            }
+            if (!_walkFilled[slot])
+            {
+                _walkFilled[slot] = true;
+                _walkFilledCount++;
+            }
+        }
+
+        // 되감기 위상 — 걸을 때는 진짜 클립에 붙여 두고(그래야 달리기로 넘어갈 때 안 튄다), 달리면 거리로 돈다.
+        private void AdvanceReplayPhase(float run)
+        {
+            if (run < 0.5f && _realAnimator != null)
+            {
+                _replayPhase = Mathf.Repeat(_realAnimator.GetCurrentAnimatorStateInfo(0).normalizedTime, 1f);
+                return;
+            }
+            _replayPhase = Mathf.Repeat(_replayPhase + _frameDistance / Mathf.Max(0.4f, _walkMetersPerCycle), 1f);
+        }
+
+        // 표에서 이 뼈의 자세를 꺼낸다 — 칸과 칸 사이는 이어서 읽는다(칸이 32 개뿐이라 안 이으면 덜컥거린다).
+        private Quaternion SampleWalkCycle(int bone)
+        {
+            float at = _replayPhase * WalkSamples;
+            int a = (int)at % WalkSamples;
+            int b = (a + 1) % WalkSamples;
+            float t = at - Mathf.Floor(at);
+            return Quaternion.Slerp(_walkCycle[a * _bones.Count + bone], _walkCycle[b * _bones.Count + bone], t);
+        }
+
+        // 달리기 클립이 모아 놓은 팔을 그만큼 다시 벌린다(RunArmSpreadDegrees 주석).
+        //
+        // 위팔만 돌린다 — 아래팔과 손은 그 밑에 달려 같이 따라오므로 팔의 <b>모양</b>은 그대로고
+        // 어깨에서 벌어지는 각도만 바뀐다.
+        private void SpreadArmsWhileRunning(Quaternion body)
+        {
+            float run = RunWeight();
+            if (run <= 0.01f || RunArmSpreadDegrees <= 0.01f)
+            {
+                return;
+            }
+            Vector3 axis = body * Vector3.forward;
+            float degrees = RunArmSpreadDegrees * run;
+            if (_fpRightUpperArm != null)
+            {
+                _fpRightUpperArm.rotation = Quaternion.AngleAxis(degrees, axis) * _fpRightUpperArm.rotation;
+            }
+            if (_fpLeftUpperArm != null)
+            {
+                _fpLeftUpperArm.rotation = Quaternion.AngleAxis(-degrees, axis) * _fpLeftUpperArm.rotation;
+            }
+        }
+
+        // 지금 달리기 클립이 얼마나 섞여 있는가(0 걷기 ~ 1 달리기). 이동 컨트롤러가 3인칭 애니메이터에
+        // 써 넣는 값을 그대로 읽는다 — 우리가 속도로 다시 판정하면 그쪽의 감속·보간과 어긋난다.
+        private float RunWeight()
+        {
+            if (_realAnimator == null)
+            {
+                return 0f;
+            }
+            return Mathf.Clamp01(_realAnimator.GetFloat(RunBlendId));
+        }
+
+        // <b>빈손 자세 — 양손을 화면 아래 좌우에 늘어뜨린다.</b> 도구를 들 때와 같은 IK 라 팔 크기·거리가 같고,
+        // 손 각도는 따로 정하지 않는다 — 아래팔에서 이어지는 대로 두는 것이 빈손에 맞다(도구를 쥘 때만 손을 돌린다).
+        // 걷기·점프의 움직임은 절차적 흔들림(PlaceRig)이 리그를 흔들어서 만든다.
+        private void PoseEmptyHands()
+        {
+            Transform eye = _eye.transform;
+            float armLength = Vector3.Distance(_fpRightUpperArm.position, _fpRightLowerArm.position)
+                              + Vector3.Distance(_fpRightLowerArm.position, _fpRightHand.position);
+            Vector3 mirrored = new Vector3(-EmptyHandLocal.x, EmptyHandLocal.y, EmptyHandLocal.z);
+            Vector3 rightTarget = eye.TransformPoint(EmptyHandLocal);
+            Vector3 leftTarget = eye.TransformPoint(mirrored);
+            // 팔꿈치는 바깥·아래·뒤 — 팔이 화면 아래 양쪽 모서리에서 들어온다(두 손 물건과 같은 규칙).
+            Vector3 rightHint = rightTarget + (eye.right * 0.9f - eye.up * 1.0f - eye.forward * 0.6f) * armLength;
+            Vector3 leftHint = leftTarget + (-eye.right * 0.9f - eye.up * 1.0f - eye.forward * 0.6f) * armLength;
+            PlaceArm(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, rightTarget, rightHint);
+            PlaceArm(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, leftTarget, leftHint);
+        }
+
+        // <b>도구를 들면 리그는 가만히 있는다</b>(사용자 결정 2026-09-18: "도구 들었을 시 애니메이션
+        // 적용시키려던 거 다 취소").
+        //
+        // 09-17~18 에 두 가지를 넣었다가 둘 다 뺐다. 처음에는 3인칭 위팔 각도를 리그에 얹는 덧입히기였고
+        // (점프에서 떨었다), 다음에는 걸음과 시선으로 직접 만든 바브·지연이었다. 흔들리는 것 자체가
+        // 원하는 그림이 아니었다 — <b>든 도구는 화면에 못 박혀 있어야 한다.</b>
+        //
+        // 그래서 여기는 리그를 카메라 기준 제자리로 되돌리는 일만 한다. 빈손 갈래가 리그를 세계 좌표로
+        // 박아 두고 지나가므로 그 되돌림은 여전히 필요하다.
+        private void PlaceRig()
+        {
+            if (_rigRoot == null)
+            {
+                return;
+            }
+            // 통째 따라가기 갈래가 리그를 세계 좌표로 박아 두고 지나가므로, 여기서는 카메라 기준 자리로 되돌린다.
+            _rigRoot.localPosition = RigLocalPosition;
+            _rigRoot.localRotation = Quaternion.Euler(RigLocalEuler);
+        }
+
+        // <b>이동을 읽는다 — 이 프레임에 몇 미터 갔는가, 땅에 있는가.</b> 자세를 놓기 전에 돈다.
+        //
+        // 거리를 기준으로 삼는 이유는 걷기 표를 <b>발에 맞춰</b> 읽기 위해서다. 시간으로 읽으면 느리게
+        // 걸을 때도 표가 제 속도로 넘어간다. 공중에서는 걸음의 세기를 0 으로 둔다 — 표에 적지 않는다.
+        private void TrackMotion()
+        {
+            float dt = Mathf.Max(1e-5f, Time.deltaTime);
+            Vector3 now = transform.position;
+            if (!_hasLastPosition)
+            {
+                _lastPosition = now;
+                _hasLastPosition = true;
+            }
+            Vector3 delta = now - _lastPosition;
+            _lastPosition = now;
+            delta.y = 0f;
+            float distance = delta.magnitude;
+            _frameDistance = distance;
+            bool grounded = IsGrounded();
+            _airborneFor = grounded ? 0f : _airborneFor + dt;
+
+            float want = grounded ? Mathf.Clamp01(distance / dt / Mathf.Max(0.01f, FullSwingSpeed)) : 0f;
+            float settle = 1f - Mathf.Exp(-dt / Mathf.Max(0.01f, SwingSettleSeconds));
+            _swingAmount = Mathf.Lerp(_swingAmount, want, settle);
+        }
+
+        // 땅에 서 있는가. 컨트롤러가 없으면(다른 이동 구현) 서 있는 것으로 본다 — 없는 판정 때문에 팔이
+        // 사라지는 편보다 낫다.
+        private bool IsGrounded()
+        {
+            if (!_controllerResolved)
+            {
+                _controller = GetComponent<CharacterController>();
+                if (_controller == null)
+                {
+                    _controller = GetComponentInParent<CharacterController>();
+                }
+                _controllerResolved = true;
+            }
+            return _controller == null || _controller.isGrounded;
         }
 
         // 지금 휘두름의 어느 지점인가 — 키프레임 사이를 부드럽게 잇는다. 휘두르는 중이 아니면 0 자세.
@@ -604,6 +985,12 @@ namespace GetOut.Interaction.Network
                 return;
             }
             // 3인칭 계산에서 가져오는 것은 총의 각도(aimRot)와 「오른손에서 왼손까지」의 상대 자리뿐이다.
+            //
+            // <b>반동은 각도에도 얹는다</b>(사용자 요청 2026-09-18: "총구도 팔에 맞게 젖히게 해"). 밀리기만
+            // 하면 총이 제 각도 그대로 뒤로 미끄러진다 — 쏘는 그림이 아니라 끌려가는 그림이다. 카메라의
+            // 오른쪽 축으로 젖히면 총구가 들리고, 같은 회전을 두 손에 함께 먹여 팔이 총을 따라간다.
+            Quaternion recoilTilt = Quaternion.AngleAxis(-RecoilPitchDegrees * _recoil, eye.right);
+            aimRot = recoilTilt * aimRot;
             bool rifle = kind == HeldItemKind.TranquilizerGun;
             Vector3 rightHand = eye.TransformPoint(rifle ? RifleHandLocal : PistolHandLocal);
             // 총은 오른손 소켓의 자식이라 오른손을 옮기면 총도 같이 간다. 총을 오른손에서 떼는 것은 소켓을 손 안에서
@@ -617,8 +1004,11 @@ namespace GetOut.Interaction.Network
             // 반동은 손 목표에 얹는다 — 손이 카메라 기준 자리에 박혀 있어 리그를 밀어도 총이 안 움직였다(사용자 지적).
             // 두 손이 같이 밀리니 총도 같이 밀린다. 뒤로 5cm, 위로 살짝.
             Vector3 kick = eye.forward * (-RecoilBackMeters * _recoil) + eye.up * (RecoilUpMeters * _recoil);
+            // 받치는 손은 <b>총열을 따라 같이 젖는다</b> — 오른손을 축으로 두고 둘 사이의 자리를 같은 각도로
+            // 돌린다. 안 돌리면 총만 들리고 왼손은 제자리라 팔이 총을 뚫는다.
+            Vector3 toSupport = leftHand - rightHand;
             rightHand += kick;
-            leftHand += kick;
+            leftHand = rightHand + recoilTilt * toSupport;
             float armLength = Vector3.Distance(_fpRightUpperArm.position, _fpRightLowerArm.position)
                               + Vector3.Distance(_fpRightLowerArm.position, _fpRightHand.position);
             // 팔꿈치는 양쪽 다 바깥·아래·뒤 — 팔이 화면 아래 양쪽 모서리에서 들어온다.
@@ -801,11 +1191,34 @@ namespace GetOut.Interaction.Network
             }
         }
 
-        // <b>든 것이 있을 때만 내보낸다</b>(사용자 확정 2026-09-17).
+        // <b>든 것이 있으면 언제나, 빈손이면 땅에 서 있을 때만 내보낸다.</b>
         //
-        // 1인칭 팔이 가장 어색한 자리가 맨손으로 가만히 선 자세다 — 들고 있는 것도 없는데 팔만
-        // 화면에 떠 있다. 자세가 고정이라 점프·피격 같은 「움직임」을 보여줄 이유도 없다.
-        private bool ShouldShow => _state != null && _state.HeldItem != HeldItemKind.None;
+        // 09-17 낮에는 빈손을 통째로 감췄다 — 자세가 고정이라 "들고 있는 것도 없는데 팔만 화면에 떠 있다"가
+        // 됐기 때문이다. 그 이유는 <b>고정 자세</b>에 있었지 빈손에 있지 않았다. 빈손이 3인칭 애니메이션을
+        // 따라가면(-455) 걷고 뛸 때 팔이 함께 흔들리므로 감출 이유가 사라진다.
+        //
+        // 다만 <b>공중은 예외다</b>(사용자 요청 2026-09-18). 점프 클립은 팔을 위로 올려서, 따라가면 화면 가운데를
+        // 팔이 덮는다. 빈손이라 지킬 도구도 없으니 그동안은 아무것도 안 그리는 편이 낫다. 도구를 들었으면
+        // 공중에서도 그대로 보인다 — 손에 든 것이 사라지면 그게 더 이상하다.
+        private bool ShouldShow
+        {
+            get
+            {
+                if (_state == null)
+                {
+                    return false;
+                }
+                if (_state.HeldItem != HeldItemKind.None)
+                {
+                    return true;
+                }
+                if (!FollowBodyWhenEmpty && !ShowEmptyHands)
+                {
+                    return false;
+                }
+                return !HideEmptyWhenAirborne || _airborneFor <= AirborneGraceSeconds;
+            }
+        }
 
         private bool IsOurs(SkinnedMeshRenderer renderer)
         {
