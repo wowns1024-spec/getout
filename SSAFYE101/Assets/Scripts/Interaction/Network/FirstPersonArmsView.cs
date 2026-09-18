@@ -238,11 +238,6 @@ namespace GetOut.Interaction.Network
             new SwingKey(1.00f, 0f, 0f, 0f, Vector3.zero),
         };
 
-        // <b>휘두름의 옆돌림 세기</b>(사용자 지적 2026-09-18: 방망이 머리가 옆으로 너무 크게 쓸린다).
-        // 기울기(앞뒤)와 손 자리는 그대로 두고 돌림·눕힘만 줄인다 — 휘두르는 힘은 살리고 옆으로 쓰는
-        // 폭만 좁히는 값이다. 1 이면 예전 그대로.
-        public static float SwingTwistScale = 0.75f;
-
         // 회복 시간이 클립보다 길면(방망이 1.2초, 클립 0.77초) 남는 시간은 3인칭도 idle 이다 — 같은 규칙.
         private const float SwingMaxSeconds = 0.8f;
         private const float SwingMinSeconds = 0.25f;
@@ -1032,24 +1027,10 @@ namespace GetOut.Interaction.Network
             float armLength = Vector3.Distance(_fpRightUpperArm.position, _fpRightLowerArm.position)
                               + Vector3.Distance(_fpRightLowerArm.position, _fpRightHand.position);
             EvaluateSwing(out float swingPitch, out float swingYaw, out float swingRoll, out Vector3 swingOffset);
-            swingYaw *= SwingTwistScale;
-            swingRoll *= SwingTwistScale;
-            Vector3 hint = _fpRightUpperArm.position + eye.TransformDirection(RightElbowHint) * armLength;
-            // <b>도구가 서는 각도의 기준은 「휘두르기 전」 팔이다</b>(사용자 지적 2026-09-18: "들 때 방망이
-            // 헤드가 왼쪽으로 너무 과하게 향한다").
-            //
-            // 아래의 rest 는 아래팔 방향을 기준으로 도구를 세운다. 그런데 휘두름은 손을 오른쪽 위로
-            // 올리므로(키프레임의 offset) 아래팔 방향이 같이 돌고, 그러면 <b>키프레임이 시킨 적 없는
-            // 회전</b>이 도구에 실린다 — 곧게 선 도구는 축이 그 회전축과 나란해 티가 안 났지만, 어깨 너머로
-            // 눕힌 방망이는 머리가 옆으로 크게 쓸린다.
-            //
-            // 그래서 <b>먼저 제자리 자세로 한 번 풀어</b> 그때의 아래팔을 기준으로 삼고, 그 다음 휘두름
-            // 자리로 다시 푼다. 휘두르지 않을 때는 두 번이 같은 계산이라 자세가 달라지지 않는다.
-            Vector3 restTarget = eye.TransformPoint(RightHandLocal);
-            PlaceArm(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, restTarget, hint);
-            Vector3 forearm = _fpRightHand.position - _fpRightLowerArm.position;
             Vector3 target = eye.TransformPoint(RightHandLocal + swingOffset);
+            Vector3 hint = _fpRightUpperArm.position + eye.TransformDirection(RightElbowHint) * armLength;
             PlaceArm(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, target, hint);
+            Vector3 forearm = _fpRightHand.position - _fpRightLowerArm.position;
             Vector3 stand = eye.TransformDirection(ToolStand.sqrMagnitude > 1e-6f ? ToolStand.normalized : Vector3.up);
             if (forearm.sqrMagnitude > 1e-8f && Vector3.Cross(stand, forearm).sqrMagnitude > 1e-6f)
             {
