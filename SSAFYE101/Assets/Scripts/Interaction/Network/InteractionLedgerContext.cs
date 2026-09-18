@@ -184,10 +184,11 @@ namespace GetOut.Interaction.Network
         // 프라이팬 2.0 -> 2.4 (사용자 플레이 2026-09-18 "너무 짧다"). <b>원점 사이 거리</b>라
         // 아바타 반지름이 양쪽에서 먹혀, 2.0 일 때 실제로 닿아야 하는 표면 간격은 1m 남짓이었다.
         //
-        // ⚠️ 방망이(2.6)와 0.2 차이로 좁아진다. "방망이는 더 길게"가 원래 의도인데 그 구분이
-        // 흐려지므로, 프라이팬을 더 올릴 거면 방망이도 같이 올려야 한다.
+        // 방망이도 같이 올린다(2.6 -> 3.0). <b>둘의 차이 0.6 을 유지하는 것이 기준이다</b> —
+        // "야구방망이는 더 길게"가 원래 의도인데(2026-09-07 확정), 프라이팬만 올리면 0.2 로
+        // 좁아져 무기 구분이 흐려진다. 길이는 두 무기를 가르는 축이므로 같이 움직인다.
         [SerializeField] private float _fryingPanReach = 2.4f;
-        [SerializeField] private float _baseballBatReach = 2.6f;
+        [SerializeField] private float _baseballBatReach = 3f;
         // 근접 조준 두께(눈→시선 구 캐스트 반경). 부채꼴 각을 대체(조준층 통일 2026-09-06 밤) — 손맛은 하네스에서 조정.
         [SerializeField] private float _meleeCastRadius = 0.5f;
         [SerializeField] private float _fryingPanReuseSeconds = 0.35f;
