@@ -272,6 +272,62 @@ namespace GetOut.Network.Tests
             CollectionAssert.AreEqual(new[] { false }, _sessionOpenCalls);
         }
 
+        // ─── 새 참가를 받는 국면 (S15P21E101-459) ──────────────────
+        //
+        // ★ 신규 접수 닫기와 짝이지만 막는 자리가 다르다. 접수 닫기는 Photon 클라우드가
+        //   거절하고, 이 술어는 그 문을 이미 지난 접속을 호스트에서 거절하는 데 쓴다.
+        //   닫기만으로는 안 막힌다 — 닫기 직전에 승인받은 접속이 그 뒤에 도착한다
+        //   (2026-09-18 간격 사다리: 승인 ~800ms · 호스트 도착 ~1.3초).
+        //
+        // 국면 셋을 다 본다. 「대기에서 참」만 확인하면 카운트다운과 전환 중 한쪽만
+        //   막혀도 통과한다 — 실제로 막아야 하는 것은 그 둘이다.
+
+        [Test]
+        public void 대기_국면에서는_새_참가를_받는다()
+        {
+            JoinPlayers(2);
+
+            Assert.IsTrue(_sut.AcceptsNewPlayers, "대기 중에는 받아야 한다");
+        }
+
+        [Test]
+        public void 카운트다운_중에는_새_참가를_받지_않는다()
+        {
+            // 역할이 이 시점에 이미 배정됐다. 뒤에 들어오면 확정 역할이 없다.
+            JoinPlayers(2);
+            ReadyAll(2);
+            _sut.HandleRequest(Host, LobbyRequestKind.StartGame, RolePreference.Thief, false);
+
+            Assert.IsTrue(_sut.IsCountdownActive, "판을 잘못 세웠다");
+            Assert.IsFalse(_sut.AcceptsNewPlayers);
+        }
+
+        [Test]
+        public void 경기로_넘어가는_중에도_새_참가를_받지_않는다()
+        {
+            // 카운트다운이 끝나고 씬 전파를 기다리는 구간이다. 여기가 안 막히면
+            // 경기 씬으로 따라 들어간다 — 2026-09-18 실측에서 실제로 그렇게 됐다.
+            JoinPlayers(2);
+            ReadyAll(2);
+            _sut.HandleRequest(Host, LobbyRequestKind.StartGame, RolePreference.Thief, false);
+            _clock.Now += LobbyCoordinator.CountdownSeconds + 1d;
+            _sut.Tick();
+
+            Assert.IsFalse(_sut.AcceptsNewPlayers);
+        }
+
+        [Test]
+        public void 카운트다운이_접히면_새_참가를_다시_받는다()
+        {
+            JoinPlayers(5);
+            ReadyAllWithHomeowner(5, 3);
+            _sut.HandleRequest(Host, LobbyRequestKind.StartGame, RolePreference.Thief, false);
+
+            _sut.NotifyPlayerLeft(new PlayerId(3));
+
+            Assert.IsTrue(_sut.AcceptsNewPlayers, "대기로 돌아간 방은 사람을 받아야 한다");
+        }
+
         // ─── 요청 반영 ──────────────────────────────────────────
 
         [Test]

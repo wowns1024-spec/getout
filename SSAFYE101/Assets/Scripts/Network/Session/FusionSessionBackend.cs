@@ -157,7 +157,19 @@ namespace GetOut.Network
 
                 // "the Game the Peer is trying to Join is Closed"
                 // 경기가 시작되면 Host 가 방을 닫으므로 중도 참가가 이 사유로 걸린다.
+                //
+                // ★ 같은 원인이 사유 둘로 갈린다 (S15P21E101-459). 접수를 닫는 것은
+                // Photon 클라우드 쪽 문이라, 닫기 직전에 승인을 받은 접속은 그 문을 지나
+                // 호스트까지 온다. 그때는 호스트가 거절하고 ConnectionRefused 가 온다.
+                //
+                // 2026-09-18 간격 사다리 실측 — 참가와 시작 사이 간격만 바꿨다.
+                //   250ms · 500ms   GameClosed          클라우드가 막았다
+                //   1000ms          ConnectionRefused   호스트가 막았다
+                //
+                // 둘을 같은 값으로 옮긴다. 원인이 같은데 안내 문구가 갈리면
+                // 「어떤 날은 경기 중이라고 뜨고 어떤 날은 연결 오류가 뜬다」가 된다.
                 case ShutdownReason.GameClosed:
+                case ShutdownReason.ConnectionRefused:
                     return SessionStartOutcome.MatchInProgress;
 
                 // "a Session with the same name was already created"

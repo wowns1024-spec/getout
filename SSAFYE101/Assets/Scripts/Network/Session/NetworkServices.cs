@@ -1044,7 +1044,17 @@ namespace GetOut.Network
                 HostLost = HandleHostLost,
                 Disconnected = HandleDisconnected,
                 SceneLoadDone = HandleSceneLoadDone,
-                SceneLoadStarting = HandleSceneLoadStarting
+                SceneLoadStarting = HandleSceneLoadStarting,
+
+                // 카운트다운이 시작된 뒤에는 새 접속을 거절한다 (S15P21E101-459).
+                //
+                // 신규 접수 닫기와 짝이지만 막는 자리가 다르다 — 그쪽은 Photon 클라우드가
+                // 거절하고, 이쪽은 그 문을 이미 지난 접속을 호스트에서 거절한다.
+                // 둘 다 있어야 닫힌다 (2026-09-18 간격 사다리).
+                //
+                // 로비가 없으면 받는다. 로비 밖에서 세션을 쓰는 단독 검증 경로를
+                // 막지 않기 위해서다.
+                ShouldAcceptConnection = () => _lobby == null || _lobby.AcceptsNewPlayers
             };
 
             // 프리팹이 없으면 스포너를 만들지 않는다.
