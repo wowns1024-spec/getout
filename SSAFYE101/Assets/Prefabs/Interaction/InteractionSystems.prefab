@@ -124,7 +124,7 @@ MonoBehaviour:
   _taserRange: 15
   _rangedReuseSeconds: 0.6
   _fryingPanReach: 2.4
-  _baseballBatReach: 2.6
+  _baseballBatReach: 3
   _meleeCastRadius: 0.5
   _fryingPanReuseSeconds: 0.35
   _baseballBatReuseSeconds: 1.2
