@@ -42,6 +42,7 @@ namespace GetOut.Player
         private static readonly int VertId = Animator.StringToHash("Vert");
         private static readonly int StateId = Animator.StringToHash("State");
         private static readonly int IsJumpId = Animator.StringToHash("IsJump");
+        private static readonly int IsSeatedId = Animator.StringToHash("IsSeated");
         private static readonly int VertSpeedId = Animator.StringToHash("VertSpeed");
         private static readonly int HitId = Animator.StringToHash("Hit");
         private static readonly int IsDownId = Animator.StringToHash("IsDown");
@@ -256,6 +257,19 @@ namespace GetOut.Player
             animator.SetFloat(StateId, AnimIsRunning ? 1f : 0f, 0.1f, Time.deltaTime);
             animator.SetBool(IsJumpId, !AnimIsGrounded);
             animator.SetFloat(VertSpeedId, VerticalVelocity);
+            // 탑승 중이면 앉은 자세로 (-429 의 좌석 고정 위에 올리는 표시).
+            //
+            // 좌석에 고정만 하고 자세를 안 바꾸니 선 채로 차에 실려 갔다(사용자 지적 2026-09-18).
+            // 위치는 위에서 이미 좌석으로 덮고 있었고, 남은 것이 자세였다.
+            //
+            // <b>Render 에서 건다 — 모든 피어에서 돈다.</b> 남이 탄 모습도 같이 앉아야 한다.
+            // 값의 출처(IsSeated)가 복제 상태라 피어마다 갈리지 않는다.
+            //
+            // 클립은 Kevin Iglesias 팩의 SitMedium01(의자 높이)이다. 우리 캐릭터 팩
+            // (Cute_Characters)에는 앉기가 없지만 양쪽 다 Humanoid 라 리타게팅으로 실린다.
+            // 조수석과 트렁크를 같은 자세로 둔다 — 좌석 계약이 IsSeated 한 칸이라 어디에 앉았는지는
+            // 아직 구분할 수 없다(나누려면 Interaction 쪽 계약에 칸이 하나 더 필요하다).
+            animator.SetBool(IsSeatedId, interaction != null && interaction.IsSeated);
             //       damping 없이 그대로 — 부호가 바뀌는 순간이 중요하므로 보간하면 전환이 늦는다
             bool isDown = health != null
                 && health.TryGetIncapacitation(out IncapacitationKind kind)
