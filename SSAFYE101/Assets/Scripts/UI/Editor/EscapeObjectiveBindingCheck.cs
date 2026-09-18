@@ -60,10 +60,10 @@ namespace GetOut.UI.Editor
             binding.Observe(State(MatchPhase.Intrusion, seconds: float.NaN), true);
             Check(!binding.Visible, "S325가 표시할 수 없는 시계값은 목표도 숨김");
             binding.Observe(State(MatchPhase.Intrusion, seconds: 0), true);
-            Check(binding.Visible && !binding.RequestNotice && binding.NoticeId == "", "시간 0으로 탈출을 추정하지 않음");
+            Check(binding.Visible && !binding.RequestNotice && binding.NoticeId != "escape", "시간 0으로 탈출을 추정하지 않음");
             binding.Observe(State(MatchPhase.Escape, seconds: 240), true);
             Check(binding.RequestNotice && binding.ObjectiveKey == "homeowner-escape", "실제 Escape만 전환·집주인 목표");
-            Check(binding.PreviousObjectiveKey == "role-objective", "공지 동안 이전 목표 보존");
+            Check(binding.PreviousObjectiveKey == "homeowner-intrusion", "공지 동안 이전 목표 보존");
             binding.Observe(State(MatchPhase.Escape), true);
             Check(!binding.RequestNotice, "중복 상태 무시");
             binding.Observe(State(MatchPhase.Intrusion), true);

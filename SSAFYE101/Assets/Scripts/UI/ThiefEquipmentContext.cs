@@ -23,6 +23,12 @@ namespace GetOut.UI
                 if (participant.IsSelf) { count++; role = participant.Role; }
             return CanPresent(phase, role, count, LocalAvatarCamera.IsReady(_scene.handle), InputFocus.IsUiFocused(_scene.handle));
         }
+        /// <summary>현재 경기 국면·남은 시간. 서비스가 없으면 미준비 — 재촉 안내는 시계 없이 뜨지 않는다.</summary>
+        public MatchPhaseSnapshot Match()
+        {
+            var services = NetworkServices.Instance;
+            return services == null || !_scene.isLoaded ? MatchPhaseSnapshot.NotReady : services.CurrentMatchSnapshot;
+        }
         public static bool CanPresent(MatchPhase phase, FinalRole role, int selfCount, bool cameraReady, bool uiFocused) =>
             (phase == MatchPhase.Preparation || phase == MatchPhase.Intrusion || phase == MatchPhase.Escape) &&
             role == FinalRole.Thief && selfCount == 1 && cameraReady && !uiFocused;

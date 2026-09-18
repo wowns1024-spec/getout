@@ -87,14 +87,14 @@ namespace GetOut.UI.Editor
             if (name == "crisis") s.Teammates = new[] { Member(2, ThiefTeammateState.Sleep, Copy("수면", "Asleep")), Member(3, ThiefTeammateState.Knockdown, Copy("기절", "Knocked down")), s.Teammates[2] };
             if (name == "bound")
             {
-                s.Teammates = new[] { Member(2, ThiefTeammateState.Bound, Copy("속박 · 구조 필요", "Bound · Rescue needed")), s.Teammates[1], s.Teammates[2] };
+                s.Teammates = new[] { Member(2, ThiefTeammateState.Bound, Copy("포박 · 구조 필요", "Bound · Rescue needed")), s.Teammates[1], s.Teammates[2] };
                 s.NoticeTitle = Copy("동료가 묶였습니다", "Teammate bound"); s.NoticeDetail = Copy("가위가 있어야 구조할 수 있습니다.", "Scissors are required for rescue.");
             }
             if (name == "outcomes") s.Teammates = new[] { Member(2, ThiefTeammateState.Escaped, Copy("탈출함", "Escaped")), Member(3, ThiefTeammateState.Left, Copy("이탈", "Left")), s.Teammates[2] };
             if (name == "unknown") { s.CarryingMoneyBag = null; s.MoneyBagLabel = Copy("소유 확인 중", "Awaiting ownership"); s.Equipment = null; s.Teammates = new[] { new ThiefTeammateSnapshot() }; }
             if (name == "long")
             {
-                s.Teammates = new[] { Member(2, ThiefTeammateState.Bound, Copy("속박 · 구조 필요", "Bound · Rescue needed")), s.Teammates[1], s.Teammates[2] };
+                s.Teammates = new[] { Member(2, ThiefTeammateState.Bound, Copy("포박 · 구조 필요", "Bound · Rescue needed")), s.Teammates[1], s.Teammates[2] };
                 s.Teammates[0].DisplayName = Copy("아주 긴 닉네임을 사용하는 우리 팀 도둑 플레이어", "Very long Steam display name for our teammate");
                 s.Teammates[1].DisplayName = "<b>Player</b>\n\t3"; s.Teammates[2].DisplayName = "\n\t";
             }

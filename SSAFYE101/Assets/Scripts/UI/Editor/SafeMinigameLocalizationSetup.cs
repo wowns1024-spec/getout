@@ -54,7 +54,7 @@ namespace GetOut.UI.Editor
                 { SafeMinigameTextKeys.DenyTooFar,          "너무 멉니다",                        "Too far away." },
                 { SafeMinigameTextKeys.DenyNoLineOfSight,   "금고가 보이지 않습니다",              "You cannot see the safe." },
                 { SafeMinigameTextKeys.DenyIncapacitated,   "지금은 조작할 수 없습니다",            "You cannot do that right now." },
-                { SafeMinigameTextKeys.DenyRestrained,      "속박된 상태에서는 조작할 수 없습니다",  "You cannot do that while restrained." },
+                { SafeMinigameTextKeys.DenyRestrained,      "포박된 상태에서는 조작할 수 없습니다",  "You cannot do that while restrained." },
             };
 
             foreach (bool ko in new[] { true, false })

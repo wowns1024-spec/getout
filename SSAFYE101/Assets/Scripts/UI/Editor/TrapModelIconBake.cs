@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using GetOut.Interaction;
@@ -49,10 +50,72 @@ namespace GetOut.UI.Editor
             EditorApplication.Exit(0);
         }
 
+        /// <summary>
+        /// 설치 프리팹에 외형이 없는 종류의 모델 원본. <b>없으면 <c>null</c></b> —
+        /// 프리팹이 외형을 들고 있는 종류는 그대로 프리팹에서 굽는다.
+        /// </summary>
+        private static string ModelSourceOf(TrapKind kind) => kind == TrapKind.Bounce
+            ? "Assets/Asset/Interaction/Pitfall/bounce-pad/source/BouncePad.fbx"
+            : null;
+
+        /// <summary>
+        /// 구울 외형 한 조각. <b>메시가 어느 컴포넌트에 달렸는지를 감춘다.</b>
+        /// </summary>
+        private readonly struct Visual
+        {
+            public readonly Transform Node;
+            public readonly Mesh Mesh;
+            public readonly Material[] Materials;
+            public Visual(Transform node, Mesh mesh, Material[] materials)
+            { Node = node; Mesh = mesh; Materials = materials; }
+        }
+
+        /// <summary>
+        /// 외형을 모은다. <b><c>MeshFilter</c> 만 보면 놓치는 것이 있다</b> —
+        /// 리그가 붙은 모델(<c>animationType</c> 이 Generic·Humanoid)은 Unity 가
+        /// <c>SkinnedMeshRenderer</c> 로 임포트한다. 바운스 패드가 그랬고, 그래서 오랫동안
+        /// 「메시가 0개」로 보였다.
+        ///
+        /// <para>
+        /// 아이콘은 한 자세로 멈춰 굽는 그림이라 <b>스키닝 결과가 아니라 <c>sharedMesh</c> 를 그대로 쓴다.</b>
+        /// </para>
+        /// </summary>
+        private static IEnumerable<Visual> Visuals(GameObject visual, bool placementOnly)
+        {
+            foreach (var filter in visual.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (placementOnly && !TrapPreviewBindingCheck.IsPlacementVisual(filter, visual.transform)) { continue; }
+                var renderer = filter.GetComponent<MeshRenderer>();
+                if (filter.sharedMesh == null || renderer == null) { continue; }
+                yield return new Visual(filter.transform, filter.sharedMesh, renderer.sharedMaterials);
+            }
+
+            foreach (var skinned in visual.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (skinned.sharedMesh == null) { continue; }
+                yield return new Visual(skinned.transform, skinned.sharedMesh, skinned.sharedMaterials);
+            }
+        }
+
         private static void Bake(TrapKind kind)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Interaction/PlacedTrap_" + kind + ".prefab");
             if (prefab == null) throw new InvalidOperationException("프리팹 없음: " + kind);
+
+            // 설치 프리팹에 외형이 없는 종류가 있다. 바운스가 그렇다 — 스크립트와 천장 자국 참조뿐이고
+            // 바닥 판을 프리팹이 들고 있지 않다. 그때는 모델 원본에서 굽는다.
+            //
+            // 그 길에서는 「배치 외형만」 거르개를 쓰지 않는다. 그 거르개는 설치 프리팹 안에서
+            // 미리보기·표식 같은 곁가지를 걸러 내라고 있는 것인데, 모델에는 걸러 낼 곁가지가 없다.
+            GameObject visual = prefab;
+            bool placementOnly = true;
+            string model = ModelSourceOf(kind);
+            if (model != null && prefab.GetComponentsInChildren<MeshFilter>(true).Length == 0)
+            {
+                visual = AssetDatabase.LoadAssetAtPath<GameObject>(model);
+                if (visual == null) throw new InvalidOperationException("모델 원본 없음: " + model);
+                placementOnly = false;
+            }
             var preview = new PreviewRenderUtility();
             Texture2D pixels = null;
             var previous = RenderTexture.active;
@@ -60,17 +123,16 @@ namespace GetOut.UI.Editor
             {
                 var root = new GameObject("TrapIconMeshes") { hideFlags = HideFlags.HideAndDontSave };
                 preview.AddSingleGO(root);
-                foreach (var source in prefab.GetComponentsInChildren<MeshFilter>(true)
-                    .Where(f => TrapPreviewBindingCheck.IsPlacementVisual(f, prefab.transform)))
+                foreach (var source in Visuals(visual, placementOnly))
                 {
-                    var matrix = prefab.transform.worldToLocalMatrix * source.transform.localToWorldMatrix;
-                    var part = new GameObject(source.name) { hideFlags = HideFlags.HideAndDontSave };
+                    var matrix = visual.transform.worldToLocalMatrix * source.Node.localToWorldMatrix;
+                    var part = new GameObject(source.Node.name) { hideFlags = HideFlags.HideAndDontSave };
                     part.transform.SetParent(root.transform, false);
                     part.transform.localPosition = matrix.GetColumn(3);
                     part.transform.localRotation = matrix.rotation;
                     part.transform.localScale = matrix.lossyScale;
-                    part.AddComponent<MeshFilter>().sharedMesh = source.sharedMesh;
-                    part.AddComponent<MeshRenderer>().sharedMaterials = source.GetComponent<MeshRenderer>().sharedMaterials;
+                    part.AddComponent<MeshFilter>().sharedMesh = source.Mesh;
+                    part.AddComponent<MeshRenderer>().sharedMaterials = source.Materials;
                 }
                 // 실물과 같은 벽·천장 자세를 사용한다. 이 의존성은 에디터 아이콘 제작에만 있다.
                 Vector3 surfaceNormal = kind == TrapKind.Punch ? Vector3.back :
@@ -80,7 +142,13 @@ namespace GetOut.UI.Editor
                 if (renderers.Length == 0)
                 {
                     // 무엇이 없는지 말한다. 「외형 없음」만으로는 메시가 없는 것인지 걸러진 것인지 알 수 없다.
-                    var all = prefab.GetComponentsInChildren<MeshFilter>(true);
+                    var all = visual.GetComponentsInChildren<MeshFilter>(true);
+                    var skinned = visual.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                    if (all.Length == 0 && skinned.Length == 0)
+                    {
+                        throw new InvalidOperationException("아이콘 외형 없음: " + kind +
+                            " — MeshFilter 도 SkinnedMeshRenderer 도 없다. 모델이 붙어 있는지 확인할 것");
+                    }
                     var reasons = all.Select(f =>
                     {
                         var mr = f.GetComponent<MeshRenderer>();
