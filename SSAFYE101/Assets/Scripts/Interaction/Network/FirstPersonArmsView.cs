@@ -251,6 +251,10 @@ namespace GetOut.Interaction.Network
         public static float RecoilUpMeters = 0.03f;
         public static float RecoilRecoverSeconds = 0.22f;
 
+        // 젖히는 각도 — 총구가 들리는 만큼이다(사용자 요청 2026-09-18 "총구도 팔에 맞게 젖히게").
+        // 총과 두 손이 <b>같은 각도로</b> 돌아 팔이 총을 따라간다. 너무 키우면 총이 하늘을 보고 조준선이 없어진다.
+        public static float RecoilPitchDegrees = 9f;
+
         // 원본 렌더러와 그 짝으로 세운 팔 렌더러. 원본이 꺼지면 팔도 꺼져야 해서 짝을 들고 있는다.
         private readonly struct Pair
         {
@@ -978,6 +982,12 @@ namespace GetOut.Interaction.Network
                 return;
             }
             // 3인칭 계산에서 가져오는 것은 총의 각도(aimRot)와 「오른손에서 왼손까지」의 상대 자리뿐이다.
+            //
+            // <b>반동은 각도에도 얹는다</b>(사용자 요청 2026-09-18: "총구도 팔에 맞게 젖히게 해"). 밀리기만
+            // 하면 총이 제 각도 그대로 뒤로 미끄러진다 — 쏘는 그림이 아니라 끌려가는 그림이다. 카메라의
+            // 오른쪽 축으로 젖히면 총구가 들리고, 같은 회전을 두 손에 함께 먹여 팔이 총을 따라간다.
+            Quaternion recoilTilt = Quaternion.AngleAxis(-RecoilPitchDegrees * _recoil, eye.right);
+            aimRot = recoilTilt * aimRot;
             bool rifle = kind == HeldItemKind.TranquilizerGun;
             Vector3 rightHand = eye.TransformPoint(rifle ? RifleHandLocal : PistolHandLocal);
             // 총은 오른손 소켓의 자식이라 오른손을 옮기면 총도 같이 간다. 총을 오른손에서 떼는 것은 소켓을 손 안에서
@@ -991,8 +1001,11 @@ namespace GetOut.Interaction.Network
             // 반동은 손 목표에 얹는다 — 손이 카메라 기준 자리에 박혀 있어 리그를 밀어도 총이 안 움직였다(사용자 지적).
             // 두 손이 같이 밀리니 총도 같이 밀린다. 뒤로 5cm, 위로 살짝.
             Vector3 kick = eye.forward * (-RecoilBackMeters * _recoil) + eye.up * (RecoilUpMeters * _recoil);
+            // 받치는 손은 <b>총열을 따라 같이 젖는다</b> — 오른손을 축으로 두고 둘 사이의 자리를 같은 각도로
+            // 돌린다. 안 돌리면 총만 들리고 왼손은 제자리라 팔이 총을 뚫는다.
+            Vector3 toSupport = leftHand - rightHand;
             rightHand += kick;
-            leftHand += kick;
+            leftHand = rightHand + recoilTilt * toSupport;
             float armLength = Vector3.Distance(_fpRightUpperArm.position, _fpRightLowerArm.position)
                               + Vector3.Distance(_fpRightLowerArm.position, _fpRightHand.position);
             // 팔꿈치는 양쪽 다 바깥·아래·뒤 — 팔이 화면 아래 양쪽 모서리에서 들어온다.
