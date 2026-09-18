@@ -3645,7 +3645,38 @@ namespace GetOut.Network
                 this);
         }
 
-        /// <summary>씬이 내려갔다 — 한 줄 남긴다. 모드 칸이 없는 이유는 <see cref="SceneActivityLog.Unloaded"/> 에 있다.</summary>
+        /// <summary>
+        /// 씬이 내려갔다 — 한 줄 남긴다. 모드 칸이 없는 이유는 <see cref="SceneActivityLog.Unloaded"/> 에 있다.
+        ///
+        /// <para>
+        /// <b>⚠️ 이 줄을 「씬 전환」으로 세면 안 된다.</b> 내려간 이유가 한 가지가 아니다.
+        /// 실측한 판에서 해체가 넷이었는데 <b>씬 전환은 하나뿐</b>이었다
+        /// (S15P21E101-467, 2026-09-19 · 5피어). 넷의 정체는 이렇게 갈렸다 —
+        /// </para>
+        ///
+        /// <para>
+        /// <c>Bootstrap</c> 해체는 진짜 전환이다. 유니티가 <c>Single</c> 로드로 밀어낸 것이다.
+        /// <c>Lobby</c> 와 <c>Game Main</c> 해체 둘은 <b>합쳐진 것</b>이고,
+        /// 러너 씬 해체 하나는 <b>세션이 끝나며 내려간 것</b>이다.
+        /// </para>
+        ///
+        /// <para>
+        /// Fusion 이 멀티피어로 돌기 때문이다(<c>PeerMode</c> 가 <c>Multiple</c>). 러너마다 자기 씬이
+        /// 있고, 세션이 읽은 씬을 <b>그 러너 씬에 합친다</b>. 합치면 원본 씬 껍데기가 사라지므로
+        /// 유니티가 해체 콜백을 부른다 — 스택이 <c>NetworkSceneManagerDefault</c> 의
+        /// <c>SceneManager.MergeScenes</c> 를 거쳐 여기로 온다.
+        /// </para>
+        ///
+        /// <para>
+        /// 그래서 <b>로비에 들어간 직후 「로비 해체」가 찍히는데 플레이어는 로비에 그대로 있다.</b>
+        /// 경기 씬도 같다 — 로드 줄 바로 뒤에 해체 줄이 따라온다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>이 줄만으로는 둘을 못 가른다.</b> 가르는 칸을 넣을지는 아직 안 정했다 —
+        /// 넣으면 로그 형식이 또 바뀌고 읽는 쪽이 같이 바뀐다.
+        /// </para>
+        /// </summary>
         private void HandleSceneUnloadedForLog(Scene scene)
         {
             var phase = PhaseForLog(out var observedNow);
