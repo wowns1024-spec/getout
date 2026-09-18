@@ -3636,6 +3636,8 @@ namespace GetOut.Network
 
             // 씬수는 여기서 읽는다 — 로그 조립은 유니티를 안 보는 순수 함수로 둔다.
             // 이 콜백은 그 씬이 올라온 뒤에 오므로 이 값에 방금 열린 씬이 포함된다.
+            // 같은 판에서 확인했다 (S15P21E101-467) — 로드 3회 × 5피어 전부
+            // 열린 씬의 핸들이 목록에 있었고 isLoaded 도 true 였다.
             Debug.Log(
                 SceneActivityLog.Loaded(
                     scene.name, scene.buildIndex, scene.handle, mode, phase, observedNow, TickForLog(),
@@ -3648,8 +3650,26 @@ namespace GetOut.Network
         {
             var phase = PhaseForLog(out var observedNow);
 
-            // ⚠️ 이 값이 「빠진 씬을 이미 뺀 수」인지는 유니티 문서가 답하지 않는다.
-            // ★ 실측으로 확인할 자리다 (S15P21E101-467) — 확인 결과를 이 줄 아래 적는다.
+            // 씬수는 여기서 읽는다 — 로그 조립은 유니티를 안 보는 순수 함수로 둔다.
+            //
+            // ★ 실측으로 답했다 (S15P21E101-467, 2026-09-19).
+            //    5피어 한 판 · 해체 4회 × 5피어 = 20 관측, 예외 없음.
+            //    잰 방법은 이 콜백 안에서 SceneManager 목록을 이름·핸들까지 찍어
+            //    내려가는 씬의 핸들이 그 안에 있는지 본 것이다(일회용 프로브).
+            //
+            //    답 — 이 값은 「빠진 씬을 이미 뺀 수」가 아니다.
+            //    내려가는 그 씬이 목록에 그대로 있고, 이 값이 그것을 아직 세고 있다.
+            //    다만 그 씬의 isLoaded 는 이미 false 다.
+            //
+            // ⚠️ 그래서 이 칸을 「지금 살아 있는 씬의 수」로 읽으면 안 된다.
+            //    관측된 넷이 전부 2 였는데 구성은 셋으로 갈렸다 —
+            //      Bootstrap 해체   내려가는 것 + 들어오는 것
+            //      로비·경기 씬 해체  내려가는 것 + 러너 씬
+            //      러너 씬 해체      내려가는 것 + Fusion 의 임시 빈 씬
+            //    숫자가 같아도 무엇이 들었는지는 이 칸이 말하지 않는다.
+            //
+            //    이 판이 안 덮은 것 — 절대값이 통합본에서 얼마인지는 여기서 못 말한다.
+            //    남의 모듈이 씬을 더 얹으면 달라진다.
             Debug.Log(
                 SceneActivityLog.Unloaded(
                     scene.name, scene.buildIndex, scene.handle, phase, observedNow, TickForLog(),
