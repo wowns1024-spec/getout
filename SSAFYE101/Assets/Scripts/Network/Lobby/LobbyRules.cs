@@ -24,18 +24,36 @@ namespace GetOut.Network
         /// </para>
         ///
         /// <para>
-        /// 상한은 여기서 판정하지 않는다 — 세션 정원이 초과 접속 자체를 거절하므로
-        /// 이 판정에 정원보다 많은 인원이 올 수 없다.
+        /// <b>상한은 여기서 판정하지 않는다.</b> 세션이 초과 접속 자체를 거절하므로
+        /// 이 판정에 정원보다 많은 인원이 올 수 없다 — 거절하는 자리는
+        /// <see cref="SessionCapacity"/> 설명에 적어 뒀다.
         /// </para>
         /// </summary>
         public const int MinPlayersToStart = 2;
 
         /// <summary>
-        /// 세션 정원. <b>복제 배열의 <c>Capacity</c> 가 이 값에서 온다.</b>
+        /// 세션 정원. <b>쓰는 곳이 둘이고 둘 다 필요하다.</b>
+        ///
+        /// <code>
+        /// 복제 배열의 Capacity        몇 명분을 실어 보낼 수 있나
+        /// StartGameArgs.PlayerCount   ★ 몇 명째부터 접속을 거절하나
+        /// </code>
+        ///
+        /// <para>
+        /// <b>★ 둘 중 하나만 맞추면 조용히 어긋난다.</b> 배열만 늘리면 자리는 생기는데
+        /// 세션이 안 받고, 세션만 늘리면 들어온 사람이 <b>복제에서 잘려</b> Host 에게만
+        /// 보인다. 그래서 한 상수에서 둘 다 가져간다 (S15P21E101-459).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>전에는 접속을 거절하는 값이 코드에 없었다.</b> <c>StartGameArgs</c> 에
+        /// 정원을 안 넘겨 <c>NetworkProjectConfig</c> 의 값이 쓰였고, 그 파일은 어느
+        /// 코드도 읽지 않는 세 번째 사본이었다.
+        /// </para>
         ///
         /// <para>
         /// <c>Capacity</c> 특성이 컴파일 시점 상수만 받으므로 런타임에 못 바꾼다.
-        /// <b>줄이면 그만큼만 접속되고, 늘리면 매 복제에 그만큼 대역을 쓴다.</b>
+        /// <b>늘리면 매 복제에 그만큼 대역을 쓴다.</b>
         /// </para>
         /// </summary>
         public const int SessionCapacity = 5;

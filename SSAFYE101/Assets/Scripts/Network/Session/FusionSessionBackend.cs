@@ -69,7 +69,19 @@ namespace GetOut.Network
                 GameMode = gameMode,
                 SessionName = sessionName,
                 Scene = BuildSceneInfo(),
-                SceneManager = EnsureSceneManager(runner)
+                SceneManager = EnsureSceneManager(runner),
+
+                // 세션 정원. ★ 안 넘기면 NetworkProjectConfig 의 값이 쓰인다
+                // (S15P21E101-459).
+                //
+                // 넘기는 이유는 값을 바꾸려는 것이 아니다 — 지금 설정도 5 라 동작이 같다.
+                // 상한의 주인을 코드 한 곳으로 모으는 것이다.
+                //
+                // 전에는 「정원」이 두 군데 따로 적혀 있었다 — 이 코드의 상수와 그 설정
+                // 파일. 그런데 실제로 6번째를 거절하는 것은 설정 쪽이고, 코드는 그 값을
+                // 읽지도 않았다. 그래서 상수만 올리면 복제 배열은 늘어나는데 접속은
+                // 그대로 막히고, 설정만 올리면 배열이 모자라 뒤 사람이 복제에서 잘린다.
+                PlayerCount = LobbyRules.SessionCapacity
             });
 
             if (result.Ok == false)
