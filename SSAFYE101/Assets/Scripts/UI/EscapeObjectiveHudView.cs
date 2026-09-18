@@ -131,6 +131,7 @@ namespace GetOut.UI
             Set(_oldObjective.rectTransform, 16, -37, width - 32, 30);
             Set(_newObjective.rectTransform, 16, -37, width - 32, 30);
             _noticeTitle.text = s.NoticeTitle; _noticeDetail.text = s.NoticeDetail; _categoryLabel.text = s.NoticeCategory;
+            _exitIcon.texture = LobbyUiResources.LoadUiIcon(string.IsNullOrEmpty(s.NoticeIcon) ? "escape-hud-exit" : s.NoticeIcon);
             bool category = !string.IsNullOrEmpty(s.NoticeCategory); _category.gameObject.SetActive(category);
             float categoryWidth = category ? _categoryLabel.preferredWidth + 20 : 0;
             float lead = 68;
