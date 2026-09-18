@@ -257,6 +257,23 @@ namespace GetOut.Interaction.Network
                     }
                     continue;
                 }
+                // <b>못 움직이는 동안에는 창의 시계를 멈춘다</b>(사용자 결정 2026-09-18).
+                //
+                // 발사는 Player 가 「움직일 수 있을 때」만 소비한다 — 기절·수면·행동 불가 중이면 그 값이
+                // 그대로 남아 있다가 깨어나는 순간 튀어 오른다. 그런데 이 창은 <b>발동 시각</b>부터 재고
+                // 있어서, 기절이 창보다 길면 항목이 먼저 지워지고 뒤늦게 날아올라 천장을 박아도 기절도
+                // 구멍도 안 생겼다. 발사가 언제 일어났는지를 우리가 알 방법은 없다 — 소비를 알려 주는
+                // 계약이 없다. 그래서 거꾸로 <b>발사가 미뤄지는 만큼 창도 함께 미룬다.</b>
+                //
+                // 매달린 뒤(PokedThrough)에는 이 갈래를 타지 않는다. 그때는 우리가 건 행동 불가라
+                // 여기서 멈추면 충돌을 되살릴 시각이 영영 오지 않는다.
+                if (IsMovementBlocked(avatar))
+                {
+                    pending.StartTick++;
+                    pending.EndTick++;
+                    _pendingLaunchStuns[i] = pending;
+                    continue;
+                }
                 if (Runner.Tick > pending.EndTick)
                 {
                     SetCollision(in pending, true);
@@ -316,6 +333,16 @@ namespace GetOut.Interaction.Network
             {
                 ceiling.HostRecordHole(markPoint);
             }
+        }
+
+        // 지금 못 움직이는가 — 발사가 미뤄지는 조건과 같은 값이다(Player 의 이동 계산기가 같은 질문을 한다).
+        // 조회 계약이 없는 아바타는 움직일 수 있는 것으로 본다 — 없는 판정 때문에 창을 무한정 늘리지 않는다.
+        private static bool IsMovementBlocked(NetworkObject avatar)
+        {
+            IIncapacitationQuery query = avatar.GetComponent<IIncapacitationQuery>();
+            return query != null
+                && query.TryGetIncapacitation(out IncapacitationKind kind)
+                && HealthRules.BlocksMovement(kind);
         }
 
         // 캡슐 꼭대기(머리 끝) — 콜라이더가 없으면 발밑 + 2m.
