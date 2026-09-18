@@ -116,6 +116,24 @@ namespace GetOut.Interaction.Network
         public bool HasHeldEquipment => HeldEquipmentKindState != 0;
         public EquipmentKind HeldEquipmentKind => (EquipmentKind)(HeldEquipmentKindState - 1);
 
+        /// <summary>
+        /// 가위를 <b>가지고 있는가</b>(Host, 매 틱). 손에 들었는지가 아니라 보유다.
+        ///
+        /// <para>
+        /// 구조 규칙이 보는 것이 보유이기 때문이다 — <c>ScissorsRescueRule</c> 은
+        /// <c>actor.Equipment &amp; EquipmentFlags.Scissors</c> 로 판정하고, 손은 안 본다.
+        /// 손에 든 것(<see cref="HeldEquipmentKindState"/>)으로 대신 가르면 가위를 가방에 둔 도둑에게
+        /// 「가위 필요」라고 적게 된다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>자기 것만 복제한다.</b> 장비 장부는 Host 것이라 클라이언트는 자기 보유도 모른다 —
+        /// 함정 수량(<c>TrapCountsState</c>)을 자기 것만 내보낸 것과 같은 이유·같은 방식이다.
+        /// 남의 가위 유무는 화면에 쓸 일이 없다.
+        /// </para>
+        /// </summary>
+        [Networked] public NetworkBool HasScissorsState { get; private set; }
+
         // 공격 승인 신호 — Player가 공격 모션을 쏘는 자리(IInteractionStateQuery, Core). 순번은 Host가 좌클릭을
         // 허가할 때마다 올리고(HandleAttack), 무기는 그 승인에 쓴 것을 같이 싣는다. 둘 다 복제값이라 한 스냅샷에
         // 같이 도착하고 남의 아바타에서도 읽힌다(3인칭 모션).
@@ -379,6 +397,7 @@ namespace GetOut.Interaction.Network
             SyncTrapCounts();
             SyncWeaponLoadout();
             SyncApplyingCableTie();
+            SyncScissors();
             SyncSeat();
             SyncIncapacitationCause();
             // 입력 권한자의 입력만 도착한다(Host는 전원 것을 받는다).
@@ -396,8 +415,25 @@ namespace GetOut.Interaction.Network
             SyncTrapCounts();
             SyncWeaponLoadout();
             SyncApplyingCableTie();
+            SyncScissors();
             SyncSeat();
             SyncIncapacitationCause();
+        }
+
+        // 가위 보유를 자기 것만 복제한다 — 조준했을 때 「가위 필요」를 클라이언트가 스스로 그리려면
+        // 필요하다(AimState.InteractableDeny). 판정은 여전히 Host 의 ScissorsRescueRule 이 한다.
+        private void SyncScissors()
+        {
+            if (_context == null)
+            {
+                return;
+            }
+            EquipmentFlags flags = _context.Equipment.GetEquipmentFlags(ActorIds.From(Object.InputAuthority));
+            bool has = (flags & EquipmentFlags.Scissors) != 0;
+            if (HasScissorsState != has)
+            {
+                HasScissorsState = has;
+            }
         }
 
         private void ProcessInput(in PlayerInputData input)
@@ -1564,7 +1600,42 @@ namespace GetOut.Interaction.Network
                 }
             }
             return new AimState(true, interactable, hasWeapon, weapon, target, distance, targetId, aimPoint,
-                aimed != null ? aimed.Interactable : InteractableKind.None, aimed != null ? aimed.InteractableId : 0);
+                aimed != null ? aimed.Interactable : InteractableKind.None, aimed != null ? aimed.InteractableId : 0,
+                InteractableDenyOf(aimed, role));
+        }
+
+        /// <summary>
+        /// 조준한 대상을 <b>지금 누르면 왜 안 되는가</b> — 십자선이 미리 그릴 사유.
+        ///
+        /// <para>
+        /// <b>클라이언트가 확실히 아는 것만 낸다.</b> 여기서 <c>None</c> 을 냈는데 Host 가 거부하는 것은
+        /// 괜찮다(눌러서 답을 받는다). 반대로 여기서 막았는데 Host 는 허용하는 일은 없어야 한다 —
+        /// 그러면 되는 상호작용을 화면이 가로막는다. 그래서 확실한 한 가지만 본다.
+        /// </para>
+        ///
+        /// <para>
+        /// ⚠️ <b>가위는 손이 아니라 보유다.</b> <c>ScissorsRescueRule</c> 이
+        /// <c>Equipment &amp; EquipmentFlags.Scissors</c> 로 판정하므로 여기도 보유
+        /// (<see cref="HasScissorsState"/>)를 본다. 손에 든 것으로 가르면 가위를 가방에 둔 도둑에게
+        /// 「가위 필요」라고 적게 된다.
+        /// </para>
+        ///
+        /// <para>
+        /// 집주인이 묶인 대상을 볼 때는 사유를 내지 않는다 — 그쪽은 케이블타이 쪽 홀드라 조건이 다르고
+        /// (기절 중·미속박), 그 값들은 클라이언트가 확실히 알지 못한다.
+        /// </para>
+        /// </summary>
+        private HoldDenyReason InteractableDenyOf(IHostInteractable aimed, PlayerRole role)
+        {
+            if (aimed == null || aimed.Interactable != InteractableKind.RestrainedPlayer)
+            {
+                return HoldDenyReason.None;
+            }
+            if (role != PlayerRole.Thief)
+            {
+                return HoldDenyReason.None;   // 집주인의 케이블타이 갈래 — 여기서 판단하지 않는다
+            }
+            return HasScissorsState ? HoldDenyReason.None : HoldDenyReason.MissingEquipment;
         }
 
         // 손의 장비 종류 복제(Host, 매 틱) — 손이 바뀌거나 재고가 바뀌면 값이 따라간다. 바뀔 때만 쓴다.
