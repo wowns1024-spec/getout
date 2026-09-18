@@ -478,7 +478,7 @@ namespace GetOut.Interaction.Network
                 role = PlayerRole.Homeowner;
             }
             _context.IncapacitationSource.TryGetIncapacitation(actorId, out IncapacitationKind incapacitation);
-            ActorSnapshot actor = new ActorSnapshot(actorId, role, Vector3.Distance(transform.position, position), true,
+            ActorSnapshot actor = new ActorSnapshot(actorId, role, Vector3.Distance(DistanceOrigin, position), true,
                 incapacitation, _context.MatchElapsedSeconds);
             HoldRuleVerdict verdict = TrapPlacementRule.JudgeSite(in definition, _context.TrapPlacementSettings, in actor, in facts);
             // 감지 형상: 중심은 실물 트리거의 월드 중심, 부착면 뒤쪽은 발동 제외(TrapSurfaceSide) — UI 가 그대로 그린다.
@@ -668,7 +668,25 @@ namespace GetOut.Interaction.Network
         private bool TryBuildSnapshot(Vector3 targetPosition, out ActorSnapshot snapshot)
         {
             return ActorSnapshotProbe.TryBuild(Runner, _context, Object.InputAuthority, targetPosition, null,
-                InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _context.MatchElapsedSeconds, out snapshot);
+                InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, _context.MatchElapsedSeconds, out snapshot,
+                distanceOrigin: DistanceOrigin);
         }
+
+        /// <summary>
+        /// 설치 유효 거리를 재는 원점 — <b>조준이 나가는 자리와 같은 눈</b>이다.
+        ///
+        /// <para>
+        /// <b>아바타 원점(발밑)으로 재면 천장에 못 단다.</b> 조준은 눈에서 나가는데 판정만 발밑에서
+        /// 재면, 천장까지의 거리에 눈높이가 통째로 얹혀 「조준선에는 잡히는데 설치는 거부」인
+        /// 구간이 생긴다. Game Main 실측(2026-09-18) 천장 454곳의 중앙값이 바닥에서 4.35m 이고
+        /// 눈높이는 1.2m 라, 발밑 기준으로는 천장의 98.7%가 거리 미달이었다.
+        /// </para>
+        ///
+        /// <para>
+        /// 미리보기와 Host 판정이 <b>같은 원점</b>을 써야 한다 — 색과 판정이 갈리면 초록을 보고
+        /// 누른 설치가 거부된다.
+        /// </para>
+        /// </summary>
+        private Vector3 DistanceOrigin => _aim != null ? _aim.Origin : transform.position;
     }
 }

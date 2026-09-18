@@ -36,6 +36,8 @@ namespace GetOut.Interaction.Network
         [SerializeField] private int _dialPoolMin = 1;
         [SerializeField] private int _dialPoolMax = 9;
         [SerializeField] private int _dialMissesPerBeep = 3;
+        // 연속 요구는 4 그대로다(사용자 확정 2026-09-18). 2026-09-18 하향은 <b>폭과 속도로만</b> 한다 —
+        // 관문의 길이(네 번 연속)는 남기고 한 번 한 번을 쉽게 만드는 쪽이다.
         [SerializeField] private int _lockRequiredStreak = 4;
         [SerializeField] private float _openGaugeAmount = 3f;
         // [테스트전용] 실값 미정 — 조작 유효 거리.
@@ -50,8 +52,14 @@ namespace GetOut.Interaction.Network
         // 반폭은 연속이 쌓일수록 좁아진다(사용자 확정 2026-09-15). 첫 회는 예전(0.08)보다 넓히고 마지막에 조인다 —
         // 고정 폭일 때는 침착한 플레이어의 회당 성공률이 99.9%라 관문이 아니었다. 허용 오차가 난이도의 하한이라
         // (앞뒤 틱을 훑으므로 반폭 0에서도 ±오차만큼은 맞는다) 곡선과 함께 2틱에서 1틱으로 내렸다.
-        [SerializeField] private float _lockBarPeriodSeconds = 1.6f;
-        [SerializeField] private float[] _lockZoneHalfWidths01 = { 0.10f, 0.08f, 0.06f, 0.045f };
+        //
+        // ★ 2026-09-18 하향(사용자 플레이 "좀 어려움"). <b>연속 요구 4 는 건드리지 않고</b> 폭과 속도만 내렸다.
+        //     주기   1.6 → 1.8    바가 느려져 같은 폭이 시간으로는 넓어진다
+        //     반폭   0.10·0.08·0.06·0.045 → 0.13·0.11·0.09·0.075
+        //   곡선 모양(뒤로 갈수록 좁아짐)은 그대로 두고 네 칸을 통째로 올렸다 — 마지막 칸이 특히
+        //   가혹했다(0.045 는 허용 오차 ±1틱이 없으면 거의 못 맞추는 폭이다).
+        [SerializeField] private float _lockBarPeriodSeconds = 1.8f;
+        [SerializeField] private float[] _lockZoneHalfWidths01 = { 0.13f, 0.11f, 0.09f, 0.075f };
         [SerializeField] private int _lockPressToleranceTicks = 1;
         // 개방 시 돈이 나올 자리 — 프리팹 안의 자식으로 금고 내부 바닥 한가운데에 둔다(안쪽 바닥 윗면, 좌우·앞뒤 중앙).
         // 미운반 상태의 돈 더미는 이 자리를 밑면 한가운데로 삼아 쌓인다(MoneyBag 프리팹의 UntouchedView).
@@ -308,7 +316,16 @@ namespace GetOut.Interaction.Network
                 _operationRule.ReleaseOperation(snapshot.ActorId);
                 _operatorRef = PlayerRef.None;
                 OnSafeOpened();
+                return;
             }
+            // 생략한 다음 단계로 곧장 들어가지 않는다 — 권한을 놓아 <b>E 를 한 번 더</b> 받는다
+            // (사용자 결정 2026-09-18). 한 번의 E 가 「조작 진입 + 빠루 사용 + 다음 단계 시작」까지
+            // 이어지면, 빠루를 쓴 순간 이미 2단계 바가 돌고 있어 준비할 틈이 없었다.
+            //
+            // 놓아도 생략한 단계는 남는다 — 진행도(SafeCrackingProgress)는 금고 것이지 조작자 것이
+            // 아니다. 다시 들어오면 그 다음 단계부터이고, 2단계면 재진입이 새 바·새 존을 뽑는다.
+            _operationRule.ReleaseOperation(snapshot.ActorId);
+            _operatorRef = PlayerRef.None;
         }
 
         // 조작 모드 이탈 — 이탈 입력(우클릭 등)은 미배정이라 입구만 선개방. 피격·넉백 사건도
