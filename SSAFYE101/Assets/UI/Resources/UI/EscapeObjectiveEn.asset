@@ -46,6 +46,38 @@ MonoBehaviour:
     m_Localized: Find the routes yourself.
     m_Metadata:
       m_Items: []
+  - m_Id: 1338363910
+    m_Localized: Set your traps.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1338363911
+    m_Localized: Guard the safe.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1338363912
+    m_Localized: Prepare to break in.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1338363913
+    m_Localized: Break in and crack the safe.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1338363914
+    m_Localized: THE THIEVES ARE COMING
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1338363915
+    m_Localized: Guard the safe.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1338363916
+    m_Localized: THE HEIST BEGINS
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1338363917
+    m_Localized: Break in and crack the safe.
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

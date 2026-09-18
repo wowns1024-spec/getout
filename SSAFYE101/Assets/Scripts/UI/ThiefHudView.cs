@@ -23,7 +23,16 @@ namespace GetOut.UI
             public RawImage Icon, Disabled;
             public TMP_Text Label, Detail;
         }
-        private readonly Row[] _rows = new Row[3];
+        /// <summary>
+        /// 명부 줄 수. <b>임의로 자른 값이 아니다</b> — <c>GAME_RULES</c> 15행이 「집주인 1명 대 도둑 4명,
+        /// 총 5명」이라, 한 도둑이 보는 동료는 <b>정확히 셋</b>이다. 승인 시안도 전부 세 줄이다.
+        /// </summary>
+        public const int TeammateRows = 3;
+
+        private readonly Row[] _rows = new Row[TeammateRows];
+
+        /// <summary>넘친 것을 이미 한 번 알렸는가. 매 프레임 같은 말을 쌓지 않는다.</summary>
+        private int _warnedOverflow;
         private IThiefHudSource _source;
         private ThiefHudSnapshot _snapshot;
         private bool _subscribed, _dirty = true;
@@ -82,11 +91,34 @@ namespace GetOut.UI
             RenderTeam(accessible); RenderUtility(accessible); RenderNotice();
             AccessibleText = accessible.ToString();
         }
+        /// <summary>
+        /// 동료가 세 줄보다 많이 오면 <b>개발 빌드에서만</b> 알린다.
+        ///
+        /// <para>
+        /// 정식 경기에서는 일어나지 않는다 — 다섯 명 정원이라 동료는 셋이 최대다.
+        /// <c>GAME_RULES</c> 58행이 <b>개발 빌드에서만 인원 제한을 푼다</b>고 하므로,
+        /// 그때 넷째부터는 <b>화면에서 조용히 사라진다.</b> 화면을 늘리지는 않는다 —
+        /// 승인 시안에 없는 레이아웃을 검사도 없이 지어내는 쪽이 더 위험하다.
+        /// <b>대신 조용하지는 않게 둔다.</b> QA 가 「저 사람이 왜 없지」로 시간을 쓰지 않도록.
+        /// </para>
+        /// </summary>
+        [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+        private void WarnIfOverflowing(int supplied)
+        {
+            if (supplied <= TeammateRows || supplied == _warnedOverflow) { return; }
+            _warnedOverflow = supplied;
+            Debug.LogWarning($"[도둑 HUD] 동료 {supplied}명 중 {TeammateRows}명만 그립니다. " +
+                "정식 경기는 5명 정원이라 동료가 셋을 넘지 않습니다(GAME_RULES 15·58행). " +
+                "개발 빌드에서 인원 제한을 푼 경우입니다.");
+        }
+
         private void RenderTeam(StringBuilder accessible)
         {
             float availableWidth = Mathf.Min(540, _root.rect.width * .42f);
             Set(_team, 28, -118, availableWidth, 160);
-            int count = Mathf.Min(3, _snapshot.Teammates?.Count ?? 0);
+            int supplied = _snapshot.Teammates?.Count ?? 0;
+            int count = Mathf.Min(TeammateRows, supplied);
+            WarnIfOverflowing(supplied);
             _team.gameObject.SetActive(count > 0);
             for (int i = 0; i < _rows.Length; i++)
             {
@@ -178,7 +210,10 @@ namespace GetOut.UI
             _noticeTitle.text = s.NoticeTitle; _noticeDetail.text = s.NoticeDetail;
             _noticeTitle.color = s.NoticeCritical ? LobbyUiTokens.Critical : LobbyUiTokens.ThiefTeal;
             float width = Mathf.Min(720, Mathf.Max(_noticeTitle.preferredWidth, _noticeDetail.preferredWidth) + 36);
-            Set(_notice, 0, -140, width, string.IsNullOrEmpty(s.NoticeDetail) ? 48 : 82);
+            // 위 공지가 떠 있으면 그 아래로 내려간다. 고정 -140 이면 탈출 배너(-144)와 겹친다 —
+            // 집주인 함정 공지가 이미 같은 자리를 이 규칙으로 피하고 있다(HomeownerTrapHudView).
+            float top = HudFeedbackLayout.TrapNoticeTop(gameObject.scene.handle);
+            Set(_notice, 0, top, width, string.IsNullOrEmpty(s.NoticeDetail) ? 48 : 82);
             Set(_noticeTitle.rectTransform, 18, -8, width - 36, 30);
             Set(_noticeDetail.rectTransform, 18, -43, width - 36, 28);
         }
