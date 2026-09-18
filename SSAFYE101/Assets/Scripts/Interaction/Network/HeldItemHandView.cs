@@ -232,7 +232,7 @@ namespace GetOut.Interaction.Network
             // 소켓의 월드 회전을 덮어써도 그대로 손을 따라간다.
             //
             // 길이 오프셋(z)은 모형이 소켓 안에서 들고 있으므로 자동으로 몸 기준이 된다.
-            _socket.localPosition = new Vector3(0f, GripOf(_applied).LocalPosition.y, 0f);
+            _socket.localPosition = new Vector3(0f, GripFor(_applied).LocalPosition.y, 0f);
             _socket.localRotation = RestCorrection;
         }
 
@@ -660,7 +660,7 @@ namespace GetOut.Interaction.Network
             _model = InstantiateVisualOnly(source, socket);
             _model.name = "Held_" + kind;
 
-            Grip grip = GripOf(kind);
+            Grip grip = GripFor(kind);
             // 한 손 물건은 y(손바닥 오프셋)를 소켓이 든다 — 그 값만 손 뼈 축에 남아야 해서다.
             // 두 손 물건(총)은 소켓 자체를 조준 각도로 세우므로 예전처럼 한 벡터로 둔다.
             _model.transform.localPosition = grip.TwoHanded
@@ -894,12 +894,37 @@ namespace GetOut.Interaction.Network
                     return new Grip(new Vector3(0f, 0.05f, 0.06f), Vector3.zero, 1f);
                 // 돈보따리 — 함정과 같은 문법으로 재서 맞춘다(실물에서 빌려 오므로 크기가 제각각인 것도 같다).
                 // 자루는 무거운 물건이라 손가락 앞으로 밀지 않고 손바닥 위에 얹는다.
+                //
+                // <b>두 손으로 든다</b>(사용자 결정 2026-09-18). 이 목록에서 가장 큰 물건(0.40)을 한 손에
+                // 달아 두니 자루가 팔 하나에 매달린 모양이었다. 무게가 있는 것은 두 손으로 안아야 한다.
+                //
+                // ⚠️ <b>총과 같은 통로를 쓰지만 조준 자세가 아니다.</b> AimLocal 은 「오른손이 갈 자리」일
+                // 뿐이고, 총은 그 자리를 어깨 높이 앞(권총 y -0.06)으로 잡아 조준이 된다. 자루는 반대로
+                // <b>배 앞으로 내린다</b> — 어깨 가운데에서 팔 길이의 0.75배(약 24cm) 아래, 0.45배(약 15cm)
+                // 앞이다. 1인칭에서 화면 가운데를 자루가 덮지 않게 하는 것이 이 값의 목적이다(같은 날 요청).
+                //
+                // y·z 를 합쳐 팔 길이의 0.87배라 팔이 다 펴지지 않는다 — 1.0 을 넘기면 IK 가 못 풀고
+                // 팔이 뻗은 채 굳는다.
+                //
+                // 1인칭도 이 값 하나를 쓴다. FirstPersonArmsView 가 IsTwoHanded 로 갈래를 고르고 같은
+                // TryComputeGunTargets 를 <b>카메라 축</b>으로 돌린다 — 그래서 여기만 고치면 양쪽이 같이 바뀐다.
                 case HeldItemKind.MoneyBag:
-                    return new Grip(new Vector3(0f, 0.06f, 0.04f), Vector3.zero, 1f);
+                    return new Grip(new Vector3(0f, 0.06f, 0.04f), Vector3.zero, 1f,
+                        new Vector3(0.10f, -0.75f, 0.45f),
+                        new Vector3(0.03f, -0.22f, 0f));
                 // 야구방망이 — 손잡이가 +X 쪽(얇은 끝)이라 +90 이다. -90 이면 굵은 타격부를 쥔다.
                 // 0.8 × 0.9 × 1.22 = 약 0.88m.
+                //
+                // <b>남의 화면에서는 곧게 세운다</b>(사용자 요청 2026-09-18: "3인칭도 1인칭마냥 곧게").
+                // 3인칭 손과 1인칭 손은 자세가 다르다 — 같은 값을 주면 1인칭에서는 곧게 서고 3인칭에서는
+                // 사선으로 눕는다. 그래서 여기는 3인칭 기준으로 다시 잡고, 1인칭은 예전 값을 그대로
+                // FirstPersonGripOf 로 옮겼다(화면이 안 바뀌어야 한다).
+                //
+                // 값은 실기에서 쟀다: 3인칭 손의 회전에 이 로컬 회전을 곱하면 손잡이(+X)가 몸 기준 거의
+                // 아래(0.10, -0.97, 0.20)를 향한다 — 타격부가 위로 서고 조금 뒤로 눕는다. 자리는 손잡이
+                // 끝이 손바닥에 오게 역산했다(반 길이 0.34 × 축척).
                 case HeldItemKind.BaseballBat:
-                    return new Grip(new Vector3(0f, 0f, 0.36f), new Vector3(0f, 90f, 0f), 0.9f);
+                    return new Grip(new Vector3(-0.060f, -0.281f, 0.077f), new Vector3(353.4f, 352.6f, 73.4f), 0.9f);
                 // 프라이팬 — 긴 축이 이미 Z 고 손잡이가 -Z 쪽이라 회전이 필요 없다.
                 // 한 번 180도 굴려 봤다가 되돌렸다(사용자 확인) — 원래 방향이 맞다.
                 // 0.45 × 0.9 × 1.22 = 약 0.49m.
@@ -968,10 +993,55 @@ namespace GetOut.Interaction.Network
                 // 0.55 에서는 손 안에 파묻혀 띄는지 안 띄는지가 안 보였다(사용자 지적).
                 case HeldItemKind.CableTie:
                     return new Grip(new Vector3(0f, 0.05f, 0.14f), Vector3.zero, 0.8f);
+                // 이 값은 <b>남의 화면 기준</b>이다. 내 눈앞에서는 같은 크기가 손을 덮어서, 1인칭만
+                // 따로 잡는다(FirstPersonGripOf).
                 // 여기 오는 종류(락픽·함정)는 모형이 없어 실제로는 안 쓰인다 — 새 모형이 생겼을 때의 기본값.
                 default:
                     return new Grip(new Vector3(0f, 0f, 0.10f), Vector3.zero, 0.6f);
             }
+        }
+
+        // <b>내 화면(1인칭 팔)에서만 다른 값을 쓰는 종류 — 지금은 케이블타이 하나다.</b>
+        //
+        // 두 화면은 도구를 다른 거리에서 본다. 3인칭은 몇 미터 밖이고 1인칭은 렌즈에서 0.3m 다. 같은
+        // 크기가 저기서는 겨우 읽히고 여기서는 손을 덮는다. 케이블타이가 그랬다: 3인칭에서 안 보인다는
+        // 지적에 0.55 → 0.8 로 키웠는데(위 주석), 1인칭에서 재 보니 가장 긴 변이 0.23m 에 손바닥에서
+        // 0.15m 나 떠 있었다(실측 2026-09-18). 0.45 로 줄이고 앞으로 미는 양도 0.06 으로 당기면 0.13m —
+        // 실제 타이 묶음만 하고 손가락에 붙는다.
+        //
+        // 3인칭 값은 그대로 둔다. 남의 화면에서 작아지면 09-17 에 고친 그 문제로 돌아간다.
+        //
+        // <b>다른 종류는 여기 넣지 않는다</b>(사용자 지시 2026-09-18). 프라이팬과 방망이도 한 번 넣었다가
+        // 되돌렸다 — 도구를 든 모습은 예전 그대로 두기로 했다.
+        private static bool FirstPersonGripOf(HeldItemKind kind, out Grip grip)
+        {
+            switch (kind)
+            {
+                case HeldItemKind.CableTie:
+                    grip = new Grip(new Vector3(0f, 0.03f, 0.06f), Vector3.zero, 0.45f);
+                    return true;
+                // 야구방망이 — <b>여기 값이 예전의 그 값이다</b>. 3인칭을 곧게 세우느라 GripOf 를 다시
+                // 잡았으므로, 내 화면이 그대로이려면 옛 값을 여기로 옮겨야 한다. 1인칭에서 이 값은
+                // 방망이를 곧게 세운다(사용자 확인).
+                case HeldItemKind.BaseballBat:
+                    grip = new Grip(new Vector3(0f, 0f, 0.36f), new Vector3(0f, 90f, 0f), 0.9f);
+                    return true;
+                default:
+                    grip = default(Grip);
+                    return false;
+            }
+        }
+
+        // 지금 이 모형이 <b>내 1인칭 팔</b>에 달려 있는가. 소켓을 1인칭 손으로 옮기는 조건과 같다
+        // (ReparentSocketForFirstPerson) — 입력 권한이 있는 아바타만 1인칭 팔을 세운다.
+        private Grip GripFor(HeldItemKind kind)
+        {
+            if (_networkObject != null && _networkObject.HasInputAuthority
+                && FirstPersonGripOf(kind, out Grip mine))
+            {
+                return mine;
+            }
+            return GripOf(kind);
         }
 
         // <b>외형만 복제한다 — 프리팹에 붙은 나머지는 전부 떼어 낸다.</b>

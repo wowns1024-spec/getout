@@ -24,7 +24,7 @@ namespace GetOut.Interaction.Network
     //                (역할 분리 2026-09-06 — IHostInteractable.IsCandidateFor). 탑승 중이면 자동차가 출발 홀드로 분기.
     //   Drop(Q)      문맥 분기 — 탑승 중이면 하차, 돈보따리 운반 중이면 내려놓기,
     //                아니면 자유 칸의 일반 장비 드롭. 셋 다 즉시형이라 상승 에지 한 번.
-    //   Slot1~4(숫자키) 손에 들 무기 칸 — 1 기본 무기, 2 자유 칸, 3·4 예약(빈 칸 = EmptySlot).
+    //   Slot1~4(숫자키) 손에 들 무기 칸 — 1 기본 무기, 2 자유 칸(비어도 고를 수 있다 — 맨손), 3·4 예약(EmptySlot).
     //                함정을 들고 있었으면 집어넣는다. 도구(빠루·가위·락픽)도 들 수는 있지만 좌클릭은 무응답.
     //   함정 휠(G)   종류 선택은 UI가 휠을 그리고 뗌 순간의 결과만 RPC로 보낸다(RequestHoldTrap).
     //                꺼내는 순간이 곧 설치 미리보기(설치 모드)다 — E 진입 단계가 없다(A안).
@@ -167,7 +167,35 @@ namespace GetOut.Interaction.Network
 
         // 발행용 스냅샷 — 매 프레임 새로 만들지 않는다(금고 화면의 추측 기록과 같은 문법).
         private readonly List<TrapLoadoutEntry> _loadoutSnapshot = new List<TrapLoadoutEntry>();
-        public bool IsOperatingSafe => OperatingSafeState;
+        // 조작이 끝난 <b>직후 잠깐</b>도 참으로 둔다 — 마지막 스페이스가 점프로 새지 않게.
+        //
+        // ★ 단계가 끝나는 순간이 정확히 그 자리다. 2단계 마지막 성공·3단계 게이지 완료는 스페이스를
+        // 연타하는 중에 일어나고, 그 틱에 OperatingSafeState 가 내려간다. 사람 손은 거기서 바로 멎지
+        // 않으므로 뒤이은 한두 번이 Player 로 흘러 금고 앞에서 펄쩍 뛰었다(사용자 지적 2026-09-18).
+        //
+        // 유예로 푸는 이유 — 단계 전이는 Host 가 정하고 손이 멎는 시점은 사람이 정한다. 둘을 맞출
+        // 방법이 없으니 「끝난 뒤 짧은 창 동안은 여전히 금고의 것」으로 본다. 0.2초는 연타 상한
+        // (초당 10회, _openTapMinIntervalTicks 6)의 두 배라 남은 한두 번을 덮는다.
+        //
+        // <b>점프를 영구히 막지 않는다.</b> 창이 지나면 평소대로 돌아온다 — 조작을 마친 사람이
+        // 그 자리에서 못 뛰면 그건 다른 버그다.
+        private const float SafeJumpGraceSeconds = 0.2f;
+        private bool _wasOperatingSafe;
+        private float _safeReleasedAt = float.NegativeInfinity;
+
+        // Render(입력 권한자에서만 돈다)에서 매 프레임 부른다 — 점프를 판단하는 그 피어가 여기다.
+        private void TickSafeJumpGrace()
+        {
+            bool operating = OperatingSafeState;
+            if (_wasOperatingSafe && !operating)
+            {
+                _safeReleasedAt = Time.unscaledTime;
+            }
+            _wasOperatingSafe = operating;
+        }
+
+        public bool IsOperatingSafe => OperatingSafeState
+            || Time.unscaledTime - _safeReleasedAt < SafeJumpGraceSeconds;
 
         // 무기 두 칸의 실물·잔탄 복제(Host, 매 틱) — 무기·탄약 HUD 가 읽는 자리(WeaponLoadoutFeed).
         //
@@ -797,7 +825,8 @@ namespace GetOut.Interaction.Network
 
         // --- 손 선택 (Host 확정) ---
 
-        // 숫자키. 빈 칸이면 손은 그대로고 EmptySlot을 알린다 — "눌렀는데 아무 일도 없다"를 통지로.
+        // 숫자키. 자유 칸은 비어 있어도 고른다 — 고르면 맨손이 되고, 그 맨손이 곧 대답이다.
+        // 기본 무기 칸과 예약 칸은 여전히 비면 손을 그대로 두고 EmptySlot을 알린다.
         private void HostHoldSlot(int slotNumber)
         {
             if (_context == null)
@@ -1189,6 +1218,7 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
+            TickSafeJumpGrace();
             ReadTemporaryTrapKey();
             Aim = ComputeAimState();
             // UI가 읽는 자리로 흘린다 — UI는 Fusion을 물지 않는 GetOut.Interaction만 참조한다.
