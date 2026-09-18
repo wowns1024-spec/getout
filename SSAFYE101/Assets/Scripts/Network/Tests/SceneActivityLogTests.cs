@@ -79,6 +79,50 @@ namespace GetOut.Network.Tests
             }
         }
 
+        // 두 꼬리표는 뜻이 달라서 상수를 갈라 놓았는데 ★ 글자가 같았다.
+        // 글자만 고치면 다음에 누가 한쪽을 되돌려도 아무 데서도 안 걸리므로
+        // 「다르다」 자체를 여기서 잠근다 (S15P21E101-451 리뷰 지적 · 465).
+        [Test]
+        public void 두_꼬리표는_글자가_다르다()
+        {
+            Assert.That(
+                SceneActivityLog.UnnamedMode,
+                Is.Not.EqualTo(SceneActivityLog.NamelessScene),
+                "이름 없는 씬 표시와 정의 밖 모드 표시가 같은 글자면, " +
+                "로그를 그 낱말로 훑을 때 두 줄이 같이 걸립니다. " +
+                "모드= 를 안 붙이고도 갈리게 하는 것이 이 글자의 목적입니다.");
+        }
+
+        // ★ 한 줄에 둘이 같이 나오는 갈래. 앞 테스트가 씬 이름을 "A" 로 준 덕에
+        // 통과하던 자리를 이 갈래가 막는다 — 빈 이름이면 씬 이름 쪽도 꼬리표가 된다.
+        [Test]
+        public void 빈_이름과_정의_밖_모드가_한_줄에_와도_서로_안_걸린다()
+        {
+            var line = SceneActivityLog.Loaded(
+                string.Empty, -1, -8222, (LoadSceneMode)7, null, false, null);
+
+            Assert.That(line, Does.Contain($"이름={SceneActivityLog.NamelessScene}"), line);
+            Assert.That(line, Does.Contain($"모드=7{SceneActivityLog.UnnamedMode}"), line);
+
+            // 둘을 각각의 낱말로 세었을 때 하나씩만 잡혀야 한다.
+            Assert.That(Occurrences(line, SceneActivityLog.NamelessScene), Is.EqualTo(1), line);
+            Assert.That(Occurrences(line, SceneActivityLog.UnnamedMode), Is.EqualTo(1), line);
+        }
+
+        private static int Occurrences(string text, string token)
+        {
+            var count = 0;
+
+            for (var i = text.IndexOf(token, System.StringComparison.Ordinal);
+                 i >= 0;
+                 i = text.IndexOf(token, i + token.Length, System.StringComparison.Ordinal))
+            {
+                count++;
+            }
+
+            return count;
+        }
+
         [Test]
         public void 해체는_모드_칸이_없다()
         {
@@ -193,8 +237,12 @@ namespace GetOut.Network.Tests
         {
             foreach (var mark in new[] { SceneActivityLog.Started(), SceneActivityLog.Stopped() })
             {
-                Assert.That(mark.StartsWith("씬 로드 —"), Is.False, mark);
-                Assert.That(mark.StartsWith("씬 해체 —"), Is.False, mark);
+                // ★ StartsWith 가 아니라 Contains 다. 세는 쪽이 그렇게 센다 —
+                // 실제 로그 줄 앞에는 날짜·스레드가 붙어서 머리말이 줄 맨 앞에 오지 않는다.
+                // StartsWith 로 잠그면 문구 가운데에 「씬 로드 —」가 들어가는 날을 못 잡는다
+                // (2026-09-19 실제로 끼워 넣어 보니 통과했다).
+                Assert.That(mark, Does.Not.Contain("씬 로드 —"), mark);
+                Assert.That(mark, Does.Not.Contain("씬 해체 —"), mark);
             }
         }
 
