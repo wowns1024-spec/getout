@@ -82,17 +82,51 @@ namespace GetOut.Interaction.Tests
             return id;
         }
 
-        // "준비 시간에는 양측의 공격과 피해 판정을 비활성화한다" — 도둑 문 잠금과 같은 맥락(사용자 확정 2026-09-07).
+        // 준비 시간에도 발동한다(사용자 결정 2026-09-18 — 무기를 연 것과 같이 "다 열어").
+        // 2026-09-07 에는 막았는데, 시작 전에 밟아 보는 것이 조작을 익히는 자리가 됐다.
+        // 피해만 0 으로 가는 것은 어댑터(NetworkPlacedTrapAuthority.HostApplyImpact)가 지킨다.
         [Test]
-        public void 준비_시간에는_도둑이_밟아도_발동하지_않고_소모되지_않는다()
+        public void 준비_시간에도_밟으면_발동한다()
         {
             int id = PlaceArmedLego();
 
             TrapActivationResult result = _rule.TryTrigger(id, ActorAt(ThiefA, PlayerRole.Thief, -30f));
 
+            Assert.That(result.Triggered, Is.True);
+        }
+
+        // ★ 면을 없애는 종류(붕괴)만 준비 시간에 막힌다.
+        //
+        // 다른 함정은 효과만 걸고 월드를 그대로 두지만, 붕괴는 타일을 끄고 그 구멍이 <b>함정이 있는
+        // 동안 계속</b> 남는다(FloorCollapseView: "구멍은 함정이 있는 동안의 상태다"). 발동해도
+        // 소모되지 않으므로, 준비 시간에 한 번 밟으면 본게임이 구멍 뚫린 맵에서 시작한다.
+        [Test]
+        public void 준비_시간에_면을_없애는_함정은_발동하지_않고_소모되지_않는다()
+        {
+            _catalog.Register(new TrapDefinition(TrapKind.Collapse, 1f, TrapSurfaceKind.Floor, 1f,
+                LegoEffect(), removesSurface: true));
+            int id = _placements.Place(Homeowner, TrapKind.Collapse, 0);
+            _placements.MarkArmed(id);
+
+            TrapActivationResult result = _rule.TryTrigger(id, ActorAt(ThiefA, PlayerRole.Thief, -30f));
+
             Assert.That(result.Triggered, Is.False);
             Assert.That(result.Reason, Is.EqualTo(TrapActivationDenyReason.PreparationLocked));
-            Assert.That(_placements.TryGet(id, out _), Is.True);
+            Assert.That(_placements.TryGet(id, out _), Is.True, "막혔으니 그대로 남는다");
+        }
+
+        // 본게임이 시작되면 붕괴도 평소대로 터진다 — 위 문은 준비 시간 한정이다.
+        [Test]
+        public void 본게임에서는_면을_없애는_함정도_발동한다()
+        {
+            _catalog.Register(new TrapDefinition(TrapKind.Collapse, 1f, TrapSurfaceKind.Floor, 1f,
+                LegoEffect(), removesSurface: true));
+            int id = _placements.Place(Homeowner, TrapKind.Collapse, 0);
+            _placements.MarkArmed(id);
+
+            TrapActivationResult result = _rule.TryTrigger(id, ActorAt(ThiefA, PlayerRole.Thief, 10f));
+
+            Assert.That(result.Triggered, Is.True);
         }
 
         [Test]

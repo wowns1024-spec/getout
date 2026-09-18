@@ -795,8 +795,13 @@ namespace GetOut.Interaction.Network
                 // 바나나(VictimMotion)는 피해자 뒤쪽이다 — 함정 중심을 쓰면 감지 반경 가장자리에서
                 // 터질 때 피해자가 다가온 쪽에 있어 왔던 길로 되밀린다. "밟고 앞으로 미끄러진다"가
                 // 맞다(사용자 확정 2026-09-04). 벽에 붙은 종류는 SurfaceNormal 을 쓴다.
+                // 준비 시간에는 피해만 0 으로 보낸다 — 무기와 같은 규칙이다(팀 요청 2026-09-18).
+                // 원문 "준비 시간에는 양측의 공격과 피해 판정을 비활성화한다" 중 <b>피해 판정 쪽</b>을
+                // 지키는 자리다. 넉백·둔화·기절은 그대로 간다 — 밟아 보는 것이 연습의 전부라,
+                // 아무 일도 안 일어나면 발동을 연 뜻이 없다. 체력만 지킨다.
+                float damage = Context.MatchElapsedSeconds < 0f ? 0f : effect.Damage;
                 damageable.ApplyDamage(new DamageRequest(
-                    effect.Damage,
+                    damage,
                     ResolveKnockbackOrigin(avatar.transform, effect.KnockbackOrigin),
                     DamageSourceKind.Trap,
                     knockbackPower));

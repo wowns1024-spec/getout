@@ -70,12 +70,26 @@ namespace GetOut.Interaction.Tests
             Assert.That(_rule.TryBeginUse(Actor(2, PlayerRole.Homeowner), bat, now: 1.3f).Allowed, Is.True);
         }
 
+        // 준비 시간에도 쏠 수 있게 열었다(팀 요청 2026-09-18 — 시작 전에 조작을 익힐 자리).
+        // 원문이 막는 둘 중 공격 동작만 풀고 피해 판정은 그대로다 — 맞아도 아무 일이 없는 것은
+        // 어댑터(InteractionInputRelay.ApplyHit)가 지키므로 여기서는 검사하지 않는다.
         [Test]
-        public void 준비_시간에는_공격이_거부되고_탄약도_안_줄어든다()
+        public void 준비_시간에도_쏠_수_있고_탄약은_안_줄어든다()
         {
             WeaponUseVerdict v = _rule.TryBeginUse(Actor(1, PlayerRole.Homeowner, elapsed: -30f), Tranq, now: 0f);
-            Assert.That(v.Reason, Is.EqualTo(WeaponUseDenyReason.PreparationLocked));
-            Assert.That(_ammo.Remaining(Tranq), Is.EqualTo(6));
+
+            Assert.That(v.Allowed, Is.True, "준비 시간에도 발사는 허가된다");
+            // 연습으로 탄을 비우면 본게임을 빈손으로 시작한다 — 마취총은 6발뿐이다.
+            Assert.That(_ammo.Remaining(Tranq), Is.EqualTo(6), "준비 시간 발사는 탄약을 쓰지 않는다");
+        }
+
+        // 쿨다운(연사 간격)은 준비 시간에도 그대로다 — 탄이 안 줄어든다고 스팸까지 열리면 안 된다.
+        [Test]
+        public void 준비_시간에도_연사_간격은_지킨다()
+        {
+            Assert.That(_rule.TryBeginUse(Actor(1, PlayerRole.Homeowner, elapsed: -30f), Tranq, now: 0f).Allowed, Is.True);
+            Assert.That(_rule.TryBeginUse(Actor(1, PlayerRole.Homeowner, elapsed: -30f), Tranq, now: 0.1f).Reason,
+                Is.EqualTo(WeaponUseDenyReason.Cooldown));
         }
 
         [Test]
