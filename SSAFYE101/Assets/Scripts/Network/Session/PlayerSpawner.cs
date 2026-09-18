@@ -369,13 +369,26 @@ namespace GetOut.Network
         /// </para>
         ///
         /// <para>
-        /// ★ <b>한 수신자가 던진 예외를 여기서 막는다. 밖으로 내보내면 안 된다.</b>
-        /// 이 함수는 <c>onBeforeSpawned</c> 안에서 돌고, 구현은 다른 모듈의 코드다.
-        /// 예외가 Fusion 의 스폰 경로로 새어 나가면 <see cref="Spawn"/> 이 이미 찍어둔
-        /// <c>_requested</c> 표시가 남는다 — 그 표시를 푸는 곳은
-        /// <see cref="HandleSpawnCompleted"/> 의 실패 갈래뿐이라, <b>그 사람은 같은 경기
-        /// 안에서 다시 세워지지 않는다</b> (/code-review 2026-09-18).
-        /// <b>한 명이 못 받는 것과 한 명이 몸을 못 갖는 것은 무게가 다르다.</b>
+        /// ★ <b>한 수신자가 던진 예외를 여기서 잡는다.</b> 이 함수는 <c>onBeforeSpawned</c>
+        /// 안에서 돌고, 구현은 다른 모듈의 코드다.
+        /// </para>
+        ///
+        /// <para>
+        /// ⚠️ <b>스폰이 깨지는 것을 막으려는 것이 아니다 — 그건 안 깨진다.</b>
+        /// 리뷰에서 「예외가 새면 <see cref="Spawn"/> 이 찍어둔 <c>_requested</c> 가 남아
+        /// 그 사람이 같은 경기 안에서 다시 세워지지 않는다」고 적었는데,
+        /// <b>2026-09-18 실측에서 틀린 것으로 나왔다</b> — Fusion 이 자기 콜백 호출부
+        /// (<c>InvokeBeforeSpawnedCallbacks</c>) 안에서 예외를 잡고 스폰을 계속한다.
+        /// 격리를 뺀 빌드에서도 16ms 뒤에 <c>Spawned</c> 가 돌았고 스폰 실패 로그는 0건이었다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>그래서 이 <c>catch</c> 가 하는 일은 둘이다.</b>
+        /// ① Fusion 이 남기는 줄에는 <b>누가 무슨 역할을 받다가 터졌는지가 없다</b> —
+        /// 그 줄을 우리가 쓴다.
+        /// ② Fusion 이 앞으로도 삼킨다는 보장은 우리 것이 아니다. 버전에 걸린 동작이다.
+        /// <b>버티는 근거가 「몸을 못 갖는다」가 아니라는 것을 적어 둔다</b> —
+        /// 그 근거로 알고 있으면 다음 사람이 이 자리를 지울 때 엉뚱한 것을 센다.
         /// </para>
         /// </summary>
         public static void ApplyRoleToAll(IReadOnlyList<ISpawnRoleReceiver> receivers, FinalRole role)
