@@ -252,6 +252,7 @@ namespace GetOut.Interaction.Network
                     if (pending.Tile == null || head.y < pending.Tile.bounds.min.y - 0.02f || Runner.Tick > pending.EndTick)
                     {
                         SetCollision(in pending, true);
+                        Context.LaunchHang.End(ActorIds.From(pending.Victim));
                         _pendingLaunchStuns.RemoveAt(i);
                     }
                     continue;
@@ -282,6 +283,10 @@ namespace GetOut.Interaction.Network
                         continue;   // 뚫는 중
                     }
                     hang.ApplyHang(pending.Seconds);
+                    // 매달린 동안에는 넉백을 받지 않는다 — 옆으로 밀리면 머리가 위층 바닥을 가로지르고,
+                    // 충돌을 되살릴 때 다른 타일과 겹쳐 튕겨 나온다(LaunchHangLedger 주석).
+                    Context.LaunchHang.Begin(ActorIds.From(pending.Victim),
+                        Context.MatchElapsedSeconds + pending.Seconds);
                     ApplyLaunchStun(pending.Victim, damageable, pending.Seconds,
                         new Vector3(head.x, pending.Tile.bounds.min.y - MarkBelowCeilingMeters, head.z));
                     pending.Phase = LaunchPhase.PokedThrough;
@@ -754,7 +759,11 @@ namespace GetOut.Interaction.Network
             // 읽으므로 정의의 거리(m)를 여기서 속도로 바꿔 보낸다(계수는 컨텍스트, 감쇠 설정의 사본).
             if (effect.Damage > 0f || effect.KnockbackDistanceMeters > 0f)
             {
-                float knockbackPower = effect.KnockbackDistanceMeters * Context.KnockbackSpeedPerMeter;
+                // 무기와 같은 규칙 — 천장에 매달린 동안에는 밀리지 않는다(LaunchHangLedger 주석).
+                bool hanging = Context.LaunchHang.IsHanging(ActorIds.From(victim), Context.MatchElapsedSeconds);
+                float knockbackPower = hanging
+                    ? 0f
+                    : effect.KnockbackDistanceMeters * Context.KnockbackSpeedPerMeter;
                 // 원점을 어디에 두느냐가 곧 미는 방향이고, 그것은 정의가 고른다.
                 // 바나나(VictimMotion)는 피해자 뒤쪽이다 — 함정 중심을 쓰면 감지 반경 가장자리에서
                 // 터질 때 피해자가 다가온 쪽에 있어 왔던 길로 되밀린다. "밟고 앞으로 미끄러진다"가

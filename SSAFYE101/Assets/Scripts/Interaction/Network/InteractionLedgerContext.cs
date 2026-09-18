@@ -188,6 +188,8 @@ namespace GetOut.Interaction.Network
         public RestraintLedger Restraints { get; private set; }
         // 행동 불가의 원인(Host) — 거는 어댑터가 적고 릴레이가 읽어 복제한다(개인 상태 표시 B4a).
         public IncapacitationCauseLedger IncapacitationCauses { get; private set; }
+        // 천장에 매달려 있는 사람 — 그동안은 넉백이 안 들어간다(LaunchHangLedger 주석).
+        public LaunchHangLedger LaunchHang { get; private set; }
         public CarSeats CarSeats { get; private set; }
         public MoneyBagLedger MoneyBag { get; private set; }
         public EquipmentInventory Equipment { get; private set; }
@@ -500,6 +502,7 @@ namespace GetOut.Interaction.Network
         {
             Restraints = new RestraintLedger();
             IncapacitationCauses = new IncapacitationCauseLedger();
+            LaunchHang = new LaunchHangLedger();
             CarSeats = new CarSeats(new CarEscapeSettings(_carDepartureHoldSeconds, _maxInteractDistance, _carSeatCount));
             MoneyBag = new MoneyBagLedger(Restraints, new MoneyBagSettings(_repickupBlockSeconds, _maxInteractDistance));
             WeaponSettings weaponSettings = new WeaponSettings(

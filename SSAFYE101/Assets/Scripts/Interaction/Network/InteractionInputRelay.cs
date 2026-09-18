@@ -752,9 +752,13 @@ namespace GetOut.Interaction.Network
             }
             if (effect.Damage > 0f || effect.KnockbackMeters > 0f)
             {
-                float knockbackPower = effect.KnockbackMeters * _context.KnockbackSpeedPerMeter;
+                // <b>천장에 매달린 동안에는 밀리지 않는다</b>(사용자 결정 2026-09-18). 그 1초는 천장 타일과의
+                // 충돌을 꺼 둔 구간이라, 옆으로 밀면 머리가 위층 바닥을 가로지르고 충돌을 되살릴 때 튕겨
+                // 나온다. 피해는 그대로다 — 못 때린다는 뜻이 아니라 안 밀린다는 뜻이다.
+                bool hanging = _context.LaunchHang.IsHanging(victimId, _context.MatchElapsedSeconds);
+                float knockbackPower = hanging ? 0f : effect.KnockbackMeters * _context.KnockbackSpeedPerMeter;
                 damageable.ApplyDamage(new DamageRequest(effect.Damage, transform.position, DamageSourceKind.OwnerAttack, knockbackPower));
-                if (effect.KnockbackMeters > 0f)
+                if (knockbackPower > 0f)
                 {
                     cancelReason = HoldCancelReason.Knockback;
                 }
