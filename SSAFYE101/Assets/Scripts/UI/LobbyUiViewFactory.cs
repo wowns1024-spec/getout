@@ -275,6 +275,7 @@ namespace GetOut.UI
 
             view.JoinSubmitButton = Button(view, panel, "Button_Join", "참가", "Join", new Rect(32, 452, 556, 56), ButtonKind.Primary, out _);
             view.JoinBackButton = Button(view, panel, "Button_Back", "시작 화면으로", "Back to main menu", new Rect(32, 528, 556, 56), ButtonKind.Secondary, out _);
+            UiSfxButtonHook.MarkBack(view.JoinBackButton);
             Text(view, panel, "Policy", "빈 입력에서는 참가할 수 없습니다.", "A room code is required.", new Rect(32, 610, 556, 28), CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
             Text(view, screen, "InputHint", "Tab 이동  ·  Enter 참가  ·  Esc 시작 화면", "Tab to move  ·  Enter to join  ·  Esc to return", new Rect(80, 982, 760, 32), CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
             return screen.gameObject;
@@ -510,6 +511,7 @@ namespace GetOut.UI
             Text(view, card, "Title", "정말 게임을 종료할까요?", "Exit the game?", new Rect(32, 24, 576, 60), HeadingM, LobbyUiTokens.InkNavy, TextAlignmentOptions.Left);
             Text(view, card, "Body", "현재 로비에서 나가고 게임을 종료합니다.", "You will leave the current lobby and close the game.", new Rect(32, 104, 576, 96), BodyM, LobbyUiTokens.InkNavy, TextAlignmentOptions.TopLeft);
             view.ExitCancelButton = Button(view, card, "Button_Cancel", "취소", "Cancel", new Rect(144, 256, 224, 56), ButtonKind.Secondary, out _);
+            UiSfxButtonHook.MarkBack(view.ExitCancelButton);
             view.ExitConfirmButton = Button(view, card, "Button_ConfirmExit", "종료", "Exit", new Rect(384, 256, 224, 56), ButtonKind.Primary, out _, danger: true);
             Navigation cancelNavigation = new Navigation { mode = Navigation.Mode.Explicit,
                 selectOnRight = view.ExitConfirmButton, selectOnDown = view.ExitConfirmButton };
@@ -688,6 +690,7 @@ namespace GetOut.UI
             var feedback = root.gameObject.AddComponent<LobbyUiButtonFeedback>();
             feedback.Configure(visual, focus.GetComponent<Image>(), null, button, label, border);
             feedback.ConfigureIcon(icon, tip.gameObject, danger);
+            UiSfxButtonHook.Attach(button);
             return button;
         }
 
@@ -896,6 +899,7 @@ namespace GetOut.UI
             button.transition = Selectable.Transition.None;
             root.AddComponent<LobbyUiButtonFeedback>().Configure(visual, focus.GetComponent<Image>(),
                 hover != null ? hover.GetComponent<Image>() : null, button, label, outline);
+            UiSfxButtonHook.Attach(button);
             return button;
         }
 

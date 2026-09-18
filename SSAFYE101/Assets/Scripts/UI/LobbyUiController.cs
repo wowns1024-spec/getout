@@ -385,6 +385,7 @@ namespace GetOut.UI
                 Selectable next = order[index];
                 if (!next.IsActive() || !next.IsInteractable()) continue;
                 EventSystem.current.SetSelectedGameObject(next.gameObject);
+                UiSfxPlayer.Play(UiSfxCue.Hover); // Tab 이동은 훅이 못 듣는다
                 if (next is TMP_InputField input) input.ActivateInputField();
                 return;
             }
@@ -394,30 +395,35 @@ namespace GetOut.UI
         {
             if (view.ExitModal.activeSelf)
             {
+                UiSfxPlayer.Play(UiSfxCue.Back);
                 CloseExitModal();
                 return;
             }
 
             if (view.RadialWheel.activeSelf)
             {
+                UiSfxPlayer.Play(UiSfxCue.Back);
                 SetRadialVisible(false);
                 return;
             }
 
             if (currentScreen == ScreenId.JoinRoom)
             {
+                UiSfxPlayer.Play(UiSfxCue.Back);
                 ShowScreen(ScreenId.MainMenu);
                 return;
             }
 
             if (currentScreen == ScreenId.MainMenu)
             {
+                UiSfxPlayer.Play(UiSfxCue.Back);
                 OpenExitModal();
                 return;
             }
 
             if (currentScreen == ScreenId.PartyLobby && !isCountdownRunning && !view.TransitionOverlay.activeSelf)
             {
+                UiSfxPlayer.Play(UiSfxCue.Back);
                 _lobbyUiMode = !_lobbyUiMode;
                 RefreshInputFocus();
                 if (CanUseLobbyButtons)

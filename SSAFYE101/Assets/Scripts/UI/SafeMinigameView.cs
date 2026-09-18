@@ -582,6 +582,7 @@ namespace GetOut.UI
             fill.raycastTarget = true;
             var button = root.gameObject.AddComponent<Button>();
             button.transition = Selectable.Transition.ColorTint;
+            UiSfxButtonHook.Attach(button);
             button.targetGraphic = fill;
             var label = Line(name + "Label", root, primary ? 24 : 28,
                 LobbyUiTokens.FontFace.NotoBold, LobbyUiTokens.InkNavy, primary ? 30 : 34);
