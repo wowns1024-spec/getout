@@ -62,7 +62,7 @@ namespace GetOut.Interaction.Network
             for (int i = 0; i < _fenceLineRenderers.Length; i++)
             {
                 Renderer renderer = _fenceLineRenderers[i];
-                if (renderer == null)
+                if (renderer == null || renderer.enabled == active)
                 {
                     continue;
                 }
