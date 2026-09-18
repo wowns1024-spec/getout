@@ -38,6 +38,26 @@ MonoBehaviour:
     m_Localized: "{0} / {1} \xB7 {2}"
     m_Metadata:
       m_Items: []
+  - m_Id: 749858273480704
+    m_Localized: "\uB3C8\uBCF4\uB530\uB9AC \uC5C6\uC74C"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 749858323812352
+    m_Localized: "\uB3C8\uBCF4\uB530\uB9AC \uB5A8\uC5B4\uC9D0"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 749858328006656
+    m_Localized: "\uB3C8\uBCF4\uB530\uB9AC \uBCF4\uC720"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 749858328006657
+    m_Localized: "\uB3D9\uB8CC\uAC00 \uC6B4\uBC18 \uC911"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 749858328006658
+    m_Localized: "\uB3C8\uBCF4\uB530\uB9AC \uBC18\uCD9C\uB428"
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []
