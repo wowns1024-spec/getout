@@ -267,7 +267,11 @@ namespace GetOut.Network
 
             if (prefab == null) { return false; }
 
-            var controller = prefab.GetComponent<CharacterController>();
+            // ★ 자식까지 훑는다. <see cref="PlayerSpawner"/> 가 같은 프리팹을 그렇게 읽기
+            // 때문이다 — 한쪽만 루트로 보면, 컨트롤러가 자식으로 내려가는 날 스포너는
+            // 찾고 기즈모는 못 찾는다. 그러면 런타임은 멀쩡한데 씬 창만 형상을 못 그려서
+            // 원인을 엉뚱한 데서 찾게 된다.
+            var controller = prefab.GetComponentInChildren<CharacterController>();
 
             if (controller == null) { return false; }
 
