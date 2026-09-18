@@ -134,6 +134,17 @@ namespace GetOut.Interaction.Network
         /// </summary>
         [Networked] public NetworkBool HasScissorsState { get; private set; }
 
+        /// <summary>
+        /// 케이블타이 보유 수(Host, 매 틱). 집주인 HUD 띠의 케이블타이 칸이 읽는다(UI 요청 2026-09-18).
+        ///
+        /// <para>
+        /// 가위와 같은 사정이다 — 장비 장부는 Host 것이라 클라이언트는 자기 보유도 모른다.
+        /// 남의 수량은 화면에 쓸 일이 없으므로 자기 것만 복제한다.
+        /// 한도가 <c>_cableTieMaxStack</c> 이라 byte 로 충분하다.
+        /// </para>
+        /// </summary>
+        [Networked] public byte CableTieCountState { get; private set; }
+
         // 공격 승인 신호 — Player가 공격 모션을 쏘는 자리(IInteractionStateQuery, Core). 순번은 Host가 좌클릭을
         // 허가할 때마다 올리고(HandleAttack), 무기는 그 승인에 쓴 것을 같이 싣는다. 둘 다 복제값이라 한 스냅샷에
         // 같이 도착하고 남의 아바타에서도 읽힌다(3인칭 모션).
@@ -397,7 +408,7 @@ namespace GetOut.Interaction.Network
             SyncTrapCounts();
             SyncWeaponLoadout();
             SyncApplyingCableTie();
-            SyncScissors();
+            SyncEquipmentCounts();
             SyncSeat();
             SyncIncapacitationCause();
             // 입력 권한자의 입력만 도착한다(Host는 전원 것을 받는다).
@@ -415,24 +426,31 @@ namespace GetOut.Interaction.Network
             SyncTrapCounts();
             SyncWeaponLoadout();
             SyncApplyingCableTie();
-            SyncScissors();
+            SyncEquipmentCounts();
             SyncSeat();
             SyncIncapacitationCause();
         }
 
-        // 가위 보유를 자기 것만 복제한다 — 조준했을 때 「가위 필요」를 클라이언트가 스스로 그리려면
-        // 필요하다(AimState.InteractableDeny). 판정은 여전히 Host 의 ScissorsRescueRule 이 한다.
-        private void SyncScissors()
+        // 장비 장부에서 자기 것만 꺼내 복제한다 — 클라이언트는 자기 보유도 모른다(장부는 Host 것).
+        //   가위    조준했을 때 「가위 필요」를 클라이언트가 스스로 그리려면 필요하다(AimState.InteractableDeny).
+        //   케이블타이  집주인 HUD 띠의 수량 칸(TrapLoadout.CableTieCount).
+        // 판정은 여전히 Host 규칙이 한다 — 이 값들은 화면용이다.
+        private void SyncEquipmentCounts()
         {
             if (_context == null)
             {
                 return;
             }
-            EquipmentFlags flags = _context.Equipment.GetEquipmentFlags(ActorIds.From(Object.InputAuthority));
-            bool has = (flags & EquipmentFlags.Scissors) != 0;
+            int actorId = ActorIds.From(Object.InputAuthority);
+            bool has = (_context.Equipment.GetEquipmentFlags(actorId) & EquipmentFlags.Scissors) != 0;
             if (HasScissorsState != has)
             {
                 HasScissorsState = has;
+            }
+            byte ties = (byte)Mathf.Clamp(_context.Equipment.CableTieCount(actorId), 0, byte.MaxValue);
+            if (CableTieCountState != ties)
+            {
+                CableTieCountState = ties;
             }
         }
 
@@ -1526,7 +1544,8 @@ namespace GetOut.Interaction.Network
                 _loadoutSnapshot,
                 HeldSlot == HandSlot.Trap ? HeldTrapKind : TrapKind.None,
                 total,
-                _context != null ? _context.TrapMaxCarried : 0), this);
+                _context != null ? _context.TrapMaxCarried : 0,
+                CableTieCountState), this);
         }
 
         // T의 종류 순환은 함정 휠(UI)이 오기 전의 임시다. 정식은 G 길게(휠, 떼면 확정)이고 휠이 오면 이 자리를
