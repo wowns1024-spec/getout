@@ -242,10 +242,14 @@ namespace GetOut.Interaction.Network
         private const float SwingMaxSeconds = 0.8f;
         private const float SwingMinSeconds = 0.25f;
 
-        // <b>쏘면 뒤로 밀린다</b>(1인칭에만). 위로 젖히는 것은 총구가 들려 어색해서 안 넣는다.
-        private const float RecoilBackMeters = 0.05f;
-        private const float RecoilUpMeters = 0.015f;
-        private const float RecoilRecoverSeconds = 0.18f;
+        // <b>쏘면 뒤로 밀린다</b>(1인칭에만). 총구를 크게 젖히지는 않는다 — 총이 들리면 조준선이 어긋나 보인다.
+        //
+        // 2026-09-18 에 키웠다(사용자 요청 "반동 좀 더 살려봐"): 뒤로 5→10cm, 위로 1.5→3cm. 돌아오는 시간도
+        // 조금 늘려 밀린 것이 눈에 남게 했다 — 너무 빨리 제자리면 쏜 티가 안 난다. 손 목표에 얹는 값이라
+        // 두 손이 같이 밀리고 총도 같이 밀린다.
+        public static float RecoilBackMeters = 0.10f;
+        public static float RecoilUpMeters = 0.03f;
+        public static float RecoilRecoverSeconds = 0.22f;
 
         // 원본 렌더러와 그 짝으로 세운 팔 렌더러. 원본이 꺼지면 팔도 꺼져야 해서 짝을 들고 있는다.
         private readonly struct Pair
