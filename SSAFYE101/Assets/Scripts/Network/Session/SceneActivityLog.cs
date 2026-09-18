@@ -144,6 +144,12 @@ namespace GetOut.Network
         /// <b>⚠️ <see cref="Loaded"/> 의 같은 칸과 뜻이 같지 않다.</b> 저쪽은 씬이 들어온 뒤를,
         /// 이쪽은 씬이 빠지기 전을 잰다. 두 줄의 값을 빼서 증감으로 읽으면 안 된다.
         /// </para>
+        ///
+        /// <para>
+        /// <b>전환 시작 줄의 <c>싣는씬개수</c> 와도 다르다.</b> 그 값은 Fusion 이 이 세션에
+        /// 싣는 씬의 개수라서 세는 대상 자체가 다르다. 그래서 칸 이름을 갈라 두었다 —
+        /// 같은 이름이면 두 줄의 숫자를 나란히 놓고 증감으로 읽게 된다 (S15P21E101-467).
+        /// </para>
         /// </param>
         public static string Unloaded(
             string sceneName, int buildIndex, int sceneHandle,

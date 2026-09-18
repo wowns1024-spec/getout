@@ -2441,7 +2441,7 @@ namespace GetOut.Network
         /// 조용히 새어 나가고 예외도 로그도 안 남는다. 개수는 로그에 적어 둔다.
         /// </para>
         /// </summary>
-        private void HandleSceneLoadStarting(SceneRef destination, int sceneCount)
+        private void HandleSceneLoadStarting(SceneRef destination, int sceneInfoCount)
         {
             var isPartyLobby = _partyLobbyScene.IsValid && destination == _partyLobbyScene;
             var wasOpen = _resultStore.IsProvisionOpen;
@@ -2449,8 +2449,16 @@ namespace GetOut.Network
             // 완료 기준에 있는 로그다 — Host·Client 각각에서 목적지와 종료 시점이
             // 남아야 피어별로 대조할 수 있다. 한쪽만 찍히면 「언제 닫혔나」를
             // 비교할 대상이 없다.
+            // ⚠️ 칸 이름이 「씬수」가 아니다. 씬 활동 줄(씬 로드·씬 해체)의 「씬수」와
+            //    다른 것을 센다 — 저쪽은 그 순간 열려 있는 씬의 수
+            //    (SceneManager.sceneCount) 이고, 이 값은 Fusion 이 이 세션에 싣는
+            //    씬의 개수(runner.SceneInfo.SceneCount, 곧 Scenes 배열의 길이)다.
+            //
+            //    같은 이름으로 두면 두 줄의 숫자를 나란히 놓고 증감으로 읽게 된다 —
+            //    실제 판에서 전환 시작이 1, 곧이은 경기 씬 로드가 2 였는데
+            //    씬이 하나 는 것이 아니라 애초에 세는 대상이 달랐다 (S15P21E101-467).
             Debug.Log(
-                $"씬 전환이 시작됐습니다 — 목적지={destination} 씬수={sceneCount} " +
+                $"씬 전환이 시작됐습니다 — 목적지={destination} 싣는씬개수={sceneInfoCount} " +
                 $"파티로비={isPartyLobby} 제공열림이었나={wasOpen}",
                 this);
 

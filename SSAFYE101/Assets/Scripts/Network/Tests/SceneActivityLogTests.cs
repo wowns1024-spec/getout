@@ -136,6 +136,26 @@ namespace GetOut.Network.Tests
             Assert.That(unloaded, Does.EndWith("씬수=4"), unloaded);
         }
 
+        // 씬 활동 줄의 「씬수」는 전환 시작 줄의 「싣는씬개수」와 다른 것을 센다
+        // (저쪽은 Fusion 이 세션에 싣는 씬의 개수다). 이름을 갈라 놨는데,
+        // ★ 한쪽이 다른 쪽의 부분 문자열이면 로그를 그 낱말로 훑을 때 둘이 같이 잡혀
+        //   가른 뜻이 없어진다. 그 겹침을 값으로 막는다 (S15P21E101-467).
+        [Test]
+        public void 씬수_칸은_전환시작_칸이름에_안_묻힌다()
+        {
+            const string 활동칸 = "씬수=";
+            const string 전환칸 = "싣는씬개수=";
+
+            Assert.That(전환칸, Does.Not.Contain(활동칸),
+                "전환 시작 줄의 칸 이름이 씬 활동 줄의 칸 이름을 품으면 " +
+                "로그를 '씬수=' 로 훑을 때 두 줄이 같이 잡힌다.");
+
+            var loaded = SceneActivityLog.Loaded(
+                "A", 0, 1, LoadSceneMode.Single, MatchPhase.Preparation, true, 0, 4);
+
+            Assert.That(loaded, Does.Not.Contain(전환칸), loaded);
+        }
+
         // ── 국면 세 상태 ──────────────────────────────────────────────
         //
         // 「지금 물어본 값」·「마지막으로 본 값」·「한 번도 못 본 값」이 서로 다른 줄이어야 한다.
