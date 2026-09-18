@@ -188,7 +188,14 @@ namespace GetOut.UI
         }
         private void DrawExtraRanges(TrapPlacementPreview preview)
         {
-            int count = Mathf.Max(0, preview.ShapeCount - 1);
+            // 감지 범위는 구뿐 아니라 <b>추가 형상도 그리지 않는다</b>(사용자 결정 2026-09-18).
+            //
+            // 한 번은 「구 밖의 부피는 자리를 고르는 데 쓰인다」고 보고 남겼는데, 밀가루의 낙하 기둥이
+            // 캡슐이라 위도·경도 와이어가 <b>길쭉한 지구본</b>으로 떴다 — 끄기로 한 그 표시와 같은
+            // 그림이다(사용자 지적 "밀가루에 타원형 지구본 같은 게 왜 생김").
+            //
+            // 0 으로 두면 새로 만들지 않고 이미 만든 것도 아래에서 전부 내려간다.
+            int count = 0;
             while (_extraRanges.Count < count)
             {
                 var child = Child("DetectionExtra" + _extraRanges.Count, _root.transform);
