@@ -1054,6 +1054,15 @@ namespace GetOut.Network
                 //
                 // 로비가 없으면 받는다. 로비 밖에서 세션을 쓰는 단독 검증 경로를
                 // 막지 않기 위해서다.
+                //
+                // ★★ _lobby 필드를 읽는다. Lobby 속성으로 바꾸면 안 된다 —
+                // 그 속성은 _lobbyIsCurrentContext 가 꺼지면 null 을 돌려주고,
+                // HandleSceneLoadDone 이 경기 씬에 들어갈 때 그것을 끈다.
+                // 속성으로 바꾸면 경기 중에 이 람다가 true 가 되어 접속을 다시 받는다.
+                //
+                // 이 파일의 다른 자리는 전부 Lobby 속성을 쓰므로 「일관성 있게」 고치고
+                // 싶어지는 자리다. ⚠️ 그렇게 고쳐도 테스트는 전부 통과한다 —
+                // 테스트는 코디네이터만 보고 이 배선을 보지 않는다.
                 ShouldAcceptConnection = () => _lobby == null || _lobby.AcceptsNewPlayers
             };
 

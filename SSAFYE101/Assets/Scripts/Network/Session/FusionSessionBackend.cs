@@ -168,6 +168,20 @@ namespace GetOut.Network
                 //
                 // 둘을 같은 값으로 옮긴다. 원인이 같은데 안내 문구가 갈리면
                 // 「어떤 날은 경기 중이라고 뜨고 어떤 날은 연결 오류가 뜬다」가 된다.
+                //
+                // ⚠️ ConnectionRefused 는 Fusion 문서상 「원격 서버가 거부했다」로 넓다.
+                // 그래도 여기서 경기 중으로 단정하는 근거는, 우리 쪽에서 그 값을 만드는
+                // 자리가 하나뿐이고 경쟁할 만한 원인을 재서 배제했기 때문이다.
+                //
+                //   거부하는 자리    RunnerCallbackRelay.OnConnectRequest 하나뿐이다
+                //   정원 초과       ★ 클라우드가 GameIsFull 로 막는다 (2026-09-18 실측).
+                //                  6번째 접속 요청은 호스트에 오지도 않았다 — 호스트
+                //                  로그의 도달 줄이 1~5번째 넷뿐이었다
+                //   연결 실패       ConnectionTimeout 이 따로 있고 그쪽은 손대지 않았다
+                //
+                // ★ 이 단정이 깨지는 조건 — 위 셋 중 하나라도 바뀌면 여기를 다시 본다.
+                // 특히 OnConnectRequest 에서 거절하는 조건을 늘리면, 그 사유가 전부
+                // 「이미 경기가 시작되었습니다」로 나간다.
                 case ShutdownReason.GameClosed:
                 case ShutdownReason.ConnectionRefused:
                     return SessionStartOutcome.MatchInProgress;
