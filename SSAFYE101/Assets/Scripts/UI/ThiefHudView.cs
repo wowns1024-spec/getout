@@ -210,7 +210,10 @@ namespace GetOut.UI
             _noticeTitle.text = s.NoticeTitle; _noticeDetail.text = s.NoticeDetail;
             _noticeTitle.color = s.NoticeCritical ? LobbyUiTokens.Critical : LobbyUiTokens.ThiefTeal;
             float width = Mathf.Min(720, Mathf.Max(_noticeTitle.preferredWidth, _noticeDetail.preferredWidth) + 36);
-            Set(_notice, 0, -140, width, string.IsNullOrEmpty(s.NoticeDetail) ? 48 : 82);
+            // 위 공지가 떠 있으면 그 아래로 내려간다. 고정 -140 이면 탈출 배너(-144)와 겹친다 —
+            // 집주인 함정 공지가 이미 같은 자리를 이 규칙으로 피하고 있다(HomeownerTrapHudView).
+            float top = HudFeedbackLayout.TrapNoticeTop(gameObject.scene.handle);
+            Set(_notice, 0, top, width, string.IsNullOrEmpty(s.NoticeDetail) ? 48 : 82);
             Set(_noticeTitle.rectTransform, 18, -8, width - 36, 30);
             Set(_noticeDetail.rectTransform, 18, -43, width - 36, 28);
         }
