@@ -279,6 +279,36 @@ namespace GetOut.Network
             => RequestRejected?.Invoke(new LobbyRequestRejection(kind, reason));
 
         /// <summary>
+        /// 경기 씬 전환이 실패했다. <b>대기로 되돌린다</b> (S15P21E101-459).
+        ///
+        /// <para>
+        /// <b>왜 되돌리나.</b> 카운트다운 시작에 신규 접수를 닫는데, 전환이 실패하면
+        /// 그것을 여는 짝(<c>AbortCountdown</c>)을 아무도 안 탄다 — <b>전원이 로비에
+        /// 멈춘 채 방만 닫힌다.</b> 방 번호를 아는 사람도 못 들어와 상황을 못 본다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>대기로 되돌리는 것이 맞는 이유.</b> 전환 실패는 「경기가 안 섰다」다.
+        /// 접수 열기·역할 지우기·국면 되돌리기가 전부 그 한 경로에 이미 있으므로,
+        /// 새 통로를 만드는 것보다 <b>상태를 한 곳에 모으는 쪽</b>이 어긋날 여지가 적다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>국면을 보고 거른다.</b> 전환을 요청한 판이 아니면 아무 일도 하지 않는다 —
+        /// 파티 복귀처럼 카운트다운 없이 씬을 읽는 경로가 이 함수를 불러도 안전해야 한다.
+        /// </para>
+        /// </summary>
+        public void NotifyGameSceneTransitionFailed()
+        {
+            if (_backend.IsHost == false) { return; }
+
+            // 카운트다운이 끝나면 국면이 TransitionToGame 이다. 그 상태에서만 되돌린다.
+            if (_phase != LobbyPhase.TransitionToGame) { return; }
+
+            AbortCountdown(CountdownAbortReason.SceneTransitionFailed);
+        }
+
+        /// <summary>
         /// Host 가 전파한 카운트다운 중단 사유를 UI 로 전달한다. 클라이언트에서 호출된다.
         ///
         /// Host 는 <c>AbortCountdown</c> 에서 직접 이벤트를 내므로 이 경로를 타지 않는다.

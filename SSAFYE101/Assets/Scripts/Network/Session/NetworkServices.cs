@@ -727,6 +727,22 @@ namespace GetOut.Network
         /// 러너를 꺼내 쓰기 시작하면 수명주기를 이 클래스가 더는 책임질 수 없다.
         /// </summary>
         /// <returns>전환을 시작했으면 true. Host 가 아니거나 러너가 없으면 false.</returns>
+        /// <summary>
+        /// 경기 씬 전환이 실패했음을 로비에 알려 대기로 되돌린다 (S15P21E101-459).
+        ///
+        /// <para>
+        /// <b>왜 필요한가.</b> 카운트다운 시작에 신규 접수를 닫는데, 전환이 실패하면
+        /// 그것을 다시 여는 경로를 아무도 안 탄다 — <b>전원이 로비에 멈춘 채 방만
+        /// 닫힌다.</b> 되돌리면 접수 열기·역할 지우기·국면 복귀가 한 번에 따라온다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>로비가 없을 수도 있다.</b> 씬 전환은 로비에서만 시작되지만, 이 함수는
+        /// 실패 경로라 그 전제를 다시 세우지 않는다 — 없으면 되돌릴 것도 없다.
+        /// </para>
+        /// </summary>
+        private void AbandonGameSceneTransition() => _lobby?.NotifyGameSceneTransitionFailed();
+
         public bool LoadNetworkScene(int buildIndex)
         {
             if (buildIndex < 0 || buildIndex >= SceneManager.sceneCountInBuildSettings)
@@ -736,14 +752,24 @@ namespace GetOut.Network
                     $"지금 목록에 {SceneManager.sceneCountInBuildSettings}개가 있습니다.",
                     this);
 
+                AbandonGameSceneTransition();
+
                 return false;
             }
 
             var runner = _sessionBackend?.ActiveRunner;
 
-            if (runner == null) { return false; }
+            if (runner == null)
+            {
+                AbandonGameSceneTransition();
+
+                return false;
+            }
 
             // Host 가 아니면 부를 필요가 없다. 오류는 아니다 — 따라오는 쪽이다.
+            //
+            // ★ 여기서는 되돌리지 않는다 (S15P21E101-459). 실패가 아니라 「내 차례가
+            // 아니다」이고, 클라이언트가 자기 로비를 대기로 되돌릴 이유가 없다.
             if (runner.IsServer == false) { return false; }
 
             // 덮어쓰기 직전에 지금 값을 찍어둔다. 방을 나가면 여기로 되돌아간다.

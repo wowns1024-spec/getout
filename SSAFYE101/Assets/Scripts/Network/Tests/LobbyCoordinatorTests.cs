@@ -215,6 +215,48 @@ namespace GetOut.Network.Tests
                 "닫은 뒤 접히면 다시 열어야 한다. 안 열면 대기로 돌아간 방이 사람을 못 받는다.");
         }
 
+        /// <summary>
+        /// 씬 전환이 실패하면 대기로 되돌리고 접수를 다시 연다 (S15P21E101-459).
+        ///
+        /// <para>
+        /// <b>★ 이 경로가 없으면 방이 닫힌 채 멈춘다.</b> 카운트다운 시작에 닫는데
+        /// 전환이 실패하면 여는 짝을 아무도 안 탄다. 부르는 쪽은 로그만 내고
+        /// 상태를 되돌리지 않는다.
+        /// </para>
+        /// </summary>
+        [Test]
+        public void 씬_전환이_실패하면_대기로_되돌리고_접수를_연다()
+        {
+            JoinPlayers(2);
+            ReadyAll(2);
+            _sut.HandleRequest(Host, LobbyRequestKind.StartGame, RolePreference.Thief, false);
+            _clock.Now += LobbyCoordinator.CountdownSeconds + 1d;
+            _sut.Tick();
+
+            _sut.NotifyGameSceneTransitionFailed();
+
+            Assert.AreEqual(LobbyPhase.Waiting, _backend.LastPhase, "대기로 되돌아가야 한다");
+            CollectionAssert.AreEqual(new[] { false, true }, _sessionOpenCalls, "접수를 다시 열어야 한다");
+            CollectionAssert.AreEqual(
+                new[] { CountdownAbortReason.SceneTransitionFailed },
+                _backend.PublishedAbortReasons,
+                "사유가 인원 부족이면 아무도 안 나갔는데 나갔다고 알린다");
+        }
+
+        [Test]
+        public void 전환을_요청하지_않은_판에서는_실패_알림이_아무_일도_하지_않는다()
+        {
+            // 파티 복귀처럼 카운트다운 없이 씬을 읽는 경로가 이 함수를 불러도 안전해야 한다.
+            JoinPlayers(2);
+            ReadyAll(2);
+
+            _sut.NotifyGameSceneTransitionFailed();
+
+            Assert.AreEqual(LobbyPhase.Waiting, _backend.LastPhase);
+            CollectionAssert.IsEmpty(_sessionOpenCalls, "닫은 적이 없으면 열지도 않는다");
+            CollectionAssert.IsEmpty(_backend.PublishedAbortReasons);
+        }
+
         [Test]
         public void 카운트다운이_끝까지_가면_다시_열지_않는다()
         {

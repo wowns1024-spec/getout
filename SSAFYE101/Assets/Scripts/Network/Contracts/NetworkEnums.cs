@@ -144,7 +144,24 @@ namespace GetOut.Network
         /// 사유를 늘릴 일이 생기면 그때 나눈다.
         /// </para>
         /// </summary>
-        NotEnoughPlayers = 0
+        NotEnoughPlayers = 0,
+
+        /// <summary>
+        /// 카운트다운은 끝났는데 <b>경기 씬 전환이 실패했다</b> (S15P21E101-459).
+        ///
+        /// <para>
+        /// <b>왜 사유를 나눴나.</b> 이 경우를 <see cref="NotEnoughPlayers"/> 로 보내면
+        /// UI 가 「플레이어가 나가서 취소되었습니다」를 띄운다 — <b>아무도 안 나갔는데
+        /// 나갔다고 알린다.</b> 값을 더하는 쪽이 계약에 안전하다: UI 의 분기에
+        /// 기본 갈래가 있어 모르는 사유는 일반 문구로 나간다.
+        /// </para>
+        ///
+        /// <para>
+        /// 원인은 씬 번호가 빌드 목록 밖이거나 러너가 없거나 Host 가 아닌 것이다.
+        /// <b>앞의 둘은 설정 문제라 사람이 고쳐야 한다</b> — 로그가 그 번호를 남긴다.
+        /// </para>
+        /// </summary>
+        SceneTransitionFailed
     }
 
 
