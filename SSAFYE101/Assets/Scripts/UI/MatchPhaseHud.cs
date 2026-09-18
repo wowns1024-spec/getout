@@ -101,10 +101,12 @@ namespace GetOut.UI
                 return;
             }
             _phase.SetKey(state.PhaseKey);
-            // 시간 임계값을 추론하지 않고 확정된 탈출 국면에만 강조색을 준다.
-            Color color = state.IsEscape ? LobbyUiTokens.PlayfulYellow : LobbyUiTokens.WarmIvory;
+            // 확정된 탈출 국면에만 강조색을 주고, 마감 1분 미만(IsClosing)은 경고색으로 바꾼다 — 국면·시간 모두 공급값이다.
+            Color color = state.IsClosing ? LobbyUiTokens.Critical
+                : state.IsEscape ? LobbyUiTokens.PlayfulYellow : LobbyUiTokens.WarmIvory;
             _topLine.color = color;
             _bottomLine.color = color;
+            _number.color = state.IsClosing ? LobbyUiTokens.Critical : LobbyUiTokens.WarmIvory;
         }
 
         private void RefreshSafeArea()

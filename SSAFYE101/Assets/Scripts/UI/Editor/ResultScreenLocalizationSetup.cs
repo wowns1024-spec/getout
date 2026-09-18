@@ -82,7 +82,7 @@ namespace GetOut.UI.Editor
                 // 그대로 승인받았다. 반출은 여기 오지 않는다 — 종료 이유와 다른 축이다.
                 { ResultScreenTextKeys.ReasonEscapeRoutesExhausted, "자동차와 하수구가 모두 사용되었습니다.",
                                                                     "The car and the sewer have both been used." },
-                { ResultScreenTextKeys.ReasonAllThievesRestrained,  "남은 도둑이 모두 속박되었습니다.",
+                { ResultScreenTextKeys.ReasonAllThievesRestrained,  "남은 도둑이 모두 포박되었습니다.",
                                                                     "Every remaining thief was restrained." },
                 { ResultScreenTextKeys.ReasonAllOutcomesSettled,    "모든 도둑의 결과가 확정되었습니다.",
                                                                     "Every thief's outcome was settled." },

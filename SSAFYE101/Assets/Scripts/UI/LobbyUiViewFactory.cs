@@ -108,6 +108,7 @@ namespace GetOut.UI
         public TMP_Text CountdownObjective { get; set; }
         public TMP_Text CountdownAssignmentHint { get; set; }
         public Image CountdownRolePanel { get; set; }
+        public RawImage CountdownRoleIcon { get; set; }
         public TMP_Text TransitionLabel { get; set; }
         public TMP_Text ToastLabel { get; set; }
 
@@ -529,12 +530,10 @@ namespace GetOut.UI
 
             RectTransform rolePanel = Panel(card, "RolePanel", new Rect(0, 0, 372, 590), LobbyUiTokens.ThiefTeal);
             view.CountdownRolePanel = rolePanel.GetComponent<Image>();
-            RectTransform roleIcon = Panel(rolePanel, "RoleIcon", new Rect(82, 86, 208, 164),
-                LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.12f));
-            Panel(roleIcon, "MaskEyeLeft", new Rect(48, 42, 40, 24), LobbyUiTokens.InkNavy);
-            Panel(roleIcon, "MaskEyeRight", new Rect(120, 42, 40, 24), LobbyUiTokens.InkNavy);
-            RectTransform maskTail = Panel(roleIcon, "MaskTail", new Rect(88, 88, 32, 32), LobbyUiTokens.InkNavy);
-            maskTail.localRotation = Quaternion.Euler(0, 0, 45f);
+            // 역할 타일 — 승인 시안(RoleIntro StyleFrame v1)의 142px 타일 자리. 사각형 셋으로 그리던 가면 자리표시자를
+            // 실제 역할 아이콘(role-*-standard, 144px 원본)으로 바꿨다(2026-09-18 팀 테스트: "시작하고 아이콘 깨짐").
+            view.CountdownRoleIcon = RawIcon(rolePanel, "RoleIcon", new Rect(115, 88, 142, 142));
+            view.CountdownRoleIcon.texture = LobbyUiResources.LoadRoleIcon(false);
             Text(view, rolePanel, "Assigned", "당신의 역할", "YOUR ROLE", new Rect(42, 282, 288, 32),
                 CaptionS, LobbyUiTokens.InkNavy, TextAlignmentOptions.Center);
             view.CountdownRole = Text(null, rolePanel, "FinalRole", string.Empty, string.Empty,
