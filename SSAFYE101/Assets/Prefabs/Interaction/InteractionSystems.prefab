@@ -111,7 +111,10 @@ MonoBehaviour:
   _bounceStunSeconds: 1
   _bounceRearmSeconds: 3
   _flourCloudSeconds: 15
-  _flourHitDamage: 20
+  _flourHitDamage: 10
+  _legoHitDamage: 5
+  _punchHitDamage: 10
+  _bounceHitDamage: 15
   _trapStaggerSeconds: 1
   _slimeDetectionRadius: 0.5
   _slimeArmingSeconds: 1
@@ -120,7 +123,7 @@ MonoBehaviour:
   _tranquilizerRange: 25
   _taserRange: 15
   _rangedReuseSeconds: 0.6
-  _fryingPanReach: 2
+  _fryingPanReach: 2.4
   _baseballBatReach: 2.6
   _meleeCastRadius: 0.5
   _fryingPanReuseSeconds: 0.35
