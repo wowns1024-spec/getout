@@ -197,10 +197,17 @@ namespace GetOut.Network
 
             var count = players?.Count ?? 0;
 
-            // requiredPlayerCount 명 이상이어야 한다 (GAME_RULES 52행).
-            // 같음이 아니라 이상으로 비교하는 이유는 개발 빌드의 인원 제한 해제 때문이다.
-            // 요구 인원을 2로 낮춘 상태에서 3명이 모이면 같음 비교는 "인원 부족"으로 막아버린다.
-            // 세션 정원이 5로 고정돼 정식 경기에서 초과는 발생하지 않는다.
+            // requiredPlayerCount 명 이상이어야 한다.
+            //
+            // ★ 이상 비교는 개발 편의가 아니라 규칙이다 (S15P21E101-459). 시작 인원이
+            // 2~5 로 정해져 그 사이가 전부 열려 있어야 한다 — 같음으로 바꾸면 3·4명이
+            // "인원 부족"으로 막힌다. 전에 여기 적어 두었던 "개발 빌드의 인원 제한 해제"는
+            // 최소 인원이 정원과 같던 때의 설명이다.
+            //
+            // ⚠️ GAME_RULES 52행은 아직 "정확히 5명"이다. 정본 반영은 그쪽 담당 몫이라
+            // 이 코드가 먼저 가 있다 — 두 값이 어긋나 보이면 순서 문제이지 오류가 아니다.
+            //
+            // 상한은 여기서 안 막는다. 세션 정원이 초과 접속 자체를 거절한다.
             if (count < requiredPlayerCount) { return StartBlockedReason.NotEnoughPlayers; }
 
             if (AllPlayersReady(players) == false) { return StartBlockedReason.PlayersNotReady; }
