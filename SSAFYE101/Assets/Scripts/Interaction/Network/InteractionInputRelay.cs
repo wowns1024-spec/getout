@@ -1353,6 +1353,10 @@ namespace GetOut.Interaction.Network
         // 내 함정 작업(설치·회수)의 진행을 UI 가 읽는 자리(입력 권한자 피어, 매 프레임). 경과는 Host 가 복제한 값이다 —
         // 설치는 내 설치 어댑터(IsPlacing·PlacementElapsed), 회수는 내가 예약자(Holder)인 실물 함정(ReplicatedElapsedSeconds).
         // 결과(LastResult)는 Raise 가 남긴 것을 그대로 잇는다.
+        // 진행 막대를 띄울 만한 최소 길이. 이보다 짧은 홀드는 게이지 없이 결과만 남는다.
+        // 0.2초는 사람이 「찼다」를 읽을 수 있는 하한 언저리이고, 즉시 설치(0.01)와 충분히 떨어져 있다.
+        private const float MinTrapGaugeSeconds = 0.2f;
+
         private void PublishTrapWork()
         {
             int actorId = ActorIds.From(Object.InputAuthority);
@@ -1363,7 +1367,18 @@ namespace GetOut.Interaction.Network
             }
             TrapWorkResult last = TrapWorkFeed.Get(SceneHandle).LastResult;
             TrapPlacementSettings settings = _context.TrapPlacementSettings;
-            if (_trapPlacement != null && _trapPlacement.IsPlacing)
+            // 설치 게이지는 <b>기다릴 시간이 있을 때만</b> 낸다.
+            //
+            // 설치가 즉시가 되면서(홀드 0.01초) 게이지가 한 틱만 떴다 지는 깜빡임이 됐다 — 읽을 수
+            // 없는 표시는 없느니만 못하다(사용자 지적 2026-09-18 "즉시니까 UI 도 안 뜨게").
+            //
+            // 값으로 가른다. 홀드를 다시 늘리면 게이지도 저절로 돌아온다 — 여기에 「즉시인가」를
+            // 따로 적어 두면 값과 표시가 두 곳에서 갈린다.
+            //
+            // 결과 알림(NotifyWork 의 Completed·Denied)은 그대로다. 사라지는 것은 진행 막대뿐이고,
+            // 「설치됐다·거부됐다」는 즉시 설치에서도 남아야 한다.
+            if (_trapPlacement != null && _trapPlacement.IsPlacing
+                && settings.PlaceHoldSeconds >= MinTrapGaugeSeconds)
             {
                 TrapWorkFeed.Publish(SceneHandle, new TrapWork(true, TrapWorkKind.Placing, HeldTrapKind, 0,
                     _trapPlacement.PlacementElapsed, settings.PlaceHoldSeconds, in last), this);
