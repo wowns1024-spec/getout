@@ -78,6 +78,10 @@ namespace GetOut.Interaction.Network
         // 못 줍는 자리」가 생긴다(IsReachable 주석).
         [SerializeField] private float _dropSightHeight = 1f;
 
+        // <b>팔이 닿는 거리</b>(눈에서 m) — 이 안의 바닥 물건은 앞이 가려도 집는다(NearestReachablePickup).
+        // 획득 규칙의 유효 거리(3m, 발밑 기준)보다 짧게 둔다 — 「손을 뻗어 집는다」가 성립하는 만큼만이다.
+        [SerializeField] private float _pickupReachRange = 2f;
+
         // 이 아바타가 사는 씬 — UI가 읽는 정적 표면들의 키다(멀티피어 격리).
         private int SceneHandle => gameObject.scene.handle;
 
@@ -1366,9 +1370,10 @@ namespace GetOut.Interaction.Network
             }
             bool hasRemaining = _incapacitationQuery.TryGetKnockoutRemaining(out float remaining);
             bool restrained = _restraint != null && _restraint.IsRestrained;
+            // 탑승 여부는 우리 복제 상태(좌석 번호)에서 그대로 나온다 — 좌석 장부는 Host 것이라 묻지 않는다.
             ActorStatusFeed.Publish(SceneHandle,
                 new ActorStatusState(true, kind, hasRemaining, hasRemaining ? remaining : 0f, restrained,
-                    (IncapacitationCause)IncapacitationCauseState),
+                    (IncapacitationCause)IncapacitationCauseState, IsSeated),
                 this);
         }
 
@@ -1824,7 +1829,49 @@ namespace GetOut.Interaction.Network
             float occlusion = AimSelection.OcclusionDistance(AimKinds, AimDistances, center);
             int count = ClassifyInteract(_aim.CastAll(_interactCastRadius, _interactCastRange, ~0, QueryTriggerInteraction.Collide, AimHits), role);
             int pick = AimSelection.SelectFirst(AimKinds, AimDistances, count, occlusion);
-            return pick >= 0 ? CandidateOf(AimHits[pick].Collider, role) : null;
+            return pick >= 0 ? CandidateOf(AimHits[pick].Collider, role) : NearestReachablePickup(role, count);
+        }
+
+        // <b>팔이 닿는 거리의 바닥 물건은 가림에 접히지 않는다</b>(사용자 요청 2026-09-19: "그냥 주울 수 있게 해줘").
+        //
+        // 조준층은 앞을 막는 실체가 있으면 그 뒤의 후보를 전부 접는다. 문·금고처럼 <b>떨어져서 조작하는</b>
+        // 대상에는 맞는 규칙인데, 바닥에 떨어진 물건은 사람이 <b>손을 뻗어</b> 집는 것이라 같은 규칙을 쓰면
+        // 가구 밑에 들어간 순간 영영 못 줍는 물건이 된다.
+        //
+        // 실측(2026-09-19 실기): 프라이팬은 눈에서 1.44m 에 제대로 잡히는데 그 앞 <b>0.42m 에 식탁 상판</b>이
+        // 있어 조준층이 접었고, 콘솔에는 <c>Input:NoTarget</c> 만 반복해서 찍혔다.
+        //
+        // <b>획득 규칙은 이미 이 해석과 같다.</b> 그쪽 시야 검사는 벽·바닥(Environment)만 장애물로 보고
+        // 가구(Default)는 보지 않는다 — 바닥 장비 프리팹의 시야 마스크가 비어 있어 Environment 로 풀린다.
+        // 즉 규칙은 「탁자 밑으로 손을 뻗어 집는다」를 허용하는데 <b>조준층만 막고 있었다.</b>
+        //
+        // 그래서 후보가 접혔을 때 한 번 더, <b>팔 닿는 거리 안의 손으로 집는 물건</b>만 본다.
+        // 문·금고·자동차·설치된 함정·구조 대상은 그대로 가림을 지킨다 — 벽 너머로 문을 열면 안 된다.
+        private IHostInteractable NearestReachablePickup(PlayerRole role, int count)
+        {
+            IHostInteractable best = null;
+            float bestDistance = float.PositiveInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                if (AimDistances[i] > _pickupReachRange || AimDistances[i] >= bestDistance)
+                {
+                    continue;
+                }
+                IHostInteractable candidate = CandidateOf(AimHits[i].Collider, role);
+                if (candidate == null || !IsHandPickup(candidate.Interactable))
+                {
+                    continue;
+                }
+                best = candidate;
+                bestDistance = AimDistances[i];
+            }
+            return best;
+        }
+
+        // 손을 뻗어 집는 물건 — 바닥 장비와 돈보따리. 둘 다 즉시형이고 트리거 하나가 곧 그 물건이다.
+        private static bool IsHandPickup(InteractableKind kind)
+        {
+            return kind == InteractableKind.GroundEquipment || kind == InteractableKind.MoneyBag;
         }
 
         private int ClassifyInteract(int count, PlayerRole role)
