@@ -23,7 +23,7 @@ namespace GetOut.UI
         private string _bagInSafe, _bagGround, _bagMine, _bagOther, _bagExtracted;
         private MoneyBagSlotState _lastBag = MoneyBagSlotState.Unknown;
         // 운반 중 제한 칸(승인 시안 「carry」) 문구. 속도 수치는 공급이 없어 비운다.
-        private string _carryRestriction;
+        private string _carryRestriction, _carrySpeed;
         // 탈출 마감 재촉 — 시계는 주입받고(테스트 대체 가능), 안내는 마감 1분 미만으로 내려간 순간 한 번만 띄운다.
         private readonly Func<MatchPhaseSnapshot> _match;
         private string _closingTitle, _closingDetail;
@@ -57,7 +57,7 @@ namespace GetOut.UI
             _bagInSafe = Read(copy, "bag-in-safe"); _bagGround = Read(copy, "bag-on-ground");
             _bagMine = Read(copy, "bag-carried-me"); _bagOther = Read(copy, "bag-carried-other");
             _bagExtracted = Read(copy, "bag-extracted");
-            _carryRestriction = Read(copy, "carry-restriction");
+            _carryRestriction = Read(copy, "carry-restriction"); _carrySpeed = Read(copy, "carry-speed");
             _closingTitle = Read(copy, "escape-closing-title"); _closingDetail = Read(copy, "escape-closing-detail");
             _ready = !string.IsNullOrWhiteSpace(_role) && !string.IsNullOrWhiteSpace(_bagUnknown) &&
                 !string.IsNullOrWhiteSpace(_empty) && !string.IsNullOrWhiteSpace(_usageUnknown) &&
@@ -105,6 +105,9 @@ namespace GetOut.UI
                 // 운반 중 제한 칸 — 내가 들었을 때만. 장비 칸은 뷰가 이 값으로 숨긴다(승인 시안 「carry」).
                 next.ShowCarryRestrictions = bag == MoneyBagSlotState.CarriedByMe && !string.IsNullOrWhiteSpace(_carryRestriction);
                 next.RestrictionLabel = next.ShowCarryRestrictions ? _carryRestriction : string.Empty;
+                // 둔화 수치는 공급값이 아니라 GAME_RULES 상수다(10%→25%, Interaction 통보 2026-09-18).
+                // 규칙이 또 바뀌면 문구 표의 carry-speed 를 같이 고쳐야 한다 — 화면이 규칙을 계산하지는 않는다.
+                next.SpeedLabel = next.ShowCarryRestrictions ? (_carrySpeed ?? string.Empty) : string.Empty;
                 // 안내는 번호가 바뀔 때만 다시 뜬다(ThiefHudView) — 같은 번호를 스냅샷마다 실어 재생을 막는다.
                 next.NoticeId = _noticeId; next.NoticeTitle = _noticeTitle; next.NoticeDetail = _noticeDetail;
                 next.NoticeCritical = true; next.NoticeDurationSeconds = 10;
