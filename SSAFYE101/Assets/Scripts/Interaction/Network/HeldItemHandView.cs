@@ -932,7 +932,14 @@ namespace GetOut.Interaction.Network
         {
             switch (kind)
             {
-                case HeldItemKind.TrapFlour: return HandAnchor.Top;
+                // <b>밀가루 자루는 바닥을 맞춰도 떠 보인다</b>(사용자 지적 2026-09-20, 세 번째: "여전히 떠 있다,
+                // 밀가루만은 다르게 해야 할 듯"). 숫자로는 다른 함정과 같았다 — 자루 바닥도 슬라임 바닥도
+                // 손목 위 4.4cm 로 <b>같은 자리</b>였다. 다른 것은 <b>부피</b>다: 슬라임은 두께 4.5cm 짜리
+                // 납작한 판이라 손에 붙어 보이고, 자루는 24cm 짜리 덩어리라 닿는 점이 자루에 가려 안 보인다.
+                //
+                // 그래서 자루만 <b>손이 가운데를 쥐게</b> 한다 — 손이 자루 속으로 들어가 아래위로 걸친다.
+                // 자루를 움켜쥔 그림이고, 「닿는 점이 안 보여서 떠 보이는」 문제 자체가 사라진다.
+                case HeldItemKind.TrapFlour: return HandAnchor.Center;
                 case HeldItemKind.MoneyBag: return HandAnchor.Center;
                 default: return HandAnchor.Bottom;
             }
