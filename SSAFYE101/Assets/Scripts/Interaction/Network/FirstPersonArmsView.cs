@@ -289,14 +289,11 @@ namespace GetOut.Interaction.Network
         {
             public readonly SkinnedMeshRenderer Source;
             public readonly SkinnedMeshRenderer Arms;
-            // 이 짝을 세울 때 원본이 들고 있던 메시. 옷을 갈아입으면 이 값이 원본과 어긋난다.
-            public readonly Mesh SourceMesh;
 
-            public Pair(SkinnedMeshRenderer source, SkinnedMeshRenderer arms, Mesh sourceMesh)
+            public Pair(SkinnedMeshRenderer source, SkinnedMeshRenderer arms)
             {
                 Source = source;
                 Arms = arms;
-                SourceMesh = sourceMesh;
             }
         }
 
@@ -522,7 +519,7 @@ namespace GetOut.Interaction.Network
                 {
                     continue;   // 뼈가 안 맞는 파츠 — Create 가 경고를 남기고 접었다
                 }
-                _pairs.Add(new Pair(source, copy, source.sharedMesh));
+                _pairs.Add(new Pair(source, copy));
             }
             // 짝이 하나도 없으면 아직 세운 게 아니다 — 다음 프레임에 다시 본다. 구운 메시가 통째로
             // 없는 프로젝트에서는 매 프레임 Resources 를 두드리게 되므로 한 번만 경고하고 접는다.
@@ -606,56 +603,10 @@ namespace GetOut.Interaction.Network
         // <b>자세는 바인드 자세에서 시작한다.</b> 세우는 순간 진짜 뼈가 어떤 자세인지는 운이다(점프 중일
         // 수도 있다). 바인드 자세는 메시가 구워진 그 자세라 언제 세워도 같고, 소매도 가장 얌전하다.
         // 뼈의 바인드 로컬 변환은 bindposes 에서 되짚는다: 뼈 i 의 부모 기준 변환 = bindposes[부모] × bindposes[i]⁻¹.
-        // <b>말이 안 되는 크기면 그리지 않는다 — 까닭을 따지지 않는다.</b>
-        //
-        // 1인칭 팔은 카메라 앞 한 뼘짜리 물건이다. 그보다 크게 잡히면 정점이 엉뚱한 뼈를 따라간 것이고,
-        // 그 화면은 <b>어떤 경우에도 옳지 않다</b> — 팔이 화면을 덮으면 게임을 할 수가 없다
-        // (사용자 사진 2026-09-19, 사용자 요청: "그냥 화면에 안 뜨게 해라").
-        //
-        // 원인 쪽은 따로 막아 두었지만(옷 교체 시 재생성·사본에 없는 뼈 제외) 그 둘로 다 막았다는 보장이
-        // 없으므로, <b>마지막 문</b>을 렌더 직전에 둔다. 경계는 매 프레임 실제 정점에서 다시 재므로
-        // (updateWhenOffscreen) 늘어난 프레임에만 정확히 걸린다.
-        //
-        // 이 문에 걸리면 그 파츠만 그 프레임에 안 나온다 — 소매 한 벌이 사라지는 것이 시야가 막히는 것보다 낫다.
-        //
-        // <b>한계는 1.5m 로는 느슨했다</b>(사용자 2026-09-20: "잔상 여전히 남던데"). 실측한 정상 팔은
-        // 최대변 0.30~0.48m 인데, 팔은 <b>눈앞 0.5m</b> 에 있다 — 1.4m 짜리 메시는 이 문을 통과하고도
-        // 화면을 통째로 덮는다. 정상 최댓값의 두 배 안쪽으로 죈다.
-        // 0.85m 까지 죄 봤다가 되돌렸다(2026-09-20): 실기에서 <b>정상 자세가 0.86m</b> 로 잡혀 소매 한 벌이
-        // 한 번 사라졌다(콘솔 경고). 크기만으로 가르는 문은 이 정도가 한계다 — 깨진 프레임을 막는 일은
-        // <b>세운 직후 안 그리는 창</b>(SettleSeconds)이 맡고, 이 문은 화면을 덮는 크기만 막는다.
-        public static float MaxArmSpanMeters = 1.2f;
-
-        // <b>자리도 본다.</b> 늘어난 메시는 카메라 밑 사본과 저 멀리 진짜 몸 사이를 잇는다 — 크기가
-        // 한계를 넘지 않더라도 <b>중심이 눈에서 멀면</b> 그것은 팔이 아니다(정상은 0.5m 안쪽이다).
-        public static float MaxArmDistanceMeters = 1.2f;
-
-        private bool _spanWarned;
-
-        private bool IsSane(SkinnedMeshRenderer arms)
-        {
-            Bounds bounds = arms.bounds;
-            Vector3 size = bounds.size;
-            float span = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
-            float distance = _eye != null
-                ? Vector3.Distance(_eye.transform.position, bounds.center)
-                : 0f;
-            bool sane = !float.IsNaN(span) && !float.IsInfinity(span)
-                        && span <= MaxArmSpanMeters && distance <= MaxArmDistanceMeters;
-            if (sane)
-            {
-                return true;
-            }
-            if (!_spanWarned)
-            {
-                _spanWarned = true;
-                Debug.LogWarning("[FirstPersonArmsView] 1인칭 팔 '" + arms.name + "' 이 " + span.ToString("F2")
-                    + "m 크기 · 눈에서 " + distance.ToString("F2") + "m 로 잡혔다 — 한 뼘짜리가 눈앞에 있어야 하므로"
-                    + " 스키닝이 깨진 것으로 보고 그리지 않는다(한계 " + MaxArmSpanMeters.ToString("F2")
-                    + "m · " + MaxArmDistanceMeters.ToString("F2") + "m)");
-            }
-            return false;
-        }
+        // <b>크기로 거르던 문은 걷어냈다</b>(2026-09-20). "화면을 덮는 것 = 늘어난 메시"라는 짐작으로
+        // 두었는데, 실기에서 이름을 받아 보니 범인은 <b>정상 크기(0.54m) 팔이 자세를 잡기 전에 눈 자리에
+        // 서 있던 것</b>이었다. 그 문은 진짜 깨짐으로 걸린 적이 한 번도 없고, 정상 자세(0.86m)를 한 번
+        // 잘라먹기만 했다. 그 구간은 <b>세운 직후 안 그리는 창</b>(SettleSeconds·SettleFrames)이 막는다.
 
         // 세운 것을 전부 걷고 다음 프레임에 다시 세운다. 옷이 갈렸을 때 쓴다(MirrorSourceState 주석).
         //
@@ -1381,35 +1332,18 @@ namespace GetOut.Interaction.Network
             }
         }
 
-        // 원본을 따라간다 — 꺼짐/켜짐도, <b>옷이 갈렸는지도</b>.
+        // 원본을 따라간다 — 꺼짐/켜짐을.
         //
-        // 상점에서 장갑이나 외투를 사면 파츠의 메시가 통째로 바뀐다(에셋에 팔에 걸리는 변형만
-        // Gloves 12 · Outwear 56 · Body 16 · Outfit 9 · Costumes 51 종이 있다). 한 번 세우고 안 보면
-        // 1인칭에만 옛날 옷이 남는다. 그래서 매 프레임 원본 메시를 견주고, 갈렸으면 구운 짝을
-        // 다시 찾아 끼운다. 참조 비교 한 번이라 값은 사실상 없다.
-        //
-        // 그 변형의 팔 메시를 안 구워 뒀으면 <b>그 파츠만 끈다.</b> 옛날 옷을 남기거나 맨팔을
-        // 드러내는 것보다 아무것도 안 그리는 편이 덜 틀린다.
+        // <b>옷이 갈리는 길은 지금 없다</b>(2026-09-20 확인: 런타임에 아바타 메시를 갈아 끼우는 코드가
+        // 프로젝트에 하나도 없다). 예전에는 매 프레임 원본 메시를 견주고 갈렸으면 골격 사본을 다시
+        // 떴는데, 그 갈래는 한 번도 타지 않는 죽은 길이었다. 상점이나 커스터마이징으로 <b>런타임 교체가
+        // 생기면</b> 그때 다시 넣어야 한다 — 뼈 배열과 bindposes 는 메시마다 달라서, 메시만 갈아 끼우면
+        // 정점이 엉뚱한 뼈를 따라간다(그때는 RebuildRig 로 통째로 다시 세우는 것이 답이다).
         private void MirrorSourceState()
         {
             for (int i = _pairs.Count - 1; i >= 0; i--)
             {
                 Pair pair = _pairs[i];
-                if (pair.Source != null && pair.Arms != null && pair.Source.sharedMesh != pair.SourceMesh)
-                {
-                    // ★ <b>메시만 갈아 끼우면 안 된다 — 통째로 다시 세운다</b>(사용자 사진 2026-09-19).
-                    //
-                    // 예전에는 여기서 sharedMesh 와 머티리얼만 바꿨다. 그런데 <b>뼈 배열과 bindposes 는
-                    // 메시마다 다르다</b> — 옷 한 벌이 쓰는 뼈와 다음 옷이 쓰는 뼈가 같다는 보장이 없다.
-                    // 옛 배열을 그대로 둔 채 새 메시를 물리면 정점이 <b>엉뚱한 뼈</b>를 따라가고, 그 뼈가
-                    // 진짜 몸에 남아 있으면 메시가 카메라와 몸 사이로 늘어나 <b>화면을 통째로 덮는다.</b>
-                    // (스폰 직후·맨손일 때 「잔상」으로 보고된 그림이 이것이다 — 잔상이 아니라 깨진 스키닝이다.)
-                    //
-                    // 옷이 갈리는 일은 드물다(경기 입장·커스터마이징). 그때 골격 사본을 새로 뜨는 값은 싸고,
-                    // 그렇게 하면 뼈·bindposes·메시가 <b>한 벌</b>로 맞는다.
-                    RebuildRig();
-                    return;
-                }
                 if (pair.Source == null || pair.Arms == null)
                 {
                     if (pair.Arms != null)
@@ -1420,7 +1354,7 @@ namespace GetOut.Interaction.Network
                     continue;
                 }
                 bool on = pair.Source.enabled && pair.Source.gameObject.activeInHierarchy
-                          && pair.Arms.sharedMesh != null && ShouldShow && IsSane(pair.Arms);
+                          && pair.Arms.sharedMesh != null && ShouldShow;
                 if (pair.Arms.enabled != on)
                 {
                     pair.Arms.enabled = on;
