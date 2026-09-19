@@ -102,6 +102,7 @@ namespace GetOut.UI
         public void HandleBack()
         {
             if(_lastBack==Time.frameCount||!Current()||_transition)return;_lastBack=Time.frameCount;
+            UiSfxPlayer.Play(UiSfxCue.Back);// Esc 와 SettingsBack 버튼(Silent) 둘 다 여기서 한 번
             if(_popup.gameObject.activeSelf){CloseOptions();return;}
             if(ModalVisible){CancelModal();return;}
             if(!string.IsNullOrEmpty(_snapshot.RebindingRowId)){Send(InGameSettingsAction.CancelRebind,_snapshot.RebindingRowId);return;}
@@ -201,7 +202,7 @@ namespace GetOut.UI
                     var hit=root.gameObject.AddComponent<Image>();hit.color=Color.clear;button.targetGraphic=hit;
                     var icon=Icon("CategoryIcon",root,cat.IconResource);Place(icon.rectTransform,16,-16,24,24);
                     var label=Text("CategoryLabel",root,18,LobbyUiTokens.FontFace.NotoRegular,LobbyUiTokens.InkNavy,28);Place(label.rectTransform,52,-14,172,28);
-                    root.gameObject.AddComponent<SettingsNavigationFeedback>().Configure(button);
+                    root.gameObject.AddComponent<SettingsNavigationFeedback>().Configure(button);UiSfxButtonHook.Attach(button);
                     button.onClick.AddListener(()=>SelectCategory(id));_nav.Add(id,button);
                 }
             }
@@ -381,7 +382,7 @@ namespace GetOut.UI
                 string option=row.OptionIds[i],id=row.Id;var item=Rect("Option_"+i,content,0,-i*56,320,56);
                 var hit=item.gameObject.AddComponent<Image>();hit.color=Color.clear;var b=item.gameObject.AddComponent<Button>();b.transition=Selectable.Transition.None;b.targetGraphic=hit;b.onClick.AddListener(()=>Choose(id,option));
                 var label=Text("OptionLabel",item,18,LobbyUiTokens.FontFace.NotoRegular,LobbyUiTokens.InkNavy,28);Place(label.rectTransform,16,-14,244,28);label.text=row.OptionLabels[i];
-                var feedback=item.gameObject.AddComponent<SettingsOptionFeedback>();feedback.Configure();feedback.Selected=option==row.OptionId;_scope.Add(b);
+                var feedback=item.gameObject.AddComponent<SettingsOptionFeedback>();feedback.Configure();UiSfxButtonHook.Attach(b);feedback.Selected=option==row.OptionId;_scope.Add(b);
             }
             list.Find("Border").SetAsLastSibling();RefreshVisuals();OptionNavigation();int selected=Array.IndexOf(row.OptionIds,row.OptionId);Select(_scope[Mathf.Max(0,selected)]);
         }
@@ -416,6 +417,7 @@ namespace GetOut.UI
         {
             if(!Current()||_transition)return;
             if(!string.IsNullOrEmpty(_snapshot.RebindingRowId)&&!ModalVisible)return;
+            UiSfxPlayer.Play(UiSfxCue.Hover);// Tab 이동은 SetSelectedGameObject 라 훅이 못 듣는다
             if(!ModalVisible&&!_popup.gameObject.activeSelf)
             {
                 var selected=EventSystem.current?.currentSelectedGameObject;
@@ -513,7 +515,7 @@ namespace GetOut.UI
             _panel=Rect("InGameSettingsPanel",_root);_panel.anchorMin=_panel.anchorMax=_panel.pivot=new Vector2(1,1);Panel(_panel,LobbyUiTokens.WarmIvory);Border(_panel);
             var clip=_panel.gameObject.AddComponent<RectMask2D>();
             var input=Rect("SettingsScope",_panel);Stretch(input);_input=input.gameObject.AddComponent<CanvasGroup>();
-            BackButton=Action("SettingsBack",input,HandleBack);Place((RectTransform)BackButton.transform,32,-32,232,56);
+            BackButton=Action("SettingsBack",input,HandleBack);UiSfxButtonHook.MarkSilent(BackButton);/* 소리는 HandleBack 이 상태 전이 뒤에 낸다 */Place((RectTransform)BackButton.transform,32,-32,232,56);
             var backIcon=Icon("BackArrow",BackButton.transform,"spectator-chevron");backIcon.rectTransform.pivot=new Vector2(.5f,.5f);Place(backIcon.rectTransform,28,-28,20,20);backIcon.rectTransform.localRotation=Quaternion.Euler(0,0,-90);
             _title=Text("SettingsTitle",input,32,LobbyUiTokens.FontFace.NotoBold,LobbyUiTokens.InkNavy,40);Place(_title.rectTransform,288,-36,496,48);
             var warning=Rect("SettingsWarning",input,32,-112,816,76);Panel(warning,Color.Lerp(LobbyUiTokens.WarmIvory,LobbyUiTokens.InkNavy,.9f));
@@ -530,13 +532,13 @@ namespace GetOut.UI
             _content=Rect("SettingsRows",viewport,0,0,512,0);_scroll.content=_content;_contentFade=_content.gameObject.AddComponent<CanvasGroup>();
             _bar=Rect("SettingsScrollbar",input).gameObject.AddComponent<SettingsScrollbar>();_bar.Configure(_scroll);
             _popup=Rect("SettingsOptionsOverlay",_panel);Stretch(_popup);_popupInput=_popup.gameObject.AddComponent<CanvasGroup>();_popup.gameObject.AddComponent<Image>().color=Color.clear;_popup.gameObject.SetActive(false);
-            var outside=_popup.gameObject.AddComponent<Button>();outside.transition=Selectable.Transition.None;outside.onClick.AddListener(()=>CloseOptions());outside.navigation=new Navigation{mode=Navigation.Mode.None};
+            var outside=_popup.gameObject.AddComponent<Button>();outside.transition=Selectable.Transition.None;outside.onClick.AddListener(()=>CloseOptions());outside.navigation=new Navigation{mode=Navigation.Mode.None};UiSfxButtonHook.MarkBack(outside);
             _modal=Rect("SettingsModalOverlay",_panel);var backdrop=_modal.gameObject.AddComponent<Image>();backdrop.color=LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy,.6f);
             _dialog=Rect("SettingsDialog",_modal);Panel(_dialog,LobbyUiTokens.WarmIvory);Border(_dialog);_modalInput=_dialog.gameObject.AddComponent<CanvasGroup>();
             _dialogTitle=Text("DialogTitle",_dialog,32,LobbyUiTokens.FontFace.NotoBold,LobbyUiTokens.InkNavy,40);_dialogTitle.textWrappingMode=TextWrappingModes.Normal;
             _dialogBody=Text("DialogBody",_dialog,18,LobbyUiTokens.FontFace.NotoRegular,LobbyUiTokens.InkNavy,28);_dialogBody.textWrappingMode=TextWrappingModes.Normal;
-            CancelButton=Action("SettingsCancel",_dialog,CancelModal);ConfirmButton=Action("SettingsConfirm",_dialog,ConfirmModal,true);
-            CloseConflictButton=Action("ConflictClose",_dialog,CancelModal);Place((RectTransform)CloseConflictButton.transform,560,-32,48,48);ButtonLabel(CloseConflictButton).text="";
+            CancelButton=Action("SettingsCancel",_dialog,CancelModal);UiSfxButtonHook.MarkBack(CancelButton);ConfirmButton=Action("SettingsConfirm",_dialog,ConfirmModal,true);
+            CloseConflictButton=Action("ConflictClose",_dialog,CancelModal);UiSfxButtonHook.MarkBack(CloseConflictButton);Place((RectTransform)CloseConflictButton.transform,560,-32,48,48);ButtonLabel(CloseConflictButton).text="";
             var close=Icon("CloseIcon",CloseConflictButton.transform,"settings-close");Place(close.rectTransform,12,-12,24,24);
             _countLabel=Text("CountdownLabel",_dialog,16,LobbyUiTokens.FontFace.NotoRegular,LobbyUiTokens.InkNavy,22);
             _countValue=Text("CountdownValue",_dialog,16,LobbyUiTokens.FontFace.NotoRegular,LobbyUiTokens.InkNavy,22);_countValue.alignment=TextAlignmentOptions.MidlineRight;

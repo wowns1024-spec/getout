@@ -86,11 +86,13 @@
 
 | `StartBlockedReason` | Localization Key | 한국어 | 영어 |
 | --- | --- | --- | --- |
-| `NotEnoughPlayers` | `ui.lobby.start_blocked.not_enough_players` | `5명이 모여야 경기를 시작할 수 있습니다.` | `Five players are required to start the match.` |
+| `NotEnoughPlayers` | `ui.lobby.start_blocked.not_enough_players` | `인원이 부족해 아직 경기를 시작할 수 없습니다.` | `Not enough players to start the match yet.` |
 | `PlayersNotReady` | `ui.lobby.start_blocked.players_not_ready` | `모든 플레이어가 준비해야 합니다.` | `All players must be ready.` |
 | `NotHost` | `ui.lobby.start_blocked.not_host` | `방장만 경기를 시작할 수 있습니다.` | `Only the host can start the match.` |
 | `PhaseNotAllowed` | `ui.lobby.start_blocked.phase` | `지금은 경기를 시작할 수 없습니다.` | `You can't start the match right now.` |
 | `None` 또는 알 수 없음 | `ui.lobby.request_rejected.start.condition` | `경기 시작 조건이 충족되지 않았습니다.` | `The match-start requirements are not met.` |
+
+`NotEnoughPlayers` 문구에는 숫자를 적지 않는다. 시작 최소 인원이 5명에서 2명(2~5명 시작)으로 바뀌었고(S15P21E101-459, 2026-09-19 팀 합의), 그 값의 주인은 Network의 `LobbyRules.MinPlayersToStart`다. 숫자를 보여 주려면 그 상수를 읽어 문구를 만들고, 문서에는 숫자를 박지 않는다.
 
 ### 5.5 로비 나가기
 
@@ -99,6 +101,18 @@
 | `NotInLobby` | `ui.lobby.request_rejected.leave.not_in_lobby` | `현재 로비에 참여 중이 아닙니다.` | `You are no longer in this lobby.` |
 | `PhaseNotAllowed` | `ui.lobby.request_rejected.leave.phase` | `지금은 로비를 나갈 수 없습니다.` | `You can't leave the lobby right now.` |
 | `ConditionNotMet` | `ui.lobby.request_rejected.leave.condition` | `로비 나가기 요청을 처리하지 못했습니다.` | `The leave-lobby request could not be completed.` |
+
+### 5.6 카운트다운 중단 안내 (참고)
+
+`CountdownAborted(CountdownAbortReason)`는 `RequestRejected`가 아니지만 같은 Toast 슬롯을 쓰므로 문구를 여기 함께 둔다. UI는 이 이벤트에서 카운트다운 오버레이와 전환 오버레이를 내리고 로비 조작을 복원한 뒤 아래 문구를 표시한다.
+
+| `CountdownAbortReason` | Localization Key | 한국어 | 영어 |
+| --- | --- | --- | --- |
+| `NotEnoughPlayers` | `ui.lobby.countdown_aborted.not_enough_players` | `플레이어가 나가서 카운트다운이 취소되었습니다.` | `The countdown was cancelled because a player left.` |
+| `SceneTransitionFailed` | `ui.lobby.countdown_aborted.scene_transition_failed` | `경기 화면을 불러오지 못해 카운트다운이 취소되었습니다. 방장에게 알려 주세요.` | `The countdown was cancelled because the match scene could not be loaded. Please let the host know.` |
+| 그 외 | `ui.lobby.countdown_aborted.generic` | `경기 시작 카운트다운이 취소되었습니다.` | `The match countdown was cancelled.` |
+
+`NotEnoughPlayers`는 머릿수 부족뿐 아니라 집주인 이탈로 구성이 깨진 경우에도 온다(S15P21E101-459). 두 경우 모두 「플레이어가 나가서」가 참이라 문구를 나누지 않는다. `SceneTransitionFailed`의 원인은 빌드 목록·러너 같은 설정 문제라 플레이어가 고칠 수 없다 — 「다시 시도」가 아니라 「방장에게 알린다」를 다음 행동으로 적는다. 코드 반영은 UX/UI/dev에 그 열거값이 동기화된 뒤다(2026-09-19 문구 확정).
 
 ## 6. 정의되지 않은 조합
 
@@ -146,4 +160,5 @@ enum 타입상 전달 가능하지만 위 표에 없는 조합은 UI가 의미�
 ## 10. 승인 기록
 
 - 2026-09-03 사용자 승인
+- 2026-09-19 사용자 확정: 5.6 카운트다운 중단 안내 문구(`SceneTransitionFailed` 포함). 코드 반영은 동기화 뒤
 - `Kind`별 표시 위치, `Reason`별 한·영 문구, `StartBlockedReason` 구체화, 2초 표시·반복 억제와 Focus 유지 규칙을 구현 기준으로 확정한다.

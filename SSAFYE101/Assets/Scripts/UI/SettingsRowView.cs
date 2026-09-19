@@ -26,7 +26,7 @@ namespace GetOut.UI
             _label=Text("Label_"+model.Id,Root,22,LobbyUiTokens.FontFace.NotoMedium,LobbyUiTokens.InkNavy,28);
             _description=Text("Description_"+model.Id,Root,16,LobbyUiTokens.FontFace.NotoRegular,LobbyUiTokens.InkNavy,22);
             _label.textWrappingMode=_description.textWrappingMode=TextWrappingModes.Normal;
-            var c=Rect("Control_"+model.Id,Root,4,-78,432,64); Control=c.gameObject.AddComponent<SettingsControl>(); Control.Build(model.Kind);
+            var c=Rect("Control_"+model.Id,Root,4,-78,432,64); Control=c.gameObject.AddComponent<SettingsControl>(); Control.Build(model.Kind); UiSfxButtonHook.Attach(Control);
             Control.Changed=change;Control.Activated=activate;
             var feedback=Rect("Feedback_"+model.Id,Root); _feedbackGroup=feedback.gameObject.AddComponent<CanvasGroup>();
             _feedbackIcon=Icon("FeedbackIcon",feedback,"prompt-success");
