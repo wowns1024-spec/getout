@@ -204,10 +204,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ebe015fdffeb49bb9813825ebaa5060d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  _HoleSerial: 0
   _markPrefab: {fileID: 907473138071212452, guid: 78c87fee096ddbe4c886e9063f49c7b7, type: 3}
   _markSize: 1.2
   _maxTileSpan: 6
   _probeUp: 0.6
+  _rubblePrefab: {fileID: 91716755039169737, guid: a42575c632d70b44e9a5c5090713f516, type: 3}
 --- !u!1001 &3279399269040977835
 PrefabInstance:
   m_ObjectHideFlags: 0

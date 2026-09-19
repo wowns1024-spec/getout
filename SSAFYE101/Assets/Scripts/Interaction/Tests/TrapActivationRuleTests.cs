@@ -82,27 +82,28 @@ namespace GetOut.Interaction.Tests
             return id;
         }
 
-        // 준비 시간에도 발동한다(사용자 결정 2026-09-18 — 무기를 연 것과 같이 "다 열어").
-        // 2026-09-07 에는 막았는데, 시작 전에 밟아 보는 것이 조작을 익히는 자리가 됐다.
-        // 피해만 0 으로 가는 것은 어댑터(NetworkPlacedTrapAuthority.HostApplyImpact)가 지킨다.
+        // "준비 시간에는 양측의 공격과 피해 판정을 비활성화한다" — 준비 시간에 밟은 함정은 발동하지
+        // 않고 소모되지도 않는다(사용자 확정 2026-09-07).
+        //
+        // <b>한때 이 문을 열었다가 되돌렸다</b>(2026-09-18). "시작 전에 밟아 보는 자리"를 만들려 한
+        // 것인데, 준비 시간에는 담장(PrepBoundary_FenceLine)이 도둑을 집 밖에 붙들어 둔다 — 실측한
+        // 스폰 자리가 집주인만 담장 안, 도둑 넷은 전부 밖이다. 집주인은 자기 함정을 밟아도 발동하지
+        // 않으므로 준비 시간에 함정을 밟을 사람이 애초에 없었다. 연습 자리는 대기방이 맡는다.
         [Test]
-        public void 준비_시간에도_밟으면_발동한다()
+        public void 준비_시간에는_밟아도_발동하지_않는다()
         {
             int id = PlaceArmedLego();
 
             TrapActivationResult result = _rule.TryTrigger(id, ActorAt(ThiefA, PlayerRole.Thief, -30f));
 
-            Assert.That(result.Triggered, Is.True);
+            Assert.That(result.Triggered, Is.False);
+            Assert.That(result.Reason, Is.EqualTo(TrapActivationDenyReason.PreparationLocked));
+            Assert.That(_placements.TryGet(id, out _), Is.True, "막혔으니 그대로 남는다");
         }
 
-        // ★ 면을 없애는 종류(붕괴)도 준비 시간에 발동한다 — 한때 이것만 뺐다가 되돌렸다.
-        //
-        // 뺐던 이유는 "구멍이 본게임까지 남는다"였다. 붕괴는 발동해도 소모되지 않고 꺼진 타일은
-        // 함정이 있는 동안 구멍이기 때문이다. 그런데 그 구멍은 <b>메시를 파는 것이 아니라 콜라이더와
-        // 렌더러를 끄는 것</b>이고(FloorCollapseView), 집주인이 회수하면 그 자리에서 되돌아온다.
-        // 되돌리는 비용이 0 이라 연습 자리를 반쪽으로 만들 이유가 없다(사용자 판단 2026-09-18).
+        // 면을 없애는 종류(붕괴)도 예외가 아니다 — 준비 시간에는 다 같이 막힌다.
         [Test]
-        public void 준비_시간에도_면을_없애는_함정이_발동한다()
+        public void 준비_시간에는_면을_없애는_함정도_발동하지_않는다()
         {
             _catalog.Register(new TrapDefinition(TrapKind.Collapse, 1f, TrapSurfaceKind.Floor, 1f,
                 LegoEffect(), removesSurface: true));
@@ -111,7 +112,8 @@ namespace GetOut.Interaction.Tests
 
             TrapActivationResult result = _rule.TryTrigger(id, ActorAt(ThiefA, PlayerRole.Thief, -30f));
 
-            Assert.That(result.Triggered, Is.True);
+            Assert.That(result.Triggered, Is.False);
+            Assert.That(result.Reason, Is.EqualTo(TrapActivationDenyReason.PreparationLocked));
         }
 
         [Test]
