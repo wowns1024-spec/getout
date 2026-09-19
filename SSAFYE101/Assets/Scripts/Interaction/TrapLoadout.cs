@@ -39,14 +39,31 @@ namespace GetOut.Interaction
         public readonly int TotalCount;
         public readonly int MaxCarried;                          // 총 소지 한도
 
+        /// <summary>
+        /// 케이블타이 보유 수(로컬 배우). 집주인 HUD 띠의 케이블타이 칸이 읽는 값이다.
+        ///
+        /// <para>
+        /// <b>함정이 아닌데 여기 실리는 이유</b>는 같은 띠에 그려지기 때문이다 — UI 가 함정 수량과
+        /// 케이블타이를 한 줄로 보여주는데, 값을 두 피드에서 따로 받으면 한 프레임 어긋난 조합이
+        /// 화면에 뜬다. 함정 수량과 같은 곳에서 같은 틱에 나간다.
+        /// </para>
+        ///
+        /// <para>
+        /// 원천은 Host 장부(<c>EquipmentInventory.CableTieCount</c>)다. 장비 인벤토리는 Host 것이라
+        /// 클라이언트가 자기 보유도 모르므로 여기로 실어 보낸다(함정 수량과 같은 사정).
+        /// </para>
+        /// </summary>
+        public readonly int CableTieCount;
+
         public TrapLoadout(bool isShown, IReadOnlyList<TrapLoadoutEntry> entries, TrapKind selected,
-            int totalCount, int maxCarried)
+            int totalCount, int maxCarried, int cableTieCount = 0)
         {
             IsShown = isShown;
             Entries = entries ?? NoEntries;
             Selected = selected;
             TotalCount = totalCount;
             MaxCarried = maxCarried;
+            CableTieCount = cableTieCount;
         }
 
         // 목록을 비워 두지 않는다 — 발행 전에 읽은 UI가 null 을 받으면 안 된다.
