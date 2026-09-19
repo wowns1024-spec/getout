@@ -151,6 +151,13 @@ namespace GetOut.UI.Editor
             Check(!InputFocus.IsUiFocused(scene), "카운트다운 취소 복원");
             ui.PresentGameSceneTransitionRequested();
             Check(InputFocus.IsUiFocused(scene), "씬 이동 중 잠금");
+            // 씬 전환 실패: 전환 오버레이가 켜진 뒤에 카운트다운 중단이 온다 (S15P21E101-459 후속).
+            // Network 의 새 사유(SceneTransitionFailed)는 동기화 전이라 기존 값으로 같은 순서만 재현한다.
+            ui.PresentCountdownAborted(CountdownAbortReason.NotEnoughPlayers);
+            Check(!Field<GameObject>(view, "TransitionOverlay").activeSelf && !InputFocus.IsUiFocused(scene),
+                "씬 전환 실패 취소가 전환 오버레이를 내리고 조작을 복원");
+            ui.PresentGameSceneTransitionRequested();
+            Check(InputFocus.IsUiFocused(scene), "씬 이동 중 잠금 (재진입 전)");
             ui.PresentLobbyEntered();
             Check(!InputFocus.IsUiFocused(scene), "재진입 UI 모드 초기화");
             LocalAvatarCamera.SetReady(otherScene, false);

@@ -129,7 +129,8 @@ Network 전달본의 `README.md`는 변경 이력과 검토 상태를 설명하�
 | `CreateRoomFailure` | `None`, `ServiceCapacityReached`, `NetworkError` | 방 생성 결과의 실패 원인 |
 | `JoinRoomFailure` | `None`, `InvalidCode`, `NotFound`, `RoomFull`, `MatchInProgress`, `NetworkError`, `ServiceCapacityReached` | 방 참가 결과와 실패 원인 |
 | `LobbyExitReason` | `SelfLeft`, `HostLeft`, `NetworkError` | 로비를 벗어난 이유 |
-| `StartBlockedReason` | `None`, `NotEnoughPlayers`, `PlayersNotReady`, `NotHost`, `PhaseNotAllowed` | 게임 시작 불가 사유 |
+| `StartBlockedReason` | `None`, `NotEnoughPlayers`, `PlayersNotReady`, `NotHost`, `PhaseNotAllowed` | 게임 시작 불가 사유. `NotEnoughPlayers`의 경계는 `LobbyRules.MinPlayersToStart`(현재 2)다 |
+| `CountdownAbortReason` | `NotEnoughPlayers`, `SceneTransitionFailed` | 카운트다운 중단 사유. `NotEnoughPlayers`는 머릿수 부족뿐 아니라 집주인 이탈로 구성(집주인 1명·도둑 1명 이상)이 깨진 경우를 포함한다. `SceneTransitionFailed`는 카운트다운이 끝난 뒤 Host의 경기 씬 전환이 실패한 경우다 (v1.2 초안, S15P21E101-459) |
 | `LobbyRequestKind` | `ChangePreferredRole`, `SetReady`, `UnsetReady`, `StartGame`, `LeaveLobby` | 거절된 요청 종류 |
 | `RequestRejectionReason` | `NotInLobby`, `PhaseNotAllowed`, `AlreadyReady`, `NotReady`, `NotHost`, `ConditionNotMet` | 요청이 거절된 이유 |
 
@@ -308,6 +309,7 @@ PhaseNotAllowed
 | `PlayerListChanged` | 전체 `Players` 재조회 |
 | `PermissionsChanged(LobbyPermissions)` | 버튼과 게임 플레이 입력 상태 갱신 |
 | `CountdownTicked(int)` | 카운트다운 숫자 갱신 |
+| `CountdownAborted(CountdownAbortReason)` | 카운트다운 오버레이와 전환 오버레이를 내리고 로비 조작을 복원한 뒤 사유별 안내 표시. `SceneTransitionFailed`는 `GameSceneTransitionRequested` 뒤에 올 수 있으므로 전환 오버레이도 함께 내린다 (v1.2 초안, S15P21E101-459) |
 | `FinalRoleAssigned(FinalRole, bool)` | 현재 클라이언트의 최종 역할과 무작위 배정 여부 표시 |
 | `GameSceneTransitionRequested` | 본게임 Scene 전환 시작 |
 | `LobbyExited(LobbyExitReason)` | 이탈 이유에 맞는 화면으로 전환 |
@@ -335,7 +337,7 @@ UI는 마지막으로 누른 버튼만 보고 거절 대상을 추론하지 않�
 
 ## 11. 최종 역할과 카운트다운
 
-1. 정확히 5명이 입장하고 전원이 준비한다.
+1. 최소 인원(`LobbyRules.MinPlayersToStart`, 현재 2명) 이상 정원(5명) 이하가 입장하고 전원이 준비한다 (2026-09-19 팀 합의, S15P21E101-459).
 2. Host가 `RequestStartGame()`을 호출한다.
 3. Host가 인원, 준비, 권한과 단계를 검증한다.
 4. Host가 최종 역할을 한 번 확정한다.
@@ -343,6 +345,7 @@ UI는 마지막으로 누른 버튼만 보고 거절 대상을 추론하지 않�
 6. 5초 카운트다운을 시작한다.
 7. 카운트다운 동안 이동, 사격, 함정 설치, 역할 변경, 준비 해제와 게임 시작을 모두 잠근다.
 8. 5초 후 `GameSceneTransitionRequested`를 전달하고 본게임으로 전환한다.
+9. 카운트다운 중 집주인으로 배정된 플레이어가 나가 구성이 깨지면 `CountdownAborted(NotEnoughPlayers)`, 카운트다운이 끝난 뒤 Host의 경기 씬 전환이 실패하면 `CountdownAborted(SceneTransitionFailed)`로 대기 단계에 되돌린다. 두 경우 모두 Host가 신규 접수를 다시 열고 확정 역할을 지운다 (v1.2 초안, S15P21E101-459).
 
 최종 역할은 UI가 무작위로 선택하지 않는다. 로비 장비 구성은 최종 역할 확정으로 바뀌지 않으며, 역할별 장비는 본게임 Scene 진입 시 초기화한다.
 
@@ -474,7 +477,7 @@ UI는 처음 구독할 때 현재 속성을 한 번 읽어 화면을 초기화�
 
 - [ ] 방 생성 성공과 실패 상태를 확인한다.
 - [ ] 방 참가 성공과 오류 6종을 확인한다.
-- [ ] 5명의 목록 순서, 희망 역할과 준비 상태를 확인한다.
+- [ ] 2명과 5명의 목록 순서, 희망 역할과 준비 상태를 확인한다.
 - [ ] 집주인 희망 중복과 무작위 최종 배정을 확인한다.
 - [ ] 비방장, 인원 부족과 준비 미완료 시작 거절을 확인한다.
 - [ ] 카운트다운 5초와 전체 입력 잠금을 확인한다.
@@ -502,3 +505,4 @@ Photon 100 CCU를 실제로 채운 검증은 수행되지 않았다. 실제 환�
 | --- | --- | --- | --- |
 | v1 | 2026-08-21 | Agreed | UI 연동 요구사항과 Network 계약 코드 v4의 최종 합의 내용 문서화 |
 | v1.1 | 2026-08-25 | Agreed | 서비스 전체 수용량 초과를 생성·참가에서 구분하고 디버그 표시·미매핑 종료 사유 경고 로그 범위 확정 |
+| v1.2 초안 | 2026-09-19 | UI 반영·Network 확인 대기 | 시작 최소 인원 2~5(S15P21E101-459, MR !519)를 반영. `CountdownAbortReason` 표와 `CountdownAborted` 이벤트 행 추가, `NotEnoughPlayers` 뜻 확장과 `SceneTransitionFailed` 신설 기록, 11장 인원 조건과 중단 경로 갱신. Network 코드가 먼저 들어간 변경을 문서가 뒤따른 것이라 합의 절차(16장)와 순서가 다르다 |
