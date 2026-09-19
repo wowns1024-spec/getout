@@ -1247,23 +1247,32 @@ namespace GetOut.Interaction.Network
 
         private static readonly RaycastHit[] ReachHits = new RaycastHit[8];
 
+        // 내려놓을 자리에서 <b>실물의 트리거 한가운데</b>까지의 높이. 바닥 장비 프리팹의 줍기 트리거가
+        // 실물 원점 위 0.15m 에 있다(GroundItem.prefab, SphereCollider center y). 조준층이 그 구를
+        // 잡느냐가 곧 줍을 수 있느냐이므로, 놓기 검사도 같은 점을 겨눈다.
+        private const float DropTargetHeight = 0.15f;
+
         // 전방 지점이 벽 안이면 하향 광선이 벽 콜라이더 안에서 출발해 벽을 뚫고 그 아래 바닥에 닿는다 —
         // 실물이 벽 속에 떨어진다("벽·가구 내부 … 놓을 수 없다", GAME_RULES 142행). 아바타에서 지점까지
         // 무엇이 막지 않는지 한 번 더 본다(전 레이어, 트리거 제외, 자기 콜라이더 무시). 막히면 발밑 폴백.
         //
-        // ★ <b>보는 높이가 줍는 쪽과 같아야 한다</b>(사용자 지적 2026-09-19: "템이 저렇게 리스폰되면
-        // 주울 수가 없어"). 예전에는 <b>발밑에서 지점+0.25m</b> 로 쟀다 — 그 선은 <b>탁자 밑을 그냥 지나간다.</b>
-        // 그래서 탁자 밑으로 내려놓는 것은 되는데, 줍는 쪽은 <b>눈(발밑+1m)에서 물건+1m</b> 로 보므로
-        // 상판에 막혀 영영 못 줍는 물건이 됐다.
+        // ★ <b>줍기를 막는 그 선을 그대로 본다</b>(사용자 지적 2026-09-19: "템이 저렇게 리스폰되면
+        // 주울 수가 없어").
         //
-        // 실측(2026-09-19, 실기): 물건은 눈에서 1.44m 에 제대로 잡히는데 그 앞 0.42m 에 kitchen_table_010
-        // 이 걸려 조준층이 가림으로 접었다 — 콘솔에 Input:NoTarget 만 반복해서 찍혔다.
+        // <b>실측이 자리를 특정했다</b>(2026-09-19 실기, FeedLog + 같은 캐스트 재현):
+        // 물건은 눈에서 1.44m 에 제대로 잡히는데 그 앞 <b>0.42m 에 kitchen_table_010</b>(실체)이 있어
+        // 조준층이 가림으로 접었다 — 콘솔에 <c>Input:NoTarget</c> 만 반복해서 찍혔다. 즉 탁자 밑에 놓인 것이다.
         //
-        // 이제 두 검사가 같은 선을 본다. 「내가 놓을 수 있으면 그 자리에서 다시 주울 수 있다」가 성립한다.
+        // <b>선의 양 끝이 중요하다.</b> 예전에는 발밑 → 지점+0.25m 였고 그 선은 탁자 밑을 그냥 지나간다.
+        // 눈 → 지점+1m 으로 올려도 마찬가지다 — 그 선은 이번엔 상판 <b>위</b>로 지나간다(첫 수정이 이래서
+        // 안 들었다). 줍기를 실제로 막는 선은 <b>눈 → 실물의 트리거 한가운데</b>이므로 그것을 본다.
+        //
+        // 이제 「내가 놓을 수 있으면 그 자리에서 다시 주울 수 있다」가 성립한다. 막히면 발밑 폴백이라
+        // 물건이 사라지지도 않는다.
         private bool IsReachable(Vector3 point)
         {
             Vector3 from = transform.position + Vector3.up * _dropSightHeight;
-            Vector3 delta = point + Vector3.up * _dropSightHeight - from;
+            Vector3 delta = point + Vector3.up * DropTargetHeight - from;
             float length = delta.magnitude;
             if (length <= 0.001f)
             {
