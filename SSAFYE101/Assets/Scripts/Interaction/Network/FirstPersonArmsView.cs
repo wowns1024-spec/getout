@@ -498,6 +498,8 @@ namespace GetOut.Interaction.Network
             if (_pairs.Count > 0)
             {
                 _built = true;
+                // 갓 세운 골격은 아직 자리를 잡는 중이다 — 그동안은 안 그린다(SettleSeconds).
+                Settle();
                 return;
             }
             Debug.LogWarning("[FirstPersonArmsView] 구운 1인칭 팔 메시를 못 찾았다 — "
@@ -588,7 +590,10 @@ namespace GetOut.Interaction.Network
         // <b>한계는 1.5m 로는 느슨했다</b>(사용자 2026-09-20: "잔상 여전히 남던데"). 실측한 정상 팔은
         // 최대변 0.30~0.48m 인데, 팔은 <b>눈앞 0.5m</b> 에 있다 — 1.4m 짜리 메시는 이 문을 통과하고도
         // 화면을 통째로 덮는다. 정상 최댓값의 두 배 안쪽으로 죈다.
-        public static float MaxArmSpanMeters = 0.85f;
+        // 0.85m 까지 죄 봤다가 되돌렸다(2026-09-20): 실기에서 <b>정상 자세가 0.86m</b> 로 잡혀 소매 한 벌이
+        // 한 번 사라졌다(콘솔 경고). 크기만으로 가르는 문은 이 정도가 한계다 — 깨진 프레임을 막는 일은
+        // <b>세운 직후 안 그리는 창</b>(SettleSeconds)이 맡고, 이 문은 화면을 덮는 크기만 막는다.
+        public static float MaxArmSpanMeters = 1.2f;
 
         // <b>자리도 본다.</b> 늘어난 메시는 카메라 밑 사본과 저 멀리 진짜 몸 사이를 잇는다 — 크기가
         // 한계를 넘지 않더라도 <b>중심이 눈에서 멀면</b> 그것은 팔이 아니다(정상은 0.5m 안쪽이다).
@@ -653,6 +658,8 @@ namespace GetOut.Interaction.Network
             _walkFilled = null;
             _walkFilledCount = 0;
             _built = false;
+            // 다시 세우는 동안에도 창을 연다 — 새 골격이 자리잡기 전에 그리면 같은 그림이 난다.
+            Settle();
         }
 
         private bool TryBuildRig(SkinnedMeshRenderer[] sources)
@@ -1404,11 +1411,41 @@ namespace GetOut.Interaction.Network
         // 다만 <b>공중은 예외다</b>(사용자 요청 2026-09-18). 점프 클립은 팔을 위로 올려서, 따라가면 화면 가운데를
         // 팔이 덮는다. 빈손이라 지킬 도구도 없으니 그동안은 아무것도 안 그리는 편이 낫다. 도구를 들었으면
         // 공중에서도 그대로 보인다 — 손에 든 것이 사라지면 그게 더 이상하다.
+        // <b>세우거나 손이 바뀐 직후 잠깐은 아무것도 안 그린다</b>(사용자 제안 2026-09-20:
+        // "그냥 2번 누르고 0.몇 초는 안 그려지게 하면 안 될까").
+        //
+        // 깨진 스키닝은 <b>골격이 다 자리잡기 전에 세운</b> 프레임에서 난다 — 경기 입장 직후가 그렇다.
+        // 그 몇 프레임만 넘기면 뼈가 제자리를 잡고 정상으로 돌아온다. 그동안 팔을 안 그리면
+        // 늘어난 메시가 화면에 들 일 자체가 없다. 손이 갈릴 때도 같은 창을 준다(메시가 갈리는 순간).
+        //
+        // 값은 넉넉하게 잡지 않는다 — 이만큼은 팔이 안 보이므로, 눈에 띄지 않을 만큼만 준다.
+        public static float SettleSeconds = 0.3f;
+
+        private float _settleUntil;
+        private HeldItemKind _settleKind = (HeldItemKind)255;
+
+        // 다음 0.3초 동안 팔을 접는다. 세우기·다시 세우기·손 갈림이 부른다.
+        private void Settle()
+        {
+            _settleUntil = Time.time + SettleSeconds;
+        }
+
         private bool ShouldShow
         {
             get
             {
                 if (_state == null)
+                {
+                    return false;
+                }
+                // 손이 갈렸으면 그 순간부터 창을 다시 연다.
+                HeldItemKind shown = HeldItemHandView.DisplayKindOf(_state);
+                if (shown != _settleKind)
+                {
+                    _settleKind = shown;
+                    Settle();
+                }
+                if (Time.time < _settleUntil)
                 {
                     return false;
                 }
