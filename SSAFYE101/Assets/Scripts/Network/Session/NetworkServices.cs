@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using Fusion;
 using UnityEngine;
@@ -729,7 +730,46 @@ namespace GetOut.Network
         /// 실패 경로라 그 전제를 다시 세우지 않는다 — 없으면 되돌릴 것도 없다.
         /// </para>
         /// </summary>
-        private void AbandonGameSceneTransition() => _lobby?.NotifyGameSceneTransitionFailed();
+        /// <summary>
+        /// 경기 씬 전환을 접는다 — <b>이 호출 스택 밖에서 알린다</b> (S15P21E101-470).
+        ///
+        /// <para>
+        /// <b>왜 미루나.</b> 이 메서드는 <c>GameSceneTransitionRequested</c> 를 내보내는
+        /// <c>Invoke</c> 안에서 동기로 불린다 — 전환을 실행하는 구독자가 실패하면 그 자리에서
+        /// 여기까지 온다. 바로 알리면 <b>중단이 전환보다 먼저 UI 에 닿는다.</b> 그러면 UI 가
+        /// 중단을 받아 화면을 정리한 <b>뒤에</b> 전환 알림이 와서 「이동 중」 화면을 켠다 —
+        /// 로비는 대기로 돌아갔는데 그 화면이 덮인 채 남는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>한 프레임 미루면 그 프레임의 구독자가 전부 돈 뒤에 알린다.</b> 그래서 이 고침은
+        /// 구독 순서를 바로잡는 것이 아니라 <b>순서에 기대지 않게</b> 만드는 것이다.
+        /// 실측으로 확인했다 — 구독 순서를 거꾸로 해 놓고 같은 판을 돌려도 결과가 같았다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>남는 것은 한 프레임이다.</b> 그 사이 「이동 중」 화면이 켜져 있다가 다음 프레임에
+        /// 내려간다. 실측에서 그 한 프레임은 화면에 나타나지 않았다.
+        /// </para>
+        ///
+        /// <para>
+        /// ⚠️ <b>전환을 아예 시작하지 않는 쪽(먼저 막기)은 고르지 않았다.</b> 실패 사유 둘은
+        /// 국면을 바꾸기 전에 알 수 있지만, 그러려면 로비가 씬 상태를 묻는 통로를 새로 내야 한다 —
+        /// 생성자 인자가 하나 늘고 그것이 다른 모듈의 호출부까지 문다.
+        /// </para>
+        /// </summary>
+        private void AbandonGameSceneTransition() => StartCoroutine(AbandonGameSceneTransitionNextFrame());
+
+        /// <summary>
+        /// 한 프레임 뒤에 전환 실패를 알린다. <b>미루는 폭은 한 프레임이면 충분하다</b> —
+        /// 막으려는 것은 「같은 호출 스택 안에서 먼저 닿는 것」이고, 그 스택은 이 프레임에서 끝난다.
+        /// </summary>
+        private IEnumerator AbandonGameSceneTransitionNextFrame()
+        {
+            yield return null;
+
+            _lobby?.NotifyGameSceneTransitionFailed();
+        }
 
         /// <summary>
         /// 네트워크 씬을 연다. <b>Host 만 의미가 있고, 나머지 피어는 Fusion 이 따라오게 한다.</b>

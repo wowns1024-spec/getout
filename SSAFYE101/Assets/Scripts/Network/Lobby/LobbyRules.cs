@@ -8,7 +8,12 @@ namespace GetOut.Network
     /// Host 가 이 계산의 유일한 주인이다. 클라이언트는 결과를 받아 표시만 하고,
     /// 우회해서 요청하면 Host 가 같은 규칙으로 거절한다.
     ///
-    /// 규칙 출처는 docs/GAME_RULES.md 52~56행과 계약의 LobbyPermissions 주석이다.
+    /// 규칙 출처는 docs/GAME_RULES.md 의 두 곳이다 — 참가 권한은 52~56행,
+    /// 시작 조건은 58행. 그리고 계약의 LobbyPermissions 주석이다.
+    ///
+    /// 전에는 52~56행만 적혀 있었다. 그 범위는 참가 차단·연결 해제 쪽이라 권한
+    /// 계산의 출처로는 맞았지만, 이 클래스가 같이 계산하는 시작 조건의 출처가
+    /// 빠져 있었다 (S15P21E101-470).
     /// </summary>
     public static class LobbyRules
     {
@@ -204,8 +209,10 @@ namespace GetOut.Network
             // "인원 부족"으로 막힌다. 전에 여기 적어 두었던 "개발 빌드의 인원 제한 해제"는
             // 최소 인원이 정원과 같던 때의 설명이다.
             //
-            // ⚠️ GAME_RULES 52행은 아직 "정확히 5명"이다. 정본 반영은 그쪽 담당 몫이라
+            // ⚠️ GAME_RULES 58행은 아직 "정확히 5명"이다. 정본 반영은 그쪽 담당 몫이라
             // 이 코드가 먼저 가 있다 — 두 값이 어긋나 보이면 순서 문제이지 오류가 아니다.
+            //    (전에 52행으로 적혀 있었다. 52행은 중도 참가 차단 조항이라 인원과 무관하다 —
+            //     S15P21E101-470 에서 고쳤다.)
             //
             // 상한은 여기서 안 막는다. 세션 정원이 초과 접속 자체를 거절한다.
             if (count < requiredPlayerCount) { return StartBlockedReason.NotEnoughPlayers; }
