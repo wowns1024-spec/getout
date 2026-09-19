@@ -109,10 +109,15 @@ namespace GetOut.Interaction
                 return WeaponUseVerdict.Deny(WeaponUseDenyReason.NoWeapon);
             }
             // "준비 시간에는 양측의 공격과 피해 판정을 비활성화한다" — 본게임 경과가 음수면 준비 시간.
-            if (attacker.MatchElapsedSeconds < 0f)
-            {
-                return WeaponUseVerdict.Deny(WeaponUseDenyReason.PreparationLocked);
-            }
+            //
+            // ★ <b>쏘는 것은 연다</b>(팀 요청 2026-09-18 — 시작 전에 조작을 익힐 자리가 없었다).
+            //   원문이 막는 것 둘 중 <b>피해 판정은 그대로 막고</b> 공격 동작만 푼다. 맞아도 아무 일이
+            //   일어나지 않는 것은 명중 적용부가 지킨다(InteractionInputRelay.PreparationBlocksHit).
+            //
+            // ⚠️ <b>탄약도 안 줄인다.</b> 마취총 6발·테이저 3발이라 연습으로 비우면 본게임을 빈손으로
+            //   시작한다 — 연습할 자리를 만들려다 경기를 망치는 셈이다. 쿨다운(연사 간격)은 그대로
+            //   적용해 스팸은 막는다.
+            bool preparation = attacker.MatchElapsedSeconds < 0f;
             if (attacker.IsIncapacitated)
             {
                 return WeaponUseVerdict.Deny(WeaponUseDenyReason.ActorIncapacitated);
@@ -134,6 +139,12 @@ namespace GetOut.Interaction
             if (_ammo.IsOnCooldown(attacker.ActorId, weapon.Kind, now))
             {
                 return WeaponUseVerdict.Deny(WeaponUseDenyReason.Cooldown);
+            }
+            // 준비 시간에는 탄을 쓰지 않는다 — 위 주석. 쿨다운만 찍고 나간다.
+            if (preparation)
+            {
+                _ammo.MarkUsed(attacker.ActorId, now);
+                return WeaponUseVerdict.Allow();
             }
             if (!_ammo.TryConsume(in weapon))
             {
