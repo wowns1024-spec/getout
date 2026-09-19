@@ -46,10 +46,21 @@ namespace GetOut.Network
 
         /// <summary>
         /// 열거형에 없는 <see cref="LoadSceneMode"/> 값에 붙는 꼬리표. 숫자 뒤에 온다.
-        /// <see cref="NamelessScene"/> 과 글자가 같지만 다른 상수로 둔다 —
-        /// 씬 이름 표시와 모드 표시는 서로 따로 바뀔 수 있다.
+        ///
+        /// <para>
+        /// ★ <b><see cref="NamelessScene"/> 과 글자가 달라야 한다.</b> 전에는 둘 다
+        /// <c>(이름없음)</c> 이었다 — 뜻이 달라서 상수는 갈라 놓고 글자를 안 갈랐다.
+        /// 그러면 <b>로그를 그 낱말로 훑을 때 이름 없는 씬 줄과 이 줄이 같이 걸린다.</b>
+        /// <c>모드=</c> 를 안 붙이고도 갈리게 하는 것이 이 글자의 목적이다
+        /// (S15P21E101-451 리뷰 지적 · S15P21E101-465).
+        /// </para>
+        ///
+        /// <para>
+        /// 두 상수가 다시 같아지는 것은 <b>테스트가 값으로 막는다</b> —
+        /// 글자만 고치면 다음에 누가 한쪽을 되돌려도 아무 데서도 안 걸린다.
+        /// </para>
         /// </summary>
-        public const string UnnamedMode = "(이름없음)";
+        public const string UnnamedMode = "(정의없음)";
 
         /// <summary>경기 국면을 한 번도 본 적이 없을 때 찍는 표시. 로비·부트스트랩이 그렇다.</summary>
         public const string NoPhase = "없음";
