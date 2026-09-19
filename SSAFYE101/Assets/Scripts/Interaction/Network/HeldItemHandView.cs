@@ -1012,6 +1012,18 @@ namespace GetOut.Interaction.Network
 
             Bounds bounds = default;
             bool first = true;
+            // <b>몸통 하나를 따로 기억한다 — 손바닥에 놓는 기준은 이쪽이다.</b>
+            //
+            // 손에 놓는 자리는 「경계의 바닥 가운데」인데, 부속이 몸통보다 아래로 내려가면 그 부속 끝이
+            // 손에 오고 몸통은 그만큼 <b>공중에 뜬다</b>(사용자 지적 2026-09-20: "밀가루만 손에서 떠 있다").
+            // 밀가루 자루가 그렇다 — 매다는 밧줄(Sack/Rope)이 자루(Sack/SackMesh)보다 아래에 있다.
+            //
+            // 그래서 <b>크기는 전체로 재고(다 들어가야 하니까) 놓는 기준만 가장 큰 조각으로</b> 잡는다.
+            // 레고처럼 조각이 여럿이면 어느 것을 골라도 바닥이 비슷해 답이 안 바뀌고, 부속이 달린
+            // 물건에서만 답이 갈린다. 밧줄은 손 아래로 늘어진다 — 자루를 밧줄로 든 그림이라 자연스럽다.
+            Bounds body = default;
+            bool bodyFound = false;
+            float bodyVolume = 0f;
             // <b>MeshFilter 만 훑으면 안 된다.</b> 바운스 패드의 외형은 SkinnedMeshRenderer 하나뿐이라
             // (MeshFilter 0개) 재는 것이 없어 first 가 참인 채 빠져나갔고, 축척이 통째로 건너뛰어져
             // 실물 크기 1.2m 가 그대로 손에 붙었다(사용자 지적 2026-09-18 "손에 든 게 개 크다").
@@ -1035,11 +1047,22 @@ namespace GetOut.Interaction.Network
                 }
                 Bounds mesh = source.bounds;
                 Matrix4x4 toModel = model.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
+                Bounds part = default;
+                bool partFirst = true;
                 for (int c = 0; c < 8; c++)
                 {
                     Vector3 corner = mesh.center + Vector3.Scale(mesh.extents,
                         new Vector3((c & 1) == 0 ? -1f : 1f, (c & 2) == 0 ? -1f : 1f, (c & 4) == 0 ? -1f : 1f));
                     Vector3 point = toModel.MultiplyPoint3x4(corner);
+                    if (partFirst)
+                    {
+                        part = new Bounds(point, Vector3.zero);
+                        partFirst = false;
+                    }
+                    else
+                    {
+                        part.Encapsulate(point);
+                    }
                     if (first)
                     {
                         bounds = new Bounds(point, Vector3.zero);
@@ -1050,6 +1073,13 @@ namespace GetOut.Interaction.Network
                         bounds.Encapsulate(point);
                     }
                 }
+                float volume = part.size.x * part.size.y * part.size.z;
+                if (!bodyFound || volume > bodyVolume)
+                {
+                    body = part;
+                    bodyVolume = volume;
+                    bodyFound = true;
+                }
             }
             if (first)
             {
@@ -1057,7 +1087,9 @@ namespace GetOut.Interaction.Network
             }
             float longest = Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z));
             factor = longest > 1e-4f ? size / longest : 1f;
-            bottomCenter = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+            // 놓는 기준은 몸통(가장 큰 조각)의 바닥 가운데다 — 위 주석 참고. 조각이 하나뿐이면 전체와 같다.
+            Bounds anchor = bodyFound ? body : bounds;
+            bottomCenter = new Vector3(anchor.center.x, anchor.min.y, anchor.center.z);
             measuredSize = bounds.size;
             model.localScale = Vector3.one * factor;
         }
