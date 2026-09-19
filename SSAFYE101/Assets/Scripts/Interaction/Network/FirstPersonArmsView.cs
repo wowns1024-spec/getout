@@ -561,6 +561,39 @@ namespace GetOut.Interaction.Network
         // <b>자세는 바인드 자세에서 시작한다.</b> 세우는 순간 진짜 뼈가 어떤 자세인지는 운이다(점프 중일
         // 수도 있다). 바인드 자세는 메시가 구워진 그 자세라 언제 세워도 같고, 소매도 가장 얌전하다.
         // 뼈의 바인드 로컬 변환은 bindposes 에서 되짚는다: 뼈 i 의 부모 기준 변환 = bindposes[부모] × bindposes[i]⁻¹.
+        // <b>말이 안 되는 크기면 그리지 않는다 — 까닭을 따지지 않는다.</b>
+        //
+        // 1인칭 팔은 카메라 앞 한 뼘짜리 물건이다. 그보다 크게 잡히면 정점이 엉뚱한 뼈를 따라간 것이고,
+        // 그 화면은 <b>어떤 경우에도 옳지 않다</b> — 팔이 화면을 덮으면 게임을 할 수가 없다
+        // (사용자 사진 2026-09-19, 사용자 요청: "그냥 화면에 안 뜨게 해라").
+        //
+        // 원인 쪽은 따로 막아 두었지만(옷 교체 시 재생성·사본에 없는 뼈 제외) 그 둘로 다 막았다는 보장이
+        // 없으므로, <b>마지막 문</b>을 렌더 직전에 둔다. 경계는 매 프레임 실제 정점에서 다시 재므로
+        // (updateWhenOffscreen) 늘어난 프레임에만 정확히 걸린다.
+        //
+        // 이 문에 걸리면 그 파츠만 그 프레임에 안 나온다 — 소매 한 벌이 사라지는 것이 시야가 막히는 것보다 낫다.
+        public static float MaxArmSpanMeters = 1.5f;
+
+        private bool _spanWarned;
+
+        private bool IsSane(SkinnedMeshRenderer arms)
+        {
+            Vector3 size = arms.bounds.size;
+            float span = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
+            if (!float.IsNaN(span) && !float.IsInfinity(span) && span <= MaxArmSpanMeters)
+            {
+                return true;
+            }
+            if (!_spanWarned)
+            {
+                _spanWarned = true;
+                Debug.LogWarning("[FirstPersonArmsView] 1인칭 팔 '" + arms.name + "' 이 " + span.ToString("F1")
+                    + "m 로 잡혔다 — 한 뼘짜리여야 하므로 스키닝이 깨진 것으로 보고 그리지 않는다"
+                    + "(한계 " + MaxArmSpanMeters.ToString("F1") + "m)");
+            }
+            return false;
+        }
+
         // 세운 것을 전부 걷고 다음 프레임에 다시 세운다. 옷이 갈렸을 때 쓴다(MirrorSourceState 주석).
         //
         // 사본 렌더러와 골격 사본을 지우고 표까지 비운다 — 반만 지우면 다음 빌드가 옛 뼈를 물려받는다.
@@ -1319,7 +1352,7 @@ namespace GetOut.Interaction.Network
                     continue;
                 }
                 bool on = pair.Source.enabled && pair.Source.gameObject.activeInHierarchy
-                          && pair.Arms.sharedMesh != null && ShouldShow;
+                          && pair.Arms.sharedMesh != null && ShouldShow && IsSane(pair.Arms);
                 if (pair.Arms.enabled != on)
                 {
                     pair.Arms.enabled = on;
