@@ -86,11 +86,13 @@
 
 | `StartBlockedReason` | Localization Key | 한국어 | 영어 |
 | --- | --- | --- | --- |
-| `NotEnoughPlayers` | `ui.lobby.start_blocked.not_enough_players` | `5명이 모여야 경기를 시작할 수 있습니다.` | `Five players are required to start the match.` |
+| `NotEnoughPlayers` | `ui.lobby.start_blocked.not_enough_players` | `인원이 부족해 아직 경기를 시작할 수 없습니다.` | `Not enough players to start the match yet.` |
 | `PlayersNotReady` | `ui.lobby.start_blocked.players_not_ready` | `모든 플레이어가 준비해야 합니다.` | `All players must be ready.` |
 | `NotHost` | `ui.lobby.start_blocked.not_host` | `방장만 경기를 시작할 수 있습니다.` | `Only the host can start the match.` |
 | `PhaseNotAllowed` | `ui.lobby.start_blocked.phase` | `지금은 경기를 시작할 수 없습니다.` | `You can't start the match right now.` |
 | `None` 또는 알 수 없음 | `ui.lobby.request_rejected.start.condition` | `경기 시작 조건이 충족되지 않았습니다.` | `The match-start requirements are not met.` |
+
+`NotEnoughPlayers` 문구에는 숫자를 적지 않는다. 시작 최소 인원이 5명에서 2명(2~5명 시작)으로 바뀌었고(S15P21E101-459, 2026-09-19 팀 합의), 그 값의 주인은 Network의 `LobbyRules.MinPlayersToStart`다. 숫자를 보여 주려면 그 상수를 읽어 문구를 만들고, 문서에는 숫자를 박지 않는다.
 
 ### 5.5 로비 나가기
 
