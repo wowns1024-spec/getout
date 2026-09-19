@@ -26,6 +26,22 @@ namespace GetOut.Interaction.Network
         // 팔꿈치가 몸을 뚫는다.
         [SerializeField] private Vector3 _elbowHint = new Vector3(1.1f, -0.8f, -0.2f);
 
+        // <b>자세를 잡고 나면 애니메이터와 이 컴포넌트를 끈다</b>(사용자 지적 2026-09-19: "매 프레임?!").
+        //
+        // 운전자는 <b>움직이지 않는다</b> — 앉은 클립도 한 자세를 되풀이할 뿐이다. 그런데 휴머노이드
+        // 애니메이터는 매 프레임 리타깃을 다시 풀고, 이 컴포넌트도 매 프레임 팔을 다시 푼다.
+        // 한 프레임만 돌려 뼈에 자세를 남기고 <b>둘 다 끄면</b> 그 뒤로는 값이 0 이다 —
+        // 뼈의 로컬 변환은 그대로 남고, 차가 움직이면 부모를 따라 같이 간다.
+        //
+        // 값을 만지며 맞추는 동안에는 이것을 꺼 두면 매 프레임 따라온다(인스펙터에서 체크 해제).
+        [SerializeField] private bool _freezeAfterPose = true;
+
+        // 얼어붙기 전에 돌릴 프레임 수. 애니메이터가 첫 자세를 만들고 우리가 그 위에 팔을 얹기까지
+        // 한 프레임으로도 되지만, 스폰 직후 한두 프레임이 덜 자리잡는 일이 있어 여유를 둔다.
+        private const int PoseFrames = 3;
+
+        private int _posed;
+
         private Animator _animator;
         private Transform _rightUpper, _rightLower, _rightHand;
         private Transform _leftUpper, _leftLower, _leftHand;
@@ -61,6 +77,19 @@ namespace GetOut.Interaction.Network
             PlaceArm(_rightUpper, _rightLower, _rightHand, center + side, transform.TransformDirection(_elbowHint));
             PlaceArm(_leftUpper, _leftLower, _leftHand, center - side,
                 transform.TransformDirection(new Vector3(-_elbowHint.x, _elbowHint.y, _elbowHint.z)));
+
+            if (!_freezeAfterPose)
+            {
+                return;
+            }
+            _posed++;
+            if (_posed < PoseFrames)
+            {
+                return;
+            }
+            // 자세가 뼈에 남았다 — 이제 아무도 안 돌아도 그대로다.
+            _animator.enabled = false;
+            enabled = false;
         }
 
         // 2본 IK — 어깨(a)·팔꿈치(b)·손(c)을 목표에 닿게 푼다. 코사인 법칙으로 팔꿈치 자리를 직접 구하므로
