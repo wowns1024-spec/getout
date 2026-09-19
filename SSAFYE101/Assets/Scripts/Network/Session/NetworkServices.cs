@@ -716,6 +716,22 @@ namespace GetOut.Network
         }
 
         /// <summary>
+        /// 경기 씬 전환이 실패했음을 로비에 알려 대기로 되돌린다 (S15P21E101-459).
+        ///
+        /// <para>
+        /// <b>왜 필요한가.</b> 카운트다운 시작에 신규 접수를 닫는데, 전환이 실패하면
+        /// 그것을 다시 여는 경로를 아무도 안 탄다 — <b>전원이 로비에 멈춘 채 방만
+        /// 닫힌다.</b> 되돌리면 접수 열기·역할 지우기·국면 복귀가 한 번에 따라온다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>로비가 없을 수도 있다.</b> 씬 전환은 로비에서만 시작되지만, 이 함수는
+        /// 실패 경로라 그 전제를 다시 세우지 않는다 — 없으면 되돌릴 것도 없다.
+        /// </para>
+        /// </summary>
+        private void AbandonGameSceneTransition() => _lobby?.NotifyGameSceneTransitionFailed();
+
+        /// <summary>
         /// 네트워크 씬을 연다. <b>Host 만 의미가 있고, 나머지 피어는 Fusion 이 따라오게 한다.</b>
         ///
         /// <para>
@@ -736,14 +752,24 @@ namespace GetOut.Network
                     $"지금 목록에 {SceneManager.sceneCountInBuildSettings}개가 있습니다.",
                     this);
 
+                AbandonGameSceneTransition();
+
                 return false;
             }
 
             var runner = _sessionBackend?.ActiveRunner;
 
-            if (runner == null) { return false; }
+            if (runner == null)
+            {
+                AbandonGameSceneTransition();
+
+                return false;
+            }
 
             // Host 가 아니면 부를 필요가 없다. 오류는 아니다 — 따라오는 쪽이다.
+            //
+            // ★ 여기서는 되돌리지 않는다 (S15P21E101-459). 실패가 아니라 「내 차례가
+            // 아니다」이고, 클라이언트가 자기 로비를 대기로 되돌릴 이유가 없다.
             if (runner.IsServer == false) { return false; }
 
             // 덮어쓰기 직전에 지금 값을 찍어둔다. 방을 나가면 여기로 되돌아간다.
@@ -774,6 +800,18 @@ namespace GetOut.Network
             // 로비를 거치지 않아 역할이 없다 (UI 가 이 순서로 확정, 2026-09-07).
             SetSessionOpen(false);
 
+            // ⚠️ 반환값을 버린다 — 이 줄부터는 실패가 안 보인다 (S15P21E101-459 에서 확인).
+            //
+            // LoadScene 은 「읽기 시작했다」만 알려주고 곧바로 돌아온다. 그래서 아래 true 는
+            // 「전환을 시작했다」이지 「전환됐다」가 아니다. 읽다가 깨지면 AbandonGameSceneTransition
+            // 을 타는 길이 없고, 방은 바로 위에서 닫힌 채로 남는다 — 전원이 로비에 멈춘다.
+            //
+            // Fusion 은 NetworkSceneAsyncOp 로 Error·IsDone·AddOnCompleted 를 준다.
+            // 받지 않는 것은 우리 쪽 선택이다.
+            //
+            // 459 에서 고치지 않은 이유: 같은 모양이 파티 복귀 전파에도 있어(RequestPartyReturn)
+            // 실패를 본 뒤 할 일이 두 자리에서 다르다. 「시작 인원 2~5」와 범위가 다르므로
+            // 씬 전환 실패 처리로 묶어 후속에서 본다.
             runner.LoadScene(SceneRef.FromIndex(buildIndex));
 
             return true;
@@ -800,17 +838,27 @@ namespace GetOut.Network
         /// </code>
         ///
         /// <para>
-        /// <b>여는 쪽은 아직 부르는 사람이 없다.</b> 경기가 끝나고 파티 로비로 돌아가는
-        /// 흐름이 그 자리인데 그 경로가 없다. <b>그래서 <c>private</c> 로 둔다</b> —
-        /// 호출자의 요구를 모르는 채 공개 시그니처를 굳히면, 실제로 부를 때
-        /// 멱등성·순서·판정 위치가 달라 계약을 다시 바꾸게 된다.
+        /// <b>★ 부르는 곳이 넷이다.</b> 「여는 쪽은 아직 없다」고 적어 두었던 자리인데
+        /// 그 사이에 셋이 늘었다 (S15P21E101-459 까지).
+        /// </para>
+        ///
+        /// <code>
+        /// 카운트다운 시작   닫는다   코디네이터가 부른다 (459)
+        /// 씬 전파 직전      닫는다   LoadNetworkScene.  위와 겹쳐도 무해하다
+        /// 카운트다운 중단   연다     코디네이터가 부른다 (459).  위 닫기의 짝이다
+        /// 파티 로비 복귀    연다     경기가 끝나고 명부까지 채운 뒤
+        /// </code>
+        ///
+        /// <para>
+        /// <b>그래도 <c>private</c> 다.</b> 이유는 바뀌었다 — 전에는 호출자가 없어서였고,
+        /// 지금은 넷이 전부 이 클래스 안이거나 이 클래스가 넘긴 통로이기 때문이다.
+        /// 공개 시그니처를 굳히면 멱등성·순서·판정 위치를 밖에 약속하게 된다.
         /// <c>RequestLeaveLobby</c> 가 그렇게 굳어서 게임 씬에서 던진다.
         /// </para>
         ///
         /// <para>
-        /// <b>씬 전환 뒤에 이 값을 만지는 것이 안전한지는 아직 모른다.</b>
-        /// 지금은 씬 전파 직전에만 부르므로 세션이 확실히 살아 있다.
-        /// 여는 쪽을 붙일 때 그 시점을 실측해야 한다.
+        /// <b>씬 전환 뒤에 만져도 된다 — 파티 복귀에서 확인했다</b> (2026-09-17 실측).
+        /// 전에 여기 적어 두었던 「안전한지 아직 모른다」는 부르는 사람이 없던 때의 말이다.
         /// </para>
         /// </summary>
         private void SetSessionOpen(bool open)
@@ -827,8 +875,12 @@ namespace GetOut.Network
             // 실측이 유일한 검증 수단이라 순간을 남긴다. 이 줄이 없으면 거절 사유만
             // 보고 「닫혀서 그런가」를 추측하게 된다.
             //
-            // 지금은 방마다 한 번 찍힌다 — 경기 시작 하나뿐이다. 여는 쪽에 부르는
-            // 사람이 생기면(파티 로비 복귀) 두 번이 된다.
+            // ★ 한 방에서 여러 번 찍힌다. 경기 한 판이 끝까지 가면 최소 셋이다 —
+            // 카운트다운 시작에 닫고, 씬 전파 직전에 또 닫고(겹친다), 파티 복귀에 연다.
+            // 카운트다운이 접히면 그 자리에 「열었습니다」가 하나 더 낀다.
+            //
+            // 그래서 이 줄을 셀 때는 개수가 아니라 순서를 본다 — 「닫고 열었나」와
+            // 「열고 닫았나」가 뜻이 정반대인데 개수로는 갈리지 않는다.
             Debug.Log($"세션 신규 접수를 {(open ? "열었습니다" : "닫았습니다")}. room={runner.SessionInfo.Name}", this);
         }
 
@@ -992,7 +1044,26 @@ namespace GetOut.Network
                 HostLost = HandleHostLost,
                 Disconnected = HandleDisconnected,
                 SceneLoadDone = HandleSceneLoadDone,
-                SceneLoadStarting = HandleSceneLoadStarting
+                SceneLoadStarting = HandleSceneLoadStarting,
+
+                // 카운트다운이 시작된 뒤에는 새 접속을 거절한다 (S15P21E101-459).
+                //
+                // 신규 접수 닫기와 짝이지만 막는 자리가 다르다 — 그쪽은 Photon 클라우드가
+                // 거절하고, 이쪽은 그 문을 이미 지난 접속을 호스트에서 거절한다.
+                // 둘 다 있어야 닫힌다 (2026-09-18 간격 사다리).
+                //
+                // 로비가 없으면 받는다. 로비 밖에서 세션을 쓰는 단독 검증 경로를
+                // 막지 않기 위해서다.
+                //
+                // ★★ _lobby 필드를 읽는다. Lobby 속성으로 바꾸면 안 된다 —
+                // 그 속성은 _lobbyIsCurrentContext 가 꺼지면 null 을 돌려주고,
+                // HandleSceneLoadDone 이 경기 씬에 들어갈 때 그것을 끈다.
+                // 속성으로 바꾸면 경기 중에 이 람다가 true 가 되어 접속을 다시 받는다.
+                //
+                // 이 파일의 다른 자리는 전부 Lobby 속성을 쓰므로 「일관성 있게」 고치고
+                // 싶어지는 자리다. ⚠️ 그렇게 고쳐도 테스트는 전부 통과한다 —
+                // 테스트는 코디네이터만 보고 이 배선을 보지 않는다.
+                ShouldAcceptConnection = () => _lobby == null || _lobby.AcceptsNewPlayers
             };
 
             // 프리팹이 없으면 스포너를 만들지 않는다.
@@ -1246,6 +1317,12 @@ namespace GetOut.Network
             _partyReturnInFlight = true;
 
             // 되돌린 값으로 전파한다. RestorePreGameScene 이 _networkScene 을 세웠다.
+            //
+            // ⚠️ 여기도 반환값을 버린다 — LoadNetworkScene 의 전파와 같은 모양이다.
+            // 읽다가 깨지면 바로 위 걸쇠가 선 채로 남는다. 내리는 자리 넷 중 이 경로에
+            // 해당하는 것은 씬 로드 완료(HandleSceneLoadDone)뿐이고 그것이 안 오므로,
+            // 나머지 셋(방 새로 열기·정리)은 세션을 떠나야 닿는다 — 그 판에서는 재시도가 막힌다.
+            // 씬 전환 실패 처리로 묶어 후속에서 본다 (S15P21E101-459 에서 확인).
             runner.LoadScene(_networkScene);
 
             return true;
@@ -1464,7 +1541,18 @@ namespace GetOut.Network
                     var runner = _sessionBackend == null ? null : _sessionBackend.ActiveRunner;
 
                     if (runner != null) { runner.Shutdown(); }
-                });
+                },
+
+                // 신규 접수를 여닫는 통로 (S15P21E101-459).
+                //
+                // 카운트다운이 시작되면 닫고 접히면 다시 연다 — 코디네이터가 그 짝을
+                // 들고 있다. 전에는 씬 전파 직전에만 닫았고, 그 사이에 들어온 사람이
+                // 역할 없이 경기로 갔다.
+                //
+                // ★ 이 두 호출부는 로비 안이라 세션이 확실히 살아 있다.
+                // SetSessionOpen 설명이 「씬 전환 뒤에 만지는 것이 안전한지 모른다」고
+                // 적어 둔 그 위험 구간이 아니다.
+                open => SetSessionOpen(open));
 
             // 백엔드에는 먼저 물린다. 아래에서 터지면 백엔드가 버려질 코디네이터를 잠깐 들지만,
             // 구독자가 없어 무해하고 디스폰 때 정리된다.
@@ -2715,7 +2803,7 @@ namespace GetOut.Network
         /// <para>
         /// <b>1번을 이 클래스가 하는 것은 UI 요청이다</b> (2026-09-04) — 공개 표면의
         /// 약속이 술어 구현과 무관해야 한다. 명부를 이미 들고 있고 정원이
-        /// <see cref="LobbyRules.RequiredPlayerCount"/> 명이라 훑는 비용은 없다.
+        /// <see cref="LobbyRules.SessionCapacity"/> 명이라 훑는 비용은 없다.
         /// </para>
         ///
         /// <para>
