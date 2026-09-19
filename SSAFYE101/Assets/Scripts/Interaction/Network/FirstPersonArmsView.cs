@@ -186,12 +186,17 @@ namespace GetOut.Interaction.Network
         // 손가락이 앞에서 안쪽으로 꺾이는 각도. 0 이면 손가락이 정면, 90 이면 정확히 안쪽(손목이 너무 꺾여 보인다).
         public static float GunGripInwardDegrees = 40f;
 
-        // <b>돈보따리 자리(카메라 기준 m)와 두 손을 그 좌우로 벌리는 양.</b> 자루의 <b>아래</b>가 이 자리에
-        // 오고(재서 맞춘 물건은 경계의 바닥 가운데를 소켓 자리에 둔다) 몸집은 그 위로 선다 — 배 앞에 안은 그림이다.
-        // 벌림은 실기 값이다(사용자 2026-09-19: 0.17 → <b>0.30</b>). 자루 반지름(0.40의 절반)보다 넓어
-        // 두 손이 자루 바깥에서 감싸는 모양이 된다 — 안쪽으로 붙이면 자루에 손이 묻혔다.
-        public static Vector3 MoneyBagLocal = new Vector3(0f, -0.34f, 0.44f);
-        public static float MoneyBagHandSpread = 0.30f;
+        // <b>돈보따리 자리(카메라 기준 m)와 두 손을 그 좌우로 벌리는 양.</b> 자루의 <b>가운데</b>가 이 자리에
+        // 온다 — 안고 드는 물건은 손이 가운데를 받친다(HeldItemHandView.AnchorOf).
+        //
+        // 값이 한 번 바뀌었다(2026-09-20). 예전에는 자루의 <b>바닥</b>이 이 자리였고 몸집이 그 위로 섰는데,
+        // 3인칭에서 자루가 가슴부터 턱까지 덮어(사용자 지적) 기준점을 가운데로 옮기고 크기도 0.40 → 0.30 으로
+        // 줄였다. 그대로 두니 1인칭에서는 자루가 화면 아래로 빠져 매듭만 보였다 — 반 높이만큼 올린다.
+        //
+        // 벌림도 같이 줄인다. 0.30 은 폭 0.40 짜리 자루를 감싸는 값이었다 — 자루가 좁아진 지금은
+        // 두 손이 자루에서 떨어져 허공을 잡는다. 반지름(0.15)보다 조금 넓게 둔다.
+        public static Vector3 MoneyBagLocal = new Vector3(0f, -0.19f, 0.44f);
+        public static float MoneyBagHandSpread = 0.20f;
         // 손을 자루보다 조금 뒤(몸 쪽)로 — 손이 자루 앞면을 가리면 「앞면을 보인다」가 무너진다.
         public static float MoneyBagHandBack = 0.05f;
 

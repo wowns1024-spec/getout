@@ -736,7 +736,9 @@ namespace GetOut.Interaction.Network
             _measuredUpright = MeasuredFitOf(kind, out float trapSize);
             if (_measuredUpright)
             {
-                FitToHand(_model.transform, trapSize, out _measuredBottom, out _measuredFactor, out _measuredSize);
+                _measuredFlip = FlipOf(kind);
+                FitToHand(_model.transform, trapSize, AnchorOf(kind),
+                    out _measuredBottom, out _measuredFactor, out _measuredSize);
                 // <b>돈보따리만 손바닥 오프셋을 안 쓴다.</b> 자루는 두 손 <b>가운데</b>에 놓고 소켓이 그
                 // 자리를 직접 잡는다(1인칭 PoseMoneyBag). 여기서 또 손가락 쪽으로 밀면 그만큼 자루가
                 // 오른손으로 쏠려 「양팔이 한쪽으로 쏠린다」가 다시 난다.
@@ -901,7 +903,10 @@ namespace GetOut.Interaction.Network
                 case HeldItemKind.TrapPunch: size = 0.20f; return true;
                 case HeldItemKind.TrapFlour: size = 0.24f; return true;
                 case HeldItemKind.TrapBounce: size = 0.20f; return true;
-                case HeldItemKind.MoneyBag: size = 0.40f; return true;
+                // 자루는 <b>몸에 비해</b> 정해야 한다(사용자 지적 2026-09-20: "3인칭이 상당히 이상하다").
+                // 실측: 우리 아바타는 두 어깨가 y 0.80, 팔 길이가 0.32m 인 짧은 몸이다. 0.40 이면
+                // <b>팔보다 긴 자루</b>라 두 손으로 안았는데도 가슴부터 턱까지 덮였다. 팔 길이 안쪽으로 줄인다.
+                case HeldItemKind.MoneyBag: size = 0.30f; return true;
                 default: size = 0f; return false;
             }
         }
@@ -913,6 +918,37 @@ namespace GetOut.Interaction.Network
         private Vector3 _measuredPalm;
         // 잰 경계의 치수(모형 로컬). 돈보따리가 <b>어느 축이 앞면인지</b>를 이 값으로 고른다.
         private Vector3 _measuredSize = Vector3.one;
+        // 세우기 전에 모형을 한 번 <b>뒤집어</b> 두는 값 — 종류마다 다르다(FlipOf).
+        private Quaternion _measuredFlip = Quaternion.identity;
+
+        // 모형의 <b>어디를 손에 두는가</b>.
+        //
+        // 바닥이 기본이다 — 바닥에 놓인 물건은 바닥으로 놓아야 손 위에 뜨지 않는다. 다만 두 경우가 어긋난다:
+        // 뒤집어 드는 것(밀가루)은 <b>원래의 위</b>가 아래로 오고, 두 손으로 안는 것(돈보따리)은 바닥을
+        // 손에 맞추면 자루가 손 위로 <b>솟아</b> 가슴을 덮는다 — 안은 물건은 손이 <b>가운데</b>를 받친다.
+        private enum HandAnchor { Bottom, Top, Center }
+
+        private static HandAnchor AnchorOf(HeldItemKind kind)
+        {
+            switch (kind)
+            {
+                case HeldItemKind.TrapFlour: return HandAnchor.Top;
+                case HeldItemKind.MoneyBag: return HandAnchor.Center;
+                default: return HandAnchor.Bottom;
+            }
+        }
+
+        // <b>밀가루 자루만 뒤집어 든다</b>(사용자 결정 2026-09-20: "손에 들고 있을 때는 그냥 프리팹을 뒤집으라").
+        //
+        // 설치된 밀가루는 <b>천장에 매달린</b> 물건이라 밧줄이 위, 자루가 그 아래다. 그 방향 그대로 손에
+        // 얹으면 매다는 쪽이 손바닥에 오고 자루는 위로 솟는다 — 손에서 떠 보이는 것이 그 때문이다.
+        // 뒤집으면 자루가 손바닥에 앉고 밧줄이 위로 간다: 자루를 밧줄째 들어 올린 모양이다.
+        //
+        // 놓는 기준(_measuredBottom)도 뒤집힌 틀에서 잡는다 — FitToHand 의 flipped 인자가 그 일을 한다.
+        private static Quaternion FlipOf(HeldItemKind kind)
+        {
+            return kind == HeldItemKind.TrapFlour ? Quaternion.Euler(180f, 0f, 0f) : Quaternion.identity;
+        }
 
         // <b>함정은 똑바로 세워 든다 — 「똑바로」의 기준은 세계가 아니라 지금 보고 있는 틀이다.</b>
         //
@@ -947,9 +983,9 @@ namespace GetOut.Interaction.Network
             }
             up = up.sqrMagnitude > 1e-6f ? up.normalized : Vector3.up;
             Transform t = model.transform;
-            t.rotation = _applied == HeldItemKind.MoneyBag
+            t.rotation = (_applied == HeldItemKind.MoneyBag
                 ? MoneyBagRotation(up, viewForward)
-                : UprightRotation(socket, up);
+                : UprightRotation(socket, up)) * _measuredFlip;
             t.localPosition = _measuredPalm - t.localRotation * (_measuredBottom * _measuredFactor);
         }
 
@@ -1000,8 +1036,8 @@ namespace GetOut.Interaction.Network
         // 렌더러 경계를 재서 가장 긴 변이 정해진 크기가 되게 줄인다. 경계의 <b>바닥 가운데</b>(프리팹 기준)를
         // 돌려주면 KeepMeasuredUpright 가 그 점을 손바닥 자리에 둔다. 가운데를 맞췄더니 흩어진 레고 조각이 손 위
         // 허공에 떴다(사용자 지적) — 바닥에 놓인 물건은 바닥으로 놓아야 한다. 피벗이 어디 있든 상관없다.
-        private static void FitToHand(Transform model, float size, out Vector3 bottomCenter, out float factor,
-            out Vector3 measuredSize)
+        private static void FitToHand(Transform model, float size, HandAnchor anchorAt, out Vector3 bottomCenter,
+            out float factor, out Vector3 measuredSize)
         {
             bottomCenter = Vector3.zero;
             factor = 1f;
@@ -1089,7 +1125,12 @@ namespace GetOut.Interaction.Network
             factor = longest > 1e-4f ? size / longest : 1f;
             // 놓는 기준은 몸통(가장 큰 조각)의 바닥 가운데다 — 위 주석 참고. 조각이 하나뿐이면 전체와 같다.
             Bounds anchor = bodyFound ? body : bounds;
-            bottomCenter = new Vector3(anchor.center.x, anchor.min.y, anchor.center.z);
+            // 어디를 손에 둘지는 종류가 정한다(AnchorOf). 뒤집어 드는 것은 <b>원래의 위</b>가 아래로 오므로
+            // 그쪽을, 안고 드는 것은 <b>가운데</b>를 손바닥 자리로 삼는다. 180도 회전이라 x·z 가운데는 그대로다.
+            float anchorY = anchorAt == HandAnchor.Top
+                ? anchor.max.y
+                : (anchorAt == HandAnchor.Center ? anchor.center.y : anchor.min.y);
+            bottomCenter = new Vector3(anchor.center.x, anchorY, anchor.center.z);
             measuredSize = bounds.size;
             model.localScale = Vector3.one * factor;
         }
