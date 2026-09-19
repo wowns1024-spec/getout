@@ -99,7 +99,7 @@ namespace GetOut.Network.Tests
         public void 빈_이름과_정의_밖_모드가_한_줄에_와도_서로_안_걸린다()
         {
             var line = SceneActivityLog.Loaded(
-                string.Empty, -1, -8222, (LoadSceneMode)7, null, false, null);
+                string.Empty, -1, -8222, (LoadSceneMode)7, null, false, null, 3);
 
             Assert.That(line, Does.Contain($"이름={SceneActivityLog.NamelessScene}"), line);
             Assert.That(line, Does.Contain($"모드=7{SceneActivityLog.UnnamedMode}"), line);
