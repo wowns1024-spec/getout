@@ -454,10 +454,41 @@ namespace GetOut.Interaction.Network
                 // (사용자 지적 2026-09-19). 렌더러도 꺼진 채로 태어나 MirrorSourceState 가 이 프레임
                 // 끝에서 켠다 — 자세가 놓인 뒤에만 보이게 하는 두 겹의 잠금이다.
             }
+            WatchTeleport();
             TrackAttack();
             TrackMotion();
             Pose();
             MirrorSourceState();
+        }
+
+        // <b>순간이동하면 그 뒤 0.3초는 안 그린다.</b>
+        //
+        // 실기에서 이름을 받아 적어 확정했다(2026-09-20): 경기 입장 두 번째 프레임에 화면 세 지점
+        // (오른쪽·왼쪽아래·한가운데) 모두를 <b>FirstPersonArms_Outwear·Costumes·Body</b> 가 덮고 있었고,
+        // 카메라가 그 경계 <b>안에</b> 있었다(거리 -0.29m). 크기는 0.54~0.58m 로 <b>정상</b>이었다 —
+        // 늘어난 것이 아니라 <b>자세가 아직 안 잡힌 팔이 눈 자리에 서 있었던 것</b>이다.
+        //
+        // 빈손 팔은 진짜 몸의 뼈 각도를 그대로 베낀다(PoseFollowingBody). 아바타가 대기방에서 경기 맵으로
+        // 옮겨 앉는 그 프레임에는 몸이 아직 바인드 자세(팔을 옆으로 벌린 T 자세)라, 어깨가 눈에 있는 사본이
+        // 그 각도를 베끼면 소매가 화면을 가로지른다. 대기방에서는 이 옮김이 없어서 안 났다
+        // (사용자 관찰: "축구장 입장할 땐 안 뜨는데").
+        //
+        // 한 프레임에 이만큼 움직이는 것은 걷기가 아니다 — 스폰·순간이동·좌석 이동이다.
+        private const float TeleportMeters = 1.5f;
+
+        private Vector3 _lastRootPosition;
+        private bool _hasLastRootPosition;
+
+        private void WatchTeleport()
+        {
+            Vector3 now = transform.position;
+            if (_hasLastRootPosition
+                && (now - _lastRootPosition).sqrMagnitude > TeleportMeters * TeleportMeters)
+            {
+                Settle();
+            }
+            _lastRootPosition = now;
+            _hasLastRootPosition = true;
         }
 
         private void TryBuild()
@@ -1421,13 +1452,20 @@ namespace GetOut.Interaction.Network
         // 값은 넉넉하게 잡지 않는다 — 이만큼은 팔이 안 보이므로, 눈에 띄지 않을 만큼만 준다.
         public static float SettleSeconds = 0.3f;
 
+        // <b>프레임으로도 센다.</b> 실측(2026-09-20): 스폰 순간에는 씬 로딩 때문에 <b>한 프레임이 0.3초</b>다 —
+        // 초로만 재면 창이 프레임 하나로 끝나고, 그 다음 프레임(아직 자세가 안 잡힌 팔)이 그대로 화면에 뜬다.
+        // 둘 다 지나야 그린다: 시간도 프레임도.
+        public static int SettleFrames = 4;
+
         private float _settleUntil;
+        private int _settleUntilFrame;
         private HeldItemKind _settleKind = (HeldItemKind)255;
 
         // 다음 0.3초 동안 팔을 접는다. 세우기·다시 세우기·손 갈림이 부른다.
         private void Settle()
         {
             _settleUntil = Time.time + SettleSeconds;
+            _settleUntilFrame = Time.frameCount + SettleFrames;
         }
 
         private bool ShouldShow
@@ -1454,7 +1492,7 @@ namespace GetOut.Interaction.Network
                         Settle();
                     }
                 }
-                if (Time.time < _settleUntil)
+                if (Time.time < _settleUntil || Time.frameCount < _settleUntilFrame)
                 {
                     return false;
                 }
