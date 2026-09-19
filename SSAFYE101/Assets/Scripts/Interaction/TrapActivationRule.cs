@@ -77,13 +77,17 @@ namespace GetOut.Interaction
             {
                 return TrapActivationResult.Deny(TrapActivationDenyReason.NotArmed);
             }
-            // "준비 시간에는 양측의 공격과 피해 판정을 비활성화한다" — 도둑의 문 잠금과 같은 맥락으로, 준비 시간(본게임 경과
-            // 음수)에 밟은 함정은 발동하지 않는다(사용자 확정 2026-09-07). 소모되지도 않는다 — 본게임이 시작되면 그대로 터진다.
-            // 준비 구역 물리 분리가 없는 지금(Level) 도둑이 집 안에 들어올 수 있어 이 문이 필요하다.
-            if (actor.MatchElapsedSeconds < 0f)
-            {
-                return TrapActivationResult.Deny(TrapActivationDenyReason.PreparationLocked);
-            }
+            // ★ <b>준비 시간에도 발동한다</b>(사용자 결정 2026-09-18 — 무기를 연 것과 같이 「다 열어」).
+            //   예전에는 여기서 막았다(2026-09-07 확정) — 원문 "준비 시간에는 양측의 공격과 피해 판정을
+            //   비활성화한다"를 도둑 문 잠금과 같은 맥락으로 읽은 것이다. 이제 <b>밟아 보는 것</b>이
+            //   시작 전에 조작을 익히는 자리가 됐으므로 그 문을 연다.
+            //
+            //   원문이 막는 둘 중 <b>피해 판정은 그대로 막는다</b> — 발동은 하되 체력은 깎이지 않는다.
+            //   그 자리는 여기가 아니라 효과를 넘기는 쪽이다(NetworkPlacedTrapAuthority.HostApplyImpact).
+            //   규칙 층은 장부(체력)를 모르므로 여기서 가를 수 없다.
+            //
+            //   ⚠️ 소모되는 종류는 준비 시간에도 소모된다. 지금 등록된 함정은 전부
+            //   consumedOnTrigger: false 라 실제로 닳는 것이 없지만, 소모형이 생기면 그때 다시 본다.
             // "떨어진 일반 장비, 돈보따리, 물리 오브젝트로는 레고 함정이 발동하지 않으며
             //  도둑 캐릭터만 발동시킬 수 있다" — 집주인은 자기 함정을 밟아도 발동 없음.
             if (actor.Role != PlayerRole.Thief)
@@ -109,6 +113,23 @@ namespace GetOut.Interaction
             // 미등록 종류는 던진다 — 장부에 있는 함정이 카탈로그에 없다면 정의 데이터
             // 배선이 어긋난 것이고, 조용히 무시하면 밟아도 안 터지는 유령 함정이 남는다.
             TrapDefinition definition = _catalog.Get(placement.Kind);
+
+            // ★ <b>면을 없애는 종류만 준비 시간에 막는다</b>(사용자 지적 2026-09-18 "경기장 붕괴되는가").
+            //
+            //   나머지 함정은 열어도 무해하다 — 효과만 걸고 월드는 그대로다. 붕괴는 다르다.
+            //     · consumedOnTrigger 가 거짓이라 발동해도 함정이 남는다.
+            //     · 꺼진 타일은 <b>함정이 있는 동안 계속 구멍</b>이다(FloorCollapseView.Despawned:
+            //       "구멍은 함정이 있는 동안의 상태다"). 집주인이 회수해야 돌아온다.
+            //
+            //   그래서 준비 시간에 한 번 밟으면 <b>본게임이 구멍 뚫린 맵에서 시작</b>하고, 도둑은 그
+            //   구멍을 피해 다니면 그만이라 함정이 기능을 잃는다. 연습할 자리를 만들려다 판을 망친다.
+            //
+            //   종류 이름으로 가르지 않고 <b>정의의 성질</b>로 가른다 — 면을 없애는 함정이 늘어도
+            //   이 조건이 따라간다(설치 규칙이 RemovesSurface 로 벽 받침을 보는 것과 같은 문법).
+            if (definition.RemovesSurface && actor.MatchElapsedSeconds < 0f)
+            {
+                return TrapActivationResult.Deny(TrapActivationDenyReason.PreparationLocked);
+            }
 
             // 재무장 — 아직 시각이 안 됐으면 앞 국면이 열리지 않는다.
             //

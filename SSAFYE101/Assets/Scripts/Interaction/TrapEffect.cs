@@ -69,6 +69,22 @@ namespace GetOut.Interaction
         public readonly float LaunchStunWindowSeconds;
         public readonly float LaunchStunSeconds;
 
+        /// <summary>
+        /// 천장에 부딪히는 <b>그 순간</b>의 피해. 0 이면 없다.
+        ///
+        /// <para>
+        /// <b><see cref="Damage"/> 와 다른 축이다.</b> 저쪽은 밟는(맞는) 순간이고 이쪽은 박치기다 —
+        /// 바운스 패드는 아픈 것이 <b>천장</b>이지 패드가 아니다. 그래서 위가 뚫려 있으면
+        /// (야외·뚫린 홀) 아무 피해도 없어야 한다(사용자 확정 2026-09-18).
+        /// </para>
+        ///
+        /// <para>
+        /// 그 조건은 이미 구현돼 있다 — 천장 접촉을 못 찾고 창이 지나면 기절도 자국도 없이 내려온다
+        /// (NetworkPlacedTrapAuthority 의 감시 목록). 이 값은 <b>그 기절과 같은 자리</b>에서 실린다.
+        /// </para>
+        /// </summary>
+        public readonly float LaunchStunDamage;
+
         public bool Launches => LaunchUpwardSpeed > 0f;
 
         // 생성자를 거쳤으면 항상 참 (중립 배수 1도 0보다 크다) — default 우회 탐지용.
@@ -90,8 +106,13 @@ namespace GetOut.Interaction
             float incapacitationSeconds = 0f,
             float launchUpwardSpeed = 0f,
             float launchStunWindowSeconds = 0f,
-            float launchStunSeconds = 0f)
+            float launchStunSeconds = 0f,
+            float launchStunDamage = 0f)
         {
+            if (launchStunDamage < 0f)
+            {
+                throw new ArgumentOutOfRangeException(nameof(launchStunDamage), "박치기 피해는 음수일 수 없다 (0 = 없음).");
+            }
             if (launchUpwardSpeed < 0f)
             {
                 throw new ArgumentOutOfRangeException(nameof(launchUpwardSpeed), "발사 속도는 음수일 수 없다 (0 = 쏘지 않음).");
@@ -138,6 +159,7 @@ namespace GetOut.Interaction
             LaunchUpwardSpeed = launchUpwardSpeed;
             LaunchStunWindowSeconds = launchStunWindowSeconds;
             LaunchStunSeconds = launchStunSeconds;
+            LaunchStunDamage = launchStunDamage;
         }
     }
 }
