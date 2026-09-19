@@ -110,11 +110,23 @@ namespace GetOut.Network
         /// </para>
         /// </param>
         /// <param name="tick">틱. <b><c>null</c> 은 「러너가 없다」는 뜻이다.</b> 0 은 유효한 틱이라 0 으로 채우면 안 된다.</param>
+        /// <param name="sceneCount">
+        /// <b>부르는 쪽이 읽은, 그때 열려 있는 씬의 수.</b> 로드 알림에서는 방금 열린 씬이
+        /// 이 값에 들어 있다(<c>isLoaded</c> 도 참). 실측으로 확인했다 (S15P21E101-467).
+        ///
+        /// <para>
+        /// <b>⚠️ <see cref="Unloaded"/> 의 같은 칸과 뜻이 같지 않다.</b> 칸 이름은 같은데
+        /// 재는 시점이 다르다 — 이쪽은 씬이 <b>들어온 뒤</b>, 저쪽은 씬이 <b>빠지기 전</b>이다.
+        /// 그래서 <b>두 줄의 씬수를 빼서 증감으로 읽으면 안 된다.</b> 실측 로그에서
+        /// 로비 로드가 <c>씬수=1</c>, 곧이은 로비 해체가 <c>씬수=2</c> 로 찍혔는데
+        /// 씬이 는 것이 아니라 해체 쪽이 내려가는 씬을 아직 세고 있는 것이다.
+        /// </para>
+        /// </param>
         public static string Loaded(
             string sceneName, int buildIndex, int sceneHandle,
-            LoadSceneMode mode, MatchPhase? phase, bool phaseObservedNow, int? tick)
+            LoadSceneMode mode, MatchPhase? phase, bool phaseObservedNow, int? tick, int sceneCount)
             => $"씬 로드 — 이름={Name(sceneName)} 번호={buildIndex} 모드={Mode(mode)} " +
-               $"국면={Phase(phase, phaseObservedNow)} 틱={Tick(tick)} 핸들={sceneHandle}";
+               $"국면={Phase(phase, phaseObservedNow)} 틱={Tick(tick)} 핸들={sceneHandle} 씬수={sceneCount}";
 
         /// <summary>
         /// 씬이 내려갔다. <b>모드 칸이 없다</b> — 유니티가 해체에는 주지 않는다.
@@ -127,11 +139,34 @@ namespace GetOut.Network
         /// 경기 백엔드가 이미 놓여 그 순간에는 물어볼 곳이 없다.
         /// </param>
         /// <param name="tick">틱. <c>null</c> 은 「러너가 없다」 — <see cref="Loaded"/> 와 같다.</param>
+        /// <param name="sceneCount">
+        /// <b>부르는 쪽이 읽은, 그때 열려 있는 씬의 수.</b>
+        ///
+        /// <para>
+        /// ★ <b>이 값은 내려가는 그 씬을 아직 세고 있다</b> — 「이미 뺀 수」가 아니다.
+        /// 유니티 문서가 답하지 않는 자리라 실측으로 정했다 (S15P21E101-467).
+        /// <b>숫자만으로는 갈리지 않았다</b> — 씬이 하나뿐인 전환에서는 「아직 있다」와
+        /// 「들어오는 것이 이미 들어왔다」가 같은 값을 낸다. 그래서 콜백 안에서
+        /// <c>SceneManager</c> 목록을 이름·핸들까지 열거해 내려가는 씬의 핸들이
+        /// 그 안에 있는지를 보고 갈랐다. 자세한 것은 부르는 쪽 주석에 있다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>⚠️ <see cref="Loaded"/> 의 같은 칸과 뜻이 같지 않다.</b> 저쪽은 씬이 들어온 뒤를,
+        /// 이쪽은 씬이 빠지기 전을 잰다. 두 줄의 값을 빼서 증감으로 읽으면 안 된다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>전환 시작 줄의 <c>싣는씬개수</c> 와도 다르다.</b> 그 값은 Fusion 이 이 세션에
+        /// 싣는 씬의 개수라서 세는 대상 자체가 다르다. 그래서 칸 이름을 갈라 두었다 —
+        /// 같은 이름이면 두 줄의 숫자를 나란히 놓고 증감으로 읽게 된다 (S15P21E101-467).
+        /// </para>
+        /// </param>
         public static string Unloaded(
             string sceneName, int buildIndex, int sceneHandle,
-            MatchPhase? phase, bool phaseObservedNow, int? tick)
+            MatchPhase? phase, bool phaseObservedNow, int? tick, int sceneCount)
             => $"씬 해체 — 이름={Name(sceneName)} 번호={buildIndex} " +
-               $"국면={Phase(phase, phaseObservedNow)} 틱={Tick(tick)} 핸들={sceneHandle}";
+               $"국면={Phase(phase, phaseObservedNow)} 틱={Tick(tick)} 핸들={sceneHandle} 씬수={sceneCount}";
 
         /// <summary>
         /// 기록을 시작했다 — 이 줄 <b>뒤부터</b> 씬 활동이 남는다.

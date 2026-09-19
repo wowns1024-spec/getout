@@ -101,6 +101,13 @@ namespace GetOut.Network
         /// 내지 않는다(2026-09-09 측정). 돌고 있는 러너에 <c>LoadScene</c> 을 부를
         /// 때만 온다.
         /// </para>
+        ///
+        /// <para>
+        /// <b>⚠️ 함께 넘기는 <c>int</c> 는 열려 있는 씬의 수가 아니다.</b>
+        /// <c>SceneInfo.SceneCount</c> — Fusion 이 이 세션에 싣는 씬의 개수이고,
+        /// 바로 아래에서 <c>Scenes</c> 배열의 길이로도 쓰고 있다. 받는 쪽 로그는
+        /// 그래서 칸 이름을 <c>싣는씬개수</c> 로 적는다 (S15P21E101-467).
+        /// </para>
         /// </summary>
         public Action<SceneRef, int> SceneLoadStarting;
 

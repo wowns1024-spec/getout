@@ -2529,7 +2529,7 @@ namespace GetOut.Network
         /// 조용히 새어 나가고 예외도 로그도 안 남는다. 개수는 로그에 적어 둔다.
         /// </para>
         /// </summary>
-        private void HandleSceneLoadStarting(SceneRef destination, int sceneCount)
+        private void HandleSceneLoadStarting(SceneRef destination, int sceneInfoCount)
         {
             var isPartyLobby = _partyLobbyScene.IsValid && destination == _partyLobbyScene;
             var wasOpen = _resultStore.IsProvisionOpen;
@@ -2537,8 +2537,16 @@ namespace GetOut.Network
             // 완료 기준에 있는 로그다 — Host·Client 각각에서 목적지와 종료 시점이
             // 남아야 피어별로 대조할 수 있다. 한쪽만 찍히면 「언제 닫혔나」를
             // 비교할 대상이 없다.
+            // ⚠️ 칸 이름이 「씬수」가 아니다. 씬 활동 줄(씬 로드·씬 해체)의 「씬수」와
+            //    다른 것을 센다 — 저쪽은 그 순간 열려 있는 씬의 수
+            //    (SceneManager.sceneCount) 이고, 이 값은 Fusion 이 이 세션에 싣는
+            //    씬의 개수(runner.SceneInfo.SceneCount, 곧 Scenes 배열의 길이)다.
+            //
+            //    같은 이름으로 두면 두 줄의 숫자를 나란히 놓고 증감으로 읽게 된다 —
+            //    실제 판에서 전환 시작이 1, 곧이은 경기 씬 로드가 2 였는데
+            //    씬이 하나 는 것이 아니라 애초에 세는 대상이 달랐다 (S15P21E101-467).
             Debug.Log(
-                $"씬 전환이 시작됐습니다 — 목적지={destination} 씬수={sceneCount} " +
+                $"씬 전환이 시작됐습니다 — 목적지={destination} 싣는씬개수={sceneInfoCount} " +
                 $"파티로비={isPartyLobby} 제공열림이었나={wasOpen}",
                 this);
 
@@ -3722,20 +3730,82 @@ namespace GetOut.Network
         {
             var phase = PhaseForLog(out var observedNow);
 
+            // 씬수는 여기서 읽는다 — 로그 조립은 유니티를 안 보는 순수 함수로 둔다.
+            // 이 콜백은 그 씬이 올라온 뒤에 오므로 이 값에 방금 열린 씬이 포함된다.
+            // 같은 판에서 확인했다 (S15P21E101-467) — 로드 3회 × 5피어 전부
+            // 열린 씬의 핸들이 목록에 있었고 isLoaded 도 true 였다.
             Debug.Log(
                 SceneActivityLog.Loaded(
-                    scene.name, scene.buildIndex, scene.handle, mode, phase, observedNow, TickForLog()),
+                    scene.name, scene.buildIndex, scene.handle, mode, phase, observedNow, TickForLog(),
+                    SceneManager.sceneCount),
                 this);
         }
 
-        /// <summary>씬이 내려갔다 — 한 줄 남긴다. 모드 칸이 없는 이유는 <see cref="SceneActivityLog.Unloaded"/> 에 있다.</summary>
+        /// <summary>
+        /// 씬이 내려갔다 — 한 줄 남긴다. 모드 칸이 없는 이유는 <see cref="SceneActivityLog.Unloaded"/> 에 있다.
+        ///
+        /// <para>
+        /// <b>⚠️ 이 줄을 「씬 전환」으로 세면 안 된다.</b> 내려간 이유가 한 가지가 아니다.
+        /// 실측한 판에서 해체가 넷이었는데 <b>씬 전환은 하나뿐</b>이었다
+        /// (S15P21E101-467, 2026-09-19 · 5피어). 넷의 정체는 이렇게 갈렸다 —
+        /// </para>
+        ///
+        /// <para>
+        /// <c>Bootstrap</c> 해체는 진짜 전환이다. 유니티가 <c>Single</c> 로드로 밀어낸 것이다.
+        /// <c>Lobby</c> 와 <c>Game Main</c> 해체 둘은 <b>합쳐진 것</b>이고,
+        /// 러너 씬 해체 하나는 <b>세션이 끝나며 내려간 것</b>이다.
+        /// </para>
+        ///
+        /// <para>
+        /// Fusion 이 멀티피어로 돌기 때문이다(<c>PeerMode</c> 가 <c>Multiple</c>). 러너마다 자기 씬이
+        /// 있고, 세션이 읽은 씬을 <b>그 러너 씬에 합친다</b>. 합치면 원본 씬 껍데기가 사라지므로
+        /// 유니티가 해체 콜백을 부른다 — 스택이 <c>NetworkSceneManagerDefault</c> 의
+        /// <c>SceneManager.MergeScenes</c> 를 거쳐 여기로 온다.
+        /// </para>
+        ///
+        /// <para>
+        /// 그래서 <b>로비에 들어간 직후 「로비 해체」가 찍히는데 플레이어는 로비에 그대로 있다.</b>
+        /// 경기 씬도 같다 — 로드 줄 바로 뒤에 해체 줄이 따라온다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>이 줄만으로는 둘을 못 가른다.</b> 가르는 칸을 넣을지는 아직 안 정했다 —
+        /// 넣으면 로그 형식이 또 바뀌고 읽는 쪽이 같이 바뀐다.
+        /// </para>
+        /// </summary>
         private void HandleSceneUnloadedForLog(Scene scene)
         {
             var phase = PhaseForLog(out var observedNow);
 
+            // 씬수는 여기서 읽는다 — 로그 조립은 유니티를 안 보는 순수 함수로 둔다.
+            //
+            // ★ 실측으로 답했다 (S15P21E101-467, 2026-09-19).
+            //    5피어 한 판 · 해체 4회 × 5피어 = 20 관측, 예외 없음.
+            //    잰 방법은 이 콜백 안에서 SceneManager 목록을 이름·핸들까지 찍어
+            //    내려가는 씬의 핸들이 그 안에 있는지 본 것이다(일회용 프로브).
+            //
+            //    답 — 이 값은 「빠진 씬을 이미 뺀 수」가 아니다.
+            //    내려가는 그 씬이 목록에 그대로 있고, 이 값이 그것을 아직 세고 있다.
+            //    다만 그 씬의 isLoaded 는 이미 false 다.
+            //
+            // ⚠️ 그래서 이 칸을 「지금 살아 있는 씬의 수」로 읽으면 안 된다.
+            //    관측된 넷이 전부 2 였는데 구성은 셋으로 갈렸다 —
+            //      Bootstrap 해체   내려가는 것 + 들어오는 것
+            //      로비·경기 씬 해체  내려가는 것 + 러너 씬
+            //      러너 씬 해체      내려가는 것 + Fusion 의 임시 빈 씬
+            //    숫자가 같아도 무엇이 들었는지는 이 칸이 말하지 않는다.
+            //
+            //    ★ 절대값은 통합본에서도 같았다 — 통합 브랜치를 합친 빌드로 따로 한 판을 더 돌려
+            //    로드 셋·해체 넷, 곧 피어마다 일곱 자리의 씬수가 전부 일치했다(창 다섯 전부).
+            //    씬을 얹는 코드가 이 모듈 밖에 없어서다.
+            //
+            //    ⚠️ 그 일치는 조건부다 — 남의 모듈이 씬을 더 얹기 시작하면 달라진다.
+            //    반대로 핸들 칸은 두 판에서 전부 달랐다(예: 러너 씬 -3420 대 -8224).
+            //    핸들은 판 사이에 비교하지 않는다.
             Debug.Log(
                 SceneActivityLog.Unloaded(
-                    scene.name, scene.buildIndex, scene.handle, phase, observedNow, TickForLog()),
+                    scene.name, scene.buildIndex, scene.handle, phase, observedNow, TickForLog(),
+                    SceneManager.sceneCount),
                 this);
         }
 
