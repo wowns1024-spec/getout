@@ -584,24 +584,39 @@ namespace GetOut.Interaction.Network
         // (updateWhenOffscreen) 늘어난 프레임에만 정확히 걸린다.
         //
         // 이 문에 걸리면 그 파츠만 그 프레임에 안 나온다 — 소매 한 벌이 사라지는 것이 시야가 막히는 것보다 낫다.
-        public static float MaxArmSpanMeters = 1.5f;
+        //
+        // <b>한계는 1.5m 로는 느슨했다</b>(사용자 2026-09-20: "잔상 여전히 남던데"). 실측한 정상 팔은
+        // 최대변 0.30~0.48m 인데, 팔은 <b>눈앞 0.5m</b> 에 있다 — 1.4m 짜리 메시는 이 문을 통과하고도
+        // 화면을 통째로 덮는다. 정상 최댓값의 두 배 안쪽으로 죈다.
+        public static float MaxArmSpanMeters = 0.85f;
+
+        // <b>자리도 본다.</b> 늘어난 메시는 카메라 밑 사본과 저 멀리 진짜 몸 사이를 잇는다 — 크기가
+        // 한계를 넘지 않더라도 <b>중심이 눈에서 멀면</b> 그것은 팔이 아니다(정상은 0.5m 안쪽이다).
+        public static float MaxArmDistanceMeters = 1.2f;
 
         private bool _spanWarned;
 
         private bool IsSane(SkinnedMeshRenderer arms)
         {
-            Vector3 size = arms.bounds.size;
+            Bounds bounds = arms.bounds;
+            Vector3 size = bounds.size;
             float span = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
-            if (!float.IsNaN(span) && !float.IsInfinity(span) && span <= MaxArmSpanMeters)
+            float distance = _eye != null
+                ? Vector3.Distance(_eye.transform.position, bounds.center)
+                : 0f;
+            bool sane = !float.IsNaN(span) && !float.IsInfinity(span)
+                        && span <= MaxArmSpanMeters && distance <= MaxArmDistanceMeters;
+            if (sane)
             {
                 return true;
             }
             if (!_spanWarned)
             {
                 _spanWarned = true;
-                Debug.LogWarning("[FirstPersonArmsView] 1인칭 팔 '" + arms.name + "' 이 " + span.ToString("F1")
-                    + "m 로 잡혔다 — 한 뼘짜리여야 하므로 스키닝이 깨진 것으로 보고 그리지 않는다"
-                    + "(한계 " + MaxArmSpanMeters.ToString("F1") + "m)");
+                Debug.LogWarning("[FirstPersonArmsView] 1인칭 팔 '" + arms.name + "' 이 " + span.ToString("F2")
+                    + "m 크기 · 눈에서 " + distance.ToString("F2") + "m 로 잡혔다 — 한 뼘짜리가 눈앞에 있어야 하므로"
+                    + " 스키닝이 깨진 것으로 보고 그리지 않는다(한계 " + MaxArmSpanMeters.ToString("F2")
+                    + "m · " + MaxArmDistanceMeters.ToString("F2") + "m)");
             }
             return false;
         }
