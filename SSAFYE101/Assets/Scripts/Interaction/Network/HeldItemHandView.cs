@@ -1237,10 +1237,14 @@ namespace GetOut.Interaction.Network
                 // 0.22 × 손 축척(≈26cm) 떨어지므로, 오른손을 그 절반만큼 오른쪽으로 보내면 두 손이
                 // 중심선 좌우로 갈라선다 — <b>손 자리는 여기서 끝이다</b>(사용자 확인 2026-09-20: "3인칭에서
                 // 손은 만족이야"). 자루를 그 손에 맞추는 값은 CenterShadowSocketBetweenHands 에 있다.
+                //
+                // SupportLocal.x 는 0 이다(0.03 → 0, 2026-09-20). 그 값이 왼손을 오른손보다 4cm 낮게
+                // 놓아 두 팔이 어긋나 보였다(사용자 요청: "왼손 오른손 완벽 대칭"). 자루를 가운데 두고
+                // 두 손이 같은 높이에서 좌우로만 갈라서게, 가로 간격(y)만 남긴다.
                 case HeldItemKind.MoneyBag:
                     return new Grip(new Vector3(0f, 0.06f, 0.04f), Vector3.zero, 1f,
                         new Vector3(0.41f, -0.75f, 0.45f),
-                        new Vector3(0.03f, -0.22f, 0f));
+                        new Vector3(0f, -0.22f, 0f));
                 // 야구방망이 — 손잡이가 +X 쪽(얇은 끝)이라 +90 이다. -90 이면 굵은 타격부를 쥔다.
                 // 0.8 × 0.9 × 1.22 = 약 0.88m.
                 //
