@@ -94,7 +94,7 @@ namespace GetOut.Interaction.Editor
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("돈보따리 — 두 손", EditorStyles.boldLabel);
             FirstPersonArmsView.MoneyBagLocal = EditorGUILayout.Vector3Field("자루 자리(카메라 기준 m)", FirstPersonArmsView.MoneyBagLocal);
-            FirstPersonArmsView.MoneyBagHandSpread = EditorGUILayout.Slider("두 손 벌림(m)", FirstPersonArmsView.MoneyBagHandSpread, 0.05f, 0.30f);
+            FirstPersonArmsView.MoneyBagHandSpread = EditorGUILayout.Slider("두 손 벌림(m)", FirstPersonArmsView.MoneyBagHandSpread, 0.05f, 0.45f);
             FirstPersonArmsView.MoneyBagHandBack = EditorGUILayout.Slider("손을 자루보다 뒤로(m)", FirstPersonArmsView.MoneyBagHandBack, 0f, 0.15f);
             EditorGUILayout.LabelField("손은 자루 좌우 같은 거리에 선다. 자루 각도는 앞면이 눈을 보게 자동으로 돈다.", EditorStyles.wordWrappedMiniLabel);
 

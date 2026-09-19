@@ -188,9 +188,10 @@ namespace GetOut.Interaction.Network
 
         // <b>돈보따리 자리(카메라 기준 m)와 두 손을 그 좌우로 벌리는 양.</b> 자루의 <b>아래</b>가 이 자리에
         // 오고(재서 맞춘 물건은 경계의 바닥 가운데를 소켓 자리에 둔다) 몸집은 그 위로 선다 — 배 앞에 안은 그림이다.
-        // 벌림이 자루 반지름(0.40의 절반)보다 조금 작아야 손이 자루에 닿아 보인다.
+        // 벌림은 실기 값이다(사용자 2026-09-19: 0.17 → <b>0.30</b>). 자루 반지름(0.40의 절반)보다 넓어
+        // 두 손이 자루 바깥에서 감싸는 모양이 된다 — 안쪽으로 붙이면 자루에 손이 묻혔다.
         public static Vector3 MoneyBagLocal = new Vector3(0f, -0.34f, 0.44f);
-        public static float MoneyBagHandSpread = 0.17f;
+        public static float MoneyBagHandSpread = 0.30f;
         // 손을 자루보다 조금 뒤(몸 쪽)로 — 손이 자루 앞면을 가리면 「앞면을 보인다」가 무너진다.
         public static float MoneyBagHandBack = 0.05f;
 
@@ -256,19 +257,20 @@ namespace GetOut.Interaction.Network
 
         // <b>쏘면 뒤로 밀린다</b>(1인칭에만). 총구를 크게 젖히지는 않는다 — 총이 들리면 조준선이 어긋나 보인다.
         //
-        // 2026-09-18 에 키웠다(사용자 요청 "반동 좀 더 살려봐"): 뒤로 5→10cm, 위로 1.5→3cm. 돌아오는 시간도
-        // 조금 늘려 밀린 것이 눈에 남게 했다 — 너무 빨리 제자리면 쏜 티가 안 난다. 손 목표에 얹는 값이라
-        // 두 손이 같이 밀리고 총도 같이 밀린다.
-        public static float RecoilBackMeters = 0.10f;
-        public static float RecoilUpMeters = 0.03f;
+        // 5→10→<b>15cm</b> 뒤로, 1.5→3→<b>5cm</b> 위로 키워 왔다(사용자 실기 값 2026-09-19).
+        // 돌아오는 시간도 늘려 밀린 것이 눈에 남게 했다 — 너무 빨리 제자리면 쏜 티가 안 난다.
+        // 손 목표에 얹는 값이라 두 손이 같이 밀리고 총도 같이 밀린다.
+        public static float RecoilBackMeters = 0.15f;
+        public static float RecoilUpMeters = 0.05f;
         public static float RecoilRecoverSeconds = 0.22f;
 
         // 젖히는 각도 — 총구가 들리는 만큼이다(사용자 요청 2026-09-18 "총구도 팔에 맞게 젖히게").
         // 총과 두 손이 <b>같은 각도로</b> 돌아 팔이 총을 따라간다. 너무 키우면 총이 하늘을 보고 조준선이 없어진다.
         //
-        // 9 → 15 → <b>25</b> 로 올렸다(사용자 요청 2026-09-19: "손에 맞게 더 키우기, 15도라면 25도로").
+        // 9 → 15 → 25 로 올렸다가 <b>3 으로 내렸다</b>(사용자 실기 값 2026-09-19). 25도는 화면에서 총이
+        // 하늘을 봤다. 대신 밀림(뒤 15cm·위 5cm)이 반동을 맡고 각도는 거드는 정도만 한다.
         // 실기에서 잰 값은 설정 각도보다 한 도쯤 작다 — 손을 IK 로 다시 풀면서 조금 깎인다.
-        public static float RecoilPitchDegrees = 25f;
+        public static float RecoilPitchDegrees = 3f;
 
         // 원본 렌더러와 그 짝으로 세운 팔 렌더러. 원본이 꺼지면 팔도 꺼져야 해서 짝을 들고 있는다.
         private readonly struct Pair
@@ -430,7 +432,15 @@ namespace GetOut.Interaction.Network
             if (!_built)
             {
                 TryBuild();
-                return;
+                if (!_built)
+                {
+                    return;   // 아직 못 섰다 — 다음 프레임에 다시 본다
+                }
+                // <b>선 그 프레임에 바로 자세를 놓는다.</b> 예전에는 여기서 돌아갔는데, 그러면 갓 만든
+                // 팔이 <b>바인드 자세</b>(양팔을 옆으로 벌린 T 자세) 그대로 한 프레임 그려진다 —
+                // 화면 앞을 팔이 가로지르고 사라지므로 "스폰할 때 잔상"으로 보였다
+                // (사용자 지적 2026-09-19). 렌더러도 꺼진 채로 태어나 MirrorSourceState 가 이 프레임
+                // 끝에서 켠다 — 자세가 놓인 뒤에만 보이게 하는 두 겹의 잠금이다.
             }
             TrackAttack();
             TrackMotion();
@@ -511,6 +521,9 @@ namespace GetOut.Interaction.Network
             // 그림자는 원본(ShadowsOnly)이 이미 진다. 여기서 또 지면 같은 팔이 두 겹으로 그림자를 만든다.
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = source.receiveShadows;
+            // <b>꺼진 채로 태어난다.</b> 자세를 아직 안 놓았으므로 지금 그리면 바인드 자세(T 자세)가
+            // 화면에 든다. 이 프레임 끝의 MirrorSourceState 가 자세를 놓은 뒤에 켠다.
+            renderer.enabled = false;
             return renderer;
         }
 
@@ -672,7 +685,9 @@ namespace GetOut.Interaction.Network
         // 화면에서는 늘 같은 자리다.
         private void Pose()
         {
-            HeldItemKind kind = _state != null ? _state.HeldItem : HeldItemKind.None;
+            // 그리는 종류는 장부의 종류와 다를 수 있다 — 탑승 중의 돈보따리는 손에서 내린다
+            // (HeldItemHandView.DisplayKindOf). 두 뷰가 같은 답을 봐야 손과 팔이 어긋나지 않는다.
+            HeldItemKind kind = HeldItemHandView.DisplayKindOf(_state);
             if (kind == HeldItemKind.None && FollowBodyWhenEmpty)
             {
                 PoseFollowingBody();

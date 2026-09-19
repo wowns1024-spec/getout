@@ -96,7 +96,12 @@ namespace GetOut.Interaction.Network
         private IInteractionStateQuery _state;
         private NetworkObject _networkObject;
         // 1인칭 숨김을 지금 걸어 둔 상태인가 — 매 프레임 렌더러를 훑지 않으려고 든다.
-        private bool _hiddenApplied;
+        //
+        // <b>세 값이다</b>(2026-09-19). 참·거짓 둘로 두었더니 「한 번도 안 걸었다」와 「거짓으로 걸었다」가
+        // 같은 값이라, 새 모형이 처음부터 보이는 상태(1인칭 팔이 이미 서 있음)면 첫 호출이 "이미 맞다"로
+        // 빠져나가 그림자 모드를 안 걸었다 — 프리팹 기본값 On 이 그대로 남아 <b>카메라 밑의 사본이 그림자를
+        // 한 벌 더 던졌다</b>(사용자 지적: "둥둥 뜨는 그림자가 하나 더 남는다").
+        private bool? _hiddenApplied;
         private Transform _socket;
         private GameObject _model;
         private HeldItemKind _applied = Unapplied;
@@ -154,6 +159,24 @@ namespace GetOut.Interaction.Network
         // 지금 손에 걸려 있는 모형(없으면 null). 하네스가 읽는다.
         public GameObject CurrentModel => _model;
 
+        // <b>그리는 종류 — 장부의 종류와 다를 수 있다.</b>
+        //
+        // 자동차에 탄 동안에는 <b>돈보따리를 손에서 내린다</b>(사용자 요청 2026-09-19: "자루 들고 탈 때는
+        // 자루 없이 탈 때랑 동일 자세로"). 앉은 자세는 3인칭 애니메이션이 만드는데 자루는 그 위에 두 손을
+        // 앞으로 모으는 1인칭 자세를 얹어서, 탄 사람만 혼자 자루를 껴안고 있는 그림이 됐다.
+        //
+        // <b>표시만 비운다.</b> 운반은 그대로다 — 반출 판정은 장부(MoneyBagLedger)가 보고 이 뷰를 보지 않는다.
+        // "탑승 중에도 … 공격과 일반 장비 사용을 막는다"(GAME_RULES 136행)라 탄 사람의 손은 어차피 논다.
+        internal static HeldItemKind DisplayKindOf(IInteractionStateQuery state)
+        {
+            if (state == null)
+            {
+                return HeldItemKind.None;
+            }
+            HeldItemKind kind = state.HeldItem;
+            return kind == HeldItemKind.MoneyBag && state.IsSeated ? HeldItemKind.None : kind;
+        }
+
         public HeldItemKind AppliedKind => _applied == Unapplied ? HeldItemKind.None : _applied;
 
         // LateUpdate 인 이유 — 애니메이션이 뼈를 움직인 뒤에 잡아야 첫 프레임부터 손을 따라간다.
@@ -172,7 +195,7 @@ namespace GetOut.Interaction.Network
                 _networkObject = GetComponent<NetworkObject>();
             }
 
-            HeldItemKind kind = _state.HeldItem;
+            HeldItemKind kind = DisplayKindOf(_state);
             if (kind != _applied)
             {
                 if (!TryGetSocket(out Transform socket))
@@ -683,11 +706,7 @@ namespace GetOut.Interaction.Network
 
         private void Rebuild(Transform socket, HeldItemKind kind)
         {
-            if (_model != null)
-            {
-                Destroy(_model);
-                _model = null;
-            }
+            DestroyVisual(ref _model);
             if (kind == HeldItemKind.None)
             {
                 return;
@@ -721,7 +740,7 @@ namespace GetOut.Interaction.Network
             }
 
 
-            _hiddenApplied = false;   // 새 모형이니 1인칭 처리를 다시 건다
+            _hiddenApplied = null;   // 새 모형이니 1인칭 처리를 반드시 다시 건다
             ApplyFirstPersonVisibility();
         }
 
@@ -770,9 +789,10 @@ namespace GetOut.Interaction.Network
             {
                 if (_shadowSocket != null)
                 {
-                    Destroy(_shadowSocket.gameObject);
+                    DestroyVisual(ref _shadowModel);
+                    GameObject socketObject = _shadowSocket.gameObject;
                     _shadowSocket = null;
-                    _shadowModel = null;
+                    Destroy(socketObject);
                 }
                 _shadowApplied = Unapplied;
                 return;
@@ -794,11 +814,7 @@ namespace GetOut.Interaction.Network
                 _shadowSocket = new GameObject("HeldItemShadowSocket").transform;
                 _shadowSocket.SetParent(hand, false);
             }
-            if (_shadowModel != null)
-            {
-                Destroy(_shadowModel);
-                _shadowModel = null;
-            }
+            DestroyVisual(ref _shadowModel);
             GameObject source = FindSourceModel(_applied);
             if (source == null)
             {
@@ -1237,6 +1253,21 @@ namespace GetOut.Interaction.Network
         // 그래서 <b>깨어나기 전에</b> 떼어 낸다 — 꺼진 부모 밑에서 만들면 Awake/OnEnable 이 안 돈다.
         // 남기는 것은 변환·메시·렌더러뿐이고, 의존 관계 때문에 두 번에 나눠 뗀다(NetworkBehaviour 는
         // NetworkObject 를, ParticleSystemRenderer 는 ParticleSystem 을 요구한다 — 요구하는 쪽을 먼저).
+        // <b>지우기 전에 끈다.</b> Destroy 는 그 프레임을 <b>그린 뒤에</b> 처리되므로, 끄지 않고 부르면
+        // 사라질 물건이 한 프레임 더 그려진다 — 손을 바꾸는 순간 옛 도구가 화면에 잠깐 남는다
+        // (사용자 지적 2026-09-19: "1·2번 전환 때 맨손인데 잔상이 앞에 좀 남는다"). 25~35fps 에서
+        // 한 프레임은 30~40ms 라 눈에 걸린다.
+        private static void DestroyVisual(ref GameObject model)
+        {
+            if (model == null)
+            {
+                return;
+            }
+            model.SetActive(false);
+            Destroy(model);
+            model = null;
+        }
+
         private static GameObject InstantiateVisualOnly(GameObject source, Transform socket)
         {
             GameObject staging = new GameObject("HeldItemStaging");
