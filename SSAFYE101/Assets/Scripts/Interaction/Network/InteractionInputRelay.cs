@@ -249,6 +249,23 @@ namespace GetOut.Interaction.Network
 
         public Quaternion SeatRotation => TryGetSeatAnchor(out Transform anchor) ? anchor.rotation : transform.rotation;
 
+        // <b>탄 자리</b> — 자동차 어댑터가 탑승을 허가한 그 순간의 아바타 자리를 적어 둔다.
+        //
+        // 좌석 장부가 아니라 <b>배우의 복제 상태</b>에 둔다. 좌석은 내리는 순간 비는데 아바타를 옮기는
+        // Player 는 바로 그 틱에 이 값을 읽기 때문이다(IInteractionStateQuery.SeatExitPosition 주석).
+        [Networked] private Vector3 SeatExitState { get; set; }
+
+        public Vector3 SeatExitPosition => SeatExitState == Vector3.zero ? transform.position : SeatExitState;
+
+        // Host 전용 — 자동차 어댑터(NetworkCarAuthority)가 탑승 확정 직후에 부른다.
+        public void HostRememberSeatExit(Vector3 position)
+        {
+            if (Object != null && Object.HasStateAuthority)
+            {
+                SeatExitState = position;
+            }
+        }
+
         private bool TryGetSeatAnchor(out Transform anchor)
         {
             anchor = null;
