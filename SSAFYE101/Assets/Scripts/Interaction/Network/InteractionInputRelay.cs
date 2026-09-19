@@ -1858,7 +1858,7 @@ namespace GetOut.Interaction.Network
                     continue;
                 }
                 IHostInteractable candidate = CandidateOf(AimHits[i].Collider, role);
-                if (candidate == null || !IsHandPickup(candidate.Interactable))
+                if (candidate == null || !IsHandPickup(candidate.Interactable) || !HasClearReach(AimHits[i].Point))
                 {
                     continue;
                 }
@@ -1872,6 +1872,32 @@ namespace GetOut.Interaction.Network
         private static bool IsHandPickup(InteractableKind kind)
         {
             return kind == InteractableKind.GroundEquipment || kind == InteractableKind.MoneyBag;
+        }
+
+        // <b>벽 너머로는 안 집는다 — 가구만 봐준다.</b>
+        //
+        // 예외를 무조건 열면 얇은 벽 반대편 1m 짜리 물건이 십자선에 잡힌다(구 캐스트는 벽을 지나 뒤의
+        // 트리거도 모두 담기 때문이다). 획득 규칙이 그것을 <b>거부</b>하기는 하지만(그쪽 시야 검사는
+        // 벽·바닥 = Environment 를 장애물로 본다) 그러면 화면은 「집을 수 있다」고 하고 눌러야 아무 일도
+        // 안 나는 상태가 된다.
+        //
+        // 그래서 예외에도 <b>규칙과 같은 기준</b>을 건다 — 눈에서 그 지점까지 Environment 가 막지 않을 것.
+        // 가구(Default)는 여기서도 안 본다. 규칙과 조준층이 같은 것을 보게 하는 것이 이 함수의 전부다.
+        private bool HasClearReach(Vector3 point)
+        {
+            Vector3 from = _aim != null ? _aim.Origin : transform.position + Vector3.up * _dropSightHeight;
+            Vector3 delta = point - from;
+            float length = delta.magnitude;
+            if (length <= 0.01f)
+            {
+                return true;
+            }
+            int mask = InteractionLayers.Resolve(default(LayerMask)).value;
+            if (mask == 0)
+            {
+                return true;   // 레이어가 아직 없다(단독 검증 씬) — 규칙 층도 그때는 통과값이다
+            }
+            return !Runner.GetPhysicsScene().Raycast(from, delta / length, length, mask, QueryTriggerInteraction.Ignore);
         }
 
         private int ClassifyInteract(int count, PlayerRole role)

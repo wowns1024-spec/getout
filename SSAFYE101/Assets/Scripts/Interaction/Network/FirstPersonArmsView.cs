@@ -474,7 +474,12 @@ namespace GetOut.Interaction.Network
                     // 팔이 안 걸리는 파츠(모자·신발…)는 구운 메시가 없다. 정상이다.
                     continue;
                 }
-                _pairs.Add(new Pair(source, Create(source, arms), source.sharedMesh));
+                SkinnedMeshRenderer copy = Create(source, arms);
+                if (copy == null)
+                {
+                    continue;   // 뼈가 안 맞는 파츠 — Create 가 경고를 남기고 접었다
+                }
+                _pairs.Add(new Pair(source, copy, source.sharedMesh));
             }
             // 짝이 하나도 없으면 아직 세운 게 아니다 — 다음 프레임에 다시 본다. 구운 메시가 통째로
             // 없는 프로젝트에서는 매 프레임 Resources 를 두드리게 되므로 한 번만 경고하고 접는다.
@@ -505,9 +510,28 @@ namespace GetOut.Interaction.Network
             // bindposes 를 지키고 있어서 배열 자리는 그대로 두면 된다.
             Transform[] bones = source.bones;
             Transform[] remapped = new Transform[bones.Length];
+            int unmapped = 0;
             for (int i = 0; i < bones.Length; i++)
             {
-                remapped[i] = bones[i] != null && _boneMap.TryGetValue(bones[i], out Transform copy) ? copy : bones[i];
+                if (bones[i] != null && _boneMap.TryGetValue(bones[i], out Transform mapped))
+                {
+                    remapped[i] = mapped;
+                    continue;
+                }
+                // ★ <b>사본에 없는 뼈가 하나라도 있으면 그 파츠는 안 그린다.</b>
+                //
+                // 예전에는 진짜 뼈를 그대로 꽂았다. 그러면 그 정점만 <b>진짜 몸</b>에 남고 나머지는 카메라
+                // 밑 사본을 따라가서, 메시가 둘 사이로 늘어나 화면을 덮는다(사용자 사진 2026-09-19).
+                // 소매 한 벌이 안 보이는 것이 시야가 막히는 것보다 낫다.
+                unmapped++;
+                remapped[i] = bones[i];
+            }
+            if (unmapped > 0)
+            {
+                Debug.LogWarning("[FirstPersonArmsView] '" + source.name + "' 의 뼈 " + unmapped
+                    + "개가 골격 사본에 없다 — 이 파츠의 1인칭 메시는 그리지 않는다(늘어난 메시가 화면을 덮는 것을 막는다)");
+                Destroy(holder);
+                return null;
             }
             renderer.bones = remapped;
             renderer.rootBone = source.rootBone != null && _boneMap.TryGetValue(source.rootBone, out Transform rootCopy)
@@ -537,6 +561,40 @@ namespace GetOut.Interaction.Network
         // <b>자세는 바인드 자세에서 시작한다.</b> 세우는 순간 진짜 뼈가 어떤 자세인지는 운이다(점프 중일
         // 수도 있다). 바인드 자세는 메시가 구워진 그 자세라 언제 세워도 같고, 소매도 가장 얌전하다.
         // 뼈의 바인드 로컬 변환은 bindposes 에서 되짚는다: 뼈 i 의 부모 기준 변환 = bindposes[부모] × bindposes[i]⁻¹.
+        // 세운 것을 전부 걷고 다음 프레임에 다시 세운다. 옷이 갈렸을 때 쓴다(MirrorSourceState 주석).
+        //
+        // 사본 렌더러와 골격 사본을 지우고 표까지 비운다 — 반만 지우면 다음 빌드가 옛 뼈를 물려받는다.
+        private void RebuildRig()
+        {
+            for (int i = 0; i < _pairs.Count; i++)
+            {
+                if (_pairs[i].Arms != null)
+                {
+                    Destroy(_pairs[i].Arms.gameObject);
+                }
+            }
+            _pairs.Clear();
+            if (_rigRoot != null)
+            {
+                Destroy(_rigRoot.gameObject);
+                _rigRoot = null;
+            }
+            _bones.Clear();
+            _armBones.Clear();
+            _fingerBones.Clear();
+            _boneMap.Clear();
+            _fpRightUpperArm = null;
+            _fpRightLowerArm = null;
+            _fpRightHand = null;
+            _fpLeftUpperArm = null;
+            _fpLeftLowerArm = null;
+            _fpLeftHand = null;
+            _walkCycle = null;
+            _walkFilled = null;
+            _walkFilledCount = 0;
+            _built = false;
+        }
+
         private bool TryBuildRig(SkinnedMeshRenderer[] sources)
         {
             Animator animator = GetComponentInChildren<Animator>(true);
@@ -1238,13 +1296,18 @@ namespace GetOut.Interaction.Network
                 Pair pair = _pairs[i];
                 if (pair.Source != null && pair.Arms != null && pair.Source.sharedMesh != pair.SourceMesh)
                 {
-                    Mesh swapped = pair.Source.sharedMesh != null
-                        ? Resources.Load<Mesh>(ResourceFolder + pair.Source.sharedMesh.name)
-                        : null;
-                    pair.Arms.sharedMesh = swapped;
-                    pair.Arms.sharedMaterials = pair.Source.sharedMaterials;
-                    _pairs[i] = new Pair(pair.Source, pair.Arms, pair.Source.sharedMesh);
-                    pair = _pairs[i];
+                    // ★ <b>메시만 갈아 끼우면 안 된다 — 통째로 다시 세운다</b>(사용자 사진 2026-09-19).
+                    //
+                    // 예전에는 여기서 sharedMesh 와 머티리얼만 바꿨다. 그런데 <b>뼈 배열과 bindposes 는
+                    // 메시마다 다르다</b> — 옷 한 벌이 쓰는 뼈와 다음 옷이 쓰는 뼈가 같다는 보장이 없다.
+                    // 옛 배열을 그대로 둔 채 새 메시를 물리면 정점이 <b>엉뚱한 뼈</b>를 따라가고, 그 뼈가
+                    // 진짜 몸에 남아 있으면 메시가 카메라와 몸 사이로 늘어나 <b>화면을 통째로 덮는다.</b>
+                    // (스폰 직후·맨손일 때 「잔상」으로 보고된 그림이 이것이다 — 잔상이 아니라 깨진 스키닝이다.)
+                    //
+                    // 옷이 갈리는 일은 드물다(경기 입장·커스터마이징). 그때 골격 사본을 새로 뜨는 값은 싸고,
+                    // 그렇게 하면 뼈·bindposes·메시가 <b>한 벌</b>로 맞는다.
+                    RebuildRig();
+                    return;
                 }
                 if (pair.Source == null || pair.Arms == null)
                 {
