@@ -158,8 +158,10 @@ namespace GetOut.UI
             _keypad.gameObject.SetActive(dial);
             SubmitButton.gameObject.SetActive(dial);
             BackspaceButton.gameObject.SetActive(dial);
-            _missLabel.gameObject.SetActive(dial);
-            _totalLabel.gameObject.SetActive(dial);
+            // 키패드만 남긴다(디자인 결정 2026-09-18·19) — 미스·총 시도 줄도 기록 메모와 함께 걷는다.
+            // 값 계산은 그대로 둔다: 다시 켜려면 이 두 줄을 dial 로 되돌리면 된다.
+            _missLabel.gameObject.SetActive(false);
+            _totalLabel.gameObject.SetActive(false);
             // 「2S2B」 메모는 없앤다 — 키패드만(디자인 결정 2026-09-18). 총 횟수·미스 표시는 남는다.
             _log.gameObject.SetActive(false);
             _stageHint.gameObject.SetActive(!dial);
