@@ -73,6 +73,11 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _groundProbeHeight = 1f;
         [SerializeField] private float _groundProbeDepth = 3f;
 
+        // <b>내려놓을 자리를 「주울 때와 같은 눈높이」로 본다.</b> 획득 시야 검사가 쓰는 값과 같아야 한다
+        // (ActorSnapshotProbe 의 sightProbeHeight — 장비·문·금고 전부 1m). 여기만 다르면 「놓을 수는 있는데
+        // 못 줍는 자리」가 생긴다(IsReachable 주석).
+        [SerializeField] private float _dropSightHeight = 1f;
+
         // 이 아바타가 사는 씬 — UI가 읽는 정적 표면들의 키다(멀티피어 격리).
         private int SceneHandle => gameObject.scene.handle;
 
@@ -1245,10 +1250,20 @@ namespace GetOut.Interaction.Network
         // 전방 지점이 벽 안이면 하향 광선이 벽 콜라이더 안에서 출발해 벽을 뚫고 그 아래 바닥에 닿는다 —
         // 실물이 벽 속에 떨어진다("벽·가구 내부 … 놓을 수 없다", GAME_RULES 142행). 아바타에서 지점까지
         // 무엇이 막지 않는지 한 번 더 본다(전 레이어, 트리거 제외, 자기 콜라이더 무시). 막히면 발밑 폴백.
+        //
+        // ★ <b>보는 높이가 줍는 쪽과 같아야 한다</b>(사용자 지적 2026-09-19: "템이 저렇게 리스폰되면
+        // 주울 수가 없어"). 예전에는 <b>발밑에서 지점+0.25m</b> 로 쟀다 — 그 선은 <b>탁자 밑을 그냥 지나간다.</b>
+        // 그래서 탁자 밑으로 내려놓는 것은 되는데, 줍는 쪽은 <b>눈(발밑+1m)에서 물건+1m</b> 로 보므로
+        // 상판에 막혀 영영 못 줍는 물건이 됐다.
+        //
+        // 실측(2026-09-19, 실기): 물건은 눈에서 1.44m 에 제대로 잡히는데 그 앞 0.42m 에 kitchen_table_010
+        // 이 걸려 조준층이 가림으로 접었다 — 콘솔에 Input:NoTarget 만 반복해서 찍혔다.
+        //
+        // 이제 두 검사가 같은 선을 본다. 「내가 놓을 수 있으면 그 자리에서 다시 주울 수 있다」가 성립한다.
         private bool IsReachable(Vector3 point)
         {
-            Vector3 from = transform.position;
-            Vector3 delta = point + Vector3.up * 0.25f - from;
+            Vector3 from = transform.position + Vector3.up * _dropSightHeight;
+            Vector3 delta = point + Vector3.up * _dropSightHeight - from;
             float length = delta.magnitude;
             if (length <= 0.001f)
             {
