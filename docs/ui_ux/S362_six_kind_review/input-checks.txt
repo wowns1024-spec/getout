@@ -1,0 +1,180 @@
+PASS | 미게시 피드 숨김
+PASS | 다른 씬 피드 비노출
+PASS | 공급 순서와 확정 선택 보존
+PASS | 기본 지급량 4 초과·종류별 /28 오표기 방지
+PASS | 기존 승인 아이콘 재사용·설치 가능 추정 없음
+PASS | 휠·케이블 수량·진행 가짜 상태 없음
+PASS | 동일 피드 반복은 변경 이벤트 없음
+PASS | 동일 목록 인스턴스의 수량 갱신 감지
+PASS | 무기 들기 상태에서 첫 함정을 선택으로 위장하지 않음
+PASS | 영어 테이블 즉시 반영
+PASS | 로컬 역할·경기 게이트 닫힘 시 정보 제거
+PASS | 게이트 재개 최신값 복원
+PASS | IsShown false는 수량이 있어도 숨김
+PASS | 자격 있음·재고 없음 구분
+PASS | 피드 정리 후 잔상 없음
+PASS | 6종 한영 명칭·확정 선택 True/Lego
+PASS | 6종 실제 아이콘 리소스 연결 Lego
+PASS | 6종 한영 명칭·확정 선택 True/Banana
+PASS | 6종 실제 아이콘 리소스 연결 Banana
+PASS | 6종 한영 명칭·확정 선택 True/Slime
+PASS | 6종 실제 아이콘 리소스 연결 Slime
+PASS | 6종 한영 명칭·확정 선택 True/Punch
+PASS | 6종 실제 아이콘 리소스 연결 Punch
+PASS | 6종 한영 명칭·확정 선택 True/Collapse
+PASS | 6종 실제 아이콘 리소스 연결 Collapse
+PASS | 6종 한영 명칭·확정 선택 True/Flour
+PASS | 6종 실제 아이콘 리소스 연결 Flour
+PASS | 6종 한영 명칭·확정 선택 False/Lego
+PASS | 6종 실제 아이콘 리소스 연결 Lego
+PASS | 6종 한영 명칭·확정 선택 False/Banana
+PASS | 6종 실제 아이콘 리소스 연결 Banana
+PASS | 6종 한영 명칭·확정 선택 False/Slime
+PASS | 6종 실제 아이콘 리소스 연결 Slime
+PASS | 6종 한영 명칭·확정 선택 False/Punch
+PASS | 6종 실제 아이콘 리소스 연결 Punch
+PASS | 6종 한영 명칭·확정 선택 False/Collapse
+PASS | 6종 실제 아이콘 리소스 연결 Collapse
+PASS | 6종 한영 명칭·확정 선택 False/Flour
+PASS | 6종 실제 아이콘 리소스 연결 Flour
+PASS | 소비자 Dispose는 게시자 피드를 지우지 않음
+PASS | 오프라인에서 Installer 권한 추정 금지
+PASS | 게임 씬 자동 Installer 1개
+PASS | 기존 Player/TrapWheel G 바인딩 표시
+PASS | 다른 모달 포커스 중 G 차단
+PASS | G 유지·휠 표시·중앙 후보 없음·입력 잠금: wheel=True, focus=True, candidate=-1, app=True, pressed=True, visible=True
+PASS | 열기만으로 확정 선택·요청 변경 없음
+PASS | 중앙 release 취소·포커스 해제
+PASS | 화면 좌표·Canvas 배율을 적용한 다른 조각 후보
+PASS | release는 동일 씬·정확한 종류 요청 1회
+PASS | Host 응답 전 선택·수량 예측 금지
+PASS | release 후 요청 중복 없음
+PASS | Host 확정 피드 이후 선택 반영
+PASS | Esc 취소·요청 없음
+PASS | Esc 이후 G release는 요청하지 않음
+PASS | 휠 취소 Esc가 실제 제품 메뉴로 전파되지 않음
+PASS | 다음 Esc는 실제 제품 메뉴 열기
+PASS | 제품 메뉴가 열린 상태 G 차단
+PASS | 제품 메뉴 Esc 닫기·종료 모션 후 포커스 복원
+PASS | 비활성은 자기 포커스만 해제·요청 없음
+PASS | 앱 포커스 상실 취소
+PASS | 휠 표시 중 종류 순서 변경 시 안전 취소
+PASS | 역할·경기 표시 게이트 종료 취소
+PASS | 1종은 휠 열기 차단
+PASS | 0종은 휠 열기 차단
+PASS | 6종 균등 조각 중심의 실제 입력 후보 Lego
+PASS | 6종 release 공개 요청 정확히 1회 Lego
+PASS | 6종 Host 승인 전 수량·선택 보존 Lego
+PASS | 6종 균등 조각 중심의 실제 입력 후보 Banana
+PASS | 6종 release 공개 요청 정확히 1회 Banana
+PASS | 6종 Host 승인 전 수량·선택 보존 Banana
+PASS | 6종 균등 조각 중심의 실제 입력 후보 Slime
+PASS | 6종 release 공개 요청 정확히 1회 Slime
+PASS | 6종 Host 승인 전 수량·선택 보존 Slime
+PASS | 6종 균등 조각 중심의 실제 입력 후보 Punch
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1920, 1080)/Name0
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1920, 1080)/Quantity0
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1920, 1080)/Name1
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1920, 1080)/Quantity1
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1920, 1080)/Name2
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1920, 1080)/Quantity2
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1920, 1080)/Name3
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1920, 1080)/Quantity3
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1920, 1080)/Name4
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1920, 1080)/Quantity4
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1920, 1080)/Name5
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1920, 1080)/Quantity5
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1280, 720)/Name0
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1280, 720)/Quantity0
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1280, 720)/Name1
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1280, 720)/Quantity1
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1280, 720)/Name2
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1280, 720)/Quantity2
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1280, 720)/Name3
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1280, 720)/Quantity3
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1280, 720)/Name4
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1280, 720)/Quantity4
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1280, 720)/Name5
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1280, 720)/Quantity5
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1440, 1080)/Name0
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1440, 1080)/Quantity0
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1440, 1080)/Name1
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1440, 1080)/Quantity1
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1440, 1080)/Name2
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1440, 1080)/Quantity2
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1440, 1080)/Name3
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1440, 1080)/Quantity3
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1440, 1080)/Name4
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1440, 1080)/Quantity4
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1440, 1080)/Name5
+PASS | 6종 글리프가 자기 조각 내부 유지 True/(1440, 1080)/Quantity5
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1920, 1080)/Name0
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1920, 1080)/Quantity0
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1920, 1080)/Name1
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1920, 1080)/Quantity1
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1920, 1080)/Name2
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1920, 1080)/Quantity2
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1920, 1080)/Name3
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1920, 1080)/Quantity3
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1920, 1080)/Name4
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1920, 1080)/Quantity4
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1920, 1080)/Name5
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1920, 1080)/Quantity5
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1280, 720)/Name0
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1280, 720)/Quantity0
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1280, 720)/Name1
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1280, 720)/Quantity1
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1280, 720)/Name2
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1280, 720)/Quantity2
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1280, 720)/Name3
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1280, 720)/Quantity3
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1280, 720)/Name4
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1280, 720)/Quantity4
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1280, 720)/Name5
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1280, 720)/Quantity5
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1440, 1080)/Name0
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1440, 1080)/Quantity0
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1440, 1080)/Name1
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1440, 1080)/Quantity1
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1440, 1080)/Name2
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1440, 1080)/Quantity2
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1440, 1080)/Name3
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1440, 1080)/Quantity3
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1440, 1080)/Name4
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1440, 1080)/Quantity4
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1440, 1080)/Name5
+PASS | 6종 글리프가 자기 조각 내부 유지 False/(1440, 1080)/Quantity5
+PASS | 6종 release 공개 요청 정확히 1회 Punch
+PASS | 6종 Host 승인 전 수량·선택 보존 Punch
+PASS | 6종 균등 조각 중심의 실제 입력 후보 Collapse
+PASS | 6종 release 공개 요청 정확히 1회 Collapse
+PASS | 6종 Host 승인 전 수량·선택 보존 Collapse
+PASS | 6종 균등 조각 중심의 실제 입력 후보 Flour
+PASS | 6종 release 공개 요청 정확히 1회 Flour
+PASS | 6종 Host 승인 전 수량·선택 보존 Flour
+PASS | 실제 피드→Runtime 표시 True/selected
+PASS | 다종 보유 입력 안내·설치 판정 없음 True/selected
+PASS | 실제 수량 텍스트 True/selected
+PASS | 실제 피드→Runtime 표시 True/changed
+PASS | 다종 보유 입력 안내·설치 판정 없음 True/changed
+PASS | 실제 수량 텍스트 True/changed
+PASS | 실제 피드→Runtime 표시 True/no-selection
+PASS | 다종 보유 입력 안내·설치 판정 없음 True/no-selection
+PASS | 실제 피드→Runtime 표시 True/empty
+PASS | 다종 보유 입력 안내·설치 판정 없음 True/empty
+PASS | 실제 피드→Runtime 표시 False/selected
+PASS | 다종 보유 입력 안내·설치 판정 없음 False/selected
+PASS | 실제 수량 텍스트 False/selected
+PASS | 실제 피드→Runtime 표시 False/changed
+PASS | 다종 보유 입력 안내·설치 판정 없음 False/changed
+PASS | 실제 수량 텍스트 False/changed
+PASS | 실제 피드→Runtime 표시 False/no-selection
+PASS | 다종 보유 입력 안내·설치 판정 없음 False/no-selection
+PASS | 실제 피드→Runtime 표시 False/empty
+PASS | 다종 보유 입력 안내·설치 판정 없음 False/empty
+PASS | 비활성 시 연결/표시 정리
+PASS | 재활성은 최신 피드 읽기
+PASS | 실행 피드 Clear 후 즉시 숨김
+PASS | 로비 복귀 시 씬 Runtime 파괴
+PASS | 실행 오류·예외 없음:
+PASS 179 checks, 26 captures. Bootstrap Play→offline Game Main, 실제 S299 피드 게시값 주입. Input System 합성 이벤트=True. 물리 G/Host 판정/멀티플레이 미검증.

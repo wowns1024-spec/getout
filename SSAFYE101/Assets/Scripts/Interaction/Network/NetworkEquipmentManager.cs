@@ -17,6 +17,13 @@ namespace GetOut.Interaction.Network
         [SerializeField] private LayerMask _sightBlockingLayers;
         [SerializeField] private float _sightProbeHeight = 1f;
 
+        // 종류별 외형을 빌려 쓰는 곳이 하나 더 있다 — 손에 든 것 3인칭 표시(HeldItemHandView, -416).
+        // 바닥에 떨어진 프라이팬과 손에 든 프라이팬은 같은 물건이라 모형도 한 곳에서 나와야 한다.
+        // 이 컴포넌트는 컨텍스트와 같은 오브젝트(InteractionSystems)라 모든 피어가 들고 있다 —
+        // Host 전용인 Context.EquipmentManager 와 달리 클라에서도 읽힌다.
+        public GameObject GroundItemModelSource =>
+            _groundItemPrefab != null ? _groundItemPrefab.gameObject : null;
+
         private readonly Dictionary<int, NetworkGroundItemAuthority> _groundItems =
             new Dictionary<int, NetworkGroundItemAuthority>();
 
@@ -38,17 +45,11 @@ namespace GetOut.Interaction.Network
             _context.EquipmentManager = this;
         }
 
-        // --- 경기 시작 배선(국면 전환 담당 확정 시 연결) ---
-
-        // 역할별 기본 무기 지급 — 실물 없이 장부만("기본 무기가 슬롯 한 칸을 고정 점유").
-        public void HostGrantBasicWeapon(PlayerRef player, EquipmentKind kind)
-        {
-            if (!HasStateAuthority || _context == null)
-            {
-                return;
-            }
-            _context.Equipment.GrantBasicWeapon(ActorIds.From(player), kind);
-        }
+        // --- 경기 시작 배선(담당은 NetworkMatchSpawner) ---
+        //
+        // 역할별 기본 무기 지급 입구는 여기 없다. 담당이 정해지기 전 뚫어 둔 HostGrantBasicWeapon
+        // 이 있었으나 스포너가 코어를 직접 부르면서 호출자가 0이 됐고, 검증이 붙은 쪽을 아무도
+        // 안 쓰는 상태가 되어 지웠다 — 지급은 NetworkMatchSpawner 한 곳에서만 일어난다.
 
         // 맵 배치 스폰(케이블타이 4·빠루 1~3·근접 무기 최소 1 보장) — 지점 선정은 Level 몫.
         public void HostCreateGroundItem(EquipmentKind kind, Vector3 position)

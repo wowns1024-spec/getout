@@ -1,0 +1,124 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b11a58205ec3474ca216360e9fa74a8, type: 3}
+  m_Name: InteractionShared
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.SharedTableData
+  m_TableCollectionName: InteractionPrompt
+  m_TableCollectionNameGuidString: 731532e3d63aae44b9e331a5ebae28b9
+  m_Entries:
+  - m_Id: 763744256
+    m_Key: interact
+    m_Metadata:
+      m_Items: []
+  - m_Id: 814075904
+    m_Key: door
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270208
+    m_Key: equipment
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270209
+    m_Key: money-bag
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270210
+    m_Key: safe
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270211
+    m_Key: car
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270212
+    m_Key: sewer
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270213
+    m_Key: player
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630411988992
+    m_Key: hold-complete
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126336
+    m_Key: hold-canceled
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126337
+    m_Key: hold-denied
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126338
+    m_Key: hold-too-far
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126339
+    m_Key: hold-no-sight
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126340
+    m_Key: hold-busy
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126341
+    m_Key: hold-equipment
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126342
+    m_Key: hold-not-open
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126343
+    m_Key: hold-closed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126344
+    m_Key: hold-unavailable
+    m_Metadata:
+      m_Items: []
+  - m_Id: 363665614557184
+    m_Key: rescue-hold
+    m_Metadata:
+      m_Items: []
+  - m_Id: 363665652305920
+    m_Key: rescue-complete
+    m_Metadata:
+      m_Items: []
+  - m_Id: 363665652305921
+    m_Key: rescue-canceled
+    m_Metadata:
+      m_Items: []
+  - m_Id: 363665652305922
+    m_Key: rescue-denied
+    m_Metadata:
+      m_Items: []
+  - m_Id: 363665652305923
+    m_Key: rescue-need-scissors
+    m_Metadata:
+      m_Items: []
+  - m_Id: 363665652305924
+    m_Key: rescue-target
+    m_Metadata:
+      m_Items: []
+  m_Metadata:
+    m_Items: []
+  m_KeyGenerator:
+    rid: 7577100017902026754
+  references:
+    version: 2
+    RefIds:
+    - rid: 7577100017902026754
+      type: {class: DistributedUIDGenerator, ns: UnityEngine.Localization.Tables, asm: Unity.Localization}
+      data:
+        m_CustomEpoch: 1789481471605

@@ -1,0 +1,310 @@
+{
+  "task": "S15P21E101-256",
+  "story": "S15P21E101-250",
+  "runId": "getout-checkbox-v1-s256",
+  "date": "2026-09-08",
+  "phase": "phase0-awaiting-approval",
+  "recordType": "read-only-discovery",
+  "fileKey": "wVisIs5Xb5BGX0bP80dK7Z",
+  "workspace": "C:/w256",
+  "branch": "design/S15P21E101-256-settings-checkbox",
+  "baseCommit": "d894aed08",
+  "createdNodeIds": [],
+  "completedSteps": [
+    "P0.a",
+    "P0.b",
+    "P0.c",
+    "P0.e"
+  ],
+  "pendingSteps": [
+    "P0.d-user-scope-approval",
+    "P0.f-plan-review"
+  ],
+  "discovery": {
+    "page": {
+      "id": "219:23",
+      "name": "02_Components",
+      "rightmost": 147000
+    },
+    "counts": {
+      "collections": 37,
+      "variables": 496,
+      "textStyles": 17
+    },
+    "nodes": [
+      {
+        "id": "551:3960",
+        "name": "__Icon / Select Check v1",
+        "width": 20,
+        "height": 20,
+        "description": "",
+        "children": [
+          {
+            "id": "551:3959",
+            "type": "VECTOR",
+            "name": "Vector",
+            "width": 13.333333015441895,
+            "height": 9.166666030883789,
+            "fills": [],
+            "strokes": [
+              {
+                "type": "SOLID",
+                "visible": true,
+                "opacity": 1,
+                "blendMode": "NORMAL",
+                "color": {
+                  "r": 0.10588235408067703,
+                  "g": 0.13333334028720856,
+                  "b": 0.1882352977991104
+                },
+                "boundVariables": {
+                  "color": {
+                    "type": "VARIABLE_ALIAS",
+                    "id": "VariableID:550:3971"
+                  }
+                }
+              }
+            ],
+            "vectorPaths": [
+              {
+                "windingRule": "NONE",
+                "data": "M 13.333333015441895 0 L 4.166666567325592 9.166666030883789 L 0 4.99999965320934"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "906:7280",
+        "name": "Switch / Base v1",
+        "width": 944,
+        "height": 560,
+        "description": "S251 설정 Switch. Value Off/On × State 7종. 최소 행 높이 48px. 긴 라벨은 자동 줄바꿈. 포커스는 외부 간격 2px + 선 2px. 설정 예시는 QA용. 정적 상태 디자인이며 실제 입력·저장·모션 검증은 Unity 후속.",
+        "children": [
+          {
+            "id": "905:7280",
+            "type": "COMPONENT",
+            "name": "Value=Off, State=Default",
+            "width": 440,
+            "height": 48,
+            "fills": [],
+            "strokes": []
+          },
+          {
+            "id": "905:7289",
+            "type": "COMPONENT",
+            "name": "Value=Off, State=Hover",
+            "width": 440,
+            "height": 48,
+            "fills": [],
+            "strokes": []
+          },
+          {
+            "id": "905:7298",
+            "type": "COMPONENT",
+            "name": "Value=Off, State=Pressed",
+            "width": 440,
+            "height": 48,
+            "fills": [],
+            "strokes": []
+          }
+        ]
+      }
+    ],
+    "variables": [
+      {
+        "id": "VariableID:218:25",
+        "name": "Color/Ink Navy",
+        "values": {
+          "218:0": {
+            "r": 0.10588235408067703,
+            "g": 0.13333334028720856,
+            "b": 0.1882352977991104,
+            "a": 1
+          }
+        },
+        "scopes": []
+      },
+      {
+        "id": "VariableID:218:26",
+        "name": "Color/Warm Ivory",
+        "values": {
+          "218:0": {
+            "r": 0.95686274766922,
+            "g": 0.9372549057006836,
+            "b": 0.8901960849761963,
+            "a": 1
+          }
+        },
+        "scopes": []
+      },
+      {
+        "id": "VariableID:218:27",
+        "name": "Color/Playful Yellow",
+        "values": {
+          "218:0": {
+            "r": 0.9450980424880981,
+            "g": 0.8392156958580017,
+            "b": 0.4156862795352936,
+            "a": 1
+          }
+        },
+        "scopes": []
+      },
+      {
+        "id": "VariableID:218:2168",
+        "name": "Spacing/8",
+        "values": {
+          "218:1": 8
+        },
+        "scopes": [
+          "GAP"
+        ]
+      },
+      {
+        "id": "VariableID:218:2169",
+        "name": "Spacing/12",
+        "values": {
+          "218:1": 12
+        },
+        "scopes": [
+          "GAP"
+        ]
+      },
+      {
+        "id": "VariableID:218:2174",
+        "name": "Stroke/2",
+        "values": {
+          "218:1": 2
+        },
+        "scopes": [
+          "STROKE_FLOAT"
+        ]
+      },
+      {
+        "id": "VariableID:229:65",
+        "name": "Color/Disabled Surface",
+        "values": {
+          "218:0": {
+            "r": 0.8235294222831726,
+            "g": 0.8078431487083435,
+            "b": 0.772549033164978,
+            "a": 1
+          }
+        },
+        "scopes": []
+      },
+      {
+        "id": "VariableID:229:66",
+        "name": "Color/Disabled Border",
+        "values": {
+          "218:0": {
+            "r": 0.5215686559677124,
+            "g": 0.5254902243614197,
+            "b": 0.5411764979362488,
+            "a": 1
+          }
+        },
+        "scopes": []
+      },
+      {
+        "id": "VariableID:229:67",
+        "name": "Color/Disabled Label",
+        "values": {
+          "218:0": {
+            "r": 0.2705882489681244,
+            "g": 0.29411765933036804,
+            "b": 0.3333333432674408,
+            "a": 1
+          }
+        },
+        "scopes": []
+      },
+      {
+        "id": "VariableID:231:66",
+        "name": "Radius/8",
+        "values": {
+          "229:0": 8
+        },
+        "scopes": [
+          "CORNER_RADIUS"
+        ]
+      },
+      {
+        "id": "VariableID:353:1314",
+        "name": "Dimension/4",
+        "values": {
+          "218:0": 4
+        },
+        "scopes": []
+      }
+    ],
+    "styles": [
+      {
+        "id": "S:848ed175ac61a16cddbf21c0490f827fc36dea95,",
+        "name": "GetOut/Caption/S",
+        "font": {
+          "family": "Noto Sans KR",
+          "style": "Regular",
+          "variationSettings": {
+            "wght": 400
+          }
+        },
+        "size": 16,
+        "line": {
+          "unit": "PIXELS",
+          "value": 22
+        }
+      },
+      {
+        "id": "S:68ff9cf939ca64695bac42ef6cbd9120ce841577,",
+        "name": "GetOut/Body/M",
+        "font": {
+          "family": "Noto Sans KR",
+          "style": "Regular",
+          "variationSettings": {
+            "wght": 400
+          }
+        },
+        "size": 18,
+        "line": {
+          "unit": "PIXELS",
+          "value": 28
+        }
+      },
+      {
+        "id": "S:46058291e2843b64585bb3fa9581e9437342e0bf,",
+        "name": "GetOut/Heading/M",
+        "font": {
+          "family": "Noto Sans KR",
+          "style": "Bold",
+          "variationSettings": {
+            "wght": 700
+          }
+        },
+        "size": 32,
+        "line": {
+          "unit": "PIXELS",
+          "value": 40
+        }
+      },
+      {
+        "id": "S:39c49910a2d7d9d886b503d1b5e1d51475685f72,",
+        "name": "GetOut/Label/L",
+        "font": {
+          "family": "Noto Sans KR",
+          "style": "Medium",
+          "variationSettings": {
+            "wght": 500
+          }
+        },
+        "size": 22,
+        "line": {
+          "unit": "PIXELS",
+          "value": 28
+        }
+      }
+    ],
+    "checkboxSets": []
+  }
+}

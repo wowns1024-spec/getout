@@ -22,6 +22,13 @@ namespace GetOut.Interaction.Network
 
         public PlayerRef InputAuthority => Object != null ? Object.InputAuthority : PlayerRef.None;
 
+        public InteractableKind Interactable => InteractableKind.GroundEquipment;
+        public int InteractableId => ItemId;
+        // 역할 전용 장비는 상대 역할에게 후보가 아니다(역할 분리 2026-09-06) — 가위·빠루·락픽은 도둑, 케이블타이는
+        // 집주인, 근접 무기·맵 총은 양쪽. 기준은 획득 판정과 같은 표(EquipmentInventory.IsRoleAllowed) 한 곳이다.
+        public bool IsCandidateFor(PlayerRef requester, PlayerRole requesterRole) =>
+            EquipmentInventory.IsRoleAllowed(Kind, requesterRole);
+
         public override void Spawned()
         {
             if (!HasStateAuthority)

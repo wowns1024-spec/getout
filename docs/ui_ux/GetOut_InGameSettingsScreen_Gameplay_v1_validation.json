@@ -1,0 +1,726 @@
+{
+  "task": "S15P21E101-291",
+  "latestStaticQa": "GetOut_InGameSettingsScreen_QA_v1_validation.json",
+  "date": "2026-09-10",
+  "scope": "게임플레이 기본·스크롤 하단 한영 정적 시안",
+  "userApproved": true,
+  "approvalDate": "2026-09-10",
+  "runtimeTested": false,
+  "measurements": [
+    {
+      "id": "1078:5528",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "panel": [
+        880,
+        1000
+      ],
+      "fontFamilies": [
+        "Noto Sans KR"
+      ],
+      "selected": [
+        "Nav Gameplay"
+      ],
+      "listHeight": 934,
+      "listY": 8,
+      "viewport": [
+        512,
+        676
+      ],
+      "horizontalOverflow": [],
+      "inputs": [
+        {
+          "id": "I1079:2199;965:7895;1059:459",
+          "width": 320,
+          "height": 56,
+          "main": "955:7833",
+          "properties": {
+            "State": {
+              "value": "Default",
+              "type": "VARIANT",
+              "boundVariables": {}
+            }
+          }
+        },
+        {
+          "id": "I1079:2258;1059:459",
+          "width": 105,
+          "height": 48,
+          "main": "947:7739",
+          "properties": {
+            "Off Label#948:15": {
+              "type": "TEXT",
+              "value": "끔"
+            },
+            "On Label#948:0": {
+              "type": "TEXT",
+              "value": "켬"
+            },
+            "Value": {
+              "value": "On",
+              "type": "VARIANT",
+              "boundVariables": {}
+            },
+            "State": {
+              "value": "Default",
+              "type": "VARIANT",
+              "boundVariables": {}
+            }
+          }
+        },
+        {
+          "id": "I1079:2302;1059:459",
+          "width": 105,
+          "height": 48,
+          "main": "947:7739",
+          "properties": {
+            "Off Label#948:15": {
+              "type": "TEXT",
+              "value": "끔"
+            },
+            "On Label#948:0": {
+              "type": "TEXT",
+              "value": "켬"
+            },
+            "Value": {
+              "value": "On",
+              "type": "VARIANT",
+              "boundVariables": {}
+            },
+            "State": {
+              "value": "Default",
+              "type": "VARIANT",
+              "boundVariables": {}
+            }
+          }
+        },
+        {
+          "id": "I1079:2499;965:7895;1059:459",
+          "width": 432,
+          "height": 64,
+          "main": "948:7677",
+          "properties": {
+            "Value Label#948:30": {
+              "type": "TEXT",
+              "value": "90°"
+            },
+            "Position": {
+              "value": "Mid",
+              "type": "VARIANT",
+              "boundVariables": {}
+            },
+            "State": {
+              "value": "Default",
+              "type": "VARIANT",
+              "boundVariables": {}
+            }
+          }
+        },
+        {
+          "id": "I1079:2552;1059:459",
+          "width": 432,
+          "height": 64,
+          "main": "948:7677",
+          "properties": {
+            "Value Label#948:30": {
+              "type": "TEXT",
+              "value": "50%"
+            },
+            "Position": {
+              "value": "Mid",
+              "type": "VARIANT",
+              "boundVariables": {}
+            },
+            "State": {
+              "value": "Default",
+              "type": "VARIANT",
+              "boundVariables": {}
+            }
+          }
+        }
+      ],
+      "lastControlFullyInsideViewport": false,
+      "thumb": [
+        {
+          "name": "Track",
+          "y": 0,
+          "height": 676
+        },
+        {
+          "name": "Thumb",
+          "y": 0,
+          "height": 481
+        }
+      ],
+      "copy": [
+        "←  게임 메뉴",
+        "설정",
+        "메뉴를 열어도 경기는 계속됩니다.",
+        "그래픽",
+        "오디오",
+        "조작",
+        "게임플레이",
+        "게임플레이",
+        "기본값 복원",
+        "인터페이스",
+        "언어",
+        "메뉴와 안내에 사용할 언어입니다.",
+        "한국어",
+        "조준점 표시",
+        "화면 중앙에 조준점을 표시합니다.",
+        "켬",
+        "자막",
+        "자막 표시를 켜거나 끕니다.",
+        "켬",
+        "카메라",
+        "시야각 (FOV)",
+        "화면에 보이는 시야의 폭입니다.",
+        "90°",
+        "카메라 흔들림 강도",
+        "흔들림 효과의 강도를 조절합니다.",
+        "50%",
+        "게임 화면 영역\n\n패널 배치 검토용 중립 배경"
+      ]
+    },
+    {
+      "id": "1078:5724",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "panel": [
+        880,
+        1000
+      ],
+      "fontFamilies": [
+        "Noto Sans KR"
+      ],
+      "selected": [
+        "Nav Gameplay"
+      ],
+      "listHeight": 934,
+      "listY": 8,
+      "viewport": [
+        512,
+        676
+      ],
+      "horizontalOverflow": [],
+      "inputs": [
+        {
+          "id": "I1079:2348;965:7895;1059:459",
+          "width": 320,
+          "height": 56,
+          "main": "955:7833",
+          "properties": {
+            "State": {
+              "value": "Default",
+              "type": "VARIANT",
+              "boundVariables": {}
+            }
+          }
+        },
+        {
+          "id": "I1079:2407;1059:459",
+          "width": 113,
+          "height": 48,
+          "main": "947:7739",
+          "properties": {
+            "Off Label#948:15": {
+              "type": "TEXT",
+              "value": "Off"
+            },
+            "On Label#948:0": {
+              "type": "TEXT",
+              "value": "On"
+            },
+            "Value": {
+              "value": "On",
+              "type": "VARIANT",
+              "boundVariables": {}
+            },
+            "State": {
+              "value": "Default",
+              "type": "VARIANT",
+              "boundVariables": {}
+            }
+          }
+        },
+        {
+          "id": "I1079:2451;1059:459",
+          "width": 113,
+          "height": 48,
+          "main": "947:7739",
+          "properties": {
+            "Off Label#948:15": {
+              "type": "TEXT",
+              "value": "Off"
+            },
+            "On Label#948:0": {
+              "type": "TEXT",
+              "value": "On"
+            },
+            "Value": {
+              "value": "On",
+              "type": "VARIANT",
+              "boundVariables": {}
+            },
+            "State": {
+              "value": "Default",
+              "type": "VARIANT",
+              "boundVariables": {}
+            }
+          }
+        },
+        {
+          "id": "I1079:2592;965:7895;1059:459",
+          "width": 432,
+          "height": 64,
+          "main": "948:7677",
+          "properties": {
+            "Value Label#948:30": {
+              "type": "TEXT",
+              "value": "90°"
+            },
+            "Position": {
+              "value": "Mid",
+              "type": "VARIANT",
+              "boundVariables": {}
+            },
+            "State": {
+              "value": "Default",
+              "type": "VARIANT",
+              "boundVariables": {}
+            }
+          }
+        },
+        {
+          "id": "I1079:2645;1059:459",
+          "width": 432,
+          "height": 64,
+          "main": "948:7677",
+          "properties": {
+            "Value Label#948:30": {
+              "type": "TEXT",
+              "value": "50%"
+            },
+            "Position": {
+              "value": "Mid",
+              "type": "VARIANT",
+              "boundVariables": {}
+            },
+            "State": {
+              "value": "Default",
+              "type": "VARIANT",
+              "boundVariables": {}
+            }
+          }
+        }
+      ],
+      "lastControlFullyInsideViewport": false,
+      "thumb": [
+        {
+          "name": "Track",
+          "y": 0,
+          "height": 676
+        },
+        {
+          "name": "Thumb",
+          "y": 0,
+          "height": 481
+        }
+      ],
+      "copy": [
+        "←  Game menu",
+        "Settings",
+        "The match continues while this menu is open.",
+        "Graphics",
+        "Audio",
+        "Controls",
+        "Gameplay",
+        "Gameplay",
+        "Reset to defaults",
+        "Interface",
+        "Language",
+        "Language for menus and messages.",
+        "English",
+        "Show crosshair",
+        "Show a crosshair at screen center.",
+        "On",
+        "Captions",
+        "Turn captions on or off.",
+        "On",
+        "Camera",
+        "Field of view (FOV)",
+        "Adjust how much of the scene is visible.",
+        "90°",
+        "Camera shake",
+        "Adjust the strength of camera shake.",
+        "50%",
+        "Gameplay area\n\nNeutral background for panel layout review"
+      ]
+    },
+    {
+      "id": "1080:2320",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "panel": [
+        880,
+        1000
+      ],
+      "fontFamilies": [
+        "Noto Sans KR"
+      ],
+      "selected": [
+        "Nav Gameplay"
+      ],
+      "listHeight": 934,
+      "listY": -266,
+      "viewport": [
+        512,
+        676
+      ],
+      "horizontalOverflow": [],
+      "inputs": [
+        {
+          "id": "I1080:2341;965:7895;1059:459",
+          "width": 320,
+          "height": 56,
+          "main": "955:7833",
+          "properties": {
+            "State": {
+              "value": "Default",
+              "type": "VARIANT",
+              "boundVariables": {}
+            }
+          }
+        },
+        {
+          "id": "I1080:2342;1059:459",
+          "width": 105,
+          "height": 48,
+          "main": "947:7739",
+          "properties": {
+            "Off Label#948:15": {
+              "type": "TEXT",
+              "value": "끔"
+            },
+            "On Label#948:0": {
+              "type": "TEXT",
+              "value": "켬"
+            },
+            "Value": {
+              "value": "On",
+              "type": "VARIANT",
+              "boundVariables": {}
+            },
+            "State": {
+              "value": "Default",
+              "type": "VARIANT",
+              "boundVariables": {}
+            }
+          }
+        },
+        {
+          "id": "I1080:2343;1059:459",
+          "width": 105,
+          "height": 48,
+          "main": "947:7739",
+          "properties": {
+            "Off Label#948:15": {
+              "type": "TEXT",
+              "value": "끔"
+            },
+            "On Label#948:0": {
+              "type": "TEXT",
+              "value": "켬"
+            },
+            "Value": {
+              "value": "On",
+              "type": "VARIANT",
+              "boundVariables": {}
+            },
+            "State": {
+              "value": "Default",
+              "type": "VARIANT",
+              "boundVariables": {}
+            }
+          }
+        },
+        {
+          "id": "I1080:2344;965:7895;1059:459",
+          "width": 432,
+          "height": 64,
+          "main": "948:7677",
+          "properties": {
+            "Value Label#948:30": {
+              "type": "TEXT",
+              "value": "90°"
+            },
+            "Position": {
+              "value": "Mid",
+              "type": "VARIANT",
+              "boundVariables": {}
+            },
+            "State": {
+              "value": "Default",
+              "type": "VARIANT",
+              "boundVariables": {}
+            }
+          }
+        },
+        {
+          "id": "I1080:2345;1059:459",
+          "width": 432,
+          "height": 64,
+          "main": "948:7767",
+          "properties": {
+            "Value Label#948:30": {
+              "type": "TEXT",
+              "value": "50%"
+            },
+            "Position": {
+              "value": "Mid",
+              "type": "VARIANT",
+              "boundVariables": {}
+            },
+            "State": {
+              "value": "Focus",
+              "type": "VARIANT",
+              "boundVariables": {}
+            }
+          }
+        }
+      ],
+      "lastControlFullyInsideViewport": true,
+      "thumb": [
+        {
+          "name": "Track",
+          "y": 0,
+          "height": 676
+        },
+        {
+          "name": "Thumb",
+          "y": 195,
+          "height": 481
+        }
+      ],
+      "copy": [
+        "←  게임 메뉴",
+        "설정",
+        "메뉴를 열어도 경기는 계속됩니다.",
+        "그래픽",
+        "오디오",
+        "조작",
+        "게임플레이",
+        "게임플레이",
+        "기본값 복원",
+        "인터페이스",
+        "언어",
+        "메뉴와 안내에 사용할 언어입니다.",
+        "한국어",
+        "조준점 표시",
+        "화면 중앙에 조준점을 표시합니다.",
+        "켬",
+        "자막",
+        "자막 표시를 켜거나 끕니다.",
+        "켬",
+        "카메라",
+        "시야각 (FOV)",
+        "화면에 보이는 시야의 폭입니다.",
+        "90°",
+        "카메라 흔들림 강도",
+        "흔들림 효과의 강도를 조절합니다.",
+        "50%",
+        "게임 화면 영역\n\n패널 배치 검토용 중립 배경"
+      ]
+    },
+    {
+      "id": "1080:2495",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "panel": [
+        880,
+        1000
+      ],
+      "fontFamilies": [
+        "Noto Sans KR"
+      ],
+      "selected": [
+        "Nav Gameplay"
+      ],
+      "listHeight": 934,
+      "listY": -266,
+      "viewport": [
+        512,
+        676
+      ],
+      "horizontalOverflow": [],
+      "inputs": [
+        {
+          "id": "I1080:2516;965:7895;1059:459",
+          "width": 320,
+          "height": 56,
+          "main": "955:7833",
+          "properties": {
+            "State": {
+              "value": "Default",
+              "type": "VARIANT",
+              "boundVariables": {}
+            }
+          }
+        },
+        {
+          "id": "I1080:2517;1059:459",
+          "width": 113,
+          "height": 48,
+          "main": "947:7739",
+          "properties": {
+            "Off Label#948:15": {
+              "type": "TEXT",
+              "value": "Off"
+            },
+            "On Label#948:0": {
+              "type": "TEXT",
+              "value": "On"
+            },
+            "Value": {
+              "value": "On",
+              "type": "VARIANT",
+              "boundVariables": {}
+            },
+            "State": {
+              "value": "Default",
+              "type": "VARIANT",
+              "boundVariables": {}
+            }
+          }
+        },
+        {
+          "id": "I1080:2518;1059:459",
+          "width": 113,
+          "height": 48,
+          "main": "947:7739",
+          "properties": {
+            "Off Label#948:15": {
+              "type": "TEXT",
+              "value": "Off"
+            },
+            "On Label#948:0": {
+              "type": "TEXT",
+              "value": "On"
+            },
+            "Value": {
+              "value": "On",
+              "type": "VARIANT",
+              "boundVariables": {}
+            },
+            "State": {
+              "value": "Default",
+              "type": "VARIANT",
+              "boundVariables": {}
+            }
+          }
+        },
+        {
+          "id": "I1080:2519;965:7895;1059:459",
+          "width": 432,
+          "height": 64,
+          "main": "948:7677",
+          "properties": {
+            "Value Label#948:30": {
+              "type": "TEXT",
+              "value": "90°"
+            },
+            "Position": {
+              "value": "Mid",
+              "type": "VARIANT",
+              "boundVariables": {}
+            },
+            "State": {
+              "value": "Default",
+              "type": "VARIANT",
+              "boundVariables": {}
+            }
+          }
+        },
+        {
+          "id": "I1080:2520;1059:459",
+          "width": 432,
+          "height": 64,
+          "main": "948:7767",
+          "properties": {
+            "Value Label#948:30": {
+              "type": "TEXT",
+              "value": "50%"
+            },
+            "Position": {
+              "value": "Mid",
+              "type": "VARIANT",
+              "boundVariables": {}
+            },
+            "State": {
+              "value": "Focus",
+              "type": "VARIANT",
+              "boundVariables": {}
+            }
+          }
+        }
+      ],
+      "lastControlFullyInsideViewport": true,
+      "thumb": [
+        {
+          "name": "Track",
+          "y": 0,
+          "height": 676
+        },
+        {
+          "name": "Thumb",
+          "y": 195,
+          "height": 481
+        }
+      ],
+      "copy": [
+        "←  Game menu",
+        "Settings",
+        "The match continues while this menu is open.",
+        "Graphics",
+        "Audio",
+        "Controls",
+        "Gameplay",
+        "Gameplay",
+        "Reset to defaults",
+        "Interface",
+        "Language",
+        "Language for menus and messages.",
+        "English",
+        "Show crosshair",
+        "Show a crosshair at screen center.",
+        "On",
+        "Captions",
+        "Turn captions on or off.",
+        "On",
+        "Camera",
+        "Field of view (FOV)",
+        "Adjust how much of the scene is visible.",
+        "90°",
+        "Camera shake",
+        "Adjust the strength of camera shake.",
+        "50%",
+        "Gameplay area\n\nNeutral background for panel layout review"
+      ]
+    }
+  ],
+  "notes": [
+    "목록은 인터페이스 3개·카메라 2개 항목으로 구성했다.",
+    "스크롤 클리핑 이전 전체 문구 목록을 기록한다. 맨 위에서 마지막 입력이 보이지 않는 것은 의도된 상태다.",
+    "아래쪽 시안은 마지막 슬라이더의 Focus 외곽을 포함해 화면 안에 들어간다.",
+    "예시값은 지원 기능·기본값·알파 범위의 확정이 아니다.",
+    "공통 원본 및 승인된 다른 카테고리는 변경하지 않았다."
+  ]
+}

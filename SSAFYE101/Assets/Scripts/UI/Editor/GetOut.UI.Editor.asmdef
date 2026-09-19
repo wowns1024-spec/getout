@@ -1,21 +1,29 @@
 {
-    "name": "GetOut.UI.Editor",
-    "rootNamespace": "GetOut.UI.Editor",
-    "references": [
-        "GetOut.UI",
-        "GetOut.Network",
-        "Unity.TextMeshPro",
-        "UnityEngine.UI"
-    ],
-    "includePlatforms": [
-        "Editor"
-    ],
-    "excludePlatforms": [],
-    "allowUnsafeCode": false,
-    "overrideReferences": false,
-    "precompiledReferences": [],
-    "autoReferenced": true,
-    "defineConstraints": [],
-    "versionDefines": [],
-    "noEngineReferences": false
+  "name": "GetOut.UI.Editor",
+  "rootNamespace": "GetOut.UI.Editor",
+  "references": [
+    "GetOut.UI",
+    "GetOut.Core",
+    "GetOut.Network",
+    "Unity.TextMeshPro",
+    "Unity.Localization",
+    "Unity.Localization.Editor",
+    "Unity.Addressables.Editor",
+    "Unity.ResourceManager",
+    "UnityEngine.UI",
+    "Unity.InputSystem",
+    "GetOut.Interaction",
+    "GetOut.Interaction.Network"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
 }

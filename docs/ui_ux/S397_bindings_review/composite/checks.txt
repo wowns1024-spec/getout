@@ -1,0 +1,75 @@
+실제 Bootstrap Play→Lobby→오프라인 Game Main. 공개 Feed와 준비 조건 주입. Host 승인·복제·실제 Player 카메라 검증 아님.
+PASS | Bootstrap Play→Lobby 도달
+PASS | S359 Installer 1개
+PASS | S362 Installer 1개
+PASS | S368/S371 제품 자동 설치 각 1개
+PASS | 실제 경기 미준비 제품은 숨김
+CAPTURE | warmup-1920
+PASS | 함정 결과 중앙 점유 Canceled
+PASS | 유효한 일반 대상은 유지하고 표시만 대기 Canceled
+PASS | 가려진 Prompt 접근성 문구 비움
+CAPTURE | ko-Canceled-1920
+PASS | 함정 결과 중앙 점유 Denied
+PASS | 유효한 일반 대상은 유지하고 표시만 대기 Denied
+PASS | 가려진 Prompt 접근성 문구 비움
+CAPTURE | ko-Denied-1920
+PASS | 완료/탈출 공지를 모두 표시
+PASS | 상단 공지 간격12·겹침 없음
+PASS | 중앙 영역 해제 후 최신 일반 안내 복원
+CAPTURE | ko-notices-1920
+PASS | 기존 시간 만료·배치 반납
+PASS | 도둑 장비/집주인 HUD 역할 분리
+CAPTURE | ko-thief-1920
+PASS | 함정 결과 중앙 점유 Canceled
+PASS | 유효한 일반 대상은 유지하고 표시만 대기 Canceled
+PASS | 가려진 Prompt 접근성 문구 비움
+CAPTURE | ko-Canceled-1440
+PASS | 함정 결과 중앙 점유 Denied
+PASS | 유효한 일반 대상은 유지하고 표시만 대기 Denied
+PASS | 가려진 Prompt 접근성 문구 비움
+CAPTURE | ko-Denied-1440
+PASS | 완료/탈출 공지를 모두 표시
+PASS | 상단 공지 간격12·겹침 없음
+PASS | 중앙 영역 해제 후 최신 일반 안내 복원
+CAPTURE | ko-notices-1440
+PASS | 기존 시간 만료·배치 반납
+PASS | 도둑 장비/집주인 HUD 역할 분리
+CAPTURE | ko-thief-1440
+PASS | 함정 결과 중앙 점유 Canceled
+PASS | 유효한 일반 대상은 유지하고 표시만 대기 Canceled
+PASS | 가려진 Prompt 접근성 문구 비움
+CAPTURE | en-Canceled-1920
+PASS | 함정 결과 중앙 점유 Denied
+PASS | 유효한 일반 대상은 유지하고 표시만 대기 Denied
+PASS | 가려진 Prompt 접근성 문구 비움
+CAPTURE | en-Denied-1920
+PASS | 완료/탈출 공지를 모두 표시
+PASS | 상단 공지 간격12·겹침 없음
+PASS | 중앙 영역 해제 후 최신 일반 안내 복원
+CAPTURE | en-notices-1920
+PASS | 기존 시간 만료·배치 반납
+PASS | 도둑 장비/집주인 HUD 역할 분리
+CAPTURE | en-thief-1920
+PASS | 함정 결과 중앙 점유 Canceled
+PASS | 유효한 일반 대상은 유지하고 표시만 대기 Canceled
+PASS | 가려진 Prompt 접근성 문구 비움
+CAPTURE | en-Canceled-1440
+PASS | 함정 결과 중앙 점유 Denied
+PASS | 유효한 일반 대상은 유지하고 표시만 대기 Denied
+PASS | 가려진 Prompt 접근성 문구 비움
+CAPTURE | en-Denied-1440
+PASS | 완료/탈출 공지를 모두 표시
+PASS | 상단 공지 간격12·겹침 없음
+PASS | 중앙 영역 해제 후 최신 일반 안내 복원
+CAPTURE | en-notices-1440
+PASS | 기존 시간 만료·배치 반납
+PASS | 도둑 장비/집주인 HUD 역할 분리
+CAPTURE | en-thief-1440
+PASS | 메뉴 점유 중 각 연결 숨김
+CAPTURE | en-menu-1920
+PASS | 메뉴 닫기 후 표시 복원
+PASS | 함정 Runtime 비활성 점유 해제
+PASS | 재활성 이전 결과 재생 없음
+PASS | 씬 종료 시 남은 표시 소유권 정리
+PASS | 실행 오류 없음: 
+PASS 55 checks, 18 captures. 오프라인 합성 검사, 실제 다중 참가자 미검증.

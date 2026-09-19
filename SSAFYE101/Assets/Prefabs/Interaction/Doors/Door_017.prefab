@@ -8,6 +8,7 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
+  - component: {fileID: 3003282318831735756}
   - component: {fileID: 2554291742345345887}
   - component: {fileID: 5111129117527761367}
   - component: {fileID: 1006300183111280013}
@@ -73,8 +74,10 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 0
   _sightProbeHeight: 1
+  _matchElapsedSecondsStub: 330
   _IsOpen:
     RawValue: 0
+  _OpenerPosition: {x: 0, y: 0, z: 0}
 --- !u!114 &7070500917008681426
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -134,6 +137,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: door_017
       objectReference: {fileID: 0}
+    - target: {fileID: 2333673257055370868, guid: 8becc612189fec346a1145d89d24def2, type: 3}
+      propertyPath: m_Layer
+      value: 3
+      objectReference: {fileID: 0}
     - target: {fileID: 3110034447159616718, guid: 8becc612189fec346a1145d89d24def2, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -184,3 +191,16 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3110034447159616718, guid: 8becc612189fec346a1145d89d24def2, type: 3}
   m_PrefabInstance: {fileID: 3063534211867401027}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &3003282318831735756
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1600039386144769967}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f1e75b5b0249d764eba81c00c0903a2d, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  _kind: 64

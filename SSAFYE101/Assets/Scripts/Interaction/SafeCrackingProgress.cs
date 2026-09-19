@@ -68,15 +68,24 @@ namespace GetOut.Interaction
 
             int strikes = 0;
             int balls = 0;
+            // 개수만이 아니라 <b>어느 자리</b>가 맞았는지도 모은다(UI 요청 2026-09-18 — 자리마다
+            // 스트라이크는 초록, 볼은 연노랑). UI 가 스스로 알아낼 수 없는 값이다: 정답은 비공개다.
+            //
+            // ⚠️ 정답이 새지 않는다 — 실리는 것은 「몇 번째 자리가 맞았나」이지 그 자리의 숫자가
+            // 아니다. 그 숫자는 추측한 본인이 이미 아는 값이다.
+            int strikeMask = 0;
+            int ballMask = 0;
             for (int i = 0; i < guess.Length; i++)
             {
                 if (guess[i] == _secret[i])
                 {
                     strikes++;
+                    strikeMask |= 1 << i;
                 }
                 else if (_secret.IndexOf(guess[i]) >= 0)
                 {
                     balls++;
+                    ballMask |= 1 << i;
                 }
             }
 
@@ -87,7 +96,7 @@ namespace GetOut.Interaction
                 DialMissCount++;
                 beep = DialMissCount % _settings.DialMissesPerBeep == 0;
             }
-            _dialHistory.Add(new SafeDialGuessRecord(guess, strikes, balls));
+            _dialHistory.Add(new SafeDialGuessRecord(guess, strikes, balls, strikeMask, ballMask));
             if (solved)
             {
                 Stage = SafeStage.Lock;
@@ -189,28 +198,51 @@ namespace GetOut.Interaction
             }
         }
 
-        // 정답·추측 공통 형식 검증: 자릿수 일치, 풀 범위 내 숫자, 중복 없음.
-        private static void ValidateCode(in SafeCrackingSettings settings, string code, string paramName)
+        // 정답·추측 공통 형식 검증: 자릿수 일치, 풀 범위 내 숫자, 중복 없음. 판정은 ClassifyCode 한 곳이고, 던지는 판
+        // (ValidateCode — 코어 호출자의 순서·형식 위반)과 던지지 않는 판(IsValidCode — 클라이언트 RPC 입구가 나쁜 입력을
+        // 조용히 버릴 때)이 같은 판정을 쓴다.
+        private enum CodeFault { None, Null, Length, Range, Duplicate }
+
+        public static bool IsValidCode(in SafeCrackingSettings settings, string code) =>
+            ClassifyCode(in settings, code) == CodeFault.None;
+
+        private static CodeFault ClassifyCode(in SafeCrackingSettings settings, string code)
         {
             if (code == null)
             {
-                throw new ArgumentNullException(paramName);
+                return CodeFault.Null;
             }
             if (code.Length != settings.DialDigitCount)
             {
-                throw new ArgumentException($"코드는 {settings.DialDigitCount}자리여야 한다.", paramName);
+                return CodeFault.Length;
             }
             for (int i = 0; i < code.Length; i++)
             {
                 int digit = code[i] - '0';
                 if (digit < settings.DialPoolMin || digit > settings.DialPoolMax)
                 {
-                    throw new ArgumentException($"코드 숫자는 {settings.DialPoolMin}~{settings.DialPoolMax} 범위여야 한다.", paramName);
+                    return CodeFault.Range;
                 }
                 if (code.IndexOf(code[i]) != i)
                 {
-                    throw new ArgumentException("코드 숫자는 중복될 수 없다.", paramName);
+                    return CodeFault.Duplicate;
                 }
+            }
+            return CodeFault.None;
+        }
+
+        private static void ValidateCode(in SafeCrackingSettings settings, string code, string paramName)
+        {
+            switch (ClassifyCode(in settings, code))
+            {
+                case CodeFault.Null:
+                    throw new ArgumentNullException(paramName);
+                case CodeFault.Length:
+                    throw new ArgumentException($"코드는 {settings.DialDigitCount}자리여야 한다.", paramName);
+                case CodeFault.Range:
+                    throw new ArgumentException($"코드 숫자는 {settings.DialPoolMin}~{settings.DialPoolMax} 범위여야 한다.", paramName);
+                case CodeFault.Duplicate:
+                    throw new ArgumentException("코드 숫자는 중복될 수 없다.", paramName);
             }
         }
     }

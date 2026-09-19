@@ -1,0 +1,168 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b11a58205ec3474ca216360e9fa74a8, type: 3}
+  m_Name: ResultShared
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.SharedTableData
+  m_TableCollectionName: Result
+  m_TableCollectionNameGuidString: 618ea02d3f3c6a24fa7a823a1aef46a7
+  m_Entries:
+  - m_Id: 1342558208
+    m_Key: result.match.ended
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1401278464
+    m_Key: result.personal.title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1401278465
+    m_Key: result.return.title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1401278466
+    m_Key: result.return.body
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1401278467
+    m_Key: result.return.action
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1401278468
+    m_Key: result.waiting.title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1401278469
+    m_Key: result.waiting.body
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1401278470
+    m_Key: result.leave.notice
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1401278471
+    m_Key: result.leave.action
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1401278472
+    m_Key: result.confirm.title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1401278473
+    m_Key: result.confirm.hostImpact
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1401278474
+    m_Key: result.confirm.body
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1401278475
+    m_Key: result.confirm.cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1868680253440
+    m_Key: result.context
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1868730585088
+    m_Key: result.context.host
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1868730585089
+    m_Key: result.context.participant
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1868730585090
+    m_Key: result.role.thief
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1868730585091
+    m_Key: result.role.homeowner
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1868730585092
+    m_Key: result.role.you
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41213613166592
+    m_Key: result.outcome.homeowner.win
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41213671886848
+    m_Key: result.outcome.homeowner.lose
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41213671886849
+    m_Key: result.reason.escapeRoutesExhausted
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41213671886850
+    m_Key: result.reason.allThievesRestrained
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41213671886851
+    m_Key: result.reason.allOutcomesSettled
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41213671886852
+    m_Key: result.reason.policeArrived
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41213671886853
+    m_Key: result.personal.victory
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41213671886854
+    m_Key: result.personal.escaped
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41213671886855
+    m_Key: result.personal.arrested
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41213671886856
+    m_Key: result.personal.disconnected
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41213671886857
+    m_Key: result.personal.homeowner.win
+    m_Metadata:
+      m_Items: []
+  - m_Id: 41213671886858
+    m_Key: result.personal.homeowner.lose
+    m_Metadata:
+      m_Items: []
+  - m_Id: 53948447051776
+    m_Key: result.extraction.done
+    m_Metadata:
+      m_Items: []
+  - m_Id: 53948497383424
+    m_Key: result.extraction.none
+    m_Metadata:
+      m_Items: []
+  - m_Id: 60565825638400
+    m_Key: result.failure.title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 60565867581440
+    m_Key: result.failure.body
+    m_Metadata:
+      m_Items: []
+  m_Metadata:
+    m_Items: []
+  m_KeyGenerator:
+    rid: 7577100052259667968
+  references:
+    version: 2
+    RefIds:
+    - rid: 7577100052259667968
+      type: {class: DistributedUIDGenerator, ns: UnityEngine.Localization.Tables, asm: Unity.Localization}
+      data:
+        m_CustomEpoch: 1789612194579

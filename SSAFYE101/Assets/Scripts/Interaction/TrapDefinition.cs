@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 namespace GetOut.Interaction
 {
@@ -12,8 +12,9 @@ namespace GetOut.Interaction
     {
         public readonly TrapKind Kind;
 
-        // 도둑 감지 트리거의 반경. "설치 미리보기에는 함정 외형과 실제 도둑 감지 범위를
-        // 함께 표시한다" — 미리보기와 Host 검증이 같은 값을 써야 한다.
+        // 도둑 감지 트리거의 반경 — **측정에는 쓰지 않는다**(사용자 결정 2026-09-07: 정의값 안 씀, 프리팹값으로 간다).
+        // 감지 반경의 진실은 실물 프리팹의 감지 트리거(SphereCollider)이고, 미리보기 원반·함정 간격·관통 검사는 설치
+        // 어댑터가 프리팹에서 읽은 값을 쓴다. 이 필드는 프리팹이 없을 때의 후퇴값이자 정의의 완전성 검사(> 0)로만 남는다.
         public readonly float DetectionRadius;
 
         // 이 함정이 붙을 수 있는 표면 분류 집합.
@@ -22,7 +23,51 @@ namespace GetOut.Interaction
         // "설치가 완료된 함정은 1초 동안 작동 준비 상태를 거친 뒤 활성화된다."
         public readonly float ArmingSeconds;
 
-        public readonly TrapEffect Effect;
+        // 밟는 순간, 그 한 명에게. 소모와 돈보따리 강제 드롭이 이 국면에만 있다.
+        public readonly TrapEffect OnTrigger;
+
+        // 남아 있는 동안, 겹친 모두에게. 채우지 않으면(default) 뒤 국면이 없다는 뜻이고,
+        // 이미 걸린 배우가 계속 겹쳐 있어도 아무 일이 일어나지 않는다(레고·바나나).
+        //
+        // 이 자리가 예전의 "체류 중 재적용하는가" 참·거짓을 대신한다. 불리언으로는 두 국면의
+        // 값이 다른 경우를 못 적어서, 앞 국면의 값을 뒤에서 일부만 빼는 종류별 조건문이
+        // 필요해졌다 — 그것이 원문의 하드코딩 금지에 걸린다.
+        public readonly TrapEffect WhileLingering;
+
+        // 한 번 터진 뒤 다시 앞 국면이 열리기까지의 시간(초). 0이면 함정 단위 재무장이
+        // 없다는 뜻이고, 재발동은 배우별 겹침으로만 결정된다.
+        //
+        // <b>모든 함정에 필요할 수 있는 값이다.</b> 어떤 함정도 발동으로 소모되지 않으므로
+        // (원문: "함정은 발동해도 소모되지 않고 자리에 남으며 은닉만 풀린다") 남기는 효과가
+        // 없는 종류도 다시 터지기까지의 간격이 필요하다 — 주먹 기계는 팔이 들어와야 다시
+        // 때릴 수 있고, 어댑터의 배우별 체류 집합은 "다른 도둑이 들어왔다"를 막지 못한다.
+        //
+        // 남기는 효과가 있는 종류(밀가루)에서는 <b>그 효과의 수명이 곧 이 값이다</b> —
+        // 구름이 걷히는 순간이 재무장이라 시계를 따로 두지 않는다.
+        public readonly float RearmSeconds;
+
+        // 함정 단위 재무장을 쓰는가. 값 하나로만 판단한다.
+        public bool HasRearm => RearmSeconds > 0f;
+
+        // 아래에 떨어질 공간을 요구하는가. 바닥이 꺼지는 종류만 참이다.
+        // 이것을 값으로 두는 이유는 판정 코어에 「붕괴면 아래를 본다」 같은 종류별 조건문을
+        // 만들지 않기 위해서다 — 규칙은 정의가 요구하는지와 지점이 만족하는지만 대조한다.
+        public readonly bool RequiresSpaceBelow;
+
+        // <b>부착면 자체를 없애는가.</b> 바닥이 꺼지는 종류만 참이다.
+        //
+        // 감지 반경과 다른 축이다 — 감지 반경은 "누가 걸리는가"(붕괴 0.6m)이고 이쪽은 "무엇이
+        // 사라지는가"(딛고 선 타일 전체, 실측 1.96~4.05m)다. 둘을 한 값으로 쓰면 어느 쪽이든
+        // 틀린다: 반경을 타일만큼 키우면 설치 간격·관통 검사까지 커져 방 한가운데밖에 못 깔고,
+        // 반경대로 두면 <b>설치는 허락했는데 그 타일 위에 선 벽의 밑바닥이 사라진다</b>
+        // (실측 2026-09-14: 벽에서 0.69m 에 깔았더니 3.45m 타일이 꺼져 벽 밑이 통째로 뚫렸다).
+        //
+        // 타일 크기는 자리마다 달라 정의에 숫자로 못 넣는다. 그래서 정의는 "없앤다"만 말하고
+        // 무엇이 없어지는지는 지점이 잰다(SurfaceCarriesWall) — RequiresSpaceBelow 와 같은 문법.
+        public readonly bool RemovesSurface;
+
+        // 뒤 국면이 있는가. 값이 채워졌는지로만 판단한다(TrapEffect.IsInitialized).
+        public bool HasLingering => WhileLingering.IsInitialized;
 
         public bool IsInitialized => Kind != TrapKind.None; // 생성자를 거쳤으면 항상 참
 
@@ -31,7 +76,11 @@ namespace GetOut.Interaction
             float detectionRadius,
             TrapSurfaceKind allowedSurfaces,
             float armingSeconds,
-            TrapEffect effect)
+            TrapEffect onTrigger,
+            TrapEffect whileLingering = default,
+            bool requiresSpaceBelow = false,
+            float rearmSeconds = 0f,
+            bool removesSurface = false)
         {
             if (kind == TrapKind.None)
             {
@@ -51,13 +100,36 @@ namespace GetOut.Interaction
             }
             // 효과 블록이 비어 있으면(default) 이동속도 배수가 0이라 "완전 이동 불가 함정"이
             // 된다. 채워지지 않은 설정이 조용히 최강 함정이 되지 않도록 여기서 막는다.
-            SettingsGuard.ThrowIfDefault(in effect, nameof(effect));
+            // 뒤 국면은 검사하지 않는다 — 거기서는 비어 있음이 "뒤 국면이 없다"는 뜻이고,
+            // 그것이 정상값이다(레고·바나나).
+            SettingsGuard.ThrowIfDefault(in onTrigger, nameof(onTrigger));
+            if (rearmSeconds < 0f)
+            {
+                throw new ArgumentOutOfRangeException(nameof(rearmSeconds), "재무장 시간은 음수일 수 없다.");
+            }
 
             Kind = kind;
             DetectionRadius = detectionRadius;
             AllowedSurfaces = allowedSurfaces;
             ArmingSeconds = armingSeconds;
-            Effect = effect;
+            OnTrigger = onTrigger;
+            WhileLingering = whileLingering;
+            RequiresSpaceBelow = requiresSpaceBelow;
+            RearmSeconds = rearmSeconds;
+            RemovesSurface = removesSurface;
+        }
+
+        // 국면이 요구하는 효과. 뒤 국면이 없는데 Linger를 물으면 거짓 — 호출자는 아무것도
+        // 적용하지 않는다.
+        public bool TryGetEffect(TrapPhase phase, out TrapEffect effect)
+        {
+            if (phase == TrapPhase.Trigger)
+            {
+                effect = OnTrigger;
+                return true;
+            }
+            effect = WhileLingering;
+            return HasLingering;
         }
 
         public bool Allows(TrapSurfaceKind surface)

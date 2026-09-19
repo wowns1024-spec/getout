@@ -3,7 +3,8 @@ using UnityEngine;
 
 namespace GetOut.Interaction.Network
 {
-    // 함정 은닉 뷰 — 준비 상태(1초)에는 전원에게 보이고, 활성화되면 도둑에게만 사라진다
+    // 함정 은닉 뷰 — 준비 상태(1초)에는 전원에게 보이고, 활성화되면 도둑에게만 사라진다.
+    // 한 번 발동하면 다시 전원에게 보인다(발동해도 남는 함정 — 은닉만 풀린다)
     // (집주인에게는 계속 보임 — 설치 순간을 목격한 도둑에게 1초의 정보 기회를 주는 규칙).
     //
     // 판정·장부는 건드리지 않는 표시 전용 층이다. IsArmed는 어댑터가 이미 복제 중이라
@@ -33,7 +34,8 @@ namespace GetOut.Interaction.Network
 
         public override void Render()
         {
-            SetVisible(!(_trap.IsArmed && LocalActorIsThief()));
+            // 발동한 함정은 은닉이 풀려 도둑에게도 보인다(팀 결정 2026-09-04 — 함정은 소모되지 않는다).
+            SetVisible(!(_trap.IsArmed && !_trap.IsRevealed && LocalActorIsThief()));
         }
 
         private bool LocalActorIsThief()
