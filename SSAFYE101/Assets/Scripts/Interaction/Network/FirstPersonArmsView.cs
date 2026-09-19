@@ -1462,6 +1462,16 @@ namespace GetOut.Interaction.Network
         private HeldItemKind _settleKind = (HeldItemKind)255;
 
         // 다음 0.3초 동안 팔을 접는다. 세우기·다시 세우기·손 갈림이 부른다.
+        // 창이 열려 있는가 — 손에 든 것도 이 창 동안 같이 감춘다(HeldItemHandView 가 읽는다,
+        // 사용자 결정 2026-09-20: 팔만 감추면 총이 허공에 뜬다).
+        private bool Settling => Time.time < _settleUntil || Time.frameCount < _settleUntilFrame;
+
+        public static bool IsSettlingOn(GameObject avatar)
+        {
+            FirstPersonArmsView view = avatar != null ? avatar.GetComponent<FirstPersonArmsView>() : null;
+            return view != null && view.Settling;
+        }
+
         private void Settle()
         {
             _settleUntil = Time.time + SettleSeconds;
@@ -1492,7 +1502,7 @@ namespace GetOut.Interaction.Network
                         Settle();
                     }
                 }
-                if (Time.time < _settleUntil || Time.frameCount < _settleUntilFrame)
+                if (Settling)
                 {
                     return false;
                 }

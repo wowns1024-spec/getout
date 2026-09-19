@@ -213,6 +213,7 @@ namespace GetOut.Interaction.Network
             }
             // 팔이 늦게 설 수 있다 — 갈림이 바뀌었으면 그때 다시 건다(안 바뀌면 아무 일도 안 한다).
             ApplyFirstPersonVisibility();
+            ApplySettleHiding();
             ReparentSocketForFirstPerson();
             SyncShadowCopy();
             // 자세는 매 프레임 다시 잡는다 — 애니메이션이 방금 팔을 다시 놓았기 때문이다.
@@ -792,6 +793,7 @@ namespace GetOut.Interaction.Network
 
 
             _hiddenApplied = null;   // 새 모형이니 1인칭 처리를 반드시 다시 건다
+            _settleHidden = null;
             ApplyFirstPersonVisibility();
         }
 
@@ -822,6 +824,33 @@ namespace GetOut.Interaction.Network
             for (int i = 0; i < renderers.Length; i++)
             {
                 renderers[i].shadowCastingMode = mode;
+            }
+        }
+
+        // <b>팔이 안 그려지는 동안에는 손에 든 것도 안 그린다.</b>
+        //
+        // 1인칭 팔은 세운 직후·순간이동 직후 몇 프레임을 쉰다(FirstPersonArmsView 의 정착창) — 그동안
+        // 손에 든 것만 그리면 <b>총이 허공에 뜬 채로</b> 남는다(사용자 지적 2026-09-20). 팔과 같이 쉰다.
+        //
+        // 내 화면에서만 끈다. 그림자 쌍둥이는 진짜 손에 그대로 있으므로 남의 화면과 그림자는 안 바뀐다.
+        private bool? _settleHidden;
+
+        private void ApplySettleHiding()
+        {
+            if (_model == null || _networkObject == null || !_networkObject.HasInputAuthority)
+            {
+                return;
+            }
+            bool hide = FirstPersonArmsView.IsSettlingOn(gameObject);
+            if (_settleHidden.HasValue && _settleHidden.Value == hide)
+            {
+                return;
+            }
+            _settleHidden = hide;
+            Renderer[] renderers = _model.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                renderers[i].enabled = !hide;
             }
         }
 
