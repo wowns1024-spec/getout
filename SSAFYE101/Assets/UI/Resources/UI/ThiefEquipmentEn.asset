@@ -70,6 +70,10 @@ MonoBehaviour:
     m_Localized: Less than a minute until escape closes
     m_Metadata:
       m_Items: []
+  - m_Id: 1199951881
+    m_Localized: -25%
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []
