@@ -363,8 +363,17 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            _shadowSocket.position = (right.position + left.position) * 0.5f;
+            _shadowSocket.position = (right.position + left.position) * 0.5f
+                + transform.up * MoneyBagShadowLift;
         }
+
+        // 자루를 두 손보다 <b>위로</b> 올려 두는 양(m, 3인칭).
+        //
+        // 자루는 아래가 불룩하고 위로 갈수록 좁아진다(매듭). 두 손 한가운데에 그냥 두면 손이 <b>좁은
+        // 윗부분</b> 옆에 서서 손과 자루 사이에 틈이 보였다(사용자 지적 2026-09-20: "오른손이랑 자루가
+        // 살짝 떠 있다"). 손은 그대로 두고 자루만 올려 <b>불룩한 아래쪽</b>이 손 높이에 오게 한다 —
+        // 1인칭도 같은 이유로 같은 값을 따로 둔다(FirstPersonArmsView.MoneyBagLift).
+        private const float MoneyBagShadowLift = 0.08f;
 
         // 두 손 물건의 그림자 쌍둥이 — 진짜 손이 놓인 뒤에 소켓 각도를 박는다(원본과 같은 규약).
         private void PoseShadowSocket()
@@ -1226,7 +1235,8 @@ namespace GetOut.Interaction.Network
                 // x 는 <b>중심선에서 오른쪽으로 벌리는 양</b>이다(0.10 → 0.41, 2026-09-20). 오른손이 중심선에
                 // 서 있고 왼손만 옆으로 뻗어 양팔이 한쪽으로 쏠려 보였다(사용자 지적). 왼손이 오른손에서
                 // 0.22 × 손 축척(≈26cm) 떨어지므로, 오른손을 그 절반만큼 오른쪽으로 보내면 두 손이
-                // 중심선 좌우로 갈라선다 — 자루는 그 한가운데다(CenterShadowSocketBetweenHands).
+                // 중심선 좌우로 갈라선다 — <b>손 자리는 여기서 끝이다</b>(사용자 확인 2026-09-20: "3인칭에서
+                // 손은 만족이야"). 자루를 그 손에 맞추는 값은 CenterShadowSocketBetweenHands 에 있다.
                 case HeldItemKind.MoneyBag:
                     return new Grip(new Vector3(0f, 0.06f, 0.04f), Vector3.zero, 1f,
                         new Vector3(0.41f, -0.75f, 0.45f),

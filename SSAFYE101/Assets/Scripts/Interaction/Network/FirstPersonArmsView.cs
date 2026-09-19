@@ -195,8 +195,12 @@ namespace GetOut.Interaction.Network
         //
         // 벌림도 같이 줄인다. 0.30 은 폭 0.40 짜리 자루를 감싸는 값이었다 — 자루가 좁아진 지금은
         // 두 손이 자루에서 떨어져 허공을 잡는다. 반지름(0.15)보다 조금 넓게 둔다.
-        // y: -0.34 → -0.19 → <b>-0.13</b> (사용자 2026-09-20: "1인칭 돈보따리를 위로 좀 올려봐").
-        public static Vector3 MoneyBagLocal = new Vector3(0f, -0.13f, 0.44f);
+        // y: -0.34 → <b>-0.19</b>. 여기는 <b>두 손</b>이 서는 자리다 — 자루만 올리는 값은 MoneyBagLift 다
+        // (사용자 정정 2026-09-20: "돈보따리를 올리라는 거지 손을 올리라는 게 아니야").
+        public static Vector3 MoneyBagLocal = new Vector3(0f, -0.19f, 0.44f);
+        // 자루를 손보다 얼마나 <b>위로</b> 올려 둘지(m). 손은 그대로 두고 자루만 올라간다 —
+        // 두 손이 자루의 아래쪽을 받쳐 든 그림이 된다.
+        public static float MoneyBagLift = 0.10f;
         public static float MoneyBagHandSpread = 0.20f;
         // 손을 자루보다 조금 뒤(몸 쪽)로 — 손이 자루 앞면을 가리면 「앞면을 보인다」가 무너진다.
         public static float MoneyBagHandBack = 0.05f;
@@ -1208,10 +1212,13 @@ namespace GetOut.Interaction.Network
 
             // 자루는 오른손 소켓의 자식이다 — 두 손 가운데로 보내려면 소켓을 손 안에서 옮긴다.
             // (자루의 각도는 HeldItemHandView.MoneyBagRotation 이 정한다. 여기는 자리만.)
+            //
+            // 손 자리에서 <b>위로</b> 한 번 더 올린다(MoneyBagLift) — 손은 그대로 두고 자루만 올리는 값이다.
             Transform socket = _fpRightHand.Find("HeldItemSocket");
             if (socket != null)
             {
-                socket.localPosition = _fpRightHand.InverseTransformVector(center - _fpRightHand.position);
+                Vector3 bag = center + eye.up * MoneyBagLift;
+                socket.localPosition = _fpRightHand.InverseTransformVector(bag - _fpRightHand.position);
             }
         }
 
