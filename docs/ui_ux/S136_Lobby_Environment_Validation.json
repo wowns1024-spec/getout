@@ -1,0 +1,122 @@
+{
+    "scene": "Assets/Scenes/UI/Lobby.unity",
+    "source": "Assets/Asset/BackgroundProp/Hayq Art/GrantStadium/Scenes/Demo.unity",
+    "unityVersion": "6000.3.22f1",
+    "terrainCount": 1,
+    "colliderCount": 551,
+    "cameraCount": 1,
+    "listenerCount": 1,
+    "sceneCameraLinked": true,
+    "spawnEnabled": true,
+    "limitation": "정적 씬·충돌 및 실제 아바타 포함 2인·5인 Network 회귀 통과. 실제 키보드·마우스 입력과 로비→게임→로비 전환은 별도 수동 QA 필요.",
+    "multiplayerRegression": {
+        "date": "2026-09-10",
+        "testBranch": "feat/S15P21E101-136-lobby-environment",
+        "testCommit": "a9f43a2b7",
+        "overallMain": "6816966a3",
+        "uiDev": "40679570a",
+        "playerFix": "f10807c3d",
+        "hooksAssertions": 34,
+        "windowsBuild": {
+            "result": "Succeeded",
+            "errors": 0,
+            "warnings": 2
+        },
+        "scenarios": [
+            {
+                "peers": 2,
+                "hostLeavesFirst": true,
+                "requireAvatars": true,
+                "checkpoints": 9,
+                "passed": true
+            },
+            {
+                "peers": 5,
+                "hostLeavesFirst": false,
+                "requireAvatars": true,
+                "checkpoints": 10,
+                "passed": true
+            }
+        ],
+        "avatarContract": {
+            "avatarCountMatchesPlayers": true,
+            "oneLocalAuthorityPerPeer": true,
+            "positionsDistinct": true,
+            "allAboveGround": true,
+            "enabledCameraPerPeer": 1,
+            "enabledAudioListenerPerPeer": 1,
+            "environmentCameraDisabledWithAvatar": true,
+            "leaveAndReentryPassed": true
+        },
+        "resolvedIssue": "S15P21E101-295",
+        "covered": "방 생성·참가, 실제 아바타 스폰, 명부·역할·준비 동기화, 준비 취소·복구, SelfLeft·HostLeft, 메뉴 복구, 재입장",
+        "notCovered": "실제 키보드·마우스 이동·시점 입력, 로비→게임→로비 복귀, 실제 렌더 성능·화면비"
+    },
+    "spawns": [
+        {
+            "name": "LobbySpawnPoint_00",
+            "order": 0,
+            "role": "Any",
+            "position": {
+                "x": 1820.807861328125,
+                "y": 2.8772575855255129,
+                "z": 1822.0067138671875
+            },
+            "ground": "SM_Football_Field",
+            "groundY": 1.727257490158081,
+            "capsuleClear": true
+        },
+        {
+            "name": "LobbySpawnPoint_01",
+            "order": 1,
+            "role": "Any",
+            "position": {
+                "x": 1823.807861328125,
+                "y": 2.875823497772217,
+                "z": 1822.0067138671875
+            },
+            "ground": "SM_Football_Field",
+            "groundY": 1.7258235216140748,
+            "capsuleClear": true
+        },
+        {
+            "name": "LobbySpawnPoint_02",
+            "order": 2,
+            "role": "Any",
+            "position": {
+                "x": 1826.807861328125,
+                "y": 2.875840187072754,
+                "z": 1822.0067138671875
+            },
+            "ground": "SM_Football_Field",
+            "groundY": 1.7258402109146119,
+            "capsuleClear": true
+        },
+        {
+            "name": "LobbySpawnPoint_03",
+            "order": 3,
+            "role": "Any",
+            "position": {
+                "x": 1829.807861328125,
+                "y": 2.875823497772217,
+                "z": 1822.0067138671875
+            },
+            "ground": "SM_Football_Field",
+            "groundY": 1.7258235216140748,
+            "capsuleClear": true
+        },
+        {
+            "name": "LobbySpawnPoint_04",
+            "order": 4,
+            "role": "Any",
+            "position": {
+                "x": 1832.807861328125,
+                "y": 2.8772571086883547,
+                "z": 1822.0067138671875
+            },
+            "ground": "SM_Football_Field",
+            "groundY": 1.7272570133209229,
+            "capsuleClear": true
+        }
+    ]
+}

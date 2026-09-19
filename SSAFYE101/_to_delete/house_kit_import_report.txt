@@ -1,0 +1,9 @@
+모델 에셋 총 120개 발견.
+머티리얼: 검사 299, 변환 0, 이미URP 299, 실패 0
+Stacked prefab created: Assets/GistLevelDesigner/Sample/PrefabsSources/HouseWall_Straight.prefab (Base=True, Main=True, Top=True)
+Stacked prefab created: Assets/GistLevelDesigner/Sample/PrefabsSources/HouseWall_Curved_Small.prefab (Base=True, Main=True, Top=True)
+Stacked prefab created: Assets/GistLevelDesigner/Sample/PrefabsSources/HouseWall_Curved_Large.prefab (Base=True, Main=True, Top=True)
+Stacked prefab created: Assets/GistLevelDesigner/Sample/PrefabsSources/HouseWall_Inner_Joint.prefab (Base=True, Main=True, Top=True)
+WALLS(wallShapeEntries)에 6개 등록.
+Floor added: Structure_Floor (size=1)
+OBJECTS에 104개 등록 (중복 1). OBJECTS 총 224개.

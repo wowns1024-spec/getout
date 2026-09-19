@@ -1,0 +1,304 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9620f8c34305754d8cc9a7e49e852d9, type: 3}
+  m_Name: SettingsEn
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.StringTable
+  m_LocaleId:
+    m_Code: en
+  m_SharedData: {fileID: 11400000, guid: 48d9f309a04ae1448b3700c5034002b7, type: 2}
+  m_Metadata:
+    m_Items: []
+  m_TableData:
+  - m_Id: 1237700608
+    m_Localized: Settings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837952
+    m_Localized: Back
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837953
+    m_Localized: Return to game menu
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837954
+    m_Localized: The match continues while you change settings.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837955
+    m_Localized: Graphics
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837956
+    m_Localized: Audio
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837957
+    m_Localized: Controls
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837958
+    m_Localized: Gameplay
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837959
+    m_Localized: Display
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837960
+    m_Localized: Rendering
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837961
+    m_Localized: Interface
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837962
+    m_Localized: Camera
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837963
+    m_Localized: Volume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837964
+    m_Localized: Accessibility
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837965
+    m_Localized: Mouse
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837966
+    m_Localized: Keyboard
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837967
+    m_Localized: Resolution
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837968
+    m_Localized: Choose the game resolution.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837969
+    m_Localized: Display mode
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837970
+    m_Localized: Choose fullscreen or windowed mode.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837971
+    m_Localized: Graphics quality
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837972
+    m_Localized: Quality presets available in this build.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837973
+    m_Localized: Mobile
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837974
+    m_Localized: PC
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837975
+    m_Localized: Windowed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837976
+    m_Localized: Borderless fullscreen
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837977
+    m_Localized: Fullscreen
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837978
+    m_Localized: Language
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837979
+    m_Localized: Choose the menu and guide language.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837980
+    m_Localized: "\uD55C\uAD6D\uC5B4"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837981
+    m_Localized: English
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837982
+    m_Localized: Motion blur
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837983
+    m_Localized: Field of view
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837984
+    m_Localized: Camera shake
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837985
+    m_Localized: Master volume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837986
+    m_Localized: Music volume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837987
+    m_Localized: Sound effects volume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837988
+    m_Localized: Subtitles
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837989
+    m_Localized: Mouse sensitivity
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837990
+    m_Localized: Key bindings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837991
+    m_Localized: This setting is not available yet.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837992
+    m_Localized: "\u2014"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837993
+    m_Localized: Available in the Windows game build.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837994
+    m_Localized: Applied and saved.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837995
+    m_Localized: Previous display restored.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837996
+    m_Localized: Restoring the previous display.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837997
+    m_Localized: Could not save. Select the setting again.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837998
+    m_Localized: Could not apply the change.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837999
+    m_Localized: Could not confirm display restoration.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838000
+    m_Localized: Saving is locked to protect settings from a newer version.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838001
+    m_Localized: Using startup settings because saved settings could not be read.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838002
+    m_Localized: Restore defaults
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838003
+    m_Localized: Restore startup settings?
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838004
+    m_Localized: 'Restore quality and display values from before loading saved settings.
+
+      Display
+      changes require confirmation.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838005
+    m_Localized: 'Restore the language from before loading saved settings.
+
+      Other
+      settings stay unchanged.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838006
+    m_Localized: Cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838007
+    m_Localized: Retry
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838008
+    m_Localized: Keep changes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838009
+    m_Localized: Revert
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838010
+    m_Localized: Keep these display settings?
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838011
+    m_Localized: "{0}\n\u2192 {1}\nReverts in 15 seconds unless you keep these changes."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838012
+    m_Localized: Reverting in
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838013
+    m_Localized: '{0} s'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838014
+    m_Localized: "Paused \xB7 resumes when the game is focused"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1106847251943424
+    m_Localized: '{0}%'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1106847298080768
+    m_Localized: Sound is not connected in this scene.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1106847298080769
+    m_Localized: The volume could not be read. Check the mixer wiring.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1131967446110208
+    m_Localized: 'Volume returns to its defaults.
+
+      Other categories will stay
+      unchanged.'
+    m_Metadata:
+      m_Items: []
+  references:
+    version: 2
+    RefIds: []

@@ -1,0 +1,119 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9620f8c34305754d8cc9a7e49e852d9, type: 3}
+  m_Name: InteractionEn
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.StringTable
+  m_LocaleId:
+    m_Code: en
+  m_SharedData: {fileID: 11400000, guid: 731532e3d63aae44b9e331a5ebae28b9, type: 2}
+  m_Metadata:
+    m_Items: []
+  m_TableData:
+  - m_Id: 763744256
+    m_Localized: Interact
+    m_Metadata:
+      m_Items: []
+  - m_Id: 814075904
+    m_Localized: "\xB7 Door"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270208
+    m_Localized: "\xB7 Equipment"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270209
+    m_Localized: "\xB7 Money bag"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270210
+    m_Localized: "\xB7 Safe"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270211
+    m_Localized: "\xB7 Car"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270212
+    m_Localized: "\xB7 Sewer"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 818270213
+    m_Localized: "\xB7 Player"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630411988992
+    m_Localized: Interaction completed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126336
+    m_Localized: Interaction canceled
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126337
+    m_Localized: Interaction denied
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126338
+    m_Localized: Too far away
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126339
+    m_Localized: Line of sight blocked
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126340
+    m_Localized: Already in progress
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126341
+    m_Localized: Required equipment missing
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126342
+    m_Localized: Escape is not open
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126343
+    m_Localized: Escape is closed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356630458126344
+    m_Localized: Cannot proceed in the current state
+    m_Metadata:
+      m_Items: []
+  - m_Id: 363665614557184
+    m_Localized: "Hold \xB7 Rescue teammate"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 363665652305920
+    m_Localized: Rescue complete
+    m_Metadata:
+      m_Items: []
+  - m_Id: 363665652305921
+    m_Localized: Rescue canceled
+    m_Metadata:
+      m_Items: []
+  - m_Id: 363665652305922
+    m_Localized: Rescue denied
+    m_Metadata:
+      m_Items: []
+  - m_Id: 363665652305923
+    m_Localized: Scissors required
+    m_Metadata:
+      m_Items: []
+  - m_Id: 363665652305924
+    m_Localized: "\xB7 Free teammate"
+    m_Metadata:
+      m_Items: []
+  references:
+    version: 2
+    RefIds: []

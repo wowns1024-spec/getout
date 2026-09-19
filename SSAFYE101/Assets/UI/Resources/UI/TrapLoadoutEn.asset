@@ -1,0 +1,191 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9620f8c34305754d8cc9a7e49e852d9, type: 3}
+  m_Name: TrapLoadoutEn
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.StringTable
+  m_LocaleId:
+    m_Code: en
+  m_SharedData: {fileID: 11400000, guid: b6a0f492d817a964bbda7d909711a2b6, type: 2}
+  m_Metadata:
+    m_Items: []
+  m_TableData:
+  - m_Id: 1237700608
+    m_Localized: Homeowner
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1288032256
+    m_Localized: No traps owned
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1288032257
+    m_Localized: No trap selected
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292226560
+    m_Localized: Unknown trap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292226561
+    m_Localized: Lego trap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292226562
+    m_Localized: Banana
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1292226563
+    m_Localized: Slime
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3536079671296
+    m_Localized: Hold to select
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3536113225728
+    m_Localized: Release to select
+    m_Metadata:
+      m_Items: []
+  - m_Id: 3536113225729
+    m_Localized: Center or Esc to cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 99034010603520
+    m_Localized: Punch machine
+    m_Metadata:
+      m_Items: []
+  - m_Id: 99034039963648
+    m_Localized: Floor collapse
+    m_Metadata:
+      m_Items: []
+  - m_Id: 99034039963649
+    m_Localized: Flour sack
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122666971680768
+    m_Localized: Placing
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818112
+    m_Localized: Recovering
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818113
+    m_Localized: Press to cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818114
+    m_Localized: Release to cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818115
+    m_Localized: Trap placed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818116
+    m_Localized: Trap recovered
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818117
+    m_Localized: Interrupted
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818118
+    m_Localized: Progress reset
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818119
+    m_Localized: Cannot place
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818120
+    m_Localized: Cannot recover
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818121
+    m_Localized: Recover trap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818122
+    m_Localized: Hold to recover
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818123
+    m_Localized: Can place
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818124
+    m_Localized: Press to place
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818125
+    m_Localized: Trap inventory is full
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818126
+    m_Localized: Move closer
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818127
+    m_Localized: Line of sight blocked
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818128
+    m_Localized: No traps owned
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818129
+    m_Localized: Too close to another trap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818130
+    m_Localized: Too close to a player
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818131
+    m_Localized: Detection area obstructed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818132
+    m_Localized: Placement limit reached
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818133
+    m_Localized: Put down the money bag
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818134
+    m_Localized: Already in progress
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818135
+    m_Localized: Aim at another surface
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667017818136
+    m_Localized: Unavailable right now
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667022012416
+    m_Localized: Arming
+    m_Metadata:
+      m_Items: []
+  - m_Id: 122667022012417
+    m_Localized: '{0}s'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 847360561631232
+    m_Localized: Bounce pad
+    m_Metadata:
+      m_Items: []
+  references:
+    version: 2
+    RefIds: []

@@ -1,0 +1,76 @@
+S297 검증 기록 — 2026-09-11
+Unity 6000.3.22f1 / 실행 프로젝트 C:\w-t-main\SSAFYE101
+EditMode: 총 428, 통과 428, 실패 0, 건너뜀 0. GetOut.Tests.EditMode + GetOut.Network.Tests.
+원본 XML: C:\Users\SSAFY\AppData\Local\Temp\s297-editmode.xml
+최종 visual / hooks / host 프로세스 종료 코드: 각각 0.
+실제 온라인 참가자는 Host 1명. 오프라인 주입 이미지의 Player1~5는 참가자가 아님.
+
+검사 로그: s297-design-check.log
+[UI-297] PASS: 반응형 가장자리 HUD, 승인 아이콘, 실제 수량, 3종 휠, Countdown HUD 숨김
+
+검사 로그: s297-final-visual.log
+[UI-103] PASS: 7개 화면/Overlay × 한영, 실제 글꼴·고정 크기·줄바꿈·버튼 규격.
+[S297-REVIEW] PASS: 휠 72° 경계·126px 중앙 취소, N=2/3/5/8 모든 슬롯 표시/입력 일치.
+[S297-REVIEW] CAPTURE offline-homeowner-waiting-ko 1920x1080
+[S297-REVIEW] CAPTURE offline-homeowner-ready-ko 1920x1080
+[S297-REVIEW] CAPTURE offline-thief-waiting-ko 1920x1080
+[S297-REVIEW] CAPTURE offline-wheel-ko 1920x1080
+[S297-REVIEW] CAPTURE offline-thief-waiting-en 1920x1080
+[S297-REVIEW] CAPTURE offline-16x10-en 1728x1080
+[S297-REVIEW] CAPTURE offline-4x3-en 1440x1080
+[S297-REVIEW] CAPTURE offline-hover-focus-en 1920x1080
+[S297-REVIEW] CAPTURE offline-pressed-en 1920x1080
+[S297-REVIEW] CAPTURE offline-countdown-en 1920x1080
+[S297-REVIEW] PASS: 아이콘 연결, 한영·역할·준비·휠·화면비 표본. 오프라인 주입 검사이며 멀티플레이 완료 아님.
+
+검사 로그: s297-final-hooks.log
+[UI-136-HOOKS] OK: 로비 단독 미리보기
+[UI-136-HOOKS] OK: 메인 메뉴 취득
+[UI-136-HOOKS] OK: 초기 환경 카메라/리스너
+[UI-136-HOOKS] OK: 모달 닫아도 메뉴 포커스 유지
+[UI-136-HOOKS] OK: 아바타 없는 로비 버튼 허용
+[UI-136-HOOKS] OK: 다른 씬 Ready 무시
+[UI-136-HOOKS] OK: Ready 환경 카메라/리스너 끄기
+[UI-136-HOOKS] OK: 외부 재활성 뒤 프레임 끝에 중복 카메라/리스너 복구
+[UI-136-HOOKS] OK: 준비된 아바타 HUD는 입력을 잠그지 않음
+[UI-136-HOOKS] OK: 조작 모드 버튼 차단
+[UI-136-HOOKS] OK: 조작 모드 키보드 선택 제거
+[UI-136-HOOKS] OK: Esc UI 모드
+[UI-136-HOOKS] OK: Esc 모달 닫기 우선
+[UI-136-HOOKS] OK: UI 모드 위 휠 취득
+[UI-136-HOOKS] OK: 휠 닫아도 UI 모드 유지
+[UI-136-HOOKS] OK: Esc 조작 복귀
+[UI-136-HOOKS] OK: 조작 위 휠 취득
+[UI-136-HOOKS] OK: 휠 닫기 해제
+[UI-136-HOOKS] OK: 창 포커스 상실 시 홀드 정리
+[UI-136-HOOKS] OK: 비활성 동안 놓친 홀드 정리
+[UI-136-HOOKS] OK: 외부 요청 유지
+[UI-136-HOOKS] OK: UI 요청 누수 없음
+[UI-136-HOOKS] OK: 카운트다운 로컬 잠금
+[UI-136-HOOKS] OK: Esc 카운트다운 우회 불가
+[UI-136-HOOKS] OK: 카운트다운 취소 복원
+[UI-136-HOOKS] OK: 씬 이동 중 잠금
+[UI-136-HOOKS] OK: 재진입 UI 모드 초기화
+[UI-136-HOOKS] OK: 다른 씬 Lost 무시
+[UI-136-HOOKS] OK: Lost 환경/버튼 복원
+[UI-136-HOOKS] OK: OnDisable 해제
+[UI-136-HOOKS] OK: 늦은 구독 IsReady 초기 동기화
+[UI-136-HOOKS] OK: UI 모드 중 비활성 해제
+[UI-136-HOOKS] OK: 재활성 시 UI 모드 복원
+[UI-136-HOOKS] OK: 파괴 시 해제
+[UI-136-HOOKS] PASS: 34 assertions. 실제 키 입력/Network 아바타/Host+Client 검증은 별도.
+
+검사 로그: s297-final-host.log
+[BootstrapSetup] PASS: 빌드 순서, 프리팹 연결, 서비스 참조, 로더 설정, 기존 로비 바인더
+[BootstrapSmoke] ENTRY PASS: Lobby 진입, 영구 서비스 1개, 세션 준비, 바인더 연결, Preview 해제, Canvas/입력 모듈, 생성/참가 버튼 활성, Bootstrap 언로드
+[BootstrapSmoke] FOCUS PASS: 생성/참가 복원, 비활성 유지, 다른 선택/선택 해제 보존, 팝업/입력창 보호, 메뉴 복귀, 요청 상태 전환
+[BootstrapSmoke] HOST: UI 버튼으로 임시 방 생성을 요청했습니다. 방 코드/계정 설정은 기록하지 않습니다.
+[BootstrapSmoke] HOST DATA PASS: 세션 성공, Host 1인, 실제 방 코드 UI 반영, 시작 제한 확인
+[BootstrapSmoke] S297 PASS: 실제 온라인 장비 HUD, KeyUp 누락 시 홀드 정리. 실제 장시간 키 홀드는 별도.
+[BootstrapSmoke] HOST LEAVE PASS: 임시 방 종료, 메인 메뉴 복귀, 세션 재시도 가능 확인
+[BootstrapSmoke] PASS: Lobby 진입, 서비스 1개 유지, 세션 준비, 바인더 연결, Preview 해제, Canvas/포커스 확인
+
+보존: 실행 전 manifest SHA-256과 기존 사용자 설정·폰트 12/12 일치.
+Unity가 검사 중 추가한 3개 NotoSansKR 폰트 feature cache는 post-ui 별도 백업 후 실행 전 바이트로 복원.
+기존 SSAFYE101/test/ 미수정. 구현·테스트 브랜치 및 HEAD 불변. 커밋/push/병합/원격 동기화 없음.
+캡처: 실제 편집기 10개 + 단독 로비 주입 10개. 자세한 한계와 시점은 REVIEW.md 참조.

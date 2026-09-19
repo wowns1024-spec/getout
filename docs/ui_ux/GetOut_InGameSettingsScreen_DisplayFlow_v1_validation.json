@@ -1,0 +1,335 @@
+{
+  "task": "S15P21E101-291",
+  "latestStaticQa": "GetOut_InGameSettingsScreen_QA_v1_validation.json",
+  "date": "2026-09-10",
+  "userApproved": true,
+  "approvalDate": "2026-09-10",
+  "runtimeTested": false,
+  "pngCount": 8,
+  "allPngsVisuallyReviewed": true,
+  "frames": [
+    {
+      "id": "1085:17240",
+      "name": "In-game Settings / Display Confirm 15s / KO · S291",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "horizontalOverflow": [],
+      "resolution": "2560 × 1440",
+      "controlState": "Default",
+      "focusInsideViewport": true,
+      "timer": {
+        "label": "15초",
+        "core": "465:2809",
+        "coreWidth": 576,
+        "fillWidth": 576,
+        "ratio": 1
+      },
+      "modal": {
+        "id": "1085:17595",
+        "w": 640,
+        "h": 338,
+        "focus": "Revert",
+        "insidePanel": true,
+        "warningVisible": true,
+        "copy": [
+          "화면 설정을 유지할까요?",
+          "화면이 정상적으로 보이면 변경을 유지하세요.\n선택하지 않으면 이전 설정으로 자동 복구됩니다.",
+          "자동 복구까지",
+          "15초",
+          "되돌리기",
+          "되돌리기",
+          "변경 유지",
+          "변경 유지"
+        ]
+      },
+      "toast": null
+    },
+    {
+      "id": "1085:17417",
+      "name": "In-game Settings / Display Confirm 15s / EN · S291",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "horizontalOverflow": [],
+      "resolution": "2560 × 1440",
+      "controlState": "Default",
+      "focusInsideViewport": true,
+      "timer": {
+        "label": "15 s",
+        "core": "465:2809",
+        "coreWidth": 576,
+        "fillWidth": 576,
+        "ratio": 1
+      },
+      "modal": {
+        "id": "1085:17623",
+        "w": 640,
+        "h": 338,
+        "focus": "Revert",
+        "insidePanel": true,
+        "warningVisible": true,
+        "copy": [
+          "Keep these display settings?",
+          "Keep the changes if the screen looks right.\nOtherwise, your previous settings will be restored automatically.",
+          "Reverting in",
+          "15 s",
+          "Revert",
+          "Revert",
+          "Keep changes",
+          "Keep changes"
+        ]
+      },
+      "toast": null
+    },
+    {
+      "id": "1085:17650",
+      "name": "In-game Settings / Display Confirm 1s / KO · S291",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "horizontalOverflow": [],
+      "resolution": "2560 × 1440",
+      "controlState": "Default",
+      "focusInsideViewport": true,
+      "timer": {
+        "label": "1초",
+        "core": "1001:9606",
+        "coreWidth": 576,
+        "fillWidth": 38.400001525878906,
+        "ratio": 0.06666666931576198
+      },
+      "modal": {
+        "id": "1085:17677",
+        "w": 640,
+        "h": 338,
+        "focus": "Revert",
+        "insidePanel": true,
+        "warningVisible": true,
+        "copy": [
+          "화면 설정을 유지할까요?",
+          "화면이 정상적으로 보이면 변경을 유지하세요.\n선택하지 않으면 이전 설정으로 자동 복구됩니다.",
+          "자동 복구까지",
+          "1초",
+          "되돌리기",
+          "되돌리기",
+          "변경 유지",
+          "변경 유지"
+        ]
+      },
+      "toast": null
+    },
+    {
+      "id": "1085:17854",
+      "name": "In-game Settings / Display Confirm 1s / EN · S291",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "horizontalOverflow": [],
+      "resolution": "2560 × 1440",
+      "controlState": "Default",
+      "focusInsideViewport": true,
+      "timer": {
+        "label": "1 s",
+        "core": "1001:9606",
+        "coreWidth": 576,
+        "fillWidth": 38.400001525878906,
+        "ratio": 0.06666666931576198
+      },
+      "modal": {
+        "id": "1085:17881",
+        "w": 640,
+        "h": 338,
+        "focus": "Revert",
+        "insidePanel": true,
+        "warningVisible": true,
+        "copy": [
+          "Keep these display settings?",
+          "Keep the changes if the screen looks right.\nOtherwise, your previous settings will be restored automatically.",
+          "Reverting in",
+          "1 s",
+          "Revert",
+          "Revert",
+          "Keep changes",
+          "Keep changes"
+        ]
+      },
+      "toast": null
+    },
+    {
+      "id": "1085:18058",
+      "name": "In-game Settings / Display Kept / KO · S291",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "horizontalOverflow": [],
+      "resolution": "2560 × 1440",
+      "controlState": "Focus",
+      "focusInsideViewport": true,
+      "timer": null,
+      "modal": null,
+      "toast": null
+    },
+    {
+      "id": "1085:18245",
+      "name": "In-game Settings / Display Kept / EN · S291",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "horizontalOverflow": [],
+      "resolution": "2560 × 1440",
+      "controlState": "Focus",
+      "focusInsideViewport": true,
+      "timer": null,
+      "modal": null,
+      "toast": null
+    },
+    {
+      "id": "1085:18432",
+      "name": "In-game Settings / Display Reverted / KO · S291",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "horizontalOverflow": [],
+      "resolution": "1920 × 1080",
+      "controlState": "Focus",
+      "focusInsideViewport": true,
+      "timer": null,
+      "modal": null,
+      "toast": {
+        "id": "1085:21148",
+        "message": "이전 화면 설정으로 복구했습니다.",
+        "w": 400,
+        "h": 60,
+        "insideCanvas": true,
+        "overlapsWarning": false,
+        "overlapsHeader": false
+      }
+    },
+    {
+      "id": "1085:18619",
+      "name": "In-game Settings / Display Reverted / EN · S291",
+      "canvas": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "horizontalOverflow": [],
+      "resolution": "1920 × 1080",
+      "controlState": "Focus",
+      "focusInsideViewport": true,
+      "timer": null,
+      "modal": null,
+      "toast": {
+        "id": "1085:21155",
+        "message": "Previous display settings restored.",
+        "w": 400,
+        "h": 60,
+        "insideCanvas": true,
+        "overlapsWarning": false,
+        "overlapsHeader": false
+      }
+    }
+  ],
+  "scrollbar": [
+    {
+      "bar": "1087:4968",
+      "thumb": "I1087:4968;982:8318",
+      "y": 0,
+      "height": 595.0208129882812,
+      "trackHeight": 676,
+      "paddingBottom": 80.97916412353516
+    },
+    {
+      "bar": "1087:4971",
+      "thumb": "I1087:4971;982:8318",
+      "y": 0,
+      "height": 595.0208129882812,
+      "trackHeight": 676,
+      "paddingBottom": 80.97916412353516
+    },
+    {
+      "bar": "1087:4974",
+      "thumb": "I1087:4974;982:8318",
+      "y": 0,
+      "height": 595.0208129882812,
+      "trackHeight": 676,
+      "paddingBottom": 80.97916412353516
+    },
+    {
+      "bar": "1087:4977",
+      "thumb": "I1087:4977;982:8318",
+      "y": 0,
+      "height": 595.0208129882812,
+      "trackHeight": 676,
+      "paddingBottom": 80.97916412353516
+    },
+    {
+      "bar": "1087:4980",
+      "thumb": "I1087:4980;982:8318",
+      "y": 0,
+      "height": 595.0208129882812,
+      "trackHeight": 676,
+      "paddingBottom": 80.97916412353516
+    },
+    {
+      "bar": "1087:4983",
+      "thumb": "I1087:4983;982:8318",
+      "y": 0,
+      "height": 595.0208129882812,
+      "trackHeight": 676,
+      "paddingBottom": 80.97916412353516
+    },
+    {
+      "bar": "1087:4986",
+      "thumb": "I1087:4986;982:8318",
+      "y": 0,
+      "height": 595.0208129882812,
+      "trackHeight": 676,
+      "paddingBottom": 80.97916412353516
+    },
+    {
+      "bar": "1087:4989",
+      "thumb": "I1087:4989;982:8318",
+      "y": 0,
+      "height": 595.0208129882812,
+      "trackHeight": 676,
+      "paddingBottom": 80.97916412353516
+    }
+  ],
+  "limitations": [
+    "정적 시안이며 실제 타이머·해상도 변경·복구·입력 차단·저장 미검증",
+    "중립 배경으로 실제 경기 대비 미검증",
+    "기존 그래픽 기본 화면 스크롤바 및 오디오·그래픽 경고 정렬은 후속 보정"
+  ]
+}
