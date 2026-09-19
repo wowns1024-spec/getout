@@ -163,14 +163,18 @@ namespace GetOut.Interaction.Network
         // 겨누는 방향은 언제나 카메라 정면이라 총열은 화면 가운데로 수렴한다. 왼손 자리는 3인칭의 SupportLocal
         // (총 기준 받침 자리)을 그대로 쓴다 — 총열 위의 어디를 받치는지는 총마다 정해져 있다.
         // 소총은 오른팔을 접고 왼팔을 뻗어야 왼손이 총열 밑 앞쪽을 받친다 — 팔 길이가 같으니 오른손이 어깨 가까이
-        // 있어야 왼손이 그만큼 앞으로 나간다. 3인칭의 받침 자리(오른손 앞 37cm)는 이 팔로는 못 닿아 절반쯤(RifleSupportStretch)만
-        // 쓴다. 권총은 두 손을 모아 앞으로 곧게 뻗는다(사용자 요청: 손을 0.5 까지, 양쪽 대칭으로 손잡이를 감쌈).
+        // 있어야 왼손이 그만큼 앞으로 나간다. 3인칭의 받침 자리(오른손 앞 37cm)에 대한 배수가 RifleSupportStretch 다.
+        // 권총은 두 손을 모아 앞으로 곧게 뻗는다(사용자 요청: 손을 0.5 까지, 양쪽 대칭으로 손잡이를 감쌈).
         // y -0.25: 오른손만 3cm 더 아래(사용자 요청 2026-09-17). 총과 왼손은 GunLiftInHand 3cm 로 되올려 제자리.
         public static Vector3 RifleHandLocal = new Vector3(0.12f, -0.25f, 0.40f);
         public static Vector3 PistolHandLocal = new Vector3(0.03f, -0.25f, 0.50f);
-        public static float RifleSupportStretch = 0.90f;
+        // 0.90 → 1.50(사용자 요청 2026-09-19). 한때 「이 팔로는 못 닿으니 절반쯤만」이라고 적어 두었는데,
+        // 팔이 다 펴지면 IK 가 목표 방향으로 곧게 뻗을 뿐이라 못 닿는 것이 틀어지지는 않는다 — 화면에서
+        // 왼팔이 총열을 따라 더 멀리 나가 보이는 쪽을 골랐다.
+        public static float RifleSupportStretch = 1.50f;
         // 왼손을 총열보다 더 아래로(m) — 받침 자리 그대로면 왼 주먹이 총몸과 겹친다(사용자 지적 2026-09-17).
-        public static float RifleSupportDrop = 0.03f;
+        // 0.03 → 0.07(사용자 요청 2026-09-19): 왼손을 더 뻗은 만큼 총몸에 다시 붙어서 더 내린다.
+        public static float RifleSupportDrop = 0.07f;
         // 총을 주먹 위로 띄우는 양(손 +Z = 총의 위, m) — 주먹이 총을 감싸는 게 아니라 총이 주먹 위에 얹히게.
         // 1인칭 소켓에만 건다(3인칭 손은 축이 달라 같은 값이 다른 곳으로 간다).
         public static float GunLiftInHand = 0.03f;
@@ -181,6 +185,14 @@ namespace GetOut.Interaction.Network
         public static float GunSideGap = 0.06f;
         // 손가락이 앞에서 안쪽으로 꺾이는 각도. 0 이면 손가락이 정면, 90 이면 정확히 안쪽(손목이 너무 꺾여 보인다).
         public static float GunGripInwardDegrees = 40f;
+
+        // <b>돈보따리 자리(카메라 기준 m)와 두 손을 그 좌우로 벌리는 양.</b> 자루의 <b>아래</b>가 이 자리에
+        // 오고(재서 맞춘 물건은 경계의 바닥 가운데를 소켓 자리에 둔다) 몸집은 그 위로 선다 — 배 앞에 안은 그림이다.
+        // 벌림이 자루 반지름(0.40의 절반)보다 조금 작아야 손이 자루에 닿아 보인다.
+        public static Vector3 MoneyBagLocal = new Vector3(0f, -0.34f, 0.44f);
+        public static float MoneyBagHandSpread = 0.17f;
+        // 손을 자루보다 조금 뒤(몸 쪽)로 — 손이 자루 앞면을 가리면 「앞면을 보인다」가 무너진다.
+        public static float MoneyBagHandBack = 0.05f;
 
         // 왼팔은 한 손 도구를 들었을 때 화면 밖으로 내린다 — 팔 길이 배수로 어깨 아래·살짝 뒤.
         private const float LeftArmDropLength = 0.95f;
@@ -254,9 +266,9 @@ namespace GetOut.Interaction.Network
         // 젖히는 각도 — 총구가 들리는 만큼이다(사용자 요청 2026-09-18 "총구도 팔에 맞게 젖히게").
         // 총과 두 손이 <b>같은 각도로</b> 돌아 팔이 총을 따라간다. 너무 키우면 총이 하늘을 보고 조준선이 없어진다.
         //
-        // 9도로 넣었다가 15도로 올렸다(사용자 확인: 화면에서 너무 얌전했다). 실기에서 잰 값은 설정 각도보다
-        // 한 도쯤 작다 — 손을 IK 로 다시 풀면서 조금 깎인다.
-        public static float RecoilPitchDegrees = 15f;
+        // 9 → 15 → <b>25</b> 로 올렸다(사용자 요청 2026-09-19: "손에 맞게 더 키우기, 15도라면 25도로").
+        // 실기에서 잰 값은 설정 각도보다 한 도쯤 작다 — 손을 IK 로 다시 풀면서 조금 깎인다.
+        public static float RecoilPitchDegrees = 25f;
 
         // 원본 렌더러와 그 짝으로 세운 팔 렌더러. 원본이 꺼지면 팔도 꺼져야 해서 짝을 들고 있는다.
         private readonly struct Pair
@@ -386,6 +398,14 @@ namespace GetOut.Interaction.Network
             FirstPersonArmsView view = avatar != null ? avatar.GetComponent<FirstPersonArmsView>() : null;
             hand = view != null && view._built ? view._fpRightHand : null;
             return hand != null;
+        }
+
+        // 1인칭 팔이 매달린 <b>눈</b>(없으면 null). 손에 든 것의 「위·앞」 기준이 세계가 아니라 이 눈이라서
+        // HeldItemHandView 가 읽는다 — 리그가 카메라 자식이므로 그 손의 틀은 눈의 틀이다.
+        public static Transform TryGetEye(GameObject avatar)
+        {
+            FirstPersonArmsView view = avatar != null ? avatar.GetComponent<FirstPersonArmsView>() : null;
+            return view != null && view._built && view._eye != null ? view._eye.transform : null;
         }
 
         // LateUpdate 인 이유는 HeldItemHandView 와 같다 — 아바타 모델이 늦게 붙을 수 있어서, 설 때까지
@@ -691,10 +711,14 @@ namespace GetOut.Interaction.Network
             bool twoHanded = HeldItemHandView.IsTwoHanded(kind);
             if (_bones.Count > 0 && _bones[0].Copy != null)
             {
-                // 골격 뿌리(사슬 뿌리)는 리그 밑 원점이 기본 — 총일 때만 앞으로.
+                // 골격 뿌리(사슬 뿌리)는 리그 밑 원점이 기본 — 두 손 물건(총·돈보따리)일 때만 앞으로.
                 _bones[0].Copy.localPosition = twoHanded ? new Vector3(0f, 0f, GunRigForward) : Vector3.zero;
             }
-            if (twoHanded)
+            if (kind == HeldItemKind.MoneyBag)
+            {
+                PoseMoneyBag();
+            }
+            else if (twoHanded)
             {
                 PoseTwoHanded(kind);
             }
@@ -1037,6 +1061,45 @@ namespace GetOut.Interaction.Network
             if (socket != null)
             {
                 socket.localPosition = _fpRightHand.InverseTransformVector(gunOffset);
+            }
+        }
+
+        // <b>돈보따리는 양옆에서 안는다</b>(사용자 지적 2026-09-19: "양팔이 왼쪽으로 향하는 느낌,
+        // 양쪽에서 팔이 뻗어나와 돈보따리 쪽으로 향하게").
+        //
+        // 예전에는 총의 통로를 그대로 탔다(PoseTwoHanded). 그 길은 오른손을 <b>권총 자리</b>(PistolHandLocal,
+        // 화면 가운데에서 3cm 오른쪽)에 놓고 왼손을 「총열 받침 자리 + 벌림」으로 그 옆에 붙인다 — 자루에는
+        // 총열이 없으니 두 손이 가운데에서 5~10cm 사이로 붙고, 둘 다 중심선 왼쪽에 서서 양팔이 한쪽으로
+        // 쏠려 보였다.
+        //
+        // 자루는 겨누는 물건이 아니라 <b>안는 물건</b>이라 기준이 손이 아니라 자루다: 자루 자리를 먼저 정하고
+        // 두 손을 그 좌우 같은 거리에 둔다. 그러면 양팔이 화면 양쪽 아래에서 들어와 가운데로 모인다.
+        private void PoseMoneyBag()
+        {
+            Transform eye = _eye.transform;
+            Vector3 center = eye.TransformPoint(MoneyBagLocal);
+            Vector3 back = eye.forward * MoneyBagHandBack;
+            Vector3 rightHand = center + eye.right * MoneyBagHandSpread - back;
+            Vector3 leftHand = center - eye.right * MoneyBagHandSpread - back;
+            float armLength = Vector3.Distance(_fpRightUpperArm.position, _fpRightLowerArm.position)
+                              + Vector3.Distance(_fpRightLowerArm.position, _fpRightHand.position);
+            // 팔꿈치는 양쪽 다 바깥·아래·뒤 — 팔이 화면 아래 양쪽 모서리에서 들어온다(총과 같은 규약).
+            Vector3 rightElbow = rightHand + (eye.right * 1.0f - eye.up * 0.9f - eye.forward * 0.5f) * armLength;
+            Vector3 leftElbow = leftHand + (-eye.right * 1.0f - eye.up * 0.9f - eye.forward * 0.5f) * armLength;
+            PlaceArm(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, rightHand, rightElbow);
+            PlaceArm(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, leftHand, leftElbow);
+
+            // 손은 자루를 <b>양옆에서</b> 받친다 — 손가락(+Y)이 안쪽(자루 쪽)을 향하고 주먹을 가로지르는
+            // 축(+Z)은 위를 본다. 두 손이 서로를 마주보므로 왼손은 안쪽 방향이 반대다.
+            _fpRightHand.rotation = Quaternion.LookRotation(eye.up, -eye.right);
+            _fpLeftHand.rotation = Quaternion.LookRotation(eye.up, eye.right);
+
+            // 자루는 오른손 소켓의 자식이다 — 두 손 가운데로 보내려면 소켓을 손 안에서 옮긴다.
+            // (자루의 각도는 HeldItemHandView.MoneyBagRotation 이 정한다. 여기는 자리만.)
+            Transform socket = _fpRightHand.Find("HeldItemSocket");
+            if (socket != null)
+            {
+                socket.localPosition = _fpRightHand.InverseTransformVector(center - _fpRightHand.position);
             }
         }
 

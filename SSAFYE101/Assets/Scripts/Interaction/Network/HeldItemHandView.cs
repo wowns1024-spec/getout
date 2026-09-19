@@ -100,6 +100,21 @@ namespace GetOut.Interaction.Network
         private Transform _socket;
         private GameObject _model;
         private HeldItemKind _applied = Unapplied;
+
+        // <b>그림자는 진짜 손이 진다</b>(사용자 지적 2026-09-19: "그림자를 보면 도구는 반영이 안된듯,
+        // 방망이는 휘두를 때는 그래도 따라가긴 함").
+        //
+        // 1인칭 팔이 서면 소켓이 <b>카메라 밑 복제 손</b>으로 옮겨 간다(ReparentSocketForFirstPerson).
+        // 그러면 진짜 몸은 빈손이 되고 몸이 던지는 그림자에도 도구가 없다 — 그림자의 팔만 애니메이션대로
+        // 움직여서 「휘두르면 팔은 따라가는데 도구는 없다」가 된다.
+        //
+        // <b>팔이 쓰는 해법과 같다</b>(FirstPersonArmsView: 원본이 그림자를 지고 사본은 그림자를 끈다).
+        // 다만 여기서는 눈에 보이는 쪽이 사본이므로 방향이 뒤집힌다 — <b>그림자 전용 쌍둥이</b>를 진짜
+        // 손에 하나 더 걸고 그 쌍둥이만 그림자를 진다. 쌍둥이는 3인칭 규칙으로 놓는다(남의 화면에
+        // 보이는 그 자세가 그림자에도 맞다).
+        private Transform _shadowSocket;
+        private GameObject _shadowModel;
+        private HeldItemKind _shadowApplied = Unapplied;
         private AnimatorIkRelay _ikRelay;
         private float _poseWeight;
 
@@ -171,6 +186,7 @@ namespace GetOut.Interaction.Network
             // 팔이 늦게 설 수 있다 — 갈림이 바뀌었으면 그때 다시 건다(안 바뀌면 아무 일도 안 한다).
             ApplyFirstPersonVisibility();
             ReparentSocketForFirstPerson();
+            SyncShadowCopy();
             // 자세는 매 프레임 다시 잡는다 — 애니메이션이 방금 팔을 다시 놓았기 때문이다.
             Animator animator = GetComponentInChildren<Animator>(true);
             bool wantPose = _socket != null && _model != null && GripOf(_applied).TwoHanded;
@@ -200,6 +216,7 @@ namespace GetOut.Interaction.Network
             if (wantPose)
             {
                 ApplyTwoHandedPose(transform, animator, _socket, _applied);
+                PoseShadowSocket();
             }
             KeepMeasuredUpright();
         }
@@ -219,7 +236,14 @@ namespace GetOut.Interaction.Network
         // 그래서 소켓은 손 뼈에 그대로 둔다. 고칠 것은 축이 아니라 <b>각도</b>였다.
         private void ApplyBodyAlignedGrip()
         {
-            if (_socket == null || _model == null)
+            ApplyBodyAlignedGrip(_socket, _model);
+            // 그림자 쌍둥이도 같은 값이다 — 손 뼈 기준이라 어느 손에 달렸든 식이 같다.
+            ApplyBodyAlignedGrip(_shadowSocket, _shadowModel);
+        }
+
+        private void ApplyBodyAlignedGrip(Transform socket, GameObject model)
+        {
+            if (socket == null || model == null)
             {
                 return;
             }
@@ -232,8 +256,8 @@ namespace GetOut.Interaction.Network
             // 소켓의 월드 회전을 덮어써도 그대로 손을 따라간다.
             //
             // 길이 오프셋(z)은 모형이 소켓 안에서 들고 있으므로 자동으로 몸 기준이 된다.
-            _socket.localPosition = new Vector3(0f, GripFor(_applied).LocalPosition.y, 0f);
-            _socket.localRotation = RestCorrection;
+            socket.localPosition = new Vector3(0f, GripFor(_applied).LocalPosition.y, 0f);
+            socket.localRotation = RestCorrection;
         }
 
         // 손 뼈 위에 얹는 <b>고정 보정</b> — 쥔 각도를 「자연스러운 자리」로 한 번 돌려 둔다.
@@ -268,6 +292,14 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
+            Quaternion want = BodyAimRotation();
+            ApplyGripRotations(rightHand, _socket, want, _poseWeight);
+            ApplyGripRotations(rightHand, _shadowSocket, want, _poseWeight);
+        }
+
+        // 3인칭 조준 각도 — 손목 갈래와 그림자 쌍둥이가 같이 쓴다. 몸 축으로 푼다(1인칭은 카메라 축이다).
+        private Quaternion BodyAimRotation()
+        {
             Vector3 aimForward = AimDirectionOf(transform);
             aimForward = aimForward.sqrMagnitude > 1e-6f ? aimForward.normalized : transform.forward;
             Vector3 aimRight = Vector3.Cross(transform.up, aimForward);
@@ -275,8 +307,17 @@ namespace GetOut.Interaction.Network
             {
                 aimRight = transform.right;
             }
-            Quaternion want = Quaternion.LookRotation(aimForward, aimRight.normalized);
-            ApplyGripRotations(rightHand, _socket, want, _poseWeight);
+            return Quaternion.LookRotation(aimForward, aimRight.normalized);
+        }
+
+        // 두 손 물건의 그림자 쌍둥이 — 진짜 손이 놓인 뒤에 소켓 각도를 박는다(원본과 같은 규약).
+        private void PoseShadowSocket()
+        {
+            if (_shadowSocket == null || _shadowModel == null || !GripOf(_applied).TwoHanded)
+            {
+                return;
+            }
+            _shadowSocket.rotation = BodyAimRotation();
         }
 
         // <b>총이 보는 쪽만 정한다. 손 각도는 건드리지 않는다.</b>
@@ -671,8 +712,11 @@ namespace GetOut.Interaction.Network
             _measuredUpright = MeasuredFitOf(kind, out float trapSize);
             if (_measuredUpright)
             {
-                FitToHand(_model.transform, trapSize, out _measuredBottom, out _measuredFactor);
-                _measuredPalm = grip.LocalPosition;
+                FitToHand(_model.transform, trapSize, out _measuredBottom, out _measuredFactor, out _measuredSize);
+                // <b>돈보따리만 손바닥 오프셋을 안 쓴다.</b> 자루는 두 손 <b>가운데</b>에 놓고 소켓이 그
+                // 자리를 직접 잡는다(1인칭 PoseMoneyBag). 여기서 또 손가락 쪽으로 밀면 그만큼 자루가
+                // 오른손으로 쏠려 「양팔이 한쪽으로 쏠린다」가 다시 난다.
+                _measuredPalm = kind == HeldItemKind.MoneyBag ? Vector3.zero : grip.LocalPosition;
                 KeepMeasuredUpright();
             }
 
@@ -698,14 +742,81 @@ namespace GetOut.Interaction.Network
                 return;
             }
             _hiddenApplied = hide;
+            // 숨길 때는 소켓이 진짜 손에 그대로 있으므로 <b>원본이 그림자를 진다</b>(몸과 같은 처리).
+            // 보일 때는 소켓이 카메라 밑으로 옮겨 가 있어 이 사본의 그림자가 엉뚱한 자리에서 진다 —
+            // 그래서 <b>그림자를 끄고</b> 진짜 손의 쌍둥이(SyncShadowCopy)에게 맡긴다.
             UnityEngine.Rendering.ShadowCastingMode mode = hide
                 ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly
-                : UnityEngine.Rendering.ShadowCastingMode.On;
+                : UnityEngine.Rendering.ShadowCastingMode.Off;
             Renderer[] renderers = _model.GetComponentsInChildren<Renderer>(true);
             for (int i = 0; i < renderers.Length; i++)
             {
                 renderers[i].shadowCastingMode = mode;
             }
+        }
+
+        // 소켓이 1인칭 손에 매달려 있는가 — 「내 아바타이고 1인칭 팔이 서 있다」와 같은 조건이다
+        // (ReparentSocketForFirstPerson 이 그때 옮긴다).
+        private bool HasFirstPersonHand => _networkObject != null && _networkObject.HasInputAuthority
+                                           && FirstPersonArmsView.IsShowingOn(gameObject);
+
+        // 그림자 전용 쌍둥이를 진짜 손에 세우거나 걷는다(필드 주석 참고).
+        //
+        // 1인칭 팔이 서 있는 동안에만 필요하다 — 안 서면 원본이 진짜 손에 그대로 있어 그림자도 그대로 진다.
+        private void SyncShadowCopy()
+        {
+            bool want = _model != null && _applied != HeldItemKind.None && HasFirstPersonHand;
+            if (!want)
+            {
+                if (_shadowSocket != null)
+                {
+                    Destroy(_shadowSocket.gameObject);
+                    _shadowSocket = null;
+                    _shadowModel = null;
+                }
+                _shadowApplied = Unapplied;
+                return;
+            }
+            if (_shadowModel != null && _shadowApplied == _applied)
+            {
+                return;
+            }
+            Animator animator = GetComponentInChildren<Animator>(true);
+            Transform hand = animator != null && animator.isHuman
+                ? animator.GetBoneTransform(HumanBodyBones.RightHand)
+                : null;
+            if (hand == null)
+            {
+                return;   // 뼈가 아직 없다 — 다음 프레임에 다시 본다
+            }
+            if (_shadowSocket == null)
+            {
+                _shadowSocket = new GameObject("HeldItemShadowSocket").transform;
+                _shadowSocket.SetParent(hand, false);
+            }
+            if (_shadowModel != null)
+            {
+                Destroy(_shadowModel);
+                _shadowModel = null;
+            }
+            GameObject source = FindSourceModel(_applied);
+            if (source == null)
+            {
+                _shadowApplied = _applied;   // 모형이 없는 종류 — 없는 그림자를 매 프레임 다시 찾지 않는다
+                return;
+            }
+            _shadowModel = InstantiateVisualOnly(source, _shadowSocket);
+            _shadowModel.name = "Shadow_" + _applied;
+            // 쥔 자세는 원본 사본에서 그대로 베낀다 — 같은 값을 두 번 계산할 이유가 없다.
+            _shadowModel.transform.localPosition = _model.transform.localPosition;
+            _shadowModel.transform.localRotation = _model.transform.localRotation;
+            _shadowModel.transform.localScale = _model.transform.localScale;
+            Renderer[] renderers = _shadowModel.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                renderers[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+            }
+            _shadowApplied = _applied;
         }
 
         // 모형 출처 = 바닥 장비 프리팹의 종류별 외형. 새 프리팹을 만들지 않는 이유는 둘이 같은 물건이라서다 —
@@ -779,32 +890,88 @@ namespace GetOut.Interaction.Network
         private Vector3 _measuredBottom;
         private float _measuredFactor = 1f;
         private Vector3 _measuredPalm;
+        // 잰 경계의 치수(모형 로컬). 돈보따리가 <b>어느 축이 앞면인지</b>를 이 값으로 고른다.
+        private Vector3 _measuredSize = Vector3.one;
 
-        // <b>함정은 바닥에 놓인 그대로 든다 — 위가 늘 세계의 위(바닥 법선)다.</b>
+        // <b>함정은 똑바로 세워 든다 — 「똑바로」의 기준은 세계가 아니라 지금 보고 있는 틀이다.</b>
         //
         // 소켓 기준 고정 각도로 두면 손이 어느 쪽을 향하느냐에 따라 함정이 기울고 뒤집힌다 — 카메라 쪽으로 눕히고
-        // 곧게 세우고를 몇 판이나 돌았다(2026-09-17). 사용자 결정: "바닥에서 법선 벡터 방향으로 들게 해, 모든 함정".
-        // 그래서 매 프레임 세계 위를 함정의 위로 잡고, 앞은 손가락이 뻗는 쪽(소켓 +Y)을 수평으로 눕힌 방향으로
-        // 잡는다 — 몸을 돌리면 같이 돈다. 경계의 바닥 가운데는 손바닥 자리에 둔다.
-        // 3인칭에서도 같다(남이 든 함정도 똑바로 보인다).
+        // 곧게 세우고를 몇 판이나 돌았다(2026-09-17). 그래서 위를 못 박기로 했는데, <b>세계의 위</b>로 박은 것이
+        // 과했다: 고개를 숙이면 손은 기우는데 함정만 수직으로 남아 손에서 빠져나온 것처럼 보인다.
+        //
+        // 사용자 정정(2026-09-19): "idle 상태 기준 수직을 들게 하라는 것이었지, 방향을 바꿨을 때도 무조건
+        // 바닥의 법선 방향으로 들라는 뜻이 아니었다." 그래서 위는 <b>그 손이 매달린 틀의 위</b>로 잡는다 —
+        // 1인칭 사본은 눈의 위, 진짜 몸(남의 화면·그림자 쌍둥이)은 몸의 위다. 똑바로 서서 앞을 볼 때는 둘 다
+        // 세계의 위와 같으므로 <b>idle 에서는 예전과 똑같이 수직</b>이고, 고개를 숙이면 손과 같이 기운다.
+        //
+        // 앞은 손가락이 뻗는 쪽(소켓 +Y)을 그 틀의 수평면에 눕힌 방향이다 — 몸을 돌리면 같이 돈다.
+        // 경계의 바닥 가운데는 손바닥 자리에 둔다.
         private void KeepMeasuredUpright()
         {
-            if (!_measuredUpright || _model == null || _socket == null)
+            // 소켓이 1인칭 손으로 옮겨 가 있으면 그 손의 틀은 <b>눈</b>이다(리그가 카메라 자식이다).
+            Transform eye = FirstPersonArmsView.TryGetEye(gameObject);
+            bool onFirstPersonHand = eye != null && HasFirstPersonHand;
+            KeepMeasuredUpright(_socket, _model,
+                onFirstPersonHand ? eye.up : transform.up,
+                onFirstPersonHand ? eye.forward : transform.forward);
+            // 그림자 쌍둥이는 진짜 손에 매달려 있으므로 언제나 몸의 틀이다.
+            KeepMeasuredUpright(_shadowSocket, _shadowModel, transform.up, transform.forward);
+        }
+
+        private void KeepMeasuredUpright(Transform socket, GameObject model, Vector3 up, Vector3 viewForward)
+        {
+            if (!_measuredUpright || model == null || socket == null)
             {
                 return;
             }
-            Vector3 forward = Vector3.ProjectOnPlane(_socket.up, Vector3.up);
+            up = up.sqrMagnitude > 1e-6f ? up.normalized : Vector3.up;
+            Transform t = model.transform;
+            t.rotation = _applied == HeldItemKind.MoneyBag
+                ? MoneyBagRotation(up, viewForward)
+                : UprightRotation(socket, up);
+            t.localPosition = _measuredPalm - t.localRotation * (_measuredBottom * _measuredFactor);
+        }
+
+        // 함정 — 손가락이 뻗는 쪽을 앞으로 삼아 세운다.
+        private static Quaternion UprightRotation(Transform socket, Vector3 up)
+        {
+            Vector3 forward = Vector3.ProjectOnPlane(socket.up, up);
             if (forward.sqrMagnitude < 1e-6f)
             {
-                forward = Vector3.ProjectOnPlane(_socket.forward, Vector3.up);
+                forward = Vector3.ProjectOnPlane(socket.forward, up);
                 if (forward.sqrMagnitude < 1e-6f)
                 {
                     forward = Vector3.forward;
                 }
             }
-            Transform model = _model.transform;
-            model.rotation = Quaternion.LookRotation(forward.normalized, Vector3.up);
-            model.localPosition = _measuredPalm - model.localRotation * (_measuredBottom * _measuredFactor);
+            return Quaternion.LookRotation(forward.normalized, up);
+        }
+
+        // <b>돈보따리는 앞면을 보는 쪽으로 돌린다</b>(사용자 지적 2026-09-19: "옆면이 보인다, 앞면이 보이게").
+        //
+        // 예전에는 함정과 같은 식을 썼는데, 두 손 물건이라 소켓의 <b>월드 회전이 조준 각도로 박힌다</b>
+        // (ApplyGripRotations). 그 소켓의 +Y 는 <b>조준 기준 오른쪽</b>이라 「손가락이 뻗는 쪽」이 아니었다 —
+        // 자루의 정면이 늘 내 오른쪽을 향해서 화면에는 옆구리만 보였다.
+        //
+        // 그래서 자루만 손을 보지 않고 <b>보는 방향에서 직접</b> 각도를 잡는다. 어느 축이 앞면인지는
+        // <b>재 놓은 경계</b>로 안다 — 자루는 납작해서 앞면의 법선이 가장 얇은 가로축이다. 상수로 90도를
+        // 박지 않는 이유가 그것이다(모형을 바꾸면 축이 달라진다).
+        private Quaternion MoneyBagRotation(Vector3 up, Vector3 viewForward)
+        {
+            Vector3 toViewer = -Vector3.ProjectOnPlane(viewForward, up);
+            if (toViewer.sqrMagnitude < 1e-6f)
+            {
+                toViewer = -viewForward;
+                if (toViewer.sqrMagnitude < 1e-6f)
+                {
+                    toViewer = Vector3.back;
+                }
+            }
+            Quaternion rotation = Quaternion.LookRotation(toViewer.normalized, up);
+            // 얇은 쪽이 X 면 그 축을 보는 쪽으로 돌린다(+X 를 +Z 로 보내는 회전이 -90 이다).
+            return _measuredSize.x < _measuredSize.z
+                ? rotation * Quaternion.Euler(0f, -90f, 0f)
+                : rotation;
         }
 
         // <b>함정은 재서 맞춘다 — 상수 축척이 아니라.</b>
@@ -812,10 +979,12 @@ namespace GetOut.Interaction.Network
         // 렌더러 경계를 재서 가장 긴 변이 정해진 크기가 되게 줄인다. 경계의 <b>바닥 가운데</b>(프리팹 기준)를
         // 돌려주면 KeepMeasuredUpright 가 그 점을 손바닥 자리에 둔다. 가운데를 맞췄더니 흩어진 레고 조각이 손 위
         // 허공에 떴다(사용자 지적) — 바닥에 놓인 물건은 바닥으로 놓아야 한다. 피벗이 어디 있든 상관없다.
-        private static void FitToHand(Transform model, float size, out Vector3 bottomCenter, out float factor)
+        private static void FitToHand(Transform model, float size, out Vector3 bottomCenter, out float factor,
+            out Vector3 measuredSize)
         {
             bottomCenter = Vector3.zero;
             factor = 1f;
+            measuredSize = Vector3.one;
             model.localPosition = Vector3.zero;
             model.localRotation = Quaternion.identity;
             model.localScale = Vector3.one;
@@ -868,6 +1037,7 @@ namespace GetOut.Interaction.Network
             float longest = Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z));
             factor = longest > 1e-4f ? size / longest : 1f;
             bottomCenter = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+            measuredSize = bounds.size;
             model.localScale = Vector3.one * factor;
         }
 
@@ -1116,6 +1286,11 @@ namespace GetOut.Interaction.Network
             if (_socket != null)
             {
                 Destroy(_socket.gameObject);
+            }
+            // 쌍둥이는 진짜 손(아바타 모델)에 매달려 있어 아바타와 같이 사라지지만, 뷰만 떼는 경우도 있다.
+            if (_shadowSocket != null)
+            {
+                Destroy(_shadowSocket.gameObject);
             }
         }
     }
