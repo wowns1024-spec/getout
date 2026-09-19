@@ -1874,15 +1874,21 @@ namespace GetOut.Interaction.Network
             return kind == InteractableKind.GroundEquipment || kind == InteractableKind.MoneyBag;
         }
 
-        // <b>벽 너머로는 안 집는다 — 가구만 봐준다.</b>
+        // <b>눈보다 위로 솟은 것은 못 넘는다 — 낮은 것만 손을 뻗어 넘는다.</b>
         //
-        // 예외를 무조건 열면 얇은 벽 반대편 1m 짜리 물건이 십자선에 잡힌다(구 캐스트는 벽을 지나 뒤의
-        // 트리거도 모두 담기 때문이다). 획득 규칙이 그것을 <b>거부</b>하기는 하지만(그쪽 시야 검사는
-        // 벽·바닥 = Environment 를 장애물로 본다) 그러면 화면은 「집을 수 있다」고 하고 눌러야 아무 일도
-        // 안 나는 상태가 된다.
+        // 처음에는 레이어로 갈랐다(Environment 면 막고 Default 면 통과). <b>실측에서 틀렸다</b>
+        // (2026-09-19, Game Main): 바닥은 Environment 인데 <b>천장(midceil)과 칸막이 벽(Partitions_001)이
+        // Default 였다.</b> 그 기준이면 칸막이 너머 물건이 집힌다 — 열어서는 안 되는 문이다.
         //
-        // 그래서 예외에도 <b>규칙과 같은 기준</b>을 건다 — 눈에서 그 지점까지 Environment 가 막지 않을 것.
-        // 가구(Default)는 여기서도 안 본다. 규칙과 조준층이 같은 것을 보게 하는 것이 이 함수의 전부다.
+        // 레이어로는 못 가른다(가구도 칸막이도 Default). 그래서 <b>높이</b>로 가른다 —
+        // 사람은 <b>탁자·침대처럼 눈 아래에 있는 것</b> 너머로는 손을 뻗지만, <b>벽·칸막이·천장처럼
+        // 눈 위로 솟은 것</b> 너머로는 못 뻗는다. 그것이 이 함수의 전부다.
+        //
+        //   막는다   벽·칸막이·천장·키 큰 장(경계 윗면이 눈보다 위)
+        //   넘는다   식탁·침대·낮은 선반(경계 윗면이 눈보다 아래)
+        //
+        // 내 몸은 뺀다(조준층이 자기 콜라이더를 빼는 것과 같은 이유). 트리거도 뺀다 — 함정 감지 구나
+        // 다른 물건의 줍기 구가 길을 막으면 안 된다.
         private bool HasClearReach(Vector3 point)
         {
             Vector3 from = _aim != null ? _aim.Origin : transform.position + Vector3.up * _dropSightHeight;
@@ -1892,12 +1898,28 @@ namespace GetOut.Interaction.Network
             {
                 return true;
             }
-            int mask = InteractionLayers.Resolve(default(LayerMask)).value;
-            if (mask == 0)
+            int count = Runner.GetPhysicsScene().Raycast(from, delta / length, ReachHits, length, ~0,
+                QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
             {
-                return true;   // 레이어가 아직 없다(단독 검증 씬) — 규칙 층도 그때는 통과값이다
+                Collider hit = ReachHits[i].collider;
+                if (hit == null || hit.transform.IsChildOf(transform))
+                {
+                    continue;
+                }
+                // <b>땅은 못 넘는 것이 아니다 — 물건 밑에 있지 위에 있지 않다.</b>
+                // 지형의 경계 상자는 맵 전체(실측 241m)라 높이로 재면 무조건 「솟은 것」이 된다.
+                // 마당에 떨어진 물건을 주울 때 지면을 스친 히트 하나로 막히면 안 된다.
+                if (hit is TerrainCollider)
+                {
+                    continue;
+                }
+                if (hit.bounds.max.y > from.y)
+                {
+                    return false;
+                }
             }
-            return !Runner.GetPhysicsScene().Raycast(from, delta / length, length, mask, QueryTriggerInteraction.Ignore);
+            return true;
         }
 
         private int ClassifyInteract(int count, PlayerRole role)
