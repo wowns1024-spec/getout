@@ -822,17 +822,29 @@ namespace GetOut.Interaction.Network
 
             Bounds bounds = default;
             bool first = true;
-            MeshFilter[] filters = model.GetComponentsInChildren<MeshFilter>(true);
-            for (int i = 0; i < filters.Length; i++)
+            // <b>MeshFilter 만 훑으면 안 된다.</b> 바운스 패드의 외형은 SkinnedMeshRenderer 하나뿐이라
+            // (MeshFilter 0개) 재는 것이 없어 first 가 참인 채 빠져나갔고, 축척이 통째로 건너뛰어져
+            // 실물 크기 1.2m 가 그대로 손에 붙었다(사용자 지적 2026-09-18 "손에 든 게 개 크다").
+            // 다른 함정 여섯은 전부 MeshFilter 라 이 구멍이 바운스에서만 드러났다.
+            //
+            // 두 렌더러가 같은 것을 뜻하므로 같은 자리에서 잰다 — 메시와 그 트랜스폼만 있으면 된다.
+            Renderer[] renderers = model.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
             {
-                MeshFilter filter = filters[i];
-                Renderer renderer = filter.GetComponent<Renderer>();
-                if (filter.sharedMesh == null || renderer == null || !renderer.enabled || !filter.gameObject.activeInHierarchy)
+                Renderer renderer = renderers[i];
+                if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy)
                 {
                     continue;
                 }
-                Bounds mesh = filter.sharedMesh.bounds;
-                Matrix4x4 toModel = model.worldToLocalMatrix * filter.transform.localToWorldMatrix;
+                MeshFilter filter = renderer.GetComponent<MeshFilter>();
+                SkinnedMeshRenderer skinned = renderer as SkinnedMeshRenderer;
+                Mesh source = filter != null ? filter.sharedMesh : (skinned != null ? skinned.sharedMesh : null);
+                if (source == null)
+                {
+                    continue;
+                }
+                Bounds mesh = source.bounds;
+                Matrix4x4 toModel = model.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
                 for (int c = 0; c < 8; c++)
                 {
                     Vector3 corner = mesh.center + Vector3.Scale(mesh.extents,
