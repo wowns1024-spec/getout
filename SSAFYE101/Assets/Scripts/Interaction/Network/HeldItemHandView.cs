@@ -161,20 +161,25 @@ namespace GetOut.Interaction.Network
 
         // <b>그리는 종류 — 장부의 종류와 다를 수 있다.</b>
         //
-        // 자동차에 탄 동안에는 <b>돈보따리를 손에서 내린다</b>(사용자 요청 2026-09-19: "자루 들고 탈 때는
-        // 자루 없이 탈 때랑 동일 자세로"). 앉은 자세는 3인칭 애니메이션이 만드는데 자루는 그 위에 두 손을
-        // 앞으로 모으는 1인칭 자세를 얹어서, 탄 사람만 혼자 자루를 껴안고 있는 그림이 됐다.
+        // 자동차에 탄 동안에는 <b>손에 든 것을 전부 내린다</b>(사용자 요청 2026-09-19).
         //
-        // <b>표시만 비운다.</b> 운반은 그대로다 — 반출 판정은 장부(MoneyBagLedger)가 보고 이 뷰를 보지 않는다.
-        // "탑승 중에도 … 공격과 일반 장비 사용을 막는다"(GAME_RULES 136행)라 탄 사람의 손은 어차피 논다.
+        // 처음에는 돈보따리만 내렸다 — 자루가 두 손을 앞으로 모으는 자세를 얹어서 탄 사람만 혼자
+        // 자루를 껴안고 있었기 때문이다. 그런데 <b>나머지 도구도 같은 이유로 어색하다</b>: 방망이를 든 채
+        // 좌석에 앉아 있고, 자루를 든 사람만 맨손으로 타서 둘이 서로 달랐다(사용자 지적).
+        //
+        // 규칙도 이쪽이다 — "돈보따리를 든 캐릭터는 … 무기로 공격하거나 일반 장비를 사용할 수 없다.
+        // <b>탑승 중에도 같은 이유로</b> 공격과 일반 장비 사용을 막는다"(GAME_RULES 136행).
+        // 탄 사람의 손은 어차피 노므로 무엇을 들고 있든 화면에 들 이유가 없다.
+        //
+        // <b>표시만 비운다.</b> 장부는 그대로다 — 돈보따리 반출 판정도, 손 칸도 이 뷰를 보지 않는다.
+        // 내리면 그 프레임에 다시 손에 걸린다.
         internal static HeldItemKind DisplayKindOf(IInteractionStateQuery state)
         {
             if (state == null)
             {
                 return HeldItemKind.None;
             }
-            HeldItemKind kind = state.HeldItem;
-            return kind == HeldItemKind.MoneyBag && state.IsSeated ? HeldItemKind.None : kind;
+            return state.IsSeated ? HeldItemKind.None : state.HeldItem;
         }
 
         public HeldItemKind AppliedKind => _applied == Unapplied ? HeldItemKind.None : _applied;
