@@ -1438,12 +1438,21 @@ namespace GetOut.Interaction.Network
                 {
                     return false;
                 }
-                // 손이 갈렸으면 그 순간부터 창을 다시 연다.
+                // 손이 갈렸으면 창을 다시 연다 — <b>맨손으로 갈 때만</b>이다.
+                //
+                // 도구·무기로 갈 때도 열었더니 <b>총만 허공에 뜬 채로 0.3초</b> 가 흘렀다(사용자 지적
+                // 2026-09-20). 손에 든 것은 이 뷰가 아니라 HeldItemHandView 가 그리므로 창을 열어도
+                // 그것은 그대로 보이고, 그 사이 팔만 없어서 총이 떠 보인다.
+                //
+                // 깨진 그림이 보고된 것도 <b>맨손</b> 쪽이다 — 들었다 놓는 순간 메시가 갈리는 갈래라서다.
                 HeldItemKind shown = HeldItemHandView.DisplayKindOf(_state);
                 if (shown != _settleKind)
                 {
                     _settleKind = shown;
-                    Settle();
+                    if (shown == HeldItemKind.None)
+                    {
+                        Settle();
+                    }
                 }
                 if (Time.time < _settleUntil)
                 {
