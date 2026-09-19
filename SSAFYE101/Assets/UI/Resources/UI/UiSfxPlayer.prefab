@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &5110000000000000001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5110000000000000002}
+  - component: {fileID: 5110000000000000003}
+  m_Layer: 0
+  m_Name: UiSfxPlayer
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5110000000000000002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5110000000000000001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5110000000000000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5110000000000000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1211cc8907bb4f3d89ec2f89e20f6f81, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  output: {fileID: -3264459257028442670, guid: 87af6d8554a088142b7e884e93cf1704, type: 2}
+  click: {fileID: 8300000, guid: a197f2d1c19f488b97591a350f1b9e60, type: 3}
+  back: {fileID: 8300000, guid: 68c07eabcea34d35991ed6a18e71ccf0, type: 3}
+  hover: {fileID: 8300000, guid: 86c9dd96cd3d40d892743bfd212c2638, type: 3}
+  disabled: {fileID: 8300000, guid: 2b8e7203e2394a4194abd8856cd4303e, type: 3}

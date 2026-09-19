@@ -82,8 +82,9 @@ namespace GetOut.UI
         {
             if (_lastBackFrame == Time.frameCount || !CurrentAllowed()) return;
             _lastBackFrame = Time.frameCount;
-            if (!IsOpen) { Open(); return; }
+            if (!IsOpen) { UiSfxPlayer.Play(UiSfxCue.Click); Open(); return; }
             if (_requestSent || _settingsVisible || _settingsTransition) return;
+            UiSfxPlayer.Play(UiSfxCue.Back);
             if (ConfirmationVisible) CancelConfirmation(); else Close();
         }
         // 설정 최상위 Back/Esc만 이 경계를 호출한다. 설정 내부 모달은 S383이 먼저 소비한다.
@@ -263,7 +264,7 @@ namespace GetOut.UI
             warningIcon.material = LobbyUiResources.LoadIconSilhouetteMaterial(); warningIcon.color = LobbyUiTokens.Warning;
             _warningLabel = Text("MenuWarningText", _warning, 16, LobbyUiTokens.FontFace.NotoRegular, LobbyUiTokens.WarmIvory, 26);
             Place(_warningLabel.rectTransform, 60, -12, 292, 56); _warningLabel.textWrappingMode = TextWrappingModes.Normal;
-            ContinueButton = Action("MenuContinue", _menuInput.transform, Close, true); Place((RectTransform)ContinueButton.transform, 32, -200, 376, 56);
+            ContinueButton = Action("MenuContinue", _menuInput.transform, Close, true); UiSfxButtonHook.MarkBack(ContinueButton); Place((RectTransform)ContinueButton.transform, 32, -200, 376, 56);
             var view = Rect("MenuActionsViewport", _menuInput.transform); view.gameObject.AddComponent<RectMask2D>();
             var scrollHit = view.gameObject.AddComponent<Image>(); scrollHit.color = Color.clear;
             _scroll = view.gameObject.AddComponent<ScrollRect>(); _scroll.viewport = view; _scroll.horizontal = false; _scroll.movementType = ScrollRect.MovementType.Clamped; _scroll.scrollSensitivity = 32;
@@ -283,7 +284,7 @@ namespace GetOut.UI
             icon.material = LobbyUiResources.LoadIconSilhouetteMaterial(); icon.color = LobbyUiTokens.Warning;
             _dialogTitle = Text("ConfirmationTitle", _dialog, 32, LobbyUiTokens.FontFace.NotoBold, LobbyUiTokens.InkNavy, 40); _dialogTitle.textWrappingMode = TextWrappingModes.Normal;
             _dialogBody = Text("ConfirmationDescription", _dialog, 18, LobbyUiTokens.FontFace.NotoRegular, LobbyUiTokens.InkNavy, 28); _dialogBody.textWrappingMode = TextWrappingModes.Normal;
-            CancelButton = Action("MenuCancel", _dialog, CancelConfirmation); ConfirmButton = Action("MenuConfirm", _dialog, Confirm, danger: true);
+            CancelButton = Action("MenuCancel", _dialog, CancelConfirmation); UiSfxButtonHook.MarkBack(CancelButton); ConfirmButton = Action("MenuConfirm", _dialog, Confirm, danger: true);
             _overlay.gameObject.SetActive(false); _modal.gameObject.SetActive(false);
         }
         private static void AddPanelBorder(RectTransform panel)
