@@ -72,12 +72,9 @@ namespace GetOut.UI
             new WeaponSlotState(0, "TranquilizerGun", 6, 6, false)
         };
 
-        private static readonly TrapSlotState[] PreviewTraps =
-        {
-            new TrapSlotState(0, "Lego", 4, 4, false),
-            new TrapSlotState(1, "Banana", 4, 4, false),
-            new TrapSlotState(2, "Slime", 4, 4, false)
-        };
+        // 대기방에는 함정이 없다(Interaction 계약 2026-09-19) — 네트워크 없이 화면만 볼 때도 같다.
+        // 비워 두면 RefreshLoadout 의 「0개」 갈래가 함정 띠·G 안내·휠을 모두 접는다.
+        private static readonly TrapSlotState[] PreviewTraps = Array.Empty<TrapSlotState>();
 
         // 아바타가 없는 메뉴/미리보기에서도 버튼을 조작할 수 있어야 한다.
         private bool CanUseLobbyButtons => _lobbyUiMode ||
