@@ -149,7 +149,7 @@ namespace GetOut.UI
             var button = root.gameObject.AddComponent<Button>(); button.transition = Selectable.Transition.None;
             var visual = Rect(name + "Visual", root); Stretch(visual);
             var surface = Panel(visual, Color.clear); surface.raycastTarget = false; button.targetGraphic = surface;
-            var outline = visual.gameObject.AddComponent<Outline>(); outline.enabled = false;
+            var outline = visual.gameObject.AddComponent<Outline>(); outline.enabled = false; UiSfxButtonHook.Attach(button);
             label = Label(name + "Label", visual, 18, LobbyUiTokens.FontFace.NotoRegular); Stretch(label.rectTransform);
             label.rectTransform.offsetMin = new Vector2(previous ? 36 : 12, 0); label.rectTransform.offsetMax = new Vector2(previous ? -12 : -36, 0);
             label.alignment = TextAlignmentOptions.Midline;

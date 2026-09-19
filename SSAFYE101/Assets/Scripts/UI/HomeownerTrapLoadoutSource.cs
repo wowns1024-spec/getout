@@ -42,6 +42,7 @@ namespace GetOut.UI
         }
 
         // Feed는 이벤트 없는 최신값 계약이다. 변경되지 않은 프레임에는 표시 객체를 다시 만들지 않는다.
+        private int _cableTies;
         public void Refresh()
         {
             if (_disposed) return;
@@ -51,11 +52,13 @@ namespace GetOut.UI
             var entries = data.Entries;
             int count = visible ? entries?.Count ?? 0 : 0;
             var selected = visible ? data.Selected : TrapKind.None;
-            bool same = !_dirty && _workRevision == _work.Revision && _shown == visible && _selected == selected && _previous.Count == count;
+            // 케이블타이 보유 수 — 같은 피드에 같은 틱으로 온다(Interaction 회신 09-18). 자기 값만, 집주인만.
+            int ties = visible ? data.CableTieCount : 0;
+            bool same = !_dirty && _workRevision == _work.Revision && _shown == visible && _selected == selected && _cableTies == ties && _previous.Count == count;
             for (int i = 0; same && i < count; i++)
                 same = _previous[i].Kind == entries[i].Kind && _previous[i].Count == entries[i].Count;
             if (same) return;
-            _dirty = false; _shown = visible; _selected = selected; _previous.Clear();
+            _dirty = false; _shown = visible; _selected = selected; _cableTies = ties; _previous.Clear();
             _workRevision = _work.Revision;
             var items = new List<HomeownerTrapHudItem>(count);
             int selectedIndex = -1;
@@ -75,7 +78,9 @@ namespace GetOut.UI
             {
                 Visible = visible, Items = items.ToArray(), SelectedIndex = selectedIndex,
                 RoleLabel = Text("homeowner"), EmptyLabel = Text(items.Count == 0 ? "empty" : "not-selected"),
-                State = HomeownerTrapHudState.Idle
+                State = HomeownerTrapHudState.Idle,
+                // 0 도 보인다 — 다 쓴 것과 미수신을 화면에서 가른다(미수신이면 띠 전체가 숨는다).
+                CableTieQuantity = visible ? ties.ToString(CultureInfo.InvariantCulture) : string.Empty
             };
             next.SelectionBinding = _binding;
             next.SelectionHint = Text("selection"); next.ReleaseHint = Text("release"); next.CancelHint = Text("cancel");
