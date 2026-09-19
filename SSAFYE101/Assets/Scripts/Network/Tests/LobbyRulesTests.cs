@@ -305,7 +305,7 @@ namespace GetOut.Network.Tests
         [Test]
         public void 요구_인원을_낮추면_그_이상에서_시작할_수_있다()
         {
-            // 개발 빌드의 인원 제한 해제(GAME_RULES 52행)를 위한 경로다.
+            // 개발 빌드의 인원 제한 해제(GAME_RULES 58행)를 위한 경로다.
             // 같음으로 비교하면 요구치를 넘긴 순간 오히려 막힌다.
             var players = MakePlayers(3);
 
