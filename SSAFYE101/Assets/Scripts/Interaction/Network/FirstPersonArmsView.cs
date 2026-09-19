@@ -195,7 +195,8 @@ namespace GetOut.Interaction.Network
         //
         // 벌림도 같이 줄인다. 0.30 은 폭 0.40 짜리 자루를 감싸는 값이었다 — 자루가 좁아진 지금은
         // 두 손이 자루에서 떨어져 허공을 잡는다. 반지름(0.15)보다 조금 넓게 둔다.
-        public static Vector3 MoneyBagLocal = new Vector3(0f, -0.19f, 0.44f);
+        // y: -0.34 → -0.19 → <b>-0.13</b> (사용자 2026-09-20: "1인칭 돈보따리를 위로 좀 올려봐").
+        public static Vector3 MoneyBagLocal = new Vector3(0f, -0.13f, 0.44f);
         public static float MoneyBagHandSpread = 0.20f;
         // 손을 자루보다 조금 뒤(몸 쪽)로 — 손이 자루 앞면을 가리면 「앞면을 보인다」가 무너진다.
         public static float MoneyBagHandBack = 0.05f;

@@ -238,6 +238,7 @@ namespace GetOut.Interaction.Network
                 // 회전 목표만 안 먹었다 — 손 각도가 애니메이션 그대로라 총이 위로 섰다.
                 // 그래서 팔 위치는 유니티 IK(가중치·관절 한계)에 맡기고 손목 각도만 여기서 쓴다.
                 ApplyWristOnly(animator);
+                CenterShadowSocketBetweenHands(animator);
                 KeepMeasuredUpright();
                 return;
             }
@@ -246,6 +247,7 @@ namespace GetOut.Interaction.Network
                 ApplyTwoHandedPose(transform, animator, _socket, _applied);
                 PoseShadowSocket();
             }
+            CenterShadowSocketBetweenHands(animator);
             KeepMeasuredUpright();
         }
 
@@ -336,6 +338,32 @@ namespace GetOut.Interaction.Network
                 aimRight = transform.right;
             }
             return Quaternion.LookRotation(aimForward, aimRight.normalized);
+        }
+
+        // <b>자루를 두 손 가운데로 보낸다</b>(사용자 지적 2026-09-20: "돈보따리 팔이 왜 치우쳐 있냐").
+        //
+        // 소켓은 <b>오른손</b>의 자식이라 자루도 오른손에 달린다. 오른손이 몸 중심선에 서고 왼손만 24cm
+        // 옆으로 뻗으니, 남의 화면에서는 한쪽 팔만 자루를 들고 다른 팔은 허공을 잡은 모양이었다.
+        //
+        // 1인칭은 이미 같은 방식으로 푼다(FirstPersonArmsView.PoseMoneyBag — 소켓을 손 안에서 옮긴다).
+        // 여기서도 <b>두 손의 한가운데</b>로 옮겨 양팔이 자루를 좌우에서 같은 거리로 받치게 한다.
+        // 손 자리 자체도 중심선 좌우로 갈라 두었다(GripOf 의 AimLocal.x).
+        //
+        // 매 프레임 다시 넣는다 — 손이 움직이면 소켓이 그 손을 따라가 버리기 때문이다.
+        private void CenterShadowSocketBetweenHands(Animator animator)
+        {
+            if (_shadowSocket == null || _applied != HeldItemKind.MoneyBag
+                || animator == null || !animator.isHuman)
+            {
+                return;
+            }
+            Transform right = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            Transform left = animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            if (right == null || left == null)
+            {
+                return;
+            }
+            _shadowSocket.position = (right.position + left.position) * 0.5f;
         }
 
         // 두 손 물건의 그림자 쌍둥이 — 진짜 손이 놓인 뒤에 소켓 각도를 박는다(원본과 같은 규약).
@@ -737,7 +765,14 @@ namespace GetOut.Interaction.Network
             if (_measuredUpright)
             {
                 _measuredFlip = FlipOf(kind);
-                FitToHand(_model.transform, trapSize, AnchorOf(kind),
+                // 손에 둘 높이는 <b>눈에 보이는 자세</b> 기준이다(0 = 아래쪽, 1 = 위쪽). 뒤집어 드는 종류는
+                // 모형의 위아래가 반대로 오므로 재기 전에 비율을 뒤집어 넘긴다.
+                float anchorHeight = AnchorHeightOf(kind);
+                if (_measuredFlip != Quaternion.identity)
+                {
+                    anchorHeight = 1f - anchorHeight;
+                }
+                FitToHand(_model.transform, trapSize, anchorHeight,
                     out _measuredBottom, out _measuredFactor, out _measuredSize);
                 // <b>돈보따리만 손바닥 오프셋을 안 쓴다.</b> 자루는 두 손 <b>가운데</b>에 놓고 소켓이 그
                 // 자리를 직접 잡는다(1인칭 PoseMoneyBag). 여기서 또 손가락 쪽으로 밀면 그만큼 자루가
@@ -921,14 +956,10 @@ namespace GetOut.Interaction.Network
         // 세우기 전에 모형을 한 번 <b>뒤집어</b> 두는 값 — 종류마다 다르다(FlipOf).
         private Quaternion _measuredFlip = Quaternion.identity;
 
-        // 모형의 <b>어디를 손에 두는가</b>.
+        // 모형의 <b>어디를 손에 두는가</b> — 잰 경계의 높이 비율이다(0 = 바닥, 0.5 = 가운데, 1 = 꼭대기).
         //
-        // 바닥이 기본이다 — 바닥에 놓인 물건은 바닥으로 놓아야 손 위에 뜨지 않는다. 다만 두 경우가 어긋난다:
-        // 뒤집어 드는 것(밀가루)은 <b>원래의 위</b>가 아래로 오고, 두 손으로 안는 것(돈보따리)은 바닥을
-        // 손에 맞추면 자루가 손 위로 <b>솟아</b> 가슴을 덮는다 — 안은 물건은 손이 <b>가운데</b>를 받친다.
-        private enum HandAnchor { Bottom, Top, Center }
-
-        private static HandAnchor AnchorOf(HeldItemKind kind)
+        // 바닥이 기본이다 — 바닥에 놓인 물건은 바닥으로 놓아야 손 위에 뜨지 않는다. 덩치가 있는 둘만 다르다.
+        private static float AnchorHeightOf(HeldItemKind kind)
         {
             switch (kind)
             {
@@ -937,11 +968,13 @@ namespace GetOut.Interaction.Network
                 // 손목 위 4.4cm 로 <b>같은 자리</b>였다. 다른 것은 <b>부피</b>다: 슬라임은 두께 4.5cm 짜리
                 // 납작한 판이라 손에 붙어 보이고, 자루는 24cm 짜리 덩어리라 닿는 점이 자루에 가려 안 보인다.
                 //
-                // 그래서 자루만 <b>손이 가운데를 쥐게</b> 한다 — 손이 자루 속으로 들어가 아래위로 걸친다.
-                // 자루를 움켜쥔 그림이고, 「닿는 점이 안 보여서 떠 보이는」 문제 자체가 사라진다.
-                case HeldItemKind.TrapFlour: return HandAnchor.Center;
-                case HeldItemKind.MoneyBag: return HandAnchor.Center;
-                default: return HandAnchor.Bottom;
+                // 그래서 자루만 손이 <b>안쪽</b>을 쥔다 — 손이 자루 속으로 들어가 아래위로 걸친다.
+                // 가운데(0.5)까지 넣었더니 자루가 손 밑으로 처졌다(사용자: "쪼끔만 더 올리라") — 바닥 쪽으로
+                // 조금 되돌린 값이다. 0 에 가까울수록 자루가 올라간다.
+                case HeldItemKind.TrapFlour: return 0.35f;
+                // 두 손으로 <b>안는</b> 물건 — 바닥을 손에 맞추면 자루가 손 위로 솟아 가슴을 덮는다.
+                case HeldItemKind.MoneyBag: return 0.5f;
+                default: return 0f;
             }
         }
 
@@ -1043,7 +1076,7 @@ namespace GetOut.Interaction.Network
         // 렌더러 경계를 재서 가장 긴 변이 정해진 크기가 되게 줄인다. 경계의 <b>바닥 가운데</b>(프리팹 기준)를
         // 돌려주면 KeepMeasuredUpright 가 그 점을 손바닥 자리에 둔다. 가운데를 맞췄더니 흩어진 레고 조각이 손 위
         // 허공에 떴다(사용자 지적) — 바닥에 놓인 물건은 바닥으로 놓아야 한다. 피벗이 어디 있든 상관없다.
-        private static void FitToHand(Transform model, float size, HandAnchor anchorAt, out Vector3 bottomCenter,
+        private static void FitToHand(Transform model, float size, float anchorHeight, out Vector3 bottomCenter,
             out float factor, out Vector3 measuredSize)
         {
             bottomCenter = Vector3.zero;
@@ -1132,12 +1165,10 @@ namespace GetOut.Interaction.Network
             factor = longest > 1e-4f ? size / longest : 1f;
             // 놓는 기준은 몸통(가장 큰 조각)의 바닥 가운데다 — 위 주석 참고. 조각이 하나뿐이면 전체와 같다.
             Bounds anchor = bodyFound ? body : bounds;
-            // 어디를 손에 둘지는 종류가 정한다(AnchorOf). 뒤집어 드는 것은 <b>원래의 위</b>가 아래로 오므로
-            // 그쪽을, 안고 드는 것은 <b>가운데</b>를 손바닥 자리로 삼는다. 180도 회전이라 x·z 가운데는 그대로다.
-            float anchorY = anchorAt == HandAnchor.Top
-                ? anchor.max.y
-                : (anchorAt == HandAnchor.Center ? anchor.center.y : anchor.min.y);
-            bottomCenter = new Vector3(anchor.center.x, anchorY, anchor.center.z);
+            // 어디를 손에 둘지는 종류가 정한다(AnchorHeightOf) — 바닥에서 꼭대기 사이의 비율이다.
+            // 뒤집어 드는 종류는 회전(FlipOf)이 따로 걸리므로 여기서는 늘 <b>모형 기준</b>으로 잰다.
+            bottomCenter = new Vector3(anchor.center.x,
+                Mathf.Lerp(anchor.min.y, anchor.max.y, anchorHeight), anchor.center.z);
             measuredSize = bounds.size;
             model.localScale = Vector3.one * factor;
         }
@@ -1191,9 +1222,14 @@ namespace GetOut.Interaction.Network
                 //
                 // 1인칭도 이 값 하나를 쓴다. FirstPersonArmsView 가 IsTwoHanded 로 갈래를 고르고 같은
                 // TryComputeGunTargets 를 <b>카메라 축</b>으로 돌린다 — 그래서 여기만 고치면 양쪽이 같이 바뀐다.
+                //
+                // x 는 <b>중심선에서 오른쪽으로 벌리는 양</b>이다(0.10 → 0.41, 2026-09-20). 오른손이 중심선에
+                // 서 있고 왼손만 옆으로 뻗어 양팔이 한쪽으로 쏠려 보였다(사용자 지적). 왼손이 오른손에서
+                // 0.22 × 손 축척(≈26cm) 떨어지므로, 오른손을 그 절반만큼 오른쪽으로 보내면 두 손이
+                // 중심선 좌우로 갈라선다 — 자루는 그 한가운데다(CenterShadowSocketBetweenHands).
                 case HeldItemKind.MoneyBag:
                     return new Grip(new Vector3(0f, 0.06f, 0.04f), Vector3.zero, 1f,
-                        new Vector3(0.10f, -0.75f, 0.45f),
+                        new Vector3(0.41f, -0.75f, 0.45f),
                         new Vector3(0.03f, -0.22f, 0f));
                 // 야구방망이 — 손잡이가 +X 쪽(얇은 끝)이라 +90 이다. -90 이면 굵은 타격부를 쥔다.
                 // 0.8 × 0.9 × 1.22 = 약 0.88m.
