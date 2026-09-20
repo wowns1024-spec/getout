@@ -166,7 +166,7 @@ namespace GetOut.UI.Editor
 
             var backend = new LobbyBackend(host);
             var lobby = new LobbyCoordinator(backend, new PreferenceRandomRoleAssignment(_ => 0), () => 0d,
-                fixture.Session.NotifyLobbyExited, () => { });
+                fixture.Session.NotifyLobbyExited, () => { }, _ => { });
             lobby.NotifyLobbyOpened("ABCDEF", "S315 검증 파티", new PlayerId(1));
             if (host)
             {
