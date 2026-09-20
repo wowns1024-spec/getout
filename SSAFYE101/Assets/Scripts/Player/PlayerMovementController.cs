@@ -37,6 +37,7 @@ namespace GetOut.Player
         [Networked] private NetworkBool AnimIsRunning { get; set; }
         [Networked] private NetworkBool AnimIsGrounded { get; set; }
         [Networked] private float PendingLaunch { get; set; }   // 틱을 넘는 값 — KnockbackVelocity와 같은 이유
+        [Networked] private float HangRemaining { get; set; }   // 틱을 넘는 값 — PendingLaunch와 같은 이유. 리심 롤백 대상
 
         private Animator animator;
         private static readonly int HorId = Animator.StringToHash("Hor");
@@ -140,6 +141,14 @@ namespace GetOut.Player
             PendingLaunch = Mathf.Max(PendingLaunch, upwardSpeed);
 
         }
+        // 천장 매달리기 요청 (-458, J3 바운스 패드). 지금부터 seconds 동안 수직 속도 0.
+        // ApplyLaunch의 Max와 달리 덮어쓴다 — 이미 매달린 중 재요청이면 시간을 갱신한다(J3 계약 명시).
+        public void ApplyHang(float seconds)
+        {
+            if (!Object.HasStateAuthority) return;
+            if (seconds <= 0f) return;
+            HangRemaining = seconds;
+        }
         // 리심(되감기) 구간이 시작되기 전 한 번 불린다.
         // [Networked] 상태와 transform은 롤백되지만 CharacterController 내부 위치는 복제 대상이 아니라
         // 롤백되지 않는다 — 되돌린 좌표에서 Move를 부르면 CC가 기억하는 지난 자리에서 스윕이 시작돼
@@ -181,7 +190,7 @@ namespace GetOut.Player
                 if (!WasSeated) controller.enabled = true;
 
                 WasSeated = true;
-                VerticalVelocity = 0f; KnockbackVelocity = Vector3.zero; PendingLaunch = 0f;
+                VerticalVelocity = 0f; KnockbackVelocity = Vector3.zero; PendingLaunch = 0f; HangRemaining = 0f;
                 AnimIsGrounded = true;
                 AnimMoveDir = Vector2.zero;
                 AnimIsRunning = false;
@@ -228,6 +237,7 @@ namespace GetOut.Player
             state.timeSinceRun = TimeSinceRun;
             state.knockbackVelocity = KnockbackVelocity;
             state.pendingLaunch = PendingLaunch;
+            state.hangRemaining = HangRemaining;
 
             float speedMultiplier = health != null ? health.CurrentSpeedMultiplier : 1f;
             // 행동불능 판정 — -92의 조회 계약을 자가 소비. health 없는 프리팹에서도 이동은 살아야 하므로 null이면 false
@@ -243,6 +253,7 @@ namespace GetOut.Player
             TimeSinceRun = state.timeSinceRun;
             KnockbackVelocity = state.knockbackVelocity;
             PendingLaunch = state.pendingLaunch;
+            HangRemaining = state.hangRemaining;
 
             // 공중에서는 단차 오르기를 끈다 (-449, J3 요청). 붕괴 함정으로 발밑이 사라진 순간 이미 비접지인데
             // stepOffset 0.3이 살아 있으면, 넉백으로 밀려가는 동안(바나나 약 41m/s) 구멍 건너편 타일 모서리를
@@ -290,7 +301,7 @@ namespace GetOut.Player
             controller.enabled = false;
             networkTransform.Teleport(target);   // 보간 끊고 스냅 — transform 대입은 클라·렌더 보간이 되돌림
             controller.enabled = true;
-            VerticalVelocity = 0f; KnockbackVelocity = Vector3.zero; PendingLaunch = 0f;
+            VerticalVelocity = 0f; KnockbackVelocity = Vector3.zero; PendingLaunch = 0f; HangRemaining = 0f;
         }
         public override void Render()
         {
