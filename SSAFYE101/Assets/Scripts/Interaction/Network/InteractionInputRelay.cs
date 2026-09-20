@@ -73,6 +73,15 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _groundProbeHeight = 1f;
         [SerializeField] private float _groundProbeDepth = 3f;
 
+        // <b>내려놓을 자리를 「주울 때와 같은 눈높이」로 본다.</b> 획득 시야 검사가 쓰는 값과 같아야 한다
+        // (ActorSnapshotProbe 의 sightProbeHeight — 장비·문·금고 전부 1m). 여기만 다르면 「놓을 수는 있는데
+        // 못 줍는 자리」가 생긴다(IsReachable 주석).
+        [SerializeField] private float _dropSightHeight = 1f;
+
+        // <b>팔이 닿는 거리</b>(눈에서 m) — 이 안의 바닥 물건은 앞이 가려도 집는다(NearestReachablePickup).
+        // 획득 규칙의 유효 거리(3m, 발밑 기준)보다 짧게 둔다 — 「손을 뻗어 집는다」가 성립하는 만큼만이다.
+        [SerializeField] private float _pickupReachRange = 2f;
+
         // 이 아바타가 사는 씬 — UI가 읽는 정적 표면들의 키다(멀티피어 격리).
         private int SceneHandle => gameObject.scene.handle;
 
@@ -226,6 +235,10 @@ namespace GetOut.Interaction.Network
         public bool IsOperatingSafe => OperatingSafeState
             || Time.unscaledTime - _safeReleasedAt < SafeJumpGraceSeconds;
 
+        // 속박 조회(IInteractionStateQuery, Core) — 사실은 Host 의 속박 장부가 들고, 우리는 아바타에 붙은
+        // 복제 사본을 그대로 넘긴다. 새 복제 상태를 만들지 않는다 — 개인 상태 표시도 같은 값을 읽는다.
+        public bool IsRestrained => RestraintAuthority != null && RestraintAuthority.IsRestrained;
+
         // 무기 두 칸의 실물·잔탄 복제(Host, 매 틱) — 무기·탄약 HUD 가 읽는 자리(WeaponLoadoutFeed).
         //
         // 탄약 장부(WeaponAmmoLedger)는 Host 것만 채워진다 — 클라이언트는 자기 잔탄도 모른다. 함정 수량과 같은
@@ -248,6 +261,23 @@ namespace GetOut.Interaction.Network
         public Vector3 SeatPosition => TryGetSeatAnchor(out Transform anchor) ? anchor.position : transform.position;
 
         public Quaternion SeatRotation => TryGetSeatAnchor(out Transform anchor) ? anchor.rotation : transform.rotation;
+
+        // <b>탄 자리</b> — 자동차 어댑터가 탑승을 허가한 그 순간의 아바타 자리를 적어 둔다.
+        //
+        // 좌석 장부가 아니라 <b>배우의 복제 상태</b>에 둔다. 좌석은 내리는 순간 비는데 아바타를 옮기는
+        // Player 는 바로 그 틱에 이 값을 읽기 때문이다(IInteractionStateQuery.SeatExitPosition 주석).
+        [Networked] private Vector3 SeatExitState { get; set; }
+
+        public Vector3 SeatExitPosition => SeatExitState == Vector3.zero ? transform.position : SeatExitState;
+
+        // Host 전용 — 자동차 어댑터(NetworkCarAuthority)가 탑승 확정 직후에 부른다.
+        public void HostRememberSeatExit(Vector3 position)
+        {
+            if (Object != null && Object.HasStateAuthority)
+            {
+                SeatExitState = position;
+            }
+        }
 
         private bool TryGetSeatAnchor(out Transform anchor)
         {
@@ -1225,13 +1255,32 @@ namespace GetOut.Interaction.Network
 
         private static readonly RaycastHit[] ReachHits = new RaycastHit[8];
 
+        // 내려놓을 자리에서 <b>실물의 트리거 한가운데</b>까지의 높이. 바닥 장비 프리팹의 줍기 트리거가
+        // 실물 원점 위 0.15m 에 있다(GroundItem.prefab, SphereCollider center y). 조준층이 그 구를
+        // 잡느냐가 곧 줍을 수 있느냐이므로, 놓기 검사도 같은 점을 겨눈다.
+        private const float DropTargetHeight = 0.15f;
+
         // 전방 지점이 벽 안이면 하향 광선이 벽 콜라이더 안에서 출발해 벽을 뚫고 그 아래 바닥에 닿는다 —
         // 실물이 벽 속에 떨어진다("벽·가구 내부 … 놓을 수 없다", GAME_RULES 142행). 아바타에서 지점까지
         // 무엇이 막지 않는지 한 번 더 본다(전 레이어, 트리거 제외, 자기 콜라이더 무시). 막히면 발밑 폴백.
+        //
+        // ★ <b>줍기를 막는 그 선을 그대로 본다</b>(사용자 지적 2026-09-19: "템이 저렇게 리스폰되면
+        // 주울 수가 없어").
+        //
+        // <b>실측이 자리를 특정했다</b>(2026-09-19 실기, FeedLog + 같은 캐스트 재현):
+        // 물건은 눈에서 1.44m 에 제대로 잡히는데 그 앞 <b>0.42m 에 kitchen_table_010</b>(실체)이 있어
+        // 조준층이 가림으로 접었다 — 콘솔에 <c>Input:NoTarget</c> 만 반복해서 찍혔다. 즉 탁자 밑에 놓인 것이다.
+        //
+        // <b>선의 양 끝이 중요하다.</b> 예전에는 발밑 → 지점+0.25m 였고 그 선은 탁자 밑을 그냥 지나간다.
+        // 눈 → 지점+1m 으로 올려도 마찬가지다 — 그 선은 이번엔 상판 <b>위</b>로 지나간다(첫 수정이 이래서
+        // 안 들었다). 줍기를 실제로 막는 선은 <b>눈 → 실물의 트리거 한가운데</b>이므로 그것을 본다.
+        //
+        // 이제 「내가 놓을 수 있으면 그 자리에서 다시 주울 수 있다」가 성립한다. 막히면 발밑 폴백이라
+        // 물건이 사라지지도 않는다.
         private bool IsReachable(Vector3 point)
         {
-            Vector3 from = transform.position;
-            Vector3 delta = point + Vector3.up * 0.25f - from;
+            Vector3 from = transform.position + Vector3.up * _dropSightHeight;
+            Vector3 delta = point + Vector3.up * DropTargetHeight - from;
             float length = delta.magnitude;
             if (length <= 0.001f)
             {
@@ -1303,16 +1352,12 @@ namespace GetOut.Interaction.Network
         //
         // 정본은 Player 의 IIncapacitationQuery(같은 아바타의 컴포넌트, Core 계약)와 속박 어댑터의 복제값이다.
         // UI 는 둘 다 닿을 어셈블리가 없어 여기서 접어 낸다. 속박은 별도 장부의 사실이라 그대로 싣는다 —
-        // Disabled 하나로 오는 속박과 테이저를 UI 가 추정으로 가르지 않게.
+        // 속박은 무기한 기절(KnockedOut)로 오므로 종류만으로는 평범한 15초 기절과 구분되지 않는다.
         private void PublishActorStatus()
         {
             if (_incapacitationQuery == null)
             {
                 _incapacitationQuery = GetComponent<IIncapacitationQuery>();
-            }
-            if (_restraint == null)
-            {
-                _restraint = GetComponent<NetworkRestraintAuthority>();
             }
             if (_incapacitationQuery == null)
             {
@@ -1324,15 +1369,21 @@ namespace GetOut.Interaction.Network
                 kind = IncapacitationKind.None;
             }
             bool hasRemaining = _incapacitationQuery.TryGetKnockoutRemaining(out float remaining);
-            bool restrained = _restraint != null && _restraint.IsRestrained;
+            bool restrained = IsRestrained;
+            // 탑승 여부는 우리 복제 상태(좌석 번호)에서 그대로 나온다 — 좌석 장부는 Host 것이라 묻지 않는다.
             ActorStatusFeed.Publish(SceneHandle,
                 new ActorStatusState(true, kind, hasRemaining, hasRemaining ? remaining : 0f, restrained,
-                    (IncapacitationCause)IncapacitationCauseState),
+                    (IncapacitationCause)IncapacitationCauseState, IsSeated),
                 this);
         }
 
         private IIncapacitationQuery _incapacitationQuery;
         private NetworkRestraintAuthority _restraint;
+
+        // 지연 조회 — 같은 아바타의 컴포넌트지만 Awake 순서를 가정하지 않는다. 속박 어댑터가 없는
+        // 프리팹(단독 검증)에서는 null 이고, 그때 IsRestrained 는 거짓이다.
+        private NetworkRestraintAuthority RestraintAuthority
+            => _restraint != null ? _restraint : (_restraint = GetComponent<NetworkRestraintAuthority>());
 
         // 돈보따리가 어디 있고 내가 나르는 중인가를 UI 가 읽는 자리 — 도둑 HUD 의 보따리 슬롯(-454).
         //
@@ -1783,7 +1834,97 @@ namespace GetOut.Interaction.Network
             float occlusion = AimSelection.OcclusionDistance(AimKinds, AimDistances, center);
             int count = ClassifyInteract(_aim.CastAll(_interactCastRadius, _interactCastRange, ~0, QueryTriggerInteraction.Collide, AimHits), role);
             int pick = AimSelection.SelectFirst(AimKinds, AimDistances, count, occlusion);
-            return pick >= 0 ? CandidateOf(AimHits[pick].Collider, role) : null;
+            return pick >= 0 ? CandidateOf(AimHits[pick].Collider, role) : NearestReachablePickup(role, count);
+        }
+
+        // <b>팔이 닿는 거리의 바닥 물건은 가림에 접히지 않는다</b>(사용자 요청 2026-09-19: "그냥 주울 수 있게 해줘").
+        //
+        // 조준층은 앞을 막는 실체가 있으면 그 뒤의 후보를 전부 접는다. 문·금고처럼 <b>떨어져서 조작하는</b>
+        // 대상에는 맞는 규칙인데, 바닥에 떨어진 물건은 사람이 <b>손을 뻗어</b> 집는 것이라 같은 규칙을 쓰면
+        // 가구 밑에 들어간 순간 영영 못 줍는 물건이 된다.
+        //
+        // 실측(2026-09-19 실기): 프라이팬은 눈에서 1.44m 에 제대로 잡히는데 그 앞 <b>0.42m 에 식탁 상판</b>이
+        // 있어 조준층이 접었고, 콘솔에는 <c>Input:NoTarget</c> 만 반복해서 찍혔다.
+        //
+        // <b>획득 규칙은 이미 이 해석과 같다.</b> 그쪽 시야 검사는 벽·바닥(Environment)만 장애물로 보고
+        // 가구(Default)는 보지 않는다 — 바닥 장비 프리팹의 시야 마스크가 비어 있어 Environment 로 풀린다.
+        // 즉 규칙은 「탁자 밑으로 손을 뻗어 집는다」를 허용하는데 <b>조준층만 막고 있었다.</b>
+        //
+        // 그래서 후보가 접혔을 때 한 번 더, <b>팔 닿는 거리 안의 손으로 집는 물건</b>만 본다.
+        // 문·금고·자동차·설치된 함정·구조 대상은 그대로 가림을 지킨다 — 벽 너머로 문을 열면 안 된다.
+        private IHostInteractable NearestReachablePickup(PlayerRole role, int count)
+        {
+            IHostInteractable best = null;
+            float bestDistance = float.PositiveInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                if (AimDistances[i] > _pickupReachRange || AimDistances[i] >= bestDistance)
+                {
+                    continue;
+                }
+                IHostInteractable candidate = CandidateOf(AimHits[i].Collider, role);
+                if (candidate == null || !IsHandPickup(candidate.Interactable) || !HasClearReach(AimHits[i].Point))
+                {
+                    continue;
+                }
+                best = candidate;
+                bestDistance = AimDistances[i];
+            }
+            return best;
+        }
+
+        // 손을 뻗어 집는 물건 — 바닥 장비와 돈보따리. 둘 다 즉시형이고 트리거 하나가 곧 그 물건이다.
+        private static bool IsHandPickup(InteractableKind kind)
+        {
+            return kind == InteractableKind.GroundEquipment || kind == InteractableKind.MoneyBag;
+        }
+
+        // <b>눈보다 위로 솟은 것은 못 넘는다 — 낮은 것만 손을 뻗어 넘는다.</b>
+        //
+        // 처음에는 레이어로 갈랐다(Environment 면 막고 Default 면 통과). <b>실측에서 틀렸다</b>
+        // (2026-09-19, Game Main): 바닥은 Environment 인데 <b>천장(midceil)과 칸막이 벽(Partitions_001)이
+        // Default 였다.</b> 그 기준이면 칸막이 너머 물건이 집힌다 — 열어서는 안 되는 문이다.
+        //
+        // 레이어로는 못 가른다(가구도 칸막이도 Default). 그래서 <b>높이</b>로 가른다 —
+        // 사람은 <b>탁자·침대처럼 눈 아래에 있는 것</b> 너머로는 손을 뻗지만, <b>벽·칸막이·천장처럼
+        // 눈 위로 솟은 것</b> 너머로는 못 뻗는다. 그것이 이 함수의 전부다.
+        //
+        //   막는다   벽·칸막이·천장·키 큰 장(경계 윗면이 눈보다 위)
+        //   넘는다   식탁·침대·낮은 선반(경계 윗면이 눈보다 아래)
+        //
+        // 내 몸은 뺀다(조준층이 자기 콜라이더를 빼는 것과 같은 이유). 트리거도 뺀다 — 함정 감지 구나
+        // 다른 물건의 줍기 구가 길을 막으면 안 된다.
+        private bool HasClearReach(Vector3 point)
+        {
+            Vector3 from = _aim != null ? _aim.Origin : transform.position + Vector3.up * _dropSightHeight;
+            Vector3 delta = point - from;
+            float length = delta.magnitude;
+            if (length <= 0.01f)
+            {
+                return true;
+            }
+            int count = Runner.GetPhysicsScene().Raycast(from, delta / length, ReachHits, length, ~0,
+                QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider hit = ReachHits[i].collider;
+                if (hit == null || hit.transform.IsChildOf(transform))
+                {
+                    continue;
+                }
+                // <b>땅은 못 넘는 것이 아니다 — 물건 밑에 있지 위에 있지 않다.</b>
+                // 지형의 경계 상자는 맵 전체(실측 241m)라 높이로 재면 무조건 「솟은 것」이 된다.
+                // 마당에 떨어진 물건을 주울 때 지면을 스친 히트 하나로 막히면 안 된다.
+                if (hit is TerrainCollider)
+                {
+                    continue;
+                }
+                if (hit.bounds.max.y > from.y)
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private int ClassifyInteract(int count, PlayerRole role)
