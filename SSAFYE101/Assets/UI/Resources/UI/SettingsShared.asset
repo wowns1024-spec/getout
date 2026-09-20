@@ -1,0 +1,300 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b11a58205ec3474ca216360e9fa74a8, type: 3}
+  m_Name: SettingsShared
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.SharedTableData
+  m_TableCollectionName: InGameSettings
+  m_TableCollectionNameGuidString: 48d9f309a04ae1448b3700c5034002b7
+  m_Entries:
+  - m_Id: 1237700608
+    m_Key: title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837952
+    m_Key: back
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837953
+    m_Key: back-accessible
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837954
+    m_Key: warning
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837955
+    m_Key: graphics
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837956
+    m_Key: audio
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837957
+    m_Key: controls
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837958
+    m_Key: gameplay
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837959
+    m_Key: display
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837960
+    m_Key: render
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837961
+    m_Key: interface
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837962
+    m_Key: camera
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837963
+    m_Key: volume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837964
+    m_Key: accessibility
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837965
+    m_Key: mouse
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837966
+    m_Key: keyboard
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837967
+    m_Key: resolution
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837968
+    m_Key: resolution-description
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837969
+    m_Key: mode
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837970
+    m_Key: mode-description
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837971
+    m_Key: quality
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837972
+    m_Key: quality-description
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837973
+    m_Key: quality-Mobile
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837974
+    m_Key: quality-PC
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837975
+    m_Key: Windowed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837976
+    m_Key: FullScreenWindow
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837977
+    m_Key: ExclusiveFullScreen
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837978
+    m_Key: language
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837979
+    m_Key: language-description
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837980
+    m_Key: ko
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837981
+    m_Key: en
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837982
+    m_Key: motion-blur
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837983
+    m_Key: fov
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837984
+    m_Key: shake
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837985
+    m_Key: master
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837986
+    m_Key: music
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837987
+    m_Key: sfx
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837988
+    m_Key: subtitles
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837989
+    m_Key: sensitivity
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837990
+    m_Key: bindings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837991
+    m_Key: unsupported
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837992
+    m_Key: unavailable
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837993
+    m_Key: display-build
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837994
+    m_Key: saved
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837995
+    m_Key: restored
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837996
+    m_Key: restoring
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837997
+    m_Key: save-error
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837998
+    m_Key: apply-error
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283837999
+    m_Key: restore-error
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838000
+    m_Key: future
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838001
+    m_Key: recovered
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838002
+    m_Key: reset
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838003
+    m_Key: reset-title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838004
+    m_Key: reset-graphics
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838005
+    m_Key: reset-language
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838006
+    m_Key: cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838007
+    m_Key: retry
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838008
+    m_Key: keep
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838009
+    m_Key: revert
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838010
+    m_Key: display-title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838011
+    m_Key: display-description
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838012
+    m_Key: countdown
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838013
+    m_Key: seconds
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1283838014
+    m_Key: paused
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1106847251943424
+    m_Key: percent
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1106847298080768
+    m_Key: sound-missing
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1106847298080769
+    m_Key: sound-unreadable
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1131967446110208
+    m_Key: reset-audio
+    m_Metadata:
+      m_Items: []
+  m_Metadata:
+    m_Items: []
+  m_KeyGenerator:
+    rid: 7577099987197886464
+  references:
+    version: 2
+    RefIds:
+    - rid: 7577099987197886464
+      type: {class: DistributedUIDGenerator, ns: UnityEngine.Localization.Tables, asm: Unity.Localization}
+      data:
+        m_CustomEpoch: 1789364003728

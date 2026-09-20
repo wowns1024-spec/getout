@@ -1,3 +1,6 @@
 {
-	"name": "GetOut.Sound"
+    "name": "GetOut.Sound",
+    "references": [
+        "GetOut.Core"
+    ]
 }

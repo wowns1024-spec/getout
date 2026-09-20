@@ -4,7 +4,10 @@
     "references": [
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
-        "GetOut.Core"
+        "GetOut.Core",
+        "GetOut.Network",
+        "GetOut.Player",
+        "GetOut.Sound"
     ],
     "includePlatforms": [
         "Editor"
@@ -13,8 +16,8 @@
     "allowUnsafeCode": false,
     "overrideReferences": true,
     "precompiledReferences": [
-        "Mono.Cecil.dll",
-        ""
+        "nunit.framework.dll",
+        "Fusion.Runtime.dll"
     ],
     "autoReferenced": false,
     "defineConstraints": [

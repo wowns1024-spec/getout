@@ -11,5 +11,8 @@ namespace GetOut.Interaction
         TrapGone,  // 장부에 없는 기록 — 이미 발동해 소모됐거나(동시 겹침 선점) 부모와 함께 소멸
         NotArmed,  // 작동 준비 중 — 아직 활성화 전
         NotThief,  // 도둑이 아닌 배우 — 집주인(설치자 본인 포함)은 발동시키지 않는다
+        PreparationLocked, // 준비 시간(본게임 시작 전 60초) — 공격·피해 판정 비활성화, 도둑 문 잠금과 같은 맥락(사용자 확정 2026-09-07)
+        NoLingeringPhase,  // 뒤 국면이 없는 함정에 체류 보고가 들어왔다 — 이미 걸린 배우가 계속 겹쳐 있을 뿐(레고·바나나)
+        VictimRestrained,  // 케이블타이에 묶인 도둑 — "추가 피해, 넉백, 테이저건 행동 불가, 마취총 수면 효과에 면역". 무기의 VictimRestrained와 같은 조항
     }
 }

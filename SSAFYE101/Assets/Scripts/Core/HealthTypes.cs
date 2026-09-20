@@ -27,6 +27,7 @@ namespace GetOut.Core
         void ApplyDamage(in DamageRequest request);
         void ApplyIncapacitation(IncapacitationKind kind, float seconds, DamageSourceKind source);
         void ApplyMoveSpeedModifier(float multiplier, float seconds);
+        void ApplyLaunch(float upwardSpeed);
     }
    
     public struct HealthState

@@ -1,0 +1,398 @@
+{
+  "before": {
+    "1026:10399": "ef2ec4b7",
+    "1026:10637": "2c04a193",
+    "1026:10780": "5f778cf0",
+    "1026:10923": "af6fdb",
+    "1029:587": "17adcc02",
+    "1030:879": "57d89fee",
+    "1030:1112": "b5f4b2ba",
+    "1030:1652": "3ea0bdc2",
+    "1030:2083": "c0d28c08",
+    "1030:2363": "2139df50",
+    "1030:2727": "9e78252a",
+    "1030:2949": "ab89107a"
+  },
+  "after": {
+    "1026:10399": "ef2ec4b7",
+    "1026:10637": "2c04a193",
+    "1026:10780": "5f778cf0",
+    "1026:10923": "af6fdb",
+    "1029:587": "17adcc02",
+    "1030:879": "57d89fee",
+    "1030:1112": "b5f4b2ba",
+    "1030:1652": "3ea0bdc2",
+    "1030:2083": "c0d28c08",
+    "1030:2363": "2139df50",
+    "1030:2727": "9e78252a",
+    "1030:2949": "ab89107a"
+  },
+  "preserved": true,
+  "reports": [
+    {
+      "key": "ResetKO",
+      "id": "1034:1947",
+      "size": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "textParentOverflow": [],
+      "visibleTextCount": 21,
+      "placeholders": [],
+      "modal": {
+        "id": "1034:1971",
+        "size": [
+          640,
+          264
+        ],
+        "x": 640,
+        "y": 408,
+        "backdropOpacity": 0.6000000238418579,
+        "initialFocus": "Cancel",
+        "focusedButtons": [
+          "Cancel"
+        ]
+      },
+      "narrow": null,
+      "selected": [
+        "Nav Audio"
+      ]
+    },
+    {
+      "key": "ResetEN",
+      "id": "1034:2128",
+      "size": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "textParentOverflow": [],
+      "visibleTextCount": 21,
+      "placeholders": [],
+      "modal": {
+        "id": "1034:2152",
+        "size": [
+          640,
+          264
+        ],
+        "x": 640,
+        "y": 408,
+        "backdropOpacity": 0.6000000238418579,
+        "initialFocus": "Cancel",
+        "focusedButtons": [
+          "Cancel"
+        ]
+      },
+      "narrow": null,
+      "selected": [
+        "Nav Audio"
+      ]
+    },
+    {
+      "key": "DisplayKO",
+      "id": "1034:2294",
+      "size": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "textParentOverflow": [],
+      "visibleTextCount": 27,
+      "placeholders": [],
+      "modal": {
+        "id": "1034:2338",
+        "size": [
+          640,
+          338
+        ],
+        "x": 640,
+        "y": 371,
+        "backdropOpacity": 0.6000000238418579,
+        "initialFocus": "Revert",
+        "focusedButtons": [
+          "Cancel"
+        ]
+      },
+      "narrow": null,
+      "selected": [
+        "Nav Graphics"
+      ]
+    },
+    {
+      "key": "DisplayEN",
+      "id": "1034:2524",
+      "size": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "textParentOverflow": [],
+      "visibleTextCount": 27,
+      "placeholders": [],
+      "modal": {
+        "id": "1034:2568",
+        "size": [
+          640,
+          338
+        ],
+        "x": 640,
+        "y": 371,
+        "backdropOpacity": 0.6000000238418579,
+        "initialFocus": "Revert",
+        "focusedButtons": [
+          "Cancel"
+        ]
+      },
+      "narrow": null,
+      "selected": [
+        "Nav Graphics"
+      ]
+    },
+    {
+      "key": "KeyKO",
+      "id": "1034:3080",
+      "size": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "textParentOverflow": [],
+      "visibleTextCount": 40,
+      "placeholders": [],
+      "modal": {
+        "id": "1034:3320",
+        "size": [
+          640,
+          484
+        ],
+        "x": 640,
+        "y": 298,
+        "backdropOpacity": 0.6000000238418579,
+        "initialFocus": "Cancel",
+        "focusedButtons": [
+          "Cancel"
+        ]
+      },
+      "narrow": {
+        "rowWidth": 800,
+        "contentHeight": 854,
+        "viewport": [
+          800,
+          656
+        ],
+        "contentX": 0,
+        "contentY": -198,
+        "scroll": {
+          "y": 152,
+          "h": 504
+        }
+      },
+      "selected": [
+        "Nav Controls"
+      ]
+    },
+    {
+      "key": "KeyEN",
+      "id": "1034:3381",
+      "size": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "textParentOverflow": [],
+      "visibleTextCount": 40,
+      "placeholders": [],
+      "modal": {
+        "id": "1034:3621",
+        "size": [
+          640,
+          484
+        ],
+        "x": 640,
+        "y": 298,
+        "backdropOpacity": 0.6000000238418579,
+        "initialFocus": "Cancel",
+        "focusedButtons": [
+          "Cancel"
+        ]
+      },
+      "narrow": {
+        "rowWidth": 800,
+        "contentHeight": 866,
+        "viewport": [
+          800,
+          656
+        ],
+        "contentX": 0,
+        "contentY": -210,
+        "scroll": {
+          "y": 159,
+          "h": 497
+        }
+      },
+      "selected": [
+        "Nav Controls"
+      ]
+    },
+    {
+      "key": "NarrowKO",
+      "id": "1035:3108",
+      "size": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "textParentOverflow": [],
+      "visibleTextCount": 20,
+      "placeholders": [],
+      "modal": null,
+      "narrow": {
+        "rowWidth": 544,
+        "contentHeight": 654,
+        "viewport": [
+          560,
+          656
+        ],
+        "contentX": 8,
+        "contentY": 0,
+        "scroll": null,
+        "panelWidth": 928
+      },
+      "selected": [
+        "Nav Audio"
+      ],
+      "focusGeometry": []
+    },
+    {
+      "key": "NarrowEN",
+      "id": "1037:3332",
+      "size": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "textParentOverflow": [],
+      "visibleTextCount": 20,
+      "placeholders": [],
+      "modal": null,
+      "narrow": {
+        "rowWidth": 544,
+        "contentHeight": 664,
+        "viewport": [
+          560,
+          656
+        ],
+        "contentX": 8,
+        "contentY": 0,
+        "scroll": {
+          "y": 0,
+          "h": 648
+        },
+        "panelWidth": 928
+      },
+      "selected": [
+        "Nav Audio"
+      ],
+      "focusGeometry": [
+        {
+          "name": "Focus Support",
+          "x": 386,
+          "y": 380,
+          "w": 172,
+          "h": 68,
+          "inside": true
+        },
+        {
+          "name": "Focus Ring",
+          "x": 386,
+          "y": 380,
+          "w": 172,
+          "h": 68,
+          "inside": true
+        }
+      ]
+    },
+    {
+      "key": "NarrowBottomEN",
+      "id": "1039:3415",
+      "size": [
+        1920,
+        1080
+      ],
+      "fonts": [
+        "Noto Sans KR"
+      ],
+      "textParentOverflow": [],
+      "visibleTextCount": 20,
+      "placeholders": [],
+      "modal": null,
+      "narrow": {
+        "rowWidth": 544,
+        "contentHeight": 664,
+        "viewport": [
+          560,
+          656
+        ],
+        "contentX": 8,
+        "contentY": -8,
+        "scroll": {
+          "y": 8,
+          "h": 648
+        },
+        "panelWidth": 928
+      },
+      "selected": [
+        "Nav Audio"
+      ],
+      "focusGeometry": [
+        {
+          "name": "Focus ring",
+          "x": 4,
+          "y": 576,
+          "w": 440,
+          "h": 72,
+          "inside": true
+        }
+      ]
+    }
+  ],
+  "sourceValidation": {
+    "before": {
+      "1005:9736": "e7487421",
+      "999:9323": "d6e57bb3",
+      "995:9061": "33a6d82e",
+      "1018:10023": "1e519bfd"
+    },
+    "after": {
+      "1005:9736": "e7487421",
+      "999:9323": "d6e57bb3",
+      "995:9061": "33a6d82e",
+      "1018:10023": "1e519bfd"
+    },
+    "preserved": true
+  },
+  "staticOnly": true,
+  "runtimeNotTested": [
+    "Focus Trap·Tab/Shift+Tab·Esc/Enter 실제 입력",
+    "실제 저장·복구·원자적 키 교환",
+    "15초 타이머·앱 Focus 상실",
+    "스크롤·동적 긴 문구 배치"
+  ]
+}

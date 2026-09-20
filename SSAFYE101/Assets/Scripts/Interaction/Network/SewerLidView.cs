@@ -7,8 +7,8 @@ namespace GetOut.Interaction.Network
     // 안의 검은 구멍이 드러난다. 손을 떼거나 취소되면 도로 덮이고, 끝까지 열렸다면(탈출 확정
     // 직전) 잠시 열린 채 두었다가 닫는다 — 내려간 도둑이 사라진 뒤 뚜껑이 닫히는 순서가 자연스럽다.
     //
-    // 판정은 NetworkHoldAuthority가 하고 이 클래스는 복제된 Holder·경과 시간만 읽는다.
-    // 하수구는 소진되지 않으므로 뚜껑은 매번 다시 덮인다.
+    // 판정은 NetworkHoldAuthority가 하고 이 클래스는 복제된 Holder·경과 시간·IsUsed만 읽는다.
+    // 사용된 하수구는 닫힌 외형으로 남고(GAME_RULES 185행) 충돌을 없앤다 — 전 피어에서 콜라이더를 끈다.
     [RequireComponent(typeof(NetworkHoldAuthority))]
     public sealed class SewerLidView : NetworkBehaviour
     {
@@ -26,6 +26,7 @@ namespace GetOut.Interaction.Network
         private Quaternion _closedLocalRotation;
         private float _open01;
         private float _stayOpenUntil = -1f;
+        private bool _collidersOff;
 
         public override void Spawned()
         {
@@ -45,6 +46,24 @@ namespace GetOut.Interaction.Network
             if (_lidPivot == null)
             {
                 return;
+            }
+            if (_hold.IsUsed)
+            {
+                if (!_collidersOff)
+                {
+                    foreach (Collider collider in GetComponentsInChildren<Collider>(includeInactive: true))
+                    {
+                        collider.enabled = false;
+                    }
+                    _collidersOff = true;
+                }
+                // 열려 있던 뚜껑은 잠시 뒤 닫히고 다시는 열리지 않는다.
+                if (Time.time >= _stayOpenUntil)
+                {
+                    _open01 = Mathf.MoveTowards(_open01, 0f, _closeSeconds > 0f ? Time.deltaTime / _closeSeconds : 1f);
+                    _lidPivot.localRotation = _closedLocalRotation * Quaternion.Euler(_openAngleDegrees * Mathf.SmoothStep(0f, 1f, _open01), 0f, 0f);
+                    return;
+                }
             }
             float target;
             if (_hold.HasHolder)
