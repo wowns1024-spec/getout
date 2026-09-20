@@ -12,6 +12,19 @@ namespace GetOut.Player
     public class PlayerLookController : NetworkBehaviour
     {
         [SerializeField] private Transform cameraTransform;
+        // 3인칭 카메라 (-480). 행동불능(KnockedOut) 중에만 켠다 — 쓰러진 채 1인칭이면 바닥만 보인다.
+        // ⚠️ AudioListener를 붙이지 않는다: 1인칭 쪽 리스너를 Fusion의 EnableOnSingleRunner가 관리하는데
+        // 그 밖에 하나 더 두면 Multi-Peer에서 리스너가 둘이 된다.
+        // ⚠️ 프리팹에서 카메라 자식 순서를 바꾸지 말 것: Interaction의 FirstPersonArmsView가
+        // GetComponentInChildren<Camera>(true)로 첫 카메라를 잡아 복제 팔을 붙인다(J1 리뷰).
+        // Main Camera가 앞이어야 한다.
+        [SerializeField] private Transform thirdPersonCameraTransform;
+        // 렌더러 전환 범위 (-480, J1 리뷰). 아바타 전체를 쓸어담으면 1인칭 카메라 자식으로 붙는
+        // 복제 팔 리그(Interaction FirstPersonArmsView가 Off로 세워둔 것)까지 덮어써서
+        // 깨어난 뒤 팔이 안 보이고 그림자가 두 겹이 된다. 이 컨트롤러가 다룰 것은 아바타 몸뿐이다.
+        [SerializeField] private Transform avatarModelRoot;
+        private bool isMyAvatar;          // Spawned에서 한 번 계산 — 기존 지역변수를 필드로 승격
+        private bool thirdPersonActive;   // 지금 3인칭인가. 전이에만 렌더러·카메라를 건드리기 위해
         [SerializeField] private PlayerLookSettings settings;
         // lookAction 필드 삭제 — 입력은 PlayerInputAdapter로 이동
         [Networked] private float Pitch { get; set; }
@@ -27,15 +40,17 @@ namespace GetOut.Player
 
             health = GetComponent<PlayerHealthController>();// 가드 밖 — 모든 아바타에서
             // 내 아바타인지 판정
-            bool isMyAvatar = Object.HasInputAuthority;
+            isMyAvatar = Object.HasInputAuthority;
             mySceneHandle = gameObject.scene.handle;   // -306: 파괴 후에도 쓸 수 있게 미리 저장
             // 카메라를 내 것일 때만 켠다
             cameraTransform.gameObject.SetActive(isMyAvatar);
+            if (thirdPersonCameraTransform != null)
+                thirdPersonCameraTransform.gameObject.SetActive(false);
             // 내 것일 때만 커서 잠금
             if (isMyAvatar)
             {
                 // 1인칭: 내 몸은 그리지 않는다 (그림자만). 다른 피어에겐 정상 표시.
-                foreach (var r in GetComponentsInChildren<Renderer>())
+                foreach (var r in ModelRenderers())
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
 
                 int scene = mySceneHandle;
@@ -110,9 +125,47 @@ namespace GetOut.Player
 
             }
             // if 블록 밖에서 트랜스폼 적용
-            transform.localRotation = Quaternion.Euler(0f,Yaw, 0f);
+            transform.localRotation = Quaternion.Euler(0f, Yaw, 0f);
             cameraTransform.localRotation = Quaternion.Euler(Pitch, 0f, 0f);
+            if (thirdPersonCameraTransform != null)
+                thirdPersonCameraTransform.localRotation = Quaternion.Euler(Pitch, 0f, 0f);
         }
+
+        // 시점 전환 (-480). 행동불능(KnockedOut)이면 3인칭, 아니면 1인칭.
+        // Render에서 보는 이유: 시점은 보이는 것이라 렌더 주기로 따라가면 되고,
+        // FixedUpdateNetwork는 리심 틱에 같은 구간이 다시 돌아 전이가 여러 번 잡힌다.
+        public override void Render()
+        {
+            if (!isMyAvatar) return;
+            if (thirdPersonCameraTransform == null) return;
+
+            // 속박도 KnockedOut(무기한)으로 온다 — 둘 다 이 조건에 걸린다(J3 확인).
+            // Disabled(테이저·함정)는 짧아 시점이 튀었다 돌아오면 어지럽고,
+            // Asleep은 BlocksLook으로 시야가 막혀 3인칭이 의미 없다.
+            bool wantThirdPerson = health != null
+                && health.TryGetIncapacitation(out IncapacitationKind kind)
+                && kind == IncapacitationKind.KnockedOut;
+
+            if (wantThirdPerson == thirdPersonActive) return;   // 전이에만
+            thirdPersonActive = wantThirdPerson;
+
+            cameraTransform.gameObject.SetActive(!wantThirdPerson);
+            thirdPersonCameraTransform.gameObject.SetActive(wantThirdPerson);
+
+            // 1인칭에서는 자기 몸을 그리지 않는다(그림자만). 3인칭에서는 보여야 한다.
+            var mode = wantThirdPerson
+                ? UnityEngine.Rendering.ShadowCastingMode.On
+                : UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+            foreach (var r in ModelRenderers())
+                r.shadowCastingMode = mode;
+        }
+
+        // avatarModelRoot가 비어 있으면 아바타 전체로 물러선다 — 배선을 잊어도 1인칭이 통째로
+        // 깨지지는 않게. 다만 그 경우 위 주석의 복제 팔 문제가 되살아난다.
+        private Renderer[] ModelRenderers()
+            => avatarModelRoot != null
+                ? avatarModelRoot.GetComponentsInChildren<Renderer>()
+                : GetComponentsInChildren<Renderer>();
 
 
     }
