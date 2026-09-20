@@ -54,6 +54,16 @@ namespace GetOut.Player
         private IInteractionStateQuery interaction;
         private byte lastAttackSequence;
 
+        // 발소리 (-477). 이동 거리를 누적해 임계를 넘을 때마다 한 번.
+        // 애니메이션 이벤트는 클립마다 심어야 해서 이번 범위 밖.
+        // 걷기·달리기 클립을 따로 둔다 (-477). 같은 재질이어도 발 디디는 세기가 달라 소리가 다르다.
+        [SerializeField] private AudioClip[] walkFootstepClips;
+        [SerializeField] private AudioClip[] runFootstepClips;   // 비워두면 걷기 클립을 쓴다
+        [SerializeField] private float walkStepDistance = 2.2f;
+        [SerializeField] private float runStepDistance = 3.0f;
+        private float stepAccumulated;
+        private Vector3 lastFootstepPosition;
+
         // 스태미나 게시(UI 요청). PlayerHealthController의 LocalPlayerHealth 게시와 같은 규약.
         private ChangeDetector _changeDetector;
         private int mySceneHandle;   // 파괴 후 gameObject 접근은 NRE (-306)
@@ -96,6 +106,8 @@ namespace GetOut.Player
                 Stamina = settings.MaxStamina;
                 LastGroundedPosition = transform.position;
             }
+
+            lastFootstepPosition = transform.position;
 
             _changeDetector = GetChangeDetector(ChangeDetector.Source.SimulationState);
             mySceneHandle = gameObject.scene.handle;
@@ -366,6 +378,10 @@ namespace GetOut.Player
             animator.SetLayerWeight(1, isDown ? 0f : 1f);
             animator.SetBool(IsDownId, isDown);
 
+            // 발소리 (-477). 모든 아바타에서 3D로 — 남의 발소리가 위치 정보를 준다(로컬 여부를 보지 않는다).
+            // Render에서 부른다: FixedUpdateNetwork는 리심 틱에 같은 구간이 다시 돌아 중복 재생된다.
+            PlayFootstepIfDue();
+
             // 공격 승인 순번 비교(-414). Interaction 컴포넌트의 값이라 ChangeDetector 범위 밖 — 직접 비교.
             // 한 프레임에 여러 번 올라도 한 번만 재생한다.
             if (interaction == null) return;
@@ -395,6 +411,31 @@ namespace GetOut.Player
             // TODO: animator null 가드 후 SetTrigger
             if (animator == null) return;
             animator.SetTrigger(HitId);
+        }
+        private void PlayFootstepIfDue()
+        {
+            if (!AnimIsGrounded) return;                               // 공중
+            if (interaction != null && interaction.IsSeated) return;   // 탑승 중
+            if (AnimMoveDir.sqrMagnitude < 0.01f) return;              // 정지
+
+            Vector3 now = transform.position;
+            Vector3 delta = now - lastFootstepPosition;
+            delta.y = 0f;                                              // 수직 이동은 발소리와 무관
+            stepAccumulated += delta.magnitude;
+            lastFootstepPosition = now;
+
+            float threshold = AnimIsRunning ? runStepDistance : walkStepDistance;
+            if (stepAccumulated < threshold) return;
+            stepAccumulated = 0f;
+
+            // 달리기 클립이 비어 있으면 걷기 것을 쓴다 — 배선이 하나만 돼 있어도 소리가 죽지 않게
+            AudioClip[] clips = (AnimIsRunning && runFootstepClips != null && runFootstepClips.Length > 0)
+                ? runFootstepClips
+                : walkFootstepClips;
+            if (clips == null || clips.Length == 0) return;
+
+            if (!LocalSfx.TryGet(gameObject.scene.handle, out var sfx)) return;
+            sfx.Play3D(clips[Random.Range(0, clips.Length)], now);
         }
         private void PlayAttack(HeldItemKind weapon, float recoverySeconds)
         {
