@@ -16,6 +16,8 @@ namespace GetOut.UI
         public string NoticeCategory { get; set; } = string.Empty;
         public string NoticeTitle { get; set; } = string.Empty;
         public string NoticeDetail { get; set; } = string.Empty;
+        // 공지 배너 아이콘 리소스 이름. 비면 출구 아이콘.
+        public string NoticeIcon { get; set; } = string.Empty;
         public bool ReduceMotion { get; set; }
     }
 }

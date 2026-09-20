@@ -77,6 +77,11 @@ namespace GetOut.UI.Editor
                 Add("master","전체 음량","Master volume");Add("music","음악 음량","Music volume");Add("sfx","효과음 음량","Sound effects volume");
                 Add("subtitles","자막","Subtitles");Add("sensitivity","마우스 감도","Mouse sensitivity");Add("bindings","키 설정","Key bindings");
                 Add("unsupported","아직 사용할 수 없는 설정입니다.","This setting is not available yet.");Add("unavailable","—","—");
+                // 볼륨(-390). percent 는 숫자 뒤에 붙는 기호라 두 언어가 같다 — 키로 두는 이유는 하드코딩 금지 규칙이다.
+                Add("percent","{0}%","{0}%");
+                Add("sound-missing","이 씬에 사운드가 연결되지 않았습니다.","Sound is not connected in this scene.");
+                Add("reset-audio","음량이 기본값으로 돌아갑니다.\n다른 카테고리는 유지됩니다.","Volume returns to its defaults.\nOther categories will stay unchanged.");
+                Add("sound-unreadable","음량을 읽지 못했습니다. 믹서 배선을 확인해 주세요.","The volume could not be read. Check the mixer wiring.");
                 Add("display-build","Windows 게임 실행 파일에서 변경할 수 있습니다.","Available in the Windows game build.");
                 Add("saved","적용하고 저장했습니다.","Applied and saved.");Add("restored","이전 화면으로 복구했습니다.","Previous display restored.");Add("restoring","이전 화면으로 복구 중입니다.","Restoring the previous display.");
                 Add("save-error","저장하지 못했습니다. 설정을 다시 선택해 주세요.","Could not save. Select the setting again.");

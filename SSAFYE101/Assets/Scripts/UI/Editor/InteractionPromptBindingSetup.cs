@@ -53,6 +53,9 @@ namespace GetOut.UI.Editor
                 Add(table, "rescue-complete", ko ? "구조 완료" : "Rescue complete");
                 Add(table, "rescue-canceled", ko ? "구조 취소" : "Rescue canceled");
                 Add(table, "rescue-denied", ko ? "구조 거절" : "Rescue denied");
+                // 조준 단계 안내 — 가위 없는 도둑이 묶인 동료를 볼 때(2026-09-18 팀 테스트 후속).
+                Add(table, "rescue-need-scissors", ko ? "가위 필요" : "Scissors required");
+                Add(table, "rescue-target", ko ? "· 속박 해제" : "· Free teammate");
                 EditorUtility.SetDirty(table);
             }
             EditorUtility.SetDirty(shared);

@@ -36,7 +36,12 @@ namespace GetOut.Interaction.Network
 
         private NetworkPlacedTrapAuthority _trap;
         private bool _applied;
+
+        // <b>밟은 타일(앵커)과 발자국이 덮는 타일 전부.</b> 예전에는 앵커 하나만 껐다 —
+        // 그러면 구멍 크기가 맵의 타일 크기를 그대로 따라가, 층마다 두 배씩 달랐다.
+        // 이제 앵커는 "어느 높이의 바닥인가"만 정하고, 꺼지는 범위는 발자국이 정한다.
         private Collider _tileCollider;
+        private Collider[] _tileColliders = System.Array.Empty<Collider>();
         private Renderer[] _tileRenderers;
 
         // 타일과 함께 꺼지는 조각(타일 크기로 쪼갠 지하 천장 슬래브)과 그 렌더러. 없으면 빈 배열.
@@ -47,6 +52,9 @@ namespace GetOut.Interaction.Network
         // 끈 뒤에 읽으면 테두리 배율이 하한으로 떨어진다(실측 2026-09-13: 3.96m 타일에서
         // 1.98 대신 0.50 이 들어가 테두리가 구멍의 4분의 1만 덮었다).
         private Vector3 _tileSize;
+
+        // 꺼진 묶음의 중심(월드) — 테두리 아트를 여기로 옮긴다.
+        private Vector3 _holeCenter;
 
         public override void Spawned()
         {
@@ -80,16 +88,56 @@ namespace GetOut.Interaction.Network
                 ShowDebris();
                 return;
             }
-            Bounds tileBounds = _tileCollider.bounds;
-            _tileSize = tileBounds.size;
-            _companionColliders = FindCompanions(tileBounds);
+            // 발자국이 덮는 타일 전부 — 앵커 하나가 아니다(CollapseFootprint).
+            float footprint = FootprintMeters();
+            _tileColliders = CollapseFootprint.Collect(
+                Runner.GetPhysicsScene(), _tileCollider, transform.position, footprint, _maxTileSpan);
+
+            // 테두리 아트는 <b>실제로 꺼진 묶음의 경계</b>에 맞춘다.
+            //
+            // 명목 발자국(4m)을 그대로 쓰면 안 된다 — 타일 크기가 자리마다 달라 실제 묶음이 3.7m 일
+            // 수도 4.2m 일 수도 있다. 그러면 테두리가 구멍 안쪽에 뜨거나 밖으로 비어져 나온다
+            // (사용자 지적 2026-09-18 "4x4 테두리에 붙어야 하는 거 아니야").
+            Bounds union = _tileCollider.bounds;
+            for (int i = 0; i < _tileColliders.Length; i++)
+            {
+                if (_tileColliders[i] != null)
+                {
+                    union.Encapsulate(_tileColliders[i].bounds);
+                }
+            }
+            _tileSize = union.size;
+            _holeCenter = union.center;
+
+            var companions = new System.Collections.Generic.List<Collider>();
+            var tileRenderers = new System.Collections.Generic.List<Renderer>();
+            for (int i = 0; i < _tileColliders.Length; i++)
+            {
+                Collider tile = _tileColliders[i];
+                if (tile == null)
+                {
+                    continue;
+                }
+                Bounds b = tile.bounds;
+                // 동반 조각·렌더러는 <b>끄기 전에</b> 모은다 — 꺼진 콜라이더의 bounds 는 (0,0,0) 이다.
+                Collider[] mine = FindCompanions(tile, b);
+                for (int k = 0; k < mine.Length; k++)
+                {
+                    if (!companions.Contains(mine[k]))
+                    {
+                        companions.Add(mine[k]);
+                    }
+                }
+                tileRenderers.AddRange(FloorTileVisual.CollectRenderers(tile, b));
+                tile.enabled = false;
+            }
+            _companionColliders = companions.ToArray();
             _companionRenderers = CollectCompanionRenderers(_companionColliders);
-            _tileCollider.enabled = false;
             for (int i = 0; i < _companionColliders.Length; i++)
             {
                 _companionColliders[i].enabled = false;
             }
-            _tileRenderers = CollectTileRenderers(tileBounds);
+            _tileRenderers = tileRenderers.ToArray();
             SetVisible(_tileRenderers, false);
             SetVisible(_companionRenderers, false);
             ShowDebris();
@@ -98,7 +146,7 @@ namespace GetOut.Interaction.Network
         // 타일 바로 아래 겹쳐 깔린 조각 — 설치 낙차 검사(TrapSiteProbe)가 건너뛴 그 조각이다. 같은 술어로
         // 찾아야 "설치는 됐는데 안 떨어진다"가 안 생긴다. 타일의 발자국 그대로, 높이는 타일 윗면부터
         // 아랫면 아래 허용 틈까지 상자로 훑는다.
-        private Collider[] FindCompanions(Bounds tileBounds)
+        private Collider[] FindCompanions(Collider tile, Bounds tileBounds)
         {
             float bottom = tileBounds.min.y - CollapseCompanion.MaxGapMeters;
             Vector3 center = new Vector3(tileBounds.center.x, (tileBounds.max.y + bottom) * 0.5f, tileBounds.center.z);
@@ -108,7 +156,7 @@ namespace GetOut.Interaction.Network
             var kept = new System.Collections.Generic.List<Collider>();
             for (int i = 0; i < count; i++)
             {
-                if (CollapseCompanion.IsCompanion(CompanionHits[i], _tileCollider, _maxTileSpan))
+                if (CollapseCompanion.IsCompanion(CompanionHits[i], tile, _maxTileSpan))
                 {
                     kept.Add(CompanionHits[i]);
                 }
@@ -199,6 +247,18 @@ namespace GetOut.Interaction.Network
             float scaleX = Mathf.Clamp(_tileSize.x / ArtTileMeters, 0.5f, 3f);
             float scaleZ = Mathf.Clamp(_tileSize.z / ArtTileMeters, 0.5f, 3f);
             _debris.transform.localScale = new Vector3(scaleX, 1f, scaleZ);
+            // <b>테두리를 묶음 중심으로 옮기고 축을 월드에 맞춘다.</b>
+            //
+            // 두 가지가 어긋나 있었다. 함정은 묶음 한가운데가 아니라 밟은 타일 위에 있어서 아트를
+            // 함정 자리에 두면 구멍 한쪽으로 쏠렸고, 함정의 yaw 가 <b>설치자가 보던 방향</b>이라
+            // (실측 214°) 아트가 그만큼 돌아가 <b>마름모</b>로 보였다(사용자 지적 2026-09-18).
+            // 꺼지는 타일은 언제나 월드 축 정렬이므로 테두리도 축에 맞춰야 한다 — 미리보기 고스트를
+            // 타일 축에 맞춘 것과 같은 이유다.
+            _debris.transform.rotation = Quaternion.identity;
+            if (_holeCenter != Vector3.zero)
+            {
+                _debris.transform.position = new Vector3(_holeCenter.x, _debris.transform.position.y, _holeCenter.z);
+            }
         }
 
         // 아트가 가정한 타일 한 변(m).
@@ -262,9 +322,12 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            if (_tileCollider != null)
+            for (int i = 0; i < _tileColliders.Length; i++)
             {
-                _tileCollider.enabled = true;
+                if (_tileColliders[i] != null)
+                {
+                    _tileColliders[i].enabled = true;
+                }
             }
             for (int i = 0; i < _companionColliders.Length; i++)
             {
@@ -287,58 +350,25 @@ namespace GetOut.Interaction.Network
         // 형제를 가르는 기준은 구조가 아니라 <b>부피</b>다. 같은 묶음 아래 놓인 탁자·소품까지
         // 지우면 안 되므로, 꺼진 타일의 경계 안에 들어오는 것만 고른다. 맵이 바닥을 몇 장으로
         // 쪼개 두든 그 규칙은 그대로 성립한다.
-        private Renderer[] CollectTileRenderers(Bounds tileBounds)
+        // 규칙은 FloorTileVisual 에 있다 — 바운스 패드의 천장 자국(BounceCeilingView)과 같은 눈으로 고른다.
+        // 이제 타일이 여럿이라 Collapse() 가 타일마다 직접 부른다.
+
+        // <b>발자국 한 변은 장부 컨텍스트가 정한다</b>(인스펙터 값, InteractionSystems 프리팹).
+        // 맵의 타일 크기가 아니라 이 값이 구멍 크기다 — 층마다 구멍이 달랐던 것이 그 반대였다.
+        // 컨텍스트를 못 찾으면 0 을 돌려 앵커 타일 하나만 끄는 예전 동작으로 후퇴한다.
+        private float FootprintMeters()
         {
-            Transform group = _tileCollider.transform.parent != null
-                ? _tileCollider.transform.parent
-                : _tileCollider.transform;
-            Bounds room = tileBounds;
-            room.Expand(TileRendererMargin);
-            var kept = new System.Collections.Generic.List<Renderer>();
-            foreach (Renderer renderer in group.GetComponentsInChildren<Renderer>(includeInactive: false))
+            if (_context == null)
             {
-                if (renderer.transform.IsChildOf(_tileCollider.transform)
-                    || room.Contains(renderer.bounds.min) && room.Contains(renderer.bounds.max))
-                {
-                    kept.Add(renderer);
-                }
+                _context = InteractionLedgerContext.FindInScene(gameObject.scene);
             }
-            return kept.ToArray();
+            return _context != null ? _context.CollapseFootprintMeters : 0f;
         }
 
-        // 무늬 판은 타일 윗면·아랫면에 딱 붙어 있어 경계를 조금이라도 넘으면 걸러진다.
-        private const float TileRendererMargin = 0.1f;
+        private InteractionLedgerContext _context;
 
-        // 타일을 보이게/안 보이게.
-        //
-        // <b>Renderer.enabled 를 쓰면 혼자서는 못 이긴다.</b> 멀티피어에서는 씬의 렌더러마다
-        // Fusion 이 RunnerVisibilityLink 를 붙여 "이 러너에게 보일 것인가"를 자기가 관리하는데,
-        // 가시성이 다시 평가될 때마다(오브젝트 스폰·러너 추가 등) 링크가 자기 DefaultState 를
-        // 렌더러에 도로 써 넣는다. 그래서 구멍을 뚫어 놓고 다른 함정 하나만 더 깔아도 바닥이
-        // 되살아났다 — 2026-09-13 플레이의 "씬에 있는 바닥은 안 사라지네"가 이것이다.
-        // 링크가 있으면 링크에게 말한다(DefaultState 까지 바꿔야 재평가를 견딘다).
-        private static void SetVisible(Renderer[] renderers, bool visible)
-        {
-            if (renderers == null)
-            {
-                return;
-            }
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                Renderer renderer = renderers[i];
-                if (renderer == null)
-                {
-                    continue;
-                }
-                RunnerVisibilityLink link = renderer.GetComponent<RunnerVisibilityLink>();
-                if (link != null)
-                {
-                    link.DefaultState = visible;
-                    link.SetEnabled(visible);
-                    continue;
-                }
-                renderer.enabled = visible;
-            }
-        }
+        // 타일을 보이게/안 보이게 — RunnerVisibilityLink 처리까지 FloorTileVisual 이 맡는다.
+        private static void SetVisible(Renderer[] renderers, bool visible) =>
+            FloorTileVisual.SetVisible(renderers, visible);
     }
 }

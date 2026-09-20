@@ -60,9 +60,9 @@ namespace GetOut.UI.Editor
                 shared = ScriptableObject.CreateInstance<SharedTableData>(); shared.TableCollectionName = "TrapLoadoutHud";
                 AssetDatabase.CreateAsset(shared, root + "TrapLoadoutShared.asset");
             }
-            string[] keys = { "homeowner", "empty", "not-selected", "unknown", "trap-Lego", "trap-Banana", "trap-Slime", "selection", "release", "cancel", "trap-Punch", "trap-Collapse", "trap-Flour" };
-            string[] korean = { "집주인", "보유 함정 없음", "함정 미선택", "알 수 없는 함정", "레고 함정", "바나나", "슬라임", "길게 눌러 선택", "놓아서 선택", "중앙 또는 Esc로 취소", "주먹 기계", "바닥 붕괴", "밀가루 포대" };
-            string[] english = { "Homeowner", "No traps owned", "No trap selected", "Unknown trap", "Lego trap", "Banana", "Slime", "Hold to select", "Release to select", "Center or Esc to cancel", "Punch machine", "Floor collapse", "Flour sack" };
+            string[] keys = { "homeowner", "empty", "not-selected", "unknown", "trap-Lego", "trap-Banana", "trap-Slime", "selection", "release", "cancel", "trap-Punch", "trap-Collapse", "trap-Flour", "trap-Bounce" };
+            string[] korean = { "집주인", "보유 함정 없음", "함정 미선택", "알 수 없는 함정", "레고 함정", "바나나", "슬라임", "길게 눌러 선택", "놓아서 선택", "중앙 또는 Esc로 취소", "주먹 기계", "바닥 붕괴", "밀가루 포대", "바운스 패드" };
+            string[] english = { "Homeowner", "No traps owned", "No trap selected", "Unknown trap", "Lego trap", "Banana", "Slime", "Hold to select", "Release to select", "Center or Esc to cancel", "Punch machine", "Floor collapse", "Flour sack", "Bounce pad" };
             foreach (bool ko in new[] { true, false })
             {
                 string path = root + (ko ? "TrapLoadoutKo.asset" : "TrapLoadoutEn.asset");
@@ -267,7 +267,7 @@ namespace GetOut.UI.Editor
             source.SetCopy(Resources.Load<StringTable>("UI/TrapLoadoutKo")); source.SetPresentationAllowed(true);
             Check(!source.CurrentSnapshot.Visible, "미게시 피드 숨김");
             var entries = new[] { new TrapLoadoutEntry(TrapKind.Slime, 15), new TrapLoadoutEntry(TrapKind.Lego, 8) };
-            var data = new TrapLoadout(true, entries, TrapKind.Lego, 23, 28);
+            var data = new TrapLoadout(true, entries, TrapKind.Lego, 23, 28, 3);
             try
             {
                 TrapLoadoutFeed.Publish(other, data); source.Refresh(); Check(!source.CurrentSnapshot.Visible, "다른 씬 피드 비노출");
@@ -275,7 +275,13 @@ namespace GetOut.UI.Editor
                 Check(source.CurrentSnapshot.Visible && source.CurrentSnapshot.Items[0].Id == "Slime" && source.CurrentSnapshot.SelectedIndex == 1, "공급 순서와 확정 선택 보존");
                 Check(source.CurrentSnapshot.Items[0].Quantity == "15" && source.CurrentSnapshot.Items[1].Quantity == "8", "기본 지급량 4 초과·종류별 /28 오표기 방지");
                 Check(source.CurrentSnapshot.Items.All(i => i.Icon != null && i.Availability == ""), "기존 승인 아이콘 재사용·설치 가능 추정 없음");
-                Check(!source.CurrentSnapshot.ShowWheel && source.CurrentSnapshot.CableTieQuantity == "" && source.CurrentSnapshot.Progress01 == null, "휠·케이블 수량·진행 가짜 상태 없음");
+                Check(!source.CurrentSnapshot.ShowWheel && source.CurrentSnapshot.Progress01 == null, "휠·진행 가짜 상태 없음");
+                // 케이블타이 수는 같은 피드에서 온다(Interaction 공급 2026-09-18). 0 은 「다 썼다」이고,
+                // 「모른다」는 IsShown false 로 띠 전체가 숨는 쪽이다 — 아래 두 검사가 그 둘을 가른다.
+                Check(source.CurrentSnapshot.CableTieQuantity == "3", "케이블타이 수량 공급값 그대로");
+                TrapLoadoutFeed.Publish(self, new TrapLoadout(true, entries, TrapKind.Lego, 23, 28)); source.Refresh();
+                Check(source.CurrentSnapshot.CableTieQuantity == "0", "다 쓴 0 은 빈칸이 아니라 0");
+                TrapLoadoutFeed.Publish(self, data); source.Refresh();
                 int events = 0; source.Changed += () => events++;
                 source.Refresh(); source.Refresh(); Check(events == 0, "동일 피드 반복은 변경 이벤트 없음");
                 entries[1] = new TrapLoadoutEntry(TrapKind.Lego, 7); source.Refresh();

@@ -59,12 +59,31 @@ namespace GetOut.Interaction
         // 기절·수면·행동 불가 중인 대상에게는 Player가 버린다(넉백 면역 목록과 같다).
         public readonly float LaunchUpwardSpeed;
 
-        // 발사 뒤 몇 초 만에, 몇 초 동안 행동 불가를 거는가. 발동 축(IncapacitationOnTrigger)과 다른 시각에
-        // 거는 이유: 발동 틱에 걸면 Player가 "행동 불가 중 발사"로 보고 버린다. 정점 도달 시각(속도 ÷ 중력)에
-        // 걸면 천장에 부딪히든 야외에서 정점을 찍든 같은 시각이라 "최대 상승 높이 이후 무조건 기절"이 된다.
-        // 기절이 <b>공중에서</b> 걸려 낙하 중 조작이 없다 — 상태 규칙이 이미 그렇다(기절은 이동 차단).
-        public readonly float LaunchStunDelaySeconds;
+        // 발사 뒤 <b>천장에 닿았을 때</b> 몇 초 동안 행동 불가를 거는가(사용자 확정 2026-09-17: 천장 박치기).
+        // 발동 축(IncapacitationOnTrigger)과 다른 시각에 거는 이유: 발동 틱에 걸면 Player가 "행동 불가 중 발사"로
+        // 보고 버린다. 천장이 없으면(야외·뚫린 홀) 기절 없이 그냥 내려온다. 기절이 <b>공중에서</b> 걸려 낙하 중
+        // 조작이 없다 — 상태 규칙이 이미 그렇다(기절은 이동 차단).
+        //
+        // LaunchStunWindowSeconds 는 발사 뒤 천장 접촉을 기다리는 최대 시간 — 올라갔다 내려오는 시간보다 길게
+        // 잡는다. 지나면 접촉 감시를 그만둔다(착지 뒤 낮은 문턱을 지나며 "천장"에 닿는 오판을 막는다).
+        public readonly float LaunchStunWindowSeconds;
         public readonly float LaunchStunSeconds;
+
+        /// <summary>
+        /// 천장에 부딪히는 <b>그 순간</b>의 피해. 0 이면 없다.
+        ///
+        /// <para>
+        /// <b><see cref="Damage"/> 와 다른 축이다.</b> 저쪽은 밟는(맞는) 순간이고 이쪽은 박치기다 —
+        /// 바운스 패드는 아픈 것이 <b>천장</b>이지 패드가 아니다. 그래서 위가 뚫려 있으면
+        /// (야외·뚫린 홀) 아무 피해도 없어야 한다(사용자 확정 2026-09-18).
+        /// </para>
+        ///
+        /// <para>
+        /// 그 조건은 이미 구현돼 있다 — 천장 접촉을 못 찾고 창이 지나면 기절도 자국도 없이 내려온다
+        /// (NetworkPlacedTrapAuthority 의 감시 목록). 이 값은 <b>그 기절과 같은 자리</b>에서 실린다.
+        /// </para>
+        /// </summary>
+        public readonly float LaunchStunDamage;
 
         public bool Launches => LaunchUpwardSpeed > 0f;
 
@@ -86,16 +105,21 @@ namespace GetOut.Interaction
             TrapMoneyBagDropSpot moneyBagDropSpot = TrapMoneyBagDropSpot.VictimFeet,
             float incapacitationSeconds = 0f,
             float launchUpwardSpeed = 0f,
-            float launchStunDelaySeconds = 0f,
-            float launchStunSeconds = 0f)
+            float launchStunWindowSeconds = 0f,
+            float launchStunSeconds = 0f,
+            float launchStunDamage = 0f)
         {
+            if (launchStunDamage < 0f)
+            {
+                throw new ArgumentOutOfRangeException(nameof(launchStunDamage), "박치기 피해는 음수일 수 없다 (0 = 없음).");
+            }
             if (launchUpwardSpeed < 0f)
             {
                 throw new ArgumentOutOfRangeException(nameof(launchUpwardSpeed), "발사 속도는 음수일 수 없다 (0 = 쏘지 않음).");
             }
-            if (launchStunDelaySeconds < 0f || launchStunSeconds < 0f)
+            if (launchStunWindowSeconds < 0f || launchStunSeconds < 0f)
             {
-                throw new ArgumentOutOfRangeException(nameof(launchStunSeconds), "발사 뒤 행동 불가의 지연·길이는 음수일 수 없다.");
+                throw new ArgumentOutOfRangeException(nameof(launchStunSeconds), "천장 접촉 대기 시간·행동 불가 길이는 음수일 수 없다.");
             }
             // 이 검사가 없으면 default(TrapEffect)의 배수 0이 "완전 이동 불가 함정"으로 읽힌다.
             // 중립값은 1(둔화 없음)이지 0이 아니므로, 채워지지 않은 효과 블록이 조용히
@@ -133,8 +157,9 @@ namespace GetOut.Interaction
             KnockbackOrigin = knockbackOrigin;
             MoneyBagDropSpot = moneyBagDropSpot;
             LaunchUpwardSpeed = launchUpwardSpeed;
-            LaunchStunDelaySeconds = launchStunDelaySeconds;
+            LaunchStunWindowSeconds = launchStunWindowSeconds;
             LaunchStunSeconds = launchStunSeconds;
+            LaunchStunDamage = launchStunDamage;
         }
     }
 }

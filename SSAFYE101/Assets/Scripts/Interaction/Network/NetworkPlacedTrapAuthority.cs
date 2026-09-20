@@ -193,16 +193,39 @@ namespace GetOut.Interaction.Network
             PruneInside();
         }
 
-        // 발사 뒤 정점 시각에 거는 행동 불가(바운스 패드). Host 로컬 — 복제하지 않는다(한 번 걸면 끝인 예약이고,
-        // Host 가 바뀌는 구성이 아니다). 대상이 이미 사라졌으면(디스폰·탈출) 조용히 버린다.
+        // 발사 뒤 <b>천장 박치기</b> 감시(바운스 패드). Host 로컬 — 복제하지 않는다(한 번 걸면 끝인 예약이고,
+        // Host 가 바뀌는 구성이 아니다). 대상이 사라졌으면(디스폰·탈출) 조용히 버리되 끈 충돌은 되살린다.
+        //
+        // 두 갈래다(사용자 확정 2026-09-17: "머리는 위층, 몸통은 아래").
+        //  ① Player 가 매달리기(ILaunchHang)를 지원하면 — 머리가 천장에 가까워질 때 <b>그 타일과의 충돌을 끄고</b>
+        //     눈이 위층 바닥 윗면을 넘어선 틱에 매달리기 + 행동 불가 + 자국. 머리만 위층에 내민 채 멈췄다가 중력으로
+        //     떨어지고, 머리가 타일 아래로 내려오면 충돌을 되살린다. 위층 바닥은 그대로라 남이 떨어질 구멍이 아니다.
+        //  ② 지원이 없으면 — 머리가 타일 아랫면에 닿는 순간 행동 불가 + 자국(천장 아래서 멈춘다).
+        // 창이 지나도록 천장이 없으면(야외·뚫린 홀) 기절 없이 그냥 내려온다.
+        //
+        // 발사 틱 자신은 건너뛴다(StartTick + 1 부터) — 아직 바닥에 서 있는 머리 위를 재면 낮은 문틀을 천장으로 본다.
+        private enum LaunchPhase { Rising, PokedThrough }
+
         private struct PendingLaunchStun
         {
             public PlayerRef Victim;
-            public int DueTick;
+            public int StartTick;
+            public int EndTick;
             public float Seconds;
+            public float Damage;        // 천장에 닿는 순간의 피해 — 닿지 못하면 쓰이지 않는다
+            public LaunchPhase Phase;
+            public Collider Tile;       // ①에서 충돌을 끈 천장 타일
+            public Collider[] Body;     // 그 타일과 충돌을 끈 아바타 콜라이더들
         }
 
         private readonly List<PendingLaunchStun> _pendingLaunchStuns = new List<PendingLaunchStun>();
+
+        private const float CeilingContactMeters = 0.35f;    // ② 접촉 판정 — 캡슐 꼭대기에서 이만큼 안에 타일 아랫면
+        private const float CeilingApproachMeters = 0.6f;    // ① 충돌을 끄기 시작하는 거리
+        private const float HeadAboveFloorMeters = 0.25f;    // ① 캡슐 꼭대기가 위층 바닥 윗면을 이만큼 넘으면 매달린다
+        private const float MarkBelowCeilingMeters = 0.3f;   // 자국 지점 — 타일 아랫면 아래 이만큼(각 피어가 위로 재어 타일을 찾는다)
+        private const float RestoreGraceSeconds = 2f;        // 매달린 뒤 충돌 복구 한도(머리가 안 내려와도 이때 되살린다)
+        private const float CeilingTileMaxSpan = 6f;
 
         private void TickPendingLaunchStuns()
         {
@@ -213,18 +236,165 @@ namespace GetOut.Interaction.Network
             for (int i = _pendingLaunchStuns.Count - 1; i >= 0; i--)
             {
                 PendingLaunchStun pending = _pendingLaunchStuns[i];
-                if (Runner.Tick < pending.DueTick)
+                if (Runner.Tick <= pending.StartTick)
                 {
                     continue;
+                }
+                if (Context == null || !TryGetVictim(pending.Victim, out NetworkObject avatar, out IDamageable damageable))
+                {
+                    SetCollision(in pending, true);
+                    _pendingLaunchStuns.RemoveAt(i);   // 대상이 없다 — 기절 없음
+                    continue;
+                }
+                Vector3 head = HeadOf(avatar);
+                if (pending.Phase == LaunchPhase.PokedThrough)
+                {
+                    // 머리가 타일 아래로 내려왔거나 한도가 지났으면 충돌을 되살리고 끝.
+                    if (pending.Tile == null || head.y < pending.Tile.bounds.min.y - 0.02f || Runner.Tick > pending.EndTick)
+                    {
+                        SetCollision(in pending, true);
+                        Context.LaunchHang.End(ActorIds.From(pending.Victim));
+                        _pendingLaunchStuns.RemoveAt(i);
+                    }
+                    continue;
+                }
+                // <b>못 움직이는 동안에는 창의 시계를 멈춘다</b>(사용자 결정 2026-09-18).
+                //
+                // 발사는 Player 가 「움직일 수 있을 때」만 소비한다 — 기절·수면·행동 불가 중이면 그 값이
+                // 그대로 남아 있다가 깨어나는 순간 튀어 오른다. 그런데 이 창은 <b>발동 시각</b>부터 재고
+                // 있어서, 기절이 창보다 길면 항목이 먼저 지워지고 뒤늦게 날아올라 천장을 박아도 기절도
+                // 구멍도 안 생겼다. 발사가 언제 일어났는지를 우리가 알 방법은 없다 — 소비를 알려 주는
+                // 계약이 없다. 그래서 거꾸로 <b>발사가 미뤄지는 만큼 창도 함께 미룬다.</b>
+                //
+                // 매달린 뒤(PokedThrough)에는 이 갈래를 타지 않는다. 그때는 우리가 건 행동 불가라
+                // 여기서 멈추면 충돌을 되살릴 시각이 영영 오지 않는다.
+                if (IsMovementBlocked(avatar))
+                {
+                    pending.StartTick++;
+                    pending.EndTick++;
+                    _pendingLaunchStuns[i] = pending;
+                    continue;
+                }
+                if (Runner.Tick > pending.EndTick)
+                {
+                    SetCollision(in pending, true);
+                    _pendingLaunchStuns.RemoveAt(i);   // 창이 지났다 — 천장 없음, 기절 없음
+                    continue;
+                }
+                PhysicsScene physics = Runner.GetPhysicsScene();
+                if (damageable is ILaunchHang hang)
+                {
+                    if (pending.Tile == null)
+                    {
+                        if (!BounceCeilingView.TryFindCeilingTile(physics, head, CeilingApproachMeters, CeilingTileMaxSpan, out Collider tile, out _))
+                        {
+                            continue;   // 아직 천장이 멀다
+                        }
+                        pending.Tile = tile;
+                        pending.Body = BodyCollidersOf(avatar);
+                        SetCollision(in pending, false);   // 머리가 타일을 뚫고 오르게
+                        _pendingLaunchStuns[i] = pending;
+                        continue;
+                    }
+                    if (head.y < pending.Tile.bounds.max.y + HeadAboveFloorMeters)
+                    {
+                        continue;   // 뚫는 중
+                    }
+                    hang.ApplyHang(pending.Seconds);
+                    // 매달린 동안에는 넉백을 받지 않는다 — 옆으로 밀리면 머리가 위층 바닥을 가로지르고,
+                    // 충돌을 되살릴 때 다른 타일과 겹쳐 튕겨 나온다(LaunchHangLedger 주석).
+                    Context.LaunchHang.Begin(ActorIds.From(pending.Victim),
+                        Context.MatchElapsedSeconds + pending.Seconds);
+                    ApplyLaunchStun(pending.Victim, damageable, pending.Seconds, pending.Damage,
+                        new Vector3(head.x, pending.Tile.bounds.min.y - MarkBelowCeilingMeters, head.z));
+                    pending.Phase = LaunchPhase.PokedThrough;
+                    pending.EndTick = Runner.Tick + Mathf.RoundToInt((pending.Seconds + RestoreGraceSeconds) * Runner.TickRate);
+                    _pendingLaunchStuns[i] = pending;
+                    continue;
+                }
+                // ② 매달리기 지원 없음 — 아랫면에 닿는 순간 기절.
+                if (!BounceCeilingView.TryFindCeilingTile(physics, head, CeilingContactMeters, CeilingTileMaxSpan, out _, out _))
+                {
+                    continue;   // 아직 올라가는 중
                 }
                 _pendingLaunchStuns.RemoveAt(i);
-                if (Context == null || !TryGetVictim(pending.Victim, out _, out IDamageable damageable))
+                ApplyLaunchStun(pending.Victim, damageable, pending.Seconds, pending.Damage, head);
+            }
+        }
+
+        // 행동 불가 + 진행 중 행위 취소 + 천장 자국. markPoint 는 타일 <b>아래</b>의 점이어야 한다(각 피어가 위로 재어 타일을 찾는다).
+        private void ApplyLaunchStun(PlayerRef victim, IDamageable damageable, float seconds, float damage, Vector3 markPoint)
+        {
+            damageable.ApplyIncapacitation(IncapacitationKind.Disabled, seconds, DamageSourceKind.Trap);
+            Context.IncapacitationCauses.NoteApplied(ActorIds.From(victim), IncapacitationKind.Disabled, IncapacitationCause.Trap);
+            Context.HostCancelActorActions(victim,
+                HoldReasonMapping.ToCancelReason(HoldDenyReason.ActorIncapacitated, IncapacitationKind.Disabled));
+            // <b>박치기 피해는 여기에서만 난다.</b> 이 함수는 천장 접촉을 확인한 뒤에만 불리므로,
+            // 위가 뚫려 있으면 도달하지 않는다 — 「천장이 없으면 피해도 없다」가 구조로 지켜진다.
+            //
+            // 넉백은 0 이다. 머리를 찧은 것이라 미는 방향이 없고, 공중에서 밀면 발사 포물선이 깨진다.
+            // 0 피해는 보내지 않는다 — 체력이 0 인 대상에게 0 을 보내면 Player 계산기가 기절을
+            // 새로 걸어 타이머가 되돌아간다(무기 경로가 같은 이유로 거른다).
+            if (damage > 0f)
+            {
+                damageable.ApplyDamage(new DamageRequest(damage, markPoint, DamageSourceKind.Trap, 0f));
+            }
+            BounceCeilingView ceiling = GetComponent<BounceCeilingView>();
+            if (ceiling != null)
+            {
+                ceiling.HostRecordHole(markPoint);
+            }
+        }
+
+        // 지금 못 움직이는가 — 발사가 미뤄지는 조건과 같은 값이다(Player 의 이동 계산기가 같은 질문을 한다).
+        // 조회 계약이 없는 아바타는 움직일 수 있는 것으로 본다 — 없는 판정 때문에 창을 무한정 늘리지 않는다.
+        private static bool IsMovementBlocked(NetworkObject avatar)
+        {
+            IIncapacitationQuery query = avatar.GetComponent<IIncapacitationQuery>();
+            return query != null
+                && query.TryGetIncapacitation(out IncapacitationKind kind)
+                && HealthRules.BlocksMovement(kind);
+        }
+
+        // 캡슐 꼭대기(머리 끝) — 콜라이더가 없으면 발밑 + 2m.
+        // x·z 는 눈(카메라)이 있으면 눈 자리 — 자국이 "내가 본 바로 위"에 나게. 카메라는 프리팹 자식이라 모든 피어에 같은
+        // 오프셋으로 있고(꺼져 있어도 위치는 따라온다), 없으면 아바타 중심. 아바타 중심은 눈보다 0.25m 뒤라 자국이 살짝 뒤에 났다.
+        private static Vector3 HeadOf(NetworkObject avatar)
+        {
+            Collider body = avatar.GetComponent<Collider>();
+            float top = body != null ? body.bounds.max.y : avatar.transform.position.y + 2f;
+            Camera eye = avatar.GetComponentInChildren<Camera>(true);
+            Vector3 anchor = eye != null ? eye.transform.position : avatar.transform.position;
+            return new Vector3(anchor.x, top, anchor.z);
+        }
+
+        // 아바타의 실체 콜라이더들(트리거 제외) — 천장 타일과 충돌을 끄고 켤 대상.
+        private static Collider[] BodyCollidersOf(NetworkObject avatar)
+        {
+            Collider[] all = avatar.GetComponentsInChildren<Collider>(false);
+            var kept = new List<Collider>(all.Length);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (all[i] != null && !all[i].isTrigger)
                 {
-                    continue;
+                    kept.Add(all[i]);
                 }
-                damageable.ApplyIncapacitation(IncapacitationKind.Disabled, pending.Seconds, DamageSourceKind.Trap);
-                Context.HostCancelActorActions(pending.Victim,
-                    HoldReasonMapping.ToCancelReason(HoldDenyReason.ActorIncapacitated, IncapacitationKind.Disabled));
+            }
+            return kept.ToArray();
+        }
+
+        private static void SetCollision(in PendingLaunchStun pending, bool enabled)
+        {
+            if (pending.Tile == null || pending.Body == null)
+            {
+                return;
+            }
+            for (int i = 0; i < pending.Body.Length; i++)
+            {
+                if (pending.Body[i] != null)
+                {
+                    Physics.IgnoreCollision(pending.Body[i], pending.Tile, !enabled);
+                }
             }
         }
 
@@ -543,27 +713,16 @@ namespace GetOut.Interaction.Network
         // 방향을 내므로, 원점을 어디에 두느냐가 곧 미는 방향이다.
         private Vector3 ResolveKnockbackOrigin(Transform victim, TrapKnockbackOrigin origin)
         {
-            if (origin == TrapKnockbackOrigin.TrapPosition)
-            {
-                // 벽에 붙은 종류 — 함정 자리에서 바깥으로. 벽 법선을 따로 받지 않아도
-                // 함정이 벽에 박혀 있으므로 그 방향이 곧 법선 쪽이다.
-                return transform.position;
-            }
-            return VictimMotionOrigin(victim);
-        }
-
-        // 피해자의 이동 방향 반대편 1m 지점. 서 있으면 바라보는 방향의 반대편.
-        private static Vector3 VictimMotionOrigin(Transform victim)
-        {
+            // 계산은 코어(TrapKnockbackGeometry)가 한다 — 여기서는 트랜스폼에서 실측값만 읽는다.
+            // 설치면 법선은 로컬 위쪽이다: 설치 자세가 그렇게 맞춘다(TrapSiteProbe.SurfaceRotation).
             CharacterController controller = victim.GetComponent<CharacterController>();
-            Vector3 move = controller != null ? controller.velocity : Vector3.zero;
-            move.y = 0f;
-            if (move.sqrMagnitude < 0.01f)
-            {
-                move = victim.forward;
-                move.y = 0f;
-            }
-            return victim.position - move.normalized;
+            return TrapKnockbackGeometry.ResolveOrigin(
+                origin,
+                victim.position,
+                controller != null ? controller.velocity : Vector3.zero,
+                victim.forward,
+                transform.position,
+                transform.up);
         }
 
         private bool TryGetVictim(PlayerRef victim, out NetworkObject avatar, out IDamageable damageable)
@@ -613,6 +772,9 @@ namespace GetOut.Interaction.Network
             if (effect.IncapacitationOnTrigger != IncapacitationKind.None)
             {
                 damageable.ApplyIncapacitation(effect.IncapacitationOnTrigger, effect.IncapacitationSeconds, DamageSourceKind.Trap);
+                // 무엇에 당했는지 적어 둔다 — 개인 상태 표시가 읽는다(-452). 종류(Disabled)만으로는
+                // 테이저와 구분되지 않는다.
+                Context.IncapacitationCauses.NoteApplied(ActorIds.From(victim), effect.IncapacitationOnTrigger, IncapacitationCause.Trap);
                 // 상태이상은 진행 중이던 행위를 끊는다 — 매 틱 재검증이 못 잡는 축이다
                 // (GAME_RULES 298행, 금고 절). 둔화만 있는 함정(슬라임)은 끊지 않는다.
                 Context.HostCancelActorActions(victim,
@@ -635,30 +797,55 @@ namespace GetOut.Interaction.Network
             // 읽으므로 정의의 거리(m)를 여기서 속도로 바꿔 보낸다(계수는 컨텍스트, 감쇠 설정의 사본).
             if (effect.Damage > 0f || effect.KnockbackDistanceMeters > 0f)
             {
-                float knockbackPower = effect.KnockbackDistanceMeters * Context.KnockbackSpeedPerMeter;
+                // <b>천장에 매달린 동안에는 주먹 기계만 민다</b>(사용자 결정 2026-09-18).
+                //
+                // 원래는 매달린 동안 넉백을 통째로 막았다 — 옆으로 밀리면 머리가 위층 바닥을 가로지르고,
+                // 충돌을 되살릴 때 다른 타일과 겹쳐 튀었기 때문이다(LaunchHangLedger 주석).
+                //
+                // 그런데 주먹 기계에 밀려 옆 칸으로 연쇄되는 것이 바운스 패드의 그림이 됐다. 그래서
+                // 주먹 기계 하나만 연다. 방망이·다른 함정까지 열면 매달린 사람이 사방으로 튀어
+                // 감당이 안 된다 — 여는 문은 하나면 충분하다.
+                //
+                // ⚠️ 아직 <b>매달림 자체가 일어나지 않는다.</b> ILaunchHang 구현체가 없어 지금은 천장
+                // 아랫면에서 멈추는 갈래로 돈다(Player 요청 문서 참고). 그것이 붙기 전까지 이 갈래는
+                // 켜지지 않으므로, 여기서는 결정만 코드에 적어 둔다.
+                bool hanging = Context.LaunchHang.IsHanging(ActorIds.From(victim), Context.MatchElapsedSeconds);
+                bool pushesHanging = Kind == TrapKind.Punch;
+                float knockbackPower = hanging && !pushesHanging
+                    ? 0f
+                    : effect.KnockbackDistanceMeters * Context.KnockbackSpeedPerMeter;
                 // 원점을 어디에 두느냐가 곧 미는 방향이고, 그것은 정의가 고른다.
                 // 바나나(VictimMotion)는 피해자 뒤쪽이다 — 함정 중심을 쓰면 감지 반경 가장자리에서
                 // 터질 때 피해자가 다가온 쪽에 있어 왔던 길로 되밀린다. "밟고 앞으로 미끄러진다"가
-                // 맞다(사용자 확정 2026-09-04). 벽에 붙은 종류는 TrapPosition 을 쓴다.
+                // 맞다(사용자 확정 2026-09-04). 벽에 붙은 종류는 SurfaceNormal 을 쓴다.
+                // 준비 시간에는 피해만 0 으로 보낸다 — 무기와 같은 규칙이다(팀 요청 2026-09-18).
+                // 원문 "준비 시간에는 양측의 공격과 피해 판정을 비활성화한다" 중 <b>피해 판정 쪽</b>을
+                // 지키는 자리다. 넉백·둔화·기절은 그대로 간다 — 밟아 보는 것이 연습의 전부라,
+                // 아무 일도 안 일어나면 발동을 연 뜻이 없다. 체력만 지킨다.
+                float damage = Context.MatchElapsedSeconds < 0f ? 0f : effect.Damage;
                 damageable.ApplyDamage(new DamageRequest(
-                    effect.Damage,
+                    damage,
                     ResolveKnockbackOrigin(avatar.transform, effect.KnockbackOrigin),
                     DamageSourceKind.Trap,
                     knockbackPower));
             }
             // 발사 축(바운스 패드) — 수직 초기 속도를 Player 에 넘긴다(넉백과 다른 통로: 넉백은 지수 감쇠라 포물선이
             // 안 나온다). 기절·수면·행동 불가 중이면 Player 가 버린다. 행동 불가는 지금 걸지 않고 정점 시각에 건다 —
-            // 같은 틱에 걸면 Player 가 "행동 불가 중 발사"로 보고 버린다(TrapEffect.LaunchStunDelaySeconds 주석).
+            // 같은 틱에 걸면 Player 가 "행동 불가 중 발사"로 보고 버린다(TrapEffect.LaunchStunWindowSeconds 주석).
             if (effect.Launches)
             {
                 damageable.ApplyLaunch(effect.LaunchUpwardSpeed);
-                if (effect.LaunchStunSeconds > 0f)
+                if (effect.LaunchStunSeconds > 0f && effect.LaunchStunWindowSeconds > 0f)
                 {
                     _pendingLaunchStuns.Add(new PendingLaunchStun
                     {
                         Victim = victim,
-                        DueTick = Runner.Tick + Mathf.Max(1, Mathf.RoundToInt(effect.LaunchStunDelaySeconds * Runner.TickRate)),
+                        StartTick = Runner.Tick,
+                        EndTick = Runner.Tick + Mathf.Max(1, Mathf.RoundToInt(effect.LaunchStunWindowSeconds * Runner.TickRate)),
                         Seconds = effect.LaunchStunSeconds,
+                        // 박치기 피해는 여기에 실어 둔다 — 접촉은 몇 틱 뒤에 일어나고 그때는
+                        // 정의(effect)를 다시 읽지 않는다.
+                        Damage = effect.LaunchStunDamage,
                     });
                 }
             }

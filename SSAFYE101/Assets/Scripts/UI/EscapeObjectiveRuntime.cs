@@ -27,8 +27,9 @@ namespace GetOut.UI
             ObjectiveText = Text(_binding.ObjectiveKey),
             ObjectiveDuringNotice = Text(_binding.PreviousObjectiveKey),
             NoticeCategory = Text("notice-category"),
-            NoticeTitle = Text("notice-title"),
-            NoticeDetail = Text("notice-detail")
+            NoticeTitle = Text(_binding.NoticeTitleKey),
+            NoticeDetail = Text(_binding.NoticeDetailKey),
+            NoticeIcon = _binding.NoticeIcon
         };
 
         public void Initialize(Func<EscapeObjectiveMatchState> read)

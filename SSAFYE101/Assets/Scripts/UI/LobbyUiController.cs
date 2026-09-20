@@ -62,18 +62,19 @@ namespace GetOut.UI
         private CanvasGroup _partyInputGroup;
         private AudioListener _environmentListener;
         private ILobbyPlayerMarkerSource _playerMarkerSource;
+        // 메인메뉴 설정 — 본게임 메뉴가 쓰는 설정 패널을 메뉴 없이(standalone) 띄운다. 값·저장은 같은 UiPreferencesService 다.
+        private InGameSettingsRuntimeSource _settingsSource;
+        private InGameSettingsView _settingsView;
+        private bool _applicationFocused = true;
 
         private static readonly WeaponSlotState[] PreviewWeapons =
         {
             new WeaponSlotState(0, "TranquilizerGun", 6, 6, false)
         };
 
-        private static readonly TrapSlotState[] PreviewTraps =
-        {
-            new TrapSlotState(0, "Lego", 4, 4, false),
-            new TrapSlotState(1, "Banana", 4, 4, false),
-            new TrapSlotState(2, "Slime", 4, 4, false)
-        };
+        // 대기방에는 함정이 없다(Interaction 계약 2026-09-19) — 네트워크 없이 화면만 볼 때도 같다.
+        // 비워 두면 RefreshLoadout 의 「0개」 갈래가 함정 띠·G 안내·휠을 모두 접는다.
+        private static readonly TrapSlotState[] PreviewTraps = Array.Empty<TrapSlotState>();
 
         // 아바타가 없는 메뉴/미리보기에서도 버튼을 조작할 수 있어야 한다.
         private bool CanUseLobbyButtons => _lobbyUiMode ||
@@ -100,6 +101,7 @@ namespace GetOut.UI
             }
 
             WireActions();
+            InstallSettings();
             SetLanguage(UiLanguage.IsKorean);
             ShowScreen(ScreenId.MainMenu);
         }
@@ -124,6 +126,7 @@ namespace GetOut.UI
             _playerMarkerSource?.Clear();
             LocalAvatarCamera.Ready -= HandleAvatarCameraChanged;
             LocalAvatarCamera.Lost -= HandleAvatarCameraChanged;
+            _settingsSource?.CloseSession();
             // 비활성 중 G를 놓으면 KeyUp을 받지 못하므로 일시적인 휠은 닫는다.
             if (view != null) view.RadialWheel.SetActive(false);
             ReleaseInputFocus();
@@ -133,11 +136,17 @@ namespace GetOut.UI
 
         private void OnDestroy()
         {
+            if (_settingsView != null) _settingsView.ReturnedToMenu -= HandleSettingsReturned;
+            _settingsSource?.Dispose();
+            _settingsSource = null;
             ReleaseInputFocus();
         }
 
         private void OnApplicationFocus(bool hasFocus)
         {
+            _applicationFocused = hasFocus;
+            _settingsView?.SetApplicationFocused(hasFocus);
+            _settingsSource?.Refresh();
             if (!hasFocus && view != null) SetRadialVisible(false);
         }
 
@@ -187,6 +196,39 @@ namespace GetOut.UI
                 sceneEnvironmentCamera.enabled = useEnvironment;
             if (_environmentListener != null && _environmentListener.enabled != useEnvironment)
                 _environmentListener.enabled = useEnvironment;
+        }
+
+        private void InstallSettings()
+        {
+            _applicationFocused = Application.isFocused;
+            // Service 는 Bootstrap 씬이 만든다. 로비 씬을 바로 재생하면 null 이라 Ready 가 거짓으로 남고, 버튼은 토스트로 답한다.
+            _settingsSource = new InGameSettingsRuntimeSource(UiPreferencesBootstrap.Service,
+                () => currentScreen == ScreenId.MainMenu && !view.ExitModal.activeSelf && !view.TransitionOverlay.activeSelf,
+                () => _applicationFocused, gameObject.scene.handle, "main-menu");
+            _settingsView = gameObject.AddComponent<InGameSettingsView>();
+            _settingsView.Bind(_settingsSource);
+            _settingsView.SetApplicationFocused(_applicationFocused);
+            _settingsView.ReturnedToMenu += HandleSettingsReturned;
+        }
+
+        private bool SettingsOpen => _settingsView != null && _settingsView.IsOpen;
+
+        private void OpenSettings()
+        {
+            if (_settingsSource == null || _settingsView == null || SettingsOpen) return;
+            _settingsSource.OpenSession();
+            _settingsView.Open();
+            if (_settingsView.IsOpen) return;
+            // 서비스 미준비(설정 파일 복원 전·Bootstrap 미경유) 또는 창 비활성 — 열리지 않은 세션은 바로 접는다.
+            _settingsSource.CloseSession();
+            ShowToast("설정을 아직 불러오지 못했습니다.", "Settings are not available yet.");
+        }
+
+        private void HandleSettingsReturned()
+        {
+            _settingsSource?.CloseSession();
+            if (view != null && currentScreen == ScreenId.MainMenu)
+                EventSystem.current?.SetSelectedGameObject(view.SettingsButton.gameObject);
         }
 
         private void RefreshInputFocus()
@@ -256,6 +298,14 @@ namespace GetOut.UI
         private void Update()
         {
             if (view == null) return;
+            if (SettingsOpen)
+            {
+                // 설정 패널이 열린 동안 메뉴 단축키(G·Tab·Enter)는 패널이 소비한다.
+                if (Input.GetKeyDown(KeyCode.Escape)) _settingsView.HandleBack();
+                else if (Input.GetKeyDown(KeyCode.Tab))
+                    _settingsView.MoveTab(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift));
+                return;
+            }
             if (Input.GetKeyDown(KeyCode.Escape))
             {
                 HandleBackInput();
@@ -332,6 +382,7 @@ namespace GetOut.UI
                 Selectable next = order[index];
                 if (!next.IsActive() || !next.IsInteractable()) continue;
                 EventSystem.current.SetSelectedGameObject(next.gameObject);
+                UiSfxPlayer.Play(UiSfxCue.Hover); // Tab 이동은 훅이 못 듣는다
                 if (next is TMP_InputField input) input.ActivateInputField();
                 return;
             }
@@ -341,30 +392,35 @@ namespace GetOut.UI
         {
             if (view.ExitModal.activeSelf)
             {
+                UiSfxPlayer.Play(UiSfxCue.Back);
                 CloseExitModal();
                 return;
             }
 
             if (view.RadialWheel.activeSelf)
             {
+                UiSfxPlayer.Play(UiSfxCue.Back);
                 SetRadialVisible(false);
                 return;
             }
 
             if (currentScreen == ScreenId.JoinRoom)
             {
+                UiSfxPlayer.Play(UiSfxCue.Back);
                 ShowScreen(ScreenId.MainMenu);
                 return;
             }
 
             if (currentScreen == ScreenId.MainMenu)
             {
+                UiSfxPlayer.Play(UiSfxCue.Back);
                 OpenExitModal();
                 return;
             }
 
             if (currentScreen == ScreenId.PartyLobby && !isCountdownRunning && !view.TransitionOverlay.activeSelf)
             {
+                UiSfxPlayer.Play(UiSfxCue.Back);
                 _lobbyUiMode = !_lobbyUiMode;
                 RefreshInputFocus();
                 if (CanUseLobbyButtons)
@@ -376,9 +432,8 @@ namespace GetOut.UI
         {
             view.CreateRoomButton.onClick.AddListener(HandleCreateRoomRequested);
             view.JoinRoomButton.onClick.AddListener(() => ShowScreen(ScreenId.JoinRoom));
-            view.SettingsButton.onClick.AddListener(() => ShowToast(
-                "설정 화면은 다음 구현 범위입니다.",
-                "Settings are coming in the next implementation pass."));
+            view.SettingsButton.onClick.AddListener(OpenSettings);
+
             view.ExitButton.onClick.AddListener(OpenExitModal);
             view.ExitCancelButton.onClick.AddListener(CloseExitModal);
             view.ExitConfirmButton.onClick.AddListener(QuitGame);
@@ -602,6 +657,18 @@ namespace GetOut.UI
         {
             isCountdownRunning = false;
             view.CountdownOverlay.SetActive(false);
+
+            // 전환 오버레이도 내린다 (S15P21E101-459 후속).
+            //
+            // 카운트다운이 끝까지 가면 PresentGameSceneTransitionRequested 가 이 오버레이를 켠다.
+            // 그 뒤 Host 의 경기 씬 전환이 실패하면 Network 가 카운트다운 중단을 보내 로비를
+            // 대기로 되돌리는데, 여기서 안 내리면 로비는 대기인데 화면에는 「본게임으로 이동 중…」이
+            // 남는다. 이 오버레이를 끄는 자리가 ShowScreen 하나뿐이라 그 경로로는 닿지 않는다.
+            //
+            // ★ RefreshInputFocus 보다 앞이어야 한다. 포커스 판정이 이 오버레이의 activeSelf 를
+            // 보므로, 뒤에 끄면 조작 복귀가 한 프레임 늦는다.
+            view.TransitionOverlay.SetActive(false);
+
             view.LobbyInteractiveHud.SetActive(true);
             SetLobbyInteractable(true);
             RefreshInputFocus();
@@ -631,6 +698,8 @@ namespace GetOut.UI
             isCountdownRunning = false;
             currentScreen = screen;
             _lobbyUiMode = false;
+            // 설정은 메인메뉴에서만 열린다 — 화면이 바뀌면 소스가 닫힘을 알린다.
+            _settingsSource?.Refresh();
 
             view.MainMenuScreen.SetActive(screen == ScreenId.MainMenu);
             view.JoinRoomScreen.SetActive(screen == ScreenId.JoinRoom);
@@ -1186,6 +1255,7 @@ namespace GetOut.UI
             {
                 view.CountdownRole.text = Localize("확인 중", "Checking");
                 view.CountdownRolePanel.color = LobbyUiTokens.ThiefTeal;
+                view.CountdownRoleIcon.texture = LobbyUiResources.LoadRoleIcon(false);
                 view.CountdownAssignmentHint.text = Localize("최종 역할을 확인하고 있습니다.", "Checking your final role.");
                 view.CountdownObjective.text = Localize(
                     "최종 역할과 목표를 확인하세요",
@@ -1199,6 +1269,7 @@ namespace GetOut.UI
             view.CountdownRolePanel.color = presentedFinalRole == FinalRole.Homeowner
                 ? LobbyUiTokens.HomeownerAmber
                 : LobbyUiTokens.ThiefTeal;
+            view.CountdownRoleIcon.texture = LobbyUiResources.LoadRoleIcon(presentedFinalRole == FinalRole.Homeowner);
             view.CountdownAssignmentHint.text = wasFinalRoleRandomlyAssigned
                 ? Localize("최종 역할이 무작위로\n배정되었습니다.", "Your final role was\nassigned randomly.")
                 : Localize("희망한 역할로\n배정되었습니다.", "Your preferred role\nwas assigned.");
@@ -1461,8 +1532,12 @@ namespace GetOut.UI
 
             return permissions.StartBlockedReason switch
             {
+                // 숫자를 적지 않는다 (S15P21E101-459 후속). 시작 최소 인원이 5 에서 2 로 내려가면서
+                // 「5명이 모여야」가 거짓이 됐다. 최소 인원의 주인은 Network 의 LobbyRules 라 여기 숫자를
+                // 박으면 규칙이 바뀔 때마다 이 줄이 썩는다. 숫자를 보여 주려면 동기화 뒤
+                // LobbyRules.MinPlayersToStart 를 읽어 만든다 — UX/UI/dev 에는 아직 그 상수가 없다.
                 StartBlockedReason.NotEnoughPlayers =>
-                    ("5명이 모여야 경기를 시작할 수 있습니다.", "Five players are required to start."),
+                    ("인원이 부족해 아직 경기를 시작할 수 없습니다.", "Not enough players to start the match yet."),
                 StartBlockedReason.PlayersNotReady =>
                     ("모든 플레이어가 준비해야 시작할 수 있습니다.", "All players must be ready before starting."),
                 StartBlockedReason.NotHost =>
@@ -1488,33 +1563,44 @@ namespace GetOut.UI
             };
         }
 
+        /// <summary>
+        /// 참가 실패 안내. <b>원인만 말하지 않고 다음에 무엇을 할지까지 한 문장 안에서 말한다</b>
+        /// (승인 사양의 검토 기준: 「원인과 다음 행동을 한 문맥에서 설명하는가」).
+        ///
+        /// <para>
+        /// <b><c>CanRetry</c> 로 문구를 바꾸지 않는다.</b> 전에는 <c>CanRetry</c> 면 「같은 코드로 다시
+        /// 시도할 수 있습니다.」를 덧붙였는데, <c>RoomFull</c> 은 승인 Payload 가 <c>CanRetry=true</c> 이면서
+        /// 문구는 「다른 방 코드를 입력해 주세요」다 — <b>꽉 찬 방에 같은 코드를 다시 넣으라고 권하게 됐다.</b>
+        /// <c>CanRetry</c> 는 <c>참가</c> 버튼을 살릴지만 정하고, 무엇을 할지는 사유가 정한다.
+        /// </para>
+        /// </summary>
         private static (string Korean, string English) GetJoinRoomFailureMessage(JoinRoomResult result)
         {
-            (string korean, string english) = result.Failure switch
+            return result.Failure switch
             {
                 JoinRoomFailure.InvalidCode =>
-                    ("방 코드 형식을 확인해주세요.", "Check the room code format."),
+                    ("방 코드 형식이 올바르지 않습니다. 코드를 다시 확인해 주세요.",
+                        "That room code is not valid. Please check the code and try again."),
                 JoinRoomFailure.NotFound =>
-                    ("해당 방을 찾을 수 없습니다.", "That room could not be found."),
+                    ("방을 찾을 수 없습니다. 코드를 다시 확인해 주세요.",
+                        "We could not find that room. Please check the code and try again."),
                 JoinRoomFailure.RoomFull =>
-                    ("방이 가득 찼습니다.", "The room is full."),
+                    ("방이 가득 찼습니다. 다른 방 코드를 입력해 주세요.",
+                        "That room is full. Please enter a different room code."),
                 JoinRoomFailure.MatchInProgress =>
-                    ("이미 경기가 시작된 방입니다.", "The match has already started."),
+                    ("이미 경기가 시작되었습니다. 다른 방 코드를 입력해 주세요.",
+                        "That match has already started. Please enter a different room code."),
                 JoinRoomFailure.NetworkError =>
-                    ("네트워크 문제로 참가하지 못했습니다.", "A network error prevented joining."),
+                    ("연결에 실패했습니다. 네트워크 상태를 확인한 뒤 다시 시도해 주세요.",
+                        "The connection failed. Check your network and try again."),
                 JoinRoomFailure.ServiceCapacityReached =>
-                    ("현재 서비스 접속 인원이 가득 찼습니다.", "The service is currently at capacity."),
+                    ("현재 접속 인원이 많습니다. 잠시 후 다시 시도해 주세요.",
+                        "The service is busy right now. Please try again in a moment."),
+                // 서버가 사유를 가르지 못한 경우. 원인을 단정하지 않고 다음 행동만 말한다.
                 _ =>
-                    ("방에 참가하지 못했습니다.", "Could not join the room.")
+                    ("방에 참가하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+                        "Could not join the room. Please try again in a moment.")
             };
-
-            if (result.CanRetry)
-            {
-                korean += " 같은 코드로 다시 시도할 수 있습니다.";
-                english += " You can retry with the same code.";
-            }
-
-            return (korean, english);
         }
 
         private static (string Korean, string English) GetCountdownAbortMessage(CountdownAbortReason reason)
