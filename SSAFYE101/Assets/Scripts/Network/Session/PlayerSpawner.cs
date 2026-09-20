@@ -35,15 +35,28 @@ namespace GetOut.Network
         private const float FallbackRingRadius = 3f;
 
         /// <summary>
-        /// 임시 배치의 높이. 0 으로 두면 바닥에 반쯤 묻힌다.
+        /// 임시 배치의 높이. <b>프리팹에서 유도한다.</b> 0 으로 두면 피벗이 캡슐 가운데인
+        /// 아바타가 바닥에 반쯤 묻힌다.
         ///
         /// <para>
         /// <b>값을 직접 적지 않는다.</b> 씬에 놓는 지점의 높이 규약과 같은 수인데
         /// 두 벌로 두면 한쪽만 고쳐진다 — 그러면 표식의 기즈모와 이 임시 배치가
         /// 서로 다른 바닥을 가정하게 된다 (S15P21E101-294).
         /// </para>
+        ///
+        /// <para>
+        /// <b>상수였다가 생성자에서 재는 값이 됐다.</b> 캡슐 형상이 브랜치마다 달라서
+        /// 한 숫자가 양쪽을 만족할 수 없었다 (S15P21E101-457). <b>여기서는 에셋 경로를
+        /// 쓰지 않는다</b> — 스포너는 쓸 프리팹을 이미 들고 있다.
+        /// </para>
+        ///
+        /// <para>
+        /// <c>CharacterController</c> 가 없으면 <c>0</c> 이다. 그 경우 아바타의 피벗이
+        /// 어디인지 알 방법이 없어서 <b>「띄우지 않는다」가 유일하게 정직한 답</b>이다 —
+        /// 임의의 수를 넣으면 그만큼 떠 있거나 묻힌 채로 아무 신호 없이 돈다.
+        /// </para>
         /// </summary>
-        private const float FallbackHeight = PlayerSpawnPoint.PivotHeight;
+        private readonly float _fallbackHeight;
 
         private readonly NetworkObject _prefab;
 
@@ -176,6 +189,14 @@ namespace GetOut.Network
                 : throw new ArgumentNullException(nameof(prefab));
 
             _resolveRole = resolveRole ?? throw new ArgumentNullException(nameof(resolveRole));
+
+            // 프리팹 형상을 한 번 잰다. 스폰마다 다시 재지 않는 이유는 이 인스턴스가
+            // 그 프리팹 하나에 묶여 있어서다 — 바뀌면 스포너가 새로 만들어진다.
+            var controller = _prefab.GetComponentInChildren<CharacterController>();
+
+            _fallbackHeight = controller != null
+                ? PlayerSpawnPoint.PivotHeightFrom(controller.height, controller.center.y)
+                : 0f;
         }
 
         /// <summary>
@@ -585,7 +606,7 @@ namespace GetOut.Network
             var radians = slot * (2f * Mathf.PI / ExpectedPlayerCount);
             var offset = new Vector3(Mathf.Sin(radians), 0f, Mathf.Cos(radians)) * FallbackRingRadius;
 
-            position = offset + Vector3.up * FallbackHeight;
+            position = offset + Vector3.up * _fallbackHeight;
 
             // 안쪽을 본다. offset 이 바깥 방향이므로 뒤집으면 원점 쪽이다.
             rotation = Quaternion.LookRotation(-offset.normalized, Vector3.up);
