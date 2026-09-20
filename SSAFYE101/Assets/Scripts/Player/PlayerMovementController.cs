@@ -52,6 +52,11 @@ namespace GetOut.Player
         // 남의 컴포넌트라 ChangeDetector가 못 보므로 Render에서 직접 비교한다 (-414)
         private IInteractionStateQuery interaction;
         private byte lastAttackSequence;
+
+        // 스태미나 게시(UI 요청). PlayerHealthController의 LocalPlayerHealth 게시와 같은 규약.
+        private ChangeDetector _changeDetector;
+        private int mySceneHandle;   // 파괴 후 gameObject 접근은 NRE (-306)
+        private bool isLocalAvatar;  // Spawned에서 한 번 계산
         // 배속 계산용. 상수 대신 클립에서 길이를 읽는다 — 클립을 갈아도 코드가 안 바뀌게
         [SerializeField] private AnimationClip attackSwingClip;
 
@@ -84,6 +89,13 @@ namespace GetOut.Player
                 LastGroundedPosition = transform.position;
             }
 
+            _changeDetector = GetChangeDetector(ChangeDetector.Source.SimulationState);
+            mySceneHandle = gameObject.scene.handle;
+            isLocalAvatar = HasInputAuthority;
+
+            if (isLocalAvatar)
+                LocalPlayerStamina.Publish(mySceneHandle, this, Stamina, settings.MaxStamina);
+
             //내 아바타일 때만 입력 제공자로 등록
             //         Object.HasInputAuthority 검사 필수
             //         GetComponent<PlayerInputAdapter>() 로 어댑터를 찾고
@@ -113,12 +125,20 @@ namespace GetOut.Player
         //         내 아바타였다면 SetInputProvider(null) 로 해제
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
+            if (isLocalAvatar) LocalPlayerStamina.Clear(mySceneHandle, this);
+
             // 권한 조건 밖: 파괴 순서에 따라 Object 접근이 실패할 수 있고,
             // 어댑터의 actionsEnabled 가드가 남의 액션을 건드리지 않음을 보장한다(-306)
             GetComponent<PlayerInputAdapter>()?.DisableActions();
 
             if (Object.HasInputAuthority)
                 NetworkServices.Instance?.SetInputProvider(null);
+        }
+
+        private void OnDestroy()
+        {
+            if (!isLocalAvatar) return;
+            LocalPlayerStamina.Clear(mySceneHandle, this);
         }
         public void ApplyKnockback(Vector3 sourcePosition, float power)
         {
@@ -294,6 +314,15 @@ namespace GetOut.Player
         }
         public override void Render()
         {
+            // 스태미나 게시 — 값이 실제로 바뀐 틱에만. animator/interaction 가드보다 앞에 둔다(그 둘이 없어도 게시는 나가야 함)
+            foreach (var change in _changeDetector.DetectChanges(this))
+            {
+                if (change == nameof(Stamina) && isLocalAvatar)
+                {
+                    LocalPlayerStamina.Publish(mySceneHandle, this, Stamina, settings.MaxStamina);
+                }
+            }
+
             if (animator == null) return;
             animator.SetFloat(HorId, AnimMoveDir.x, 0.1f, Time.deltaTime);
             animator.SetFloat(VertId, AnimMoveDir.y, 0.1f, Time.deltaTime);
