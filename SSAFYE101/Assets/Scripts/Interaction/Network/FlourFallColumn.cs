@@ -229,7 +229,7 @@ namespace GetOut.Interaction.Network
         public static float MeasureDropFrom(PhysicsScene physics, Vector3 position, float probeRange, float fallbackLength)
         {
             Vector3 origin = position + Vector3.down * 0.05f;
-            int count = physics.Raycast(origin, Vector3.down, FloorHits, probeRange, ~0, QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(physics.Raycast(origin, Vector3.down, FloorHits, probeRange, ~0, QueryTriggerInteraction.Ignore), 16, "밀가루 기둥 바닥 찾기");
             float nearest = float.MaxValue;
             for (int i = 0; i < count; i++)
             {
@@ -252,8 +252,8 @@ namespace GetOut.Interaction.Network
             // 러너의 물리 씬으로 잰다 — 전역 Physics 는 러너가 여럿인 구성에서 다른 씬을 본다. 전역으로
             // 재면 바닥을 아예 못 찾아 후퇴값(3m)이 들어가고, 층고와 무관한 낙하·착탄 높이가 나온다.
             // 씬을 맞추는 것은 TrapSiteProbe·NetworkMatchSpawner 가 이미 쓰는 문법이다.
-            int count = Runner.GetPhysicsScene().Raycast(origin, Vector3.down, FloorHits, _floorProbeRange, ~0,
-                QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(Runner.GetPhysicsScene().Raycast(origin, Vector3.down, FloorHits, _floorProbeRange, ~0,
+                QueryTriggerInteraction.Ignore), 16, "밀가루 기둥 바닥 찾기");
             float nearest = float.MaxValue;
             for (int i = 0; i < count; i++)
             {

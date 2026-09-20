@@ -18,7 +18,10 @@ namespace GetOut.Interaction.Network
     // 밟은 쪽으로 붙이면 언제나 축마다 두 장씩 잡히고, 밟은 타일은 항상 그 안에 든다.
     public static class CollapseFootprint
     {
-        private static readonly Collider[] Hits = new Collider[64];
+        // <b>넉넉히 둔다.</b> 4×4 구멍이면 상자가 8m 를 덮어 가구·벽·잔해까지 전부 걸린다 —
+        // 포화되면 타일 몇 장이 조용히 빠져 구멍이 반쪽만 꺼진다. 설치 간격 검사에서 64 가
+        // 포화돼 겹설치가 새던 것과 같은 자리다(2026-09-20).
+        private static readonly Collider[] Hits = new Collider[256];
 
         // 타일로 인정하는 분류 — 설치가 본 것과 같다(TrapSiteProbe.IsTileKind 와 같은 문법).
         private static bool IsTileKind(TrapSurfaceKind kind) =>
@@ -44,8 +47,8 @@ namespace GetOut.Interaction.Network
         public static Collider[] CollectInBounds(PhysicsScene physics, Bounds hole, float maxTileSpan)
         {
             var kept = new List<Collider>();
-            int count = physics.OverlapBox(hole.center, hole.extents + new Vector3(0.01f, 0.01f, 0.01f), Hits,
-                Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(physics.OverlapBox(hole.center, hole.extents + new Vector3(0.01f, 0.01f, 0.01f), Hits,
+                Quaternion.identity, ~0, QueryTriggerInteraction.Ignore), 256, "붕괴 발자국 타일 수집");
             for (int i = 0; i < count; i++)
             {
                 Collider candidate = Hits[i];
@@ -121,8 +124,8 @@ namespace GetOut.Interaction.Network
             // 높이는 타일 두께에 여유만 둔다 — 위층·아래층 타일까지 빨아들이면 층이 사라진다.
             float halfY = Mathf.Max(anchorBounds.extents.y, 0.05f) + 0.05f;
             // 경계에 걸린 중심이 빠지지 않게 아주 조금 키워 훑는다(판정은 아래에서 다시 한다).
-            int count = physics.OverlapBox(center, new Vector3(half + 0.01f, halfY, half + 0.01f), Hits,
-                Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(physics.OverlapBox(center, new Vector3(half + 0.01f, halfY, half + 0.01f), Hits,
+                Quaternion.identity, ~0, QueryTriggerInteraction.Ignore), 256, "붕괴 발자국 타일 수집");
 
             for (int i = 0; i < count; i++)
             {

@@ -114,6 +114,31 @@ namespace GetOut.Interaction
 
         private readonly Dictionary<int, PushClaim> _pusher = new Dictionary<int, PushClaim>();
 
+        // <b>발사 비행 중이라는 사실</b> — 패드가 쏘아 올린 순간부터 착지까지.
+        //
+        // 매달림(_until)만으로는 비행을 덮지 못한다. 매달림이 끝나면 구멍으로 <b>떨어지는 동안</b>이
+        // 남는데, 그 길이 주먹 기계 앞을 다시 지나간다 — 재무장은 0.9초뿐이라 그때 또 맞았다
+        // (사용자 실기 2026-09-21 "체력 50 에서 주먹 두 방 맞고 15 남았다"). 비행은 한 사건이므로
+        // 한 기계는 한 번만 때린다. 그 판단을 하려면 「지금 비행 중」이 필요하다.
+        //
+        // 끝은 시각이 정한다(매달림과 같은 문법) — 착지 보고를 기다리지 않으므로 지우는 것을 잊어도
+        // 시간이 지나면 거짓이 된다.
+        public void BeginFlight(int actorId, float untilMatchSeconds)
+        {
+            if (_flight.TryGetValue(actorId, out float existing) && existing >= untilMatchSeconds)
+            {
+                return;
+            }
+            _flight[actorId] = untilMatchSeconds;
+        }
+
+        public bool IsInFlight(int actorId, float matchSeconds)
+        {
+            return _flight.TryGetValue(actorId, out float until) && matchSeconds < until;
+        }
+
+        private readonly Dictionary<int, float> _flight = new Dictionary<int, float>();
+
         public bool IsHanging(int actorId, float matchSeconds)
         {
             return _until.TryGetValue(actorId, out float until) && matchSeconds < until;
