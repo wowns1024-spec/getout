@@ -3,7 +3,10 @@
   "rootNamespace": "GetOut.Tests",
   "references": [
     "GetOut.UI",
+    "GetOut.Core",
     "GetOut.Interaction",
+    "GetOut.Network",
+    "UnityEngine.UI",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner"
   ],

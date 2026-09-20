@@ -20,10 +20,14 @@ namespace GetOut.Interaction.Network
         [SerializeField] private InteractionLedgerContext _context;
         [SerializeField] private LayerMask _sightBlockingLayers;
         [SerializeField] private float _sightProbeHeight = 1f;
-        // "돈보따리를 든 캐릭터는 이동속도 10% 감소"(GAME_RULES 131행). Player의 배율 슬롯은 하나뿐이라
-        // (마지막 값이 덮는다) 무기한으로 한 번 보내지 않고 Host 틱마다 짧은 창으로 갱신한다 —
-        // 놓으면 창이 끝나 저절로 회복되고, 중립값 1을 보내 다른 둔화를 지울 일이 없다.
-        [SerializeField] private float _carrySpeedMultiplier = 0.9f;
+        // 운반 둔화. Player의 배율 슬롯은 하나뿐이라(마지막 값이 덮는다) 무기한으로 한 번 보내지 않고
+        // Host 틱마다 짧은 창으로 갱신한다 — 놓으면 창이 끝나 저절로 회복되고, 중립값 1을 보내
+        // 다른 둔화를 지울 일이 없다.
+        //
+        // ⚠️ <b>원문은 10% 감소다</b>(GAME_RULES 131행 "돈보따리를 든 캐릭터는 이동속도 10% 감소").
+        // 25%로 올린 것은 밸런스 결정이므로(사용자 확정 2026-09-18) 원문 개정이 필요하다 —
+        // 값만 바꿔 두면 다음 사람이 131행을 근거로 0.9로 되돌린다.
+        [SerializeField] private float _carrySpeedMultiplier = 0.75f;
         [SerializeField] private float _carrySpeedRefreshSeconds = 0.25f;
 
         // 운반자에게 우리보다 센 둔화(함정)가 걸려 있는 동안은 갱신을 멈춘다 — 갱신하면 0.9가

@@ -27,7 +27,6 @@ namespace GetOut.UI
     [DisallowMultipleComponent]
     public sealed class SafeMinigameView : MonoBehaviour
     {
-        private const int DigitCount = SafeDialRules.DigitCount;
         private const float PanelWidth = 880, PanelHeight = 660;
 
         private ISafeMinigameSource _source;
@@ -45,7 +44,15 @@ namespace GetOut.UI
         private ScrollRect _log;
         private TMP_Text _stepLabel, _stageLabel, _beepLabel, _missLabel, _totalLabel,
                          _hintLabel, _teamLabel, _stageHint, _denyLabel, _logEmpty;
-        private readonly TMP_Text[] _entrySlots = new TMP_Text[DigitCount];
+        /// 입력 칸. <b>길이가 형식에서 온다</b> — 상수 배열로 두면 자릿수가 바뀔 때 칸만 옛 개수로 남는다.
+        private TMP_Text[] _entrySlots = System.Array.Empty<TMP_Text>();
+        private Image[] _entrySlotFills = System.Array.Empty<Image>();
+        // 자리별 판정 표시 — 추측이 확정된 순간부터 1초. 순번(LandedSerial)이 바뀔 때만 시작한다.
+        private int _revealSerial;
+        private SafeDialGuessRecord _reveal;
+        private double _revealUntil;
+        /// 지금 지어 둔 형식. 이것과 스냅샷의 형식이 갈리면 입력 칸·키패드를 다시 짓는다.
+        private SafeDialFormat _builtFormat;
         private readonly Dictionary<int, Button> _digits = new();
         private readonly Dictionary<int, Image> _digitFills = new();
         private readonly Dictionary<int, TMP_Text> _digitLabels = new();
@@ -101,8 +108,13 @@ namespace GetOut.UI
         }
 
         private void OnChanged() => Repaint(false);
-        private void LateUpdate() => Repaint(false);
-
+        private void LateUpdate()
+        {
+            // 자리별 색은 1초만 보인다 — 지문은 그대로라 만료 순간 한 번 강제로 다시 그린다.
+            bool expired = _revealUntil > 0 && Time.unscaledTimeAsDouble >= _revealUntil;
+            if (expired) _revealUntil = 0;
+            Repaint(expired);
+        }
         // --- 그리기 ---
 
         private void Repaint(bool force)
@@ -119,6 +131,14 @@ namespace GetOut.UI
                 // 지난 패널 내용을 남겨 두면 검사 보고가 실제와 어긋난다.
                 AccessibleText = string.IsNullOrEmpty(s.DenyText) ? "hidden" : "hidden | " + s.DenyText;
                 return;
+            }
+
+            // 형식이 갈리면 입력 칸과 키패드를 다시 짓는다. <b>지문 비교보다 먼저다</b> —
+            // 지문이 같다고 건너뛰면 새 형식인데 화면만 옛 모양으로 남는다.
+            if (s.Format != _builtFormat)
+            {
+                BuildDialFormat(s.Format);
+                force = true;
             }
 
             long fingerprint = Fingerprint(s);
@@ -138,9 +158,12 @@ namespace GetOut.UI
             _keypad.gameObject.SetActive(dial);
             SubmitButton.gameObject.SetActive(dial);
             BackspaceButton.gameObject.SetActive(dial);
-            _missLabel.gameObject.SetActive(dial);
-            _totalLabel.gameObject.SetActive(dial);
-            _log.gameObject.SetActive(dial);
+            // 키패드만 남긴다(디자인 결정 2026-09-18·19) — 미스·총 시도 줄도 기록 메모와 함께 걷는다.
+            // 값 계산은 그대로 둔다: 다시 켜려면 이 두 줄을 dial 로 되돌리면 된다.
+            _missLabel.gameObject.SetActive(false);
+            _totalLabel.gameObject.SetActive(false);
+            // 「2S2B」 메모는 없앤다 — 키패드만(디자인 결정 2026-09-18). 총 횟수·미스 표시는 남는다.
+            _log.gameObject.SetActive(false);
             _stageHint.gameObject.SetActive(!dial);
             _lockBody.gameObject.SetActive(lockStage);
             _openBody.gameObject.SetActive(open);
@@ -156,28 +179,48 @@ namespace GetOut.UI
 
         private void PaintDial(SafeMinigameSnapshot s)
         {
-            string entry = s.Entry ?? string.Empty;
-            for (int i = 0; i < DigitCount; i++)
+            // 추측이 확정된 순간 그 자리마다 스트라이크=초록, 볼=연노랑을 1초 보여주고 「····」로 돌아간다.
+            // 마스크가 0 인 기록(옛 생성자·복제 해제)은 색을 입히지 않는다 — Interaction 공급 안내(09-18).
+            if (s.LandedSerial != _revealSerial)
+            {
+                _revealSerial = s.LandedSerial;
+                bool colored = (s.LandedRecord.StrikeMask | s.LandedRecord.BallMask) != 0 && !string.IsNullOrEmpty(s.LandedRecord.Guess);
+                _reveal = s.LandedRecord;
+                _revealUntil = colored ? Time.unscaledTimeAsDouble + 1.0 : 0;
+            }
+            bool revealing = _revealUntil > 0 && Time.unscaledTimeAsDouble < _revealUntil;
+            string entry = revealing ? _reveal.Guess : (s.Entry ?? string.Empty);
+            for (int i = 0; i < _entrySlots.Length; i++)
             {
                 bool filled = i < entry.Length;
                 _entrySlots[i].text = filled ? entry[i].ToString() : "·";
                 _entrySlots[i].color = filled ? LobbyUiTokens.InkNavy : LobbyUiTokens.DisabledLabel;
+                Color fill = LobbyUiTokens.WarmIvory;
+                if (revealing && filled)
+                {
+                    switch (_reveal.VerdictAt(i))
+                    {
+                        case SafeDialDigitVerdict.Strike: fill = LobbyUiTokens.Success; break;
+                        case SafeDialDigitVerdict.Ball: fill = LobbyUiTokens.PlayfulYellow; break;
+                    }
+                }
+                if (i < _entrySlotFills.Length && _entrySlotFills[i] != null) _entrySlotFills[i].color = fill;
             }
 
-            for (int digit = SafeDialRules.DigitMin; digit <= SafeDialRules.DigitMax; digit++)
+            for (int digit = _builtFormat.DigitMin; digit <= _builtFormat.DigitMax; digit++)
             {
                 if (!_digits.TryGetValue(digit, out var button)) continue;
                 // 이미 쓴 숫자는 잠근다 — 중복 금지를 UI 가 먼저 반영하라는 계약이다.
                 bool used = (s.UsedDigits & (1 << digit)) != 0;
-                bool full = entry.Length >= DigitCount;
-                bool usable = !used && !full;
+                bool full = entry.Length >= _builtFormat.DigitCount;
+                bool usable = !used && !full && !revealing;
                 button.interactable = usable;
                 _digitFills[digit].color = usable ? LobbyUiTokens.WarmIvory : LobbyUiTokens.DisabledSurface;
                 _digitLabels[digit].color = usable ? LobbyUiTokens.InkNavy : LobbyUiTokens.DisabledLabel;
             }
 
-            SubmitButton.interactable = s.CanSubmit;
-            BackspaceButton.interactable = entry.Length > 0;
+            SubmitButton.interactable = s.CanSubmit && !revealing;
+            BackspaceButton.interactable = !revealing && (s.Entry?.Length ?? 0) > 0;
 
             _missLabel.text = Format(SafeMinigameTextKeys.DialMiss, s.MissCount, s.MissesUntilBeep);
             _totalLabel.text = Format(SafeMinigameTextKeys.DialTotal, s.TotalGuessCount);
@@ -322,12 +365,14 @@ namespace GetOut.UI
             {
                 long hash = 17;
                 hash = hash * 31 + (int)s.Stage;
+                hash = hash * 31 + s.Format.GetHashCode();
                 hash = hash * 31 + (s.Entry?.GetHashCode() ?? 0);
                 hash = hash * 31 + s.UsedDigits;
                 hash = hash * 31 + (s.CanSubmit ? 1 : 0);
                 hash = hash * 31 + s.MissCount;
                 hash = hash * 31 + s.TotalGuessCount;
                 hash = hash * 31 + (s.Records?.Count ?? -1);
+                hash = hash * 31 + s.LandedSerial;
                 hash = hash * 31 + s.BeepCount;
                 hash = hash * 31 + (s.BeepJustRaised ? 1 : 0);
                 // 2·3단계 연속값은 1/1000 로 양자화한다 — 픽셀 아래 변화로 매 프레임 다시 그리지 않게.
@@ -422,31 +467,9 @@ namespace GetOut.UI
 
         private void BuildDialBody()
         {
-            // 입력 칸 4개
-            _entryRow = Rect("Entry", _panel, 32, -96, 380, 72);
-            for (int i = 0; i < DigitCount; i++)
-            {
-                var slot = Rect("Slot" + i, _entryRow, i * 96f, 0, 84, 72);
-                Panel(slot, LobbyUiTokens.WarmIvory);
-                var label = Line("SlotLabel" + i, slot, 44, LobbyUiTokens.FontFace.NotoBold, LobbyUiTokens.InkNavy, 52);
-                Stretch(label.rectTransform);
-                label.alignment = TextAlignmentOptions.Midline;
-                _entrySlots[i] = label;
-            }
-
-            // 키패드 3×3. 0 은 없다 — 풀이 1~9 다.
-            _keypad = Rect("Keypad", _panel, 32, -188, 380, 300);
-            for (int digit = SafeDialRules.DigitMin; digit <= SafeDialRules.DigitMax; digit++)
-            {
-                int index = digit - SafeDialRules.DigitMin;
-                float x = (index % 3) * 130f, y = -(index / 3) * 100f;
-                int captured = digit;
-                var button = SmallButton("Digit" + digit, _keypad, digit.ToString(), x, y, 118, 88,
-                    () => _source?.AppendDigit(captured));
-                _digits[digit] = button;
-                _digitFills[digit] = button.targetGraphic as Image;
-                _digitLabels[digit] = button.GetComponentInChildren<TMP_Text>(true);
-            }
+            // 입력 칸과 키패드는 형식에서 짓는다. 피드가 아직 값을 안 실었으면 폴백으로 서고,
+            // 실리는 순간 Repaint 가 다시 짓는다.
+            BuildDialFormat(SafeDialFormat.Fallback);
 
             BackspaceButton = SmallButton("Backspace", _panel, "←", 32, -500, 118, 56, () => _source?.Backspace());
             SubmitButton = SmallButton("Submit", _panel, "OK", 162, -500, 250, 56, () => _source?.Submit(), primary: true);
@@ -477,6 +500,57 @@ namespace GetOut.UI
 
             BuildLockBody();
             BuildOpenBody();
+        }
+
+        /// <summary>
+        /// 입력 칸과 키패드를 형식에 맞춰 짓는다. <b>형식이 갈릴 때마다 다시 부른다.</b>
+        ///
+        /// <para>
+        /// 키패드는 3열 격자다. 풀이 1~9 면 지금까지와 같은 3×3 이고, 그보다 적거나 많으면
+        /// 줄 수만 달라진다. <b>열 수를 형식에서 뽑지 않는 이유</b>는 패널 폭(380)이 고정이라
+        /// 3열이 들어가는 최대이기 때문이다 — 열을 늘리면 버튼이 패널 밖으로 나간다.
+        /// </para>
+        /// </summary>
+        private void BuildDialFormat(SafeDialFormat format)
+        {
+            // 먼저 끄고 버린다. Destroy 는 프레임 끝에 실제로 지우므로, 끄지 않으면
+            // 이번 프레임에 옛 칸과 새 칸이 겹쳐 보인다.
+            if (_entryRow != null) { _entryRow.gameObject.SetActive(false); Destroy(_entryRow.gameObject); }
+            if (_keypad != null) { _keypad.gameObject.SetActive(false); Destroy(_keypad.gameObject); }
+            _digits.Clear();
+            _digitFills.Clear();
+            _digitLabels.Clear();
+
+            _entryRow = Rect("Entry", _panel, 32, -96, 380, 72);
+            _entrySlots = new TMP_Text[format.DigitCount];
+            _entrySlotFills = new Image[format.DigitCount];
+            for (int i = 0; i < format.DigitCount; i++)
+            {
+                var slot = Rect("Slot" + i, _entryRow, i * 96f, 0, 84, 72);
+                Panel(slot, LobbyUiTokens.WarmIvory);
+                _entrySlotFills[i] = slot.GetComponent<Image>();
+                var label = Line("SlotLabel" + i, slot, 44, LobbyUiTokens.FontFace.NotoBold, LobbyUiTokens.InkNavy, 52);
+                Stretch(label.rectTransform);
+                label.alignment = TextAlignmentOptions.Midline;
+                _entrySlots[i] = label;
+            }
+
+            const int columns = 3;
+            int rows = (format.PoolSize + columns - 1) / columns;
+            _keypad = Rect("Keypad", _panel, 32, -188, 380, rows * 100f);
+            for (int digit = format.DigitMin; digit <= format.DigitMax; digit++)
+            {
+                int index = digit - format.DigitMin;
+                float x = (index % columns) * 130f, y = -(index / columns) * 100f;
+                int captured = digit;
+                var button = SmallButton("Digit" + digit, _keypad, digit.ToString(), x, y, 118, 88,
+                    () => _source?.AppendDigit(captured));
+                _digits[digit] = button;
+                _digitFills[digit] = button.targetGraphic as Image;
+                _digitLabels[digit] = button.GetComponentInChildren<TMP_Text>(true);
+            }
+
+            _builtFormat = format;
         }
 
         private void BuildLockBody()
@@ -543,6 +617,7 @@ namespace GetOut.UI
             fill.raycastTarget = true;
             var button = root.gameObject.AddComponent<Button>();
             button.transition = Selectable.Transition.ColorTint;
+            UiSfxButtonHook.Attach(button);
             button.targetGraphic = fill;
             var label = Line(name + "Label", root, primary ? 24 : 28,
                 LobbyUiTokens.FontFace.NotoBold, LobbyUiTokens.InkNavy, primary ? 30 : 34);

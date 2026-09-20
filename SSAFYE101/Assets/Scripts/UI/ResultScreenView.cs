@@ -29,6 +29,11 @@ namespace GetOut.UI
     public sealed class ResultScreenView : MonoBehaviour
     {
         private const float PanelX = 400, PanelY = 180, PanelW = 1120, PanelH = 716, Pad = 32;
+
+        /// 다음 행동 묶음의 세로 위치. 결과가 있으면 개인 카드 아래(-498),
+        /// 없으면 <b>개인 카드가 섰을 자리(-300)</b>로 올라온다.
+        /// 패널 치수는 승인본 값이라 건드리지 않고, 안에서만 메운다.
+        private const float NextBlockY = -498, NextBlockYNoResult = -300;
         private const float CardW = PanelW - Pad * 2, CardH = 140;
         // 나가기 확인창. <b>높이는 본문에 따라 갈린다</b> — 승인 QA 기록:
         // 「640px 폭이며 본문에 따라 Host 264px / 참가자 236px 높이로 늘어난다」.
@@ -43,8 +48,9 @@ namespace GetOut.UI
         private bool _subscribed, _built;
         private long _painted = -1;
 
-        private RectTransform _root, _panel, _hostBlock, _waitBlock, _dialog;
+        private RectTransform _root, _panel, _hostBlock, _waitBlock, _dialog, _failureBand, _personalCard;
         private CanvasGroup _screenGroup, _backdropGroup, _dialogGroup;
+        private TMP_Text _failureTitle, _failureBody;
         private TMP_Text _contextLabel, _endedLabel, _outcomeLabel, _reasonLabel,
                          _roleCaption, _nicknameLabel, _personalTitle, _personalLabel,
                          _returnTitle, _returnBody, _waitTitle, _waitBody, _leaveNotice,
@@ -113,13 +119,28 @@ namespace GetOut.UI
             _contextLabel.text = Text(ResultScreenTextKeys.Context) + " · " +
                 Text(s.IsHost ? ResultScreenTextKeys.ContextHost : ResultScreenTextKeys.ContextParticipant);
             _endedLabel.text = Text(ResultScreenTextKeys.MatchEnded);
+
+            // 결과가 없으면 승패·이유·상징과 개인 카드를 통째로 내린다.
+            // <b>빈 문자열을 큰 제목 자리에 두지 않는다</b> — 비어 보이는 것과 없는 것은 다르다.
+            _outcomeLabel.gameObject.SetActive(s.HasResult);
+            _outcomeEmblem.gameObject.SetActive(s.HasResult);
+            _personalCard.gameObject.SetActive(s.HasResult);
             _outcomeLabel.text = s.Outcome ?? string.Empty;
             _reasonLabel.text = s.Reason ?? string.Empty;
-            _reasonLabel.gameObject.SetActive(!string.IsNullOrEmpty(s.Reason));
+            _reasonLabel.gameObject.SetActive(s.HasResult && !string.IsNullOrEmpty(s.Reason));
+
+            // 실패 배너. 결과가 오면 공급 쪽이 실패를 지우므로 둘이 같이 서지 않는다.
+            _failureBand.gameObject.SetActive(s.HasFailure);
+            if (s.HasFailure)
+            {
+                _failureTitle.text = Text(ResultScreenTextKeys.FailureTitle);
+                _failureBody.text = s.FailureText;
+            }
 
             // 개인 결과 카드. 역할 뱃지는 Host 여부와 무관하다 — 도둑/집주인만 가른다.
             _roleCaption.text = Text(s.IsThief ? ResultScreenTextKeys.RoleThief : ResultScreenTextKeys.RoleHomeowner)
                                 + " · " + Text(ResultScreenTextKeys.RoleYou);
+
             _roleBadge.texture = LobbyUiResources.LoadUiIcon(s.IsThief ? "role-thief-standard" : "role-homeowner-standard");
             _nicknameLabel.text = s.Nickname ?? string.Empty;
             _personalTitle.text = Text(ResultScreenTextKeys.PersonalTitle);
@@ -128,6 +149,10 @@ namespace GetOut.UI
             // Host 만 전원 복귀 묶음을 갖는다. 비-Host 는 기다림 문장으로 대체한다.
             _hostBlock.gameObject.SetActive(s.IsHost);
             _waitBlock.gameObject.SetActive(!s.IsHost);
+            // 결과가 없으면 개인 카드가 빠져 가운데가 통째로 빈다. 묶음을 그 자리로 올려 메운다.
+            float nextY = s.HasResult ? NextBlockY : NextBlockYNoResult;
+            Place(_hostBlock, Pad, nextY, CardW, 120);
+            Place(_waitBlock, Pad, nextY, CardW, 120);
             if (s.IsHost)
             {
                 _returnTitle.text = Text(ResultScreenTextKeys.ReturnTitle);
@@ -199,12 +224,23 @@ namespace GetOut.UI
 
         private void BuildAccessible(ResultScreenSnapshot s)
         {
-            AccessibleText = s.ConfirmOpen
-                ? $"confirm | {_dialogTitle.text} | impact={s.IsHost}"
-                : $"{_contextLabel.text} | {_endedLabel.text} | {s.Outcome} | {s.Reason} | " +
-                  $"{_roleCaption.text} {s.Nickname} · {s.PersonalOutcome} | " +
-                  (s.IsHost ? $"return={ReturnButton.interactable}" : "waiting") +
-                  $" | leave={LeaveButton.interactable}";
+            if (s.ConfirmOpen)
+            {
+                AccessibleText = $"confirm | {_dialogTitle.text} | impact={s.IsHost}";
+                return;
+            }
+
+            // 결과가 없는 화면은 결과가 있는 화면과 요약이 달라야 한다 —
+            // 같으면 검사 보고가 「빈 결과를 그렸다」와 「결과가 없어 안 그렸다」를 못 가른다.
+            string head = s.HasResult
+                ? $"{s.Outcome} | {s.Reason} | {_roleCaption.text} {s.Nickname} · {s.PersonalOutcome}"
+                : "no-result";
+            // 실패 종류·시도 횟수는 화면에 없고 여기에만 남는다.
+            string failure = s.HasFailure ? $" | failure={s.FailureDetail}" : string.Empty;
+
+            AccessibleText = $"{_contextLabel.text} | {_endedLabel.text} | {head}{failure} | " +
+                             (s.IsHost ? $"return={ReturnButton.interactable}" : "waiting") +
+                             $" | leave={LeaveButton.interactable}";
         }
 
         private static long Fingerprint(ResultScreenSnapshot s)
@@ -221,6 +257,9 @@ namespace GetOut.UI
                 hash = hash * 31 + (s.CanReturnParty ? 1 : 0);
                 hash = hash * 31 + (s.CanLeave ? 1 : 0);
                 hash = hash * 31 + (s.ConfirmOpen ? 1 : 0);
+                hash = hash * 31 + (s.HasResult ? 1 : 0);
+                hash = hash * 31 + (s.FailureText?.GetHashCode() ?? 0);
+                hash = hash * 31 + (s.FailureDetail?.GetHashCode() ?? 0);
                 return hash;
             }
         }
@@ -300,8 +339,9 @@ namespace GetOut.UI
             Place(_outcomeEmblem.rectTransform, PanelW - Pad - 96, -84, 96, 96);
 
             BuildPersonalCard();
+            BuildFailureBand();
 
-            _hostBlock = Rect("HostBlock", _panel, Pad, -498, CardW, 120);
+            _hostBlock = Rect("HostBlock", _panel, Pad, NextBlockY, CardW, 120);
             _returnTitle = Line("ReturnTitle", _hostBlock, 22, LobbyUiTokens.FontFace.NotoBold,
                 LobbyUiTokens.InkNavy, 28, 0, 0, 620);
             _returnBody = Line("ReturnBody", _hostBlock, 18, LobbyUiTokens.FontFace.NotoRegular,
@@ -310,7 +350,7 @@ namespace GetOut.UI
             Place((RectTransform)ReturnButton.transform, CardW - 392, -4, 392, 56);
 
             // 참가자 묶음 — 버튼이 없다. 기다림은 행동이 아니다.
-            _waitBlock = Rect("WaitBlock", _panel, Pad, -498, CardW, 120);
+            _waitBlock = Rect("WaitBlock", _panel, Pad, NextBlockY, CardW, 120);
             _waitTitle = Line("WaitingTitle", _waitBlock, 22, LobbyUiTokens.FontFace.NotoBold,
                 LobbyUiTokens.InkNavy, 28, 0, 0, CardW);
             _waitBody = Line("WaitingBody", _waitBlock, 18, LobbyUiTokens.FontFace.NotoRegular,
@@ -320,6 +360,7 @@ namespace GetOut.UI
         private void BuildPersonalCard()
         {
             var card = Rect("PersonalCard", _panel, Pad, -300, CardW, CardH);
+            _personalCard = card;
             Panel(card, LobbyUiTokens.InkNavy);
 
             _roleBadge = Icon("RoleBadge", card, "role-thief-standard");
@@ -335,6 +376,25 @@ namespace GetOut.UI
                 LobbyUiTokens.DisabledSurface, 22, CardW - Pad - 300, -32, 300, TextAlignmentOptions.MidlineRight);
             _personalLabel = Line("PersonalOutcome", card, 28, LobbyUiTokens.FontFace.NotoBold,
                 LobbyUiTokens.WarmIvory, 34, CardW - Pad - 300, -60, 300, TextAlignmentOptions.MidlineRight);
+        }
+
+        /// <summary>
+        /// 게시 실패 배너. <b>승패가 서던 자리에 선다</b> — 결과가 없을 때만 뜨므로 그 자리가 비어 있고,
+        /// 사용자가 「경기 끝」 다음으로 눈을 두는 곳도 거기다.
+        ///
+        /// <para>
+        /// 배경을 깔지 않는다. 경고색 띠를 두르면 <b>패배나 오류로 읽힌다</b> — 이것은 진단이고,
+        /// 늦게라도 결과가 오면 그대로 사라진다. 계약이 「패배 판정이 아니다」라고 못박아 둔 값이다.
+        /// </para>
+        /// </summary>
+        private void BuildFailureBand()
+        {
+            _failureBand = Rect("FailureBand", _panel, Pad, -78, 800, 120);
+            _failureTitle = Line("FailureTitle", _failureBand, 32, LobbyUiTokens.FontFace.NotoBold,
+                LobbyUiTokens.InkNavy, 40, 0, 0, 800);
+            _failureBody = Line("FailureBody", _failureBand, 20, LobbyUiTokens.FontFace.NotoRegular,
+                LobbyUiTokens.DisabledLabel, 26, 0, -52, 800);
+            _failureBand.gameObject.SetActive(false);
         }
 
         /// 개인 나가기는 패널 안의 전원 복귀와 <b>공간적으로 분리</b>한다(승인본 §2).
@@ -372,6 +432,7 @@ namespace GetOut.UI
 
             // 취소가 안전 행동이고 초기 초점이다(§5). 가로 배치, 취소가 왼쪽.
             CancelButton = InGameMenuElements.Action("ConfirmCancel", _dialog, () => _source?.CancelLeaveConfirm());
+            UiSfxButtonHook.MarkBack(CancelButton);
             ConfirmButton = InGameMenuElements.Action("ConfirmLeave", _dialog, () => _source?.ConfirmLeave(), danger: true);
             PlaceDialogButtons(true);
             InGameMenuElements.Cycle(CancelButton, ConfirmButton);

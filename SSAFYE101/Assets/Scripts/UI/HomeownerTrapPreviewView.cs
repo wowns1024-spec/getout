@@ -13,6 +13,19 @@ namespace GetOut.UI
         private static readonly Dictionary<int, HomeownerTrapPreviewView> Owners = new();
         private readonly Dictionary<TrapKind, GameObject> _models = new();
         private readonly HashSet<TrapKind> _sphereKinds = new();
+
+        /// <summary>
+        /// 고스트 외형의 XZ 발자국(카탈로그 기준, 미터). 타일 크기로 늘릴 때 나누는 값이다.
+        ///
+        /// <para>
+        /// 붕괴 아트는 <b>2m 각 타일을 가정</b>해 널빤지를 박아 두었는데 맵의 바닥 타일은 실측
+        /// 1.00~5.74m(평균 3.24)다. 그대로 그리면 방향은 맞아도 <b>넓이가 틀려서</b> 어디까지
+        /// 꺼지는지 오독한다 — 평균 타일에서 실제로는 고스트보다 훨씬 넓게 꺼진다.
+        /// 발동 뒤 잔해 테두리는 이미 실측 크기로 늘리고 있다(FloorCollapseView) — 설치 전
+        /// 미리보기만 고정이었다.
+        /// </para>
+        /// </summary>
+        private readonly Dictionary<TrapKind, Vector2> _ghostFootprint = new();
         private readonly List<MeshFilter> _extraRanges = new();
         private readonly List<TrapDetectionShape> _extraGeometry = new();
         private readonly List<Vector3> _rangePoints = new(), _rangeNormals = new();
@@ -56,12 +69,27 @@ namespace GetOut.UI
             {
                 var model = Child(entry.Kind.ToString(), _pose); _models.Add(entry.Kind, model.gameObject);
                 if (entry.ShowsDetectionSphere) _sphereKinds.Add(entry.Kind);
+                // 고스트의 XZ 발자국을 재 둔다 — 타일 크기에 맞춰 늘릴 때 나눌 기준이다.
+                // 상수로 박지 않는 이유: 아트가 바뀌면 기준도 따라가야 하고, 종류마다 다르다.
+                var footprint = new Bounds();
+                bool measured = false;
                 foreach (var part in entry.Parts)
                 {
                     var target = Child("VisualMesh", model);
                     target.localPosition = part.Position; target.localRotation = part.Rotation; target.localScale = part.Scale;
                     Render(target, part.Mesh, _ghostMaterial);
+                    var local = part.Mesh.bounds;
+                    var m = Matrix4x4.TRS(part.Position, part.Rotation, part.Scale);
+                    for (int c = 0; c < 8; c++)
+                    {
+                        var corner = local.center + Vector3.Scale(local.extents,
+                            new Vector3((c & 1) == 0 ? -1f : 1f, (c & 2) == 0 ? -1f : 1f, (c & 4) == 0 ? -1f : 1f));
+                        var p = m.MultiplyPoint3x4(corner);
+                        if (!measured) { footprint = new Bounds(p, Vector3.zero); measured = true; }
+                        else footprint.Encapsulate(p);
+                    }
                 }
+                if (measured) _ghostFootprint[entry.Kind] = new Vector2(footprint.size.x, footprint.size.z);
             }
             // 단위 구의 위도/경도 선을 그린다. 실제 경계는 shader의 공급 평면으로 절단한다.
             _sphereMesh = WireSphere(); _sphere = Child("DetectionSphere", _root.transform); Render(_sphere, _sphereMesh, _rangeMaterial);
@@ -131,10 +159,17 @@ namespace GetOut.UI
             Displayed = p; _root.SetActive(true);
             _pose.SetPositionAndRotation(p.Position, p.Rotation);
             foreach (var model in _models) model.Value.SetActive(model.Key == p.Kind);
-            // 새 계약이 있으면 종류별 예외 없이 전부 표시한다. 옛 생성자는 기존 구 표시 정책을 유지한다.
+            ApplyTileFootprint(p);
             var primary = p.ShapeCount > 0 ? p.Shapes[0] : TrapDetectionShape.Sphere(p.DetectionCenter, p.DetectionRadius);
-            bool showsSphere = p.ShapeCount > 0 ? ValidShape(primary) && primary.Kind == TrapDetectionShapeKind.Sphere : _sphereKinds.Contains(p.Kind);
-            if (showsSphere) { _sphere.position = primary.Center; _sphere.rotation = primary.Rotation; _sphere.localScale = Vector3.one * primary.Radius; }
+            // 감지 범위 구는 그리지 않는다 (사용자 결정 2026-09-18).
+            //
+            // ★ 카탈로그의 ShowsDetectionSphere 는 이미 주먹·밀가루에서 0 이었는데, 형상 계약(422)이
+            // 들어오면서 ShapesFor 의 첫 형상이 언제나 구가 되어 그 설정이 사문화됐다 — 끄기로 해 둔
+            // 함정에서도 위도·경도 와이어 구가 떴다. 설치 자리를 고르는 동안 화면을 가리는 쪽이 컸다.
+            //
+            // <b>구 밖의 부피는 그대로 그린다</b>(DrawExtraRanges) — 주먹의 박스·밀가루의 낙하 기둥은
+            // 범위 장식이 아니라 「어디까지 맞는가」라서, 자리를 고르는 데 실제로 쓰인다.
+            bool showsSphere = false;
             _sphere.gameObject.SetActive(showsSphere);
             DrawExtraRanges(p);
             var normal = p.SurfaceNormal.normalized;
@@ -167,6 +202,36 @@ namespace GetOut.UI
             _badge.sprite = p.IsValid ? _valid : _invalid; _badge.color = p.IsValid ? Color.white : color;
             UpdateBadge(p.Position);
         }
+        /// <summary>
+        /// 타일 스냅이 있는 종류(붕괴)의 고스트를 <b>실제로 꺼질 타일 크기</b>로 늘린다.
+        ///
+        /// <para>
+        /// 자리는 이미 맞다 — 타일 스냅이 Position 을 타일 윗면 중심으로 옮겨 두기 때문이다.
+        /// 남은 것이 넓이였다. XZ 만 늘리고 <b>높이(Y)는 건드리지 않는다</b> — 널빤지 두께가
+        /// 타일 크기를 따라 두꺼워질 이유가 없다.
+        /// </para>
+        ///
+        /// <para>
+        /// ⚠️ 타일이 없으면(벽·천장 함정, 또는 6m 를 넘어 타일로 안 쳐지는 면) 원래 크기로
+        /// 되돌린다. 안 되돌리면 직전에 조준했던 타일의 축척이 그대로 남는다.
+        /// </para>
+        /// </summary>
+        private void ApplyTileFootprint(TrapPlacementPreview preview)
+        {
+            if (!_models.TryGetValue(preview.Kind, out var go)) return;
+            var model = go.transform;
+            if (!preview.HasTile
+                || !_ghostFootprint.TryGetValue(preview.Kind, out var basis)
+                || basis.x <= 1e-3f || basis.y <= 1e-3f
+                || !Finite(preview.TileSize) || preview.TileSize.x <= 0f || preview.TileSize.z <= 0f)
+            {
+                if (model.localScale != Vector3.one) model.localScale = Vector3.one;
+                return;
+            }
+            var scaled = new Vector3(preview.TileSize.x / basis.x, 1f, preview.TileSize.z / basis.y);
+            if (model.localScale != scaled) model.localScale = scaled;
+        }
+
         private static bool ValidShape(TrapDetectionShape shape)
         {
             var q = shape.Rotation;
@@ -182,7 +247,14 @@ namespace GetOut.UI
         }
         private void DrawExtraRanges(TrapPlacementPreview preview)
         {
-            int count = Mathf.Max(0, preview.ShapeCount - 1);
+            // 감지 범위는 구뿐 아니라 <b>추가 형상도 그리지 않는다</b>(사용자 결정 2026-09-18).
+            //
+            // 한 번은 「구 밖의 부피는 자리를 고르는 데 쓰인다」고 보고 남겼는데, 밀가루의 낙하 기둥이
+            // 캡슐이라 위도·경도 와이어가 <b>길쭉한 지구본</b>으로 떴다 — 끄기로 한 그 표시와 같은
+            // 그림이다(사용자 지적 "밀가루에 타원형 지구본 같은 게 왜 생김").
+            //
+            // 0 으로 두면 새로 만들지 않고 이미 만든 것도 아래에서 전부 내려간다.
+            int count = 0;
             while (_extraRanges.Count < count)
             {
                 var child = Child("DetectionExtra" + _extraRanges.Count, _root.transform);
@@ -193,7 +265,9 @@ namespace GetOut.UI
             for (int i = 0; i < _extraRanges.Count; i++)
             {
                 var filter = _extraRanges[i];
-                bool visible = i < count && ValidShape(preview.Shapes[i + 1]);
+                // 구는 여기서도 뺀다 — 첫 형상만 끄고 추가 형상의 구를 남기면 같은 것이 반쯤 남는다.
+                bool visible = i < count && ValidShape(preview.Shapes[i + 1])
+                    && preview.Shapes[i + 1].Kind != TrapDetectionShapeKind.Sphere;
                 filter.gameObject.SetActive(visible);
                 if (!visible) continue;
                 var shape = preview.Shapes[i + 1];

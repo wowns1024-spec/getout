@@ -202,7 +202,11 @@ namespace GetOut.UI
         private void HandleLoadoutChanged()
         {
             if (_loadout == null) return;
-            _controller.PresentLoadout(_loadout.Weapons, _loadout.Traps);
+            // 「대기방에서는 함정을 설치하지 않는다」(Interaction 계약 2026-09-19, S15P21E101-463).
+            // 축구장 바닥에는 TrapSurface 분류가 없어 함정을 쥐여 줘도 어디를 조준하든 설치가 거부된다 —
+            // 눌러도 되지 않는 안내를 띄우지 않으려고 <b>화면에서</b> 거른다. 공급(LobbyLoadoutCatalog)과
+            // 계약은 그대로 두었다: 대기방에 함정을 여는 날 이 한 줄만 되돌리면 된다.
+            _controller.PresentLoadout(_loadout.Weapons, System.Array.Empty<TrapSlotState>());
         }
 
         private void HandleSessionAvailabilityChanged()

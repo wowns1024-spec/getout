@@ -204,6 +204,8 @@ namespace GetOut.Interaction.Network
                 return;
             }
             damageable.ApplyIncapacitation(IncapacitationKind.KnockedOut, seconds, DamageSourceKind.OwnerAttack);
+            // 원인을 적어 둔다 — 같은 기절이라도 속박과 체력 소진은 다른 화면이다(-452).
+            Context.IncapacitationCauses.NoteApplied(TargetActorId, IncapacitationKind.KnockedOut, IncapacitationCause.CableTie);
         }
     }
 }

@@ -194,14 +194,14 @@ namespace GetOut.Interaction.Network
                 // 회전 목표만 안 먹었다 — 손 각도가 애니메이션 그대로라 총이 위로 섰다.
                 // 그래서 팔 위치는 유니티 IK(가중치·관절 한계)에 맡기고 손목 각도만 여기서 쓴다.
                 ApplyWristOnly(animator);
-                KeepTrapUpright();
+                KeepMeasuredUpright();
                 return;
             }
             if (wantPose)
             {
                 ApplyTwoHandedPose(transform, animator, _socket, _applied);
             }
-            KeepTrapUpright();
+            KeepMeasuredUpright();
         }
 
         // 한 손으로 드는 것의 쥔 각도를 바로잡는다.
@@ -232,7 +232,7 @@ namespace GetOut.Interaction.Network
             // 소켓의 월드 회전을 덮어써도 그대로 손을 따라간다.
             //
             // 길이 오프셋(z)은 모형이 소켓 안에서 들고 있으므로 자동으로 몸 기준이 된다.
-            _socket.localPosition = new Vector3(0f, GripOf(_applied).LocalPosition.y, 0f);
+            _socket.localPosition = new Vector3(0f, GripFor(_applied).LocalPosition.y, 0f);
             _socket.localRotation = RestCorrection;
         }
 
@@ -660,7 +660,7 @@ namespace GetOut.Interaction.Network
             _model = InstantiateVisualOnly(source, socket);
             _model.name = "Held_" + kind;
 
-            Grip grip = GripOf(kind);
+            Grip grip = GripFor(kind);
             // 한 손 물건은 y(손바닥 오프셋)를 소켓이 든다 — 그 값만 손 뼈 축에 남아야 해서다.
             // 두 손 물건(총)은 소켓 자체를 조준 각도로 세우므로 예전처럼 한 벡터로 둔다.
             _model.transform.localPosition = grip.TwoHanded
@@ -668,12 +668,12 @@ namespace GetOut.Interaction.Network
                 : new Vector3(grip.LocalPosition.x, 0f, grip.LocalPosition.z);
             _model.transform.localRotation = Quaternion.Euler(grip.LocalEuler);
             _model.transform.localScale = Vector3.one * grip.Scale;
-            _trapUpright = TrapFitOf(kind, out float trapSize);
-            if (_trapUpright)
+            _measuredUpright = MeasuredFitOf(kind, out float trapSize);
+            if (_measuredUpright)
             {
-                FitToHand(_model.transform, trapSize, out _trapBottom, out _trapFactor);
-                _trapPalm = grip.LocalPosition;
-                KeepTrapUpright();
+                FitToHand(_model.transform, trapSize, out _measuredBottom, out _measuredFactor);
+                _measuredPalm = grip.LocalPosition;
+                KeepMeasuredUpright();
             }
 
 
@@ -730,6 +730,17 @@ namespace GetOut.Interaction.Network
             {
                 return null;
             }
+            // <b>돈보따리는 세계에 있는 그 자루에서 빌린다.</b> 한 판에 하나뿐인 실물이라 프리팹을
+            // 따로 둘 이유가 없고, 바닥에 놓인 자루와 손에 든 자루가 달라 보이면 그게 버그다
+            // (바닥 장비를 빌리는 것과 같은 이유). 운반 중에는 실물 쪽 렌더러가 꺼져 있으므로
+            // 사본에서 다시 켠다 — InstantiateVisualOnly 가 한다.
+            if (kind == HeldItemKind.MoneyBag)
+            {
+                MoneyBagCarryView carry = context.MoneyBagAuthority != null
+                    ? context.MoneyBagAuthority.GetComponent<MoneyBagCarryView>()
+                    : null;
+                return carry != null ? carry.CarriedVisual : null;
+            }
             NetworkEquipmentManager manager = context.GetComponent<NetworkEquipmentManager>();
             GameObject prefab = manager != null ? manager.GroundItemModelSource : null;
             if (prefab == null)
@@ -741,10 +752,13 @@ namespace GetOut.Interaction.Network
             return found != null ? found.gameObject : null;
         }
 
-        // 재서 맞추는 함정(여섯 전부)과 그 가장 긴 변(소켓 기준 m — 손 뼈 축척 약 1.22 가 곱해진다).
+        // 재서 맞추는 종류(함정 여섯 + 돈보따리)와 그 가장 긴 변(소켓 기준 m — 손 뼈 축척 약 1.22 가 곱해진다).
         // 실물 크기가 제각각이라(레고 1.1m, 펀치 1.3m, 밀가루 2.4m) 상수로는 어떤 것은 파묻히고 어떤 것은 팔뚝만 했다.
         // 슬라임은 납작해서 조금 크게(사용자 요청).
-        private static bool TrapFitOf(HeldItemKind kind, out float size)
+        //
+        // 돈보따리는 이 목록에서 <b>가장 크다</b> — 훔친 돈 자루는 한눈에 보여야 하고, 들면 다른 것을
+        // 아무것도 못 하는 물건이라 손을 꽉 채우는 편이 맞다.
+        private static bool MeasuredFitOf(HeldItemKind kind, out float size)
         {
             switch (kind)
             {
@@ -755,15 +769,16 @@ namespace GetOut.Interaction.Network
                 case HeldItemKind.TrapPunch: size = 0.20f; return true;
                 case HeldItemKind.TrapFlour: size = 0.24f; return true;
                 case HeldItemKind.TrapBounce: size = 0.20f; return true;
+                case HeldItemKind.MoneyBag: size = 0.40f; return true;
                 default: size = 0f; return false;
             }
         }
 
-        // 손에 든 함정의 자세 — 재서 맞출 때 남겨 두는 값. KeepTrapUpright 가 매 프레임 쓴다.
-        private bool _trapUpright;
-        private Vector3 _trapBottom;
-        private float _trapFactor = 1f;
-        private Vector3 _trapPalm;
+        // 손에 든 함정의 자세 — 재서 맞출 때 남겨 두는 값. KeepMeasuredUpright 가 매 프레임 쓴다.
+        private bool _measuredUpright;
+        private Vector3 _measuredBottom;
+        private float _measuredFactor = 1f;
+        private Vector3 _measuredPalm;
 
         // <b>함정은 바닥에 놓인 그대로 든다 — 위가 늘 세계의 위(바닥 법선)다.</b>
         //
@@ -772,9 +787,9 @@ namespace GetOut.Interaction.Network
         // 그래서 매 프레임 세계 위를 함정의 위로 잡고, 앞은 손가락이 뻗는 쪽(소켓 +Y)을 수평으로 눕힌 방향으로
         // 잡는다 — 몸을 돌리면 같이 돈다. 경계의 바닥 가운데는 손바닥 자리에 둔다.
         // 3인칭에서도 같다(남이 든 함정도 똑바로 보인다).
-        private void KeepTrapUpright()
+        private void KeepMeasuredUpright()
         {
-            if (!_trapUpright || _model == null || _socket == null)
+            if (!_measuredUpright || _model == null || _socket == null)
             {
                 return;
             }
@@ -789,13 +804,13 @@ namespace GetOut.Interaction.Network
             }
             Transform model = _model.transform;
             model.rotation = Quaternion.LookRotation(forward.normalized, Vector3.up);
-            model.localPosition = _trapPalm - model.localRotation * (_trapBottom * _trapFactor);
+            model.localPosition = _measuredPalm - model.localRotation * (_measuredBottom * _measuredFactor);
         }
 
         // <b>함정은 재서 맞춘다 — 상수 축척이 아니라.</b>
         //
         // 렌더러 경계를 재서 가장 긴 변이 정해진 크기가 되게 줄인다. 경계의 <b>바닥 가운데</b>(프리팹 기준)를
-        // 돌려주면 KeepTrapUpright 가 그 점을 손바닥 자리에 둔다. 가운데를 맞췄더니 흩어진 레고 조각이 손 위
+        // 돌려주면 KeepMeasuredUpright 가 그 점을 손바닥 자리에 둔다. 가운데를 맞췄더니 흩어진 레고 조각이 손 위
         // 허공에 떴다(사용자 지적) — 바닥에 놓인 물건은 바닥으로 놓아야 한다. 피벗이 어디 있든 상관없다.
         private static void FitToHand(Transform model, float size, out Vector3 bottomCenter, out float factor)
         {
@@ -807,17 +822,29 @@ namespace GetOut.Interaction.Network
 
             Bounds bounds = default;
             bool first = true;
-            MeshFilter[] filters = model.GetComponentsInChildren<MeshFilter>(true);
-            for (int i = 0; i < filters.Length; i++)
+            // <b>MeshFilter 만 훑으면 안 된다.</b> 바운스 패드의 외형은 SkinnedMeshRenderer 하나뿐이라
+            // (MeshFilter 0개) 재는 것이 없어 first 가 참인 채 빠져나갔고, 축척이 통째로 건너뛰어져
+            // 실물 크기 1.2m 가 그대로 손에 붙었다(사용자 지적 2026-09-18 "손에 든 게 개 크다").
+            // 다른 함정 여섯은 전부 MeshFilter 라 이 구멍이 바운스에서만 드러났다.
+            //
+            // 두 렌더러가 같은 것을 뜻하므로 같은 자리에서 잰다 — 메시와 그 트랜스폼만 있으면 된다.
+            Renderer[] renderers = model.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
             {
-                MeshFilter filter = filters[i];
-                Renderer renderer = filter.GetComponent<Renderer>();
-                if (filter.sharedMesh == null || renderer == null || !renderer.enabled || !filter.gameObject.activeInHierarchy)
+                Renderer renderer = renderers[i];
+                if (renderer == null || !renderer.enabled || !renderer.gameObject.activeInHierarchy)
                 {
                     continue;
                 }
-                Bounds mesh = filter.sharedMesh.bounds;
-                Matrix4x4 toModel = model.worldToLocalMatrix * filter.transform.localToWorldMatrix;
+                MeshFilter filter = renderer.GetComponent<MeshFilter>();
+                SkinnedMeshRenderer skinned = renderer as SkinnedMeshRenderer;
+                Mesh source = filter != null ? filter.sharedMesh : (skinned != null ? skinned.sharedMesh : null);
+                if (source == null)
+                {
+                    continue;
+                }
+                Bounds mesh = source.bounds;
+                Matrix4x4 toModel = model.worldToLocalMatrix * renderer.transform.localToWorldMatrix;
                 for (int c = 0; c < 8; c++)
                 {
                     Vector3 corner = mesh.center + Vector3.Scale(mesh.extents,
@@ -867,7 +894,7 @@ namespace GetOut.Interaction.Network
             switch (kind)
             {
                 // 함정 — 설치된 실물을 그대로 빌려 오므로 <b>그 크기 그대로면 손보다 크다.</b>
-                // 넷은 FitToHand 가 실물을 재서 축척·자세·자리를 정한다(TrapFitOf). 자리는 손바닥 — 손가락 쪽으로
+                // 넷은 FitToHand 가 실물을 재서 축척·자세·자리를 정한다(MeasuredFitOf). 자리는 손바닥 — 손가락 쪽으로
                 // 조금 올려 쥔 것처럼 보이게 한다.
                 case HeldItemKind.TrapLego:
                 case HeldItemKind.TrapBanana:
@@ -877,10 +904,39 @@ namespace GetOut.Interaction.Network
                 case HeldItemKind.TrapFlour:
                 case HeldItemKind.TrapBounce:
                     return new Grip(new Vector3(0f, 0.05f, 0.06f), Vector3.zero, 1f);
+                // 돈보따리 — 함정과 같은 문법으로 재서 맞춘다(실물에서 빌려 오므로 크기가 제각각인 것도 같다).
+                // 자루는 무거운 물건이라 손가락 앞으로 밀지 않고 손바닥 위에 얹는다.
+                //
+                // <b>두 손으로 든다</b>(사용자 결정 2026-09-18). 이 목록에서 가장 큰 물건(0.40)을 한 손에
+                // 달아 두니 자루가 팔 하나에 매달린 모양이었다. 무게가 있는 것은 두 손으로 안아야 한다.
+                //
+                // ⚠️ <b>총과 같은 통로를 쓰지만 조준 자세가 아니다.</b> AimLocal 은 「오른손이 갈 자리」일
+                // 뿐이고, 총은 그 자리를 어깨 높이 앞(권총 y -0.06)으로 잡아 조준이 된다. 자루는 반대로
+                // <b>배 앞으로 내린다</b> — 어깨 가운데에서 팔 길이의 0.75배(약 24cm) 아래, 0.45배(약 15cm)
+                // 앞이다. 1인칭에서 화면 가운데를 자루가 덮지 않게 하는 것이 이 값의 목적이다(같은 날 요청).
+                //
+                // y·z 를 합쳐 팔 길이의 0.87배라 팔이 다 펴지지 않는다 — 1.0 을 넘기면 IK 가 못 풀고
+                // 팔이 뻗은 채 굳는다.
+                //
+                // 1인칭도 이 값 하나를 쓴다. FirstPersonArmsView 가 IsTwoHanded 로 갈래를 고르고 같은
+                // TryComputeGunTargets 를 <b>카메라 축</b>으로 돌린다 — 그래서 여기만 고치면 양쪽이 같이 바뀐다.
+                case HeldItemKind.MoneyBag:
+                    return new Grip(new Vector3(0f, 0.06f, 0.04f), Vector3.zero, 1f,
+                        new Vector3(0.10f, -0.75f, 0.45f),
+                        new Vector3(0.03f, -0.22f, 0f));
                 // 야구방망이 — 손잡이가 +X 쪽(얇은 끝)이라 +90 이다. -90 이면 굵은 타격부를 쥔다.
                 // 0.8 × 0.9 × 1.22 = 약 0.88m.
+                //
+                // <b>남의 화면에서는 곧게 세운다</b>(사용자 요청 2026-09-18: "3인칭도 1인칭마냥 곧게").
+                // 3인칭 손과 1인칭 손은 자세가 다르다 — 같은 값을 주면 1인칭에서는 곧게 서고 3인칭에서는
+                // 사선으로 눕는다. 그래서 여기는 3인칭 기준으로 다시 잡고, 1인칭은 예전 값을 그대로
+                // FirstPersonGripOf 로 옮겼다(화면이 안 바뀌어야 한다).
+                //
+                // 값은 실기에서 쟀다: 3인칭 손의 회전에 이 로컬 회전을 곱하면 손잡이(+X)가 몸 기준 거의
+                // 아래(0.10, -0.97, 0.20)를 향한다 — 타격부가 위로 서고 조금 뒤로 눕는다. 자리는 손잡이
+                // 끝이 손바닥에 오게 역산했다(반 길이 0.34 × 축척).
                 case HeldItemKind.BaseballBat:
-                    return new Grip(new Vector3(0f, 0f, 0.36f), new Vector3(0f, 90f, 0f), 0.9f);
+                    return new Grip(new Vector3(-0.060f, -0.281f, 0.077f), new Vector3(353.4f, 352.6f, 73.4f), 0.9f);
                 // 프라이팬 — 긴 축이 이미 Z 고 손잡이가 -Z 쪽이라 회전이 필요 없다.
                 // 한 번 180도 굴려 봤다가 되돌렸다(사용자 확인) — 원래 방향이 맞다.
                 // 0.45 × 0.9 × 1.22 = 약 0.49m.
@@ -949,10 +1005,55 @@ namespace GetOut.Interaction.Network
                 // 0.55 에서는 손 안에 파묻혀 띄는지 안 띄는지가 안 보였다(사용자 지적).
                 case HeldItemKind.CableTie:
                     return new Grip(new Vector3(0f, 0.05f, 0.14f), Vector3.zero, 0.8f);
+                // 이 값은 <b>남의 화면 기준</b>이다. 내 눈앞에서는 같은 크기가 손을 덮어서, 1인칭만
+                // 따로 잡는다(FirstPersonGripOf).
                 // 여기 오는 종류(락픽·함정)는 모형이 없어 실제로는 안 쓰인다 — 새 모형이 생겼을 때의 기본값.
                 default:
                     return new Grip(new Vector3(0f, 0f, 0.10f), Vector3.zero, 0.6f);
             }
+        }
+
+        // <b>내 화면(1인칭 팔)에서만 다른 값을 쓰는 종류 — 지금은 케이블타이 하나다.</b>
+        //
+        // 두 화면은 도구를 다른 거리에서 본다. 3인칭은 몇 미터 밖이고 1인칭은 렌즈에서 0.3m 다. 같은
+        // 크기가 저기서는 겨우 읽히고 여기서는 손을 덮는다. 케이블타이가 그랬다: 3인칭에서 안 보인다는
+        // 지적에 0.55 → 0.8 로 키웠는데(위 주석), 1인칭에서 재 보니 가장 긴 변이 0.23m 에 손바닥에서
+        // 0.15m 나 떠 있었다(실측 2026-09-18). 0.45 로 줄이고 앞으로 미는 양도 0.06 으로 당기면 0.13m —
+        // 실제 타이 묶음만 하고 손가락에 붙는다.
+        //
+        // 3인칭 값은 그대로 둔다. 남의 화면에서 작아지면 09-17 에 고친 그 문제로 돌아간다.
+        //
+        // <b>다른 종류는 여기 넣지 않는다</b>(사용자 지시 2026-09-18). 프라이팬과 방망이도 한 번 넣었다가
+        // 되돌렸다 — 도구를 든 모습은 예전 그대로 두기로 했다.
+        private static bool FirstPersonGripOf(HeldItemKind kind, out Grip grip)
+        {
+            switch (kind)
+            {
+                case HeldItemKind.CableTie:
+                    grip = new Grip(new Vector3(0f, 0.03f, 0.06f), Vector3.zero, 0.45f);
+                    return true;
+                // 야구방망이 — <b>여기 값이 예전의 그 값이다</b>. 3인칭을 곧게 세우느라 GripOf 를 다시
+                // 잡았으므로, 내 화면이 그대로이려면 옛 값을 여기로 옮겨야 한다. 1인칭에서 이 값은
+                // 방망이를 곧게 세운다(사용자 확인).
+                case HeldItemKind.BaseballBat:
+                    grip = new Grip(new Vector3(0f, 0f, 0.36f), new Vector3(0f, 90f, 0f), 0.9f);
+                    return true;
+                default:
+                    grip = default(Grip);
+                    return false;
+            }
+        }
+
+        // 지금 이 모형이 <b>내 1인칭 팔</b>에 달려 있는가. 소켓을 1인칭 손으로 옮기는 조건과 같다
+        // (ReparentSocketForFirstPerson) — 입력 권한이 있는 아바타만 1인칭 팔을 세운다.
+        private Grip GripFor(HeldItemKind kind)
+        {
+            if (_networkObject != null && _networkObject.HasInputAuthority
+                && FirstPersonGripOf(kind, out Grip mine))
+            {
+                return mine;
+            }
+            return GripOf(kind);
         }
 
         // <b>외형만 복제한다 — 프리팹에 붙은 나머지는 전부 떼어 낸다.</b>
@@ -993,6 +1094,14 @@ namespace GetOut.Interaction.Network
             }
             // 원본은 바닥 프리팹에서 꺼져 있다(GroundItemKindView 가 켜는 구조라 기본이 비활성).
             model.SetActive(true);
+            // <b>렌더러도 켠다.</b> 꺼지는 방식이 출처마다 다르다 — 바닥 장비는 오브젝트를 끄고,
+            // 돈보따리는 렌더러를 끈다(운반 중에는 실물을 안 그리고 손이 그린다). 사본은 그 끈 상태를
+            // 그대로 물려받으므로 여기서 켜 주지 않으면 손이 빈 채로 보인다.
+            Renderer[] copied = model.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < copied.Length; i++)
+            {
+                copied[i].enabled = true;
+            }
             model.transform.SetParent(socket, false);
             Destroy(staging);
             return model;

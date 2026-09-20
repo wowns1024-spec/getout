@@ -36,6 +36,8 @@ namespace GetOut.Interaction.Network
         [SerializeField] private int _dialPoolMin = 1;
         [SerializeField] private int _dialPoolMax = 9;
         [SerializeField] private int _dialMissesPerBeep = 3;
+        // 연속 요구는 4 그대로다(사용자 확정 2026-09-18). 2026-09-18 하향은 <b>폭과 속도로만</b> 한다 —
+        // 관문의 길이(네 번 연속)는 남기고 한 번 한 번을 쉽게 만드는 쪽이다.
         [SerializeField] private int _lockRequiredStreak = 4;
         [SerializeField] private float _openGaugeAmount = 3f;
         // [테스트전용] 실값 미정 — 조작 유효 거리.
@@ -50,8 +52,14 @@ namespace GetOut.Interaction.Network
         // 반폭은 연속이 쌓일수록 좁아진다(사용자 확정 2026-09-15). 첫 회는 예전(0.08)보다 넓히고 마지막에 조인다 —
         // 고정 폭일 때는 침착한 플레이어의 회당 성공률이 99.9%라 관문이 아니었다. 허용 오차가 난이도의 하한이라
         // (앞뒤 틱을 훑으므로 반폭 0에서도 ±오차만큼은 맞는다) 곡선과 함께 2틱에서 1틱으로 내렸다.
-        [SerializeField] private float _lockBarPeriodSeconds = 1.6f;
-        [SerializeField] private float[] _lockZoneHalfWidths01 = { 0.10f, 0.08f, 0.06f, 0.045f };
+        //
+        // ★ 2026-09-18 하향(사용자 플레이 "좀 어려움"). <b>연속 요구 4 는 건드리지 않고</b> 폭과 속도만 내렸다.
+        //     주기   1.6 → 1.8    바가 느려져 같은 폭이 시간으로는 넓어진다
+        //     반폭   0.10·0.08·0.06·0.045 → 0.13·0.11·0.09·0.075
+        //   곡선 모양(뒤로 갈수록 좁아짐)은 그대로 두고 네 칸을 통째로 올렸다 — 마지막 칸이 특히
+        //   가혹했다(0.045 는 허용 오차 ±1틱이 없으면 거의 못 맞추는 폭이다).
+        [SerializeField] private float _lockBarPeriodSeconds = 1.8f;
+        [SerializeField] private float[] _lockZoneHalfWidths01 = { 0.13f, 0.11f, 0.09f, 0.075f };
         [SerializeField] private int _lockPressToleranceTicks = 1;
         // 개방 시 돈이 나올 자리 — 프리팹 안의 자식으로 금고 내부 바닥 한가운데에 둔다(안쪽 바닥 윗면, 좌우·앞뒤 중앙).
         // 미운반 상태의 돈 더미는 이 자리를 밑면 한가운데로 삼아 쌓인다(MoneyBag 프리팹의 UntouchedView).
@@ -67,6 +75,10 @@ namespace GetOut.Interaction.Network
         // 조작자가 이어받는 도둑팀 공유 상태라 전 피어가 읽는다. 넘치면 오래된 것부터 버린다(DialTotalGuessCount는 계속 센다).
         public const int DialHistoryCapacity = 32;
         [Networked, Capacity(DialHistoryCapacity)] private NetworkArray<long> DialHistoryState { get; }
+
+        // 자리별 판정(스트라이크·볼 마스크)을 기록과 같은 인덱스로 싣는다. 코덱의 long 한 칸에는
+        // 자릿수·스트라이크·볼이 이미 접혀 있어 마스크를 더할 자리가 없다.
+        [Networked, Capacity(DialHistoryCapacity)] private NetworkArray<int> DialVerdictState { get; }
         [Networked] public byte DialRecordCount { get; private set; }
         [Networked] public byte DialTotalGuessCount { get; private set; }
         // 2단계 연속 성공 카운트(조작 일시 상태 — 취소·교대 시 0) — 게이지 UI용.
@@ -146,7 +158,11 @@ namespace GetOut.Interaction.Network
                 record = default;
                 return false;
             }
-            record = SafeDialHistoryCodec.Unpack(DialHistoryState[index]);
+            SafeDialGuessRecord packed = SafeDialHistoryCodec.Unpack(DialHistoryState[index]);
+            // 자리별 판정을 같은 인덱스에서 꺼내 붙인다 — 코덱은 개수까지만 안다.
+            int verdict = DialVerdictState[index];
+            record = new SafeDialGuessRecord(packed.Guess, packed.Strikes, packed.Balls,
+                verdict & 0xFFFF, (verdict >> VerdictBits) & 0xFFFF);
             return true;
         }
 
@@ -308,7 +324,16 @@ namespace GetOut.Interaction.Network
                 _operationRule.ReleaseOperation(snapshot.ActorId);
                 _operatorRef = PlayerRef.None;
                 OnSafeOpened();
+                return;
             }
+            // 생략한 다음 단계로 곧장 들어가지 않는다 — 권한을 놓아 <b>E 를 한 번 더</b> 받는다
+            // (사용자 결정 2026-09-18). 한 번의 E 가 「조작 진입 + 빠루 사용 + 다음 단계 시작」까지
+            // 이어지면, 빠루를 쓴 순간 이미 2단계 바가 돌고 있어 준비할 틈이 없었다.
+            //
+            // 놓아도 생략한 단계는 남는다 — 진행도(SafeCrackingProgress)는 금고 것이지 조작자 것이
+            // 아니다. 다시 들어오면 그 다음 단계부터이고, 2단계면 재진입이 새 바·새 존을 뽑는다.
+            _operationRule.ReleaseOperation(snapshot.ActorId);
+            _operatorRef = PlayerRef.None;
         }
 
         // 조작 모드 이탈 — 이탈 입력(우클릭 등)은 미배정이라 입구만 선개방. 피격·넉백 사건도
@@ -472,18 +497,32 @@ namespace GetOut.Interaction.Network
         private void AppendDialRecord(in SafeDialGuessRecord record)
         {
             long packed = SafeDialHistoryCodec.Pack(in record);
+            // 자리별 판정은 코덱에 넣지 않고 따로 싣는다 — long 한 칸에 자릿수·스트라이크·볼까지
+            // 이미 접혀 있어 마스크 둘(각 10비트)을 더할 자리가 없다. 같은 인덱스를 쓰므로
+            // 기록과 짝이 어긋나지 않는다.
+            int verdict = PackVerdict(record.StrikeMask, record.BallMask);
             if (DialRecordCount >= DialHistoryCapacity)
             {
                 for (int i = 1; i < DialHistoryCapacity; i++)
                 {
                     DialHistoryState.Set(i - 1, DialHistoryState[i]);
+                    DialVerdictState.Set(i - 1, DialVerdictState[i]);
                 }
                 DialHistoryState.Set(DialHistoryCapacity - 1, packed);
+                DialVerdictState.Set(DialHistoryCapacity - 1, verdict);
                 return;
             }
             DialHistoryState.Set(DialRecordCount, packed);
+            DialVerdictState.Set(DialRecordCount, verdict);
             DialRecordCount++;
         }
+
+        // 마스크 둘을 int 한 칸에 — 아래 절반이 스트라이크, 위 절반이 볼이다.
+        // 자릿수는 숫자 풀(0~9) 크기 이하라 최대 10 이므로 16비트씩이면 남는다.
+        private const int VerdictBits = 16;
+
+        private static int PackVerdict(int strikeMask, int ballMask) =>
+            (strikeMask & 0xFFFF) | ((ballMask & 0xFFFF) << VerdictBits);
 
         public void HostAddOpenProgress(PlayerRef requester, float amount)
         {

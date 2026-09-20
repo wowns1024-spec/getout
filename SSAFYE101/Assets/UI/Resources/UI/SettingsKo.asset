@@ -287,6 +287,25 @@ MonoBehaviour:
       \uACC4\uC18D"
     m_Metadata:
       m_Items: []
+  - m_Id: 1106847251943424
+    m_Localized: '{0}%'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1106847298080768
+    m_Localized: "\uC774 \uC52C\uC5D0 \uC0AC\uC6B4\uB4DC\uAC00 \uC5F0\uACB0\uB418\uC9C0
+      \uC54A\uC558\uC2B5\uB2C8\uB2E4."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1106847298080769
+    m_Localized: "\uC74C\uB7C9\uC744 \uC77D\uC9C0 \uBABB\uD588\uC2B5\uB2C8\uB2E4.
+      \uBBF9\uC11C \uBC30\uC120\uC744 \uD655\uC778\uD574 \uC8FC\uC138\uC694."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1131967446110208
+    m_Localized: "\uC74C\uB7C9\uC774 \uAE30\uBCF8\uAC12\uC73C\uB85C \uB3CC\uC544\uAC11\uB2C8\uB2E4.\n\uB2E4\uB978
+      \uCE74\uD14C\uACE0\uB9AC\uB294 \uC720\uC9C0\uB429\uB2C8\uB2E4."
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

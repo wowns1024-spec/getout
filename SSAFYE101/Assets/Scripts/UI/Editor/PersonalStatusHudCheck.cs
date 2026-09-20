@@ -77,7 +77,7 @@ namespace GetOut.UI.Editor
                 case "knockdown": s.Effect = PersonalStatusEffect.Knockdown; break;
                 case "bound": s.Effect = PersonalStatusEffect.Bound; break;
             }
-            s.Label = s.Effect switch { PersonalStatusEffect.Sleep => ko ? "수면" : "Asleep", PersonalStatusEffect.Taser => ko ? "행동 불가" : "Actions disabled", PersonalStatusEffect.Knockdown => ko ? "기절" : "Knocked down", PersonalStatusEffect.Bound => ko ? "속박" : "Bound", _ => "" };
+            s.Label = s.Effect switch { PersonalStatusEffect.Sleep => ko ? "수면" : "Asleep", PersonalStatusEffect.Taser => ko ? "행동 불가" : "Actions disabled", PersonalStatusEffect.Knockdown => ko ? "기절" : "Knocked down", PersonalStatusEffect.Bound => ko ? "포박" : "Bound", _ => "" };
             s.RemainingText = name == "unknown" ? "" : name == "zero" ? (ko ? "0.0초" : "0.0s") : s.Effect == PersonalStatusEffect.Taser ? (ko ? "1.8초" : "1.8s") : s.Effect == PersonalStatusEffect.Knockdown ? (ko ? "12.8초" : "12.8s") : (ko ? "3.4초" : "3.4s");
             if (name == "long") s.Label = ko ? "매우 긴 상태 설명이 들어와도 다른 HUD를 가리지 않고 전체 원문을 보존합니다" : "An unusually long localized status description preserves the original copy without covering other gameplay HUD elements";
             return s;
@@ -104,7 +104,13 @@ namespace GetOut.UI.Editor
                 Check(UnityEngine.Object.FindObjectsByType<PersonalStatusHudView>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length == 0, "제품 자동 생성·고정 상태 주입 없음");
                 var camera = Camera.main; Check(camera != null, "실제 맵 카메라");
                 var hud = new GameObject("OfflinePersonalStatusFixture").AddComponent<PersonalStatusHudView>();
-                var source = new Source(); var rescue = new RescueSource(); hud.Bind(source); hud.Rescue.Bind(rescue);
+                var source = new Source(); var rescue = new RescueSource(); hud.Bind(source);
+                // 구조 프롬프트는 이제 개인 상태 뷰가 만들지 않는다 — 제품에서는 InteractionPromptRuntime 이
+                // 만들어 넘긴다(둘 다 만들면 화면에 두 개가 된다). 여기서는 그 자리를 픽스처가 맡는다.
+                var rescueRoot = new GameObject("RescueHudFixture", typeof(RectTransform));
+                rescueRoot.transform.SetParent(hud.HudCanvas.transform, false);
+                hud.AttachRescue(rescueRoot.AddComponent<RescueHudView>());
+                hud.Rescue.Bind(rescue);
                 var s = State("sleep-entry"); source.Publish(s);
                 await Until(() => hud.EntryVisible, "수면 진입 단일 표시");
                 Check(Part(hud, "PersonalStatusPill").GetComponent<RectTransform>().rect.height == 56, "승인 Entry 높이");
@@ -120,7 +126,7 @@ namespace GetOut.UI.Editor
                 finally { Time.timeScale = previous; }
                 s.Effect = PersonalStatusEffect.Knockdown; s.Label = "기절"; source.Publish(s); await Task.Yield();
                 Check(!Part(hud, "SleepEdgeVfx").activeSelf && Part(hud, "KnockdownEdgeVfx").activeSelf && !hud.EntryVisible, "상위 상태가 이전 Pill/VFX 제거");
-                s.Effect = PersonalStatusEffect.Bound; s.Label = "속박"; source.Publish(s); await Task.Yield();
+                s.Effect = PersonalStatusEffect.Bound; s.Label = "포박"; source.Publish(s); await Task.Yield();
                 Check(!Part(hud, "PersonalStatusTime").activeSelf && !Part(hud, "KnockdownEdgeVfx").activeSelf, "속박 타이머·이전 효과 없음");
                 rescue.Publish(RescueState("rescue-hold", true, "test-op")); await Task.Yield();
                 Check(!Part(hud, "RescuePrompt").activeSelf, "개인 행동 제한 상태에서 구조 프롬프트 차단");

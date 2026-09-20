@@ -280,6 +280,25 @@ MonoBehaviour:
     m_Localized: "Paused \xB7 resumes when the game is focused"
     m_Metadata:
       m_Items: []
+  - m_Id: 1106847251943424
+    m_Localized: '{0}%'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1106847298080768
+    m_Localized: Sound is not connected in this scene.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1106847298080769
+    m_Localized: The volume could not be read. Check the mixer wiring.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1131967446110208
+    m_Localized: 'Volume returns to its defaults.
+
+      Other categories will stay
+      unchanged.'
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

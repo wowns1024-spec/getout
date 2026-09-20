@@ -108,6 +108,7 @@ namespace GetOut.UI
         public TMP_Text CountdownObjective { get; set; }
         public TMP_Text CountdownAssignmentHint { get; set; }
         public Image CountdownRolePanel { get; set; }
+        public RawImage CountdownRoleIcon { get; set; }
         public TMP_Text TransitionLabel { get; set; }
         public TMP_Text ToastLabel { get; set; }
 
@@ -274,6 +275,7 @@ namespace GetOut.UI
 
             view.JoinSubmitButton = Button(view, panel, "Button_Join", "참가", "Join", new Rect(32, 452, 556, 56), ButtonKind.Primary, out _);
             view.JoinBackButton = Button(view, panel, "Button_Back", "시작 화면으로", "Back to main menu", new Rect(32, 528, 556, 56), ButtonKind.Secondary, out _);
+            UiSfxButtonHook.MarkBack(view.JoinBackButton);
             Text(view, panel, "Policy", "빈 입력에서는 참가할 수 없습니다.", "A room code is required.", new Rect(32, 610, 556, 28), CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
             Text(view, screen, "InputHint", "Tab 이동  ·  Enter 참가  ·  Esc 시작 화면", "Tab to move  ·  Enter to join  ·  Esc to return", new Rect(80, 982, 760, 32), CaptionS, LobbyUiTokens.WarmIvory, TextAlignmentOptions.Left);
             return screen.gameObject;
@@ -509,6 +511,7 @@ namespace GetOut.UI
             Text(view, card, "Title", "정말 게임을 종료할까요?", "Exit the game?", new Rect(32, 24, 576, 60), HeadingM, LobbyUiTokens.InkNavy, TextAlignmentOptions.Left);
             Text(view, card, "Body", "현재 로비에서 나가고 게임을 종료합니다.", "You will leave the current lobby and close the game.", new Rect(32, 104, 576, 96), BodyM, LobbyUiTokens.InkNavy, TextAlignmentOptions.TopLeft);
             view.ExitCancelButton = Button(view, card, "Button_Cancel", "취소", "Cancel", new Rect(144, 256, 224, 56), ButtonKind.Secondary, out _);
+            UiSfxButtonHook.MarkBack(view.ExitCancelButton);
             view.ExitConfirmButton = Button(view, card, "Button_ConfirmExit", "종료", "Exit", new Rect(384, 256, 224, 56), ButtonKind.Primary, out _, danger: true);
             Navigation cancelNavigation = new Navigation { mode = Navigation.Mode.Explicit,
                 selectOnRight = view.ExitConfirmButton, selectOnDown = view.ExitConfirmButton };
@@ -529,12 +532,10 @@ namespace GetOut.UI
 
             RectTransform rolePanel = Panel(card, "RolePanel", new Rect(0, 0, 372, 590), LobbyUiTokens.ThiefTeal);
             view.CountdownRolePanel = rolePanel.GetComponent<Image>();
-            RectTransform roleIcon = Panel(rolePanel, "RoleIcon", new Rect(82, 86, 208, 164),
-                LobbyUiTokens.WithAlpha(LobbyUiTokens.InkNavy, 0.12f));
-            Panel(roleIcon, "MaskEyeLeft", new Rect(48, 42, 40, 24), LobbyUiTokens.InkNavy);
-            Panel(roleIcon, "MaskEyeRight", new Rect(120, 42, 40, 24), LobbyUiTokens.InkNavy);
-            RectTransform maskTail = Panel(roleIcon, "MaskTail", new Rect(88, 88, 32, 32), LobbyUiTokens.InkNavy);
-            maskTail.localRotation = Quaternion.Euler(0, 0, 45f);
+            // 역할 타일 — 승인 시안(RoleIntro StyleFrame v1)의 142px 타일 자리. 사각형 셋으로 그리던 가면 자리표시자를
+            // 실제 역할 아이콘(role-*-standard, 144px 원본)으로 바꿨다(2026-09-18 팀 테스트: "시작하고 아이콘 깨짐").
+            view.CountdownRoleIcon = RawIcon(rolePanel, "RoleIcon", new Rect(115, 88, 142, 142));
+            view.CountdownRoleIcon.texture = LobbyUiResources.LoadRoleIcon(false);
             Text(view, rolePanel, "Assigned", "당신의 역할", "YOUR ROLE", new Rect(42, 282, 288, 32),
                 CaptionS, LobbyUiTokens.InkNavy, TextAlignmentOptions.Center);
             view.CountdownRole = Text(null, rolePanel, "FinalRole", string.Empty, string.Empty,
@@ -689,7 +690,37 @@ namespace GetOut.UI
             var feedback = root.gameObject.AddComponent<LobbyUiButtonFeedback>();
             feedback.Configure(visual, focus.GetComponent<Image>(), null, button, label, border);
             feedback.ConfigureIcon(icon, tip.gameObject, danger);
+            UiSfxButtonHook.Attach(button);
             return button;
+        }
+
+        /// <summary>테두리. <b>입력을 먹지 않는다</b> — 버튼 위에 얹히므로 켜 두면 클릭이 막힌다.</summary>
+        private static void AddEdge(RectTransform parent, Vector2 size, Color color, float stroke)
+        {
+            AddFrame(parent, size, color, stroke);
+            foreach (Image edge in parent.GetComponentsInChildren<Image>())
+                if (edge.transform.parent == parent) edge.raycastTarget = false;
+        }
+
+        /// <summary>버튼 뒤에 실제로 깔린 색. 투명한 칸은 건너뛰고, 못 찾으면 <c>clear</c>(3D 위)다.</summary>
+        private static Color BackdropOf(RectTransform parent)
+        {
+            for (Transform node = parent; node != null; node = node.parent)
+            {
+                Image image = node.GetComponent<Image>();
+                if (image != null && image.color.a > 0.05f) return image.color;
+            }
+
+            return Color.clear;
+        }
+
+        /// <summary>두 색이 눈으로 갈리지 않을 만큼 가까운가. <c>clear</c> 쪽은 판단하지 않는다.</summary>
+        private static bool Blends(Color fill, Color backdrop)
+        {
+            if (fill.a < 0.05f || backdrop.a < 0.05f) return false;
+            return Mathf.Abs(fill.r - backdrop.r)
+                 + Mathf.Abs(fill.g - backdrop.g)
+                 + Mathf.Abs(fill.b - backdrop.b) < 0.15f;
         }
 
         private static void AddFrame(RectTransform parent, Vector2 size, Color color, float stroke)
@@ -824,6 +855,17 @@ namespace GetOut.UI
             outline.effectDistance = new Vector2(2, -2);
             outline.enabled = kind == ButtonKind.Secondary;
 
+            // 채움이 부모 배경과 비슷하면 가장자리가 사라져 버튼으로 보이지 않는다.
+            // Panel_JoinRoom(InkNavy 92%) 위의 Primary(InkNavy)가 그랬다 —
+            // 「참가」가 채움 없는 맨 글자로 떠서, 아이보리로 꽉 찬 「시작 화면으로」(Secondary)보다
+            // 주 행동이 약해 보였다. 승인 시안은 같은 남색 버튼을 아이보리 카드 위에 올려 대비를 얻는데,
+            // 배경만 바뀌고 버튼 색이 그대로 왔다.
+            //
+            // 색을 바꾸면 다른 자리의 Primary 까지 흔들린다. 라벨과 같은 색 테두리를 둘러
+            // 어디에 놓이든 버튼 모양이 남게 하고, 섞이지 않는 자리는 건드리지 않는다.
+            if (Blends(fill, BackdropOf(parent)))
+                AddEdge(visual, new Vector2(rect.width, rect.height), labelColor, 2);
+
             // Ring과 화살표는 독립 Layer이며 입력과 Layout에 관여하지 않는다.
             RectTransform focus = Panel(rootRect, "FocusRing", new Rect(-6, -6, rect.width + 12, rect.height + 12), Color.clear);
             Color ringColor = danger ? InkNavy : PlayfulYellow;
@@ -857,6 +899,7 @@ namespace GetOut.UI
             button.transition = Selectable.Transition.None;
             root.AddComponent<LobbyUiButtonFeedback>().Configure(visual, focus.GetComponent<Image>(),
                 hover != null ? hover.GetComponent<Image>() : null, button, label, outline);
+            UiSfxButtonHook.Attach(button);
             return button;
         }
 

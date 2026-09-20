@@ -66,6 +66,7 @@ namespace GetOut.UI
                 "Punch" => LoadUiIcon("trap-punch-model"),
                 "Collapse" => LoadUiIcon("trap-collapse-model"),
                 "Flour" => LoadUiIcon("trap-flour-model"),
+                "Bounce" => LoadUiIcon("trap-bounce-model"),
                 _ => null
             };
         }

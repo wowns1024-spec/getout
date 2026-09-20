@@ -110,7 +110,12 @@ namespace GetOut.UI
         private void Update()
         {
             if (_context == null) return;
-            string next = IsReady + ":" + _context.ContextId + ":" + _context.LeavePolicy + ":" + UiLanguage.IsKorean + ":" + _focused;
+            // 사운드 통로가 뒤늦게 서는 것을 여기서 잡는다. Multi-Peer 에서 Fusion 이 Awake 뒤에 씬 오브젝트를
+            // 러너 씬으로 옮기므로(-390 실기: 씬 핸들 -6684 → -29130) 세션 시작 직후 한 프레임은 조회가 거짓이다.
+            // <b>시그니처에 넣지 않으면 그 한 프레임이 고착된다</b> — 음량 세 줄이 「사운드 없음」으로 굳고,
+            // 설정을 닫았다 다시 열기 전에는 풀리지 않는다.
+            bool sound = LocalSoundControl.TryGet(gameObject.scene.handle, out _);
+            string next = IsReady + ":" + _context.ContextId + ":" + _context.LeavePolicy + ":" + UiLanguage.IsKorean + ":" + _focused + ":" + sound;
             if (next != _signature) { _signature = next; Changed?.Invoke(); _settingsSource?.Refresh(); }
         }
         private void HandleBack(InputAction.CallbackContext context) => RouteBack();
