@@ -432,6 +432,10 @@ namespace GetOut.Interaction.Network
         // 회수 시야 대상점을 올릴 방향 — 기본은 월드 up(바닥 원점 대상). 천장·벽에 붙는 대상(설치된 함정)은 재정의한다.
         protected virtual Vector3 SightTargetNormal => Vector3.up;
 
+        // 거리를 눈에서 재는가. 기본은 아바타 원점(발밑) — 문·금고처럼 바닥에 선 대상은 차이가 작다.
+        // 천장·벽에 붙는 대상은 눈 기준이어야 조준과 판정이 어긋나지 않는다(설치가 이미 그렇다).
+        protected virtual bool MeasureDistanceFromEye => false;
+
         protected bool TryBuildSnapshot(PlayerRef player, out ActorSnapshot snapshot)
         {
             InteractionLedgerContext context = Context;
@@ -442,7 +446,7 @@ namespace GetOut.Interaction.Network
             }
             return ActorSnapshotProbe.TryBuild(Runner, context, player, transform.position, transform,
                 InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, context.MatchElapsedSeconds, out snapshot,
-                SightTargetNormal);
+                SightTargetNormal, distanceFromEye: MeasureDistanceFromEye);
         }
     }
 }

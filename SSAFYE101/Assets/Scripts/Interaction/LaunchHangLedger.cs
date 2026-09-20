@@ -31,7 +31,88 @@ namespace GetOut.Interaction
         public void End(int actorId)
         {
             _until.Remove(actorId);
+            _pusher.Remove(actorId);   // 밀기 권한도 함께 놓는다
+            _push.Remove(actorId);
         }
+
+        // <b>맞은 방향을 든다.</b>
+        //
+        // 매달린 사람을 미는 것은 주먹 기계이고, 그 사람을 옮기는 것은 바운스 패드의 감시다 — 서로
+        // 다른 어댑터라 직접 말을 걸 수 없다. 그래서 사실만 장부에 적는다: 언제, 어느 수평 방향으로
+        // 맞았나. 감시가 그것을 읽어 <b>밀릴 길을 미리 계산</b>한다(사용자 결정 2026-09-21
+        // "미리 계산해 두고 최대 4칸만, 보기에는 따다다다닥").
+        // meters = 그 함정이 원래 미는 거리(정의값). 매달린 사람이라고 약하게 밀지 않는다 —
+        // 「평소 주먹에 밀릴 때 속도급으로」(사용자 결정 2026-09-21). 실제로는 길 길이와 이 값 중
+        // 짧은 쪽만큼 밀어, 갈 수 없는 칸으로는 넘어가지 않는다.
+        public void NotePush(int actorId, UnityEngine.Vector3 flatDirection, float atSeconds, float meters)
+        {
+            flatDirection.y = 0f;
+            if (flatDirection.sqrMagnitude < 0.0001f)
+            {
+                return;
+            }
+            _push[actorId] = new PushNote
+            {
+                Direction = flatDirection.normalized,
+                At = atSeconds,
+                Meters = meters,
+            };
+        }
+
+        // 아직 소비하지 않은 밀기가 있으면 참. 소비 시각(consumedAt)보다 나중에 적힌 것만 준다.
+        public bool TryTakePush(int actorId, float consumedAt, out UnityEngine.Vector3 direction, out float at,
+            out float meters)
+        {
+            direction = UnityEngine.Vector3.zero;
+            at = 0f;
+            meters = 0f;
+            if (!_push.TryGetValue(actorId, out PushNote note) || note.At <= consumedAt)
+            {
+                return false;
+            }
+            direction = note.Direction;
+            at = note.At;
+            meters = note.Meters;
+            return true;
+        }
+
+        private struct PushNote
+        {
+            public UnityEngine.Vector3 Direction;
+            public float At;
+            public float Meters;
+        }
+
+        private readonly Dictionary<int, PushNote> _push = new Dictionary<int, PushNote>();
+
+        // <b>한 번에 한 대만 민다.</b>
+        //
+        // 넉백은 Player 에서 누적(+=)된다. 위층에 주먹 기계가 여럿이면 매달린 머리를 두 대가 같이
+        // 보고, 합이 <b>대각선</b>이 되거나 마주 본 두 대가 <b>상쇄</b>해 아예 안 밀렸다
+        // (실기 2026-09-21 "옆 방향으로 밀리거나 안 밀린다").
+        //
+        // 그래서 먼저 민 기계가 lockSeconds 동안 권한을 쥔다. 그 시간이 지나면 다음 기계가 이어받아
+        // 연쇄가 계속된다 — 「거기서 또 감지되면 연쇄된다」는 살리고 합산만 막는 것이 목적이다.
+        // 참을 받은 쪽만 민다. 거짓이면 그 명중은 피해만 주고 밀지 않는다.
+        public bool TryClaimPusher(int actorId, int placementId, float matchSeconds, float lockSeconds)
+        {
+            if (_pusher.TryGetValue(actorId, out PushClaim claim)
+                && claim.PlacementId != placementId
+                && matchSeconds < claim.Until)
+            {
+                return false;
+            }
+            _pusher[actorId] = new PushClaim { PlacementId = placementId, Until = matchSeconds + lockSeconds };
+            return true;
+        }
+
+        private struct PushClaim
+        {
+            public int PlacementId;
+            public float Until;
+        }
+
+        private readonly Dictionary<int, PushClaim> _pusher = new Dictionary<int, PushClaim>();
 
         public bool IsHanging(int actorId, float matchSeconds)
         {

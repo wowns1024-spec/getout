@@ -62,6 +62,22 @@ namespace GetOut.Interaction.Network
         //
         // 바닥 붕괴 4m, 바운스 천장 박치기 2m (사용자 결정 2026-09-18).
         [SerializeField] private float _collapseFootprintMeters = 4f;
+
+        // <b>감지 박스가 꺼질 묶음에서 차지하는 비율.</b> 0.75 면 4m 구멍에 3m 감지다.
+        //
+        // 감지 구(프리팹 SphereCollider 0.6 + 사람 캡슐 0.5 = 실효 1.1m)만으로는 4m 구멍의 <b>한가운데
+        // 2.2m</b> 밖에 못 잡아, 가장자리를 밟으면 안 터졌다(사용자 지적 2026-09-20). 그렇다고 구를
+        // 키우면 설치 간격·관통 검사·미리보기 원반이 전부 그 값을 읽어 설치가 방 한가운데서만 된다
+        // (TrapDefinition.RemovesSurface 주석의 경고). 그래서 밀가루 낙하 기둥과 같은 수법으로
+        // <b>자식 박스 트리거를 따로 단다</b> — 감지만 넓어지고 설치 판정은 그대로다.
+        //
+        // <b>사람 캡슐 반지름(0.5m)이 여기에 더해진다.</b> 물리는 두 형상의 표면이 닿는 순간을 겹침으로
+        // 치므로, 상자 한 변이 3m 면 <b>실제로 걸리는 넓이는 4m</b> — 구멍과 같아져 꼭짓점을 밟아도
+        // 터졌다(사용자 실측 2026-09-20 "꼭짓점 밟으니 터지던데"). 느껴지는 3m 를 만들려면 상자는
+        // 3 − 2×0.5 = 2m, 즉 4m 구멍의 <b>0.5</b> 다.
+        [SerializeField, Range(0.1f, 1f)] private float _collapseTriggerFillRatio = 0.5f;
+
+        public float CollapseTriggerFillRatio => _collapseTriggerFillRatio;
         [SerializeField] private float _bounceCeilingHoleMeters = 2f;
 
         public float CollapseFootprintMeters => _collapseFootprintMeters;
@@ -151,6 +167,9 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _bounceLaunchSpeed = 12f;
         [SerializeField] private float _bounceCeilingWindowSeconds = 3f;
         [SerializeField] private float _bounceStunSeconds = 1f;
+        // 밟는 순간부터 착지까지 조작이 없다 — 주먹 기계와 같은 태도(사용자 결정 2026-09-20).
+        // 상승 약 1초 + 매달림 1초 + 낙하 약 1초.
+        [SerializeField] private float _bounceTriggerStunSeconds = 3f;
         [SerializeField] private float _bounceRearmSeconds = 3f;
         // 구름 수명. 이 값이 곧 재무장 간격이다 — 남은 효과의 수명이 그 역할을 한다.
         [SerializeField] private float _flourCloudSeconds = 15f;
@@ -786,6 +805,10 @@ namespace GetOut.Interaction.Network
                     alertsOnTrigger: true,
                     moveSpeedMultiplier: 1f,
                     effectSeconds: 0f,
+                    // 행동 불가는 <b>떠오른 것을 관측한 틱</b>에 감시가 건다(NetworkPlacedTrapAuthority).
+                    // 밟는 틱에 걸면 Player 가 「행동 불가 중 발사」로 보고 발사를 보류하고(기절·수면 중
+                    // 발사를 버리지 않는 규칙), 그러면 뜨지 않으니 천장도 안 뚫린다 — 실측 2026-09-20.
+                    // 뜨는 동안 조작이 없다는 뜻은 그대로다: 발사와 같은 틱에 걸린다.
                     incapacitationOnTrigger: IncapacitationKind.None,
                     // 밟는 순간에는 피해가 없다 — 아픈 것은 패드가 아니라 천장이다.
                     damage: 0f,
@@ -796,7 +819,8 @@ namespace GetOut.Interaction.Network
                     launchStunSeconds: _bounceStunSeconds,
                     // 박치기 피해 — 천장에 닿는 그 순간에만 실린다. 위가 뚫려 있으면(야외·뚫린 홀)
                     // 접촉을 못 찾고 창이 지나 기절도 피해도 없이 내려온다.
-                    launchStunDamage: _bounceHitDamage),
+                    launchStunDamage: _bounceHitDamage,
+                    incapacitationSeconds: _bounceTriggerStunSeconds),
                 rearmSeconds: _bounceRearmSeconds));
             TrapActivation = new TrapActivationRule(TrapPlacements, TrapCatalog, MoneyBag, Restraints);
         }
