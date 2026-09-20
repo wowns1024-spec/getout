@@ -115,6 +115,10 @@ namespace GetOut.Interaction.Network
         public static bool HideEmptyWhenAirborne = true;
         public static float AirborneGraceSeconds = 0.08f;
 
+        // 이보다 빠르게 <b>올라가면</b> 스스로 뛴 것으로 본다(m/s). 일반 점프의 초기 상승이 4.5 라
+        // 넉넉히 아래에 둔다 — 계단을 오르며 생기는 잔 상승에는 물지 않을 만큼은 높게.
+        public static float JumpRiseSpeed = 1.5f;
+
         // <b>빈손에도 도구를 든 것과 같은 IK 자세를 놓는 갈래</b>(09-17 밤). 통째 따라가기를 못 쓰던 때의
         // 대안이라 지금은 꺼 둔다 — 켜면 손이 늘 화면 아래 모서리에 머문다(FollowBodyWhenEmpty 가 우선한다).
         public static bool ShowEmptyHands = false;
@@ -374,6 +378,7 @@ namespace GetOut.Interaction.Network
         private CharacterController _controller;
         private bool _controllerResolved;
         private float _airborneFor;
+        private bool _jumpLatched;   // 스스로 뛰어올랐다 — 착지까지 유지(위 JumpRiseSpeed 주석)
 
         private IInteractionStateQuery _state;
         private NetworkObject _networkObject;
@@ -471,7 +476,17 @@ namespace GetOut.Interaction.Network
         // (사용자 관찰: "축구장 입장할 땐 안 뜨는데").
         //
         // 한 프레임에 이만큼 움직이는 것은 걷기가 아니다 — 스폰·순간이동·좌석 이동이다.
-        private const float TeleportMeters = 1.5f;
+        // <b>한 프레임에 이보다 멀리 뛰면 텔레포트로 본다</b>(그러면 골격이 자리잡을 때까지 안 그린다).
+        //
+        // 1.5m 였는데 <b>바나나를 밟으면 팔과 손에 든 것이 0.3초 사라졌다</b>(사용자 지적 2026-09-20).
+        // 클라이언트에서 넉백은 예측이 안 되는 값이라(Host 전용) 정정이 한 프레임에 몇 미터씩 들어오고,
+        // 그 도약이 매번 이 문턱을 넘었다. 호스트는 프레임당 0.69m(41.5m/s ÷ 60)라 안 걸려서 한쪽에서만
+        // 났다.
+        //
+        // 넉백 전체 이동이 6.35m 이므로 그보다 위에 둔다. 진짜 텔레포트(낙하 복귀)는 킬 바닥 아래에서
+        // 마지막 안전 지점까지라 이보다 훨씬 멀다. 카메라 완충이 텔레포트를 가르는 값
+        // (PlayerLookController.SnapMeters)과 같은 숫자로 맞춰 둔다 — 같은 것을 재는 두 자리다.
+        private const float TeleportMeters = 10f;
 
         private Vector3 _lastRootPosition;
         private bool _hasLastRootPosition;
@@ -1064,11 +1079,28 @@ namespace GetOut.Interaction.Network
             }
             Vector3 delta = now - _lastPosition;
             _lastPosition = now;
+            float riseSpeed = dt > 0f ? delta.y / dt : 0f;
             delta.y = 0f;
             float distance = delta.magnitude;
             _frameDistance = distance;
             bool grounded = IsGrounded();
             _airborneFor = grounded ? 0f : _airborneFor + dt;
+            // <b>스스로 뛰어오른 것만 점프로 센다.</b> 땅에서 떴다는 것만으로는 점프인지 밀려난
+            // 것인지 못 가른다 — 바나나 넉백은 41.5m/s 로 미는 힘이라 캐릭터가 땅에서 뜨고, 그때
+            // 빈손이면 팔이 사라졌다(사용자 지적 2026-09-20 "바나나 밟을 때 팔이 잠시 사라진다").
+            // 애니의 IsJump 도 !AnimIsGrounded 라 같은 값이어서 대신 쓸 수 없다.
+            //
+            // 갈라내는 축은 <b>올라가는가</b>다. 넉백은 수평이고(KnockbackVelocity.y = 0) 턱에서
+            // 걸어 내려오는 것도 내려가는 쪽이라, 올라가는 것은 점프와 발사뿐이다. 한 번 물면
+            // 착지까지 문다 — 정점을 지나 내려오는 동안에도 점프 클립은 계속 팔을 올리고 있다.
+            if (grounded)
+            {
+                _jumpLatched = false;
+            }
+            else if (riseSpeed > JumpRiseSpeed)
+            {
+                _jumpLatched = true;
+            }
 
             float want = grounded ? Mathf.Clamp01(distance / dt / Mathf.Max(0.01f, FullSwingSpeed)) : 0f;
             float settle = 1f - Mathf.Exp(-dt / Mathf.Max(0.01f, SwingSettleSeconds));
@@ -1355,11 +1387,39 @@ namespace GetOut.Interaction.Network
                     _pairs.RemoveAt(i);
                     continue;
                 }
+                // <b>3인칭으로 보는 동안에는 통째로 감춘다.</b>
+                //
+                // 1인칭 팔은 카메라 밑 뼈를 따라간다. 기절·속박으로 시점이 몸에서 떨어지면 팔도 같이
+                // 따라가 <b>허공에 뜬 팔</b>이 화면에 남는다(2026-09-20, Player 의 기절 3인칭 작업).
+                //
+                // <b>신호는 몸의 그림자 설정에서 읽는다.</b> 새 계약을 만들지 않으려고 그렇게 한다 —
+                // Interaction 은 Player 를 참조하지 않고, IInteractionStateQuery 에 기절 항목도 없다.
+                // 그런데 그 상태가 이미 몸에 적혀 있다: 1인칭이면 <b>ShadowsOnly</b>(그림자만, 안 그려짐)고,
+                // 3인칭으로 보여 주려면 그려져야 하니 <b>다른 값</b>이 된다. 즉 「몸이 그려지고 있다」와
+                // 「1인칭 팔을 감춰야 한다」가 같은 말이다.
+                //
+                // Player 가 3인칭을 아직 안 넣은 빌드에서는 몸이 늘 ShadowsOnly 라 예전과 똑같이 돈다.
+                bool bodyDrawn = pair.Source.shadowCastingMode != ShadowCastingMode.ShadowsOnly;
                 bool on = pair.Source.enabled && pair.Source.gameObject.activeInHierarchy
-                          && pair.Arms.sharedMesh != null && ShouldShow;
+                          && pair.Arms.sharedMesh != null && ShouldShow && !bodyDrawn;
                 if (pair.Arms.enabled != on)
                 {
                     pair.Arms.enabled = on;
+                }
+                // <b>그림자 설정은 매 프레임 되돌린다.</b> Create 에서 Off 로 두지만 그것만으로는 못 지킨다 —
+                // 1인칭 팔 렌더러는 <b>카메라 밑이 아니라 원본 몸 렌더러의 부모 밑</b>에 산다(Create 의
+                // SetParent). 그래서 아바타 모델 아래를 훑어 그림자 설정을 바꾸는 코드가 있으면 이것까지
+                // 같이 잡는다 — Player 가 기절 3인칭을 넣으며 복귀 때 모델 아래를 ShadowsOnly 로 되돌리자
+                // <b>깨어난 뒤 팔이 영영 안 보였다</b>(2026-09-20 Player 보고).
+                //
+                // 예전에는 그 순회가 Spawned 에서 한 번만 돌아 걸리지 않았다 — 팔이 그 뒤에 만들어지기
+                // 때문이다. 이제는 복귀마다 도니 한 번 맞춰 두는 것으로는 부족하다.
+                //
+                // 역할은 그대로다: 진짜 몸이 ShadowsOnly 로 그림자를 만들고, 1인칭 팔은 Off 로 <b>그려지되
+                // 그림자를 만들지 않는다.</b> 둘이 겹쳐 그림자가 두 벌 지지 않게 하는 짝이다.
+                if (pair.Arms.shadowCastingMode != ShadowCastingMode.Off)
+                {
+                    pair.Arms.shadowCastingMode = ShadowCastingMode.Off;
                 }
             }
             if (_pairs.Count == 0)
@@ -1451,7 +1511,9 @@ namespace GetOut.Interaction.Network
                 {
                     return false;
                 }
-                return !HideEmptyWhenAirborne || _airborneFor <= AirborneGraceSeconds;
+                // 「공중」이 아니라 「스스로 뛰어올랐다」로 가린다 — 감추는 이유가 점프 클립이기
+                // 때문이다. 밀려서 뜬 것(넉백)은 그 클립을 타지 않으므로 감출 이유가 없다.
+                return !HideEmptyWhenAirborne || !_jumpLatched || _airborneFor <= AirborneGraceSeconds;
             }
         }
 
