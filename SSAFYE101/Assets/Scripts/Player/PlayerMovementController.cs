@@ -58,6 +58,7 @@ namespace GetOut.Player
         private ChangeDetector _changeDetector;
         private int mySceneHandle;   // 파괴 후 gameObject 접근은 NRE (-306)
         private bool isLocalAvatar;  // Spawned에서 한 번 계산
+        private float lastPublishedStamina;   // 게시 임계값 비교용 (-475 후속)
         // 배속 계산용. 상수 대신 클립에서 길이를 읽는다 — 클립을 갈아도 코드가 안 바뀌게
         [SerializeField] private AnimationClip attackSwingClip;
 
@@ -74,6 +75,12 @@ namespace GetOut.Player
 
         public override void Spawned()
         {
+            if (settings == null)
+            {
+                Debug.LogError("[PlayerMovementController] settings 미배선 — 이동·스태미나 전부 죽는다", this);
+                return;
+            }
+
             health = GetComponent<PlayerHealthController>();
             interaction = GetComponent<IInteractionStateQuery>();
             if (interaction == null)
@@ -96,6 +103,7 @@ namespace GetOut.Player
 
             if (isLocalAvatar)
                 LocalPlayerStamina.Publish(mySceneHandle, this, Stamina, settings.MaxStamina);
+            lastPublishedStamina = Stamina;
 
             //내 아바타일 때만 입력 제공자로 등록
             //         Object.HasInputAuthority 검사 필수
@@ -325,12 +333,23 @@ namespace GetOut.Player
         }
         public override void Render()
         {
-            // 스태미나 게시 — 값이 실제로 바뀐 틱에만. animator/interaction 가드보다 앞에 둔다(그 둘이 없어도 게시는 나가야 함)
-            foreach (var change in _changeDetector.DetectChanges(this))
+            // 스태미나 게시 — 값이 실제로 바뀐 틱에만. animator/interaction 가드보다 앞에 둔다(그 둘이 없어도 게시는 나가야 함).
+            // 달리는 동안 매 틱 바뀌므로 MaxStamina의 1% 이상 변했을 때만 게시한다(E 리뷰 ①).
+            // 단 0 또는 Max에 도달했을 때는 무조건 게시 — 안 그러면 막대가 가득/빈 직전에서 멈춘 채 안 고쳐진다.
+            // 경계에서 한 번만 — 같은 값이 반복되면 안 나간다.
+            if (isLocalAvatar)
             {
-                if (change == nameof(Stamina) && isLocalAvatar)
+                foreach (var change in _changeDetector.DetectChanges(this))
                 {
-                    LocalPlayerStamina.Publish(mySceneHandle, this, Stamina, settings.MaxStamina);
+                    if (change != nameof(Stamina)) continue;
+                    float delta = Mathf.Abs(Stamina - lastPublishedStamina);
+                    bool atBoundary = (Stamina <= 0f || Stamina >= settings.MaxStamina)
+                                      && !Mathf.Approximately(Stamina, lastPublishedStamina);
+                    if (delta >= settings.MaxStamina * 0.01f || atBoundary)
+                    {
+                        LocalPlayerStamina.Publish(mySceneHandle, this, Stamina, settings.MaxStamina);
+                        lastPublishedStamina = Stamina;
+                    }
                 }
             }
 
