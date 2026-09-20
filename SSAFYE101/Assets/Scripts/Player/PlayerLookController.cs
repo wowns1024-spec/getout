@@ -12,6 +12,12 @@ namespace GetOut.Player
     public class PlayerLookController : NetworkBehaviour
     {
         [SerializeField] private Transform cameraTransform;
+        // 3인칭 카메라 (-480). 행동불능(KnockedOut) 중에만 켠다 — 쓰러진 채 1인칭이면 바닥만 보인다.
+        // ⚠️ AudioListener를 붙이지 않는다: 1인칭 쪽 리스너를 Fusion의 EnableOnSingleRunner가 관리하는데
+        // 그 밖에 하나 더 두면 Multi-Peer에서 리스너가 둘이 된다.
+        [SerializeField] private Transform thirdPersonCameraTransform;
+        private bool isMyAvatar;          // Spawned에서 한 번 계산 — 기존 지역변수를 필드로 승격
+        private bool thirdPersonActive;   // 지금 3인칭인가. 전이에만 렌더러·카메라를 건드리기 위해
         [SerializeField] private PlayerLookSettings settings;
         // lookAction 필드 삭제 — 입력은 PlayerInputAdapter로 이동
         [Networked] private float Pitch { get; set; }
@@ -27,10 +33,12 @@ namespace GetOut.Player
 
             health = GetComponent<PlayerHealthController>();// 가드 밖 — 모든 아바타에서
             // 내 아바타인지 판정
-            bool isMyAvatar = Object.HasInputAuthority;
+            isMyAvatar = Object.HasInputAuthority;
             mySceneHandle = gameObject.scene.handle;   // -306: 파괴 후에도 쓸 수 있게 미리 저장
             // 카메라를 내 것일 때만 켠다
             cameraTransform.gameObject.SetActive(isMyAvatar);
+            if (thirdPersonCameraTransform != null)
+                thirdPersonCameraTransform.gameObject.SetActive(false);
             // 내 것일 때만 커서 잠금
             if (isMyAvatar)
             {
@@ -110,8 +118,39 @@ namespace GetOut.Player
 
             }
             // if 블록 밖에서 트랜스폼 적용
-            transform.localRotation = Quaternion.Euler(0f,Yaw, 0f);
+            transform.localRotation = Quaternion.Euler(0f, Yaw, 0f);
             cameraTransform.localRotation = Quaternion.Euler(Pitch, 0f, 0f);
+            if (thirdPersonCameraTransform != null)
+                thirdPersonCameraTransform.localRotation = Quaternion.Euler(Pitch, 0f, 0f);
+        }
+
+        // 시점 전환 (-480). 행동불능(KnockedOut)이면 3인칭, 아니면 1인칭.
+        // Render에서 보는 이유: 시점은 보이는 것이라 렌더 주기로 따라가면 되고,
+        // FixedUpdateNetwork는 리심 틱에 같은 구간이 다시 돌아 전이가 여러 번 잡힌다.
+        public override void Render()
+        {
+            if (!isMyAvatar) return;
+            if (thirdPersonCameraTransform == null) return;
+
+            // 속박도 KnockedOut(무기한)으로 온다 — 둘 다 이 조건에 걸린다(J3 확인).
+            // Disabled(테이저·함정)는 짧아 시점이 튀었다 돌아오면 어지럽고,
+            // Asleep은 BlocksLook으로 시야가 막혀 3인칭이 의미 없다.
+            bool wantThirdPerson = health != null
+                && health.TryGetIncapacitation(out IncapacitationKind kind)
+                && kind == IncapacitationKind.KnockedOut;
+
+            if (wantThirdPerson == thirdPersonActive) return;   // 전이에만
+            thirdPersonActive = wantThirdPerson;
+
+            cameraTransform.gameObject.SetActive(!wantThirdPerson);
+            thirdPersonCameraTransform.gameObject.SetActive(wantThirdPerson);
+
+            // 1인칭에서는 자기 몸을 그리지 않는다(그림자만). 3인칭에서는 보여야 한다.
+            var mode = wantThirdPerson
+                ? UnityEngine.Rendering.ShadowCastingMode.On
+                : UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
+            foreach (var r in GetComponentsInChildren<Renderer>())
+                r.shadowCastingMode = mode;
         }
 
 
