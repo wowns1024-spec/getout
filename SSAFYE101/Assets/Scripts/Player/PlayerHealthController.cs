@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace GetOut.Player
 {
-    public class PlayerHealthController : NetworkBehaviour, IDamageable, IIncapacitationQuery
+    public class PlayerHealthController : NetworkBehaviour, IDamageable, IIncapacitationQuery, ILaunchHang
     {
         [SerializeField] private HealthSettings settings;
 
@@ -130,6 +130,12 @@ namespace GetOut.Player
         {
             if (!Object.HasStateAuthority) return;
             if (movement != null) movement.ApplyLaunch(upwardSpeed);
+        }
+        // 천장 매달리기(-458). Health는 통로일 뿐 — 실제 적용은 이동 계산기.
+        public void ApplyHang(float seconds)
+        {
+            if (!Object.HasStateAuthority) return;
+            if (movement != null) movement.ApplyHang(seconds);
         }
 
         // ── 이벤트 3종은 다음 단계(④)에서 ──

@@ -437,6 +437,65 @@ public class PlayerMovementCalculatorTests
         Assert.AreEqual(12f, next.pendingLaunch, 0.01f);
     }
     [Test]
+    public void 매달림이_점프보다_우선한다()
+    {
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = default;
+        state.stamina = settings.MaxStamina;
+        state.isGrounded = true;
+        state.hangRemaining = 1f;
+        MoveIntent intent = default;
+        intent.jumpPressed = true;   // 점프도 같이 눌렀다
+
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, 0.1f, 1f, false, out Vector3 displacement, out bool isRunning);
+
+        Assert.AreEqual(0f, next.verticalVelocity, 0.01f);
+    }
+
+    [Test]
+    public void 매달림이_런치보다_우선한다()
+    {
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = default;
+        state.stamina = settings.MaxStamina;
+        state.hangRemaining = 1f;
+        state.pendingLaunch = 12f;
+
+        MoveState next = PlayerMovementCalculator.Calculate(state, default, settings, 0.1f, 1f, false, out _, out _);
+
+        Assert.AreEqual(0f, next.verticalVelocity, 0.01f);
+        Assert.AreEqual(12f, next.pendingLaunch, 0.01f);   // 소비되지 않고 그대로 남는다
+    }
+
+    [Test]
+    public void 매달림은_매_틱_줄어든다()
+    {
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = default;
+        state.stamina = settings.MaxStamina;
+        state.hangRemaining = 1f;
+        float dt = 0.1f;
+
+        MoveState next = PlayerMovementCalculator.Calculate(state, default, settings, dt, 1f, false, out _, out _);
+
+        Assert.AreEqual(0.9f, next.hangRemaining, 0.001f);
+    }
+
+    [Test]
+    public void 행동불능이어도_매달림은_작동한다()
+    {
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = default;
+        state.stamina = settings.MaxStamina;
+        state.hangRemaining = 1f;
+
+        MoveState next = PlayerMovementCalculator.Calculate(state, default, settings, 0.1f, 1f,
+                                                            true,   // movementBlocked
+                                                            out _, out _);
+
+        Assert.AreEqual(0f, next.verticalVelocity, 0.01f);
+    }
+    [Test]
     public void 제자리에서_Shift만_누르면_달리지_않는다()
     {
         var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();

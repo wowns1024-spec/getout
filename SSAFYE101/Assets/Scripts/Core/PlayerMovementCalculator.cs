@@ -11,6 +11,7 @@ namespace GetOut.Core
         public float timeSinceRun;  //달리기 이후 시간지연 계산 변수
         public Vector3 knockbackVelocity;   //수평 넉백 잔여 속도 (y=0 유지)
         public float pendingLaunch;   // 외부 수직 임펄스(바운스 패드 -428). 0 = 없음. 계산기가 소비하고 0으로 되돌린다
+        public float hangRemaining;   // 천장 매달리기 잔여 시간(-458). 0 = 없음. 매 틱 감소한다(pendingLaunch처럼 한 번 소비하고 끝이 아니다)
     }
     public struct MoveIntent
     {
@@ -66,7 +67,16 @@ namespace GetOut.Core
                         state.stamina += settings.StaminaRecoverPerSecond * deltaTime;  //스테미나 초당 회복속도*dt값으로 회복
                 }
 
-            if (!movementBlocked && state.pendingLaunch > 0f)
+            // 천장 매달리기(-458, J3 바운스 패드 천장 박치기). 수직 속도 0으로 붙들어 둔다.
+            // ⚠️ 바로 아래 pendingLaunch와 달리 movementBlocked를 보지 않는다 — Interaction이 매달리는
+            // 같은 틱에 ApplyIncapacitation(Disabled, 1초)를 걸기 때문이다. pendingLaunch처럼 보류하면
+            // 중력이 그대로 먹어 머리를 내민 채 즉시 떨어지고 연출이 통째로 안 난다.
+            if (state.hangRemaining > 0f)
+            {
+                vertical = 0f;
+                state.hangRemaining -= deltaTime;
+            }
+            else if (!movementBlocked && state.pendingLaunch > 0f)
             {
                 vertical = state.pendingLaunch;
                 state.pendingLaunch = 0f;

@@ -28,7 +28,7 @@ namespace GetOut.Player
 
 
         private CharacterController controller;
-        private float groudedStepOffset;  // 접지 시 복원할 원래 단차 높이 (-449)
+        private float groundedStepOffset;  // 접지 시 복원할 원래 단차 높이 (-449)
         private NetworkTransform networkTransform;   // 낙하 복귀 텔레포트용 — Spawned에서 캐싱
         private bool lastOverGround;                 // OnGUI 표시용 — FUN에서 갱신 (OnGUI는 프레임당 여러 번 돌아 레이캐스트 금지)
         private PlayerHealthController health;
@@ -37,6 +37,7 @@ namespace GetOut.Player
         [Networked] private NetworkBool AnimIsRunning { get; set; }
         [Networked] private NetworkBool AnimIsGrounded { get; set; }
         [Networked] private float PendingLaunch { get; set; }   // 틱을 넘는 값 — KnockbackVelocity와 같은 이유
+        [Networked] private float HangRemaining { get; set; }   // 틱을 넘는 값 — PendingLaunch와 같은 이유. 리심 롤백 대상
 
         private Animator animator;
         private static readonly int HorId = Animator.StringToHash("Hor");
@@ -52,22 +53,34 @@ namespace GetOut.Player
         // 남의 컴포넌트라 ChangeDetector가 못 보므로 Render에서 직접 비교한다 (-414)
         private IInteractionStateQuery interaction;
         private byte lastAttackSequence;
+
+        // 스태미나 게시(UI 요청). PlayerHealthController의 LocalPlayerHealth 게시와 같은 규약.
+        private ChangeDetector _changeDetector;
+        private int mySceneHandle;   // 파괴 후 gameObject 접근은 NRE (-306)
+        private bool isLocalAvatar;  // Spawned에서 한 번 계산
+        private float lastPublishedStamina;   // 게시 임계값 비교용 (-475 후속)
         // 배속 계산용. 상수 대신 클립에서 길이를 읽는다 — 클립을 갈아도 코드가 안 바뀌게
         [SerializeField] private AnimationClip attackSwingClip;
 
-        private bool wasSeated;   // 지난 틱 탑승 여부. CC 토글을 착석·하차 전이에만 돌린다 (-429, J1 리뷰 ②③)
+        [Networked] private NetworkBool WasSeated { get; set; } // 지난 틱 탑승 여부. CC 토글을 착석·하차 전이에만 돌린다 (-429, J1 리뷰 ②③)
 
         private void Awake()
         {
             // controller 캐싱은 여기 남겨도 된다.
             // 네트워크와 무관한 로컬 컴포넌트 참조이기 때문.
             controller = GetComponent<CharacterController>();
-            groudedStepOffset = controller.stepOffset;
+            groundedStepOffset = controller.stepOffset;
             animator = GetComponentInChildren<Animator>();
         }
 
         public override void Spawned()
         {
+            if (settings == null)
+            {
+                Debug.LogError("[PlayerMovementController] settings 미배선 — 이동·스태미나 전부 죽는다", this);
+                return;
+            }
+
             health = GetComponent<PlayerHealthController>();
             interaction = GetComponent<IInteractionStateQuery>();
             if (interaction == null)
@@ -83,6 +96,14 @@ namespace GetOut.Player
                 Stamina = settings.MaxStamina;
                 LastGroundedPosition = transform.position;
             }
+
+            _changeDetector = GetChangeDetector(ChangeDetector.Source.SimulationState);
+            mySceneHandle = gameObject.scene.handle;
+            isLocalAvatar = HasInputAuthority;
+
+            if (isLocalAvatar)
+                LocalPlayerStamina.Publish(mySceneHandle, this, Stamina, settings.MaxStamina);
+            lastPublishedStamina = Stamina;
 
             //내 아바타일 때만 입력 제공자로 등록
             //         Object.HasInputAuthority 검사 필수
@@ -113,12 +134,20 @@ namespace GetOut.Player
         //         내 아바타였다면 SetInputProvider(null) 로 해제
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
+            if (isLocalAvatar) LocalPlayerStamina.Clear(mySceneHandle, this);
+
             // 권한 조건 밖: 파괴 순서에 따라 Object 접근이 실패할 수 있고,
             // 어댑터의 actionsEnabled 가드가 남의 액션을 건드리지 않음을 보장한다(-306)
             GetComponent<PlayerInputAdapter>()?.DisableActions();
 
             if (Object.HasInputAuthority)
                 NetworkServices.Instance?.SetInputProvider(null);
+        }
+
+        private void OnDestroy()
+        {
+            if (!isLocalAvatar) return;
+            LocalPlayerStamina.Clear(mySceneHandle, this);
         }
         public void ApplyKnockback(Vector3 sourcePosition, float power)
         {
@@ -139,6 +168,14 @@ namespace GetOut.Player
             if (upwardSpeed <= 0f) return;
             PendingLaunch = Mathf.Max(PendingLaunch, upwardSpeed);
 
+        }
+        // 천장 매달리기 요청 (-458, J3 바운스 패드). 지금부터 seconds 동안 수직 속도 0.
+        // ApplyLaunch의 Max와 달리 덮어쓴다 — 이미 매달린 중 재요청이면 시간을 갱신한다(J3 계약 명시).
+        public void ApplyHang(float seconds)
+        {
+            if (!Object.HasStateAuthority) return;
+            if (seconds <= 0f) return;
+            HangRemaining = seconds;
         }
         // 리심(되감기) 구간이 시작되기 전 한 번 불린다.
         // [Networked] 상태와 transform은 롤백되지만 CharacterController 내부 위치는 복제 대상이 아니라
@@ -176,12 +213,12 @@ namespace GetOut.Player
             {
                 // CC 토글은 착석 첫 틱에만. 좌석 중에는 Move를 부르지 않으므로 그 사이 캐시가 읽히지 않는다.
                 // 매 틱 껐다 켜면 OnTriggerExit가 매 틱 나가 트랩 겹침 판정을 흔든다 (J1 리뷰 ②③)
-                if (!wasSeated) controller.enabled = false;
+                if (!WasSeated) controller.enabled = false;
                 transform.position = interaction.SeatPosition;
-                if (!wasSeated) controller.enabled = true;
+                if (!WasSeated) controller.enabled = true;
 
-                wasSeated = true;
-                VerticalVelocity = 0f; KnockbackVelocity = Vector3.zero; PendingLaunch = 0f;
+                WasSeated = true;
+                VerticalVelocity = 0f; KnockbackVelocity = Vector3.zero; PendingLaunch = 0f; HangRemaining = 0f;
                 AnimIsGrounded = true;
                 AnimMoveDir = Vector2.zero;
                 AnimIsRunning = false;
@@ -190,11 +227,11 @@ namespace GetOut.Player
             }
 
             // 하차 전이 — 좌석 중 차가 움직여 CC 캐시가 뒤처져 있다. 아래 Move가 옛 자리에서 스윕을 시작하지 않게 재초기화
-            if (wasSeated)
+            if (WasSeated)
             {
                 controller.enabled = false;
                 controller.enabled = true;
-                wasSeated = false;
+                WasSeated = false;
             }
             // 입력 수신
             //         if (GetInput(out PlayerInputData data)) { ... }
@@ -228,6 +265,7 @@ namespace GetOut.Player
             state.timeSinceRun = TimeSinceRun;
             state.knockbackVelocity = KnockbackVelocity;
             state.pendingLaunch = PendingLaunch;
+            state.hangRemaining = HangRemaining;
 
             float speedMultiplier = health != null ? health.CurrentSpeedMultiplier : 1f;
             // 행동불능 판정 — -92의 조회 계약을 자가 소비. health 없는 프리팹에서도 이동은 살아야 하므로 null이면 false
@@ -243,15 +281,16 @@ namespace GetOut.Player
             TimeSinceRun = state.timeSinceRun;
             KnockbackVelocity = state.knockbackVelocity;
             PendingLaunch = state.pendingLaunch;
+            HangRemaining = state.hangRemaining;
 
             // 공중에서는 단차 오르기를 끈다 (-449, J3 요청). 붕괴 함정으로 발밑이 사라진 순간 이미 비접지인데
             // stepOffset 0.3이 살아 있으면, 넉백으로 밀려가는 동안(바나나 약 41m/s) 구멍 건너편 타일 모서리를
             // 계단으로 밟고 올라서 떨어지지 않는다. 4m 타일 통과가 약 0.1초인데 0.3m 낙하에는 0.25초가 필요하다(J3 계측).
             // Move 앞에 둔다 — stepOffset은 이번 Move의 스윕이 읽는 값이라 뒤에 두면 한 틱 늦는다.
-            // controller.isGrounded 자체가 지난 Move의 결과라 판정은 한 틱 뒤처지지만, 60Hz에서 한 틱은
+            // state.isGrounded(= 위에서 담은 controller.isGrounded) 자체가 지난 Move의 결과라 판정은 한 틱 뒤처지지만, 60Hz에서 한 틱은
             // 넉백 41m/s 기준 약 0.7m — 타일 한 변 2~4m 안이라 수용 가능.
-            controller.stepOffset = controller.isGrounded ? groudedStepOffset : 0f;
-            
+            controller.stepOffset = state.isGrounded ? groundedStepOffset : 0f;
+
             controller.Move(transform.TransformDirection(displacement)
                 + state.knockbackVelocity * Runner.DeltaTime);
 
@@ -290,10 +329,30 @@ namespace GetOut.Player
             controller.enabled = false;
             networkTransform.Teleport(target);   // 보간 끊고 스냅 — transform 대입은 클라·렌더 보간이 되돌림
             controller.enabled = true;
-            VerticalVelocity = 0f; KnockbackVelocity = Vector3.zero; PendingLaunch = 0f;
+            VerticalVelocity = 0f; KnockbackVelocity = Vector3.zero; PendingLaunch = 0f; HangRemaining = 0f;
         }
         public override void Render()
         {
+            // 스태미나 게시 — 값이 실제로 바뀐 틱에만. animator/interaction 가드보다 앞에 둔다(그 둘이 없어도 게시는 나가야 함).
+            // 달리는 동안 매 틱 바뀌므로 MaxStamina의 1% 이상 변했을 때만 게시한다(E 리뷰 ①).
+            // 단 0 또는 Max에 도달했을 때는 무조건 게시 — 안 그러면 막대가 가득/빈 직전에서 멈춘 채 안 고쳐진다.
+            // 경계에서 한 번만 — 같은 값이 반복되면 안 나간다.
+            if (isLocalAvatar)
+            {
+                foreach (var change in _changeDetector.DetectChanges(this))
+                {
+                    if (change != nameof(Stamina)) continue;
+                    float delta = Mathf.Abs(Stamina - lastPublishedStamina);
+                    bool atBoundary = (Stamina <= 0f || Stamina >= settings.MaxStamina)
+                                      && !Mathf.Approximately(Stamina, lastPublishedStamina);
+                    if (delta >= settings.MaxStamina * 0.01f || atBoundary)
+                    {
+                        LocalPlayerStamina.Publish(mySceneHandle, this, Stamina, settings.MaxStamina);
+                        lastPublishedStamina = Stamina;
+                    }
+                }
+            }
+
             if (animator == null) return;
             animator.SetFloat(HorId, AnimMoveDir.x, 0.1f, Time.deltaTime);
             animator.SetFloat(VertId, AnimMoveDir.y, 0.1f, Time.deltaTime);
