@@ -59,6 +59,24 @@ namespace GetOut.Interaction.Network
         private const float BounceVictimGraceSeconds = 4f;
         private readonly Dictionary<PlayerRef, int> _bounceLastTrigger = new Dictionary<PlayerRef, int>();
 
+        // <b>한 번 매달린 사람은 같은 기계에 한 대만 맞는다.</b>
+        //
+        // 주먹 기계의 땅 위 규칙은 「나갔다 들어와야 다시 맞는다」다 — 체류 중에는 뒤 국면이 없어
+        // 규칙이 거른다(정의의 주석). 그 규칙이 <b>매달린 머리에서는 지켜지지 않는다.</b> 매달린 몸은
+        // 완전히 정지해 유니티가 겹침 콜백을 보내지 않고, 대신 매 틱 물리 질의로 훑는데(TickStationaryOverlap)
+        // 그 질의가 <b>한두 틱만 놓치면</b> 체류 유예(2틱)가 끊겨 다음 보고가 새 발동이 된다. 재무장은
+        // 0.9초뿐이라 매달림(1.2초) 안에 이미 열려 있다 — 그래서 한 대에 팔이 두 번 나갔다
+        // (사용자 지적 2026-09-21 "주먹질이 2번이 나가네").
+        //
+        // 놓치는 이유는 구멍이 뚫린 뒤 그 자리에 잔해 널빤지 실물이 수십 개 서기 때문이기도 하다
+        // (버퍼 32개가 잘린다). 버퍼도 키웠지만, 근본은 <b>한 번의 비행은 한 사건</b>이라는 것이다.
+        // 이 기계가 이미 때린 사람은 <b>그 비행이 끝날 때까지</b> 다시 세지 않는다. 매달림만 보면
+        // 모자랐다 — 매달림이 끝난 뒤 구멍으로 떨어지는 길이 이 기계 앞을 다시 지나가서 한 방을 더
+        // 맞았다(사용자 실기 2026-09-21 "50 에서 주먹 두 방 맞고 15"). 그래서 장부의 <b>비행 창</b>을
+        // 함께 본다. 연쇄는 <b>다른</b> 기계가 잇는다(밀기 권한이 같은 뜻이다 — 한 번에 한 대만 민다).
+        private const float PunchHangOnceSeconds = 3f;
+        private readonly Dictionary<PlayerRef, int> _punchLastTrigger = new Dictionary<PlayerRef, int>();
+
         private struct InsideMark
         {
             public int Seen;   // 마지막 겹침 보고 틱
@@ -248,6 +266,7 @@ namespace GetOut.Interaction.Network
             public Vector3[] Path;      // 미리 계산한 밀림 길(칸 중심들). null = 아직 안 맞았다
             public int PathIndex;       // 지금 향하는 칸
             public float PushTakenAt;   // 마지막으로 소비한 밀기 시각
+            public int HangStartTick;   // 매달림이 시작된 틱 — 박힌 그림을 한 박자 보여 준 뒤에 민다
         }
 
         private readonly List<PendingLaunchStun> _pendingLaunchStuns = new List<PendingLaunchStun>();
@@ -288,9 +307,22 @@ namespace GetOut.Interaction.Network
         private const float FallThroughGraceSeconds = 3f;
         // 미리 계산하는 길의 최대 칸 수(사용자 결정 2026-09-21 "최대 4칸").
         private const int ComboPathMaxCells = 4;
+        // <b>박히고 나서 민다.</b> 매달린 직후 이 시간 동안은 밀기를 미룬다 — 박히는 순간과 밀림이
+        // 겹치면 「폭 박혔다」가 읽히기 전에 끌려가 지저분했다(사용자 결정 2026-09-21 "박히고 밀게
+        // 하면 좀 깔끔하려나"). 주먹이 그 사이에 쳐도 기록은 장부에 남아 있어 밀림은 사라지지 않는다.
+        //
+        // 세는 기준은 <b>박히는 순간</b>이다. 주먹이 그보다 늦게 치면 기다리지 않고 맞는 즉시 민다 —
+        // 늦는 것은 「박힘과 거의 동시에 맞은」 경우뿐이고, 그때 벌어지는 간격이 이 값이다. 0.3초는
+        // 주먹 팔이 닿는 시각(팔 나가고 0.16초)보다 한참 뒤라 「맞고 나중에 밀린다」로 보였다 —
+        // 0.2초면 박힘도 보이고 간격도 거의 안 느껴진다(사용자 결정 2026-09-21).
+        private const float ComboSettleSeconds = 0.2f;
         // 칸 중심에 이만큼 들어오면 그 칸을 뚫는다. 미끄러지는 중에 지나가므로 여유를 준다.
         private const float ComboPathArriveMeters = 0.6f;
-        private static readonly Collider[] CeilingScratch = new Collider[32];
+        // 천장 주변 물리 질의용 버퍼. <b>32 개로는 잘린다</b> — 구멍 한 칸마다 테두리 널빤지 실물이
+        // 스무 개 가까이 서고(BounceCeilingView.SpawnPlankColliders) 칸이 이어지면 그만큼 늘어난다.
+        // 잘리면 사람 몸이 결과에 안 들어와 「멈춘 몸 훑기」가 사람을 놓치고(발동이 두 번 나갔다),
+        // 충돌 끄기도 널빤지를 놓쳐 밀려 나가다 걸린다.
+        private static readonly Collider[] CeilingScratch = new Collider[256];
 
         private void TickPendingLaunchStuns()
         {
@@ -321,6 +353,19 @@ namespace GetOut.Interaction.Network
                     // 그 자리에 <b>올라선다</b> — "쳐맞으면 2층으로 올라가서 순간이동한 느낌"이 그것이다
                     // (2026-09-21). 매달림이 끝나면 떨어지는 것이 규칙이니, 내려올 때까지는 끈 채로 둔다.
                     // 한도는 안전판으로만 남긴다(그때까지 안 내려오면 무언가 걸린 것이다).
+                    // <b>매달린 칸이 꺼졌으면 놓아준다.</b> 위층 바닥에 깔린 바닥붕괴가 그 타일을 끌 수
+                    // 있다(FloorCollapseView 는 콜라이더를 끈다). 꺼진 콜라이더의 bounds 는 <b>크기 0</b>
+                    // 이어서(실측 2026-09-21) 그것으로 재는 모든 것이 쓰레기값이 된다 — 통과 밴드가
+                    // 한 점으로 줄고, 구멍 자리·미는 길·내려왔는지 판정이 다 틀어진다. 천장이 없어진
+                    // 것이니 매달림도 끝이다: 충돌을 되살리고 떨어지게 둔다.
+                    if (pending.Tile != null && !pending.Tile.enabled)
+                    {
+                        SetCeilingPassing(avatar, false);
+                        SetCollision(in pending, true);
+                        Context.LaunchHang.End(ActorIds.From(pending.Victim));
+                        _pendingLaunchStuns.RemoveAt(i);
+                        continue;
+                    }
                     bool descended = pending.Tile == null || head.y < pending.Tile.bounds.min.y - 0.02f;
                     bool safetyOver = Runner.Tick > pending.EndTick + Mathf.RoundToInt(FallThroughGraceSeconds * Runner.TickRate);
                     if (descended || safetyOver)
@@ -397,11 +442,14 @@ namespace GetOut.Interaction.Network
                 PhysicsScene physics = Runner.GetPhysicsScene();
                 if (damageable is ILaunchHang hang)
                 {
-                    if (pending.Tile == null)
+                    // 꺼진 칸은 없는 칸으로 본다 — 오르는 도중에 위층 바닥이 붕괴하면 그 타일이 꺼진다.
+                    if (pending.Tile == null || !pending.Tile.enabled)
                     {
-                        // <b>짝지어 둔 칸</b>을 쓴다 — 머리 위를 다시 재면 몸이 비껴 있을 때 옆 칸이 잡힌다.
-                        Collider tile = PairedCeiling();
-                        if (tile == null || head.y < tile.bounds.min.y - CeilingApproachMeters)
+                        // 머리 위를 재서 찾는다(원래 방식으로 되돌림 2026-09-21). 패드 위 칸을 미리
+                        // 짝지어 쓰게 해 봤더니 접근 판정이 흔들려 <b>아예 안 뚫리는</b> 경우가 났다.
+                        // 구멍 자리는 이미 패드 기준으로 찍으므로 정렬은 그대로 유지된다.
+                        if (!BounceCeilingView.TryFindCeilingTile(physics, head, CeilingApproachMeters,
+                                CeilingTileMaxSpan, out Collider tile, out _))
                         {
                             continue;   // 짝이 없거나(야외·뚫린 홀) 아직 멀다
                         }
@@ -432,15 +480,51 @@ namespace GetOut.Interaction.Network
                         _pendingLaunchStuns[i] = pending;
                         continue;   // 뚫는 중
                     }
-                    // <b>구멍 가운데로 폭 박히게 옮긴다</b>(사용자 결정 2026-09-21 "텔포가 되더라도").
+                    // <b>기준 칸을 먼저 정하고, 그 칸 한가운데로 박는다.</b>
                     //
-                    // 칸 어디를 밟았든 매달리는 자리는 구멍 한가운데여야 그림이 선다 — 테두리에 반쯤 걸친
-                    // 자세로 멈추면 구멍과 몸이 어긋나 보인다. 옮기는 방법은 Player 가 낙하 복귀에서 쓰는
-                    // 것과 같다: 컨트롤러를 끄고 네트워크 트랜스폼으로 순간이동한 뒤 되살린다(그냥 대입하면
-                    // 보간이 되돌린다). 높이는 건드리지 않는다 — 뚫고 오르는 중의 높이가 곧 매달릴 높이다.
-                    SnapToHoleCenter(avatar, PairedCeiling() ?? pending.Tile);
+                    // 뚫고 오를 때까지는 <b>머리 위</b>를 재서 칸을 찾는다 — 몸이 어디에 있든 뚫리기
+                    // 시작해야 하기 때문이다. 그런데 그 칸은 몸이 칸 경계에 걸쳐 있으면 <b>옆 칸</b>일
+                    // 수 있다. 그래서 매달리는 순간 기준을 <b>패드 위 칸</b>으로 갈아 준다 — 찍는
+                    // 자리·미는 길·통과 밴드가 한 칸을 보게 되어 「이 패드는 이 구멍과 짝」이 된다.
+                    // 뚫는 판정에는 손대지 않으므로 안 뚫리는 병(2026-09-21 되돌림)은 돌아오지 않는다.
+                    if (BounceCeilingView.TryFindCeilingTile(physics,
+                            new Vector3(transform.position.x,
+                                pending.Tile.bounds.min.y - MarkBelowCeilingMeters, transform.position.z),
+                            MarkBelowCeilingMeters * 2f, CeilingTileMaxSpan, out Collider padCell, out _)
+                        && padCell != null
+                        // <b>짝은 붙어 있을 때만.</b> 달리다 밟으면 수평 속도가 남아 있어서, 머리가
+                        // 천장에 닿을 때는 이미 패드에서 몇 미터 비껴 있을 수 있다. 그때 패드 칸을
+                        // 기준으로 삼으면 <b>그만큼을 되끌어 당기는 순간이동</b>이 된다 — 짝을 지은
+                        // 뜻이 「같은 자리」인데 오히려 자리를 옮기는 꼴이다. 몸이 그 칸을 벗어났으면
+                        // <b>실제로 뚫은 칸</b>이 기준이다(구멍도 거기 뚫린다).
+                        && WithinCell(avatar.transform.position, padCell))
+                    {
+                        pending.Tile = padCell;
+                        SetPassBand(avatar, padCell);
+                    }
+                    // <b>칸 한가운데로 박는다</b>(사용자 결정 2026-09-21 "그냥 딱 중앙으로 박게 하고").
+                    //
+                    // 패드 자리로 옮기던 것을 되돌린다. 패드는 칸 가장자리에 깔려 있을 수 있어서 그
+                    // 자리에 매달리면 구멍(2m) 안이긴 해도 테두리에 반쯤 걸친 그림이 된다. 칸 중심이면
+                    // 언제나 구멍 한가운데고, 미는 길도 칸 중심에서 칸 중심으로 이어져 <b>한 칸이 정확히
+                    // 한 걸음</b>이 된다. 모서리로 튕기던 병은 옮긴 자리에서 충돌 무시를 <b>다시 훑는</b>
+                    // 것으로 막는다(바로 아래) — 그것이 없어서 한 번 되돌렸던 것이다.
+                    //
+                    // 옮기는 방법은 Player 가 낙하 복귀에서 쓰는 것과 같다: 컨트롤러를 끄고 네트워크
+                    // 트랜스폼으로 순간이동한 뒤 되살린다(그냥 대입하면 보간이 되돌린다). 높이는
+                    // 건드리지 않는다 — 뚫고 오르는 중의 높이가 곧 매달릴 높이다.
+                    SnapToCellCenter(avatar, pending.Tile);
+                    // <b>옮긴 뒤에 다시 훑는다.</b> 스냅 전 자리에서 끈 것만으로는 새 자리의 테두리·주먹
+                    // 몸통이 살아 있어 그것들에 밀려 모서리로 나갔다("가운데로 박힐 때도 주먹 콜라이더를
+                    // 무시하게 해야겠다").
+                    Vector3 snapped = new Vector3(avatar.transform.position.x, head.y, avatar.transform.position.z);
+                    RefreshCeilingIgnores(ref pending, snapped);
+                    IgnoreTrapBodiesNear(ref pending, avatar, snapped);
                     hang.ApplyHang(pending.Seconds);
-                    pending.LastHole = new Vector3(head.x, pending.Tile.bounds.min.y - MarkBelowCeilingMeters, head.z);
+                    // <b>찍는 자리·박히는 자리·길의 기준이 모두 칸 한가운데</b>다. 하나라도 다른 기준을
+                    // 쓰면 「첫 칸의 나갈 변을 열어라」가 옆 칸으로 가서 아무 변도 안 열린다(사용자 지적
+                    // 2026-09-21 "맞는 순간 나갈 변이 안 뚫린다").
+                    pending.LastHole = HoleMarkOf(pending.Tile);
                     // 매달린 동안에는 넉백을 받지 않는다 — 옆으로 밀리면 머리가 위층 바닥을 가로지르고,
                     // 충돌을 되살릴 때 다른 타일과 겹쳐 튕겨 나온다(LaunchHangLedger 주석).
                     Context.LaunchHang.Begin(ActorIds.From(pending.Victim),
@@ -453,9 +537,9 @@ namespace GetOut.Interaction.Network
                     // <b>기절은 매달림보다 짧으면 안 된다.</b> 매달린 채 조작이 돌아오면 제 발로 걸어
                     // 나간다(사용자 지적 2026-09-21 "천장 박히고 움직여진다"). 떠오를 때 건 값(TriggerStun)과
                     // 매달림 길이 중 <b>긴 쪽</b>으로 다시 건다 — 같은 종류로 다시 걸면 시간만 늘어난다.
-                    ApplyLaunchStun(pending.Victim, damageable, Mathf.Max(pending.Seconds, pending.TriggerStun), pending.Damage,
-                        new Vector3(transform.position.x, pending.Tile.bounds.min.y - MarkBelowCeilingMeters,
-                            transform.position.z));
+                    ApplyLaunchStun(pending.Victim, damageable, Mathf.Max(pending.Seconds, pending.TriggerStun),
+                        pending.Damage, HoleMarkOf(pending.Tile));
+                    pending.HangStartTick = Runner.Tick;
                     pending.Phase = LaunchPhase.PokedThrough;
                     pending.EndTick = Runner.Tick + Mathf.RoundToInt((pending.Seconds + RestoreGraceSeconds) * Runner.TickRate);
                     _pendingLaunchStuns[i] = pending;
@@ -532,12 +616,24 @@ namespace GetOut.Interaction.Network
                 return;
             }
             int actorId = ActorIds.From(pending.Victim);
-            if (Context.LaunchHang.TryTakePush(actorId, pending.PushTakenAt, out Vector3 dir, out float at,
+            bool settled = pending.HangStartTick != 0
+                && Runner.Tick - pending.HangStartTick >= Mathf.RoundToInt(ComboSettleSeconds * Runner.TickRate);
+            if (settled && Context.LaunchHang.TryTakePush(actorId, pending.PushTakenAt, out Vector3 dir, out float at,
                     out float pushMeters))
             {
                 pending.PushTakenAt = at;
                 pending.Path = BuildComboPath(pending.Tile, dir, head.y);
                 pending.PathIndex = 0;
+                if (pending.Path.Length == 0 && pushMeters > 0.1f)
+                {
+                    // <b>갈 수 있는 칸이 없으면 평소처럼 민다.</b> 길 검증이 막혔다고 아무 일도 안 나면
+                    // 「촤악 밀리지도 않는다」가 된다 — 그때는 물리에 맡긴다(벽에 부딪혀 멈추는 것도
+                    // 그림이 된다). 검증은 구멍을 뚫을 칸을 고르는 데 쓰는 것이고, 밀림 자체를 막는
+                    // 장치가 아니다(사용자 지적 2026-09-21).
+                    Vector3 fallbackOrigin = avatar.transform.position - dir.normalized;
+                    damageable.ApplyDamage(new DamageRequest(0f, fallbackOrigin, DamageSourceKind.Trap,
+                        pushMeters * Context.KnockbackSpeedPerMeter));
+                }
                 if (pending.Path.Length > 0)
                 {
                     // <b>첫 칸의 나갈 쪽을 그 자리에서 연다.</b> 도착할 때 열면 늦다 — 밀려 나가는
@@ -639,9 +735,15 @@ namespace GetOut.Interaction.Network
             {
                 Vector3 moved = mark - pending.LastHole;
                 moved.y = 0f;
-                byte wentOut = BounceCeilingView.WallBitOf(moved);
-                ceiling.HostRecordHole(pending.LastHole, wentOut);                          // 지나온 칸의 나간 쪽
-                ceiling.HostRecordHole(mark, BounceCeilingView.OppositeWall(wentOut));      // 도착 칸의 들어온 쪽
+                // <b>반 칸도 안 갔으면 넘어간 것이 아니다.</b> 같은 칸에 「나간 쪽」과 그 반대쪽을
+                // 함께 찍으면 한 칸의 좌우가 같이 뚫린다(사용자 지적 2026-09-21).
+                float halfCell = Mathf.Max(pending.Tile.bounds.size.x, pending.Tile.bounds.size.z) * 0.5f;
+                if (moved.magnitude >= halfCell)
+                {
+                    byte wentOut = BounceCeilingView.WallBitOf(moved);
+                    ceiling.HostRecordHole(pending.LastHole, wentOut);                          // 지나온 칸의 나간 쪽
+                    ceiling.HostRecordHole(mark, BounceCeilingView.OppositeWall(wentOut));      // 도착 칸의 들어온 쪽
+                }
             }
             pending.LastHole = mark;
             if (damageable is ILaunchHang chained)
@@ -667,14 +769,32 @@ namespace GetOut.Interaction.Network
 
 
         // 매달리는 자리를 칸 한가운데로 옮긴다. x·z 만 옮기고 높이는 그대로 둔다.
-        private static void SnapToHoleCenter(NetworkObject avatar, Collider tile)
+        // 몸이 그 칸 위에 있나 — 칸 반지름에 여유를 조금 더한 범위로 본다(발이 칸에 걸친 것도 안으로).
+        private const float CellHoldSlackMeters = 0.5f;
+
+        private static bool WithinCell(Vector3 at, Collider cell)
         {
-            if (avatar == null || tile == null)
+            Bounds b = cell.bounds;
+            return Mathf.Abs(at.x - b.center.x) <= b.extents.x + CellHoldSlackMeters
+                && Mathf.Abs(at.z - b.center.z) <= b.extents.z + CellHoldSlackMeters;
+        }
+
+        // 구멍을 찍을 자리 — <b>칸 한가운데</b>에서 타일 아랫면 아래로 조금 내린 점.
+        // (각 피어가 이 점에서 위로 재어 타일을 찾으므로 아랫면보다 아래여야 한다.)
+        private static Vector3 HoleMarkOf(Collider cell)
+        {
+            Bounds b = cell.bounds;
+            return new Vector3(b.center.x, b.min.y - MarkBelowCeilingMeters, b.center.z);
+        }
+
+        private static void SnapToCellCenter(NetworkObject avatar, Collider cell)
+        {
+            if (avatar == null || cell == null)
             {
                 return;
             }
             Vector3 now = avatar.transform.position;
-            Vector3 target = new Vector3(tile.bounds.center.x, now.y, tile.bounds.center.z);
+            Vector3 target = new Vector3(cell.bounds.center.x, now.y, cell.bounds.center.z);
             CharacterController controller = avatar.GetComponent<CharacterController>();
             NetworkTransform networkTransform = avatar.GetComponent<NetworkTransform>();
             bool wasEnabled = controller != null && controller.enabled;
@@ -839,8 +959,8 @@ namespace GetOut.Interaction.Network
             Vector3 feet = avatar.transform.position;
             Vector3 center = new Vector3(head.x, (feet.y + head.y) * 0.5f + 1f, head.z);
             Vector3 half = new Vector3(1.2f, Mathf.Max(1.5f, (head.y - feet.y) * 0.5f + 1.5f), 1.2f);
-            int count = Runner.GetPhysicsScene().OverlapBox(center, half, CeilingScratch, Quaternion.identity, ~0,
-                QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(Runner.GetPhysicsScene().OverlapBox(center, half, CeilingScratch, Quaternion.identity, ~0,
+                QueryTriggerInteraction.Ignore), 256, "매달림 주변 천장 훑기");
             for (int i = 0; i < count; i++)
             {
                 Collider found = CeilingScratch[i];
@@ -866,8 +986,8 @@ namespace GetOut.Interaction.Network
             Bounds tile = pending.Tile.bounds;
             Vector3 center = new Vector3(head.x, tile.center.y + 0.2f, head.z);
             Vector3 half = new Vector3(CeilingIgnoreRadius, tile.extents.y + 0.6f, CeilingIgnoreRadius);
-            int count = Runner.GetPhysicsScene().OverlapBox(center, half, CeilingScratch, Quaternion.identity, ~0,
-                QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(Runner.GetPhysicsScene().OverlapBox(center, half, CeilingScratch, Quaternion.identity, ~0,
+                QueryTriggerInteraction.Ignore), 256, "매달림 주변 천장 훑기");
             for (int i = 0; i < count; i++)
             {
                 Collider found = CeilingScratch[i];
@@ -1057,6 +1177,37 @@ namespace GetOut.Interaction.Network
             // 감지 범위는 <b>원래대로</b> 트리거 겹침 그대로다(사용자 결정 2026-09-21 "고치기 전 초기로
             // 되돌려"). 중심부만 세는 갈래를 넣었더니 밟기가 너무 까다로웠다. 아래 재발동 유예는 남긴다 —
             // 그것이 없으면 착지 자리가 곧 판이라 영원히 못 움직이는 사람이 된다.
+            // <b>비행 중에는 매달린 그 순간에만, 그리고 한 번만 때린다</b>(위 _punchLastTrigger 주석).
+            // 땅 위에서는 손대지 않는다 — 서 있는 사람을 0.9초마다 때리지 않는 것은 규칙 층이 지킨다.
+            if (Kind == TrapKind.Punch && Context != null)
+            {
+                int flyer = ActorIds.From(overlapped.InputAuthority);
+                bool hanging = Context.LaunchHang.IsHanging(flyer, Context.MatchElapsedSeconds);
+                bool inFlight = Context.LaunchHang.IsInFlight(flyer, Context.MatchElapsedSeconds);
+                // <b>올라가는 중·떨어지는 중에는 안 때린다.</b>
+                //
+                // 이것이 「한 번만」의 핵심이다. 머리가 천장을 뚫기 <b>전에</b> 감지되면 그 명중은
+                // 매달림 전이라 밀기 기록(NotePush)이 아니라 <b>평소 넉백</b>으로 나간다 — 공중에서
+                // 받는 넉백은 거의 아무 일도 하지 않고, 그 한 대가 이 비행의 「한 대」를 써 버려서
+                // 정작 매달린 순간에는 <b>한 번도 안 밀렸다</b>(실기 2026-09-21 "이번엔 전혀 안 밀린다").
+                // 때릴 순간은 매달린 그때다. 낙하도 같은 이유로 막는다 — 이미 쓴 사건이다.
+                if (inFlight && !hanging)
+                {
+                    return;
+                }
+                // 비행이 아니면 기록을 놓는다 — 땅에서 맞은 한 대가 <b>다음 비행</b>의 한 대를
+                // 잡아먹지 않게(3초 창이 비행 사이로 새는 것을 막는다).
+                if (!inFlight)
+                {
+                    _punchLastTrigger.Remove(overlapped.InputAuthority);
+                }
+                if (hanging
+                    && _punchLastTrigger.TryGetValue(overlapped.InputAuthority, out int punchedAt)
+                    && Runner.Tick - punchedAt < Mathf.RoundToInt(PunchHangOnceSeconds * Runner.TickRate))
+                {
+                    return;   // 이 비행에서는 이미 때렸다
+                }
+            }
             if (Kind == TrapKind.Bounce && Context != null)
             {
                 // <b>같은 사람은 한 번 뜨고 내려온 뒤 잠시 쉰다</b>(실측 2026-09-20).
@@ -1100,8 +1251,8 @@ namespace GetOut.Interaction.Network
                     continue;   // 타격 구역은 트리거다. 몸통(실체)은 재지 않는다
                 }
                 Bounds b = zone.bounds;
-                int count = physics.OverlapBox(b.center, b.extents, CeilingScratch, Quaternion.identity, ~0,
-                    QueryTriggerInteraction.Ignore);
+                int count = PhysicsBufferWatch.Check(physics.OverlapBox(b.center, b.extents, CeilingScratch, Quaternion.identity, ~0,
+                    QueryTriggerInteraction.Ignore), 256, "매달림 주변 천장 훑기");
                 for (int h = 0; h < count; h++)
                 {
                     Collider found = CeilingScratch[h];
@@ -1151,6 +1302,10 @@ namespace GetOut.Interaction.Network
             if (result.Phase == TrapPhase.Trigger)
             {
                 TriggerCount++;
+                if (Kind == TrapKind.Punch)
+                {
+                    _punchLastTrigger[victim] = Runner.Tick;   // 매달린 사람에게 두 번 나가지 않게
+                }
             }
             _lastSeenInside.TryGetValue(victim, out InsideMark mark);
             mark.Seen = Runner.Tick;
@@ -1444,6 +1599,10 @@ namespace GetOut.Interaction.Network
             if (effect.Launches)
             {
                 damageable.ApplyLaunch(effect.LaunchUpwardSpeed);
+                // <b>비행이 시작됐다</b>고 장부에 적는다 — 상승·매달림·낙하가 한 사건이라는 사실.
+                // 위층의 주먹 기계가 이것을 보고 한 번만 때린다(_punchLastTrigger 주석).
+                Context.LaunchHang.BeginFlight(ActorIds.From(victim),
+                    Context.MatchElapsedSeconds + BounceVictimGraceSeconds);
                 if (effect.LaunchStunSeconds > 0f && effect.LaunchStunWindowSeconds > 0f)
                 {
                     _pendingLaunchStuns.Add(new PendingLaunchStun

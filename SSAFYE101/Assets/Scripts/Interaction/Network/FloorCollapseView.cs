@@ -234,8 +234,8 @@ namespace GetOut.Interaction.Network
             float bottom = tileBounds.min.y - CollapseCompanion.MaxGapMeters;
             Vector3 center = new Vector3(tileBounds.center.x, (tileBounds.max.y + bottom) * 0.5f, tileBounds.center.z);
             Vector3 halfExtents = new Vector3(tileBounds.extents.x, (tileBounds.max.y - bottom) * 0.5f, tileBounds.extents.z);
-            int count = Runner.GetPhysicsScene().OverlapBox(center, halfExtents, CompanionHits, Quaternion.identity, ~0,
-                QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(Runner.GetPhysicsScene().OverlapBox(center, halfExtents, CompanionHits, Quaternion.identity, ~0,
+                QueryTriggerInteraction.Ignore), 16, "바닥 동반 조각 수집");
             var kept = new System.Collections.Generic.List<Collider>();
             for (int i = 0; i < count; i++)
             {
@@ -491,8 +491,8 @@ namespace GetOut.Interaction.Network
         {
             Vector3 origin = transform.position + Vector3.up * _probeClearance;
             // 러너의 물리 씬 — 전역 Physics 는 러너가 여럿인 구성에서 다른 씬을 본다(FlourFallColumn 과 같은 자리).
-            int count = Runner.GetPhysicsScene().Raycast(origin, Vector3.down, TileHits, _probeRange, ~0,
-                QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(Runner.GetPhysicsScene().Raycast(origin, Vector3.down, TileHits, _probeRange, ~0,
+                QueryTriggerInteraction.Ignore), 32, "밟은 타일 찾기");
             tile = null;
             float nearest = float.MaxValue;
             for (int i = 0; i < count; i++)
@@ -523,7 +523,8 @@ namespace GetOut.Interaction.Network
             return tile != null;
         }
 
-        private static readonly RaycastHit[] TileHits = new RaycastHit[16];
+        // 잘리면 밟은 타일을 놓친다 — 위와 같은 이유로 넉넉히 둔다(정렬되지 않은 채 잘린다).
+        private static readonly RaycastHit[] TileHits = new RaycastHit[32];
 
         // 함정이 회수되거나 판이 끝나 실물이 사라지면 타일을 되돌린다 — 구멍은 함정이
         // 있는 동안의 상태다. 되돌리지 않으면 다음 판에 바닥이 없는 집이 남는다

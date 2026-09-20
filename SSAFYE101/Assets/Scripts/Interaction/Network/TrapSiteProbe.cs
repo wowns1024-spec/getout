@@ -257,7 +257,7 @@ namespace GetOut.Interaction.Network
         // 유효 = 타일 기준을 만족하고 윗면 중심 아래에 떨어질 공간이 있다(HasSpaceBelow, 설치 규칙과 같은 검사).
         private static bool TryFindNearestTile(Vector3 point, float radius, PhysicsScene physics, out Collider tile)
         {
-            int count = physics.OverlapSphere(point, radius, TileCandidates, ~0, QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(physics.OverlapSphere(point, radius, TileCandidates, ~0, QueryTriggerInteraction.Ignore), 64, "설치 타일 후보");
             tile = null;
             float nearest = float.MaxValue;
             for (int i = 0; i < count; i++)
@@ -311,7 +311,7 @@ namespace GetOut.Interaction.Network
             float nearestPlayer = float.MaxValue;
             bool blockedZone = false;
 
-            int count = physics.OverlapSphere(point, settings.SearchRadius, Overlaps, ~0, QueryTriggerInteraction.Collide);
+            int count = PhysicsBufferWatch.Check(physics.OverlapSphere(point, settings.SearchRadius, Overlaps, ~0, QueryTriggerInteraction.Collide), 512, "설치 간격·관통 검사");
             for (int i = 0; i < count; i++)
             {
                 Collider other = Overlaps[i];
@@ -383,8 +383,8 @@ namespace GetOut.Interaction.Network
                 return false;
             }
             Vector3 origin = new Vector3(point.x, surface.bounds.max.y + BelowProbeClearance, point.z);
-            int count = physics.Raycast(origin, Vector3.down, BelowHits, BelowProbeRange, ~0,
-                QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(physics.Raycast(origin, Vector3.down, BelowHits, BelowProbeRange, ~0,
+                QueryTriggerInteraction.Ignore), 24, "설치 낙차 검사");
             float nearest = float.MaxValue;
             for (int i = 0; i < count; i++)
             {
@@ -455,8 +455,8 @@ namespace GetOut.Interaction.Network
             Bounds tile = surface.bounds;
             Vector3 center = new Vector3(tile.center.x, tile.max.y + WallProbeHeight * 0.5f, tile.center.z);
             Vector3 half = new Vector3(tile.extents.x, WallProbeHeight * 0.5f, tile.extents.z);
-            int count = physics.OverlapBox(center, half, Overlaps, Quaternion.identity, ~0,
-                QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(physics.OverlapBox(center, half, Overlaps, Quaternion.identity, ~0,
+                QueryTriggerInteraction.Ignore), 512, "설치 간격·관통 검사");
             for (int i = 0; i < count; i++)
             {
                 Collider other = Overlaps[i];
@@ -511,7 +511,7 @@ namespace GetOut.Interaction.Network
                 return false; // 레이어가 없는 씬 — 검사 없음(시야·바닥 측정과 같은 후퇴)
             }
             Vector3 center = point + normal * (radius + clearance);
-            int count = physics.OverlapSphere(center, radius, Overlaps, mask, QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(physics.OverlapSphere(center, radius, Overlaps, mask, QueryTriggerInteraction.Ignore), 512, "설치 간격·관통 검사");
             for (int i = 0; i < count; i++)
             {
                 Collider other = Overlaps[i];
