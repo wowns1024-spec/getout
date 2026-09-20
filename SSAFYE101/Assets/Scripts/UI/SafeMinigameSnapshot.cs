@@ -38,7 +38,9 @@ namespace GetOut.UI
 
         /// 총 추측 수. <see cref="Records"/> 가 잘려도 누적된다 — 「34회 중 최근 32회」를 적기 위한 값이다.
         public int TotalGuessCount;
-
+        /// 직전에 확정된 추측(마지막 기록)과 그 순번(총 추측 수). 뷰가 자리별 색을 1초 보여주는 데 쓴다(2026-09-18 디자인 결정).
+        public SafeDialGuessRecord LandedRecord;
+        public int LandedSerial;
         /// 누적 미스 수.
         public int MissCount;
 

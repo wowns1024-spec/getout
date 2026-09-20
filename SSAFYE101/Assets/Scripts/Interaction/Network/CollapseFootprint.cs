@@ -25,7 +25,62 @@ namespace GetOut.Interaction.Network
             kind == TrapSurfaceKind.Floor || kind == TrapSurfaceKind.FurnitureTop;
 
         /// <summary>
+        /// <b>호스트가 정한 구멍 경계 안의 타일들.</b> 앵커도 발자국도 다시 고르지 않는다 —
+        /// 상자를 그대로 받아 그 안에 중심이 든 타일만 모은다.
+        ///
+        /// <para>
+        /// <b>왜 따로 두는가.</b> <see cref="Collect"/> 는 밟은 타일과 밟은 자리로 상자를 만드는데,
+        /// 그 계산이 피어마다 달라질 수 있다 — 붕괴는 타일 콜라이더를 끄면서 물리 씬을 바꾸므로,
+        /// 구멍이 인접하면 <b>먼저 적용된 쪽이 공유 타일을 가져간다.</b> 호스트는 틱에서, 클라이언트는
+        /// Render 에서 적용하므로 그 순서가 같다는 보장이 없고, 그러면 같은 함정이 피어마다 다른
+        /// 묶음을 차지해 <b>잔해 아트의 크기와 자리가 갈린다</b>(2026-09-20 두 창 실측: 같은 틱
+        /// 00:54 에 널빤지 배치가 서로 달랐다).
+        /// </para>
+        ///
+        /// <para>
+        /// 그래서 무엇이 꺼질지는 호스트만 정하고, 나머지 피어는 그 결론(상자)을 받아 여기로 들어온다.
+        /// </para>
+        /// </summary>
+        public static Collider[] CollectInBounds(PhysicsScene physics, Bounds hole, float maxTileSpan)
+        {
+            var kept = new List<Collider>();
+            int count = physics.OverlapBox(hole.center, hole.extents + new Vector3(0.01f, 0.01f, 0.01f), Hits,
+                Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider candidate = Hits[i];
+                if (candidate == null || candidate.isTrigger)
+                {
+                    continue;
+                }
+                if (!IsTileKind(TrapSurfaceOrientation.Refine(TrapSurface.Resolve(candidate), Vector3.up)))
+                {
+                    continue;
+                }
+                Bounds b = candidate.bounds;
+                if (b.size.x > maxTileSpan || b.size.z > maxTileSpan)
+                {
+                    continue;
+                }
+                // 구멍은 타일 윗면끼리 같은 높이의 묶음이다 — 위층·아래층이 상자에 걸쳐도 넣지 않는다.
+                if (Mathf.Abs(b.max.y - hole.max.y) > 0.2f)
+                {
+                    continue;
+                }
+                if (Mathf.Abs(b.center.x - hole.center.x) > hole.extents.x + 0.01f
+                    || Mathf.Abs(b.center.z - hole.center.z) > hole.extents.z + 0.01f)
+                {
+                    continue;
+                }
+                kept.Add(candidate);
+            }
+            return kept.ToArray();
+        }
+
+        /// <summary>
         /// 발자국 안의 타일들. <paramref name="anchor"/> 는 항상 포함된다 — 밟은 타일이 빠지는 일은 없어야 한다.
+        ///
+        /// <para><b>호스트만 부른다.</b> 나머지 피어는 <see cref="CollectInBounds"/> 로 결론을 받는다.</para>
         /// </summary>
         /// <param name="centerXZ">발자국 중심(월드). y 는 무시하고 anchor 높이를 쓴다.</param>
         /// <param name="footprintMeters">발자국 한 변. 0 이하면 anchor 하나만 돌려준다.</param>
@@ -53,6 +108,11 @@ namespace GetOut.Interaction.Network
             //
             // 그래서 <b>밟은 타일의 어느 쪽에 서 있었는지</b>로 상자를 한쪽에 붙인다. 발자국 4m 에
             // 2m 타일이면 축마다 정확히 두 장씩, 언제나 2×2 = 네 장이 잡힌다.
+            //
+            // <b>구멍이 밟은 자리에서 반 타일 치우치는 것은 이 정렬의 대가다.</b> 고스트도 같은 묶음
+            // 경계를 받아 그 자리에 그리므로(TrapPlacementPreview.TileCenter) 보이는 것과 꺼지는 것은
+            // 어긋나지 않는다 — 가운데 정렬로 되돌리려면 이웃 중심이 경계에 걸리지 않는 발자국
+            // (2m 격자에서 6m = 3×3)이라야 한다.
             float span = footprintMeters;
             float minX = centerXZ.x >= anchorBounds.center.x ? anchorBounds.min.x : anchorBounds.max.x - span;
             float minZ = centerXZ.z >= anchorBounds.center.z ? anchorBounds.min.z : anchorBounds.max.z - span;

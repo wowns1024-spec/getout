@@ -22,7 +22,8 @@ namespace GetOut.Interaction.Network
             float matchElapsedSeconds,
             out ActorSnapshot snapshot,
             Vector3 sightTargetNormal = default,
-            Vector3? distanceOrigin = null)
+            Vector3? distanceOrigin = null,
+            bool distanceFromEye = false)
         {
             // 대상점을 어느 방향으로 올려 쏠지. 기본은 월드 up(문·금고 등 바닥 원점 대상). 설치된 함정처럼 대상이
             // 천장·벽에 붙으면 부착면 법선(방을 향한 쪽)을 넘겨 준다 — 안 그러면 목표점이 천장 위로 나가 천장에 막힌다.
@@ -43,7 +44,10 @@ namespace GetOut.Interaction.Network
                 //
                 // 넘기는 곳은 함정 설치뿐이다(NetworkTrapPlacementAuthority). 조준이 눈에서 나가는데
                 // 판정만 발밑에서 재면 "조준선에는 잡히는데 설치는 거부"인 구간이 생긴다.
-                Vector3 distanceFrom = distanceOrigin ?? avatar.transform.position;
+                // 회수처럼 눈에서 조준해 고른 대상은 눈에서 재야 설치와 기준이 같아진다
+                // (distanceFromEye) — 발밑 기준이면 1층에서 천장 함정이 4.32m 로 잡혀 유효 거리 4m 를
+                // 넘겨 「설치는 되는데 회수는 거부」가 된다(실측 2026-09-20).
+                Vector3 distanceFrom = distanceOrigin ?? (distanceFromEye ? eye : avatar.transform.position);
                 distance = Vector3.Distance(distanceFrom, targetPosition);
                 // 시야 = 눈높이→대상 환경 장애물 라인캐스트. "플레이어 충돌체 제외" 기준은
                 // 마스크에 플레이어 레이어를 넣지 않는 것으로 표현한다. 빈 마스크면 통과값.

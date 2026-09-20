@@ -424,8 +424,142 @@ namespace GetOut.Interaction.Network
             }
         }
 
+        // <b>천장 통과 중인가</b>(바운스 패드 -443/-458). Host 가 쓰고 모든 피어가 읽는다.
+        //
+        // <b>Physics.IgnoreCollision 은 복제되지 않는 로컬 설정</b>이다. 함정 감시는 Host 안에서만 도니까
+        // Host 만 통과하고, 입력 권한 클라이언트는 자기 캡슐을 예측하며 <b>천장에 계속 부딪혔다</b> —
+        // 두 시뮬레이션이 갈려 매 틱 교정이 들어가고, 그것이 화면에서는 순간이동·고무줄로 보였다
+        // (사용자 지적 2026-09-21 "다른 함정은 호스트 클라이언트 고려해서 하고 있다").
+        //
+        // 그래서 <b>사실만 복제하고 적용은 피어마다</b> 한다 — 뷰가 구멍을 각자 여는 것과 같은 문법이다.
+        [Networked] public NetworkBool CeilingPassing { get; set; }
+
+        // <b>통과시킬 높이 띠</b>(월드 y). 함정 감시가 뚫는 천장 타일에서 계산해 함께 복제한다.
+        //
+        // 예전에는 「허리 위, 반경 3m」로 넓게 잡았다. 그러면 매달린 자리 근처의 <b>2층 벽</b>도 경계
+        // 윗면이 허리보다 높아서 통과 대상에 들어간다 — 벽을 뚫고 밀려 나갈 수 있었다(위험 점검
+        // 2026-09-21, 사용자 결정 "안전하게 가자"). 이제 <b>그 슬래브 두께 안에 걸친 것만</b> 통과한다.
+        [Networked] public float PassBandMinY { get; set; }
+        [Networked] public float PassBandMaxY { get; set; }
+
+        private Collider[] _passBody;
+        private readonly List<Collider> _passIgnored = new List<Collider>();
+        private static readonly Collider[] PassScratch = new Collider[32];
+
+        // 머리 주변에서 통과시킬 것 — 천장 타일·구멍 테두리 널빤지, 그리고 함정 실물(주먹 몸통).
+        private const float PassRadius = 3f;
+        // 발밑에서 이만큼 위부터만 통과 대상으로 본다(허리 높이). 밟고 선 바닥을 지키는 선이다.
+        private const float PassFloorGuard = 1f;
+
+        // 통과가 이만큼 이어지면 호스트가 스스로 끈다 — 끌 주체(함정 감시)가 사라졌을 때의 안전판이다.
+        // 매달림 1초 + 낙하 여유를 크게 넘는 값이라 정상 흐름을 자르지 않는다.
+        private const float CeilingPassWatchdogSeconds = 8f;
+
+        [Networked] private int CeilingPassSinceTick { get; set; }
+
+        private void TickCeilingPass()
+        {
+            if (CeilingPassing && HasStateAuthority)
+            {
+                if (CeilingPassSinceTick == 0)
+                {
+                    CeilingPassSinceTick = Runner.Tick;
+                }
+                else if (Runner.Tick - CeilingPassSinceTick
+                         > Mathf.RoundToInt(CeilingPassWatchdogSeconds * Runner.TickRate))
+                {
+                    CeilingPassing = false;   // 누수 — 끌 주체가 사라졌다
+                    CeilingPassSinceTick = 0;
+                }
+            }
+            else if (!CeilingPassing && HasStateAuthority && CeilingPassSinceTick != 0)
+            {
+                CeilingPassSinceTick = 0;
+            }
+            if (CeilingPassing)
+            {
+                if (_passBody == null)
+                {
+                    var kept = new List<Collider>();
+                    foreach (Collider c in GetComponentsInChildren<Collider>(false))
+                    {
+                        if (c != null && !c.isTrigger)
+                        {
+                            kept.Add(c);
+                        }
+                    }
+                    _passBody = kept.ToArray();
+                }
+                Collider self = GetComponent<Collider>();
+                float feet = transform.position.y;
+                float top = self != null ? self.bounds.max.y : feet + 2f;
+                // <b>발밑은 절대 건드리지 않는다.</b> 상자를 발 아래까지 잡으면 서 있는 바닥까지 통과해
+                // <b>세상 밖으로 떨어진다</b>(실기 2026-09-21 "맵 밖으로 떨어진다"). 상자는 허리 위부터,
+                // 무시 대상도 <b>경계 윗면이 허리보다 높은 것</b>만 고른다 — 천장·위층 바닥·벽에 붙은
+                // 함정 몸통이 그것이고, 발판은 어떤 경우에도 빠지지 않는다.
+                float waist = feet + PassFloorGuard;
+                Vector3 center = new Vector3(transform.position.x, (waist + top) * 0.5f + 0.8f, transform.position.z);
+                Vector3 half = new Vector3(PassRadius, Mathf.Max(0.6f, (top - waist) * 0.5f + 1.8f), PassRadius);
+                int count = Runner.GetPhysicsScene().OverlapBox(center, half, PassScratch, Quaternion.identity, ~0,
+                    QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < count; i++)
+                {
+                    Collider found = PassScratch[i];
+                    if (found == null || found.transform.IsChildOf(transform) || _passIgnored.Contains(found))
+                    {
+                        continue;
+                    }
+                    if (found.bounds.max.y <= waist)
+                    {
+                        continue;   // 발판·낮은 물건 — 밟고 서 있는 것은 통과시키지 않는다
+                    }
+                    if (PassBandMaxY > PassBandMinY
+                        && (found.bounds.max.y < PassBandMinY || found.bounds.min.y > PassBandMaxY))
+                    {
+                        continue;   // 슬래브 띠를 벗어난 것(벽·가구·난간)은 그대로 막는다
+                    }
+                    NetworkObject owner = found.GetComponentInParent<NetworkObject>();
+                    if (owner != null && owner.InputAuthority != PlayerRef.None)
+                    {
+                        continue;   // 사람 몸은 그대로 — 통과시킬 것은 집과 물건이다
+                    }
+                    for (int b = 0; b < _passBody.Length; b++)
+                    {
+                        if (_passBody[b] != null)
+                        {
+                            Physics.IgnoreCollision(_passBody[b], found, true);
+                        }
+                    }
+                    _passIgnored.Add(found);
+                }
+                return;
+            }
+            if (_passIgnored.Count == 0)
+            {
+                return;
+            }
+            for (int i = 0; i < _passIgnored.Count; i++)
+            {
+                Collider other = _passIgnored[i];
+                if (other == null || _passBody == null)
+                {
+                    continue;
+                }
+                for (int b = 0; b < _passBody.Length; b++)
+                {
+                    if (_passBody[b] != null)
+                    {
+                        Physics.IgnoreCollision(_passBody[b], other, false);
+                    }
+                }
+            }
+            _passIgnored.Clear();
+        }
+
         public override void FixedUpdateNetwork()
         {
+            // 천장 통과는 <b>예측 틱에서도</b> 적용해야 한다 — Host 전용 갈래보다 먼저 둔다.
+            TickCeilingPass();
             // 판정 진입은 Host에서만 — 클라이언트 예측 틱에서 심판을 부르면 판정이 두 곳에서 돈다.
             if (!HasStateAuthority)
             {
@@ -1736,10 +1870,16 @@ namespace GetOut.Interaction.Network
 
         // 함정 보유 수량·자격 복제(Host, 매 틱) — 바뀔 때만 쓴다.
         // 쓸 수 없는 역할이면 수량을 0으로 눕힌다. 남의 인벤토리를 읽지 않는다(자기 배우 것만).
+        //
+        // <b>연습장(로비)에서는 역할과 무관하게 거짓이다</b>(사용자 요청 2026-09-20 "아예 감추려고").
+        // 09-18 에 도둑 쪽은 역할로 막혔지만 집주인은 띠가 그대로 떴다 — 함정을 지급하는 것은
+        // NetworkMatchSpawner 뿐이고 로비에는 그것이 없어서 <b>수량 0인 빈 띠</b>가 걸려 있었다.
+        // 로비에서 함정을 깔지 않기로 한 결정(축구장 바닥에 표면 분류가 없다)이 UI 에도 닿게 한다.
         private void SyncTrapCounts()
         {
             int actorId = ActorIds.From(Object.InputAuthority);
             bool canUse = _context != null
+                && !_context.IsPracticeRange
                 && _context.TryGetRole(actorId, out PlayerRole role)
                 && TrapPlacementRule.CanUseTraps(role);
             if (CanUseTrapsState != canUse)
@@ -1955,6 +2095,26 @@ namespace GetOut.Interaction.Network
             }
             // 경기에서 빠진 사람에게 붙은 대상(탈출자의 속박 어댑터)은 후보가 아니다 — 상호작용 판정에서도 제외한다.
             if (candidate.InputAuthority != PlayerRef.None && IsOutOfMatch(candidate.InputAuthority))
+            {
+                return null;
+            }
+            // <b>설치된 함정은 뿌리에 붙은 콜라이더로만 고른다</b>(실측 2026-09-20).
+            //
+            // 함정 프리팹은 뿌리에 감지 구 하나를 두고, 그 밖의 형상은 자식에 둔다 — 밀가루의 낙하 기둥
+            // (FallColumn, 반지름 0.645·높이 3m)과 주먹의 타격 구역(StrikeZone)이 그렇다. 그 자식들도
+            // GetComponentInParent 로 같은 함정을 답하므로, 2층에서 바닥붕괴를 보고 눌러도 천장에서
+            // 바닥까지 내려온 밀가루 기둥이 <b>더 가까운 후보</b>로 먼저 잡혀 밀가루가 회수됐다.
+            //
+            // 자식 형상은 감지·연출용이고 「이 함정을 집는 자리」가 아니다. 후보에서 빼면 트리거는
+            // 그대로 통과(Passable)가 되어 뒤에 있는 진짜 대상이 잡힌다.
+            //
+            // <b>예외는 자기가 집는 자리라고 밝힌 자식뿐이다</b>(TrapPickupVolume). 바닥붕괴는 뿌리의
+            // 감지 구를 토큰 크기로 재우고 감지를 자식 상자에 넘겨서, 이 규칙만 두면 조준이 맞을
+            // 콜라이더가 없어져 회수가 안 됐다(사용자 지적 2026-09-21). 옵트인이라 표시를 붙이지 않은
+            // 밀가루 기둥·주먹 타격 구역은 예전 그대로 빠진다.
+            if (candidate.Interactable == InteractableKind.PlacedTrap
+                && candidate is Component trapRoot && trapRoot.gameObject != collider.gameObject
+                && collider.GetComponent<TrapPickupVolume>() == null)
             {
                 return null;
             }

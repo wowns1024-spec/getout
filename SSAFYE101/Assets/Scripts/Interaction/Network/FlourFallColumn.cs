@@ -62,6 +62,11 @@ namespace GetOut.Interaction.Network
         // 비껴 지나갔는데 터졌다("밀가루 테두리에 닿이니까 발동함"). 실측으로 맞춘 경계
         // (2026-09-13): 축에서 1.05m 는 안 터지고 0.70m 는 터진다.
         [SerializeField] private float _columnRadius = 0.645f;
+
+        // 실제로 걸리는 굵기 = _columnRadius × 이 값. 0.5 면 <b>자루 한가운데</b>다(사용자 확정
+        // 2026-09-20 "자루 중심부면 좋을듯"). 여기에 사람 캡슐 반지름 0.5 가 더해져 실효 약 0.82m —
+        // 자루 밑을 스쳐 지나가면 안 터지고 밑에 들어서야 터진다.
+        [SerializeField, Range(0.1f, 1f)] private float _columnSenseRatio = 0.5f;
         // 아래 바닥을 찾는 사거리. 실측 최고 층고가 5m라 넉넉히 잡는다.
         [SerializeField] private float _floorProbeRange = 14f;
         // 바닥에서 이만큼 띄운 곳에서 기둥을 끝낸다 — 바닥 콜라이더와 겹쳐 놓으면
@@ -98,10 +103,78 @@ namespace GetOut.Interaction.Network
 
         public float ImpactDelaySeconds => FallSeconds;
 
+        // <b>층고는 호스트가 재고 복제한다.</b>
+        //
+        // 머리 주석의 「길이는 각 피어가 스스로 잰다 — 씬 지오메트리가 모든 피어에서 같으므로 같은 답이
+        // 나온다」가 <b>지형이 변하지 않을 때만</b> 맞았다. 바닥 붕괴가 타일 콜라이더를 끄는데, 그 적용
+        // 시점이 호스트는 틱(FixedUpdateNetwork)이고 클라이언트는 Render 라 서로 다르다. 그래서 같은
+        // 순간에 재도 한쪽은 이미 뚫린 바닥을, 다른 쪽은 아직 멀쩡한 바닥을 본다 —
+        // <b>집주인 화면은 지하에, 도둑 화면은 2층에 구름이 생겼다</b>(2026-09-20 두 창 실측).
+        //
+        // 붕괴가 꺼질 타일을 호스트만 정해 상자로 복제하는 것과 같은 처방이다(FloorCollapseView
+        // .HoleCenterState). 값 하나면 자루·구름·착탄이 전부 같은 자리에 선다.
+        [Networked] private float DropState { get; set; }
+
+        // 마지막으로 적용한 값 — 복제본이 바뀌었는지 보는 기준. [Networked] 가 아니라 롤백되지 않는다.
+        private float _appliedDrop;
+
         public override void Spawned()
         {
-            float drop = MeasureDrop();
             EnsureColumn();
+            _geometryRevision = FloorGeometryRevision.Of(gameObject.scene.handle);
+            if (HasStateAuthority)
+            {
+                DropState = MeasureDrop();
+            }
+            // 클라이언트는 첫 스냅샷이 오기 전이면 스스로 잰 값으로 시작한다 — 기둥 없이 한 틱도
+            // 두지 않기 위해서다. 값이 도착하면 아래 FUN 이 그것으로 갈아 끼운다.
+            ApplyDrop(DropState > 0f ? DropState : MeasureDrop());
+        }
+
+        // <b>지형이 바뀌면 다시 잰다.</b> 머리 주석의 「길이는 각 피어가 스스로 잰다」는 <b>한 번만</b>
+        // 재도 된다는 뜻이 아니었는데 그렇게 써 있었다 — 바닥 붕괴가 아래 바닥을 걷어 가면 기둥은 옛
+        // 바닥 높이에서 끝난 채 남고, 밑에층으로 내려간 도둑은 기둥 바깥이라 <b>영영 안 걸린다</b>
+        // (2026-09-20 사용자 실기: 붕괴 뒤 15초를 기다려도 안 터졌다).
+        //
+        // 번호만 본다(FloorGeometryRevision) — 무엇이 어떻게 바뀌었는지는 알 필요가 없고, 다시 재면
+        // 지금 지오메트리가 답한다. 리심 틱에서 중복으로 돌 걱정도 없다: 번호는 [Networked] 가 아니라
+        // 롤백되지 않으므로, 한 번 따라잡으면 같은 변화로 다시 들어오지 않는다.
+        public override void FixedUpdateNetwork()
+        {
+            // 재는 것은 호스트뿐이다 — 피어마다 재면 지형이 변하는 순간에 답이 갈린다(DropState 주석).
+            if (HasStateAuthority)
+            {
+                int revision = FloorGeometryRevision.Of(gameObject.scene.handle);
+                if (revision != _geometryRevision)
+                {
+                    _geometryRevision = revision;
+                    DropState = MeasureDrop();
+                }
+            }
+        }
+
+        // <b>복제된 값을 따르는 일은 Render 에서 한다.</b>
+        //
+        // FixedUpdateNetwork 에 두었더니 <b>클라이언트가 갱신을 한 번도 안 받았다</b> — 로그 실측
+        // (2026-09-20): 호스트는 tick 4836 에 drop=4.400, 붕괴 뒤 tick 6512 에 drop=8.160 으로 두 번
+        // 적용했는데 클라이언트는 4.400 한 줄뿐이었다. 그래서 집주인 화면은 지하, 도둑 화면은 1층에
+        // 구름이 생겼다.
+        //
+        // Render 는 모든 피어에서 매 프레임 돈다 — 붕괴 뷰가 클라이언트 쪽 적용을 Render 에 둔 것과
+        // 같은 이유다. _appliedDrop 비교가 중복 적용을 막으므로 매 프레임 불러도 싸다.
+        public override void Render()
+        {
+            if (DropState > 0f && !Mathf.Approximately(DropState, _appliedDrop))
+            {
+                ApplyDrop(DropState);
+            }
+        }
+
+        private int _geometryRevision;
+
+        private void ApplyDrop(float drop)
+        {
+            _appliedDrop = drop;
             ApplyColumn(drop);
             LowerCloud(drop);
             ImpactPoint = PointAbove(drop, _impactHeightAboveFloor);
@@ -224,9 +297,36 @@ namespace GetOut.Interaction.Network
             _column.transform.rotation = Quaternion.identity;
             _column.transform.position = ColumnCenterOf(transform.position, length);
             _column.direction = 1;              // 로컬 Y — 회전을 항등으로 뒀으므로 월드 Y다
-            _column.radius = _columnRadius;
-            _column.height = ColumnHeightOf(length, _columnRadius);
+            // <b>기둥 굵기와 감지 굵기를 가른다.</b> 자루 밑을 <b>스쳐</b> 지나도 터지던 것을, 붕괴와 같이
+            // 「중심부에 닿아야 터진다」로 맞춘다(사용자 요청 2026-09-20). _columnRadius 는 자루와 같은
+            // 크기라 미리보기·설치 판정이 읽는 값이고, 실제로 걸리는 굵기만 이 비율로 줄인다.
+            float sensed = _columnRadius * _columnSenseRatio;
+            _column.radius = sensed;
+            _column.height = ColumnHeightOf(length, sensed);
+            NarrowRootSphere(sensed);
             _column.center = Vector3.zero;
+        }
+
+        // <b>루트의 감지 구도 같이 좁힌다.</b>
+        //
+        // 기둥만 좁혀 놓고 보니 넓은 쪽이 그대로 남아 있었다 — 실측(2026-09-20) 루트 SphereCollider 는
+        // 반경 <b>1.145m</b> 에 중심이 천장에서 1.10m 아래라, 사람 캡슐 0.5 를 더하면 <b>1.645m</b> 밖에서도
+        // 걸린다. 좁힌 기둥(0.32 → 실효 0.82m)의 두 배다. 게다가 구는 천장 쪽에만 있어서 <b>층고가 낮은
+        // 방에서만</b> 사람 키에 닿는다 — 자리마다 걸리는 넓이가 달라지는 것이 "테두리에만 닿여도 바로
+        // 걸리는 느낌"의 정체다.
+        //
+        // <b>설치 판정은 안 바뀐다.</b> 미리보기 원반·설치 간격·관통 검사가 읽는 반경은 <b>프리팹</b>
+        // 값이고(사용자 결정 2026-09-07), 여기서 줄이는 것은 이미 깔린 실물의 트리거뿐이다. 다른 함정을
+        // 이 옆에 놓을 때의 간격만 그만큼 너그러워진다 — 밀가루는 천장에 붙고 발밑을 막지 않으므로
+        // 그쪽이 문제될 자리가 아니다.
+        private void NarrowRootSphere(float sensed)
+        {
+            SphereCollider root = GetComponent<SphereCollider>();
+            if (root == null || root.radius <= sensed)
+            {
+                return;
+            }
+            root.radius = sensed;
         }
 
         private void LowerCloud(float drop)
