@@ -72,12 +72,9 @@ namespace GetOut.UI
             new WeaponSlotState(0, "TranquilizerGun", 6, 6, false)
         };
 
-        private static readonly TrapSlotState[] PreviewTraps =
-        {
-            new TrapSlotState(0, "Lego", 4, 4, false),
-            new TrapSlotState(1, "Banana", 4, 4, false),
-            new TrapSlotState(2, "Slime", 4, 4, false)
-        };
+        // 대기방에는 함정이 없다(Interaction 계약 2026-09-19) — 네트워크 없이 화면만 볼 때도 같다.
+        // 비워 두면 RefreshLoadout 의 「0개」 갈래가 함정 띠·G 안내·휠을 모두 접는다.
+        private static readonly TrapSlotState[] PreviewTraps = Array.Empty<TrapSlotState>();
 
         // 아바타가 없는 메뉴/미리보기에서도 버튼을 조작할 수 있어야 한다.
         private bool CanUseLobbyButtons => _lobbyUiMode ||
@@ -385,6 +382,7 @@ namespace GetOut.UI
                 Selectable next = order[index];
                 if (!next.IsActive() || !next.IsInteractable()) continue;
                 EventSystem.current.SetSelectedGameObject(next.gameObject);
+                UiSfxPlayer.Play(UiSfxCue.Hover); // Tab 이동은 훅이 못 듣는다
                 if (next is TMP_InputField input) input.ActivateInputField();
                 return;
             }
@@ -394,30 +392,35 @@ namespace GetOut.UI
         {
             if (view.ExitModal.activeSelf)
             {
+                UiSfxPlayer.Play(UiSfxCue.Back);
                 CloseExitModal();
                 return;
             }
 
             if (view.RadialWheel.activeSelf)
             {
+                UiSfxPlayer.Play(UiSfxCue.Back);
                 SetRadialVisible(false);
                 return;
             }
 
             if (currentScreen == ScreenId.JoinRoom)
             {
+                UiSfxPlayer.Play(UiSfxCue.Back);
                 ShowScreen(ScreenId.MainMenu);
                 return;
             }
 
             if (currentScreen == ScreenId.MainMenu)
             {
+                UiSfxPlayer.Play(UiSfxCue.Back);
                 OpenExitModal();
                 return;
             }
 
             if (currentScreen == ScreenId.PartyLobby && !isCountdownRunning && !view.TransitionOverlay.activeSelf)
             {
+                UiSfxPlayer.Play(UiSfxCue.Back);
                 _lobbyUiMode = !_lobbyUiMode;
                 RefreshInputFocus();
                 if (CanUseLobbyButtons)
@@ -654,6 +657,18 @@ namespace GetOut.UI
         {
             isCountdownRunning = false;
             view.CountdownOverlay.SetActive(false);
+
+            // 전환 오버레이도 내린다 (S15P21E101-459 후속).
+            //
+            // 카운트다운이 끝까지 가면 PresentGameSceneTransitionRequested 가 이 오버레이를 켠다.
+            // 그 뒤 Host 의 경기 씬 전환이 실패하면 Network 가 카운트다운 중단을 보내 로비를
+            // 대기로 되돌리는데, 여기서 안 내리면 로비는 대기인데 화면에는 「본게임으로 이동 중…」이
+            // 남는다. 이 오버레이를 끄는 자리가 ShowScreen 하나뿐이라 그 경로로는 닿지 않는다.
+            //
+            // ★ RefreshInputFocus 보다 앞이어야 한다. 포커스 판정이 이 오버레이의 activeSelf 를
+            // 보므로, 뒤에 끄면 조작 복귀가 한 프레임 늦는다.
+            view.TransitionOverlay.SetActive(false);
+
             view.LobbyInteractiveHud.SetActive(true);
             SetLobbyInteractable(true);
             RefreshInputFocus();
@@ -1517,8 +1532,12 @@ namespace GetOut.UI
 
             return permissions.StartBlockedReason switch
             {
+                // 숫자를 적지 않는다 (S15P21E101-459 후속). 시작 최소 인원이 5 에서 2 로 내려가면서
+                // 「5명이 모여야」가 거짓이 됐다. 최소 인원의 주인은 Network 의 LobbyRules 라 여기 숫자를
+                // 박으면 규칙이 바뀔 때마다 이 줄이 썩는다. 숫자를 보여 주려면 동기화 뒤
+                // LobbyRules.MinPlayersToStart 를 읽어 만든다 — UX/UI/dev 에는 아직 그 상수가 없다.
                 StartBlockedReason.NotEnoughPlayers =>
-                    ("5명이 모여야 경기를 시작할 수 있습니다.", "Five players are required to start."),
+                    ("인원이 부족해 아직 경기를 시작할 수 없습니다.", "Not enough players to start the match yet."),
                 StartBlockedReason.PlayersNotReady =>
                     ("모든 플레이어가 준비해야 시작할 수 있습니다.", "All players must be ready before starting."),
                 StartBlockedReason.NotHost =>

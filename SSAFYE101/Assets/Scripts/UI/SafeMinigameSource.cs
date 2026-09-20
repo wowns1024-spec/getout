@@ -44,6 +44,8 @@ namespace GetOut.UI
         private bool _wasShown;
         private int _usedDigits;
         private int _lastOperator, _lastTotalGuessCount, _lastBeepCount;
+        private SafeDialGuessRecord _landed;
+        private int _landedSerial;
         private SafeStage _lastStage;
         private double _submitBlockedUntil, _denyUntil;
         private SafeOperationDenyReason _denyReason;
@@ -140,7 +142,15 @@ namespace GetOut.UI
             {
                 ResetEntry();
                 if (guessLanded) _submitBlockedUntil = 0;   // 반영이 확인됐으니 쿨다운을 일찍 푼다
-            }
+                // 내 제출이 실제로 늘린 경우만 「확정된 추측」으로 기억한다 — 처음 열어 기존 기록을 받는 것,
+                // 조작자 교대는 아니다. 뷰가 이 기록의 자리별 판정을 1초 보여준다.
+                if (guessLanded && _wasShown && !reopened && !operatorChanged &&
+                    state.DialTotalGuessCount > _lastTotalGuessCount &&
+                    state.DialRecords != null && state.DialRecords.Count > 0)
+                {
+                    _landed = state.DialRecords[state.DialRecords.Count - 1];
+                    _landedSerial = state.DialTotalGuessCount;
+                }            }
 
             bool beepRaised = state.BeepCount > _lastBeepCount;
             _wasShown = state.IsShown;
@@ -165,6 +175,8 @@ namespace GetOut.UI
 
             _snapshot.Records = state.DialRecords;
             _snapshot.TotalGuessCount = state.DialTotalGuessCount;
+            _snapshot.LandedRecord = _landed;
+            _snapshot.LandedSerial = _landedSerial;
             _snapshot.MissCount = state.DialMissCount;
             _snapshot.MissesUntilBeep = SafeDialRules.MissesUntilBeep(state.DialMissCount);
             // 형식을 먼저 잡는다 — 아래 제출 가능 판정이 이 값을 쓴다.
@@ -212,6 +224,7 @@ namespace GetOut.UI
                 hash = hash * 31 + (int)_snapshot.Stage;
                 hash = hash * 31 + _snapshot.OperatorActorId;
                 hash = hash * 31 + _snapshot.TotalGuessCount;
+                hash = hash * 31 + _landedSerial;
                 hash = hash * 31 + _snapshot.MissCount;
                 hash = hash * 31 + (_snapshot.Records?.Count ?? -1);
                 hash = hash * 31 + (_snapshot.Entry?.GetHashCode() ?? 0);

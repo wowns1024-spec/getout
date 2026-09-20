@@ -153,13 +153,21 @@ namespace GetOut.UI
             bool rescueHold = holding && _localThief && targetKind == InteractableKind.RestrainedPlayer;
             if (holding) { _progressAttempt = hold.AttemptId; _progress = hold.Progress01; }
             if (rescueHold) action = _copy.GetEntry("rescue-hold")?.LocalizedValue;
-            // 조준 단계 「가위 필요」(2026-09-18 팀 테스트) — 도둑이 묶인 동료를 보는데 공개 보유 정보에 가위가 없으면
-            // E 를 누르기 전에 회색 키로 알린다. 거절 사유(hold-equipment)는 그대로 남는다 — 이건 그 전 단계의 안내다.
+            // 조준 단계 구조 안내(2026-09-18 팀 테스트, 2026-09-19 확정). 묶인 동료에게 다가가 커서를 올리면
+            //   가위 없음 → E 빨강 + 「가위 필요」      가위 있음 → E 흰색 + 「상호작용 · 속박 해제」
+            // 가위 보유 판정은 <b>Host 가 한 것을 그대로 쓴다</b>(AimState.InteractableDeny) — 그 값이 이 경우
+            // (도둑이 묶인 동료 조준)만 MissingEquipment 로 오고, 집주인의 케이블타이 갈래는 None 이다.
+            // 눌러 본 뒤의 거절 사유(hold-equipment)는 그대로 남는다 — 이건 그 전 단계의 안내다.
             var aimState = InteractionPromptState.Available;
-            if (!holding && _localThief && targetKind == InteractableKind.RestrainedPlayer && LacksScissors())
+            if (!holding && targetKind == InteractableKind.RestrainedPlayer && _localThief)
             {
-                string need = _copy.GetEntry("rescue-need-scissors")?.LocalizedValue;
-                if (!string.IsNullOrEmpty(need)) { action = need; aimState = InteractionPromptState.Disabled; }
+                string rescueTarget = _copy.GetEntry("rescue-target")?.LocalizedValue;
+                if (!string.IsNullOrEmpty(rescueTarget)) target = rescueTarget;
+                if (aim.InteractableDeny == HoldDenyReason.MissingEquipment)
+                {
+                    string need = _copy.GetEntry("rescue-need-scissors")?.LocalizedValue;
+                    if (!string.IsNullOrEmpty(need)) { action = need; aimState = InteractionPromptState.Disabled; }
+                }
             }
             if (string.IsNullOrEmpty(action)) { Publish(default); return; }
             // 100%나 홀드 소멸은 성공 사건이 아니다. 종료 후에는 최신 조준 안내로만 돌아간다.
@@ -168,13 +176,6 @@ namespace GetOut.UI
                 action, target, holding ? hold.Progress01 : (float?)null), rescueHold);
         }
 
-        // 가위는 자유 칸(FreeSlot)의 보유 정보다. 보유 정보가 아직 발행되지 않았으면(IsShown 거짓) 모른다고 답한다 — 없다고 단정하지 않는다.
-        private bool LacksScissors()
-        {
-            var loadout = WeaponLoadoutFeed.Get(_sceneHandle);
-            if (!loadout.IsShown) return false;
-            return !(loadout.FreeSlot.HasItem && loadout.FreeSlot.Kind == EquipmentKind.Scissors);
-        }
 
         private string HoldKey(InteractableKind kind, int id, int attempt)
         {

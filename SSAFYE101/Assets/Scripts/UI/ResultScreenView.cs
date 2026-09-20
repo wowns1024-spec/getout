@@ -432,6 +432,7 @@ namespace GetOut.UI
 
             // 취소가 안전 행동이고 초기 초점이다(§5). 가로 배치, 취소가 왼쪽.
             CancelButton = InGameMenuElements.Action("ConfirmCancel", _dialog, () => _source?.CancelLeaveConfirm());
+            UiSfxButtonHook.MarkBack(CancelButton);
             ConfirmButton = InGameMenuElements.Action("ConfirmLeave", _dialog, () => _source?.ConfirmLeave(), danger: true);
             PlaceDialogButtons(true);
             InGameMenuElements.Cycle(CancelButton, ConfirmButton);

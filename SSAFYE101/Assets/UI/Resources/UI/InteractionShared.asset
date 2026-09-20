@@ -107,6 +107,10 @@ MonoBehaviour:
     m_Key: rescue-need-scissors
     m_Metadata:
       m_Items: []
+  - m_Id: 363665652305924
+    m_Key: rescue-target
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:
