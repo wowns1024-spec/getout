@@ -15,7 +15,14 @@ namespace GetOut.Player
         // 3인칭 카메라 (-480). 행동불능(KnockedOut) 중에만 켠다 — 쓰러진 채 1인칭이면 바닥만 보인다.
         // ⚠️ AudioListener를 붙이지 않는다: 1인칭 쪽 리스너를 Fusion의 EnableOnSingleRunner가 관리하는데
         // 그 밖에 하나 더 두면 Multi-Peer에서 리스너가 둘이 된다.
+        // ⚠️ 프리팹에서 카메라 자식 순서를 바꾸지 말 것: Interaction의 FirstPersonArmsView가
+        // GetComponentInChildren<Camera>(true)로 첫 카메라를 잡아 복제 팔을 붙인다(J1 리뷰).
+        // Main Camera가 앞이어야 한다.
         [SerializeField] private Transform thirdPersonCameraTransform;
+        // 렌더러 전환 범위 (-480, J1 리뷰). 아바타 전체를 쓸어담으면 1인칭 카메라 자식으로 붙는
+        // 복제 팔 리그(Interaction FirstPersonArmsView가 Off로 세워둔 것)까지 덮어써서
+        // 깨어난 뒤 팔이 안 보이고 그림자가 두 겹이 된다. 이 컨트롤러가 다룰 것은 아바타 몸뿐이다.
+        [SerializeField] private Transform avatarModelRoot;
         private bool isMyAvatar;          // Spawned에서 한 번 계산 — 기존 지역변수를 필드로 승격
         private bool thirdPersonActive;   // 지금 3인칭인가. 전이에만 렌더러·카메라를 건드리기 위해
         [SerializeField] private PlayerLookSettings settings;
@@ -43,7 +50,7 @@ namespace GetOut.Player
             if (isMyAvatar)
             {
                 // 1인칭: 내 몸은 그리지 않는다 (그림자만). 다른 피어에겐 정상 표시.
-                foreach (var r in GetComponentsInChildren<Renderer>())
+                foreach (var r in ModelRenderers())
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
 
                 int scene = mySceneHandle;
@@ -149,9 +156,16 @@ namespace GetOut.Player
             var mode = wantThirdPerson
                 ? UnityEngine.Rendering.ShadowCastingMode.On
                 : UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
-            foreach (var r in GetComponentsInChildren<Renderer>())
+            foreach (var r in ModelRenderers())
                 r.shadowCastingMode = mode;
         }
+
+        // avatarModelRoot가 비어 있으면 아바타 전체로 물러선다 — 배선을 잊어도 1인칭이 통째로
+        // 깨지지는 않게. 다만 그 경우 위 주석의 복제 팔 문제가 되살아난다.
+        private Renderer[] ModelRenderers()
+            => avatarModelRoot != null
+                ? avatarModelRoot.GetComponentsInChildren<Renderer>()
+                : GetComponentsInChildren<Renderer>();
 
 
     }

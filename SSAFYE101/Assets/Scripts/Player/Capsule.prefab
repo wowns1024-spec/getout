@@ -207,6 +207,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: GetOut.Player::GetOut.Player.PlayerLookController
   cameraTransform: {fileID: 2897778211747757626}
   thirdPersonCameraTransform: {fileID: 8688368275055828078}
+  avatarModelRoot: {fileID: 5737443386381447338}
   settings: {fileID: 11400000, guid: 2149c53761b43cc4088fb8bca048b52b, type: 2}
 --- !u!114 &526941750774876052
 MonoBehaviour:
