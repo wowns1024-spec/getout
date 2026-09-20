@@ -6,115 +6,176 @@ using UnityEngine;
 namespace GetOut.Network.Tests
 {
     /// <summary>
-    /// <see cref="PlayerSpawnPoint.PivotHeight"/> 가 <b>실제 플레이어 캡슐</b>과 맞는지 본다.
+    /// 스폰 지점이 <b>실제 플레이어 캡슐</b>에서 높이를 유도하는지 본다.
     ///
     /// <para>
-    /// <b>왜 프리팹을 직접 읽나.</b> 이 값은 Player 소유 프리팹의 형상에서 유도된
-    /// 사본이다. 그쪽이 캡슐 크기를 바꾸면 이 값이 조용히 틀려지고,
-    /// <b>기즈모가 거짓 발바닥을 그린다</b> — 경고도 예외도 나지 않는다.
-    /// 「바꾸는 쪽에서 알려준다」는 약속에 기대지 않으려고 여기서 대조한다
-    /// (S15P21E101-294).
+    /// <b>전에는 상수를 프리팹과 대조했다.</b> 그 상수가 형상의 사본이었기 때문이다.
+    /// 사본을 없애면서 대조할 것이 바뀌었다 — <b>지금 잠그는 것은 유도식과
+    /// 원본을 읽을 수 있다는 사실</b>이다 (S15P21E101-457).
     /// </para>
     ///
     /// <para>
-    /// <b>이 테스트가 깨지면 프리팹이 아니라 이 상수를 고친다.</b> 캡슐 크기는
-    /// 게임플레이 결정이고 Player 몫이다. 여기는 그 결정을 따라가는 쪽이다.
+    /// <b>값 자체는 단언하지 않는다.</b> 「1 이어야 한다」를 적으면 그것이 새 사본이 되고,
+    /// 프리팹이 브랜치마다 다를 때 다시 같은 자리로 돌아온다. 실제로 통합본은 0,
+    /// 이 모듈은 1 이던 시기가 있었다.
     /// </para>
     ///
     /// <para>
     /// <b>눈으로 재려다 옮겨왔다.</b> 씬 창에서 기즈모와 캡슐 바닥을 겹쳐 보는
     /// 방식으로 확인하려 했는데, 화면 해상도로 0.5m 를 판정하는 것이 되어
-    /// 근거가 되지 못했다. 숫자로 재는 자리가 여기다.
+    /// 근거가 되지 못했다. 숫자로 재는 자리가 여기다 (S15P21E101-294).
     /// </para>
     /// </summary>
     public class SpawnPointHeightTests
     {
         /// <summary>
-        /// Player 소유 프리팹이라 경로가 바뀔 수 있다. 못 찾으면 그것도 알려야 한다 —
-        /// 조용히 통과하면 이 대조가 사라진 것을 아무도 모른다.
+        /// 유도식 표. <b>순수 함수라 손으로 그린 표가 그대로 회귀 검사가 된다.</b>
+        ///
+        /// <para>
+        /// ★ <b>두 프리팹 값이 한 표 안에 있다</b> — 중심 0(이 모듈의 옛 값)과
+        /// 중심 1(통합본 값). 어느 쪽이 와도 유도가 서는 것을 이 두 줄이 말한다.
+        /// </para>
         /// </summary>
-        private const string CapsulePrefabPath = "Assets/Scripts/Player/Capsule.prefab";
-
-        [Test]
-        public void 캡슐_형상이_스폰_지점_높이_전제와_맞는다()
+        [TestCase(2f, 0f, 1f, TestName = "피벗이_캡슐_가운데면_절반만큼_띄운다")]
+        [TestCase(2f, 1f, 0f, TestName = "피벗이_발바닥이면_띄우지_않는다")]
+        [TestCase(1.8f, 0.9f, 0f, TestName = "키가_줄어도_피벗이_발바닥이면_0이다")]
+        [TestCase(2f, 0.5f, 0.5f, TestName = "중심이_중간이면_그만큼만_띄운다")]
+        public void 유도식_표(float capsuleHeight, float capsuleCenterY, float expected)
         {
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(CapsulePrefabPath);
+            Assert.That(
+                PlayerSpawnPoint.PivotHeightFrom(capsuleHeight, capsuleCenterY),
+                Is.EqualTo(expected).Within(0.0001f));
+        }
+
+        /// <summary>
+        /// 기즈모가 그리는 세 값의 표. <b>씬 창의 그림은 눈으로만 보이는 값이라,
+        /// 식을 밖으로 빼서 여기서 잠근다</b> (S15P21E101-457).
+        ///
+        /// <para>
+        /// 넷째 줄이 <b>캡슐이 폭보다 낮은 경우</b>다 — 두 반구 중심이 서로를 지나치지
+        /// 않도록 가운데로 모은다.
+        /// </para>
+        /// </summary>
+        [TestCase(2f, 0f, 0.5f, -1f, 1f, 0.5f, TestName = "피벗이_가운데면_발과_머리가_아래위로_갈린다")]
+        [TestCase(2f, 1f, 0.5f, 0f, 2f, 0.5f, TestName = "피벗이_발바닥이면_발이_지점에_온다")]
+        [TestCase(1f, 0.5f, 0.5f, 0f, 1f, 0.5f, TestName = "높이가_지름과_같으면_반구가_딱_맞는다")]
+        [TestCase(0.8f, 0.4f, 0.5f, 0f, 0.8f, 0.4f, TestName = "폭보다_낮으면_반구를_가운데로_모은다")]
+        public void 기즈모_유도_표(
+            float capsuleHeight,
+            float capsuleCenterY,
+            float radius,
+            float expectedFeet,
+            float expectedHead,
+            float expectedCap)
+        {
+            PlayerSpawnPoint.GizmoSpanFrom(
+                capsuleHeight, capsuleCenterY, radius,
+                out var feetOffset, out var headOffset, out var capOffset);
+
+            Assert.That(feetOffset, Is.EqualTo(expectedFeet).Within(0.0001f), "발바닥");
+            Assert.That(headOffset, Is.EqualTo(expectedHead).Within(0.0001f), "머리");
+            Assert.That(capOffset, Is.EqualTo(expectedCap).Within(0.0001f), "반구 중심");
+        }
+
+        /// <summary>
+        /// <b>발과 머리가 한 점이 되면 안 된다.</b> 옛 기즈모는 피벗 위아래로 같은 거리를
+        /// 그려서, 피벗이 발바닥인 캡슐에서 그 둘이 겹쳤다 — 몸통이 사라진 그림이 된다.
+        /// </summary>
+        [Test]
+        public void 지금_프리팹에서_발과_머리가_겹치지_않는다()
+        {
+            Assert.That(
+                PlayerSpawnPoint.TryReadAvatarShape(out var height, out var centerY, out var radius),
+                Is.True,
+                "형상을 못 읽어 이 조건을 잴 수 없습니다.");
+
+            PlayerSpawnPoint.GizmoSpanFrom(height, centerY, radius, out var feet, out var head, out _);
+
+            Assert.That(
+                head - feet,
+                Is.EqualTo(height).Within(0.0001f),
+                $"기즈모가 그리는 몸 길이({head - feet})가 캡슐 높이({height})와 다릅니다.");
+        }
+
+        /// <summary>
+        /// 원본을 읽을 수 있는가. <b>못 읽으면 기즈모가 아무 형상도 못 그린다</b> —
+        /// 그때 조용히 넘어가면 지점을 놓는 사람이 그 사실을 모른다.
+        /// </summary>
+        [Test]
+        public void 캡슐_프리팹에서_형상을_읽는다()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerSpawnPoint.AvatarPrefabPath);
 
             Assert.That(
                 prefab,
                 Is.Not.Null,
-                $"플레이어 캡슐 프리팹을 {CapsulePrefabPath} 에서 못 찾았습니다. " +
-                "옮겨졌으면 이 경로를 고치고, 그 프리팹의 캡슐 높이·중심을 다시 확인하십시오. " +
-                $"{nameof(PlayerSpawnPoint)}.{nameof(PlayerSpawnPoint.PivotHeight)} 가 그 형상에서 나온 값입니다.");
+                $"플레이어 캡슐 프리팹을 {PlayerSpawnPoint.AvatarPrefabPath} 에서 못 찾았습니다. " +
+                $"옮겨졌으면 {nameof(PlayerSpawnPoint)}.{nameof(PlayerSpawnPoint.AvatarPrefabPath)} 를 고치십시오. " +
+                "기즈모와 이 테스트가 같은 경로를 씁니다.");
 
-            var controller = prefab.GetComponent<CharacterController>();
-
+            // 루트가 아니라 자식까지 본다 — 읽는 코드가 그렇게 읽는다.
+            // 한쪽만 루트로 보면 컨트롤러가 내려가는 날 이 검사가 먼저 빨개져서,
+            // 실제로는 멀쩡한 것을 결함으로 읽게 된다.
             Assert.That(
-                controller,
+                prefab.GetComponentInChildren<CharacterController>(),
                 Is.Not.Null,
-                $"{CapsulePrefabPath} 루트에 CharacterController 가 없습니다. " +
-                "다른 컴포넌트로 바뀌었으면 높이 전제를 그쪽에서 다시 유도해야 합니다.");
-
-            // 피벗이 캡슐 가운데라는 것이 이 셋으로 성립한다.
-            // 하나라도 깨지면 발바닥 = 피벗 - PivotHeight 가 거짓이 된다.
-            Assert.That(
-                controller.center,
-                Is.EqualTo(Vector3.zero),
-                "캡슐 중심이 0 이 아니면 피벗이 가운데가 아닙니다. " +
-                $"{nameof(PlayerSpawnPoint.PivotHeight)} 의 유도가 깨집니다.");
+                $"{PlayerSpawnPoint.AvatarPrefabPath} 에 CharacterController 가 없습니다. " +
+                "다른 컴포넌트로 바뀌었으면 형상을 그쪽에서 읽도록 " +
+                $"{nameof(PlayerSpawnPoint.TryReadAvatarShape)} 를 고쳐야 합니다.");
 
             Assert.That(
                 prefab.transform.localScale,
                 Is.EqualTo(Vector3.one),
-                "루트 스케일이 1 이 아니면 콜라이더 높이가 그대로 월드 높이가 아닙니다.");
+                "루트 스케일이 1 이 아니면 콜라이더 높이가 그대로 월드 높이가 아닙니다. " +
+                "유도식이 스케일을 보지 않으므로 기즈모가 실제보다 크거나 작게 그려집니다.");
 
             Assert.That(
-                controller.height * 0.5f,
-                Is.EqualTo(PlayerSpawnPoint.PivotHeight).Within(0.0001f),
-                $"캡슐 높이 {controller.height} 의 절반과 " +
-                $"{nameof(PlayerSpawnPoint.PivotHeight)}({PlayerSpawnPoint.PivotHeight}) 가 다릅니다. " +
-                "프리팹이 아니라 이 상수를 고치십시오. 기즈모는 상수를 쓰므로 같이 따라오지만 " +
-                "인스펙터 머리글 문구는 문자열이라 손으로 고쳐야 합니다 — 아래 테스트가 그것을 잡습니다.");
+                PlayerSpawnPoint.TryReadAvatarShape(out var height, out _, out var radius),
+                Is.True,
+                "형상 읽기가 실패했습니다. 위 셋이 통과했다면 읽는 경로가 다른 곳을 봅니다.");
 
-            // 반지름도 같이 본다. 높이만 잠그면 기즈모의 발바닥 십자와 몸통 굵기가
-            // 조용히 어긋난다 — 씬 주인이 그 폭으로 겹침·통과를 판단한다.
-            Assert.That(
-                controller.radius,
-                Is.EqualTo(PlayerSpawnPoint.CapsuleRadius).Within(0.0001f),
-                $"캡슐 반지름 {controller.radius} 와 " +
-                $"{nameof(PlayerSpawnPoint.CapsuleRadius)}({PlayerSpawnPoint.CapsuleRadius}) 가 다릅니다. " +
-                "기즈모가 실제보다 넓거나 좁은 발바닥을 그립니다. 이 상수를 고치십시오.");
+            Assert.That(height, Is.GreaterThan(0f), "캡슐 높이가 0 이면 기즈모가 선 하나가 됩니다.");
+            Assert.That(radius, Is.GreaterThan(0f), "캡슐 반지름이 0 이면 발바닥 십자가 점이 됩니다.");
         }
 
         /// <summary>
-        /// 기즈모가 캡슐 모양을 유지할 수 있는 조건. <b>반지름이 피벗 높이를 넘으면</b>
-        /// 두 반구 중심이 뒤집히는 자리라, 그리는 쪽은 0 으로 막고 조건 자체는
-        /// 여기서 잡는다 (S15P21E101-294).
+        /// 기즈모가 캡슐 모양을 유지할 수 있는 조건. <b>반지름이 캡슐 높이의 절반을 넘으면</b>
+        /// 두 반구 중심이 서로를 지나쳐 위아래가 뒤집히는 자리라, 그리는 쪽은 가운데로
+        /// 모아 막고 조건 자체는 여기서 잡는다.
+        ///
+        /// <para>
+        /// <b>전에는 「반지름 ≤ 피벗 높이」였다.</b> 피벗이 발바닥이 되면 피벗 높이가 0 이라
+        /// 그 비교는 언제나 거짓이 된다 — 뜻이 없어져서 다시 썼다 (S15P21E101-457).
+        /// </para>
         /// </summary>
         [Test]
-        public void 반지름이_피벗_높이를_넘지_않는다()
+        public void 반지름이_캡슐_높이의_절반을_넘지_않는다()
         {
             Assert.That(
-                PlayerSpawnPoint.CapsuleRadius,
-                Is.LessThanOrEqualTo(PlayerSpawnPoint.PivotHeight),
-                $"{nameof(PlayerSpawnPoint.CapsuleRadius)}({PlayerSpawnPoint.CapsuleRadius}) 가 " +
-                $"{nameof(PlayerSpawnPoint.PivotHeight)}({PlayerSpawnPoint.PivotHeight}) 보다 큽니다. " +
+                PlayerSpawnPoint.TryReadAvatarShape(out var height, out _, out var radius),
+                Is.True,
+                "형상을 못 읽어 이 조건을 잴 수 없습니다.");
+
+            Assert.That(
+                radius,
+                Is.LessThanOrEqualTo(height * 0.5f),
+                $"캡슐 반지름({radius})이 높이({height})의 절반보다 큽니다. " +
                 "아바타가 폭보다 낮다는 뜻이고, 기즈모는 두 반구를 겹쳐 공 하나로 그립니다 — " +
                 "몸통 윤곽이 캡슐로 안 보이므로 그리는 방식을 다시 정해야 합니다.");
         }
 
         /// <summary>
-        /// 인스펙터 머리글에 적힌 숫자가 실제 상수와 같은지 본다.
+        /// 인스펙터 머리글에 <b>숫자가 없는지</b> 본다.
         ///
         /// <para>
-        /// <b><c>[Header]</c> 는 상수 보간을 못 받는다.</b> 문자열 리터럴이라
-        /// <see cref="PlayerSpawnPoint.PivotHeight"/> 를 고쳐도 문구는 그대로 남는다.
-        /// <b>그러면 놓는 사람이 읽는 유일한 안내가 거짓이 된다</b> — 코드는 맞는데
-        /// 화면만 틀리는 상태라 제일 잡기 어렵다 (S15P21E101-294).
+        /// ★ <b>전과 뒤집혔다.</b> 전에는 머리글의 숫자가 상수와 같은지 봤다.
+        /// 사본을 없앤 뒤로는 <b>머리글에 숫자를 두는 것 자체가 결함</b>이다 —
+        /// 프리팹이 바뀌면 그 문구가 조용히 거짓이 되고, <b>놓는 사람이 읽는 유일한
+        /// 안내가 그것</b>이다 (S15P21E101-294 · 457).
         /// </para>
         /// </summary>
         [Test]
-        public void 인스펙터_머리글_숫자가_상수와_같다()
+        public void 인스펙터_머리글에_높이_숫자가_없다()
         {
             var field = typeof(PlayerSpawnPoint).GetField(
                 "role",
@@ -131,29 +192,17 @@ namespace GetOut.Network.Tests
             Assert.That(
                 header,
                 Is.Not.Null,
-                "role 필드 위에 [Header] 가 없습니다. 인스펙터에서 높이 규약이 사라졌습니다 — " +
+                "role 필드 위에 [Header] 가 없습니다. 인스펙터에서 배치 규약이 사라졌습니다 — " +
                 "놓는 사람이 이 규약을 만나는 자리가 그것뿐입니다.");
 
-            var expected = $"{PlayerSpawnPoint.PivotHeight:0.###}m";
-
-            // 부분문자열로 보면 안 된다. "0.1m" 은 "1m" 을 포함하므로
-            // 머리글을 0.1m 로 잘못 고쳐도 통과한다 — 이 티켓이 막으려는 바로 그
-            // 결함을 통과시키면서 「테스트가 잠갔다」는 오해까지 준다.
-            // 그래서 「숫자+m」 토큰을 전부 뽑아 하나인지, 그것이 상수와 같은지 본다.
-            var tokens = Regex.Matches(header.header, @"\d+(?:\.\d+)?m");
+            var tokens = Regex.Matches(header.header, @"\d+(?:\.\d+)?\s*m\b");
 
             Assert.That(
                 tokens.Count,
-                Is.EqualTo(1),
-                $"머리글에 「숫자+m」 이 {tokens.Count} 개입니다: «{header.header}». " +
-                "하나만 두십시오 — 둘 이상이면 어느 것이 높이 규약인지 이 검사가 가릴 수 없습니다.");
-
-            Assert.That(
-                tokens[0].Value,
-                Is.EqualTo(expected),
-                $"머리글의 숫자가 «{tokens[0].Value}» 인데 " +
-                $"{nameof(PlayerSpawnPoint.PivotHeight)} 는 «{expected}» 입니다: «{header.header}». " +
-                "상수를 고쳤으면 문구도 같이 고치십시오.");
+                Is.EqualTo(0),
+                $"머리글에 「숫자+m」 이 있습니다: «{header.header}». " +
+                "높이는 프리팹에서 유도하므로 문구에 적으면 브랜치마다 거짓이 됩니다. " +
+                "숫자 없이 규약만 적으십시오.");
         }
     }
 }
