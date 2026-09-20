@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using Fusion;
 using UnityEngine;
@@ -271,6 +272,50 @@ namespace GetOut.Network
 
         /// <summary>찾아서 붙인 경기 백엔드. 아직 없으면 null 이다.</summary>
         private FusionMatchBackend _matchBackend;
+
+        /// <summary>
+        /// 마지막으로 읽은 경기 국면. 씬 활동 로그에만 쓴다 (S15P21E101-451).
+        ///
+        /// <para>
+        /// <b>판정에는 쓰지 않는다.</b> 이 값은 백엔드가 사라진 뒤에도 남으므로
+        /// 「지금 국면」이 아니다. 지금 국면은 <see cref="CurrentMatchPhase"/> 로 묻고,
+        /// 물어볼 수 있는지는 <see cref="IsMatchPhaseReady"/> 가 답한다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>쓰는 곳은 <see cref="HandleMatchPhaseChanged"/> 가 주다.</b> 국면이 바뀔 때마다
+        /// 잡아 둔다 — 씬 로그 쪽에서만 잡으면 경기 중에는 씬 사건이 없어 빈 채로 남는다.
+        /// <see cref="PhaseForLog"/> 도 읽는 김에 갱신하지만 그건 보조다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>비우는 곳은 둘이다.</b> 둘 다 <b>세션 경계</b>다 — 방이 새로 열리거나
+        /// 로비를 나가는 자리이고, 그때 넘어간 국면은 다음 세션에서 거짓이 된다.
+        /// </para>
+        ///
+        /// <code>
+        /// HandleLobbyEntered   방을 새로 연다.  끊김·방장 이탈로 나가기를 안 지난 세션을 받는다
+        /// HandleLobbyExited    로비를 정상으로 나간다
+        /// </code>
+        ///
+        /// <para>
+        /// <b>경기 경계에서는 안 비운다.</b> 파티 복귀로 이어 도는 둘째 경기의 씬 줄에는
+        /// 앞 경기의 「Ended(마지막)」 이 붙는 것이 맞다 — 그 판에는 끝난 경기가 실제로
+        /// 있었고, 「없음」으로 만들면 <see cref="SceneActivityLog.NoPhase"/> 의 뜻대로
+        /// 「경기를 한 번도 본 적이 없다」는 거짓이 된다. 경기 백엔드를 붙이는 자리와
+        /// <see cref="ReleaseMatchBackend"/> 에서 비우지 않는 이유가 이것이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>이 값이 실제로 쓰이는 줄은 파티 복귀의 로비 씬 줄이다.</b> 그 순간 경기
+        /// 백엔드가 이미 사라져 <see cref="CurrentMatchPhase"/> 는 기본값
+        /// <see cref="MatchPhase.Preparation"/> 을 돌려준다 — 그것을 그대로 찍으면
+        /// 끝난 경기가 이제 막 시작한 것처럼 읽힌다.
+        /// 2026-09-17 실측에서 프로브가 <c>"phase": "Preparation"</c> 을 찍는 동안
+        /// 이 로그는 <c>국면=Ended(마지막)</c> 을 찍었다.
+        /// </para>
+        /// </summary>
+        private MatchPhase? _lastSeenPhase;
 
         /// <summary>
         /// 등록된 경기 시작 조건 검사. 백엔드가 뜨기 전에 등록될 수 있어 여기서 들고 있다가
@@ -672,6 +717,77 @@ namespace GetOut.Network
         }
 
         /// <summary>
+        /// 경기 씬 전환이 실패했음을 로비에 알려 대기로 되돌린다 (S15P21E101-459).
+        ///
+        /// <para>
+        /// <b>왜 필요한가.</b> 카운트다운 시작에 신규 접수를 닫는데, 전환이 실패하면
+        /// 그것을 다시 여는 경로를 아무도 안 탄다 — <b>전원이 로비에 멈춘 채 방만
+        /// 닫힌다.</b> 되돌리면 접수 열기·역할 지우기·국면 복귀가 한 번에 따라온다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>로비가 없을 수도 있다.</b> 씬 전환은 로비에서만 시작되지만, 이 함수는
+        /// 실패 경로라 그 전제를 다시 세우지 않는다 — 없으면 되돌릴 것도 없다.
+        /// </para>
+        /// </summary>
+        /// <summary>
+        /// 경기 씬 전환을 접는다 — <b>이 호출 스택 밖에서 알린다</b> (S15P21E101-470).
+        ///
+        /// <para>
+        /// <b>왜 미루나.</b> 이 메서드는 <c>GameSceneTransitionRequested</c> 를 내보내는
+        /// <c>Invoke</c> 안에서 동기로 불린다 — 전환을 실행하는 구독자가 실패하면 그 자리에서
+        /// 여기까지 온다. 바로 알리면 <b>중단이 전환보다 먼저 UI 에 닿는다.</b> 그러면 UI 가
+        /// 중단을 받아 화면을 정리한 <b>뒤에</b> 전환 알림이 와서 「이동 중」 화면을 켠다 —
+        /// 로비는 대기로 돌아갔는데 그 화면이 덮인 채 남는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>한 프레임 미루면 그 프레임의 구독자가 전부 돈 뒤에 알린다.</b> 그래서 이 고침은
+        /// 구독 순서를 바로잡는 것이 아니라 <b>순서에 기대지 않게</b> 만드는 것이다.
+        /// 실측으로 확인했다 — 구독 순서를 거꾸로 해 놓고 같은 판을 돌려도 결과가 같았다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>남는 것은 한 프레임이다.</b> 그 사이 「이동 중」 화면이 켜져 있다가 다음 프레임에
+        /// 내려간다. 실측에서 그 한 프레임은 화면에 나타나지 않았다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>이 오브젝트가 비활성이면 코루틴이 시작되지 않는다 — 다만 던지지는 않는다.</b>
+        /// 공식 문서(6000.3 ScriptReference)에 이 경우가 없어서 PlayMode 로 쟀다
+        /// (Unity 6000.3.22f1 · 판 넷 · 4/4).
+        ///
+        /// <code>
+        /// 게임 오브젝트가 비활성          던지지 않는다 · null 반환 · LogType.Error 로그
+        /// 컴포넌트만 꺼짐(오브젝트 활성)   정상 시작 · Coroutine 반환 · 로그 없음
+        /// 비활성화되는 중(OnDisable 안)  던지지 않는다 · null 반환 · LogType.Error 로그
+        /// 정상 활성 (대조군)             정상 시작 · Coroutine 반환 · 로그 없음
+        /// </code>
+        ///
+        /// <b>갈리는 것은 게임 오브젝트이지 컴포넌트가 아니다.</b> 그리고 예외로 멈추지
+        /// 않으므로 <b>알림이 조용히 사라질 수 있다</b> — 그 자리에 남는 것은 에러 로그뿐이다.
+        /// </para>
+        ///
+        /// <para>
+        /// ⚠️ <b>전환을 아예 시작하지 않는 쪽(먼저 막기)은 고르지 않았다.</b> 실패 사유 둘은
+        /// 국면을 바꾸기 전에 알 수 있지만, 그러려면 로비가 씬 상태를 묻는 통로를 새로 내야 한다 —
+        /// 생성자 인자가 하나 늘고 그것이 다른 모듈의 호출부까지 문다.
+        /// </para>
+        /// </summary>
+        private void AbandonGameSceneTransition() => StartCoroutine(AbandonGameSceneTransitionNextFrame());
+
+        /// <summary>
+        /// 한 프레임 뒤에 전환 실패를 알린다. <b>미루는 폭은 한 프레임이면 충분하다</b> —
+        /// 막으려는 것은 「같은 호출 스택 안에서 먼저 닿는 것」이고, 그 스택은 이 프레임에서 끝난다.
+        /// </summary>
+        private IEnumerator AbandonGameSceneTransitionNextFrame()
+        {
+            yield return null;
+
+            _lobby?.NotifyGameSceneTransitionFailed();
+        }
+
+        /// <summary>
         /// 네트워크 씬을 연다. <b>Host 만 의미가 있고, 나머지 피어는 Fusion 이 따라오게 한다.</b>
         ///
         /// <para>
@@ -692,14 +808,24 @@ namespace GetOut.Network
                     $"지금 목록에 {SceneManager.sceneCountInBuildSettings}개가 있습니다.",
                     this);
 
+                AbandonGameSceneTransition();
+
                 return false;
             }
 
             var runner = _sessionBackend?.ActiveRunner;
 
-            if (runner == null) { return false; }
+            if (runner == null)
+            {
+                AbandonGameSceneTransition();
+
+                return false;
+            }
 
             // Host 가 아니면 부를 필요가 없다. 오류는 아니다 — 따라오는 쪽이다.
+            //
+            // ★ 여기서는 되돌리지 않는다 (S15P21E101-459). 실패가 아니라 「내 차례가
+            // 아니다」이고, 클라이언트가 자기 로비를 대기로 되돌릴 이유가 없다.
             if (runner.IsServer == false) { return false; }
 
             // 덮어쓰기 직전에 지금 값을 찍어둔다. 방을 나가면 여기로 되돌아간다.
@@ -730,6 +856,18 @@ namespace GetOut.Network
             // 로비를 거치지 않아 역할이 없다 (UI 가 이 순서로 확정, 2026-09-07).
             SetSessionOpen(false);
 
+            // ⚠️ 반환값을 버린다 — 이 줄부터는 실패가 안 보인다 (S15P21E101-459 에서 확인).
+            //
+            // LoadScene 은 「읽기 시작했다」만 알려주고 곧바로 돌아온다. 그래서 아래 true 는
+            // 「전환을 시작했다」이지 「전환됐다」가 아니다. 읽다가 깨지면 AbandonGameSceneTransition
+            // 을 타는 길이 없고, 방은 바로 위에서 닫힌 채로 남는다 — 전원이 로비에 멈춘다.
+            //
+            // Fusion 은 NetworkSceneAsyncOp 로 Error·IsDone·AddOnCompleted 를 준다.
+            // 받지 않는 것은 우리 쪽 선택이다.
+            //
+            // 459 에서 고치지 않은 이유: 같은 모양이 파티 복귀 전파에도 있어(RequestPartyReturn)
+            // 실패를 본 뒤 할 일이 두 자리에서 다르다. 「시작 인원 2~5」와 범위가 다르므로
+            // 씬 전환 실패 처리로 묶어 후속에서 본다.
             runner.LoadScene(SceneRef.FromIndex(buildIndex));
 
             return true;
@@ -756,17 +894,27 @@ namespace GetOut.Network
         /// </code>
         ///
         /// <para>
-        /// <b>여는 쪽은 아직 부르는 사람이 없다.</b> 경기가 끝나고 파티 로비로 돌아가는
-        /// 흐름이 그 자리인데 그 경로가 없다. <b>그래서 <c>private</c> 로 둔다</b> —
-        /// 호출자의 요구를 모르는 채 공개 시그니처를 굳히면, 실제로 부를 때
-        /// 멱등성·순서·판정 위치가 달라 계약을 다시 바꾸게 된다.
+        /// <b>★ 부르는 곳이 넷이다.</b> 「여는 쪽은 아직 없다」고 적어 두었던 자리인데
+        /// 그 사이에 셋이 늘었다 (S15P21E101-459 까지).
+        /// </para>
+        ///
+        /// <code>
+        /// 카운트다운 시작   닫는다   코디네이터가 부른다 (459)
+        /// 씬 전파 직전      닫는다   LoadNetworkScene.  위와 겹쳐도 무해하다
+        /// 카운트다운 중단   연다     코디네이터가 부른다 (459).  위 닫기의 짝이다
+        /// 파티 로비 복귀    연다     경기가 끝나고 명부까지 채운 뒤
+        /// </code>
+        ///
+        /// <para>
+        /// <b>그래도 <c>private</c> 다.</b> 이유는 바뀌었다 — 전에는 호출자가 없어서였고,
+        /// 지금은 넷이 전부 이 클래스 안이거나 이 클래스가 넘긴 통로이기 때문이다.
+        /// 공개 시그니처를 굳히면 멱등성·순서·판정 위치를 밖에 약속하게 된다.
         /// <c>RequestLeaveLobby</c> 가 그렇게 굳어서 게임 씬에서 던진다.
         /// </para>
         ///
         /// <para>
-        /// <b>씬 전환 뒤에 이 값을 만지는 것이 안전한지는 아직 모른다.</b>
-        /// 지금은 씬 전파 직전에만 부르므로 세션이 확실히 살아 있다.
-        /// 여는 쪽을 붙일 때 그 시점을 실측해야 한다.
+        /// <b>씬 전환 뒤에 만져도 된다 — 파티 복귀에서 확인했다</b> (2026-09-17 실측).
+        /// 전에 여기 적어 두었던 「안전한지 아직 모른다」는 부르는 사람이 없던 때의 말이다.
         /// </para>
         /// </summary>
         private void SetSessionOpen(bool open)
@@ -783,8 +931,12 @@ namespace GetOut.Network
             // 실측이 유일한 검증 수단이라 순간을 남긴다. 이 줄이 없으면 거절 사유만
             // 보고 「닫혀서 그런가」를 추측하게 된다.
             //
-            // 지금은 방마다 한 번 찍힌다 — 경기 시작 하나뿐이다. 여는 쪽에 부르는
-            // 사람이 생기면(파티 로비 복귀) 두 번이 된다.
+            // ★ 한 방에서 여러 번 찍힌다. 경기 한 판이 끝까지 가면 최소 셋이다 —
+            // 카운트다운 시작에 닫고, 씬 전파 직전에 또 닫고(겹친다), 파티 복귀에 연다.
+            // 카운트다운이 접히면 그 자리에 「열었습니다」가 하나 더 낀다.
+            //
+            // 그래서 이 줄을 셀 때는 개수가 아니라 순서를 본다 — 「닫고 열었나」와
+            // 「열고 닫았나」가 뜻이 정반대인데 개수로는 갈리지 않는다.
             Debug.Log($"세션 신규 접수를 {(open ? "열었습니다" : "닫았습니다")}. room={runner.SessionInfo.Name}", this);
         }
 
@@ -909,6 +1061,22 @@ namespace GetOut.Network
             _instance = this;
             DontDestroyOnLoad(gameObject);
 
+            // 씬 활동을 제품 로그에 남긴다 (S15P21E101-451).
+            //
+            // ⚠️ 이 줄이 없으면 씬 활동 여섯 중 하나만 찍힌다. Fusion 이 주관하는 전환만
+            // RunnerCallbackRelay 로 오고(SceneLoadStarting), Bootstrap·로비 해체처럼
+            // SceneManager 가 직접 도는 것은 관측할 통로가 없었다.
+            //
+            // 여기가 자리인 이유 — 위 두 가드를 통과한 인스턴스가 하나뿐이고,
+            // 이 오브젝트는 DontDestroyOnLoad 라 씬을 넘어 살아 있다. 그래서
+            // 「씬이 바뀌는 동안 구독이 끊기는」 구간이 없다.
+            SceneManager.sceneLoaded += HandleSceneLoadedForLog;
+            SceneManager.sceneUnloaded += HandleSceneUnloadedForLog;
+
+            // 구간의 시작을 글로 남긴다. 검증에서 분모를 세는 계측 도구는 설치 시점이
+            // 여기와 달라, 이 줄이 없으면 「몇 건 차이가 정상인가」를 매번 추정하게 된다.
+            Debug.Log(SceneActivityLog.Started(), this);
+
             // 지금 씬을 기본값으로 잡아둔다. Bootstrap 에서 초기화하면 Bootstrap 이 들어간다.
             // 로비로 넘어갈 때 SetNetworkScene 으로 바뀐다.
             //
@@ -932,7 +1100,26 @@ namespace GetOut.Network
                 HostLost = HandleHostLost,
                 Disconnected = HandleDisconnected,
                 SceneLoadDone = HandleSceneLoadDone,
-                SceneLoadStarting = HandleSceneLoadStarting
+                SceneLoadStarting = HandleSceneLoadStarting,
+
+                // 카운트다운이 시작된 뒤에는 새 접속을 거절한다 (S15P21E101-459).
+                //
+                // 신규 접수 닫기와 짝이지만 막는 자리가 다르다 — 그쪽은 Photon 클라우드가
+                // 거절하고, 이쪽은 그 문을 이미 지난 접속을 호스트에서 거절한다.
+                // 둘 다 있어야 닫힌다 (2026-09-18 간격 사다리).
+                //
+                // 로비가 없으면 받는다. 로비 밖에서 세션을 쓰는 단독 검증 경로를
+                // 막지 않기 위해서다.
+                //
+                // ★★ _lobby 필드를 읽는다. Lobby 속성으로 바꾸면 안 된다 —
+                // 그 속성은 _lobbyIsCurrentContext 가 꺼지면 null 을 돌려주고,
+                // HandleSceneLoadDone 이 경기 씬에 들어갈 때 그것을 끈다.
+                // 속성으로 바꾸면 경기 중에 이 람다가 true 가 되어 접속을 다시 받는다.
+                //
+                // 이 파일의 다른 자리는 전부 Lobby 속성을 쓰므로 「일관성 있게」 고치고
+                // 싶어지는 자리다. ⚠️ 그렇게 고쳐도 테스트는 전부 통과한다 —
+                // 테스트는 코디네이터만 보고 이 배선을 보지 않는다.
+                ShouldAcceptConnection = () => _lobby == null || _lobby.AcceptsNewPlayers
             };
 
             // 프리팹이 없으면 스포너를 만들지 않는다.
@@ -1021,6 +1208,18 @@ namespace GetOut.Network
             // 표시가 남아 있을 수 있어 여기서도 내린다.
             _returningToParty = false;
             _partyReturnInFlight = false;
+
+            // 씬 활동 로그의 옛 국면도 같은 이유로 내린다 (S15P21E101-451).
+            //
+            // ★ HandleLobbyExited 하나로는 모자란다. 연결이 끊기거나 방장이 사라져
+            // 그 경로를 안 지나고 세션이 끝나면, 다음 방의 로비 씬 로드 줄에
+            // 지난 세션의 국면이 「(마지막)」 꼬리표를 달고 붙는다.
+            //
+            // ★ 파티 복귀는 이 자리를 지나지 않는다 (2026-09-17 실측). 방을 새로
+            // 만드는 것이 아니라 같은 방의 로비를 다시 세우기 때문이다 — 그래서
+            // 복귀의 로비 씬 줄에는 앞 경기의 「Ended(마지막)」 이 그대로 붙는다.
+            // 그 줄이 이 값을 만든 이유이므로 잃는 것이 아니라 얻는 것이다.
+            _lastSeenPhase = null;
 
             _awaitingLobbyBackend = true;
             _lobbyBackendSpawnRequested = false;
@@ -1174,6 +1373,12 @@ namespace GetOut.Network
             _partyReturnInFlight = true;
 
             // 되돌린 값으로 전파한다. RestorePreGameScene 이 _networkScene 을 세웠다.
+            //
+            // ⚠️ 여기도 반환값을 버린다 — LoadNetworkScene 의 전파와 같은 모양이다.
+            // 읽다가 깨지면 바로 위 걸쇠가 선 채로 남는다. 내리는 자리 넷 중 이 경로에
+            // 해당하는 것은 씬 로드 완료(HandleSceneLoadDone)뿐이고 그것이 안 오므로,
+            // 나머지 셋(방 새로 열기·정리)은 세션을 떠나야 닿는다 — 그 판에서는 재시도가 막힌다.
+            // 씬 전환 실패 처리로 묶어 후속에서 본다 (S15P21E101-459 에서 확인).
             runner.LoadScene(_networkScene);
 
             return true;
@@ -1392,7 +1597,18 @@ namespace GetOut.Network
                     var runner = _sessionBackend == null ? null : _sessionBackend.ActiveRunner;
 
                     if (runner != null) { runner.Shutdown(); }
-                });
+                },
+
+                // 신규 접수를 여닫는 통로 (S15P21E101-459).
+                //
+                // 카운트다운이 시작되면 닫고 접히면 다시 연다 — 코디네이터가 그 짝을
+                // 들고 있다. 전에는 씬 전파 직전에만 닫았고, 그 사이에 들어온 사람이
+                // 역할 없이 경기로 갔다.
+                //
+                // ★ 이 두 호출부는 로비 안이라 세션이 확실히 살아 있다.
+                // SetSessionOpen 설명이 「씬 전환 뒤에 만지는 것이 안전한지 모른다」고
+                // 적어 둔 그 위험 구간이 아니다.
+                open => SetSessionOpen(open));
 
             // 백엔드에는 먼저 물린다. 아래에서 터지면 백엔드가 버려질 코디네이터를 잠깐 들지만,
             // 구독자가 없어 무해하고 디스폰 때 정리된다.
@@ -2369,7 +2585,7 @@ namespace GetOut.Network
         /// 조용히 새어 나가고 예외도 로그도 안 남는다. 개수는 로그에 적어 둔다.
         /// </para>
         /// </summary>
-        private void HandleSceneLoadStarting(SceneRef destination, int sceneCount)
+        private void HandleSceneLoadStarting(SceneRef destination, int sceneInfoCount)
         {
             var isPartyLobby = _partyLobbyScene.IsValid && destination == _partyLobbyScene;
             var wasOpen = _resultStore.IsProvisionOpen;
@@ -2377,8 +2593,16 @@ namespace GetOut.Network
             // 완료 기준에 있는 로그다 — Host·Client 각각에서 목적지와 종료 시점이
             // 남아야 피어별로 대조할 수 있다. 한쪽만 찍히면 「언제 닫혔나」를
             // 비교할 대상이 없다.
+            // ⚠️ 칸 이름이 「씬수」가 아니다. 씬 활동 줄(씬 로드·씬 해체)의 「씬수」와
+            //    다른 것을 센다 — 저쪽은 그 순간 열려 있는 씬의 수
+            //    (SceneManager.sceneCount) 이고, 이 값은 Fusion 이 이 세션에 싣는
+            //    씬의 개수(runner.SceneInfo.SceneCount, 곧 Scenes 배열의 길이)다.
+            //
+            //    같은 이름으로 두면 두 줄의 숫자를 나란히 놓고 증감으로 읽게 된다 —
+            //    실제 판에서 전환 시작이 1, 곧이은 경기 씬 로드가 2 였는데
+            //    씬이 하나 는 것이 아니라 애초에 세는 대상이 달랐다 (S15P21E101-467).
             Debug.Log(
-                $"씬 전환이 시작됐습니다 — 목적지={destination} 씬수={sceneCount} " +
+                $"씬 전환이 시작됐습니다 — 목적지={destination} 싣는씬개수={sceneInfoCount} " +
                 $"파티로비={isPartyLobby} 제공열림이었나={wasOpen}",
                 this);
 
@@ -2643,7 +2867,7 @@ namespace GetOut.Network
         /// <para>
         /// <b>1번을 이 클래스가 하는 것은 UI 요청이다</b> (2026-09-04) — 공개 표면의
         /// 약속이 술어 구현과 무관해야 한다. 명부를 이미 들고 있고 정원이
-        /// <see cref="LobbyRules.RequiredPlayerCount"/> 명이라 훑는 비용은 없다.
+        /// <see cref="LobbyRules.SessionCapacity"/> 명이라 훑는 비용은 없다.
         /// </para>
         ///
         /// <para>
@@ -2869,6 +3093,16 @@ namespace GetOut.Network
         /// </summary>
         private void HandleMatchPhaseChanged(MatchPhase phase)
         {
+            // 씬 활동 로그가 쓸 마지막 국면을 여기서 잡는다 (S15P21E101-451).
+            //
+            // ★ 여기여야 한다. 씬 로그 쪽에서만 갱신하면 경기 중에는 씬 사건이 없어
+            // 캐시가 빈 채로 남고, 정작 경기가 끝난 뒤 파티 복귀의 로비 씬 줄에
+            // 「국면=없음」이 찍힌다 — 그 줄이 제일 알고 싶은 줄이다.
+            //
+            // 아래 구독자 알림보다 먼저 한다. 구독자가 던져도 이 값은 남아야 한다 —
+            // 바로 아래 시계를 먼저 돌리는 것과 같은 이유다.
+            _lastSeenPhase = phase;
+
             // 종료로 바뀌는 순간부터 결과를 기다린다. 구독자 알림보다 먼저 하는 이유는,
             // 구독자가 던져도 시계는 돌아야 하기 때문이다 — 아래 catch 가 예외를 삼키지만
             // 그 뒤 줄들은 실행되지 않는다.
@@ -3279,6 +3513,24 @@ namespace GetOut.Network
                     // 등록이 백엔드보다 먼저 올 수 있다. 들고 있던 검사를 여기서 넘긴다.
                     _matchBackend.SetStartCheck(_matchStartCheck);
 
+                    // ★ 씬 활동 로그의 옛 국면(_lastSeenPhase)을 여기서 버리지 않는다.
+                    //   한 번 버리게 해 봤고, 실측에서 두 가지가 드러나 되돌렸다
+                    //   (2026-09-17, 3인 두 판 · 파티 복귀로 이어 돌림).
+                    //
+                    //   ① 늦다. 게임 씬은 이 자리보다 먼저 로드된다 —
+                    //      「씬 로드 — Game Main … 틱=19515」 이 백엔드가 붙기 전에 찍힌다.
+                    //      그 줄 뒤로는 IsMatchPhaseReady 가 참이라 PhaseForLog 가
+                    //      지금 값을 읽는다. 즉 여기서 버려도 바뀌는 줄이 없다.
+                    //
+                    //   ② 버려서 얻는 값이 거짓이다. 둘째 경기의 씬 로드 줄을 「없음」으로
+                    //      만들면 SceneActivityLog.NoPhase 의 뜻대로 「경기를 한 번도 본
+                    //      적이 없다」가 되는데, 그 판에는 끝난 경기가 실제로 있었다.
+                    //      「Ended(마지막)」 이 맞는 값이고, 꼬리표가 이미 「지금 읽은 값이
+                    //      아니다」를 말한다.
+                    //
+                    //   첫 경기가 「없음」이고 둘째가 「Ended(마지막)」 인 것은 어긋난 것이
+                    //   아니라 두 상황이 다른 것이다.
+
                     // 국면 전이를 밖으로 이어 낸다. 백엔드는 경기마다 교체되는
                     // 오브젝트라 UI 가 직접 구독하면 판마다 다시 붙어야 한다 —
                     // 여기서 한 번 받아 이 클래스의 이벤트로 넘긴다.
@@ -3411,6 +3663,16 @@ namespace GetOut.Network
             _partyReturnInFlight = false;
             _matchSceneActive = false;
 
+            // 씬 활동 로그가 들고 있던 옛 국면을 여기서 버린다 (S15P21E101-451).
+            //
+            // ★ 세션 경계다. 이 값이 넘어가면 다음 방의 로비 씬 로드 줄에
+            // 「국면=Ended(마지막)」 이 붙어, 경기가 한 번도 없었던 세션이
+            // 경기가 끝난 세션처럼 읽힌다.
+            //
+            // 파티 복귀는 여기를 지나지 않는다 — 로비를 나가는 것이 아니라 다시 세운다.
+            // 그래서 복귀의 로비 씬 줄에 찍히는 「Ended(마지막)」 은 그대로 살아 있다.
+            _lastSeenPhase = null;
+
             // 제공을 「닫고」 나서 비운다. 아래 Clear 도 제공을 내리지만 알림을 안 내서,
             // 이 경로로만 끝나면 화면이 결과를 띄운 채 남는다 — 씬 전환으로 끝날 때는
             // 늘 알리는데 세션이 끊겨 끝날 때만 조용했다.
@@ -3494,7 +3756,171 @@ namespace GetOut.Network
 
         private void OnDestroy()
         {
+            // 구독을 먼저 뺀다. 빼기는 멱등이라 구독한 적 없는 인스턴스에서도 안전하고,
+            // 대리자는 대상 인스턴스까지 같아야 지워지므로 Awake 에서 버려진 중복
+            // 인스턴스가 살아남은 쪽의 구독을 지우지 못한다.
+            //
+            // ★ 구간의 끝을 글로 남긴 뒤에 뺀다. 종료할 때 이 컴포넌트와 검증용 계측
+            // 도구 중 누가 먼저 파괴되는지는 유니티가 보장하지 않는다 — 그래서
+            // 「마지막 해체가 이 로그에 있나 없나」가 판마다 갈린다. 구간을 적어 두면
+            // 세는 쪽이 그 한 건을 추정하지 않고 읽을 수 있다.
+            if (_instance == this) { Debug.Log(SceneActivityLog.Stopped(), this); }
+
+            SceneManager.sceneLoaded -= HandleSceneLoadedForLog;
+            SceneManager.sceneUnloaded -= HandleSceneUnloadedForLog;
+
             if (_instance == this) { _instance = null; }
+        }
+
+        /// <summary>
+        /// 씬이 열렸다 — 한 줄 남긴다 (S15P21E101-451).
+        ///
+        /// <para>
+        /// <b>줄을 만드는 일은 <see cref="SceneActivityLog"/> 가 한다.</b> 여기서는 값만 모은다.
+        /// 국면은 <see cref="IsMatchPhaseReady"/> 로 걸러서 넘긴다 —
+        /// <see cref="CurrentMatchPhase"/> 가 경기 백엔드 없이도 값을 돌려주므로,
+        /// 그대로 넘기면 로비 줄에 「Preparation」이 찍힌다.
+        /// </para>
+        /// </summary>
+        private void HandleSceneLoadedForLog(Scene scene, LoadSceneMode mode)
+        {
+            var phase = PhaseForLog(out var observedNow);
+
+            // 씬수는 여기서 읽는다 — 로그 조립은 유니티를 안 보는 순수 함수로 둔다.
+            // 이 콜백은 그 씬이 올라온 뒤에 오므로 이 값에 방금 열린 씬이 포함된다.
+            // 같은 판에서 확인했다 (S15P21E101-467) — 로드 3회 × 5피어 전부
+            // 열린 씬의 핸들이 목록에 있었고 isLoaded 도 true 였다.
+            Debug.Log(
+                SceneActivityLog.Loaded(
+                    scene.name, scene.buildIndex, scene.handle, mode, phase, observedNow, TickForLog(),
+                    SceneManager.sceneCount),
+                this);
+        }
+
+        /// <summary>
+        /// 씬이 내려갔다 — 한 줄 남긴다. 모드 칸이 없는 이유는 <see cref="SceneActivityLog.Unloaded"/> 에 있다.
+        ///
+        /// <para>
+        /// <b>⚠️ 이 줄을 「씬 전환」으로 세면 안 된다.</b> 내려간 이유가 한 가지가 아니다.
+        /// 실측한 판에서 해체가 넷이었는데 <b>씬 전환은 하나뿐</b>이었다
+        /// (S15P21E101-467, 2026-09-19 · 5피어). 넷의 정체는 이렇게 갈렸다 —
+        /// </para>
+        ///
+        /// <para>
+        /// <c>Bootstrap</c> 해체는 진짜 전환이다. 유니티가 <c>Single</c> 로드로 밀어낸 것이다.
+        /// <c>Lobby</c> 와 <c>Game Main</c> 해체 둘은 <b>합쳐진 것</b>이고,
+        /// 러너 씬 해체 하나는 <b>세션이 끝나며 내려간 것</b>이다.
+        /// </para>
+        ///
+        /// <para>
+        /// Fusion 이 멀티피어로 돌기 때문이다(<c>PeerMode</c> 가 <c>Multiple</c>). 러너마다 자기 씬이
+        /// 있고, 세션이 읽은 씬을 <b>그 러너 씬에 합친다</b>. 합치면 원본 씬 껍데기가 사라지므로
+        /// 유니티가 해체 콜백을 부른다 — 스택이 <c>NetworkSceneManagerDefault</c> 의
+        /// <c>SceneManager.MergeScenes</c> 를 거쳐 여기로 온다.
+        /// </para>
+        ///
+        /// <para>
+        /// 그래서 <b>로비에 들어간 직후 「로비 해체」가 찍히는데 플레이어는 로비에 그대로 있다.</b>
+        /// 경기 씬도 같다 — 로드 줄 바로 뒤에 해체 줄이 따라온다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>이 줄만으로는 둘을 못 가른다.</b> 가르는 칸을 넣을지는 아직 안 정했다 —
+        /// 넣으면 로그 형식이 또 바뀌고 읽는 쪽이 같이 바뀐다.
+        /// </para>
+        /// </summary>
+        private void HandleSceneUnloadedForLog(Scene scene)
+        {
+            var phase = PhaseForLog(out var observedNow);
+
+            // 씬수는 여기서 읽는다 — 로그 조립은 유니티를 안 보는 순수 함수로 둔다.
+            //
+            // ★ 실측으로 답했다 (S15P21E101-467, 2026-09-19).
+            //    5피어 한 판 · 해체 4회 × 5피어 = 20 관측, 예외 없음.
+            //    잰 방법은 이 콜백 안에서 SceneManager 목록을 이름·핸들까지 찍어
+            //    내려가는 씬의 핸들이 그 안에 있는지 본 것이다(일회용 프로브).
+            //
+            //    답 — 이 값은 「빠진 씬을 이미 뺀 수」가 아니다.
+            //    내려가는 그 씬이 목록에 그대로 있고, 이 값이 그것을 아직 세고 있다.
+            //    다만 그 씬의 isLoaded 는 이미 false 다.
+            //
+            // ⚠️ 그래서 이 칸을 「지금 살아 있는 씬의 수」로 읽으면 안 된다.
+            //    관측된 넷이 전부 2 였는데 구성은 셋으로 갈렸다 —
+            //      Bootstrap 해체   내려가는 것 + 들어오는 것
+            //      로비·경기 씬 해체  내려가는 것 + 러너 씬
+            //      러너 씬 해체      내려가는 것 + Fusion 의 임시 빈 씬
+            //    숫자가 같아도 무엇이 들었는지는 이 칸이 말하지 않는다.
+            //
+            //    ★ 절대값은 통합본에서도 같았다 — 통합 브랜치를 합친 빌드로 따로 한 판을 더 돌려
+            //    로드 셋·해체 넷, 곧 피어마다 일곱 자리의 씬수가 전부 일치했다(창 다섯 전부).
+            //    씬을 얹는 코드가 이 모듈 밖에 없어서다.
+            //
+            //    ⚠️ 그 일치는 조건부다 — 남의 모듈이 씬을 더 얹기 시작하면 달라진다.
+            //    반대로 핸들 칸은 두 판에서 전부 달랐다(예: 러너 씬 -3420 대 -8224).
+            //    핸들은 판 사이에 비교하지 않는다.
+            Debug.Log(
+                SceneActivityLog.Unloaded(
+                    scene.name, scene.buildIndex, scene.handle, phase, observedNow, TickForLog(),
+                    SceneManager.sceneCount),
+                this);
+        }
+
+        /// <summary>
+        /// 로그에 실을 국면과 「지금 물어본 값인가」.
+        ///
+        /// <para>
+        /// <b>파티 복귀의 씬 줄에서는 경기 백엔드가 이미 없다.</b> 그 경로는
+        /// <see cref="RestorePreGameScene"/> 안에서 백엔드를 놓은 뒤에 씬을 전파하므로,
+        /// 뒤따르는 로비 씬 로드·해체에서 물으면 언제나 못 읽는다.
+        /// </para>
+        ///
+        /// <para>
+        /// ⚠️ <b>게임 씬 해체가 아니다.</b> Fusion 은 씬을 Additive 로 연 뒤 곧바로
+        /// <c>SceneManager.MergeScenes</c> 로 러너 씬에 합쳐서, 이름 붙은 게임 씬의
+        /// 해체는 경기가 <b>시작하고 200ms 안</b>에 일어난다 (2026-09-17 실측, 187ms).
+        /// 경기가 끝나는 자리에는 이름 붙은 씬 활동이 없다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>그 줄이 제일 알고 싶은 줄이라 마지막 값을 들고 있는다.</b> 「없음」으로
+        /// 적으면 경기가 끝난 판과 경기가 없던 판이 같은 줄이 된다.
+        /// 옛값이라는 것은 <see cref="SceneActivityLog.StalePhaseMark"/> 로 드러난다.
+        /// </para>
+        ///
+        /// <para>
+        /// ⚠️ <b>그 값을 채우는 것은 여기가 아니라 <see cref="HandleMatchPhaseChanged"/> 다.</b>
+        /// 여기서만 채우면 경기 중에 씬 사건이 없어 캐시가 빈 채로 남고, 정작 복귀의
+        /// 로비 씬 줄에 「없음」이 찍힌다. 아래 대입은 읽는 김에 하는 보조다.
+        /// </para>
+        /// </summary>
+        private MatchPhase? PhaseForLog(out bool observedNow)
+        {
+            if (IsMatchPhaseReady)
+            {
+                _lastSeenPhase = CurrentMatchPhase;
+                observedNow = true;
+
+                return _lastSeenPhase;
+            }
+
+            observedNow = false;
+
+            return _lastSeenPhase;
+        }
+
+        /// <summary>
+        /// 로그에 실을 틱. 러너가 없으면 <c>null</c> 이다.
+        ///
+        /// <para>
+        /// <b>0 으로 채우지 않는다.</b> 0 은 유효한 틱이라, 세션 밖의 씬 활동과
+        /// 세션이 막 선 첫 틱의 씬 활동이 같은 줄이 된다 — 이 로그가 가르려는 구간이다.
+        /// </para>
+        /// </summary>
+        private int? TickForLog()
+        {
+            var runner = _sessionBackend?.ActiveRunner;
+
+            return runner == null ? (int?)null : runner.Tick;
         }
     }
 }

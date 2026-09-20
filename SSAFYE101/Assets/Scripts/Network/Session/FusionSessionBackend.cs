@@ -69,7 +69,19 @@ namespace GetOut.Network
                 GameMode = gameMode,
                 SessionName = sessionName,
                 Scene = BuildSceneInfo(),
-                SceneManager = EnsureSceneManager(runner)
+                SceneManager = EnsureSceneManager(runner),
+
+                // 세션 정원. ★ 안 넘기면 NetworkProjectConfig 의 값이 쓰인다
+                // (S15P21E101-459).
+                //
+                // 넘기는 이유는 값을 바꾸려는 것이 아니다 — 지금 설정도 5 라 동작이 같다.
+                // 상한의 주인을 코드 한 곳으로 모으는 것이다.
+                //
+                // 전에는 「정원」이 두 군데 따로 적혀 있었다 — 이 코드의 상수와 그 설정
+                // 파일. 그런데 실제로 6번째를 거절하는 것은 설정 쪽이고, 코드는 그 값을
+                // 읽지도 않았다. 그래서 상수만 올리면 복제 배열은 늘어나는데 접속은
+                // 그대로 막히고, 설정만 올리면 배열이 모자라 뒤 사람이 복제에서 잘린다.
+                PlayerCount = LobbyRules.SessionCapacity
             });
 
             if (result.Ok == false)
@@ -145,7 +157,33 @@ namespace GetOut.Network
 
                 // "the Game the Peer is trying to Join is Closed"
                 // 경기가 시작되면 Host 가 방을 닫으므로 중도 참가가 이 사유로 걸린다.
+                //
+                // ★ 같은 원인이 사유 둘로 갈린다 (S15P21E101-459). 접수를 닫는 것은
+                // Photon 클라우드 쪽 문이라, 닫기 직전에 승인을 받은 접속은 그 문을 지나
+                // 호스트까지 온다. 그때는 호스트가 거절하고 ConnectionRefused 가 온다.
+                //
+                // 2026-09-18 간격 사다리 실측 — 참가와 시작 사이 간격만 바꿨다.
+                //   250ms · 500ms   GameClosed          클라우드가 막았다
+                //   1000ms          ConnectionRefused   호스트가 막았다
+                //
+                // 둘을 같은 값으로 옮긴다. 원인이 같은데 안내 문구가 갈리면
+                // 「어떤 날은 경기 중이라고 뜨고 어떤 날은 연결 오류가 뜬다」가 된다.
+                //
+                // ⚠️ ConnectionRefused 는 Fusion 문서상 「원격 서버가 거부했다」로 넓다.
+                // 그래도 여기서 경기 중으로 단정하는 근거는, 우리 쪽에서 그 값을 만드는
+                // 자리가 하나뿐이고 경쟁할 만한 원인을 재서 배제했기 때문이다.
+                //
+                //   거부하는 자리    RunnerCallbackRelay.OnConnectRequest 하나뿐이다
+                //   정원 초과       ★ 클라우드가 GameIsFull 로 막는다 (2026-09-18 실측).
+                //                  6번째 접속 요청은 호스트에 오지도 않았다 — 호스트
+                //                  로그의 도달 줄이 1~5번째 넷뿐이었다
+                //   연결 실패       ConnectionTimeout 이 따로 있고 그쪽은 손대지 않았다
+                //
+                // ★ 이 단정이 깨지는 조건 — 위 셋 중 하나라도 바뀌면 여기를 다시 본다.
+                // 특히 OnConnectRequest 에서 거절하는 조건을 늘리면, 그 사유가 전부
+                // 「이미 경기가 시작되었습니다」로 나간다.
                 case ShutdownReason.GameClosed:
+                case ShutdownReason.ConnectionRefused:
                     return SessionStartOutcome.MatchInProgress;
 
                 // "a Session with the same name was already created"
