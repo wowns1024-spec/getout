@@ -235,6 +235,10 @@ namespace GetOut.Interaction.Network
         public bool IsOperatingSafe => OperatingSafeState
             || Time.unscaledTime - _safeReleasedAt < SafeJumpGraceSeconds;
 
+        // 속박 조회(IInteractionStateQuery, Core) — 사실은 Host 의 속박 장부가 들고, 우리는 아바타에 붙은
+        // 복제 사본을 그대로 넘긴다. 새 복제 상태를 만들지 않는다 — 개인 상태 표시도 같은 값을 읽는다.
+        public bool IsRestrained => RestraintAuthority != null && RestraintAuthority.IsRestrained;
+
         // 무기 두 칸의 실물·잔탄 복제(Host, 매 틱) — 무기·탄약 HUD 가 읽는 자리(WeaponLoadoutFeed).
         //
         // 탄약 장부(WeaponAmmoLedger)는 Host 것만 채워진다 — 클라이언트는 자기 잔탄도 모른다. 함정 수량과 같은
@@ -1348,16 +1352,12 @@ namespace GetOut.Interaction.Network
         //
         // 정본은 Player 의 IIncapacitationQuery(같은 아바타의 컴포넌트, Core 계약)와 속박 어댑터의 복제값이다.
         // UI 는 둘 다 닿을 어셈블리가 없어 여기서 접어 낸다. 속박은 별도 장부의 사실이라 그대로 싣는다 —
-        // Disabled 하나로 오는 속박과 테이저를 UI 가 추정으로 가르지 않게.
+        // 속박은 무기한 기절(KnockedOut)로 오므로 종류만으로는 평범한 15초 기절과 구분되지 않는다.
         private void PublishActorStatus()
         {
             if (_incapacitationQuery == null)
             {
                 _incapacitationQuery = GetComponent<IIncapacitationQuery>();
-            }
-            if (_restraint == null)
-            {
-                _restraint = GetComponent<NetworkRestraintAuthority>();
             }
             if (_incapacitationQuery == null)
             {
@@ -1369,7 +1369,7 @@ namespace GetOut.Interaction.Network
                 kind = IncapacitationKind.None;
             }
             bool hasRemaining = _incapacitationQuery.TryGetKnockoutRemaining(out float remaining);
-            bool restrained = _restraint != null && _restraint.IsRestrained;
+            bool restrained = IsRestrained;
             // 탑승 여부는 우리 복제 상태(좌석 번호)에서 그대로 나온다 — 좌석 장부는 Host 것이라 묻지 않는다.
             ActorStatusFeed.Publish(SceneHandle,
                 new ActorStatusState(true, kind, hasRemaining, hasRemaining ? remaining : 0f, restrained,
@@ -1379,6 +1379,11 @@ namespace GetOut.Interaction.Network
 
         private IIncapacitationQuery _incapacitationQuery;
         private NetworkRestraintAuthority _restraint;
+
+        // 지연 조회 — 같은 아바타의 컴포넌트지만 Awake 순서를 가정하지 않는다. 속박 어댑터가 없는
+        // 프리팹(단독 검증)에서는 null 이고, 그때 IsRestrained 는 거짓이다.
+        private NetworkRestraintAuthority RestraintAuthority
+            => _restraint != null ? _restraint : (_restraint = GetComponent<NetworkRestraintAuthority>());
 
         // 돈보따리가 어디 있고 내가 나르는 중인가를 UI 가 읽는 자리 — 도둑 HUD 의 보따리 슬롯(-454).
         //
