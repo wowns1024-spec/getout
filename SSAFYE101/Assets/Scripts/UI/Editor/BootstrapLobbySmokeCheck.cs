@@ -161,9 +161,12 @@ namespace GetOut.UI.Editor
                     throw new InvalidOperationException("UI에 실제 방 코드가 반영되지 않았습니다.");
                 if (lobby.Permissions.CanStartGame)
                     throw new InvalidOperationException("1인 로비에서 경기 시작이 허용됐습니다.");
-                if (service.LobbyLoadout == null || service.LobbyLoadout.Weapons.Count == 0 || service.LobbyLoadout.Traps.Count == 0)
+                // 함정 수량은 보지 않는다 — 로비는 함정을 싣지 않는다(LobbyLoadoutCatalog.TrapIds 가 비었다,
+                // 2026-09-20). 빈 목록이 정상이므로 여기서 0을 실패로 보면 이 검사가 거짓 경보를 낸다.
+                if (service.LobbyLoadout == null || service.LobbyLoadout.Weapons.Count == 0)
                     throw new InvalidOperationException("온라인 로드아웃 데이터가 없습니다.");
-                foreach (string hud in new[] { "Hud_Weapon", "Hud_SelectedTrap" })
+                // Hud_SelectedTrap 도 같은 이유로 빠진다 — 빈 목록을 받으면 컨트롤러가 함정 HUD·휠을 숨긴다.
+                foreach (string hud in new[] { "Hud_Weapon" })
                     if (!controllers[0].GetComponentsInChildren<RawImage>().Any(icon =>
                         icon.name == "Icon" && icon.transform.parent.name == hud && icon.texture != null))
                         throw new InvalidOperationException("온라인 로드아웃 HUD 연결 누락: " + hud);

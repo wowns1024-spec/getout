@@ -226,10 +226,20 @@ namespace GetOut.UI
                 || !Finite(preview.TileSize) || preview.TileSize.x <= 0f || preview.TileSize.z <= 0f)
             {
                 if (model.localScale != Vector3.one) model.localScale = Vector3.one;
+                if (model.localPosition != Vector3.zero) model.localPosition = Vector3.zero;
                 return;
             }
             var scaled = new Vector3(preview.TileSize.x / basis.x, 1f, preview.TileSize.z / basis.y);
             if (model.localScale != scaled) model.localScale = scaled;
+            // <b>묶음 중심으로 옮긴다.</b> 함정 자리(Position)는 밟은 타일 하나의 중심인데, 실제로
+            // 꺼지는 묶음은 그 타일의 한쪽 모서리에 붙은 발자국이라 중심이 반 타일 어긋난다. 크기만
+            // 늘리고 자리를 두면 고스트가 실제 구멍과 어긋난 채 커진다(사용자 지적 2026-09-20
+            // "고스트랑 실제 크기는 같은데 설치 위치가 다르다").
+            //
+            // 설치된 뚜껑도 같은 자리로 간다(FloorCollapseView.FitLidToHole) — 고스트와 실물이
+            // 같은 값을 보게 해 둔 것이다. 높이는 건드리지 않는다: 묶음 윗면 = 타일 윗면이라 같다.
+            var at = new Vector3(preview.TileCenter.x, model.position.y, preview.TileCenter.z);
+            if (model.position != at) model.position = at;
         }
 
         private static bool ValidShape(TrapDetectionShape shape)
