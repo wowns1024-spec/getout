@@ -1,0 +1,62 @@
+{
+  "method": "Unity PreviewRenderUtility, actual active MeshFilter/MeshRenderer parts; user approved model render",
+  "figma_checked": [
+    "219:23",
+    "104:252",
+    "0:1",
+    "872:7117"
+  ],
+  "icons": [
+    {
+      "kind": "Punch",
+      "source": "SSAFYE101\\Assets\\Prefabs\\Interaction\\PlacedTrap_Punch.prefab",
+      "source_sha256": "787e98120b50d576d09b6be418b284b295853f27219ae02ff1f2fc2d4d08c131",
+      "icon": "SSAFYE101\\Assets\\UI\\Resources\\UI\\Icons\\trap-punch-model.png",
+      "icon_sha256": "398fdb6e0f7c7482a26c62a480488afd31a0cfb1096cd1cc37af34e656b2ce44",
+      "dimensions": [
+        512,
+        512
+      ],
+      "alpha_bounds": [
+        19,
+        32,
+        493,
+        480
+      ]
+    },
+    {
+      "kind": "Collapse",
+      "source": "SSAFYE101\\Assets\\Prefabs\\Interaction\\PlacedTrap_Collapse.prefab",
+      "source_sha256": "0ac416b5a0828db3b349b066e8e9559e91afe344785fb3ef740584ab6a663408",
+      "icon": "SSAFYE101\\Assets\\UI\\Resources\\UI\\Icons\\trap-collapse-model.png",
+      "icon_sha256": "76aaf55b28118821a79168f142cc9cb95bb1a33f30f22ac2f3435361e369c9e6",
+      "dimensions": [
+        512,
+        512
+      ],
+      "alpha_bounds": [
+        19,
+        124,
+        493,
+        388
+      ]
+    },
+    {
+      "kind": "Flour",
+      "source": "SSAFYE101\\Assets\\Prefabs\\Interaction\\PlacedTrap_Flour.prefab",
+      "source_sha256": "bb3705585f5e19a0473d39ac1b63157e74df027bf923dac64b33439f97a6d5e3",
+      "icon": "SSAFYE101\\Assets\\UI\\Resources\\UI\\Icons\\trap-flour-model.png",
+      "icon_sha256": "1e898d6342db30efc35689cb5caa46350a4b32d25864d66f32b3698fed281d87",
+      "dimensions": [
+        512,
+        512
+      ],
+      "alpha_bounds": [
+        19,
+        96,
+        493,
+        416
+      ]
+    }
+  ]
+}

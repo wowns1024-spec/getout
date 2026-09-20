@@ -1,0 +1,52 @@
+{
+  "task": "S15P21E101-291",
+  "latestStaticQa": "GetOut_InGameSettingsScreen_QA_v1_validation.json",
+  "date": "2026-09-10",
+  "fileKey": "wVisIs5Xb5BGX0bP80dK7Z",
+  "component": {
+    "name": "__InGame Setting Save Feedback Row Adapter v1",
+    "nodeId": "1056:455",
+    "variantCount": 5,
+    "variantNames": [
+      "State=Default",
+      "State=ControlFocus",
+      "State=Saved",
+      "State=Error",
+      "State=RetryFocus"
+    ],
+    "width": 496,
+    "sliderWidth": 432,
+    "fontFamilies": ["Noto Sans KR"],
+    "freeLayerHardcodedFillCount": 0,
+    "descendantBoundaryPassed": true,
+    "focusRingBoundaryPassed": true,
+    "sharedSourceModified": false
+  },
+  "screens": [
+    {"locale": "ko", "state": "default", "nodeId": "1044:15076", "png": "GetOut_InGameSettingsScreen_Audio_v1_ko.png"},
+    {"locale": "en", "state": "default", "nodeId": "1045:188", "png": "GetOut_InGameSettingsScreen_Audio_v1_en.png"},
+    {"locale": "ko", "state": "saved", "nodeId": "1063:390", "png": "GetOut_InGameSettingsScreen_Audio_v1_saved_ko.png"},
+    {"locale": "en", "state": "saved", "nodeId": "1064:520", "png": "GetOut_InGameSettingsScreen_Audio_v1_saved_en.png"},
+    {"locale": "ko", "state": "error", "nodeId": "1064:711", "png": "GetOut_InGameSettingsScreen_Audio_v1_error_ko.png"},
+    {"locale": "en", "state": "error", "nodeId": "1064:898", "png": "GetOut_InGameSettingsScreen_Audio_v1_error_en.png"},
+    {"locale": "ko", "state": "controlFocus", "nodeId": "1064:1085", "png": "GetOut_InGameSettingsScreen_Audio_v1_focus_ko.png"},
+    {"locale": "en", "state": "controlFocus", "nodeId": "1064:1254", "png": "GetOut_InGameSettingsScreen_Audio_v1_focus_en.png"}
+  ],
+  "visualChecks": {
+    "pngDimensions": [1920, 1080],
+    "screenCount": 8,
+    "koEnCopyVisible": true,
+    "sliderPositionStableAcrossFeedback": true,
+    "errorAndRetryInsideContentWidth": true,
+    "focusVisible": true,
+    "warningAlignmentPending": false,
+    "latestStaticQa": "GetOut_InGameSettingsScreen_QA_v1_validation.json",
+    "realGameplayBackgroundContrastPending": true
+  },
+  "runtimeTested": false,
+  "userApproval": {
+    "basicScreens": true,
+    "feedbackAndFocusScreens": true,
+    "wholeTask": false
+  }
+}

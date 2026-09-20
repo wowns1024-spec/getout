@@ -1,0 +1,43 @@
+PASS | 100%만으로 완료하지 않음
+PASS | 다른 씬 결과 무시
+PASS | 진행 프레임 없는 완료 이벤트 표시
+PASS | 중복 결과 시간 연장 없음
+PASS | 완료 알림 만료 뒤 동일 LastResult 재생 없음
+PASS | 취소는 완료와 분리
+PASS | 회수 거부 분리
+PASS | Dispose 정적 이벤트 구독 해제
+PASS | 재활성 중 놓친 최신 결과 1회
+PASS | 재활성 시 이미 본 결과 재생 없음
+PASS | 비집주인 결과 비노출
+PASS | 공급 수명 종료 뒤 새 Sequence 1 수신
+PASS | UI가 재고를 선차감/복귀하지 않음 placing
+PASS | UI가 재고를 선차감/복귀하지 않음 recovering
+PASS | UI가 재고를 선차감/복귀하지 않음 placed
+PASS | UI가 재고를 선차감/복귀하지 않음 recovered
+PASS | UI가 재고를 선차감/복귀하지 않음 canceled
+PASS | UI가 재고를 선차감/복귀하지 않음 denied
+PASS | UI가 재고를 선차감/복귀하지 않음 recovery
+PASS | UI가 재고를 선차감/복귀하지 않음 arming
+PASS | 공개 준비 목록의 월드 표시
+PASS | 준비 괄호 밝기 변화 중 완전 소실 없음
+PASS | 장식 애니메이션이 공급 시간·표시 문구를 진행시키지 않음
+PASS | 공급 Armed 전환 시 준비 장식 제거
+PASS | UI가 재고를 선차감/복귀하지 않음 placing
+PASS | UI가 재고를 선차감/복귀하지 않음 recovering
+PASS | UI가 재고를 선차감/복귀하지 않음 placed
+PASS | UI가 재고를 선차감/복귀하지 않음 recovered
+PASS | UI가 재고를 선차감/복귀하지 않음 canceled
+PASS | UI가 재고를 선차감/복귀하지 않음 denied
+PASS | UI가 재고를 선차감/복귀하지 않음 recovery
+PASS | UI가 재고를 선차감/복귀하지 않음 arming
+PASS | 공개 준비 목록의 월드 표시
+PASS | 준비 괄호 밝기 변화 중 완전 소실 없음
+PASS | 장식 애니메이션이 공급 시간·표시 문구를 진행시키지 않음
+PASS | 공급 Armed 전환 시 준비 장식 제거
+PASS | 제거/은닉된 함정 마커 정리
+PASS | Runtime 비활성 소스 정리
+PASS | Runtime 재활성 이전 알림 없음
+PASS | 피드 제거 후 HUD 숨김
+PASS | 로비 복귀 시 Runtime/준비 마커 파괴
+PASS | 실행 오류 0: 
+PASS 42 checks, 48 captures. Bootstrap Play→오프라인 Game Main, S401 합성 피드. 실제 Host 승인·물리 설치/회수 미검증.

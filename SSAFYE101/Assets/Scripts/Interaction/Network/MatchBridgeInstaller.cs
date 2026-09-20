@@ -34,6 +34,11 @@ namespace GetOut.Interaction.Network
                 Debug.LogWarning("[MatchBridgeInstaller] 장부 컨텍스트가 씬에 없다 — 국면·시계가 배선되지 않는다");
                 return;
             }
+            // 준비 국면 경계 벽 — 모든 피어에서 서야 하므로 권한을 가리지 않는 이 자리에 붙인다.
+            // 세션이 없어 아래에서 돌아가는 단독 검증에서도 붙여 둔다(국면 공급자가 없으면
+            // 스스로 벽을 세우지 않고 경고만 남긴다).
+            PrepBoundaryGate.GetOrAttach(gameObject, _context);
+
             _services = NetworkServices.Instance;
             if (_services == null)
             {
@@ -41,6 +46,9 @@ namespace GetOut.Interaction.Network
                 return;
             }
             _context.MatchPhaseBridge = new NetworkServicesMatchBridge(_services);
+            // 경기 결과 조립·게시 — 모든 피어에서 돈다(명부의 「나」가 피어마다 다르다). 세션이 있어야
+            // 올릴 곳이 있으므로 위의 단독 검증 조기 반환 뒤에 붙인다.
+            MatchResultAssemblerDriver.GetOrAttach(gameObject, _context, new NetworkServicesResultSurface(_services));
             _services.RegisterMatchStartCheck(CheckMatchStart);
             _services.PlayerLeftSession += HandleLeft;
         }
@@ -52,7 +60,7 @@ namespace GetOut.Interaction.Network
             // 이탈 구독도 같이 푼다 — 안 풀면 파괴된 컴포넌트의 핸들러가 다음 이탈에 불린다.
             if (_services != null)
             {
-                _services.RegisterMatchStartCheck(null);
+                _services.UnregisterMatchStartCheck(CheckMatchStart);
                 _services.PlayerLeftSession -= HandleLeft;
             }
         }

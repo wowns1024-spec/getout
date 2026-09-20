@@ -1,0 +1,1555 @@
+{
+  "fileKey": "wVisIs5Xb5BGX0bP80dK7Z",
+  "pageId": "219:23",
+  "collectionId": "VariableCollectionId:902:7280",
+  "modeId": "902:0",
+  "variables": [
+    {
+      "id": "VariableID:902:7281",
+      "name": "Color/Track On"
+    },
+    {
+      "id": "VariableID:902:7282",
+      "name": "Color/Track Off"
+    },
+    {
+      "id": "VariableID:902:7283",
+      "name": "Color/Knob"
+    },
+    {
+      "id": "VariableID:902:7284",
+      "name": "Color/Text"
+    },
+    {
+      "id": "VariableID:902:7285",
+      "name": "Color/Border"
+    },
+    {
+      "id": "VariableID:902:7286",
+      "name": "Color/Focus"
+    },
+    {
+      "id": "VariableID:902:7287",
+      "name": "Color/Disabled Surface"
+    },
+    {
+      "id": "VariableID:902:7288",
+      "name": "Color/Disabled Border"
+    },
+    {
+      "id": "VariableID:902:7289",
+      "name": "Color/Disabled Foreground"
+    },
+    {
+      "id": "VariableID:902:7290",
+      "name": "Size/Track Width"
+    },
+    {
+      "id": "VariableID:902:7291",
+      "name": "Size/Track Height"
+    },
+    {
+      "id": "VariableID:902:7292",
+      "name": "Size/Knob"
+    },
+    {
+      "id": "VariableID:902:7293",
+      "name": "Size/Row Minimum"
+    },
+    {
+      "id": "VariableID:902:7294",
+      "name": "Radius/Track"
+    },
+    {
+      "id": "VariableID:902:7295",
+      "name": "Gap/Focus"
+    },
+    {
+      "id": "VariableID:902:7296",
+      "name": "Opacity/Hover"
+    },
+    {
+      "id": "VariableID:902:7297",
+      "name": "Opacity/Pressed"
+    }
+  ],
+  "tokenValidation": {
+    "count": 17,
+    "modes": [
+      {
+        "name": "Default",
+        "modeId": "902:0"
+      }
+    ],
+    "missingCodeSyntax": 0,
+    "invalidScopes": 0,
+    "brokenAliases": 0
+  },
+  "docId": "903:7280",
+  "reviewId": "903:7287",
+  "nodes": [
+    {
+      "id": "903:7280",
+      "name": "Frame"
+    },
+    {
+      "id": "903:7281",
+      "name": "Text"
+    },
+    {
+      "id": "903:7282",
+      "name": "Text"
+    },
+    {
+      "id": "903:7283",
+      "name": "Text"
+    },
+    {
+      "id": "903:7284",
+      "name": "Text"
+    },
+    {
+      "id": "903:7285",
+      "name": "Text"
+    },
+    {
+      "id": "903:7286",
+      "name": "Text"
+    },
+    {
+      "id": "903:7287",
+      "name": "Frame"
+    },
+    {
+      "id": "903:7288",
+      "name": "Text"
+    },
+    {
+      "id": "903:7289",
+      "name": "Text"
+    }
+  ],
+  "baseId": "905:7280",
+  "baseNodes": [
+    {
+      "id": "905:7280",
+      "name": "Value=Off, State=Default"
+    },
+    {
+      "id": "905:7281",
+      "name": "state-layer"
+    },
+    {
+      "id": "905:7282",
+      "name": "label"
+    },
+    {
+      "id": "905:7283",
+      "name": "value-control"
+    },
+    {
+      "id": "905:7284",
+      "name": "off-label"
+    },
+    {
+      "id": "905:7285",
+      "name": "on-label"
+    },
+    {
+      "id": "905:7286",
+      "name": "track"
+    },
+    {
+      "id": "905:7287",
+      "name": "knob"
+    },
+    {
+      "id": "905:7288",
+      "name": "focus-ring"
+    }
+  ],
+  "size": [
+    440,
+    48
+  ],
+  "variants": [
+    {
+      "id": "905:7280",
+      "name": "Value=Off, State=Default"
+    },
+    {
+      "id": "905:7289",
+      "name": "Value=Off, State=Hover",
+      "nodes": [
+        {
+          "id": "905:7290",
+          "name": "state-layer"
+        },
+        {
+          "id": "905:7291",
+          "name": "label"
+        },
+        {
+          "id": "905:7292",
+          "name": "value-control"
+        },
+        {
+          "id": "905:7293",
+          "name": "off-label"
+        },
+        {
+          "id": "905:7294",
+          "name": "on-label"
+        },
+        {
+          "id": "905:7295",
+          "name": "track"
+        },
+        {
+          "id": "905:7296",
+          "name": "knob"
+        },
+        {
+          "id": "905:7297",
+          "name": "focus-ring"
+        }
+      ]
+    },
+    {
+      "id": "905:7298",
+      "name": "Value=Off, State=Pressed",
+      "nodes": [
+        {
+          "id": "905:7299",
+          "name": "state-layer"
+        },
+        {
+          "id": "905:7300",
+          "name": "label"
+        },
+        {
+          "id": "905:7301",
+          "name": "value-control"
+        },
+        {
+          "id": "905:7302",
+          "name": "off-label"
+        },
+        {
+          "id": "905:7303",
+          "name": "on-label"
+        },
+        {
+          "id": "905:7304",
+          "name": "track"
+        },
+        {
+          "id": "905:7305",
+          "name": "knob"
+        },
+        {
+          "id": "905:7306",
+          "name": "focus-ring"
+        }
+      ]
+    },
+    {
+      "id": "905:7307",
+      "name": "Value=Off, State=Focus",
+      "nodes": [
+        {
+          "id": "905:7308",
+          "name": "state-layer"
+        },
+        {
+          "id": "905:7309",
+          "name": "label"
+        },
+        {
+          "id": "905:7310",
+          "name": "value-control"
+        },
+        {
+          "id": "905:7311",
+          "name": "off-label"
+        },
+        {
+          "id": "905:7312",
+          "name": "on-label"
+        },
+        {
+          "id": "905:7313",
+          "name": "track"
+        },
+        {
+          "id": "905:7314",
+          "name": "knob"
+        },
+        {
+          "id": "905:7315",
+          "name": "focus-ring"
+        }
+      ]
+    },
+    {
+      "id": "905:7316",
+      "name": "Value=Off, State=HoverFocus",
+      "nodes": [
+        {
+          "id": "905:7317",
+          "name": "state-layer"
+        },
+        {
+          "id": "905:7318",
+          "name": "label"
+        },
+        {
+          "id": "905:7319",
+          "name": "value-control"
+        },
+        {
+          "id": "905:7320",
+          "name": "off-label"
+        },
+        {
+          "id": "905:7321",
+          "name": "on-label"
+        },
+        {
+          "id": "905:7322",
+          "name": "track"
+        },
+        {
+          "id": "905:7323",
+          "name": "knob"
+        },
+        {
+          "id": "905:7324",
+          "name": "focus-ring"
+        }
+      ]
+    },
+    {
+      "id": "905:7325",
+      "name": "Value=Off, State=PressedFocus",
+      "nodes": [
+        {
+          "id": "905:7326",
+          "name": "state-layer"
+        },
+        {
+          "id": "905:7327",
+          "name": "label"
+        },
+        {
+          "id": "905:7328",
+          "name": "value-control"
+        },
+        {
+          "id": "905:7329",
+          "name": "off-label"
+        },
+        {
+          "id": "905:7330",
+          "name": "on-label"
+        },
+        {
+          "id": "905:7331",
+          "name": "track"
+        },
+        {
+          "id": "905:7332",
+          "name": "knob"
+        },
+        {
+          "id": "905:7333",
+          "name": "focus-ring"
+        }
+      ]
+    },
+    {
+      "id": "905:7334",
+      "name": "Value=Off, State=Disabled",
+      "nodes": [
+        {
+          "id": "905:7335",
+          "name": "state-layer"
+        },
+        {
+          "id": "905:7336",
+          "name": "label"
+        },
+        {
+          "id": "905:7337",
+          "name": "value-control"
+        },
+        {
+          "id": "905:7338",
+          "name": "off-label"
+        },
+        {
+          "id": "905:7339",
+          "name": "on-label"
+        },
+        {
+          "id": "905:7340",
+          "name": "track"
+        },
+        {
+          "id": "905:7341",
+          "name": "knob"
+        },
+        {
+          "id": "905:7342",
+          "name": "focus-ring"
+        }
+      ]
+    },
+    {
+      "id": "905:7343",
+      "name": "Value=On, State=Default",
+      "nodes": [
+        {
+          "id": "905:7344",
+          "name": "state-layer"
+        },
+        {
+          "id": "905:7345",
+          "name": "label"
+        },
+        {
+          "id": "905:7346",
+          "name": "value-control"
+        },
+        {
+          "id": "905:7347",
+          "name": "off-label"
+        },
+        {
+          "id": "905:7348",
+          "name": "on-label"
+        },
+        {
+          "id": "905:7349",
+          "name": "track"
+        },
+        {
+          "id": "905:7350",
+          "name": "knob"
+        },
+        {
+          "id": "905:7351",
+          "name": "focus-ring"
+        }
+      ]
+    },
+    {
+      "id": "905:7352",
+      "name": "Value=On, State=Hover",
+      "nodes": [
+        {
+          "id": "905:7353",
+          "name": "state-layer"
+        },
+        {
+          "id": "905:7354",
+          "name": "label"
+        },
+        {
+          "id": "905:7355",
+          "name": "value-control"
+        },
+        {
+          "id": "905:7356",
+          "name": "off-label"
+        },
+        {
+          "id": "905:7357",
+          "name": "on-label"
+        },
+        {
+          "id": "905:7358",
+          "name": "track"
+        },
+        {
+          "id": "905:7359",
+          "name": "knob"
+        },
+        {
+          "id": "905:7360",
+          "name": "focus-ring"
+        }
+      ]
+    },
+    {
+      "id": "905:7361",
+      "name": "Value=On, State=Pressed",
+      "nodes": [
+        {
+          "id": "905:7362",
+          "name": "state-layer"
+        },
+        {
+          "id": "905:7363",
+          "name": "label"
+        },
+        {
+          "id": "905:7364",
+          "name": "value-control"
+        },
+        {
+          "id": "905:7365",
+          "name": "off-label"
+        },
+        {
+          "id": "905:7366",
+          "name": "on-label"
+        },
+        {
+          "id": "905:7367",
+          "name": "track"
+        },
+        {
+          "id": "905:7368",
+          "name": "knob"
+        },
+        {
+          "id": "905:7369",
+          "name": "focus-ring"
+        }
+      ]
+    },
+    {
+      "id": "905:7370",
+      "name": "Value=On, State=Focus",
+      "nodes": [
+        {
+          "id": "905:7371",
+          "name": "state-layer"
+        },
+        {
+          "id": "905:7372",
+          "name": "label"
+        },
+        {
+          "id": "905:7373",
+          "name": "value-control"
+        },
+        {
+          "id": "905:7374",
+          "name": "off-label"
+        },
+        {
+          "id": "905:7375",
+          "name": "on-label"
+        },
+        {
+          "id": "905:7376",
+          "name": "track"
+        },
+        {
+          "id": "905:7377",
+          "name": "knob"
+        },
+        {
+          "id": "905:7378",
+          "name": "focus-ring"
+        }
+      ]
+    },
+    {
+      "id": "905:7379",
+      "name": "Value=On, State=HoverFocus",
+      "nodes": [
+        {
+          "id": "905:7380",
+          "name": "state-layer"
+        },
+        {
+          "id": "905:7381",
+          "name": "label"
+        },
+        {
+          "id": "905:7382",
+          "name": "value-control"
+        },
+        {
+          "id": "905:7383",
+          "name": "off-label"
+        },
+        {
+          "id": "905:7384",
+          "name": "on-label"
+        },
+        {
+          "id": "905:7385",
+          "name": "track"
+        },
+        {
+          "id": "905:7386",
+          "name": "knob"
+        },
+        {
+          "id": "905:7387",
+          "name": "focus-ring"
+        }
+      ]
+    },
+    {
+      "id": "905:7388",
+      "name": "Value=On, State=PressedFocus",
+      "nodes": [
+        {
+          "id": "905:7389",
+          "name": "state-layer"
+        },
+        {
+          "id": "905:7390",
+          "name": "label"
+        },
+        {
+          "id": "905:7391",
+          "name": "value-control"
+        },
+        {
+          "id": "905:7392",
+          "name": "off-label"
+        },
+        {
+          "id": "905:7393",
+          "name": "on-label"
+        },
+        {
+          "id": "905:7394",
+          "name": "track"
+        },
+        {
+          "id": "905:7395",
+          "name": "knob"
+        },
+        {
+          "id": "905:7396",
+          "name": "focus-ring"
+        }
+      ]
+    },
+    {
+      "id": "905:7397",
+      "name": "Value=On, State=Disabled",
+      "nodes": [
+        {
+          "id": "905:7398",
+          "name": "state-layer"
+        },
+        {
+          "id": "905:7399",
+          "name": "label"
+        },
+        {
+          "id": "905:7400",
+          "name": "value-control"
+        },
+        {
+          "id": "905:7401",
+          "name": "off-label"
+        },
+        {
+          "id": "905:7402",
+          "name": "on-label"
+        },
+        {
+          "id": "905:7403",
+          "name": "track"
+        },
+        {
+          "id": "905:7404",
+          "name": "knob"
+        },
+        {
+          "id": "905:7405",
+          "name": "focus-ring"
+        }
+      ]
+    }
+  ],
+  "componentSetId": "906:7280",
+  "properties": {
+    "labelKey": "Label#906:0",
+    "onKey": "On Label#906:15",
+    "offKey": "Off Label#906:30"
+  },
+  "variantIds": [
+    "905:7280",
+    "905:7289",
+    "905:7298",
+    "905:7307",
+    "905:7316",
+    "905:7325",
+    "905:7334",
+    "905:7343",
+    "905:7352",
+    "905:7361",
+    "905:7370",
+    "905:7379",
+    "905:7388",
+    "905:7397"
+  ],
+  "propertyValidation": {
+    "boundTextNodes": [
+      {
+        "id": "905:7345",
+        "name": "label"
+      },
+      {
+        "id": "905:7348",
+        "name": "on-label"
+      },
+      {
+        "id": "905:7347",
+        "name": "off-label"
+      },
+      {
+        "id": "905:7354",
+        "name": "label"
+      },
+      {
+        "id": "905:7357",
+        "name": "on-label"
+      },
+      {
+        "id": "905:7356",
+        "name": "off-label"
+      },
+      {
+        "id": "905:7363",
+        "name": "label"
+      },
+      {
+        "id": "905:7366",
+        "name": "on-label"
+      },
+      {
+        "id": "905:7365",
+        "name": "off-label"
+      },
+      {
+        "id": "905:7372",
+        "name": "label"
+      },
+      {
+        "id": "905:7375",
+        "name": "on-label"
+      },
+      {
+        "id": "905:7374",
+        "name": "off-label"
+      },
+      {
+        "id": "905:7381",
+        "name": "label"
+      },
+      {
+        "id": "905:7384",
+        "name": "on-label"
+      },
+      {
+        "id": "905:7383",
+        "name": "off-label"
+      },
+      {
+        "id": "905:7390",
+        "name": "label"
+      },
+      {
+        "id": "905:7393",
+        "name": "on-label"
+      },
+      {
+        "id": "905:7392",
+        "name": "off-label"
+      },
+      {
+        "id": "905:7399",
+        "name": "label"
+      },
+      {
+        "id": "905:7402",
+        "name": "on-label"
+      },
+      {
+        "id": "905:7401",
+        "name": "off-label"
+      }
+    ],
+    "axes": {
+      "Value": {
+        "values": [
+          "Off",
+          "On"
+        ]
+      },
+      "State": {
+        "values": [
+          "Default",
+          "Hover",
+          "Pressed",
+          "Focus",
+          "HoverFocus",
+          "PressedFocus",
+          "Disabled"
+        ]
+      }
+    },
+    "properties": {
+      "Label#906:0": {
+        "type": "TEXT",
+        "defaultValue": "화면 흔들림"
+      },
+      "On Label#906:15": {
+        "type": "TEXT",
+        "defaultValue": "켬"
+      },
+      "Off Label#906:30": {
+        "type": "TEXT",
+        "defaultValue": "끔"
+      },
+      "Value": {
+        "type": "VARIANT",
+        "defaultValue": "Off",
+        "variantOptions": [
+          "Off",
+          "On"
+        ]
+      },
+      "State": {
+        "type": "VARIANT",
+        "defaultValue": "Default",
+        "variantOptions": [
+          "Default",
+          "Hover",
+          "Pressed",
+          "Focus",
+          "HoverFocus",
+          "PressedFocus",
+          "Disabled"
+        ]
+      }
+    }
+  },
+  "headerNodes": [
+    {
+      "id": "906:7281",
+      "name": "Text"
+    },
+    {
+      "id": "906:7282",
+      "name": "Text"
+    },
+    {
+      "id": "906:7283",
+      "name": "Text"
+    },
+    {
+      "id": "906:7284",
+      "name": "Text"
+    },
+    {
+      "id": "906:7285",
+      "name": "Text"
+    },
+    {
+      "id": "906:7286",
+      "name": "Text"
+    },
+    {
+      "id": "906:7287",
+      "name": "Text"
+    },
+    {
+      "id": "906:7288",
+      "name": "Text"
+    },
+    {
+      "id": "906:7289",
+      "name": "Text"
+    },
+    {
+      "id": "906:7290",
+      "name": "Text"
+    }
+  ],
+  "repairOff": {
+    "repaired": [
+      {
+        "id": "905:7280",
+        "nodes": [
+          "905:7281",
+          "905:7282",
+          "905:7283",
+          "905:7284",
+          "905:7285",
+          "905:7286",
+          "905:7287",
+          "905:7288"
+        ]
+      },
+      {
+        "id": "905:7289",
+        "nodes": [
+          "905:7290",
+          "905:7291",
+          "905:7292",
+          "905:7293",
+          "905:7294",
+          "905:7295",
+          "905:7296",
+          "905:7297"
+        ]
+      },
+      {
+        "id": "905:7298",
+        "nodes": [
+          "905:7299",
+          "905:7300",
+          "905:7301",
+          "905:7302",
+          "905:7303",
+          "905:7304",
+          "905:7305",
+          "905:7306"
+        ]
+      },
+      {
+        "id": "905:7307",
+        "nodes": [
+          "905:7308",
+          "905:7309",
+          "905:7310",
+          "905:7311",
+          "905:7312",
+          "905:7313",
+          "905:7314",
+          "905:7315"
+        ]
+      },
+      {
+        "id": "905:7316",
+        "nodes": [
+          "905:7317",
+          "905:7318",
+          "905:7319",
+          "905:7320",
+          "905:7321",
+          "905:7322",
+          "905:7323",
+          "905:7324"
+        ]
+      },
+      {
+        "id": "905:7325",
+        "nodes": [
+          "905:7326",
+          "905:7327",
+          "905:7328",
+          "905:7329",
+          "905:7330",
+          "905:7331",
+          "905:7332",
+          "905:7333"
+        ]
+      },
+      {
+        "id": "905:7334",
+        "nodes": [
+          "905:7335",
+          "905:7336",
+          "905:7337",
+          "905:7338",
+          "905:7339",
+          "905:7340",
+          "905:7341",
+          "905:7342"
+        ]
+      }
+    ],
+    "opacityUnits": "Figma FLOAT: 4 / 8 percent → node opacity 0.04 / 0.08"
+  },
+  "repairOn": {
+    "repaired": [
+      {
+        "id": "905:7343",
+        "nodes": [
+          "905:7344",
+          "905:7345",
+          "905:7346",
+          "905:7347",
+          "905:7348",
+          "905:7349",
+          "905:7350",
+          "905:7351"
+        ]
+      },
+      {
+        "id": "905:7352",
+        "nodes": [
+          "905:7353",
+          "905:7354",
+          "905:7355",
+          "905:7356",
+          "905:7357",
+          "905:7358",
+          "905:7359",
+          "905:7360"
+        ]
+      },
+      {
+        "id": "905:7361",
+        "nodes": [
+          "905:7362",
+          "905:7363",
+          "905:7364",
+          "905:7365",
+          "905:7366",
+          "905:7367",
+          "905:7368",
+          "905:7369"
+        ]
+      },
+      {
+        "id": "905:7370",
+        "nodes": [
+          "905:7371",
+          "905:7372",
+          "905:7373",
+          "905:7374",
+          "905:7375",
+          "905:7376",
+          "905:7377",
+          "905:7378"
+        ]
+      },
+      {
+        "id": "905:7379",
+        "nodes": [
+          "905:7380",
+          "905:7381",
+          "905:7382",
+          "905:7383",
+          "905:7384",
+          "905:7385",
+          "905:7386",
+          "905:7387"
+        ]
+      },
+      {
+        "id": "905:7388",
+        "nodes": [
+          "905:7389",
+          "905:7390",
+          "905:7391",
+          "905:7392",
+          "905:7393",
+          "905:7394",
+          "905:7395",
+          "905:7396"
+        ]
+      },
+      {
+        "id": "905:7397",
+        "nodes": [
+          "905:7398",
+          "905:7399",
+          "905:7400",
+          "905:7401",
+          "905:7402",
+          "905:7403",
+          "905:7404",
+          "905:7405"
+        ]
+      }
+    ]
+  },
+  "transformFix0": [
+    {
+      "id": "905:7281",
+      "row": {
+        "x": 140616,
+        "y": 176,
+        "width": 440,
+        "height": 48
+      },
+      "overlay": {
+        "x": 140616,
+        "y": 176,
+        "width": 440,
+        "height": 48
+      }
+    },
+    {
+      "id": "905:7290",
+      "row": {
+        "x": 140616,
+        "y": 256,
+        "width": 440,
+        "height": 48
+      },
+      "overlay": {
+        "x": 140616,
+        "y": 256,
+        "width": 440,
+        "height": 48
+      }
+    },
+    {
+      "id": "905:7299",
+      "row": {
+        "x": 140616,
+        "y": 336,
+        "width": 440,
+        "height": 48
+      },
+      "overlay": {
+        "x": 140616,
+        "y": 336,
+        "width": 440,
+        "height": 48
+      }
+    },
+    {
+      "id": "905:7308",
+      "row": {
+        "x": 140616,
+        "y": 416,
+        "width": 440,
+        "height": 48
+      },
+      "overlay": {
+        "x": 140616,
+        "y": 416,
+        "width": 440,
+        "height": 48
+      }
+    },
+    {
+      "id": "905:7317",
+      "row": {
+        "x": 140616,
+        "y": 496,
+        "width": 440,
+        "height": 48
+      },
+      "overlay": {
+        "x": 140616,
+        "y": 496,
+        "width": 440,
+        "height": 48
+      }
+    },
+    {
+      "id": "905:7326",
+      "row": {
+        "x": 140616,
+        "y": 576,
+        "width": 440,
+        "height": 48
+      },
+      "overlay": {
+        "x": 140616,
+        "y": 576,
+        "width": 440,
+        "height": 48
+      }
+    },
+    {
+      "id": "905:7335",
+      "row": {
+        "x": 140616,
+        "y": 656,
+        "width": 440,
+        "height": 48
+      },
+      "overlay": {
+        "x": 140616,
+        "y": 656,
+        "width": 440,
+        "height": 48
+      }
+    }
+  ],
+  "transformFix7": [
+    {
+      "id": "905:7344",
+      "row": {
+        "x": 141080,
+        "y": 176,
+        "width": 440,
+        "height": 48
+      },
+      "overlay": {
+        "x": 141080,
+        "y": 176,
+        "width": 440,
+        "height": 48
+      }
+    },
+    {
+      "id": "905:7353",
+      "row": {
+        "x": 141080,
+        "y": 256,
+        "width": 440,
+        "height": 48
+      },
+      "overlay": {
+        "x": 141080,
+        "y": 256,
+        "width": 440,
+        "height": 48
+      }
+    },
+    {
+      "id": "905:7362",
+      "row": {
+        "x": 141080,
+        "y": 336,
+        "width": 440,
+        "height": 48
+      },
+      "overlay": {
+        "x": 141080,
+        "y": 336,
+        "width": 440,
+        "height": 48
+      }
+    },
+    {
+      "id": "905:7371",
+      "row": {
+        "x": 141080,
+        "y": 416,
+        "width": 440,
+        "height": 48
+      },
+      "overlay": {
+        "x": 141080,
+        "y": 416,
+        "width": 440,
+        "height": 48
+      }
+    },
+    {
+      "id": "905:7380",
+      "row": {
+        "x": 141080,
+        "y": 496,
+        "width": 440,
+        "height": 48
+      },
+      "overlay": {
+        "x": 141080,
+        "y": 496,
+        "width": 440,
+        "height": 48
+      }
+    },
+    {
+      "id": "905:7389",
+      "row": {
+        "x": 141080,
+        "y": 576,
+        "width": 440,
+        "height": 48
+      },
+      "overlay": {
+        "x": 141080,
+        "y": 576,
+        "width": 440,
+        "height": 48
+      }
+    },
+    {
+      "id": "905:7398",
+      "row": {
+        "x": 141080,
+        "y": 656,
+        "width": 440,
+        "height": 48
+      },
+      "overlay": {
+        "x": 141080,
+        "y": 656,
+        "width": 440,
+        "height": 48
+      }
+    }
+  ],
+  "qaId": "914:7280",
+  "usageNodes": [
+    {
+      "id": "914:7280",
+      "name": "Frame"
+    },
+    {
+      "id": "914:7281",
+      "name": "Text"
+    },
+    {
+      "id": "914:7282",
+      "name": "Text"
+    },
+    {
+      "id": "914:7283",
+      "name": "Text"
+    },
+    {
+      "id": "914:7284",
+      "name": "Text"
+    },
+    {
+      "id": "914:7285",
+      "name": "KO · Default"
+    },
+    {
+      "id": "914:7294",
+      "name": "EN · Default"
+    },
+    {
+      "id": "914:7303",
+      "name": "KO · Long Focus"
+    },
+    {
+      "id": "914:7312",
+      "name": "EN · Long Focus"
+    }
+  ],
+  "disabledUsageNodes": [
+    {
+      "id": "914:7321",
+      "name": "Text"
+    },
+    {
+      "id": "914:7322",
+      "name": "KO · Disabled"
+    },
+    {
+      "id": "914:7331",
+      "name": "EN · Disabled"
+    },
+    {
+      "id": "914:7340",
+      "name": "Text"
+    },
+    {
+      "id": "914:7341",
+      "name": "Text"
+    },
+    {
+      "id": "914:7342",
+      "name": "Text"
+    }
+  ],
+  "koLongUpdate": {
+    "updated": "914:7303",
+    "text": "게임 플레이 중 카메라 흔들림 효과를 줄이기",
+    "size": [
+      440,
+      72
+    ]
+  },
+  "qaValidation": {
+    "variantCount": 14,
+    "uniqueVariants": 14,
+    "instances": [
+      {
+        "id": "914:7285",
+        "name": "KO · Default",
+        "width": 440,
+        "height": 48,
+        "label": "카메라 흔들림"
+      },
+      {
+        "id": "914:7294",
+        "name": "EN · Default",
+        "width": 440,
+        "height": 48,
+        "label": "Camera shake"
+      },
+      {
+        "id": "914:7303",
+        "name": "KO · Long Focus",
+        "width": 440,
+        "height": 72,
+        "label": "게임 플레이 중 카메라 흔들림 효과를 줄이기"
+      },
+      {
+        "id": "914:7312",
+        "name": "EN · Long Focus",
+        "width": 440,
+        "height": 100,
+        "label": "Reduce camera movement and screen shake during gameplay"
+      },
+      {
+        "id": "914:7322",
+        "name": "KO · Disabled",
+        "width": 440,
+        "height": 48,
+        "label": "컨트롤러 진동"
+      },
+      {
+        "id": "914:7331",
+        "name": "EN · Disabled",
+        "width": 440,
+        "height": 48,
+        "label": "Controller vibration"
+      }
+    ],
+    "violations": [],
+    "contrast": {
+      "navyIvory": 13.89,
+      "navyYellow": 11.05,
+      "navyPressed": 11.93,
+      "disabledLabelIvory": 7.66,
+      "disabledKnobSurface": 5.59
+    },
+    "states": [
+      {
+        "name": "Value=Off, State=Default",
+        "overlayVisible": false,
+        "overlayOpacity": 0.03999999910593033,
+        "focus": false,
+        "knobX": 4
+      },
+      {
+        "name": "Value=Off, State=Hover",
+        "overlayVisible": true,
+        "overlayOpacity": 0.03999999910593033,
+        "focus": false,
+        "knobX": 4
+      },
+      {
+        "name": "Value=Off, State=Pressed",
+        "overlayVisible": true,
+        "overlayOpacity": 0.07999999821186066,
+        "focus": false,
+        "knobX": 4
+      },
+      {
+        "name": "Value=Off, State=Focus",
+        "overlayVisible": false,
+        "overlayOpacity": 0.03999999910593033,
+        "focus": true,
+        "knobX": 4
+      },
+      {
+        "name": "Value=Off, State=HoverFocus",
+        "overlayVisible": true,
+        "overlayOpacity": 0.03999999910593033,
+        "focus": true,
+        "knobX": 4
+      },
+      {
+        "name": "Value=Off, State=PressedFocus",
+        "overlayVisible": true,
+        "overlayOpacity": 0.07999999821186066,
+        "focus": true,
+        "knobX": 4
+      },
+      {
+        "name": "Value=Off, State=Disabled",
+        "overlayVisible": false,
+        "overlayOpacity": 0.03999999910593033,
+        "focus": false,
+        "knobX": 4
+      },
+      {
+        "name": "Value=On, State=Default",
+        "overlayVisible": false,
+        "overlayOpacity": 0.03999999910593033,
+        "focus": false,
+        "knobX": 28
+      },
+      {
+        "name": "Value=On, State=Hover",
+        "overlayVisible": true,
+        "overlayOpacity": 0.03999999910593033,
+        "focus": false,
+        "knobX": 28
+      },
+      {
+        "name": "Value=On, State=Pressed",
+        "overlayVisible": true,
+        "overlayOpacity": 0.07999999821186066,
+        "focus": false,
+        "knobX": 28
+      },
+      {
+        "name": "Value=On, State=Focus",
+        "overlayVisible": false,
+        "overlayOpacity": 0.03999999910593033,
+        "focus": true,
+        "knobX": 28
+      },
+      {
+        "name": "Value=On, State=HoverFocus",
+        "overlayVisible": true,
+        "overlayOpacity": 0.03999999910593033,
+        "focus": true,
+        "knobX": 28
+      },
+      {
+        "name": "Value=On, State=PressedFocus",
+        "overlayVisible": true,
+        "overlayOpacity": 0.07999999821186066,
+        "focus": true,
+        "knobX": 28
+      },
+      {
+        "name": "Value=On, State=Disabled",
+        "overlayVisible": false,
+        "overlayOpacity": 0.03999999910593033,
+        "focus": false,
+        "knobX": 28
+      }
+    ],
+    "tokenCount": 17,
+    "missingCodeSyntax": 0,
+    "prototypeReactions": 0
+  },
+  "phase": "phase4",
+  "status": "design_approved_integration_pending",
+  "completedSteps": [
+    "P0.a",
+    "P0.b",
+    "P0.c",
+    "P0.d",
+    "P0.e",
+    "P0.f",
+    "P1.a",
+    "P1.b",
+    "P1.c",
+    "P2.a",
+    "P2.b",
+    "P3.a",
+    "P3.b",
+    "P3.c",
+    "P3.d",
+    "P4.a",
+    "P4.b",
+    "P4.c"
+  ],
+  "userApproval": {
+    "productionPlan": true,
+    "finalDesign": true,
+    "finalDesignDate": "2026-09-08",
+    "finalDesignEvidence": "확정 단계로 이어가자",
+    "gitIntegrationAuthorized": true
+  },
+  "artifacts": [
+    "GetOut_Switch_v1_plan.md",
+    "GetOut_Switch_v1_spec.md",
+    "GetOut_Switch_v1_qa.md",
+    "GetOut_Switch_v1_states.png",
+    "GetOut_Switch_v1_ko_en.png",
+    "GetOut_Switch_v1_guide.png"
+  ]
+}

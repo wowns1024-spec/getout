@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9620f8c34305754d8cc9a7e49e852d9, type: 3}
+  m_Name: ThiefEquipmentEn
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.StringTable
+  m_LocaleId:
+    m_Code: en
+  m_SharedData: {fileID: 11400000, guid: 492798498024516458a71ecc69dbe53b, type: 2}
+  m_Metadata:
+    m_Items: []
+  m_TableData:
+  - m_Id: 1166397440
+    m_Localized: Thief
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1199951872
+    m_Localized: Awaiting ownership
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1199951873
+    m_Localized: No equipment
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1199951874
+    m_Localized: Awaiting use status
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1199951875
+    m_Localized: "{0} / {1} \xB7 {2}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 749858273480704
+    m_Localized: No money bag
+    m_Metadata:
+      m_Items: []
+  - m_Id: 749858323812352
+    m_Localized: Money bag dropped
+    m_Metadata:
+      m_Items: []
+  - m_Id: 749858328006656
+    m_Localized: Carrying money bag
+    m_Metadata:
+      m_Items: []
+  - m_Id: 749858328006657
+    m_Localized: A teammate is carrying it
+    m_Metadata:
+      m_Items: []
+  - m_Id: 749858328006658
+    m_Localized: Money bag taken out
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1199951878
+    m_Localized: Attack/equipment blocked
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1199951879
+    m_Localized: Escape now
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1199951880
+    m_Localized: Less than a minute until escape closes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1199951881
+    m_Localized: -25%
+    m_Metadata:
+      m_Items: []
+  references:
+    version: 2
+    RefIds: []

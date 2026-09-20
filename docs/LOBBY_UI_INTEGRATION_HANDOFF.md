@@ -53,7 +53,7 @@ Network 담당자가 제공한 얇은 바인더를 같은 루트에 추가했다
 | `PlayerListChanged` | `PresentPlayers(players)` — Network가 전달한 순서를 그대로 사용 |
 | `PermissionsChanged` | `PresentPermissions(permissions)` |
 | `CountdownTicked` | `PresentCountdownTick(seconds)` |
-| `CountdownAborted` | `PresentCountdownAborted(reason)` — enum을 UI가 한영 문구로 변환 |
+| `CountdownAborted` | `PresentCountdownAborted(reason)` — enum을 UI가 한영 문구로 변환. 사유는 `NotEnoughPlayers`(머릿수 부족 또는 집주인 이탈)와 `SceneTransitionFailed`(씬 전환 실패) 둘이다. 뒤엣것은 `GameSceneTransitionRequested` 뒤에 오므로 UI가 전환 오버레이도 내린다 (S15P21E101-459) |
 | `FinalRoleAssigned` | `PresentFinalRole(role, wasRandomlyAssigned)` |
 | `GameSceneTransitionRequested` | `PresentGameSceneTransitionRequested()` 후 Network 전환 코드가 Game 씬 로드 |
 | `LobbyExited` | `PresentLobbyExited(reason)` |
