@@ -156,6 +156,15 @@ namespace GetOut.Network
         private bool _transformWarned;
 
         /// <summary>
+        /// 역할 수신자 경고를 한 번만 내기 위한 표시.
+        ///
+        /// <b>경고는 역할이 정해진 스폰에서만 낸다.</b> 로비 스폰은 언제나
+        /// <see cref="FinalRole.Unassigned"/> 라서, 거기서도 내면 매 판 처음 다섯 줄이
+        /// 「역할을 못 넣었다」로 채워진다 — 정작 문제인 경기 씬 줄이 그 사이에 묻힌다.
+        /// </summary>
+        private bool _roleReceiverWarned;
+
+        /// <summary>
         /// 같은 역할 칸끼리 자리를 맞바꿀 때 쓰는 씨앗. <b>씬이 바뀔 때 한 번만 새로 뽑는다.</b>
         ///
         /// <para>
@@ -257,7 +266,11 @@ namespace GetOut.Network
                 position,
                 rotation,
                 player,
-                onBeforeSpawned: (spawnRunner, spawned) => ApplySpawnPose(spawned, position, rotation),
+                onBeforeSpawned: (spawnRunner, spawned) =>
+                {
+                    ApplySpawnPose(spawned, position, rotation);
+                    ApplySpawnRole(spawned, player);
+                },
                 onCompleted: operation => HandleSpawnCompleted(operation, player));
         }
 
@@ -295,6 +308,173 @@ namespace GetOut.Network
 
             if (wasEnabled) { controller.enabled = true; }
         }
+
+        /// <summary>
+        /// 스폰될 아바타에 그 사람의 확정 역할을 넣는다.
+        /// <b>스폰이 네트워크에 올라가기 직전에 불린다.</b>
+        ///
+        /// <para>
+        /// <b>이 콜백 안이어야 한다.</b> 여기서 넣은 값은 스폰 스냅샷에 실려 모든 피어에
+        /// <b>첫 상태</b>로 간다 — 받는 쪽이 <c>Spawned()</c> 에서 바로 읽을 수 있다.
+        /// 스폰이 끝난 뒤에 넣으면 그 값이 한 박자 뒤에 도착해서, 그동안 아바타가 틀린
+        /// 외형으로 한 프레임 보인다. 2피어로 확인했다 (2026-09-18) — 이 콜백이 돌지 않는
+        /// 클라이언트에서도 두 아바타가 서로 다른 값을 정확히 갖고 있었다.
+        /// </para>
+        ///
+        /// <para>
+        /// ★ <b>로비 스폰에서는 <see cref="FinalRole.Unassigned"/> 가 들어간다.</b> 역할은
+        /// 경기 씬 로드에서 정해지기 때문이다. <b>안 부르는 것이 아니라 그 값으로 부른다</b> —
+        /// 받는 쪽이 「아직 안 왔다」와 「이 오브젝트는 역할을 안 갖는다」를 가르지 않아도
+        /// 되게 하려는 것이다. 로비 아바타는 경기 씬으로 넘어가지 않고 거기서 새로
+        /// 스폰되므로, 그 값이 나중에 채워지는 일은 없다.
+        /// </para>
+        /// </summary>
+        private void ApplySpawnRole(NetworkObject spawned, PlayerRef player)
+        {
+            var role = _resolveRole(player);
+
+            var receivers = CollectReceivers(spawned);
+
+            ApplyRoleToAll(receivers, role);
+
+            WarnIfNoRoleReceiver(receivers.Count, role, spawned);
+        }
+
+        /// <summary>
+        /// 스폰되는 <b>이 오브젝트가 직접 들고 있는</b> 수신자만 모은다.
+        ///
+        /// <para>
+        /// <b>자식 중에 다른 <see cref="NetworkObject"/> 가 있으면 건너뛴다.</b>
+        /// <c>GetComponentsInChildren</c> 은 그 경계를 모르므로, 거르지 않으면 <b>아직
+        /// 스폰되지 않은 남의 네트워크 오브젝트</b>의 복제 상태에 쓰게 된다. 지금 아바타
+        /// 프리팹에는 <c>NetworkObject</c> 가 하나뿐이라 걸러도 결과가 같지만, 손에 드는
+        /// 물건 같은 것이 중첩으로 붙는 날 조용히 깨지는 자리다 (/code-review 2026-09-18).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>비활성 자식까지 본다.</b> 역할로 갈리는 외형은 꺼둔 채 스폰될 수 있다.
+        /// </para>
+        /// </summary>
+        private static List<ISpawnRoleReceiver> CollectReceivers(NetworkObject spawned)
+        {
+            var found = spawned.GetComponentsInChildren<ISpawnRoleReceiver>(true);
+
+            var owned = new List<ISpawnRoleReceiver>(found.Length);
+
+            for (var i = 0; i < found.Length; i++)
+            {
+                if (found[i] is Component component == false) { continue; }
+
+                // 자기 자신부터 위로 올라가며 가장 가까운 NetworkObject 를 찾는다.
+                // 그것이 지금 스폰되는 오브젝트일 때만 우리 것이다.
+                if (component.GetComponentInParent<NetworkObject>(true) != spawned) { continue; }
+
+                owned.Add(found[i]);
+            }
+
+            return owned;
+        }
+
+        /// <summary>
+        /// 받은 수신자 전부에게 같은 역할을 넘긴다.
+        ///
+        /// <para>
+        /// <b>찾는 일과 넣는 일을 가른 이유는 여기가 잴 수 있는 자리이기 때문이다.</b>
+        /// 찾는 쪽(<c>GetComponentsInChildren</c>)은 씬과 프리팹이 있어야 돌지만,
+        /// 이쪽은 유니티 타입을 받지 않아 표로 잴 수 있다.
+        /// </para>
+        ///
+        /// <para>
+        /// 수신자가 없으면 아무 일도 하지 않는다. <b>이 계약이 먼저 들어가고 구현이
+        /// 나중에 와도 스폰은 그대로 된다</b> — 없는 것은 실패가 아니라 아직 안 온 것이다.
+        /// </para>
+        ///
+        /// <para>
+        /// ★ <b>한 수신자가 던진 예외를 여기서 잡는다.</b> 이 함수는 <c>onBeforeSpawned</c>
+        /// 안에서 돌고, 구현은 다른 모듈의 코드다.
+        /// </para>
+        ///
+        /// <para>
+        /// ⚠️ <b>스폰이 깨지는 것을 막으려는 것이 아니다 — 그건 안 깨진다.</b>
+        /// 리뷰에서 「예외가 새면 <see cref="Spawn"/> 이 찍어둔 <c>_requested</c> 가 남아
+        /// 그 사람이 같은 경기 안에서 다시 세워지지 않는다」고 적었는데,
+        /// <b>2026-09-18 실측에서 틀린 것으로 나왔다</b> — Fusion 이 자기 콜백 호출부
+        /// (<c>InvokeBeforeSpawnedCallbacks</c>) 안에서 예외를 잡고 스폰을 계속한다.
+        /// 격리를 뺀 빌드에서도 16ms 뒤에 <c>Spawned</c> 가 돌았고 스폰 실패 로그는 0건이었다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>그래서 이 <c>catch</c> 가 하는 일은 둘이다.</b>
+        /// ① Fusion 이 남기는 줄에는 <b>누가 무슨 역할을 받다가 터졌는지가 없다</b> —
+        /// 그 줄을 우리가 쓴다.
+        /// ② Fusion 이 앞으로도 삼킨다는 보장은 우리 것이 아니다. 버전에 걸린 동작이다.
+        /// <b>버티는 근거가 「몸을 못 갖는다」가 아니라는 것을 적어 둔다</b> —
+        /// 그 근거로 알고 있으면 다음 사람이 이 자리를 지울 때 엉뚱한 것을 센다.
+        /// </para>
+        /// </summary>
+        public static void ApplyRoleToAll(IReadOnlyList<ISpawnRoleReceiver> receivers, FinalRole role)
+        {
+            if (receivers == null) { return; }
+
+            for (var i = 0; i < receivers.Count; i++)
+            {
+                var receiver = receivers[i];
+
+                if (receiver == null) { continue; }
+
+                try
+                {
+                    receiver.ApplySpawnRole(role);
+                }
+                catch (Exception exception)
+                {
+                    // 삼키지 않는다 — 조용히 넘기면 역할이 안 선 이유가 아무 데도 안 남는다.
+                    // 다만 이 스폰은 계속 간다. 뒤에 남은 수신자도 받아야 한다.
+                    Debug.LogError(
+                        $"{receiver.GetType().Name} 이 역할({role})을 받다가 예외를 던졌습니다. " +
+                        $"이 아바타의 역할이 서지 않았습니다. 스폰은 그대로 진행합니다.\n{exception}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// 역할이 정해졌는데 받을 사람이 없으면 한 번 알린다.
+        ///
+        /// <para>
+        /// <b><see cref="FinalRole.Unassigned"/> 에서는 내지 않는다.</b> 로비 스폰이 언제나
+        /// 그 값이라, 거기서도 내면 매 판 처음 다섯 줄이 이 경고로 채워지고 정작 문제인
+        /// 경기 씬 줄이 묻힌다. <b>역할이 있는데 못 넣은 것만 결함이다.</b>
+        /// </para>
+        /// </summary>
+        private void WarnIfNoRoleReceiver(int receiverCount, FinalRole role, NetworkObject spawned)
+        {
+            if (ShouldWarnNoReceiver(receiverCount, role, _roleReceiverWarned) == false) { return; }
+
+            _roleReceiverWarned = true;
+
+            Debug.LogWarning(
+                $"스폰된 아바타 '{spawned.name}' 에 {nameof(ISpawnRoleReceiver)} 구현이 없어 " +
+                $"역할({role})을 넣지 못했습니다. 역할로 갈리는 외형·체력이 서지 않습니다. " +
+                "아바타 컴포넌트가 그 인터페이스를 구현해야 합니다 (Player 담당).",
+                spawned);
+        }
+
+        /// <summary>
+        /// 「받을 사람이 없다」를 알릴 차례인가. <b>조건 셋을 함수로 뺀 자리다.</b>
+        ///
+        /// <para>
+        /// 안에 두면 뒤집혀도 아무 테스트가 안 깨진다 — 로그를 안 세기 때문이다.
+        /// <c>Unassigned</c> 가드가 반대로 서면 <b>매 판 로비에서 다섯 줄이 나고
+        /// 정작 결함인 경우가 조용해진다</b>. 그 뒤집힘을 표로 잡는다 (/code-review 2026-09-18).
+        /// </para>
+        /// </summary>
+        /// <param name="receiverCount">이 아바타에서 찾은 수신자 수.</param>
+        /// <param name="role">넣으려던 역할.</param>
+        /// <param name="alreadyWarned">이미 한 번 알렸나. 매 스폰마다 내면 로그가 묻힌다.</param>
+        public static bool ShouldWarnNoReceiver(int receiverCount, FinalRole role, bool alreadyWarned)
+            => receiverCount == 0
+               && role != FinalRole.Unassigned
+               && alreadyWarned == false;
 
         /// <summary>
         /// 나간 사람의 오브젝트를 치운다.
