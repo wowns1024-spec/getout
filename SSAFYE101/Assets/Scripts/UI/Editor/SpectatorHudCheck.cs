@@ -12,6 +12,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -138,6 +139,11 @@ namespace GetOut.UI.Editor
                 var unsafeName = State("base"); unsafeName.Nickname = "<b>Player</b>\n\t"; source.Publish(unsafeName);
                 Check(Text(hud, "SpectatorNickname") == "<b>Player</b>" && !Part(hud, "SpectatorNickname").GetComponent<TMP_Text>().richText, "닉네임 태그 미해석·제어문자 제거");
                 source.Publish(State("base"));
+                // ⚠️ 여기서 만드는 것은 뷰만 떼어 시험하기 위한 받침대다. 뷰는 EventSystem 을
+                // 만들지 않고 남이 세운 것을 읽기만 하므로 이 자리에는 받침대가 필요하다.
+                // ★ 다만 이것이 「런타임에도 EventSystem 이 있다」를 뜻하지는 않는다 —
+                // 실제로 없었고, 도구가 이 줄로 그 조건을 대신 공급해 2026-09-21 까지 안 드러났다
+                // (Network 조사 보고). 런타임이 세우는지는 아래 S379 구간에서 따로 검사한다.
                 var eventSystem = EventSystem.current;
                 GameObject fixtureEvents = null;
                 if (eventSystem == null) { fixtureEvents = new GameObject("OfflineSpectatorEvents", typeof(EventSystem)); eventSystem = fixtureEvents.GetComponent<EventSystem>(); }
@@ -220,6 +226,26 @@ namespace GetOut.UI.Editor
                 Check(runtime.CurrentSnapshot.Availability == SpectatorTargetAvailability.Unready, "판정 미등록은 대상 없음과 구별");
                 services.RegisterSpectatorTargetCheck(predicate);
                 Check(runtime.SelectedTarget.Value == 2 && Subscribers() == before + 1, "등록 알림 즉시 재조회·본인/집주인 제외·명부 순서 첫 후보");
+
+                // ★ 런타임이 제 EventSystem 을 세우는지 (S15P21E101-397 후속).
+                // 이 검사가 없던 동안 그 자리가 비어 있었다 — 관전 진입 직후 EventSystem.current 가
+                // null 이라 버튼 값이 전부 살아 있는데도 「다음 ▶」이 눌리지 않았다(Network 보고 2026-09-21).
+                var runtimeEvents = runtime.GetComponentInChildren<EventSystem>(true);
+                Check(runtimeEvents != null && runtimeEvents.gameObject.activeInHierarchy && EventSystem.current == runtimeEvents,
+                    "관전 진입이 제 EventSystem 을 세운다");
+                Check(runtimeEvents.GetComponent<InputSystemUIInputModule>() != null, "관전 EventSystem 에 입력 모듈이 붙는다");
+                Check(runtimeEvents.currentSelectedGameObject == runtime.View.NextButton.gameObject, "대상이 서면 다음 버튼에 포커스");
+
+                // 남이 쥔 동안에는 갱신이 도로 빼앗지 않는다 (ESC 메뉴가 열려 있는 상황).
+                // 결과 화면·메뉴와 달리 관전의 Refresh 는 언어 전환·명부 갱신마다 불린다.
+                var borrowedEvents = new GameObject("OfflineBorrowedEvents", typeof(EventSystem)).GetComponent<EventSystem>();
+                runtimeEvents.enabled = false; EventSystem.current = borrowedEvents; borrowedEvents.SetSelectedGameObject(null);
+                runtime.SetPresentation(true, true, true, true);
+                Check(EventSystem.current == borrowedEvents && borrowedEvents.currentSelectedGameObject == null,
+                    "남이 쥔 EventSystem 과 그 포커스를 갱신이 빼앗지 않음");
+                UnityEngine.Object.DestroyImmediate(borrowedEvents.gameObject);
+                runtimeEvents.enabled = true; EventSystem.current = runtimeEvents;
+
                 int unchanged = selections; services.NotifySpectatorTargetsChanged();
                 Check(selections == unchanged, "동일 알림에 선택 사건 중복 없음");
                 runtime.View.NextButton.onClick.Invoke(); Check(runtime.SelectedTarget.Value == 3, "실제 다음 버튼→Source→새 선택");
@@ -284,7 +310,11 @@ namespace GetOut.UI.Editor
                 Check(!runtime.SelectedTarget.IsValid && !runtime.CurrentSnapshot.Active, "종료 뒤 후보 알림으로 관전 재진입하지 않음");
                 runtime.enabled = false;
                 Check(Subscribers() == before && !runtime.SelectedTarget.IsValid && !Part(runtime.View, "SpectatorBar").activeInHierarchy, "비활성 구독/선택/표시 정리");
+                // 화면을 접을 때 EventSystem 도 같이 내린다. 안 내리면 관전이 끝난 뒤에도
+                // 우리 것이 current 로 남아 결과 화면이 그것을 「직전 것」으로 저장한다.
+                Check(!runtimeEvents.gameObject.activeSelf, "비활성 시 제 EventSystem 도 내린다");
                 runtime.enabled = true; Check(Subscribers() == before + 1, "재활성 구독 한 번·현재값 재조회");
+                Check(runtimeEvents.gameObject.activeSelf, "재활성 시 제 EventSystem 을 되세운다");
                 UnityEngine.Object.Destroy(runtime.gameObject); runtime = null; await Task.Yield(); await Task.Yield();
                 Check(Subscribers() == before, "Runtime 파괴 시 서비스 구독 완전 해제");
                 File.WriteAllText(Path.Combine(directory, "checks.txt"), "B6 실제 NetworkServices 공개 등록/알림/조회 + Editor 명부 주입 + 제품 Source/Runtime, 16 captures. 실제 관전 진입/카메라/키 입력/네트워크 실기 아님.\n");
