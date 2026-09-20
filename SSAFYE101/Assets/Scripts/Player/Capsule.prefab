@@ -191,6 +191,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: GetOut.Player::GetOut.Player.PlayerMovementController
   settings: {fileID: 11400000, guid: 3259b47202e897b4a86f0d7e2d2f38f8, type: 2}
+  walkFootstepClips:
+  - {fileID: 8300000, guid: 64cbde3e134056a4a88a7f8195abb2bf, type: 3}
+  - {fileID: 8300000, guid: 52ac4d18a4413b746bf7f07a9df1d393, type: 3}
+  - {fileID: 8300000, guid: a6e184681fc39c04d81017b1ea47ac02, type: 3}
+  - {fileID: 8300000, guid: 4e53a6ab44bfdd34791eccff8a48305d, type: 3}
+  runFootstepClips:
+  - {fileID: 8300000, guid: a6e184681fc39c04d81017b1ea47ac02, type: 3}
+  - {fileID: 8300000, guid: ac5dd13766fcf5b448683c87b2711f39, type: 3}
+  - {fileID: 8300000, guid: 8ed2fd5111179694282b20b3a548a4c8, type: 3}
+  - {fileID: 8300000, guid: b1e353af9faa34847b161c12a7b82bca, type: 3}
+  walkStepDistance: 2.2
+  runStepDistance: 3
   attackSwingClip: {fileID: 7400000, guid: b25d4914b18445b2bb0f064c0ba81751, type: 2}
 --- !u!114 &4433578025599098476
 MonoBehaviour:
@@ -310,8 +322,15 @@ MonoBehaviour:
   _HeldSlotState: 0
   _HeldTrapKindState: 0
   _HeldEquipmentKindState: 0
+  _HasScissorsState:
+    RawValue: 0
+  _CableTieCountState: 0
   _AttackSequenceState: 0
   _AttackWeaponState: 0
+  _ApplyingCableTieState:
+    RawValue: 0
+  _IncapacitationCauseState: 0
+  _SeatSlotState: 0
   _OperatingSafeState:
     RawValue: 0
   _CanUseTrapsState:
@@ -340,6 +359,8 @@ MonoBehaviour:
     m_Bits: 0
   _sightProbeHeight: 1
   _ReplicatedElapsedSeconds: 0
+  _ReplicatedTotalSeconds: 0
+  _AttemptId: 0
   _rescueHoldSeconds: 3
   _restrainHoldSeconds: 3
   _maxInteractDistance: 3
