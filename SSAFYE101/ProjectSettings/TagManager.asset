@@ -3,7 +3,11 @@
 --- !u!78 &1
 TagManager:
   serializedVersion: 2
-  tags: []
+  tags:
+  - Floor_Wood
+  - Floor_Grass
+  - Floor_Gravel
+  - Floor_Concrete
   layers:
   - Default
   - TransparentFX
