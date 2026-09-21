@@ -993,8 +993,6 @@ namespace GetOut.Interaction.Network
             }
 
             bool hasGround = TryProbeGround(out Vector3 dropPoint);
-            Debug.Log(string.Format("[드롭] 바닥측정 결과={0} 자리={1} 내위치={2}",
-                hasGround, dropPoint.ToString("F2"), transform.position.ToString("F2")));
 
             if (_context.MoneyBag.CarrierId == actorId && _context.MoneyBagAuthority != null)
             {

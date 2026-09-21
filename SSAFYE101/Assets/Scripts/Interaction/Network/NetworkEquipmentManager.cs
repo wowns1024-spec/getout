@@ -74,17 +74,14 @@ namespace GetOut.Interaction.Network
             }
             if (!TryBuildSnapshot(requester, dropPosition, out ActorSnapshot snapshot))
             {
-                Debug.Log(string.Format("[드롭] 스냅샷 실패 — 종류={0} 자리={1}", kind, dropPosition.ToString("F2")));
                 return false;
             }
             EquipmentDropResult result = _context.Equipment.TryDrop(in snapshot, kind, hasValidGroundSpot);
             if (!result.Allowed)
             {
-                Debug.Log(string.Format("[드롭] 거부 종류={0} 사유={1} 바닥있음={2}", kind, result.Reason, hasValidGroundSpot));
                 _context.NotifyDenied(requester, InteractionDenial.EquipmentDrop(result.Reason));
                 return false;
             }
-            Debug.Log(string.Format("[드롭] 허가 종류={0} id={1} 자리={2}", kind, result.DroppedItemId, dropPosition.ToString("F2")));
             if (_context.Equipment.TryGetGroundItem(result.DroppedItemId, out EquipmentItem dropped))
             {
                 HostSpawnGroundItem(dropped, dropPosition);
@@ -179,7 +176,6 @@ namespace GetOut.Interaction.Network
             }
             authority.HostInitialize(item.ItemId, item.Kind);
             _groundItems[item.ItemId] = authority;
-            Debug.Log(string.Format("[바닥실물] 세움 id={0} 종류={1} 자리={2}", item.ItemId, item.Kind, position.ToString("F2")));
         }
 
         // 획득 확정 후 바닥 실물 어댑터가 부른다 — 매핑 정리와 디스폰을 한 곳에서.
