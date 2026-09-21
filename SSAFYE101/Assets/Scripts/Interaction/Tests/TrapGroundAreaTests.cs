@@ -79,5 +79,37 @@ namespace GetOut.Interaction.Tests
             // Ground 는 Floor 가 아니다 — 실내 바닥만 받는 종류(붕괴)는 마당에서 거부된다.
             Assert.IsFalse(new TrapDefinition(TrapKind.Collapse, 0.6f, TrapSurfaceKind.Floor, 1f, effect).Allows(ground));
         }
+
+        [Test]
+        public void 지형에_붙은_포장면은_지면이고_높은_소품은_아니다()
+        {
+            // TerrainCollider 는 TerrainData 가 필요하다 — 편집 모드에서 임시로 만든다.
+            var data = new TerrainData();
+            data.heightmapResolution = 33;
+            data.size = new Vector3(200f, 1f, 200f);
+            GameObject terrain = Terrain.CreateTerrainGameObject(data);
+            terrain.transform.position = new Vector3(-213.9f, 0f, -154.045f);   // 영역 중심 (-113.9, -54.045) 을 덮게
+            GameObject pavement = new GameObject("pavement(test)");
+            GameObject crate = new GameObject("crate(test)");
+            try
+            {
+                BoxCollider road = pavement.AddComponent<BoxCollider>();
+                pavement.transform.position = new Vector3(-113.9f, 0.05f, -54f);
+                road.size = new Vector3(4f, 0.1f, 4f);                          // 윗면 y=0.10 — 지형에서 0.1
+                BoxCollider top = crate.AddComponent<BoxCollider>();
+                crate.transform.position = new Vector3(-100f, 0.5f, -54f);
+                top.size = new Vector3(1f, 1f, 1f);                             // 윗면 y=1.0 — 지형에서 1.0
+                Physics.SyncTransforms();
+                Assert.AreEqual(TrapSurfaceKind.Ground, TrapSurface.Resolve(road, new Vector3(-113.9f, 0.10f, -54f)));
+                Assert.AreEqual(TrapSurfaceKind.None, TrapSurface.Resolve(top, new Vector3(-100f, 1.0f, -54f)));
+            }
+            finally
+            {
+                Object.DestroyImmediate(crate);
+                Object.DestroyImmediate(pavement);
+                Object.DestroyImmediate(terrain);
+                Object.DestroyImmediate(data);
+            }
+        }
     }
 }

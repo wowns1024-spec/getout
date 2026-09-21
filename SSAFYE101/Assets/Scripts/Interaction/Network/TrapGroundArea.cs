@@ -21,12 +21,19 @@ namespace GetOut.Interaction.Network
         [SerializeField] private Vector3 _center = Vector3.zero;
         [SerializeField] private Vector3 _size = new Vector3(10f, 40f, 10f);
         [SerializeField] private TrapSurfaceKind _kind = TrapSurfaceKind.Ground;
+        // <b>지면에 붙은 포장면도 지면이다</b>(사용자 지적 2026-09-22 "정문으로 들어오는 길 여긴 왜 안 깔려").
+        //
+        // 진입로·차도는 Terrain 이 아니라 그 위에 얹힌 메시라 분류가 없다. 분류 없는 표면 전부를 열면
+        // 화분·의자 같은 소품 윗면까지 지면이 되므로, <b>지형에서 이 높이 안에 있는 면</b>만 지면으로
+        // 본다 — 도로 메시는 지형 위 0.1m 안팎(실측 2026-09-22), 소품 윗면은 0.5m 를 넘는다.
+        [SerializeField, Min(0f)] private float _pavementHeightBand = 0.35f;
 
         private static readonly List<TrapGroundArea> Active = new List<TrapGroundArea>(2);
 
         public Vector3 Center => _center;
         public Vector3 Size => _size;
         public TrapSurfaceKind Kind => _kind;
+        public float PavementHeightBand => _pavementHeightBand;
 
         private void OnEnable()
         {
@@ -61,6 +68,20 @@ namespace GetOut.Interaction.Network
                 }
             }
             return TrapSurfaceKind.None;
+        }
+
+        // 그 점을 품는 영역을 돌려준다(없으면 null). 포장면 판정이 영역의 높이 허용치를 읽는 데 쓴다.
+        public static TrapGroundArea FindContaining(Vector3 point)
+        {
+            for (int i = 0; i < Active.Count; i++)
+            {
+                TrapGroundArea area = Active[i];
+                if (area != null && area.Contains(point))
+                {
+                    return area;
+                }
+            }
+            return null;
         }
 
         // 테스트·에디터 도구용 — 씬 로드 순서와 무관하게 직접 등록한다. OnEnable 과 같은 목록이다.
