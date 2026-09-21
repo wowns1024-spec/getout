@@ -37,7 +37,7 @@ namespace GetOut.UI.Editor
             var catalog = AssetDatabase.LoadAssetAtPath<TrapPreviewVisualCatalog>(path);
             if (catalog == null) { catalog = ScriptableObject.CreateInstance<TrapPreviewVisualCatalog>(); AssetDatabase.CreateAsset(catalog, path); }
             var entries = new System.Collections.Generic.List<TrapPreviewVisualCatalog.Entry>();
-            foreach (var kind in new[] { TrapKind.Lego, TrapKind.Banana, TrapKind.Slime, TrapKind.Punch, TrapKind.Collapse, TrapKind.Flour })
+            foreach (var kind in new[] { TrapKind.Lego, TrapKind.Banana, TrapKind.Slime, TrapKind.Punch, TrapKind.Collapse, TrapKind.Flour, TrapKind.Bounce })
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Interaction/PlacedTrap_" + kind + ".prefab");
                 // 비활성 Debris와 파티클은 설치 전 외형이 아니다. 스크립트를 실행하지 않고 시각 메시만 읽는다.
@@ -51,7 +51,7 @@ namespace GetOut.UI.Editor
                 }).ToArray();
                 if (parts.Length == 0) throw new InvalidOperationException("실물 메시 없음: " + kind);
                 entries.Add(new TrapPreviewVisualCatalog.Entry { Kind = kind, Parts = parts,
-                    ShowsDetectionSphere = kind is TrapKind.Lego or TrapKind.Banana or TrapKind.Slime or TrapKind.Collapse });
+                    ShowsDetectionSphere = kind is TrapKind.Lego or TrapKind.Banana or TrapKind.Slime or TrapKind.Collapse or TrapKind.Bounce });
             }
             catalog.SetEntries(entries.ToArray()); EditorUtility.SetDirty(catalog); AssetDatabase.SaveAssets();
             HudLocalizationCheck.WarmEditor();
@@ -198,7 +198,7 @@ namespace GetOut.UI.Editor
                 ((Behaviour)placeholder).enabled = false; Check(!PlaceholderVisible(), "임시 View OnDisable 원반 숨김");
                 ((Behaviour)placeholder).enabled = true; await Frames(); Check(PlaceholderVisible(), "임시 View 재활성 복원");
                 runtime.enabled = true; await Frames(); Check(view.IsVisible && !PlaceholderVisible(), "제품 UI 재활성 후 임시 원반 숨김");
-                foreach (var kind in new[] { TrapKind.Punch, TrapKind.Collapse, TrapKind.Flour })
+                foreach (var kind in new[] { TrapKind.Punch, TrapKind.Collapse, TrapKind.Flour, TrapKind.Bounce })
                 {
                     var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Interaction/PlacedTrap_" + kind + ".prefab");
                     var trigger = prefab.GetComponentsInChildren<SphereCollider>(true).First(c => c.isTrigger);
