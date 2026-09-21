@@ -20,13 +20,20 @@ namespace GetOut.Interaction.Network
 
         // 중력은 실제보다 세게 쓴다 — 약하면 공이 붕 떠서 느리게 내려오고, 좁은 대기 시간에
         // 주고받는 맛이 죽는다.
-        [SerializeField] private float _gravity = -20f;
+        [SerializeField] private float _gravity = -26f;
 
-        // 땅에 부딪힐 때 남기는 수직 속도 비율. 1 이면 영원히 튄다.
-        [SerializeField, Range(0f, 0.95f)] private float _bounce = 0.55f;
+        // 땅에 부딪힐 때 남기는 수직 속도 비율.
+        //
+        // <b>낮게 잡는다</b>(사용자 요청 2026-09-21 "땅에 딱 붙어서 굴러가는 느낌"). 0.55 는
+        // 농구공이라 계속 통통 튀어 떠 보인다. 잔디 위 축구공은 거의 안 튀고 바로 구른다.
+        [SerializeField, Range(0f, 0.95f)] private float _bounce = 0.32f;
 
         // 구를 때의 감속(m/s²). 이것이 0 이면 한 번 찬 공이 안 멈춘다.
-        [SerializeField, Min(0f)] private float _rollFriction = 2.4f;
+        [SerializeField, Min(0f)] private float _rollFriction = 3f;
+
+        // 땅에 닿아 있을 때 이 속도보다 느린 수직 운동은 지운다. 미세한 튐이 남으면
+        // 공이 바닥에서 파르르 떨며 떠 있는 것처럼 보인다.
+        [SerializeField, Min(0f)] private float _restVerticalSpeed = 2f;
 
         // 벽에 부딪힐 때 남기는 속도 비율.
         [SerializeField, Range(0f, 0.95f)] private float _wallBounce = 0.6f;
@@ -47,7 +54,10 @@ namespace GetOut.Interaction.Network
         [SerializeField, Min(0f)] private float _kickSpeedPan = 15f;
 
         // 때릴 때 섞어 주는 상승 성분. 0 이면 바닥으로만 굴러 심심하다.
-        [SerializeField, Range(0f, 1f)] private float _kickLift = 0.35f;
+        //
+        // <b>낮게 잡는다.</b> 0.35 면 칠 때마다 공이 떠서 날아다닌다 — 축구공은 낮게 깔려
+        // 굴러가야 쫓아가는 맛이 난다. 띄우려면 이 값만 올리면 된다.
+        [SerializeField, Range(0f, 1f)] private float _kickLift = 0.15f;
 
         // 조준선에서 이만큼 안에 있으면 맞는다. 근접 판정(MeleeCastRadius)과 같은 정도로 둔다.
         [SerializeField, Min(0.1f)] private float _kickCastRadius = 0.6f;
@@ -67,6 +77,10 @@ namespace GetOut.Interaction.Network
 
         [Networked] private Vector3 Velocity { get; set; }
         [Networked] private float IdleSeconds { get; set; }
+
+        // <b>구르는 회전도 복제한다.</b> 각 피어가 제 속도로 굴리면 무늬가 제각각 돌아가
+        // 같은 공으로 안 보인다. 회전은 Host 가 적분하고 NetworkTransform 이 나른다.
+        [Networked] private Quaternion Spin { get; set; }
 
         private Vector3 _home;
 
@@ -89,6 +103,7 @@ namespace GetOut.Interaction.Network
             }
             Velocity = Vector3.zero;
             IdleSeconds = 0f;
+            Spin = transform.rotation;
         }
 
         public override void Despawned(NetworkRunner runner, bool hasState)
@@ -130,8 +145,29 @@ namespace GetOut.Interaction.Network
                 velocity = Vector3.zero;
                 IdleSeconds = 0f;
             }
+            Roll(velocity, dt);
             transform.position = position;
+            transform.rotation = Spin;
             Velocity = velocity;
+        }
+
+        // <b>굴린다.</b> 미끄러지지 않고 구르는 공은 「접지점 속도 = 0」이라, 각속도가
+        // 속도 ÷ 반지름이고 축은 <b>진행 방향과 위쪽의 외적</b>이다. 그래서 오른쪽으로
+        // 가면 앞으로 넘어가듯 돈다 — 공식대로 두면 눈이 알아서 자연스럽다고 읽는다.
+        //
+        // 수직 속도는 빼고 잰다. 튀어 오르는 동안 위아래 성분까지 넣으면 공이 제자리에서
+        // 뒤집히는 것처럼 보인다.
+        private void Roll(Vector3 velocity, float dt)
+        {
+            Vector3 flat = new Vector3(velocity.x, 0f, velocity.z);
+            float speed = flat.magnitude;
+            if (speed < 0.01f || _radius <= 0.0001f)
+            {
+                return;   // 서 있으면 돌지 않는다
+            }
+            Vector3 axis = Vector3.Cross(Vector3.up, flat / speed);
+            float degrees = (speed / _radius) * Mathf.Rad2Deg * dt;
+            Spin = Quaternion.AngleAxis(degrees, axis) * Spin;
         }
 
         // <b>몸이 닿으면 밀려난다.</b> 아바타는 CharacterController 라 강체를 밀지 못하므로
@@ -192,29 +228,35 @@ namespace GetOut.Interaction.Network
             }
         }
 
-        // 바닥에 닿아 있으면 굴러가는 것으로 본다 — 미세한 튐을 죽이고 마찰을 건다.
+        // <b>바닥에 닿아 있으면 굴러가는 것으로 본다.</b> 접지 높이에 딱 앉히고, 남은 미세한
+        // 수직 운동을 지우고, 수평 속도에 마찰을 건다. 이 세 가지가 "떠 있는 느낌"을 없앤다.
         private void Settle(PhysicsScene physics, ref Vector3 position, ref Vector3 velocity, float dt)
         {
-            if (!physics.Raycast(position, Vector3.down, out RaycastHit ground, _radius + 0.2f, ~0,
+            // 반지름보다 조금 더 내려다본다 — 한 틱에 살짝 뜬 상태도 접지로 본다.
+            if (!physics.Raycast(position, Vector3.down, out RaycastHit ground, _radius + 0.3f, ~0,
                     QueryTriggerInteraction.Ignore))
             {
-                return;
+                return;   // 허공이다
             }
             float rest = ground.point.y + _radius;
             if (position.y > rest + 0.05f)
             {
-                return;   // 아직 떠 있다
+                return;   // 아직 떠 있다 — 중력에 맡긴다
             }
-            position.y = rest;
-            if (velocity.y < 0f)
+
+            position.y = rest;   // 접지 높이에 딱 앉힌다
+
+            // 위로든 아래로든, 남은 수직 운동이 작으면 지운다. Move 가 이미 반사해 둔 위쪽
+            // 성분도 여기서 함께 죽는다 — 그러지 않으면 작은 튐이 끝없이 이어진다.
+            if (Mathf.Abs(velocity.y) < _restVerticalSpeed)
             {
-                // 남은 수직 속도가 작으면 튀지 않고 눕는다.
-                velocity.y = -velocity.y * _bounce;
-                if (velocity.y < 1.2f)
-                {
-                    velocity.y = 0f;
-                }
+                velocity.y = 0f;
             }
+            else if (velocity.y < 0f)
+            {
+                velocity.y = -velocity.y * _bounce;
+            }
+
             Vector3 horizontal = new Vector3(velocity.x, 0f, velocity.z);
             float speed = horizontal.magnitude;
             if (speed <= 0.0001f)
