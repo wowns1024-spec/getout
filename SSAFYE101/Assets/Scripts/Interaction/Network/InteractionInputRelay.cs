@@ -398,6 +398,9 @@ namespace GetOut.Interaction.Network
             HeldItemHandView.GetOrAttach(gameObject);
             // 1인칭 팔 — 같은 이유로 자동 부착이다. 안에서 입력 권한자인지 가리고, 아니면 스스로 꺼진다.
             FirstPersonArmsView.GetOrAttach(gameObject);
+            // 총구 섬광·탄선 — 같은 이유로 자동 부착이다. 모든 피어에서 돈다:
+            // 공격 순번이 복제 상태라 남이 쏘는 것도 내 화면에 보여야 한다.
+            MuzzleFlashView.GetOrAttach(gameObject);
             // UI가 보내는 요청을 받는다(입력 권한자만).
             SubscribeUiRequests(true);
             if (!HasStateAuthority)
