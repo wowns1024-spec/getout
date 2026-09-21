@@ -140,6 +140,92 @@
 - [x] 캡처 확인 — 다섯 갈래가 아이콘·문구 모두 갈린다. 영어 최장 문구("Slammed into the ceiling")도
       1440 에서 넘치지 않는다(알약 폭이 두 줄 중 긴 쪽에 맞춰 늘어남). 하네스가 넘침·경계도 자동 검사.
 
+## Play 검증 — 피어 프로브 (2026-09-22 추가)
+오프라인 하네스는 스냅샷을 주입한다. 그래서 **Host 판정 → 원인 장부 → 복제 → 피드 → 알약**
+사슬이 한 번도 검증되지 않았다. 그 사슬만 보는 프로브를 만들었다.
+
+| 파일 | 역할 |
+|---|---|
+| `Assets/Scripts/UI/PersonalStatusPeerProbe.cs` | 관찰·자극. `GETOUT_UI_STATUS_PEER && DEVELOPMENT_BUILD` 로 잠김 |
+| `Assets/Scripts/UI/Editor/PersonalStatusPeerBuild.cs` | 전용 Development 빌드(로비 프로브 define 도 같이 넣는다) |
+| `docs/Run-PersonalStatusPeerProbe.ps1` | 피어 2개 구동·판정·요약 |
+
+**설계에서 지킨 것**
+- **자극은 제품 입구로.** 함정 실물을 실제로 스폰하고 `HostReportOverlap` 으로 발동시킨다 →
+  `TrapActivationRule` · `HostApplyStatus` 가 실제로 돌고 그 안의 `TrapCauseMapping` 이 검증 대상이 된다.
+  원인을 프로브가 만들어 넣으면 검증하려던 그 줄을 건너뛴다.
+- **설치 조작은 흉내 내지 않는다.** 조준·2초 홀드·표면 판정은 이 검증 대상이 아니다. 장부 기록 +
+  실물 스폰으로 **설치 완료 시점의 상태**만 만든다(제품 완료 경로가 하는 것과 같은 둘).
+- **알약은 렌더된 것을 읽는다.** 스냅샷이 아니라 화면에 선 TMP 글자와 RawImage 텍스처 이름이다.
+- **어셈블리 경계를 넘지 않는다.** `GetOut.UI` 는 Fusion·`Interaction.Network` 를 참조하지 않는다 —
+  그 단절이 `ActorStatusFeed` 가 존재하는 이유다. 검증 도구 때문에 참조를 늘리지 않고
+  `CombatHealthPeerProbe` 처럼 이름으로 찾는다.
+
+**쓰는 법**
+```
+$env:GETOUT_UI_STATUS_BUILD = 'C:\empty\dir'
+Unity.exe -batchmode -nographics -quit -projectPath <warm>\SSAFYE101 `
+  -executeMethod GetOut.UI.Editor.PersonalStatusPeerBuild.RunBatch -logFile <build.log>
+
+.\docs\Run-PersonalStatusPeerProbe.ps1 -Executable C:\empty\dir\GetOutStatusProbe.exe `
+                                        -RunDirectory C:\runs\status-0922
+```
+
+**프로브가 판정하는 것** (함정마다)
+- 아이콘 텍스처 이름이 `trap-*` 로 갈리는가 (`status-taser` 면 분기 실패)
+- 둘째 줄 원인 문구가 기대와 같은가
+- 상태 이름이 「행동 불가」인가
+- **남은 시간이 오는가** — 안 오면 !625 회귀
+- 피드의 원인이 `TrapLego`/`TrapPunch`/… 인가
+- 마지막에 **아이콘이 전부 서로 다른가**
+
+### 실행 결과 (2026-09-22) — **사슬 검증 통과, 3회 재현**
+실제 Photon 방, 피어 2개(집주인 host / 도둑), 실제 경기에서 레고를 발동시킨 순간
+**도둑 피어의 알약에 그려진 것**:
+
+| 실행 | 상태 | 원인 | 남은시간 | 아이콘 | 알약 문구 |
+|---|---|---|---|---|---|
+| 8차 | Disabled | **TrapLego** | 0.269 | `trap-lego-blocks-v6` | 행동 불가 / 레고 밟음 |
+| 9차 | Disabled | **TrapLego** | 0.238 | `trap-lego-blocks-v6` | 행동 불가 / 레고 밟음 |
+| 10차 | Disabled | **TrapLego** | 0.238 | `trap-lego-blocks-v6` | 행동 불가 / 레고 밟음 |
+
+원본: `docs/ui_ux/S373_review/trap-cause-play-evidence.json`
+
+이것이 증명하는 것:
+- `HostReportOverlap` → `TrapActivationRule` → `HostApplyStatus` → **`TrapCauseMapping.CauseOf(Lego)`** 가 실제로 돌았다.
+- 원인이 `Trap` 이 아니라 **`TrapLego`** 로 복제돼 도둑 피드까지 왔다 (!623).
+- 아이콘이 전기(`status-taser`)가 아니라 **레고 그림**이었다 (!623).
+- **남은 시간이 실제로 렌더됐다** — 내 변경 전이면 `hasRemaining` 이 거짓이라 숫자가 아예 없었다 (!625).
+- 접근성 문구까지 붙었다: `행동 불가 0.0초 레고 밟음`
+
+### 가는 길에 알아낸 것 (제품 쪽, 버그 아님)
+- **준비 60초 동안은 함정이 발동하지 않는다.** `TrapActivationRule` 이 경과 음수를
+  `PreparationLocked` 로 거부한다 — 설계대로다. 경기 시작 직후에 밟게 한 첫 시나리오가 틀렸다.
+- **씬 핸들은 음수다**(실측 -1102502203). `-1` 을 「못 찾음」 표시로 쓰면 멀쩡한 씬이 걸러진다.
+- **PowerShell 5.1 은 BOM 없는 UTF-8 을 ANSI 로 읽는다.** `.ps1` 은 BOM 을 붙여야 한글 비교가 산다.
+- **PowerShell 의 `.count` 는 내장 멤버와 충돌한다.** JSON 필드를 `count` 로 두면
+  `1 -gt 1` 을 비교하며 영영 기다린다 — 그래서 `episodes` 로 이름을 바꿨다.
+- **짧은 상태는 매 프레임 + LateUpdate 로 봐야 잡힌다.** 0.2초 폴링으로는 0.3초짜리가 빠지고,
+  같은 프레임 Update 에서 읽으면 알약 갱신 전 화면을 본다.
+
+### ⚠️ 알려진 결함 — 구동 스크립트가 아직 초록이 아니다
+- **프로브는 진실을 정확히 기록한다.** 위 표가 그 기록이다. 흔들리는 것은 구동 스크립트의
+  체크포인트 게이트다 — 실행마다 다른 단계에서 멈춘다(무장 / Host `TriggerCount` 복제 /
+  상태 파일 읽기 경합).
+- **근본 원인:** 프로브가 Host 자극(`Runner.Spawn`, `HostReportOverlap`)을 **Fusion 틱이 아니라
+  `Update()` 에서** 부른다. 제품의 설치 완료 경로는 `FixedUpdateNetwork` 안에서 스폰한다.
+- **제대로 고치려면** 자극을 네트워크 틱 안으로 옮겨야 한다 — `GetOut.Interaction.Network` 에
+  작은 `NetworkBehaviour` 를 하나 두고 프로브가 요청만 거는 구조. 설계 변경이라 별건으로 남긴다.
+- **지금 쓰는 법:** 실행 뒤 `status-1.state.json` 의 `observed` 를 직접 읽으면 판정이 된다.
+  「자동 초록/빨강」이 아직 아닐 뿐 증거는 남는다.
+
+**한계 — 알고 남김**
+- **바운스는 기본 목록에서 뺐다.** 그 기절은 밟는 순간이 아니라 머리가 천장에 닿을 때 걸린다
+  (`ApplyLaunchStun`). 도둑 위에 천장이 있어야 알약이 뜨므로 `-IncludeBounce` 로만 넣는다.
+- **레고 0.3초는 놓칠 수 있다.** 폴링이 0.2초라 알약이 뜬 순간을 놓치면 피드로만 확인된다.
+- Photon 클라우드에 실제 접속한다 — 내 변경과 무관한 이유로 실패할 수 있다.
+- 조준·홀드·표면 판정, 실제 밟기 동작은 검증하지 않는다.
+
 ## 남은 일
 - [ ] **시안 확인 (디자인 판단 — 사용자):** 캡처를 보면 다섯이 확실히 갈리고 읽힌다. 다만 남는 것:
       - `trap-*-model` 은 **컬러 모델 렌더**, `status-taser` 는 **납작한 노란 글리프** — 한 자리에 두 화풍.
