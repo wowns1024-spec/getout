@@ -44,9 +44,11 @@ namespace GetOut.Interaction.Tests
         }
 
         [Test]
-        public void 테이저건은_3발이다()
+        public void 테이저건은_5발이다()
         {
-            for (int i = 0; i < 3; i++) _rule.TryBeginUse(Actor(2, PlayerRole.Thief), Taser, now: i * 10f);
+            // 원문 388행은 3발이었다 — 집주인 체력이 도둑 수에 비례해 오르면서 5발로 올렸다
+            // (사용자 확정 2026-09-21).
+            for (int i = 0; i < 5; i++) _rule.TryBeginUse(Actor(2, PlayerRole.Thief), Taser, now: i * 10f);
             Assert.That(_rule.TryBeginUse(Actor(2, PlayerRole.Thief), Taser, now: 100f).Reason, Is.EqualTo(WeaponUseDenyReason.NoAmmo));
         }
 

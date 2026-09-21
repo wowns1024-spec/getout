@@ -351,7 +351,7 @@ MonoBehaviour:
   _ReplicatedElapsedSeconds: 0
   _ReplicatedTotalSeconds: 0
   _AttemptId: 0
-  _trapExclusionMargin: 0.5
+  _trapExclusionMargin: 3
   _dialDigitCount: 4
   _dialPoolMin: 1
   _dialPoolMax: 9

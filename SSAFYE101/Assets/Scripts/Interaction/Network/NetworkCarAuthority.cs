@@ -19,8 +19,8 @@ namespace GetOut.Interaction.Network
         public float TrapExclusionMargin => _trapExclusionMargin;
 
         // GAME_RULES: 본게임 5분(300초) 개방 · 6분(360초) 경찰 도착.
-        [SerializeField] private float _escapeOpensAtSeconds = 300f;
-        [SerializeField] private float _escapeClosesAtSeconds = 360f;
+        [SerializeField] private float _escapeOpensAtSeconds = 240f;
+        [SerializeField] private float _escapeClosesAtSeconds = 300f;
 
         // 좌석 앵커 — 프리팹의 좌석 자리. 색인 = 좌석 번호(0 = 조수석, 1~ = 짐칸).
         // Player 파트가 아바타 부착·카메라 기준으로 읽는다. 자세는 앵커의 Transform 그대로.
