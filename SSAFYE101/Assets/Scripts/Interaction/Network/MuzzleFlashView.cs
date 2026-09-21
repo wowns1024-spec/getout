@@ -42,8 +42,8 @@ namespace GetOut.Interaction.Network
         //
         // 아이콘 색을 근거로 반대로 넣었다가 되돌렸다 — status-taser 가 주황인 것은 그것이
         // 무기 색이 아니라 「맞았다」를 알리는 상태 표시라서다. 무기 색의 정본은 이 줄이다.
-        private static readonly Color TranqColor = new Color(1f, 0.72f, 0.25f);    // 마취총 — 주황
-        private static readonly Color TaserColor = new Color(0.35f, 0.62f, 1f);    // 테이저 — 파랑
+        private static readonly Color TranqColor = new Color(1f, 0.42f, 0.02f);    // 마취총 — 주황
+        private static readonly Color TaserColor = new Color(0.12f, 0.45f, 1f);    // 테이저 — 파랑
 
         private InteractionInputRelay _state;
         private HeldItemHandView _hand;
@@ -114,10 +114,13 @@ namespace GetOut.Interaction.Network
             {
                 return;   // 근접은 휘두름이 따로 있다
             }
-            // 광원은 세게. 사거리 7m·밝기 4 로는 멀리서 보면 아무것도 안 바뀐다.
-            // 파란 빛은 같은 밝기여도 눈에 어둡게 읽혀 테이저 쪽을 조금 더 준다.
+            // <b>밝기를 낮춘다</b>(사용자 지적 2026-09-22 "주황이 뭔지 모르노 — 처음엔 잘했더만").
+            //
+            // 색이 안 나온 것은 RGB 가 아니라 세기 탓이었다. 가산 합성에 광원 14~16 을 얹으면
+            // 채널이 전부 1 을 넘겨 <b>흰색으로 날아간다</b> — 처음 밝기 4 일 때 주황이 보였던
+            // 이유가 그것이다. 색이 읽히는 선까지만 준다.
             Fire(weapon == HeldItemKind.TaserGun ? TaserColor : TranqColor,
-                weapon == HeldItemKind.TaserGun ? 16f : 14f);
+                weapon == HeldItemKind.TaserGun ? 6f : 5f);
         }
 
         private void Fire(Color color, float intensity)
@@ -144,8 +147,9 @@ namespace GetOut.Interaction.Network
             float length = TracerLength(muzzle, direction);
             _tracer.SetPosition(0, muzzle);
             _tracer.SetPosition(1, muzzle + direction * length);
-            _tracer.startColor = color;
-            _tracer.endColor = new Color(color.r, color.g, color.b, 0.15f);
+            // 가산이라 알파가 곧 세기다. 1 로 두면 겹치는 화소가 흰색으로 포화된다.
+            _tracer.startColor = new Color(color.r, color.g, color.b, 0.75f);
+            _tracer.endColor = new Color(color.r, color.g, color.b, 0.12f);
             _tracerLeft = TracerSeconds;
             _tracer.enabled = true;
         }
