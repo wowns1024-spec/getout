@@ -20,13 +20,20 @@ namespace GetOut.Interaction.Network
     public sealed class MuzzleFlashView : MonoBehaviour
     {
         // 섬광이 살아 있는 시간. 길면 총이 계속 타오르는 것처럼 보인다.
-        private const float FlashSeconds = 0.07f;
+        private const float FlashSeconds = 0.09f;
 
         // 탄선은 섬광보다 조금 더 남는다 — 어디로 쐈는지 눈이 따라갈 시간을 준다.
-        private const float TracerSeconds = 0.05f;
+        private const float TracerSeconds = 0.09f;
 
         private const float TracerMaxMeters = 40f;
-        private const float TracerWidth = 0.035f;
+
+        // <b>굵게 잡는다</b>(사용자 지적 2026-09-21 "3인칭에서 안 보인다"). 3.5cm 짜리 선은
+        // 멀리서 보면 한 픽셀도 안 된다. 총알이 아니라 <b>궤적이 읽히는 굵기</b>여야 한다.
+        private const float TracerWidth = 0.09f;
+
+        // 총구에 뜨는 섬광 판의 지름. 빛만으로는 밝은 잔디밭에서 안 읽힌다 — 눈에 보이는
+        // 물체가 하나 있어야 "쐈다"가 전달된다.
+        private const float FlashQuadMeters = 0.42f;
 
         // 총구를 못 찾았을 때 눈앞 이만큼에 낸다.
         private const float FallbackMuzzleMeters = 0.45f;
@@ -38,9 +45,16 @@ namespace GetOut.Interaction.Network
         private HeldItemHandView _hand;
         private AimProbe _aim;
 
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int ColorId = Shader.PropertyToID("_Color");
+        private static Material _sharedFlashMaterial;
+
         private Light _flash;
         private LineRenderer _tracer;
-        private Material _tracerMaterial;
+        private Transform _quad;
+        private MeshRenderer _quadRenderer;
+        private MaterialPropertyBlock _quadBlock;
+        private Color _quadColor;
 
         private byte _lastSequence;
         private bool _hasSequence;
@@ -102,8 +116,9 @@ namespace GetOut.Interaction.Network
             {
                 return;   // 근접은 휘두름이 따로 있다
             }
+            // 광원은 세게. 사거리 7m·밝기 4 로는 멀리서 보면 아무것도 안 바뀐다.
             Fire(weapon == HeldItemKind.TaserGun ? TaserColor : TranqColor,
-                weapon == HeldItemKind.TaserGun ? 5.5f : 4f);
+                weapon == HeldItemKind.TaserGun ? 16f : 12f);
         }
 
         private void Fire(Color color, float intensity)
@@ -126,6 +141,10 @@ namespace GetOut.Interaction.Network
             _flashPeak = intensity;
             _flashLeft = FlashSeconds;
             _flash.enabled = true;
+
+            _quad.transform.position = muzzle;
+            _quadRenderer.enabled = true;
+            _quadColor = color;
 
             float length = TracerLength(muzzle, direction);
             _tracer.SetPosition(0, muzzle);
@@ -181,9 +200,28 @@ namespace GetOut.Interaction.Network
                 float t = Mathf.Clamp01(_flashLeft / FlashSeconds);
                 // 제곱으로 떨어뜨린다 — 선형이면 꺼질 때가 흐리멍덩하다.
                 _flash.intensity = _flashPeak * t * t;
+                // 섬광 판 — 카메라를 향하게 돌리고, 커졌다 사라진다.
+                if (_quadRenderer != null && _quadRenderer.enabled)
+                {
+                    Camera cam = Camera.main;
+                    if (cam != null)
+                    {
+                        _quad.transform.rotation = Quaternion.LookRotation(
+                            _quad.transform.position - cam.transform.position, cam.transform.up);
+                    }
+                    float grow = Mathf.Lerp(1.25f, 0.55f, t);   // 터질 땐 크고 사그라들며 줄어든다
+                    _quad.transform.localScale = Vector3.one * (FlashQuadMeters * grow);
+                    _quadBlock.SetColor(BaseColorId, new Color(_quadColor.r, _quadColor.g, _quadColor.b, t));
+                    _quadBlock.SetColor(ColorId, new Color(_quadColor.r, _quadColor.g, _quadColor.b, t));
+                    _quadRenderer.SetPropertyBlock(_quadBlock);
+                }
                 if (_flashLeft <= 0f)
                 {
                     _flash.enabled = false;
+                    if (_quadRenderer != null)
+                    {
+                        _quadRenderer.enabled = false;
+                    }
                 }
             }
             if (_tracerLeft > 0f)
@@ -206,10 +244,24 @@ namespace GetOut.Interaction.Network
                 go.transform.SetParent(transform, false);
                 _flash = go.AddComponent<Light>();
                 _flash.type = LightType.Point;
-                _flash.range = 7f;
+                _flash.range = 14f;
                 _flash.shadows = LightShadows.None;   // 한 프레임짜리 빛에 그림자는 낭비다
                 _flash.intensity = 0f;
                 _flash.enabled = false;
+            }
+            if (_quad == null)
+            {
+                var go = new GameObject("MuzzleQuad");
+                go.transform.SetParent(transform, false);
+                _quad = go.transform;
+                go.AddComponent<MeshFilter>().sharedMesh = QuadMesh();
+                _quadRenderer = go.AddComponent<MeshRenderer>();
+                _quadRenderer.sharedMaterial = FlashMaterial();
+                _quadRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                _quadRenderer.receiveShadows = false;
+                _quadRenderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+                _quadRenderer.enabled = false;
+                _quadBlock = new MaterialPropertyBlock();
             }
             if (_tracer == null)
             {
@@ -223,19 +275,43 @@ namespace GetOut.Interaction.Network
                 _tracer.receiveShadows = false;
                 _tracer.textureMode = LineTextureMode.Stretch;
                 _tracer.alignment = LineAlignment.View;
-                _tracerMaterial = new Material(Shader.Find("Sprites/Default"));
-                _tracerMaterial.hideFlags = HideFlags.HideAndDontSave;
-                _tracer.material = _tracerMaterial;
+                _tracer.sharedMaterial = FlashMaterial();
                 _tracer.enabled = false;
             }
         }
 
-        private void OnDestroy()
+        // <b>재질은 Resources 에 둔다.</b> 런타임 Shader.Find 로 만들면 그 셰이더를 쓰는 재질이
+        // 프로젝트에 하나도 없어 빌드에서 스트리핑에 날아간다 — 에디터에서만 보이는 이펙트가 된다.
+        private static Material FlashMaterial()
         {
-            if (_tracerMaterial != null)
+            if (_sharedFlashMaterial == null)
             {
-                Destroy(_tracerMaterial);
+                _sharedFlashMaterial = Resources.Load<Material>("Interaction/M_MuzzleFlash");
             }
+            return _sharedFlashMaterial;
+        }
+
+        // 판 하나를 코드로 만든다 — 내장 Quad 는 빌드에서 안 딸려올 수 있다.
+        private static Mesh _quadMesh;
+        private static Mesh QuadMesh()
+        {
+            if (_quadMesh != null)
+            {
+                return _quadMesh;
+            }
+            _quadMesh = new Mesh();
+            _quadMesh.name = "MuzzleQuad";
+            _quadMesh.hideFlags = HideFlags.HideAndDontSave;
+            _quadMesh.vertices = new[]
+            {
+                new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, -0.5f, 0f),
+                new Vector3(-0.5f,  0.5f, 0f), new Vector3(0.5f,  0.5f, 0f),
+            };
+            _quadMesh.uv = new[] { Vector2.zero, Vector2.right, Vector2.up, Vector2.one };
+            _quadMesh.triangles = new[] { 0, 2, 1, 2, 3, 1 };
+            _quadMesh.RecalculateNormals();
+            _quadMesh.RecalculateBounds();
+            return _quadMesh;
         }
     }
 }
