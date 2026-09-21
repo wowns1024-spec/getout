@@ -30,6 +30,24 @@ namespace GetOut.Interaction
         public readonly int InteractableId;
 
         /// <summary>
+        /// 바닥 장비 후보의 <b>종류</b> — <see cref="Interactable"/> 가
+        /// <see cref="InteractableKind.GroundEquipment"/> 일 때만 뜻이 있다.
+        ///
+        /// <para>
+        /// 별도의 「있음」 깃발을 두지 않는 이유가 있다. <see cref="EquipmentKind"/> 의 0 은
+        /// 마취총이라 기본값과 실제 값이 겹치는데, 그 모호함은 종류 칸(<see cref="Interactable"/>)이
+        /// 이미 걷어 낸다 — 바닥 장비가 아닌 후보에서는 이 값을 읽지 않는다.
+        /// </para>
+        ///
+        /// <para>
+        /// 판정에는 쓰지 않는다. 획득 가능 여부는 여전히 Host 몫이고(역할 제한은
+        /// <c>IsCandidateFor</c> 가 후보 단계에서 이미 걸러 낸다), 이 값은 UI 가 「· 장비」 대신
+        /// 실제 이름과 용도 안내를 그리기 위한 이름표다.
+        /// </para>
+        /// </summary>
+        public readonly EquipmentKind InteractableEquipment;
+
+        /// <summary>
         /// <b>지금 누르면 왜 안 되는가.</b> <see cref="HoldDenyReason.None"/> 이면 막는 것이 없다.
         ///
         /// <para>
@@ -67,7 +85,16 @@ namespace GetOut.Interaction
         public AimState(bool isShown, bool hasInteractable, bool hasWeapon, EquipmentKind heldWeapon, AimWeaponTarget weaponTarget,
             float targetDistance, int targetActorId, Vector3 aimPoint, InteractableKind interactable, int interactableId,
             HoldDenyReason interactableDeny)
+            : this(isShown, hasInteractable, hasWeapon, heldWeapon, weaponTarget, targetDistance, targetActorId, aimPoint,
+                interactable, interactableId, interactableDeny, default)
         {
+        }
+
+        public AimState(bool isShown, bool hasInteractable, bool hasWeapon, EquipmentKind heldWeapon, AimWeaponTarget weaponTarget,
+            float targetDistance, int targetActorId, Vector3 aimPoint, InteractableKind interactable, int interactableId,
+            HoldDenyReason interactableDeny, EquipmentKind interactableEquipment)
+        {
+            InteractableEquipment = interactableEquipment;
             InteractableDeny = interactableDeny;
             IsShown = isShown;
             HasInteractable = hasInteractable;

@@ -23,6 +23,21 @@ namespace GetOut.UI
                 if (participant.IsSelf) { count++; role = participant.Role; }
             return CanPresent(phase, role, count, LocalAvatarCamera.IsReady(_scene.handle), InputFocus.IsUiFocused(_scene.handle));
         }
+        /// <summary>
+        /// 발견자 액터 ID(= <see cref="PlayerId"/>.Value, ActorIds 계약)를 표시 이름으로 옮긴다.
+        /// 명부는 Network 계층에만 있어 발견 알림 소스가 이 함수를 주입받아 쓴다. 못 찾으면 빈 문자열 —
+        /// 소스가 익명 문안으로 되돌아간다(로비를 지나지 않은 단독 검증에서 명부가 빌 수 있다).
+        /// </summary>
+        public string ResolveName(int actorId)
+        {
+            if (actorId == 0) return string.Empty;
+            var services = NetworkServices.Instance;
+            if (services == null) return string.Empty;
+            foreach (var participant in services.MatchParticipants)
+                if (participant.Id.Value == actorId) return participant.DisplayName;
+            return string.Empty;
+        }
+
         /// <summary>현재 경기 국면·남은 시간. 서비스가 없으면 미준비 — 재촉 안내는 시계 없이 뜨지 않는다.</summary>
         public MatchPhaseSnapshot Match()
         {

@@ -26,19 +26,33 @@ namespace GetOut.UI
         private string _carryRestriction, _carrySpeed;
         // 탈출 마감 재촉 — 시계는 주입받고(테스트 대체 가능), 안내는 마감 1분 미만으로 내려간 순간 한 번만 띄운다.
         private readonly Func<MatchPhaseSnapshot> _match;
+        // 발견자 액터 ID → 표시 이름. Network 명부는 UI 계층에만 있어(Interaction 은 참조 못 함)
+        // 주입으로 받는다. null 이거나 못 찾으면 익명 문안으로 되돌아간다.
+        private readonly Func<int, string> _resolveName;
         private string _closingTitle, _closingDetail;
         private bool _closingNoticed;
+        // 금고 발견 안내(도둑 전용) — 다른 도둑이 금고를 처음 조작하면 뜬다. 개정 번호가 바뀌는 것으로
+        // 새 발견을 가른다. 기준선(baseline)은 소스 생성 전 이미 쌓인 값으로 헛알림이 나지 않게 한다.
+        private string _discoveredTitle = string.Empty, _discoveredDetail = string.Empty;
+        // 발견자 이름을 넣는 문안({0} = 이름). 이름을 못 찾으면 위의 익명 문안(_discoveredDetail)으로 되돌아간다.
+        private string _discoveredDetailNamed = string.Empty;
+        private int _discoveryRevision;
+        private bool _discoveryBaselined;
         private long _noticeId;
         private string _noticeTitle = string.Empty, _noticeDetail = string.Empty;
+        // 안내는 배너 한 줄을 공유한다 — 강조색·표시 시간은 안내 종류마다 다르므로 값으로 든다.
+        private bool _noticeCritical = true;
+        private float _noticeDurationSeconds = 10f;
         private bool _ready, _allowed, _disposed, _dirty = true;
         private EquipmentSlotView _lastSlot;
         public ThiefHudSnapshot CurrentSnapshot { get; private set; } = new();
         public event Action Changed;
 
-        public ThiefEquipmentSource(int sceneHandle, Func<MatchPhaseSnapshot> match = null)
+        public ThiefEquipmentSource(int sceneHandle, Func<MatchPhaseSnapshot> match = null, Func<int, string> resolveName = null)
         {
             _sceneHandle = sceneHandle;
             _match = match;
+            _resolveName = resolveName;
             _icons[(int)EquipmentKind.TranquilizerGun] = LobbyUiResources.LoadWeaponIcon("TranquilizerGun");
             _icons[(int)EquipmentKind.TaserGun] = LobbyUiResources.LoadUiIcon("weapon-taser-item-v1");
             _icons[(int)EquipmentKind.Scissors] = LobbyUiResources.LoadUiIcon("thief-hud-scissors");
@@ -59,6 +73,8 @@ namespace GetOut.UI
             _bagExtracted = Read(copy, "bag-extracted");
             _carryRestriction = Read(copy, "carry-restriction"); _carrySpeed = Read(copy, "carry-speed");
             _closingTitle = Read(copy, "escape-closing-title"); _closingDetail = Read(copy, "escape-closing-detail");
+            _discoveredTitle = Read(copy, "safe-discovered-title"); _discoveredDetail = Read(copy, "safe-discovered-detail");
+            _discoveredDetailNamed = Read(copy, "safe-discovered-detail-named");
             _ready = !string.IsNullOrWhiteSpace(_role) && !string.IsNullOrWhiteSpace(_bagUnknown) &&
                 !string.IsNullOrWhiteSpace(_empty) && !string.IsNullOrWhiteSpace(_usageUnknown) &&
                 !string.IsNullOrWhiteSpace(_ammoFormat);
@@ -86,7 +102,26 @@ namespace GetOut.UI
             if (!clock.Visible || !clock.IsEscape) _closingNoticed = false;
             else if (visible && clock.IsClosing && !_closingNoticed && !string.IsNullOrWhiteSpace(_closingTitle))
             {
-                _closingNoticed = true; _noticeId++; _noticeTitle = _closingTitle; _noticeDetail = _closingDetail ?? string.Empty; _dirty = true;
+                _closingNoticed = true; _noticeId++; _noticeTitle = _closingTitle; _noticeDetail = _closingDetail ?? string.Empty;
+                _noticeCritical = true; _noticeDurationSeconds = 10f; _dirty = true;
+            }
+            // 금고 발견 안내 — 다른 도둑이 금고를 처음 조작하면 SafeDiscoveryFeed의 개정 번호가 오른다.
+            // 발견자 본인 제외는 금고 어댑터가 발행 단계에서 이미 걸렀다(이 소스에는 본인 발견이 오지 않는다).
+            // 기준선은 소스가 생기기 전 이미 있던 발견을 헛알림으로 띄우지 않게 한다.
+            var discovery = SafeDiscoveryFeed.Get(_sceneHandle);
+            if (!_discoveryBaselined)
+            {
+                _discoveryBaselined = true; _discoveryRevision = discovery.Revision;
+            }
+            else if (discovery.Revision != _discoveryRevision)
+            {
+                _discoveryRevision = discovery.Revision;
+                if (visible && !string.IsNullOrWhiteSpace(_discoveredTitle))
+                {
+                    _noticeId++; _noticeTitle = _discoveredTitle; _noticeDetail = DiscoveredDetail(discovery.DiscovererActorId);
+                    // 발견은 경고가 아니라 팀 정보라 강조색(적색) 대신 도둑 청록으로 둔다(NoticeCritical=false).
+                    _noticeCritical = false; _noticeDurationSeconds = 6f; _dirty = true;
+                }
             }
             if (!_dirty && CurrentSnapshot.Visible == visible && bag == _lastBag &&
                 (!visible || Same(_lastSlot, slot))) return;
@@ -110,7 +145,7 @@ namespace GetOut.UI
                 next.SpeedLabel = next.ShowCarryRestrictions ? (_carrySpeed ?? string.Empty) : string.Empty;
                 // 안내는 번호가 바뀔 때만 다시 뜬다(ThiefHudView) — 같은 번호를 스냅샷마다 실어 재생을 막는다.
                 next.NoticeId = _noticeId; next.NoticeTitle = _noticeTitle; next.NoticeDetail = _noticeDetail;
-                next.NoticeCritical = true; next.NoticeDurationSeconds = 10;
+                next.NoticeCritical = _noticeCritical; next.NoticeDurationSeconds = _noticeDurationSeconds;
                 next.Equipment = new ThiefEquipmentSnapshot {
                     Occupied = slot.HasItem, ItemId = slot.HasItem ? slot.ItemId.ToString() : string.Empty,
                     Label = slot.HasItem ? _names[kind] : _empty, AvailabilityLabel = detail,
@@ -121,6 +156,22 @@ namespace GetOut.UI
             CurrentSnapshot = next;
             Changed?.Invoke();
         }
+        /// <summary>
+        /// 발견 알림 본문. 발견자 이름을 찾으면 명명 문안({0} 자리에 이름)을, 못 찾으면 익명 문안을 쓴다.
+        /// 이름은 「홍길동 님이」처럼 조사 없이 붙는 형태라 이름 끝 글자에 상관없이 자연스럽다.
+        /// </summary>
+        private string DiscoveredDetail(int discovererActorId)
+        {
+            string name = _resolveName?.Invoke(discovererActorId);
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(_discoveredDetailNamed))
+            {
+                return _discoveredDetail ?? string.Empty;
+            }
+            // 닉네임에 중괄호가 섞여도 화면이 죽지 않게 익명 문안으로 물러난다(공용 Format 과 같은 방어).
+            try { return string.Format(_discoveredDetailNamed, name); }
+            catch (FormatException) { return _discoveredDetail ?? string.Empty; }
+        }
+
         /// <summary>
         /// 상태별 문구. <b>문구가 비어 있으면 「소유 확인 중」으로 되돌린다</b> —
         /// 표가 아직 없는데 빈 칸을 그리면 사용자는 돈보따리가 없다고 읽는다.
