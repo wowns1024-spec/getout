@@ -583815,8 +583815,8 @@ MonoBehaviour:
   - {fileID: 1428342643}
   - {fileID: 924611000}
   - {fileID: 177220028}
-  _baseColor: {r: 0.35, g: 0.55, b: 0.95, a: 0.6}
-  _rimColor: {r: 0.75, g: 0.9, b: 1, a: 1}
+  _baseColor: {r: 0.35, g: 0.55, b: 0.95, a: 0.15}
+  _rimColor: {r: 0.75, g: 0.9, b: 1, a: 0.2}
 --- !u!1 &1082913875
 GameObject:
   m_ObjectHideFlags: 0
