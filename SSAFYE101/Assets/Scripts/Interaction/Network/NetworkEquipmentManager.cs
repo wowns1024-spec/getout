@@ -74,14 +74,17 @@ namespace GetOut.Interaction.Network
             }
             if (!TryBuildSnapshot(requester, dropPosition, out ActorSnapshot snapshot))
             {
+                Debug.Log(string.Format("[드롭] 스냅샷 실패 — 종류={0} 자리={1}", kind, dropPosition.ToString("F2")));
                 return false;
             }
             EquipmentDropResult result = _context.Equipment.TryDrop(in snapshot, kind, hasValidGroundSpot);
             if (!result.Allowed)
             {
+                Debug.Log(string.Format("[드롭] 거부 종류={0} 사유={1} 바닥있음={2}", kind, result.Reason, hasValidGroundSpot));
                 _context.NotifyDenied(requester, InteractionDenial.EquipmentDrop(result.Reason));
                 return false;
             }
+            Debug.Log(string.Format("[드롭] 허가 종류={0} id={1} 자리={2}", kind, result.DroppedItemId, dropPosition.ToString("F2")));
             if (_context.Equipment.TryGetGroundItem(result.DroppedItemId, out EquipmentItem dropped))
             {
                 HostSpawnGroundItem(dropped, dropPosition);
@@ -158,9 +161,25 @@ namespace GetOut.Interaction.Network
             }
             NetworkObject spawned = Runner.Spawn(
                 _groundItemPrefab.GetComponent<NetworkObject>(), position, Quaternion.identity);
+            // <b>스폰이 실패하면 물건이 증발한다.</b> 장부에는 바닥에 있다고 적혀 있는데 실물이 없어
+            // "주웠다 버리니 사라졌다"가 된다. 예전에는 여기서 곧장 NRE 가 나 원인이 묻혔다.
+            if (spawned == null)
+            {
+                Debug.LogError(string.Format(
+                    "[NetworkEquipmentManager] 바닥 실물 스폰 실패 — id={0} 종류={1} 자리={2}. 프리팹이 Fusion 에 등록됐는지 본다.",
+                    item.ItemId, item.Kind, position));
+                return;
+            }
             NetworkGroundItemAuthority authority = spawned.GetComponent<NetworkGroundItemAuthority>();
+            if (authority == null)
+            {
+                Debug.LogError("[NetworkEquipmentManager] 바닥 실물에 어댑터가 없다 — 프리팹 배선 오류");
+                Runner.Despawn(spawned);
+                return;
+            }
             authority.HostInitialize(item.ItemId, item.Kind);
             _groundItems[item.ItemId] = authority;
+            Debug.Log(string.Format("[바닥실물] 세움 id={0} 종류={1} 자리={2}", item.ItemId, item.Kind, position.ToString("F2")));
         }
 
         // 획득 확정 후 바닥 실물 어댑터가 부른다 — 매핑 정리와 디스폰을 한 곳에서.

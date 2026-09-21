@@ -37,6 +37,43 @@ namespace GetOut.Interaction.Tests
             float atSeconds = 100f)
             => new ActorSnapshot(id, role, distance, sight, incapacitation, atSeconds);
 
+        // --- 줍기 → 버리기 왕복(대기방 신고: 버리면 사라진다) ---
+
+        [Test]
+        public void 왕복_주운것을_버리면_바닥_장부에_다시_올라온다()
+        {
+            _inventory.GrantBasicWeapon(ThiefA, EquipmentKind.TaserGun);
+            EquipmentItem bat = _inventory.CreateGroundItem(EquipmentKind.BaseballBat);
+            Assert.IsTrue(_inventory.TryPickUp(Actor(ThiefA, PlayerRole.Thief), bat.ItemId, false).Allowed);
+            Assert.IsFalse(_inventory.TryGetGroundItem(bat.ItemId, out _), "주웠으면 바닥에서 빠진다");
+
+            EquipmentDropResult drop = _inventory.TryDrop(Actor(ThiefA, PlayerRole.Thief),
+                EquipmentKind.BaseballBat, hasValidGroundSpot: true);
+
+            Assert.IsTrue(drop.Allowed, "버리기가 허가돼야 한다");
+            Assert.AreEqual(bat.ItemId, drop.DroppedItemId, "버린 것은 주웠던 그 물건이다");
+            Assert.IsTrue(_inventory.TryGetGroundItem(drop.DroppedItemId, out EquipmentItem onGround),
+                "바닥 장부에 다시 올라와야 어댑터가 실물을 세운다");
+            Assert.AreEqual(EquipmentKind.BaseballBat, onGround.Kind);
+            Assert.IsFalse(_inventory.Carries(ThiefA, EquipmentKind.BaseballBat), "손에서는 빠진다");
+        }
+
+        [Test]
+        public void 왕복_버린것을_다시_주울_수_있다()
+        {
+            _inventory.GrantBasicWeapon(ThiefA, EquipmentKind.TaserGun);
+            EquipmentItem bat = _inventory.CreateGroundItem(EquipmentKind.BaseballBat);
+            _inventory.TryPickUp(Actor(ThiefA, PlayerRole.Thief), bat.ItemId, false);
+            EquipmentDropResult drop = _inventory.TryDrop(Actor(ThiefA, PlayerRole.Thief),
+                EquipmentKind.BaseballBat, hasValidGroundSpot: true);
+
+            // 재획득 금지가 풀린 뒤(Ban 0.5초) 같은 물건을 다시 줍는다.
+            EquipmentPickupResult again = _inventory.TryPickUp(
+                Actor(ThiefA, PlayerRole.Thief, atSeconds: 200f), drop.DroppedItemId, false);
+
+            Assert.IsTrue(again.Allowed, "버린 것을 다시 주울 수 있어야 한다: " + again.Reason);
+        }
+
         // --- 기본 무기 회수(대기방 역할 교체) ---
 
         [Test]
