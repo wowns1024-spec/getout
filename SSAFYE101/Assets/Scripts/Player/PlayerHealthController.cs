@@ -1,14 +1,33 @@
 ﻿// PlayerHealthController.cs — Assets/Scripts/Player/
+using System;
 using Fusion;
 using GetOut.Core;
+using GetOut.Network;
 
 using UnityEngine;
 
 namespace GetOut.Player
 {
-    public class PlayerHealthController : NetworkBehaviour, IDamageable, IIncapacitationQuery, ILaunchHang
+    public class PlayerHealthController : NetworkBehaviour, IDamageable, IIncapacitationQuery, ILaunchHang, ISpawnRoleReceiver
     {
+        // 역할별 외형 (-432). 파트별로 "이 렌더러에 이 메시"를 인스펙터에서 짝지어 둔다.
+        // 프리팹 기본값이 도둑이므로 집주인 것만 채운다. mesh가 비어 있으면 그 파트를 지운다
+        // (마스크·선글라스처럼 집주인이 벗는 것).
+        [Serializable]
+        private struct RolePart
+        {
+            public SkinnedMeshRenderer target;
+            public Mesh mesh;
+        }
+
         [SerializeField] private HealthSettings settings;
+
+        [SerializeField] private RolePart[] homeownerParts;
+
+        // 집주인 최대 체력 (-432). 인원이 많을수록 도둑이 많아지므로 같이 올린다.
+        // 2인 120에서 1명당 10씩, 5인 150. 도둑은 settings.MaxHealth 그대로.
+        [SerializeField] private float homeownerBaseHealth = 120f;
+        [SerializeField] private float homeownerHealthPerExtraPlayer = 10f;
 
         // ── 이벤트 3종 — 모든 피어에서 발화 (변경 감지 기반, 연출용) ──
         public event System.Action<float, float> OnDamaged;        // (이전 체력, 현재 체력)
@@ -29,8 +48,17 @@ namespace GetOut.Player
         [Networked] private float ModifierDuration { get; set; }
         [Networked] private float TimeSinceModifier { get; set; }
 
+        // 확정 역할 (-432). PlayerSpawner가 onBeforeSpawned에서 채운다 — Player는 읽기만 한다.
+        // 스폰 스냅샷에 실려 모든 피어의 Spawned()가 이 값을 가진 채 돈다(값이 늦게 오지 않는다).
+        // 로비 아바타는 Unassigned로 온다: "아직 모른다"가 아니라 "이 오브젝트는 역할을 안 갖는다".
+        [Networked] private FinalRole Role { get; set; }
+
         public float CurrentHealth => Health;
         public IncapacitationKind CurrentIncapacitation => Kind;
+
+        // 이 아바타의 최대 체력. 집주인은 인원수에 따라 다르다 (-432).
+        private float MaxHealthOfRole
+            => Role == FinalRole.Homeowner ? HomeownerMaxHealth() : settings.MaxHealth;
 
         private int mySceneHandle;   // 파괴 후 gameObject 접근은 NRE (-306)
         private bool isLocalAvatar;  // Spawned에서 한 번 계산
@@ -63,16 +91,22 @@ namespace GetOut.Player
             _changeDetector = GetChangeDetector(ChangeDetector.Source.SimulationState);
             movement = GetComponent<PlayerMovementController>();
 
+            // 역할은 스폰 스냅샷에 실려 이미 도착해 있다. Unassigned(로비 아바타)면 기본값 그대로.
+            bool isHomeowner = Role == FinalRole.Homeowner;
+
             if (Object.HasStateAuthority)
             {
-                Health = settings.MaxHealth;
+                Health = isHomeowner ? HomeownerMaxHealth() : settings.MaxHealth;
                 SpeedMultiplier = 1f;
             }
+
+            if (isHomeowner) ApplyHomeownerAppearance();
+
             mySceneHandle = gameObject.scene.handle;
             isLocalAvatar = HasInputAuthority;
 
             if (isLocalAvatar)
-                LocalPlayerHealth.Publish(mySceneHandle, this, Health, settings.MaxHealth);
+                LocalPlayerHealth.Publish(mySceneHandle, this, Health, MaxHealthOfRole);
         }
 
         public override void FixedUpdateNetwork()
@@ -138,6 +172,9 @@ namespace GetOut.Player
             if (movement != null) movement.ApplyHang(seconds);
         }
 
+        // ISpawnRoleReceiver — 스폰 직전에 한 번 불린다. Network가 선언하고 여기가 구현한다.
+        public void ApplySpawnRole(FinalRole role) => Role = role;
+
         // ── 이벤트 3종은 다음 단계(④)에서 ──
         public override void Render()
         {
@@ -159,7 +196,7 @@ namespace GetOut.Player
 
                             // 게시는 감소 조건 밖 — 부활 회복도 HUD에 반영돼야 한다
                             if (isLocalAvatar)
-                                LocalPlayerHealth.Publish(mySceneHandle, this, curr, settings.MaxHealth);
+                                LocalPlayerHealth.Publish(mySceneHandle, this, curr, MaxHealthOfRole);
 
                             break;
                         }
@@ -218,6 +255,31 @@ namespace GetOut.Player
 
             if (isLocalAvatar) LocalPlayerHealth.Clear(mySceneHandle, this);
             base.Despawned(runner, hasState);
+        }
+
+        // 인원수는 역할처럼 스냅샷에 실리지 않아 여기서 조회한다. 스폰 시점에 명부가
+        // 아직 안 찼을 수 있어(클라이언트는 씬 로드 완료에 채워진다) 2 미만이면 2로 본다
+        // — 값이 틀려도 한 판의 밸런스일 뿐이라 감수한다. 자주 어긋나면 스냅샷에 싣는 쪽으로 옮긴다.
+        private float HomeownerMaxHealth()
+        {
+            int count = NetworkServices.Instance != null
+                ? NetworkServices.Instance.MatchParticipants.Count
+                : 0;
+            if (count < 2) { count = 2; }
+            return homeownerBaseHealth + (count - 2) * homeownerHealthPerExtraPlayer;
+        }
+
+        // 프리팹 기본값이 도둑이므로 집주인만 갈아끼운다. mesh가 null이면 그 파트를 지운다.
+        private void ApplyHomeownerAppearance()
+        {
+            if (homeownerParts == null) { return; }
+
+            for (int i = 0; i < homeownerParts.Length; i++)
+            {
+                var part = homeownerParts[i];
+                if (part.target == null) { continue; }
+                part.target.sharedMesh = part.mesh;   // null 허용 — 벗는 파트
+            }
         }
 
         private void OnDestroy()
