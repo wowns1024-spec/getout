@@ -142,7 +142,7 @@ MonoBehaviour:
   _trapAimRange: 4
   _trapSiteSearchRadius: 4
   _trapObstructionClearance: 0.05
-  _matchElapsedSecondsStub: 330
+  _matchElapsedSecondsStub: 270
 --- !u!114 &3375543315346416687
 MonoBehaviour:
   m_ObjectHideFlags: 0
