@@ -1,4 +1,4 @@
-using UnityEditor;
+﻿using UnityEditor;
 using UnityEngine;
 using UnityEngine.Localization;
 using UnityEngine.Localization.Tables;
@@ -36,12 +36,22 @@ namespace GetOut.UI.Editor
                 { PersonalStatusTextKeys.Bound,     "포박",      "Bound" },
 
                 // 원인. 마취총만 시안 근거가 있다 — 「수면 진입」 시안의 둘째 줄이 그것이고,
-                // 원인 줄을 그리는 승인 시안은 그 하나뿐이다. 나머지 셋은 같은 어투로 맞췄으며
-                // 지금 화면에 나갈 경로가 없다(수면을 거는 것이 마취총뿐이다).
+                // 원인 줄을 그리는 승인 시안은 그 하나뿐이다. 나머지는 같은 어투로 맞췄다.
                 { PersonalStatusTextKeys.CauseTranquilizer, "마취총 피격",   "Tranquilizer hit" },
                 { PersonalStatusTextKeys.CauseTaser,        "테이저건 피격", "Taser hit" },
-                { PersonalStatusTextKeys.CauseTrap,         "함정 작동",     "Trap triggered" },
                 { PersonalStatusTextKeys.CauseCableTie,     "케이블타이 포박", "Restrained with a cable tie" },
+
+                // 함정별 원인(사용자 요청 2026-09-21). 어투는 <b>「무엇이 어떻게 했다」</b>로 맞췄다 —
+                // 「피격」은 맞힌 사람이 있는 무기 쪽 어투라 밟거나 걸린 함정에 붙지 않는다.
+                //
+                // 「함정 작동」은 이제 <b>칸을 내지 않은 함정</b>의 문구다. 새 함정이 뭉뚱그려
+                // 뜨는 자리이고, 그 상태로 검수를 통과하면 표를 안 고친 것이다.
+                { PersonalStatusTextKeys.CauseTrap,       "함정 작동",       "Trap triggered" },
+                { PersonalStatusTextKeys.CauseTrapLego,   "레고 밟음",       "Stepped on bricks" },
+                { PersonalStatusTextKeys.CauseTrapPunch,  "주먹 기계 작동",  "Punched by a wall trap" },
+                { PersonalStatusTextKeys.CauseTrapFlour,  "밀가루 포대 명중", "Hit by a flour sack" },
+                // 밟은 것이 아니라 <b>천장에 부딪힌</b> 것이 기절의 원인이다 — 패드는 쏘아 올리기만 한다.
+                { PersonalStatusTextKeys.CauseTrapBounce, "천장에 부딪힘",   "Slammed into the ceiling" },
 
                 // 남은 시간. 하네스가 「3.4초」·「3.4s」로 쓰고 있어 같은 모양을 쓴다.
                 { PersonalStatusTextKeys.Seconds, "{0}초", "{0}s" },

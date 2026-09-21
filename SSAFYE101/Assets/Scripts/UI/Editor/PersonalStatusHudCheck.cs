@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
+using GetOut.Interaction;
 using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -60,6 +61,12 @@ namespace GetOut.UI.Editor
                 importer.textureType = TextureImporterType.Default; importer.mipmapEnabled = false; importer.alphaIsTransparency = true;
                 importer.textureCompression = TextureImporterCompression.Uncompressed; importer.wrapMode = TextureWrapMode.Clamp; importer.SaveAndReimport();
             }
+            // 함정별 알약 아이콘 — 설치 바퀴가 이미 쓰는 것이라 임포트 설정은 건드리지 않고 존재만 본다.
+            foreach (string name in new[] { "trap-lego-blocks-v6", "trap-punch-model", "trap-flour-model", "trap-bounce-model" })
+            {
+                if (AssetImporter.GetAtPath("Assets/UI/Resources/UI/Icons/" + name + ".png") == null)
+                    throw new InvalidOperationException("함정 아이콘 누락 " + name);
+            }
             BootstrapSceneSetup.ValidateEntryScene();
             SessionState.SetString(Key + "PreviousStart", AssetDatabase.GetAssetPath(EditorSceneManager.playModeStartScene));
             EditorSceneManager.playModeStartScene = AssetDatabase.LoadAssetAtPath<SceneAsset>(BootstrapSceneSetup.BootstrapPath);
@@ -69,16 +76,54 @@ namespace GetOut.UI.Editor
         private static PersonalStatusHudSnapshot State(string name, bool ko = true)
         {
             var s = new PersonalStatusHudSnapshot { Active = name != "hidden", ContextId = "offline-" + ++_id, ReduceMotion = name == "reduced" };
+            // 행동 불가는 다섯 갈래로 온다 — 원인 칸이 화면을 가르는 유일한 값이라 상태마다 같이 싣는다.
+            var cause = IncapacitationCause.Unknown;
             switch (name)
             {
-                case "sleep-entry": s.Effect = PersonalStatusEffect.Sleep; s.ShowSleepEntry = true; s.Cause = ko ? "마취총 피격" : "Tranquilizer hit"; break;
+                case "sleep-entry": s.Effect = PersonalStatusEffect.Sleep; s.ShowSleepEntry = true; cause = IncapacitationCause.TranquilizerGun; break;
                 case "sleep": case "reduced": case "unknown": case "zero": case "long": s.Effect = PersonalStatusEffect.Sleep; break;
                 case "taser": s.Effect = PersonalStatusEffect.Taser; break;
+                case "taser-cause": s.Effect = PersonalStatusEffect.Taser; s.ShowCause = true; cause = IncapacitationCause.TaserGun; break;
+                case "trap-lego": s.Effect = PersonalStatusEffect.Taser; s.ShowCause = true; cause = IncapacitationCause.TrapLego; break;
+                case "trap-punch": s.Effect = PersonalStatusEffect.Taser; s.ShowCause = true; cause = IncapacitationCause.TrapPunch; break;
+                case "trap-flour": s.Effect = PersonalStatusEffect.Taser; s.ShowCause = true; cause = IncapacitationCause.TrapFlour; break;
+                case "trap-bounce": s.Effect = PersonalStatusEffect.Taser; s.ShowCause = true; cause = IncapacitationCause.TrapBounce; break;
+                // 칸을 내지 않은 함정이 떨어지는 자리 — 전기 아이콘에 「함정 작동」이다.
+                case "trap-unknown": s.Effect = PersonalStatusEffect.Taser; s.ShowCause = true; cause = IncapacitationCause.Trap; break;
                 case "knockdown": s.Effect = PersonalStatusEffect.Knockdown; break;
                 case "bound": s.Effect = PersonalStatusEffect.Bound; break;
             }
+            s.Cause = cause switch
+            {
+                IncapacitationCause.TranquilizerGun => ko ? "마취총 피격" : "Tranquilizer hit",
+                IncapacitationCause.TaserGun => ko ? "테이저건 피격" : "Taser hit",
+                IncapacitationCause.TrapLego => ko ? "레고 밟음" : "Stepped on bricks",
+                IncapacitationCause.TrapPunch => ko ? "주먹 기계 작동" : "Punched by a wall trap",
+                IncapacitationCause.TrapFlour => ko ? "밀가루 포대 명중" : "Hit by a flour sack",
+                IncapacitationCause.TrapBounce => ko ? "천장에 부딪힘" : "Slammed into the ceiling",
+                IncapacitationCause.Trap => ko ? "함정 작동" : "Trap triggered",
+                _ => "",
+            };
+            // 제품과 같은 표를 쓴다 — 하네스가 제 아이콘을 고르면 검수한 그림과 제품이 갈린다.
+            s.IconName = s.Active ? PersonalStatusIcons.Resource(s.Effect, cause) : string.Empty;
             s.Label = s.Effect switch { PersonalStatusEffect.Sleep => ko ? "수면" : "Asleep", PersonalStatusEffect.Taser => ko ? "행동 불가" : "Actions disabled", PersonalStatusEffect.Knockdown => ko ? "기절" : "Knocked down", PersonalStatusEffect.Bound => ko ? "포박" : "Bound", _ => "" };
-            s.RemainingText = name == "unknown" ? "" : name == "zero" ? (ko ? "0.0초" : "0.0s") : s.Effect == PersonalStatusEffect.Taser ? (ko ? "1.8초" : "1.8s") : s.Effect == PersonalStatusEffect.Knockdown ? (ko ? "12.8초" : "12.8s") : (ko ? "3.4초" : "3.4s");
+            // 남은 시간은 <b>실제 기획 값</b>을 쓴다. 전에는 행동 불가 전부가 "1.8초" 한 값이라
+            // 캡처만 보면 레고 0.3초와 테이저 3.0초가 같아 보였다 — 검수가 거짓을 통과시킨다.
+            // 값의 정본은 InteractionSystems.prefab 의 직렬화 값과 WeaponSettings 다(2026-09-21 대조).
+            string seconds = cause switch
+            {
+                IncapacitationCause.TaserGun => "3.0",        // WeaponSettings.disableSeconds
+                IncapacitationCause.TrapLego => "0.3",        // _trapStumbleSeconds
+                IncapacitationCause.TrapPunch => "0.9",       // _punchStunSeconds
+                IncapacitationCause.TrapFlour => "1.0",       // _trapStaggerSeconds
+                IncapacitationCause.TrapBounce => "1.0",      // _bounceStunSeconds
+                IncapacitationCause.Trap => "1.0",            // 칸 없는 함정 — 대표값
+                _ => s.Effect == PersonalStatusEffect.Taser ? "1.8"
+                    : s.Effect == PersonalStatusEffect.Knockdown ? "12.8"
+                    : "3.4",                                  // 수면 5.0초가 흐르는 중
+            };
+            s.RemainingText = name == "unknown" ? "" : name == "zero" ? (ko ? "0.0초" : "0.0s")
+                : ko ? seconds + "초" : seconds + "s";
             if (name == "long") s.Label = ko ? "매우 긴 상태 설명이 들어와도 다른 HUD를 가리지 않고 전체 원문을 보존합니다" : "An unusually long localized status description preserves the original copy without covering other gameplay HUD elements";
             return s;
         }
@@ -152,6 +197,14 @@ namespace GetOut.UI.Editor
                 source.Publish(State("bound", false)); hud.enabled = true; await Task.Yield(); Check(Text(hud, "PersonalStatusLabel") == "Bound", "재활성 최신 상태 복원");
                 hud.Rescue.enabled = false; Check(rescue.Subscribers == 0, "구조 비활성 구독 해제"); hud.Rescue.enabled = true;
                 Check(source.Subscribers == 1 && rescue.Subscribers == 2, "단일 구독");
+                // 함정별 구분의 핵심 — 행동 불가 다섯 갈래가 <b>서로 다른 그림</b>인지. 표를 고쳐 놓고
+                // 아이콘 파일을 안 받으면 전부 null 로 같아지는데, 그러면 화면은 구분되지 않는다.
+                var disabledIcons = new[] { "taser-cause", "trap-lego", "trap-punch", "trap-flour", "trap-bounce" }
+                    .Select(name => LobbyUiResources.LoadUiIcon(State(name).IconName)).ToArray();
+                Check(disabledIcons.All(icon => icon != null) && disabledIcons.Distinct().Count() == disabledIcons.Length,
+                    "행동 불가 다섯 갈래가 서로 다른 아이콘");
+                Check(LobbyUiResources.LoadUiIcon(State("trap-unknown").IconName) == LobbyUiResources.LoadUiIcon(State("taser").IconName),
+                    "칸 없는 함정은 전기 그림 — 남의 그림을 붙이지 않는다");
                 source.Publish(State("reduced")); await Task.Yield(); await Task.Yield();
                 Check(Part(hud, "SleepZLeft").GetComponent<RectTransform>().anchoredPosition.y == 0 && Part(hud, "SleepZRight").GetComponent<RectTransform>().anchoredPosition.y == 0, "동작 줄이기 Z 정지");
                 Check(hud.Rescue.ReduceMotion, "공통 구조 전환에도 동작 줄이기 전달");
@@ -161,7 +214,7 @@ namespace GetOut.UI.Editor
                 string directory = Path.GetFullPath("../docs/ui_ux/S373_review/captures"); Directory.CreateDirectory(directory);
                 var report = new StringBuilder("실제 Bootstrap Play → Lobby → 오프라인 Game Main + Editor 고정 상태. 실제 플레이어 시점/네트워크/전체 HUD 조립 검증 아님.\n"); int captures = 0;
                 foreach (bool ko in new[] { true, false })
-                foreach (string name in new[] { "normal", "sleep-entry", "sleep", "taser", "knockdown", "bound", "reduced", "unknown", "zero", "long", "rescue-blocked", "rescue-hold", "rescue-unknown", "rescue-cancel", "rescue-complete", "hidden" })
+                foreach (string name in new[] { "normal", "sleep-entry", "sleep", "taser", "taser-cause", "trap-lego", "trap-punch", "trap-flour", "trap-bounce", "trap-unknown", "knockdown", "bound", "reduced", "unknown", "zero", "long", "rescue-blocked", "rescue-hold", "rescue-unknown", "rescue-cancel", "rescue-complete", "hidden" })
                 foreach (int width in new[] { 1920, 1728, 1440 })
                 {
                     s = State(name, ko); source.Publish(s); string operation = "capture-" + ++_id;
@@ -251,6 +304,12 @@ namespace GetOut.UI.Editor
                     Check(Text(hud, "PersonalStatusLabel") == expected.Label, "상태 원문 보존");
                     Check(hud.EntryVisible == expected.ShowSleepEntry, "Entry/Persistent 분리");
                     Check(Part(hud, "PersonalStatusTime").activeSelf == (!expected.ShowSleepEntry && expected.Effect != PersonalStatusEffect.Bound && !string.IsNullOrEmpty(expected.RemainingText)), "제공된 타이머만 표시");
+                    // 원인 줄은 공급값이 시킬 때만 선다. 지속 원인(행동 불가)은 타이머와 <b>같이</b> 뜬다.
+                    Check(Part(hud, "PersonalStatusCause").activeSelf
+                        == ((expected.ShowSleepEntry || expected.ShowCause) && !string.IsNullOrEmpty(expected.Cause)), "제공된 원인만 표시");
+                    Check(!expected.ShowCause || Text(hud, "PersonalStatusCause") == expected.Cause, "원인 원문 보존");
+                    Check(Part(hud, "PersonalStatusIcon").GetComponent<RawImage>().texture
+                        == LobbyUiResources.LoadUiIcon(expected.IconName), "공급된 아이콘 사용: " + expected.IconName);
                 }
                 foreach (var label in hud.GetComponentsInChildren<TMP_Text>())
                 {
