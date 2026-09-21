@@ -46,7 +46,7 @@ namespace GetOut.Interaction.Network
         [SerializeField, Min(0.1f)] private float _bodyRadius = 0.55f;
 
         // 몸이 닿았을 때 공이 받는 속도. 걷는 속도보다 조금 빨라야 앞으로 몰고 갈 수 있다.
-        [SerializeField, Min(0f)] private float _pushSpeed = 7f;
+        [SerializeField, Min(0f)] private float _pushSpeed = 9f;
 
         // --- 무기로 때리기 ---
 
@@ -59,9 +59,13 @@ namespace GetOut.Interaction.Network
         // 굴러가야 쫓아가는 맛이 난다. 띄우려면 이 값만 올리면 된다.
         [SerializeField, Range(0f, 1f)] private float _kickLift = 0.15f;
 
-        // 조준선에서 이만큼 안에 있으면 맞는다. 근접 판정(MeleeCastRadius)과 같은 정도로 둔다.
-        [SerializeField, Min(0.1f)] private float _kickCastRadius = 0.6f;
-        [SerializeField, Min(0.5f)] private float _kickRange = 3.5f;
+        // 조준선에서 이만큼 안에 있으면 맞는다.
+        //
+        // <b>넉넉하게 잡는다</b>(사용자 지적 2026-09-21 "뭐 맞지도 않는 느낌"). 사람을 때리는
+        // 판정과 달리 공은 맞히는 것 자체가 재미라, 빗나가는 편보다 후하게 맞는 편이 낫다.
+        // 공이 커진 만큼(반지름 1.2m) 시선이 공 가장자리를 스쳐도 들어가야 한다.
+        [SerializeField, Min(0.1f)] private float _kickCastRadius = 1.5f;
+        [SerializeField, Min(0.5f)] private float _kickRange = 5.5f;
 
         // --- 복귀 ---
 
@@ -313,7 +317,7 @@ namespace GetOut.Interaction.Network
             {
                 return false;   // 대기방이 아니다 — 물리 질의를 하지 않는다
             }
-            int count = physics.OverlapSphere(origin + direction * 1.5f, 2.5f, Overlaps, ~0,
+            int count = physics.OverlapSphere(origin + direction * 2.5f, 4f, Overlaps, ~0,
                 QueryTriggerInteraction.Collide);
             LobbyBall nearest = null;
             float best = float.MaxValue;
@@ -326,7 +330,9 @@ namespace GetOut.Interaction.Network
                 }
                 Vector3 toBall = ball.transform.position - origin;
                 float distance = toBall.magnitude;
-                if (distance > ball._kickRange)
+                // 사거리는 <b>공 표면까지</b>로 잰다. 중심으로 재면 공이 커질수록 불리해져
+                // 코앞에 있는데도 안 닿는다.
+                if (distance - ball._radius > ball._kickRange)
                 {
                     continue;
                 }

@@ -1804,16 +1804,25 @@ namespace GetOut.Interaction.Network
                     solidPoint = GroundHits[i].point;
                 }
             }
-            if (best < float.MaxValue)
-            {
-                return true;
-            }
-            if (bestSolid < float.MaxValue)
+            // <b>둘 중 가까운 쪽이 바닥이다.</b>
+            //
+            // 예전에는 마스크 바닥이 하나라도 있으면 그것을 무조건 썼다. 그런데 지형은
+            // 레이어와 무관하게 바닥으로 치므로(위 isFloor), <b>지형 위에 얹힌 판</b>이
+            // 마스크에 없으면 판을 건너뛰고 저 아래 지형을 고른다.
+            //
+            // 축구장이 그 모양이었다 — 잔디판은 y 1.73, 지형은 y 0. 그래서 대기방에서
+            // 버린 물건이 <b>잔디 밑 1.7m에 묻혔다</b>(2026-09-21 실측 로그:
+            // "바닥측정 자리=(1823.65, 0.00, ...)"). 장부도 스폰도 정상이라 사라진 것처럼
+            // 보였을 뿐이다.
+            //
+            // 거리로 고르면 실내는 예전 그대로다(지형이 없다). 야외도 그대로다(지형이
+            // 곧 가장 가까운 바닥이다). 달라지는 것은 이 경우뿐이다.
+            if (bestSolid < best)
             {
                 point = solidPoint;
                 return true;
             }
-            return false;
+            return best < float.MaxValue;
         }
 
         // --- 십자선 상태 (입력 권한자 피어, 매 프레임) ---
