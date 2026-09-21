@@ -136,7 +136,7 @@ namespace GetOut.Interaction.Network
             {
                 return aimed;   // 벽·천장 — 평소대로 표면 거부가 난다
             }
-            if (!TryFindNearestTile(aimed.Point, settings.SearchRadius, physics, out Collider tile))
+            if (!TryFindNearestTile(aimed.Point, TileSnapRadiusMeters, physics, out Collider tile))
             {
                 return aimed;   // 반경 안에 놓을 타일이 없다 — 평소대로(아래 공간 없음 등) 거부가 난다
             }
@@ -243,6 +243,10 @@ namespace GetOut.Interaction.Network
             }
             return Mathf.Max(dx, dz);   // 한 축이라도 겹치면 그 축의 겹친 깊이(음수)를 낸다
         }
+
+        // 유효 타일로 옮겨 붙는 거리. 설치 지점 탐색 반경과 <b>따로</b> 둔다 — 그쪽은 금지 영역까지
+        // 담아야 해서 넓어졌는데(2026-09-21), 스냅까지 같이 넓어지면 조준한 곳에서 멀리 건너뛴다.
+        private const float TileSnapRadiusMeters = 3f;
 
         // 타일 한 변 상한 — FloorCollapseView._maxTileSpan 과 같은 값. 이보다 크면 방바닥이라 꺼지지 않으므로 자리도 아니다.
         public const float TileMaxSpanMeters = 6f;

@@ -27,7 +27,16 @@ namespace GetOut.Interaction.Network
     public sealed class NetworkSafeAuthority : NetworkHoldAuthorityBase, ITrapExclusionZone
     {
         // 설치 금지 영역 — 금고 콜라이더 표면에서 이 여유 안쪽에는 함정을 놓을 수 없다(사용자 확정 2026-09-06 밤).
-        [SerializeField] private float _trapExclusionMargin = 0.5f;
+        //
+        // <b>0.5 → 3.0</b>(사용자 승인 2026-09-21). 0.5 는 「금고에 겹쳐 놓기」만 막았는데, 도둑은
+        // 금고 앞에 37~48초를 <b>서서</b> 보내므로 그 둘레가 곧 밭이 된다. 기하로 재 보니 10×10m
+        // 방에 동시 설치 16개를 몰아 깔 수 있고(간격 규칙까지 계산해 딱 들어간다) 20m 만 움직여도
+        // 기대 접촉이 7개였다 — 시뮬에서 집주인 승률이 90% 로 튀는 구간이다.
+        //
+        // 3m 고리를 비우면 함정의 값(접근로 통제)은 그대로 살고 「조작하는 동안 계속 밟히는」 구조만
+        // 사라진다. <b>설치 지점 탐색 반경(_trapSiteSearchRadius)보다 작아야 한다</b> — 그 반경 밖의
+        // 금지 영역은 애초에 후보 목록에 안 들어와 검사되지 않는다.
+        [SerializeField] private float _trapExclusionMargin = 3f;
 
         public float TrapExclusionMargin => _trapExclusionMargin;
 
