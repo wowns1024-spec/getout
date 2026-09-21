@@ -19,10 +19,16 @@ namespace GetOut.Player
         // GetComponentInChildren<Camera>(true)로 첫 카메라를 잡아 복제 팔을 붙인다(J1 리뷰).
         // Main Camera가 앞이어야 한다.
         [SerializeField] private Transform thirdPersonCameraTransform;
-        // 렌더러 전환 범위 (-480, J1 리뷰). 아바타 전체를 쓸어담으면 1인칭 카메라 자식으로 붙는
-        // 복제 팔 리그(Interaction FirstPersonArmsView가 Off로 세워둔 것)까지 덮어써서
-        // 깨어난 뒤 팔이 안 보이고 그림자가 두 겹이 된다. 이 컨트롤러가 다룰 것은 아바타 몸뿐이다.
-        [SerializeField] private Transform avatarModelRoot;
+        // 자기 몸 렌더러 (-480 J1 리뷰). Spawned 시점에 프리팹에 있던 것만 담는다.
+        // ⚠️ 전환할 때마다 담으면 안 된다 — FirstPersonArmsView.Create가 팔 렌더러
+        // 홀더를 원본 몸 렌더러의 부모(= Base_Model) 밑에 만들기 때문에 계층으로는
+        // 걸러지지 않는다. 그 렌더러는 shadowCastingMode를 Off로 세워둔 것이고
+        // 되돌리는 곳이 없어, 한 번 덮이면 1인칭 팔이 영영 안 보인다.
+        // Spawned()가 안전한 이유: FirstPersonArmsView도 HeldItemHandView도
+        // LateUpdate에서 리그를 세우므로 이 시점엔 아직 없다. Unity 생명주기상
+        // LateUpdate가 Spawned()보다 뒤라 순서가 뒤집히지 않는다.
+        // _pairs.Count==0으로 팔이 다시 서는 경로에도 이 목록은 영향받지 않는다.
+        private Renderer[] ownBodyRenderers;
         private bool isMyAvatar;          // Spawned에서 한 번 계산 — 기존 지역변수를 필드로 승격
         private bool thirdPersonActive;   // 지금 3인칭인가. 전이에만 렌더러·카메라를 건드리기 위해
         [SerializeField] private PlayerLookSettings settings;
@@ -50,7 +56,10 @@ namespace GetOut.Player
             if (isMyAvatar)
             {
                 // 1인칭: 내 몸은 그리지 않는다 (그림자만). 다른 피어에겐 정상 표시.
-                foreach (var r in ModelRenderers())
+                // isMyAvatar일 때만 담는다 — Render()가 !isMyAvatar로 먼저 반환하므로
+                // 그쪽에서는 이 배열을 쓰지 않는다. 그래서 Render()에 null 가드가 없다.
+                ownBodyRenderers = GetComponentsInChildren<Renderer>();
+                foreach (var r in ownBodyRenderers)
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
 
                 int scene = mySceneHandle;
@@ -156,17 +165,9 @@ namespace GetOut.Player
             var mode = wantThirdPerson
                 ? UnityEngine.Rendering.ShadowCastingMode.On
                 : UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
-            foreach (var r in ModelRenderers())
+            foreach (var r in ownBodyRenderers)
                 r.shadowCastingMode = mode;
         }
-
-        // avatarModelRoot가 비어 있으면 아바타 전체로 물러선다 — 배선을 잊어도 1인칭이 통째로
-        // 깨지지는 않게. 다만 그 경우 위 주석의 복제 팔 문제가 되살아난다.
-        private Renderer[] ModelRenderers()
-            => avatarModelRoot != null
-                ? avatarModelRoot.GetComponentsInChildren<Renderer>()
-                : GetComponentsInChildren<Renderer>();
-
 
     }
 
