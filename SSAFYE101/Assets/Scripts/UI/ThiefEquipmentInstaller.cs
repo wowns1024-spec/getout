@@ -24,7 +24,7 @@ namespace GetOut.UI
             var go = new GameObject("ThiefEquipmentRuntime");
             SceneManager.MoveGameObjectToScene(go, scene);
             var context = new ThiefEquipmentContext(scene);
-            go.AddComponent<ThiefEquipmentRuntime>().Initialize(context.IsReady, context.Match);
+            go.AddComponent<ThiefEquipmentRuntime>().Initialize(context.IsReady, context.Match, context.ResolveName);
         }
     }
 }

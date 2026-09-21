@@ -107,6 +107,10 @@ namespace GetOut.Interaction.Network
         // 복제 상태 — 클라이언트 표시용. 확정은 Host의 진행도가 한다.
         [Networked] public byte StageState { get; private set; }          // SafeStage
         [Networked] public int OperatorActorId { get; private set; }      // 0 = 권한자 없음
+        // 발견 — 이 금고를 처음 조작한 도둑의 액터 ID(0 = 미발견). Host가 첫 조작 진입에서 한 번만
+        // 찍고(금고당 1회) 다시 0으로 돌리지 않는다. 복제값이라 전 피어가 읽어, 각 피어의 Render가
+        // 0→발견 전이를 감지해 다른 도둑의 HUD 공지로 흘린다(SafeDiscoveryFeed).
+        [Networked] public int DiscoveredByActorId { get; private set; }
         [Networked] public float OpenProgress01 { get; private set; }
         [Networked] public byte DialMissCount { get; private set; }
         // 다이얼 추측 기록(최근 DialHistoryCapacity개, SafeDialHistoryCodec으로 접음) — "추측 기록 UI 필수". 교대한 다음
@@ -152,7 +156,25 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            bool mine = OperatorActorId != 0 && OperatorActorId == ActorIds.From(Runner.LocalPlayer);
+            int localActor = ActorIds.From(Runner.LocalPlayer);
+            // 발견 배너 신호 — 이 금고가 처음 조작되는 순간을 각 피어가 스스로 감지해 도둑 HUD 공지로
+            // 흘린다. 첫 관찰은 기준만 잡는다(int.MinValue → 현재값): 발견 뒤 늦게 합류한 피어가 이미
+            // 발견된 금고를 보고 헛알림을 내지 않게 한다. 그 뒤 0→발견 전이만 한 번 발행한다.
+            if (_lastSeenDiscoveredBy == int.MinValue)
+            {
+                _lastSeenDiscoveredBy = DiscoveredByActorId;
+            }
+            else if (DiscoveredByActorId != 0 && _lastSeenDiscoveredBy == 0)
+            {
+                _lastSeenDiscoveredBy = DiscoveredByActorId;
+                // "다른 도둑에게만" — 발견자 본인 피어에는 배너를 띄우지 않는다. 로컬 액터 판정을
+                // Runner를 아는 여기서 하므로, 알림 소스는 로컬 액터를 몰라도 된다.
+                if (DiscoveredByActorId != localActor)
+                {
+                    SafeDiscoveryFeed.Publish(gameObject.scene.handle, DiscoveredByActorId);
+                }
+            }
+            bool mine = OperatorActorId != 0 && OperatorActorId == localActor;
             if (!mine)
             {
                 // 내가 띄운 화면만 내린다. 무조건 지우면 다른 금고가 쓰고 있는 화면을 뺏는다 —
@@ -187,6 +209,10 @@ namespace GetOut.Interaction.Network
 
         // 이 금고가 지금 내 화면을 쓰고 있는가 — 놓을 때 내가 띄운 것만 내리려고 든다.
         private bool _showingMine;
+
+        // 이 피어가 마지막으로 본 발견자(복제값 DiscoveredByActorId의 추적). int.MinValue = 아직 첫
+        // Render 전. 0→발견 전이를 한 번만 발행하기 위한 것이고, 첫 관찰은 현재값을 기준으로만 삼는다.
+        private int _lastSeenDiscoveredBy = int.MinValue;
 
         // 복제된 추측 기록 한 줄(0 = 가장 오래된 것). UI가 목록을 그린다.
         public bool TryGetDialRecord(int index, out SafeDialGuessRecord record)
@@ -322,6 +348,12 @@ namespace GetOut.Interaction.Network
                     return;
                 }
                 _operatorRef = requester;
+                // 발견 래치 — 이 금고가 처음 조작되는 순간을 금고당 한 번만 찍는다. 교대·재진입은
+                // 이미 0이 아니라 다시 찍지 않는다(빠루로 곧장 열려도 진입이 먼저라 여기서 잡힌다).
+                if (DiscoveredByActorId == 0)
+                {
+                    DiscoveredByActorId = ActorIds.From(requester);
+                }
                 if (_progress.Stage == SafeStage.Lock)
                 {
                     HostRestartLockBar(); // 교대·재진입 — 새 조작자는 새 바·새 존으로 시작한다

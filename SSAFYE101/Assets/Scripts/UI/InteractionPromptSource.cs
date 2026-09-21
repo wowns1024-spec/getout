@@ -137,6 +137,34 @@ namespace GetOut.UI
                 !TrapPreviewFeed.Get(_sceneHandle).IsShown;
             string action = visible ? _copy.GetEntry("interact")?.LocalizedValue : null;
             string target = visible ? _copy.GetEntry(key)?.LocalizedValue : null;
+            string hint = null;
+            // 바닥 장비는 종류까지 안다 — 「· 장비」 대신 실제 이름을 쓰고 용도 한 줄을 덧붙인다.
+            // 번역이 아직 없는 종류는 조용히 종류 단위 안내로 남는다(빈 줄을 그리지 않는다).
+            if (visible && !holding && targetKind == InteractableKind.GroundEquipment)
+            {
+                string namedKey = InteractionPromptCopyKeys.Equipment(aim.InteractableEquipment);
+                string named = namedKey != null ? _copy.GetEntry(namedKey)?.LocalizedValue : null;
+                if (!string.IsNullOrEmpty(named)) target = named;
+                string hintKey = InteractionPromptCopyKeys.EquipmentHint(aim.InteractableEquipment);
+                if (hintKey != null) hint = _copy.GetEntry(hintKey)?.LocalizedValue;
+                if (string.IsNullOrEmpty(hint)) hint = null;
+            }
+            // 금고 앞에서 빠루를 들고 있으면 E 는 「조작 진입」이 아니라 「한 단계 생략」이다
+            // (NetworkSafeAuthority.HostUseCrowbar — 같은 E 가 권한을 잡고 그 자리에서 빠루를 쓴다).
+            // 빠루는 쓰는 순간 사라지므로 누르기 전에 무엇이 일어나는지 적어 준다.
+            //
+            // 손에 든 것으로 가른다 — 어댑터가 GetHeldItem 으로 갈라서, 가방에 둔 빠루는 이 길을 타지 않는다.
+            // 역할은 따로 보지 않는다: 금고는 도둑에게만 후보라(IsCandidateFor) 여기 온 시점에 이미 도둑이다.
+            if (visible && !holding && targetKind == InteractableKind.Safe && HoldsCrowbar())
+            {
+                string use = _copy.GetEntry("safe-use-crowbar")?.LocalizedValue;
+                if (!string.IsNullOrEmpty(use))
+                {
+                    action = use;
+                    hint = _copy.GetEntry("safe-crowbar-hint")?.LocalizedValue;
+                    if (string.IsNullOrEmpty(hint)) hint = null;
+                }
+            }
             if (string.IsNullOrEmpty(action) || string.IsNullOrEmpty(target))
             {
                 _targetKey = null;
@@ -173,7 +201,16 @@ namespace GetOut.UI
             // 100%나 홀드 소멸은 성공 사건이 아니다. 종료 후에는 최신 조준 안내로만 돌아간다.
             Publish(new InteractionPromptSnapshot(holding ? HoldKey(targetKind, targetId, hold.AttemptId) : _targetKey,
                 holding ? InteractionPromptState.Hold : aimState, _binding,
-                action, target, holding ? hold.Progress01 : (float?)null), rescueHold);
+                action, target, holding ? hold.Progress01 : (float?)null, hint: hint), rescueHold);
+        }
+
+        // 빠루는 <b>손에 든 것</b>이다 — 보유(가위)와 다른 축이다. 금고 어댑터가 Context.GetHeldItem 으로
+        // 가르므로 여기도 든 칸을 본다. 손 정보가 아직 안 왔으면(IsShown 거짓) 평소 안내로 남긴다.
+        private bool HoldsCrowbar()
+        {
+            var loadout = WeaponLoadoutFeed.Get(_sceneHandle);
+            return loadout.IsShown && loadout.TryGetHeld(out EquipmentSlotView slot)
+                && slot.HasItem && slot.Kind == EquipmentKind.Crowbar;
         }
 
 
