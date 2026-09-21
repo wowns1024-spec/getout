@@ -37,6 +37,46 @@ namespace GetOut.Interaction.Tests
             float atSeconds = 100f)
             => new ActorSnapshot(id, role, distance, sight, incapacitation, atSeconds);
 
+        // --- 기본 무기 회수(대기방 역할 교체) ---
+
+        [Test]
+        public void 기본무기회수_지급품만_빠지고_주운것은_손에_남는다()
+        {
+            _inventory.GrantBasicWeapon(ThiefA, EquipmentKind.TaserGun);
+            EquipmentItem bat = _inventory.CreateGroundItem(EquipmentKind.BaseballBat);
+            Assert.IsTrue(_inventory.TryPickUp(Actor(ThiefA, PlayerRole.Thief), bat.ItemId, false).Allowed);
+
+            Assert.IsTrue(_inventory.RemoveBasicWeapon(ThiefA));
+
+            Assert.IsFalse(_inventory.TryGetBasicWeapon(ThiefA, out _), "지급품은 거둬져야 한다");
+            Assert.IsTrue(_inventory.Carries(ThiefA, EquipmentKind.BaseballBat), "주운 것은 남아야 한다");
+        }
+
+        [Test]
+        public void 기본무기회수_뒤_다른_총을_다시_지급할_칸이_남는다()
+        {
+            _inventory.GrantBasicWeapon(Homeowner, EquipmentKind.TaserGun);
+            EquipmentItem pan = _inventory.CreateGroundItem(EquipmentKind.FryingPan);
+            Assert.IsTrue(_inventory.TryPickUp(Actor(Homeowner, PlayerRole.Homeowner), pan.ItemId, false).Allowed);
+
+            _inventory.RemoveBasicWeapon(Homeowner);
+            Assert.DoesNotThrow(() => _inventory.GrantBasicWeapon(Homeowner, EquipmentKind.TranquilizerGun));
+
+            Assert.IsTrue(_inventory.TryGetBasicWeapon(Homeowner, out EquipmentItem issued));
+            Assert.AreEqual(EquipmentKind.TranquilizerGun, issued.Kind);
+            Assert.IsTrue(_inventory.Carries(Homeowner, EquipmentKind.FryingPan), "역할을 바꿔도 주운 것은 안 사라진다");
+        }
+
+        [Test]
+        public void 기본무기회수_지급품이_없으면_거짓이고_아무것도_안_건드린다()
+        {
+            EquipmentItem bat = _inventory.CreateGroundItem(EquipmentKind.BaseballBat);
+            Assert.IsTrue(_inventory.TryPickUp(Actor(ThiefB, PlayerRole.Thief), bat.ItemId, false).Allowed);
+
+            Assert.IsFalse(_inventory.RemoveBasicWeapon(ThiefB));
+            Assert.IsTrue(_inventory.Carries(ThiefB, EquipmentKind.BaseballBat));
+        }
+
         // --- 획득: 기본 경로와 선점 ---
 
         [Test]

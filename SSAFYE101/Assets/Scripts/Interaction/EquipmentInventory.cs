@@ -475,6 +475,33 @@ namespace GetOut.Interaction
             return dropped;
         }
 
+        // <b>기본 무기만 거둔다</b> — 역할이 바뀌어 다른 총으로 바꿔 줄 때 쓴다.
+        //
+        // 예전에는 RemoveActor(dropToGround: false)로 비웠는데, 그것은 <b>가방을 통째로</b>
+        // 비운다(_carried.Remove). 그래서 대기방에서 주워 든 근접 무기가 바닥 기록도 없이
+        // 사라졌다(사용자 신고 2026-09-21 "줍고 버리면 그 아이템은 사라진다"). 지급품만
+        // 거둬야 주운 것이 손에 남는다.
+        //
+        // 참 = 실제로 거둔 것이 있었다. 거짓이면 애초에 지급품이 없었다는 뜻이라 그대로
+        // 지급하면 된다.
+        public bool RemoveBasicWeapon(int actorId)
+        {
+            if (!_carried.TryGetValue(actorId, out List<EquipmentItem> carried))
+            {
+                return false;
+            }
+            for (int i = 0; i < carried.Count; i++)
+            {
+                if (!carried[i].IsBasicIssue)
+                {
+                    continue;
+                }
+                carried.RemoveAt(i);
+                return true;
+            }
+            return false;
+        }
+
         public bool TryGetGroundItem(int itemId, out EquipmentItem item) => _ground.TryGetValue(itemId, out item);
 
         public int CableTieCount(int actorId) => _cableTies.TryGetValue(actorId, out int count) ? count : 0;
