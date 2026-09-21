@@ -1,3 +1,4 @@
+using System;
 using Fusion;
 using GetOut.Core;
 using GetOut.Network;
@@ -72,13 +73,30 @@ namespace GetOut.Player
 
         // 발소리 (-477). 이동 거리를 누적해 임계를 넘을 때마다 한 번.
         // 애니메이션 이벤트는 클립마다 심어야 해서 이번 범위 밖.
-        // 걷기·달리기 클립을 따로 둔다 (-477). 같은 재질이어도 발 디디는 세기가 달라 소리가 다르다.
-        [SerializeField] private AudioClip[] walkFootstepClips;
-        [SerializeField] private AudioClip[] runFootstepClips;   // 비워두면 걷기 클립을 쓴다
+        //
+        // 바닥 재질별로 짝을 배선한다 (-483). RolePart(-432)·BgmClip(-481)과 같은 꼴 —
+        // 인스펙터에서 「이 태그에 이 클립들」을 짝지어 둔다.
+        [Serializable]
+        private struct FloorFootstep
+        {
+            // 빈 문자열이면 태그 없는 바닥의 기본값이다. 실내 바닥은 씬에 구워져 있어 태그가 없고,
+            // 실내는 전부 나무로 간다(기획 2026-09-21) — 68개에 태그를 일괄로 박는 것보다
+            // 기본값 하나가 낫다. 새 바닥을 놓을 때마다 태그를 기억하지 않아도 된다.
+            public string tag;
+
+            // 걷기·달리기를 따로 둔다 (-477). 같은 재질이어도 발 디디는 세기가 달라 소리가 다르다.
+            public AudioClip[] walkClips;
+            public AudioClip[] runClips;   // 비워두면 walkClips를 쓴다
+        }
+
+        // 같은 tag가 둘이면 먼저 배선된 것이 이긴다 — BgmPlayer.ClipOf와 같은 규약.
+        // 태그 문자열의 정본은 GetOut.Core.FloorTags다.
+        [SerializeField] private FloorFootstep[] footsteps;
         [SerializeField] private float walkStepDistance = 2.2f;
         [SerializeField] private float runStepDistance = 3.0f;
         private float stepAccumulated;
         private Vector3 lastFootstepPosition;
+        private string currentFloorTag;   // 마지막으로 밟은 바닥. OnControllerColliderHit이 채운다
 
         // 스태미나 게시(UI 요청). PlayerHealthController의 LocalPlayerHealth 게시와 같은 규약.
         private ChangeDetector _changeDetector;
@@ -124,6 +142,7 @@ namespace GetOut.Player
             }
 
             lastFootstepPosition = transform.position;
+            VerifyFootsteps();   // 배선 오타는 조용히 기본값으로 떨어지므로 스폰 때 검사한다 (-483)
 
             _changeDetector = GetChangeDetector(ChangeDetector.Source.SimulationState);
             mySceneHandle = gameObject.scene.handle;
@@ -450,6 +469,28 @@ namespace GetOut.Player
             if (animator == null) return;
             animator.SetTrigger(HitId);
         }
+        // 밟고 있는 바닥의 태그를 갱신한다 (-483). CharacterController.Move가 부딪힌 것마다 부른다.
+        //
+        // 한 번의 Move에 여러 번 불린다 — 벽에 붙어 걸으면 벽과 바닥이 같이 온다.
+        // normal.y로 가른다: 바닥은 위를 보고(1에 가깝다) 벽은 옆을 본다(0 근처).
+        // 경사로도 밟는 바닥이므로 slopeLimit과 같은 기준을 쓴다 — 45도면 cos 0.707.
+        // 임계를 상수로 박지 않는 이유: 인스펙터에서 CC의 Slope Limit을 바꾸면 그 순간 어긋난다.
+        //
+        // 이 콜백은 Move를 도는 피어에서만 온다(입력 권한자·Host). 남의 아바타는 이 값이 비어
+        // 있어 기본값으로 재생된다 — 그게 의도다. 남의 발소리는 위치를 알리는 것이 목적이지
+        // 재질까지 가릴 이유가 없고, 재질을 복제하려면 enum으로 바꿔 [Networked]에 실어야
+        // 하는데 매 틱 도는 상태 예산을 쓸 만한 값이 아니다(설계 판단 2026-09-21).
+        private void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            float walkableY = Mathf.Cos(controller.slopeLimit * Mathf.Deg2Rad);
+            if (hit.normal.y < walkableY) return;   // 벽·천장·못 오를 비탈
+
+            // 태그를 거르지 않고 그대로 담는다. Untagged나 Floor_가 아닌 태그가 와도 footsteps에
+            // 짝이 없어 기본값(빈 tag)으로 떨어지므로, 접두어 검사를 따로 둘 이유가 없다.
+            // 한 Move에 바닥이 둘이면 마지막 것이 이긴다 — 경계에 걸쳐 있는 동안뿐이라 무해하다.
+            currentFloorTag = hit.collider.tag;
+        }
+
         private void PlayFootstepIfDue()
         {
             if (!AnimIsGrounded) return;                               // 공중
@@ -466,14 +507,71 @@ namespace GetOut.Player
             if (stepAccumulated < threshold) return;
             stepAccumulated = 0f;
 
-            // 달리기 클립이 비어 있으면 걷기 것을 쓴다 — 배선이 하나만 돼 있어도 소리가 죽지 않게
-            AudioClip[] clips = (AnimIsRunning && runFootstepClips != null && runFootstepClips.Length > 0)
-                ? runFootstepClips
-                : walkFootstepClips;
+            AudioClip[] clips = ClipsFor(currentFloorTag);
             if (clips == null || clips.Length == 0) return;
 
             if (!LocalSfx.TryGet(gameObject.scene.handle, out var sfx)) return;
-            sfx.Play3D(clips[Random.Range(0, clips.Length)], now);
+            // using System의 Random과 겹치므로 정식 이름으로 부른다
+            sfx.Play3D(clips[UnityEngine.Random.Range(0, clips.Length)], now);
+        }
+
+        // 밟고 있는 재질의 클립을 고른다 (-483). 짝이 없으면 빈 tag 항목(기본값)으로 떨어지고,
+        // 그것마저 없으면 null — 호출부가 조용히 돌아간다(기존과 같다).
+        private AudioClip[] ClipsFor(string floorTag)
+        {
+            if (footsteps == null) return null;
+
+            AudioClip[] fallback = null;
+            for (int i = 0; i < footsteps.Length; i++)
+            {
+                if (string.IsNullOrEmpty(footsteps[i].tag))
+                {
+                    if (fallback == null) fallback = ClipsOf(footsteps[i]);   // 기본값도 먼저 배선된 것이 이긴다
+                    continue;
+                }
+                if (footsteps[i].tag == floorTag) return ClipsOf(footsteps[i]);   // 같은 tag가 둘이면 먼저 것이 이긴다
+            }
+            return fallback;
+        }
+
+        // 달리기 클립이 비어 있으면 걷기 것을 쓴다 — 배선이 하나만 돼 있어도 소리가 죽지 않게
+        private AudioClip[] ClipsOf(FloorFootstep entry)
+        {
+            return (AnimIsRunning && entry.runClips != null && entry.runClips.Length > 0)
+                ? entry.runClips
+                : entry.walkClips;
+        }
+
+        // 배선 검사 (-483). 태그를 인스펙터에서 문자열로 배선하므로 컴파일러가 오타를 못 잡는다 —
+        // FloorTags 상수를 만든 목적이 여기서 실현된다. 틀려도 예외가 나지 않고 그 재질만 조용히
+        // 기본값으로 떨어질 뿐이라 실기에서 알아채기 어렵다. 그래서 스폰 때 한 번 시끄럽게 찍는다.
+        private void VerifyFootsteps()
+        {
+            if (footsteps == null || footsteps.Length == 0)
+            {
+                Debug.LogError("[Footstep] footsteps 미배선 — 발소리가 전혀 나지 않는다", this);
+                return;
+            }
+
+            bool hasDefault = false;
+            for (int i = 0; i < footsteps.Length; i++)
+            {
+                string wiredTag = footsteps[i].tag;
+                if (string.IsNullOrEmpty(wiredTag))
+                {
+                    hasDefault = true;
+                    continue;
+                }
+
+                if (wiredTag != FloorTags.Wood && wiredTag != FloorTags.Grass
+                    && wiredTag != FloorTags.Gravel && wiredTag != FloorTags.Concrete)
+                    Debug.LogError($"[Footstep] footsteps[{i}] 태그 \"{wiredTag}\" — FloorTags에 없는 값이다. 이 항목은 영영 안 걸린다", this);
+            }
+
+            // 빈 tag 항목이 기본값이다. 실내 바닥은 씬에 구워져 있어 태그가 없으므로,
+            // 이것이 없으면 실내에서 발소리가 통째로 사라진다.
+            if (!hasDefault)
+                Debug.LogError("[Footstep] 빈 tag 항목 없음 — 태그 없는 바닥(실내)에서 발소리가 안 난다", this);
         }
         private void PlayAttack(HeldItemKind weapon, float recoverySeconds)
         {
