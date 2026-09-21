@@ -36,8 +36,16 @@ namespace GetOut.Network
     /// <b>게시자를 값과 같이 들고 소유권을 가린다</b>(J2 리뷰 2026-09-21).
     /// <c>LocalPlayerHealth</c> · <c>LocalPlayerStamina</c> · <c>LocalSoundControl</c> 과 같은 가드다.
     /// 씬 핸들만으로는 <b>같은 씬 안에서</b> 게시자가 사라졌다 다시 서는 경우를 못 막는다 —
-    /// 씬 재로드는 핸들이 바뀌어 안전하지만, 한 씬 안에서 옛 게시자의 늦은 <see cref="Clear"/> 가
-    /// 새 게시자의 값을 지울 수 있었다.
+    /// 씬 재로드는 핸들이 바뀌어 안전하지만, 한 씬 안에서 옛 게시자의 늦은 정리가 새 게시자의
+    /// 값을 지울 수 있었다.
+    /// </para>
+    ///
+    /// <para>
+    /// <b>지우는 문은 <see cref="Clear"/> 하나다.</b> 위 형제들과 같다 — 제거 경로를 하나로 두고
+    /// 거기에만 가드를 건다. <see cref="Set"/> 은 <b>유효한 대상만</b> 받는다.
+    /// <see cref="PlayerId.None"/> 을 게시해서 지우는 두 번째 문을 두면, 가드를 안 지나는 제거
+    /// 경로가 생겨 <see cref="Clear"/> 에 건 자물쇠가 옆문으로 열린다.
+    /// 관전 종료도 씬 내려감도 전부 <see cref="Clear"/> 다.
     /// </para>
     /// </summary>
     public static class LocalSpectatorTarget
@@ -68,8 +76,9 @@ namespace GetOut.Network
         /// </para>
         ///
         /// <para>
-        /// <b><see cref="PlayerId.None"/> 을 게시하면 그 씬의 대상을 지운다</b>(= 관전 종료).
-        /// 결과는 <see cref="Clear"/> 와 같아 보이지만 <b>소유권 가드가 없다</b> — 아래 참고.
+        /// <b><paramref name="id"/> 는 유효해야 한다.</b> <see cref="PlayerId.None"/> 은 게시가
+        /// 아니라 제거이고, 제거는 <see cref="Clear"/> 하나로만 한다. 넣으면 아무것도 바꾸지 않고
+        /// 오류를 남긴다 — 조용히 무시하면 「관전을 껐는데 카메라가 그대로」가 된다.
         /// </para>
         ///
         /// <para>
@@ -79,12 +88,20 @@ namespace GetOut.Network
         /// </summary>
         public static void Set(int sceneHandle, object publisher, PlayerId id)
         {
+            if (!id.IsValid)
+            {
+                Debug.LogError(
+                    $"{nameof(LocalSpectatorTarget)}.{nameof(Set)} 은 유효한 대상만 받는다. " +
+                    $"게시를 지우려면 {nameof(Clear)}(sceneHandle, publisher) 를 쓴다. " +
+                    $"(sceneHandle={sceneHandle})");
+                return;
+            }
+
             // 없으면 default = (null, PlayerId(0) = None) 이라, Get 을 또 부르지 않고 이 한 번으로 가른다.
             targets.TryGetValue(sceneHandle, out var current);
 
             // 쓰기가 먼저 — 같은 값이어도 소유권은 새 게시자에게 넘어가야 한다(위 문단).
-            if (id.IsValid) { targets[sceneHandle] = (publisher, id); }
-            else { targets.Remove(sceneHandle); }
+            targets[sceneHandle] = (publisher, id);
 
             if (current.id.Equals(id)) { return; }
 
@@ -93,18 +110,13 @@ namespace GetOut.Network
         }
 
         /// <summary>
-        /// 그 씬의 게시를 지운다. <b>씬이 내려갈 때</b> 게시자가 자기 정리 경로에서 부른다.
+        /// 그 씬의 게시를 지운다. <b>이 게시판에서 지우는 문은 이것 하나다</b> — 관전을 끝낼 때도,
+        /// 씬이 내려갈 때도 이것을 부른다.
         ///
         /// <para>
-        /// <b><see cref="Set"/> 에 <see cref="PlayerId.None"/> 을 넣는 것과 다르다.</b>
-        /// 값의 결과는 둘 다 <see cref="PlayerId.None"/> 이고 알림도 한 번씩 나가지만,
-        /// 뜻과 소유권 취급이 갈린다.
-        /// <list type="bullet">
-        /// <item><see cref="Clear"/> = <b>내가 내려간다</b>. 그 사이 새 게시자가 들어섰으면
-        /// 내 정리가 남의 값을 지우면 안 되므로 <b>현재 소유자일 때만</b> 지운다.</item>
-        /// <item><see cref="Set"/>(…, <see cref="PlayerId.None"/>) = <b>관전을 끝낸다</b>.
-        /// 살아 있는 쪽의 현재 의사 표시라 가드 없이 지운다.</item>
-        /// </list>
+        /// <b>현재 소유자일 때만 지운다.</b> 내가 내려가는 사이 새 게시자가 들어섰으면 내 정리가
+        /// 남의 값을 지우면 안 된다. <b>소유자가 아니면 아무것도 하지 않는다</b> — 지우지도,
+        /// <see cref="Changed"/> 를 부르지도 않는다. 정리가 조용히 넘어갔다는 뜻이고, 그게 맞다.
         /// </para>
         /// </summary>
         public static void Clear(int sceneHandle, object publisher)

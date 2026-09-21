@@ -1,5 +1,8 @@
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace GetOut.Network.Tests
 {
@@ -83,12 +86,18 @@ namespace GetOut.Network.Tests
         }
 
         [Test]
-        public void 무효값_게시는_대상을_지운다()
+        public void Set_에_None_을_넣으면_지우지_않고_오류로_알린다()
         {
-            LocalSpectatorTarget.Set(SceneA, _ui, new PlayerId(3));
-            LocalSpectatorTarget.Set(SceneA, _ui, PlayerId.None);
+            LogAssert.Expect(LogType.Error, new Regex("유효한 대상만"));
 
-            Assert.AreEqual(PlayerId.None, LocalSpectatorTarget.Get(SceneA));
+            LocalSpectatorTarget.Set(SceneA, _ui, new PlayerId(3));
+            _events.Clear();
+
+            LocalSpectatorTarget.Set(SceneA, _ui, PlayerId.None);   // 제거는 Clear 하나로만 한다
+
+            Assert.AreEqual(new PlayerId(3), LocalSpectatorTarget.Get(SceneA),
+                "Set(None) 이 지우면 가드를 안 지나는 두 번째 제거 문이 생긴다");
+            Assert.AreEqual(0, _events.Count, "아무것도 안 바꿨으면 알리지도 않는다");
         }
 
         [Test]
@@ -170,21 +179,26 @@ namespace GetOut.Network.Tests
         }
 
         [Test]
-        public void Set_에_None_을_넣는_것은_Clear_와_달리_소유권을_묻지_않는다()
+        public void 지우는_문은_Clear_하나다_비소유자는_옆문으로도_못_지운다()
         {
+            LogAssert.Expect(LogType.Error, new Regex("유효한 대상만"));
+
             var other = new object();
 
             LocalSpectatorTarget.Set(SceneA, _ui, new PlayerId(3));
             _events.Clear();
 
-            // Clear 는 소유자가 아니라 막히고, 같은 자리의 Set(None) 은 통과한다.
-            LocalSpectatorTarget.Clear(SceneA, other);
-            Assert.AreEqual(new PlayerId(3), LocalSpectatorTarget.Get(SceneA));
+            LocalSpectatorTarget.Clear(SceneA, other);                  // 앞문 — 소유자가 아니라 막힌다
+            LocalSpectatorTarget.Set(SceneA, other, PlayerId.None);     // 옆문 — 아예 없앴다
 
-            LocalSpectatorTarget.Set(SceneA, other, PlayerId.None);     // 관전 종료 — 살아 있는 쪽의 의사
+            Assert.AreEqual(new PlayerId(3), LocalSpectatorTarget.Get(SceneA),
+                "비소유자가 어느 쪽으로도 남의 게시를 지울 수 없어야 한다");
+            Assert.AreEqual(0, _events.Count);
+
+            LocalSpectatorTarget.Clear(SceneA, _ui);                    // 소유자만 지운다
 
             Assert.AreEqual(PlayerId.None, LocalSpectatorTarget.Get(SceneA));
-            Assert.AreEqual(1, _events.Count, "Set(None) 은 값이 바뀌었으므로 한 번 알린다");
+            Assert.AreEqual(1, _events.Count);
             Assert.AreEqual(PlayerId.None, _events[0].id);
         }
     }
