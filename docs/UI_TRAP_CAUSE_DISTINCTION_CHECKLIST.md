@@ -13,6 +13,22 @@
 - **아이콘: 함정별 교체.** 설치 바퀴가 이미 쓰는 `trap-*` 아이콘 재사용 — 새 아트 없음. 테이저만 `status-taser` 유지.
 - 가장자리 VFX 분기는 **이번 범위 아님**(신규 아트 필요).
 
+## 커밋·MR (2026-09-22) — 셋으로 갈라 올림, 전부 대상 `UX/UI/dev`
+> 기점은 `origin/UX/UI/dev` = `98c378e44`. 세 브랜치는 **파일이 겹치지 않아** 병합 순서가 자유롭다.
+
+| MR | 브랜치 / 커밋 | 내용 | 규모 |
+|---|---|---|---|
+| [!623](https://lab.ssafy.com/s15-metaverse-game-sub1/S15P21E101/-/merge_requests/623) | `feat/uxui-trap-cause-distinction` · `de1298150` | 함정별 피격 원인 표시 | 23파일 |
+| [!624](https://lab.ssafy.com/s15-metaverse-game-sub1/S15P21E101/-/merge_requests/624) | `fix/uxui-lobby-validator-practice-range` · `e053d55cd` | 로비 가드 — 하네스 36개 복구 | 1파일 |
+| [!625](https://lab.ssafy.com/s15-metaverse-game-sub1/S15P21E101/-/merge_requests/625) | `fix/uxui-incapacitation-timer` · `303b00cab` | 행동 불가·수면 타이머 복구 | 5파일 |
+
+- `glab`/`gh` 가 없어 **push option**(`merge_request.create`)으로 push와 동시에 생성했다.
+  단일 커밋이라 제목·설명은 커밋 본문이 그대로 들어간다.
+- ⚠️ **push option 은 개행을 못 담는다**(`fatal: push options must not have new line characters`).
+  그래서 MR 설명을 따로 못 넣었고 커밋 본문 자동 채움에 맡겼다.
+- **!624 는 다른 둘과 무관하게 먼저 병합할 값이 있다** — 하네스 36개와 배치 빌드 5종이 막혀 있다.
+- 병합은 [[gitlab-mr-via-user-chrome]] 대로 사용자 Chrome 에서. 대상 브랜치가 `UX/UI/dev` 로 잡혔는지 확인할 것.
+
 ## 코드 변경 (완료)
 ### Interaction
 - [x] `Interaction/IncapacitationCause.cs` — 맨 뒤에 4칸 append. `Trap`은 **칸 없는 함정의 폴백으로 남김**.
