@@ -143,6 +143,70 @@ namespace GetOut.Tests
             Assert.AreNotEqual(first, second);
         }
 
+        // ── 행동 불가의 원인 줄(사용자 요청 2026-09-21). 그 화면으로 오는 길이 다섯이라
+        //    이름과 시간만으로는 테이저인지 레고인지 알 수 없다.
+        [Test]
+        public void 행동_불가는_걸려_있는_동안_내내_원인을_말한다()
+        {
+            var first = _mapping.Read(State(IncapacitationKind.Disabled, hasRemaining: true, remaining: .9f,
+                cause: IncapacitationCause.TrapPunch));
+
+            Assert.IsTrue(first.ShowCause);
+            Assert.AreEqual(IncapacitationCause.TrapPunch, first.Cause);
+
+            // 수면 진입과 다른 축이다 — 시간이 흘러도 원인 줄이 내려가지 않는다.
+            var later = _mapping.Read(State(IncapacitationKind.Disabled, hasRemaining: true, remaining: .4f,
+                cause: IncapacitationCause.TrapPunch));
+
+            Assert.IsTrue(later.ShowCause, "0.3초짜리 레고까지 있어서, 진입 창으로 끊으면 아무것도 못 읽는다");
+            Assert.IsTrue(later.HasTimer, "원인 줄이 타이머를 밀어내지 않는다");
+        }
+
+        [Test]
+        public void 함정마다_다른_원인이_그대로_나간다()
+        {
+            foreach (var cause in new[]
+                     {
+                         IncapacitationCause.TaserGun, IncapacitationCause.TrapLego, IncapacitationCause.TrapPunch,
+                         IncapacitationCause.TrapFlour, IncapacitationCause.TrapBounce, IncapacitationCause.Trap,
+                     })
+            {
+                var reading = new PersonalStatusMapping().Read(State(IncapacitationKind.Disabled, cause: cause));
+
+                Assert.IsTrue(reading.ShowCause, cause.ToString());
+                Assert.AreEqual(cause, reading.Cause, "판단은 원인을 고르지 않는다 — 그대로 넘긴다");
+            }
+        }
+
+        [Test]
+        public void 원인을_모르는_행동_불가는_줄을_비운다()
+        {
+            // 우리가 걸지 않은 전이. 지어내는 것보다 덜 말하는 쪽이다.
+            var reading = _mapping.Read(State(IncapacitationKind.Disabled, hasRemaining: true, remaining: 3f));
+
+            Assert.IsFalse(reading.ShowCause);
+        }
+
+        [Test]
+        public void 수면_기절_포박은_지속_원인_줄이_없다()
+        {
+            // 수면은 거는 것이 마취총뿐이라 진입 화면이 이미 말했고, 기절·포박은 승인 시안에 원인 줄이 없다.
+            Assert.IsFalse(new PersonalStatusMapping().Read(State(IncapacitationKind.Asleep,
+                cause: IncapacitationCause.TranquilizerGun)).ShowCause);
+            Assert.IsFalse(new PersonalStatusMapping().Read(State(IncapacitationKind.KnockedOut,
+                cause: IncapacitationCause.CableTie)).ShowCause);
+            Assert.IsFalse(new PersonalStatusMapping().Read(State(IncapacitationKind.None, restrained: true,
+                cause: IncapacitationCause.CableTie)).ShowCause);
+        }
+
+        [Test]
+        public void 정상이면_원인_줄도_없다()
+        {
+            var reading = _mapping.Read(State(IncapacitationKind.None, cause: IncapacitationCause.TrapLego));
+
+            Assert.IsFalse(reading.ShowCause, "상태가 없으면 그릴 알약 자체가 없다");
+        }
+
         [Test]
         public void 체력_소진_기절은_원인을_모른다()
         {
