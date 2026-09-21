@@ -252,6 +252,9 @@ MonoBehaviour:
   walkStepDistance: 2.2
   runStepDistance: 3
   attackSwingClip: {fileID: 7400000, guid: b25d4914b18445b2bb0f064c0ba81751, type: 2}
+  panSwingClip: {fileID: 8300000, guid: 3085033eb809448c1aa04c41f2b036ae, type: 3}
+  batSwingClip: {fileID: 8300000, guid: d4bf182ca8c5f4c459c03b1b229fe492, type: 3}
+  knockedOutClip: {fileID: 8300000, guid: fdfd32ca1db8c4fd4a36e1417c8bd013, type: 3}
 --- !u!114 &4433578025599098476
 MonoBehaviour:
   m_ObjectHideFlags: 0
