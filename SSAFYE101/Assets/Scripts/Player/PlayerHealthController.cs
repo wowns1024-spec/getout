@@ -26,13 +26,14 @@ namespace GetOut.Player
 
         // 집주인 최대 체력 (-432, -493). 인원이 많을수록 도둑이 많아지므로 같이 올린다.
         //
-        // <b>밸런스 재조정 2026-09-21</b>: 기준을 「도둑 수」로 잡아 도둑 2·3·4 명에 140·170·200 이
-        // 되게 했다(사용자 확정 "도둑수에 비례해서 140~200"). 참가 인원으로 환산하면 기본 110 에
-        // 1명당 30 이다 — 1대4(참가 5) 에서 200 으로 이전 식과 끝값이 같고, 중간 구간만 낮다.
-        // 시뮬에서 1대2·1대3 집주인 승률이 82~92% 로 이미 과했기 때문이다.
+        // <b>도둑 1명 140 에서 1명당 20 씩, 4명 200</b>(기획 확정값 — 파일 주인 확인 2026-09-21).
+        // 참가 인원 기준 식이라 기본 140 · 1명당 20 이고, 도둑 2·3·4 명이 160·180·200 이 된다.
+        //
+        // 한때 110 + 30/인(도둑 2·3·4 → 140·170·200)으로 바꿨다가 되돌렸다. 1대4 끝값은 200 으로
+        // 같고 중간 구간만 낮은 안이었는데, 근거였던 승률 시뮬을 같이 보고 다시 판단하기로 했다.
         // 도둑은 settings.MaxHealth 그대로.
-        [SerializeField] private float homeownerBaseHealth = 110f;
-        [SerializeField] private float homeownerHealthPerExtraPlayer = 30f;
+        [SerializeField] private float homeownerBaseHealth = 140f;
+        [SerializeField] private float homeownerHealthPerExtraPlayer = 20f;
 
         // ── 이벤트 3종 — 모든 피어에서 발화 (변경 감지 기반, 연출용) ──
         public event System.Action<float, float> OnDamaged;        // (이전 체력, 현재 체력)
