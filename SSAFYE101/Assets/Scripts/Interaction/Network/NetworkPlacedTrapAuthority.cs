@@ -1354,7 +1354,10 @@ namespace GetOut.Interaction.Network
             // 부품 계약이라 소모형에 붙는 순간 조용히 아무 일도 일어나지 않게 된다.
             //
             // 그림으로도 이쪽이 맞다 — 떨어지는 물건이 닿아 터진 뒤에 함정이 사라진다.
-            if (result.Phase == TrapPhase.Trigger && result.Effect.ConsumedOnTrigger)
+            // <b>소멸은 장부가 정한다.</b> 소모형의 첫 발동이든 재사용형의 마지막 사용이든,
+            // 규칙이 기록을 지웠으면(result.Removed) 실물도 따라 사라진다 — 어느 쪽인지 여기서
+            // 다시 판단하지 않는다(사용 한도는 TrapDefinition.MaxActivations 주석).
+            if (result.Phase == TrapPhase.Trigger && result.Removed)
             {
                 if (_pendingImpacts.Count > 0)
                 {

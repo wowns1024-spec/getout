@@ -59,23 +59,48 @@ namespace GetOut.Interaction.Network
             EquipmentKind.FryingPan, EquipmentKind.BaseballBat,
         };
         // "준비 시간에 집주인에게 레고 함정 4개를 지급"
-        // 준비 시간 함정 기본 지급 — 등록된 모든 종류에 같은 수량. 새 종류가 TrapKind에 늘어도
-        // 배선 없이 같은 수량을 받는다(사용자 확정 2026-09-03: 전 종류 각 4개, 소지 한도 28).
+        // 준비 시간 함정 기본 지급 — 목록에 없는 종류가 받는 수량. 새 종류가 TrapKind에 늘어도
+        // 배선 없이 이 수량을 받는다(사용자 확정 2026-09-03: 전 종류 각 4개, 소지 한도 28).
         //
         // 기본값을 상수로 드러내는 이유: 로비 카탈로그(Network)가 같은 숫자를 따로 들고 있어
         // 정합 테스트가 이 값을 읽는다. 인스펙터로 프리팹 값을 바꾸면 상수와 어긋날 수 있으니
         // 수량 조정은 이 상수를 고치는 것으로 한다.
         public const int DefaultInitialTrapCountPerKind = 4;
 
+        // <b>무거운 셋만 적게 준다</b>(사용자 확정 2026-09-21: 붕괴·밀가루·주먹 3개).
+        //
+        // 세 함정이 값이 큰 쪽이다 — 붕괴는 층을 가르고, 밀가루는 15초 동안 구름으로 방을 지우며,
+        // 주먹은 미는 방향을 집주인이 벽으로 고른다. 피해를 올린 같은 판(2026-09-21)에서 <b>수량으로
+        // 총량을 되돌린 것</b>이라, 한 방은 무거워지고 몇 번 쓸 수 있는지는 줄었다.
+        //
+        // 합계는 4×4 + 3×3 = 25 로 소지 한도 28 안이고, 동시 설치 한도(맵 16)보다 크다 — 다 깔지
+        // 못하니 무엇을 아낄지가 집주인의 선택이 된다.
+        public static int DefaultInitialCountFor(TrapKind kind)
+        {
+            switch (kind)
+            {
+                case TrapKind.Collapse:
+                case TrapKind.Flour:
+                case TrapKind.Punch:
+                    return 3;
+                default:
+                    return DefaultInitialTrapCountPerKind;
+            }
+        }
+
         [UnityEngine.Serialization.FormerlySerializedAs("_initialLegoCount")]
         [SerializeField] private int _initialTrapCountPerKind = DefaultInitialTrapCountPerKind;
+
+        // 집주인이 들고 시작하는 케이블타이(사용자 확정 2026-09-21). 맵에서 줍는 8개와 별개다 —
+        // 첫 체포까지 맵을 뒤지지 않아도 되게 하는 시작 자원이고, 최대 중첩에 걸리면 그만큼만 든다.
+        [SerializeField, Min(0)] private int _initialCableTies = 2;
 
         // [테스트전용] 국면 공급자 미배선이면 자체 시계로 국면을 흉내 낸다 — 세션 없이
         // 씬을 직접 연 단독 검증용. 공급자가 설치되면 무시된다.
         [SerializeField] private bool _debugTimelineWhenUnbridged = true;
         [SerializeField] private float _debugPreparationSeconds = 60f;
-        [SerializeField] private float _debugEscapeOpensAtSeconds = 300f;
-        [SerializeField] private float _debugPoliceArrivesAtSeconds = 360f;
+        [SerializeField] private float _debugEscapeOpensAtSeconds = 240f;
+        [SerializeField] private float _debugPoliceArrivesAtSeconds = 300f;
 
         // 복제 상태 — 클라이언트 표시용. 검증 실패의 표시는 Network의 MatchStartBlockReason
         // 한 곳이다(시작 조건 검사 훅) — 진실을 두 군데 두지 않는다.
@@ -282,6 +307,14 @@ namespace GetOut.Interaction.Network
                     // 호출 순서 문제(중복 지급·칸 없음)는 코어가 던진다 — 틱을 죽이지 않고 기록한다.
                     Debug.LogError($"[NetworkMatchSpawner] 기본 무기 지급 실패 배우 {actorId}: {e.Message}", this);
                 }
+                if (role == PlayerRole.Homeowner && _initialCableTies > 0)
+                {
+                    int ties = _context.Equipment.GrantCableTies(actorId, _initialCableTies);
+                    if (ties < _initialCableTies)
+                    {
+                        Debug.LogWarning($"[NetworkMatchSpawner] 케이블타이 초기 지급 {ties}/{_initialCableTies} — 최대 중첩이 지급량보다 작다", this);
+                    }
+                }
                 if (role == PlayerRole.Homeowner && _initialTrapCountPerKind > 0)
                 {
                     foreach (TrapKind kind in Enum.GetValues(typeof(TrapKind)))
@@ -290,10 +323,15 @@ namespace GetOut.Interaction.Network
                         {
                             continue;
                         }
-                        int granted = _context.TrapInventory.Grant(actorId, kind, _initialTrapCountPerKind);
-                        if (granted < _initialTrapCountPerKind)
+                        // 인스펙터 값이 기본과 다르면 그것이 전 종류에 우선한다(수동 조정·검증용).
+                        // 기본 그대로면 종류별 표를 쓴다.
+                        int want = _initialTrapCountPerKind == DefaultInitialTrapCountPerKind
+                            ? DefaultInitialCountFor(kind)
+                            : _initialTrapCountPerKind;
+                        int granted = _context.TrapInventory.Grant(actorId, kind, want);
+                        if (granted < want)
                         {
-                            Debug.LogWarning($"[NetworkMatchSpawner] {kind} 초기 지급 {granted}/{_initialTrapCountPerKind} — 소지 한도가 지급량보다 작다", this);
+                            Debug.LogWarning($"[NetworkMatchSpawner] {kind} 초기 지급 {granted}/{want} — 소지 한도가 지급량보다 작다", this);
                         }
                     }
                 }

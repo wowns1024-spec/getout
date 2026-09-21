@@ -66,6 +66,19 @@ namespace GetOut.Interaction
         // 무엇이 없어지는지는 지점이 잰다(SurfaceCarriesWall) — RequiresSpaceBelow 와 같은 문법.
         public readonly bool RemovesSurface;
 
+        // <b>몇 번까지 쓸 수 있는가.</b> 0이면 무제한(예전 동작).
+        //
+        // "작동 3번되면 사라지게 하자 — 4번 되기 전에 회수할 수 있다 치고"(사용자 확정 2026-09-21).
+        // 재사용형 함정이 한 자리에서 무한히 일하는 것을 막아, 집주인이 <b>회수해 다시 까는</b>
+        // 운영을 하게 만드는 값이다. 소모형(ConsumedOnTrigger)에는 의미가 없다 — 첫 발동에
+        // 이미 사라진다.
+        //
+        // 바닥 붕괴는 0(무제한)으로 둔다. 그 함정의 값은 <b>꺼진 타일</b> 자체라 실물이 사라지면
+        // 구멍을 되돌릴 주인이 없어진다(회수해야 바닥이 돌아온다). 게다가 두 번째부터는 이미
+        // 뚫린 구멍에 빠지는 것이라 발동이랄 것도 없다 — 최초 발동만 피해를 주는 규칙이 그
+        // 한도를 대신한다.
+        public readonly int MaxActivations;
+
         // 뒤 국면이 있는가. 값이 채워졌는지로만 판단한다(TrapEffect.IsInitialized).
         public bool HasLingering => WhileLingering.IsInitialized;
 
@@ -80,7 +93,8 @@ namespace GetOut.Interaction
             TrapEffect whileLingering = default,
             bool requiresSpaceBelow = false,
             float rearmSeconds = 0f,
-            bool removesSurface = false)
+            bool removesSurface = false,
+            int maxActivations = 0)
         {
             if (kind == TrapKind.None)
             {
@@ -117,6 +131,7 @@ namespace GetOut.Interaction
             RequiresSpaceBelow = requiresSpaceBelow;
             RearmSeconds = rearmSeconds;
             RemovesSurface = removesSurface;
+            MaxActivations = maxActivations < 0 ? 0 : maxActivations;
         }
 
         // 국면이 요구하는 효과. 뒤 국면이 없는데 Linger를 물으면 거짓 — 호출자는 아무것도

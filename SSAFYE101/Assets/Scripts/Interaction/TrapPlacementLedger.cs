@@ -80,6 +80,18 @@ namespace GetOut.Interaction
             return true;
         }
 
+        // 앞 국면이 열릴 때마다 한 번. 올린 뒤의 횟수를 돌려준다(기록이 없으면 0).
+        public int MarkActivated(int placementId)
+        {
+            if (!_placements.TryGetValue(placementId, out TrapPlacement placement))
+            {
+                return 0;
+            }
+            int next = placement.ActivationCount + 1;
+            _placements[placementId] = placement.WithActivationCount(next);
+            return next;
+        }
+
         // 회수 완료·발동 소모·부모 오브젝트 소멸의 공통 출구. 없는 기록의 제거는 무시(멱등).
         public bool Remove(int placementId) => _placements.Remove(placementId);
     }
