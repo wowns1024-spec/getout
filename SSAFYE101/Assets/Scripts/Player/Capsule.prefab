@@ -321,8 +321,8 @@ MonoBehaviour:
     mesh: {fileID: 1543909213277224155, guid: 095cb1232f3d47ae87e8dd48388d940c, type: 3}
   - target: {fileID: 2024808499284774059}
     mesh: {fileID: 3899179701337655370, guid: cbcf510f955848d9998b265d20cfd60d, type: 3}
-  homeownerBaseHealth: 120
-  homeownerHealthPerExtraPlayer: 10
+  homeownerBaseHealth: 110
+  homeownerHealthPerExtraPlayer: 30
 --- !u!114 &-3545032080813394412
 MonoBehaviour:
   m_ObjectHideFlags: 0
