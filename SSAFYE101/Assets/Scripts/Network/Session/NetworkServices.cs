@@ -1764,7 +1764,7 @@ namespace GetOut.Network
 
             var id = FusionLobbyBackend.ToPlayerId(player);
 
-            lobby.NotifyPlayerJoined(id, FusionLobbyBackend.BuildPlaceholderName(id));
+            lobby.NotifyPlayerJoined(id, FusionLobbyBackend.BuildPlaceholderName());
         }
 
         /// <summary>
