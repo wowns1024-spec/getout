@@ -22,6 +22,7 @@ GameObject:
   - component: {fileID: -3545032080813394412}
   - component: {fileID: -1853522402987096077}
   - component: {fileID: -823976348402935742}
+  - component: {fileID: 890159574344116476}
   m_Layer: 0
   m_Name: Capsule
   m_TagString: Untagged
@@ -219,7 +220,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: GetOut.Player::GetOut.Player.PlayerLookController
   cameraTransform: {fileID: 2897778211747757626}
   thirdPersonCameraTransform: {fileID: 8688368275055828078}
-  avatarModelRoot: {fileID: 5737443386381447338}
   settings: {fileID: 11400000, guid: 2149c53761b43cc4088fb8bca048b52b, type: 2}
 --- !u!114 &526941750774876052
 MonoBehaviour:
@@ -246,6 +246,7 @@ MonoBehaviour:
   - {fileID: -3545032080813394412}
   - {fileID: -1853522402987096077}
   - {fileID: -823976348402935742}
+  - {fileID: 890159574344116476}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &-970546212984388829
 MonoBehaviour:
@@ -321,8 +322,8 @@ MonoBehaviour:
     mesh: {fileID: 1543909213277224155, guid: 095cb1232f3d47ae87e8dd48388d940c, type: 3}
   - target: {fileID: 2024808499284774059}
     mesh: {fileID: 3899179701337655370, guid: cbcf510f955848d9998b265d20cfd60d, type: 3}
-  homeownerBaseHealth: 110
-  homeownerHealthPerExtraPlayer: 30
+  homeownerBaseHealth: 140
+  homeownerHealthPerExtraPlayer: 20
 --- !u!114 &-3545032080813394412
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -345,6 +346,8 @@ MonoBehaviour:
   _forwardDropDistance: 1
   _groundProbeHeight: 1
   _groundProbeDepth: 3
+  _dropSightHeight: 1
+  _pickupReachRange: 2
   _HeldSlotState: 0
   _HeldTrapKindState: 0
   _HeldEquipmentKindState: 0
@@ -367,6 +370,10 @@ MonoBehaviour:
   _FreeSlotItemIdState: 0
   _FreeSlotKindState: 0
   _FreeSlotAmmoState: 0
+  _CeilingPassing:
+    RawValue: 0
+  _PassBandMinY: 0
+  _PassBandMaxY: 0
 --- !u!114 &-1853522402987096077
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -430,6 +437,18 @@ MonoBehaviour:
   _PlacementElapsed: 0
   _LockedPosition: {x: 0, y: 0, z: 0}
   _LockedRotation: {x: 0, y: 0, z: 0, w: 0}
+--- !u!114 &890159574344116476
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2777249658496398403}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a41b76e8c2df4d5c9e30841f6b25a7c9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Player::GetOut.Player.PlayerBgmReporter
 --- !u!1 &6649927193334400313
 GameObject:
   m_ObjectHideFlags: 0
