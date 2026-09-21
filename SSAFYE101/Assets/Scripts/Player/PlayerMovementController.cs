@@ -255,9 +255,26 @@ namespace GetOut.Player
             }
 
             // 하차 전이 — 좌석 중 차가 움직여 CC 캐시가 뒤처져 있다. 아래 Move가 옛 자리에서 스윕을 시작하지 않게 재초기화
+            //
+            // 여기서 <b>탄 자리로 되돌린다</b> (-469). 안 하면 내린 사람이 좌석 자리에 그대로 서서 차 안에 박힌다
+            // (IInteractionStateQuery.SeatExitPosition 주석: "하차할 땐 E 눌렀던 위치에서 다시 내리게끔").
+            // 읽는 때가 바로 이 틱이다 — 좌석은 이미 비었지만 그 값은 배우의 복제 상태라 남아 있다.
+            // CC를 끈 사이에 옮기는 이유는 착석 쪽(244행)과 같다: CC가 켜진 채로 transform.position을 대입하면
+            // 내부 캐시와 어긋난다 (-307).
+            //
+            // <b>권한을 보지 않는 것은 착석 쪽과 같은 규칙이다.</b> 좌석 자세는 복제하지 않고 각 피어가 자기
+            // 자동차에서 앵커를 찾아 매 틱 옮긴다(SeatPosition 주석) — 그래서 이 아바타의 CC 캐시는 모든 피어에서
+            // 똑같이 뒤처져 있고, 재초기화도 모든 피어가 해야 한다. 위치 대입이 피어마다 돌아도 어긋나지 않는다:
+            // SeatExitState가 복제 상태라 모두 같은 좌표를 쓴다(InteractionInputRelay). 오히려 권한으로 막으면
+            // 클라이언트의 예측 아바타가 호스트 좌표를 받을 때까지 좌석에 남아 차 안에서 Move 스윕을 시작한다.
+            //
+            // interaction 가드: WasSeated는 복제 상태라 착석 갈래(interaction != null)를 거치지 않고도 참으로
+            // 도착할 수 있다. 그때도 CC 재초기화는 그대로 필요하므로 위치만 건너뛴다 — interaction 없으면
+            // 원래대로 도는 jumpBlocked·isRestrained와 같은 원칙.
             if (WasSeated)
             {
                 controller.enabled = false;
+                if (interaction != null) transform.position = interaction.SeatExitPosition;
                 controller.enabled = true;
                 WasSeated = false;
             }
