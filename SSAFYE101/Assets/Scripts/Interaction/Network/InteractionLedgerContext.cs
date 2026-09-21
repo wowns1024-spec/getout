@@ -341,8 +341,12 @@ namespace GetOut.Interaction.Network
         public NetworkMatchSpawner MatchSpawner { get; set; }
 
         // [테스트전용] 시계 미배선 시의 본게임 경과 초 — 어댑터 7곳에 흩어져 있던 스텁을
-        // 한 곳으로 모았다. 탈출 창(300~360) 안의 값이라 검증 씬에서 탈출이 열려 있다.
-        [SerializeField] private float _matchElapsedSecondsStub = 330f;
+        // 한 곳으로 모았다. 탈출 창 안의 값이라 검증 씬에서 탈출이 열려 있다.
+        //
+        // <b>경기 길이를 줄이면 같이 내려야 한다</b>(2026-09-21: 창이 300~360 → 240~300 으로
+        // 옮겨져 330 이 경찰 도착 이후가 됐다 — 그대로 두면 단독 검증 씬에서 탈출이 닫힌 채
+        // 판이 끝나 있는 것으로 읽힌다).
+        [SerializeField] private float _matchElapsedSecondsStub = 270f;
 
         // 브리지는 있는데 시계가 아직 없는 한 박자(경기 백엔드 스폰 전)의 값 — "경기 전"이다. 준비 시간처럼
         // 음수라 탈출 창은 닫히고 도둑 문 잠금·공격 금지가 걸린다. 여기서 스텁(330)을 돌려주면 그 한 박자
