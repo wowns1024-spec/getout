@@ -1783,6 +1783,10 @@ namespace GetOut.Interaction.Network
                 {
                     continue;   // 내 몸은 바닥이 아니다
                 }
+                if (LobbyBall.ActiveCount > 0 && hit.GetComponentInParent<LobbyBall>() != null)
+                {
+                    continue;   // 굴러다니는 공은 바닥이 아니다 — 위에 놓으면 공만 굴러가고 물건이 뜬다
+                }
                 bool isFloor = ((1 << hit.gameObject.layer) & mask) != 0 || hit is TerrainCollider;
                 if (isFloor)
                 {
