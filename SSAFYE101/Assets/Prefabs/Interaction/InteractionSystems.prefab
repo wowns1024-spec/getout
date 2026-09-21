@@ -117,12 +117,13 @@ MonoBehaviour:
   _bounceTriggerStunSeconds: 3
   _bounceRearmSeconds: 3
   _flourCloudSeconds: 15
-  _flourHitDamage: 10
-  _legoHitDamage: 5
-  _punchHitDamage: 10
-  _bounceHitDamage: 15
+  _flourHitDamage: 15
+  _legoHitDamage: 20
+  _punchHitDamage: 15
+  _bounceHitDamage: 20
+  _collapseHitDamage: 25
   _trapStaggerSeconds: 1
-  _slimeDetectionRadius: 0.5
+  _slimeDetectionRadius: 0.8
   _slimeArmingSeconds: 1
   _slimeMoveSpeedMultiplier: 0.5
   _slimeEffectSeconds: 1.5
@@ -134,7 +135,7 @@ MonoBehaviour:
   _meleeCastRadius: 0.5
   _fryingPanReuseSeconds: 0.35
   _baseballBatReuseSeconds: 1.2
-  _fryingPanDamage: 25
+  _fryingPanDamage: 14
   _baseballBatDamage: 35
   _fryingPanKnockbackMeters: 1
   _baseballBatKnockbackMeters: 3
@@ -212,17 +213,17 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 0
   _candidateClearRadius: 0.75
-  _cableTieCount: 4
-  _scissorsCount: 2
+  _cableTieCount: 8
+  _scissorsCount: 4
   _crowbarMin: 1
   _crowbarMax: 3
-  _meleeMinimum: 1
+  _meleeMinimum: 4
   _freeCandidates: 0500000006000000
   _initialTrapCountPerKind: 4
   _debugTimelineWhenUnbridged: 1
   _debugPreparationSeconds: 60
-  _debugEscapeOpensAtSeconds: 300
-  _debugPoliceArrivesAtSeconds: 360
+  _debugEscapeOpensAtSeconds: 240
+  _debugPoliceArrivesAtSeconds: 300
   _PreparationSpawned:
     RawValue: 0
   _EscapeCarSpawned:
