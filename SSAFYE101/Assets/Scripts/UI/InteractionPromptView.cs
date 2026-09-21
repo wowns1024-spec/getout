@@ -113,9 +113,11 @@ namespace GetOut.UI
             bool validProgress = snapshot.Progress01.HasValue && !float.IsNaN(snapshot.Progress01.Value) && !float.IsInfinity(snapshot.Progress01.Value);
             bool disabled = snapshot.State == InteractionPromptState.Disabled;
             _keyBorder.gameObject.SetActive(!feedback && !string.IsNullOrEmpty(snapshot.Binding));
-            _keyBorder.color = disabled ? LobbyUiTokens.DisabledBorder : LobbyUiTokens.InkNavy;
-            _keySurface.color = disabled ? LobbyUiTokens.DisabledSurface : LobbyUiTokens.WarmIvory;
-            _key.color = disabled ? LobbyUiTokens.DisabledLabel : LobbyUiTokens.InkNavy;
+            // 막힌 키는 <b>빨강</b>이다(디자인 결정 2026-09-19) — 회색은 「비활성」으로 읽혀 지금 왜 안 되는지를
+            // 말해 주지 않았다. 바탕은 그대로 두고 테두리와 글자만 바꾼다: 키캡 모양이 흔들리지 않게.
+            _keyBorder.color = disabled ? LobbyUiTokens.Error : LobbyUiTokens.InkNavy;
+            _keySurface.color = LobbyUiTokens.WarmIvory;
+            _key.color = disabled ? LobbyUiTokens.Error : LobbyUiTokens.InkNavy;
             _key.text = snapshot.Binding;
             _primary.text = snapshot.Primary;
             _primary.font = LobbyUiResources.LoadFont(feedback ? LobbyUiTokens.FontFace.NotoRegular : LobbyUiTokens.FontFace.NotoBold);

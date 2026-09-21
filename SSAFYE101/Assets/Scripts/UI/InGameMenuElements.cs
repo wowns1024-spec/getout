@@ -40,6 +40,7 @@ namespace GetOut.UI
                 arrow = Icon(name + "Hover", visual, "button-hover-arrow"); Place(arrow.rectTransform, 6, -22, 12, 12);
             }
             root.gameObject.AddComponent<LobbyUiButtonFeedback>().Configure(visual, focusGroup, arrow, button, label, outline);
+            UiSfxButtonHook.Attach(button);
             button.onClick.AddListener(callback); return button;
         }
         private static void Frame(string name, Transform parent, Color color, float thickness)

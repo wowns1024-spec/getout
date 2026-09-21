@@ -500,9 +500,12 @@ namespace GetOut.Interaction.Network
 
         // 종류에 맞는 측정 — 면을 없애는 종류(붕괴)는 자리를 꺼질 타일로 스냅한다(TrapSiteProbe.MeasureOnTile).
         // Host 의 사이트 소스(TryMeasureAimed)와 미리보기가 같은 갈래를 타야 잠긴 자리와 그려진 자리가 같다.
+        // 발자국은 붕괴가 읽는 값 그대로 넘긴다 — 미리보기가 그릴 네모와 실제로 꺼질 묶음이
+        // 같은 숫자에서 나와야 한다(FloorCollapseView.FootprintMeters 와 같은 자리).
         private TrapSiteMeasurement MeasureFor(in TrapDefinition definition, AimProbe aim, float radius, in TrapSiteProbeSettings settings) =>
             definition.RemovesSurface
-                ? TrapSiteProbe.MeasureOnTile(aim, transform, radius, in settings)
+                ? TrapSiteProbe.MeasureOnTile(aim, transform, radius, in settings,
+                    _context != null ? _context.CollapseFootprintMeters : 0f)
                 : TrapSiteProbe.Measure(aim, transform, radius, in settings);
 
         // --- ITrapSiteSource (Host, 자기 배우 전용) ---

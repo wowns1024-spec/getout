@@ -361,13 +361,14 @@ MonoBehaviour:
   _maxInteractDistance: 3
   _openTapAmount: 0.25
   _openTapMinIntervalTicks: 6
-  _lockBarPeriodSeconds: 1.8
+  _lockBarPeriodSeconds: 1.7
   _lockZoneHalfWidths01:
-  - 0.13
-  - 0.11
-  - 0.09
-  - 0.075
+  - 0.115
+  - 0.096
+  - 0.076
+  - 0.061
   _lockPressToleranceTicks: 1
+  _lockBarArmDelaySeconds: 0.3
   _moneyBagDropPoint: {fileID: 4378788045132257441}
   _StageState: 0
   _OperatorActorId: 0

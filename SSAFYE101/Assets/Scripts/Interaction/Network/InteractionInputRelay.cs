@@ -113,8 +113,10 @@ namespace GetOut.Interaction.Network
         // 손 — 좌클릭의 뜻. 기본값 0 = 기본 무기(경기 시작에 전원 지급). 함정일 때만 종류가 있다.
         [Networked] public byte HeldSlotState { get; private set; }
         [Networked] public byte HeldTrapKindState { get; private set; }
-        public HandSlot HeldSlot => (HandSlot)HeldSlotState;
-        public TrapKind HeldTrapKind => (TrapKind)HeldTrapKindState;
+        // 읽는 쪽은 이 세 갈래를 구별하지 않는다 — 예측이 걸려 있으면 예측값, 아니면 정본이다.
+        // 예측은 <b>자기 아바타를 보는 클라이언트 피어</b>에서만 산다(아래 예측 묶음 주석).
+        public HandSlot HeldSlot => _slotPredicted ? _predictedSlot : (HandSlot)HeldSlotState;
+        public TrapKind HeldTrapKind => _slotPredicted ? TrapKind.None : (TrapKind)HeldTrapKindState;
         // 손의 무기 종류 — 클라이언트 십자선이 "좌클릭이 무엇을 쏘는가"를 알아야 하는데 인벤토리는 Host 장부라 복제한다.
         // EquipmentKind에 None이 없어(0 = 마취총) 종류+1을 싣고 0을 "무기 아님"(함정·도구·빈손)으로 쓴다.
         // Host가 매 틱 손·재고에서 다시 계산한다(SyncHeldEquipmentKind).
@@ -122,8 +124,12 @@ namespace GetOut.Interaction.Network
         // (빠루·가위·락픽)도 담는다 — 표시(HeldItem)가 도구를 든 손도 그려야 하기 때문이다. 무기인지는
         // 읽는 쪽이 WeaponUseRule.IsWeapon으로 따로 본다(십자선이 이미 그렇게 한다).
         [Networked] public byte HeldEquipmentKindState { get; private set; }
-        public bool HasHeldEquipment => HeldEquipmentKindState != 0;
-        public EquipmentKind HeldEquipmentKind => (EquipmentKind)(HeldEquipmentKindState - 1);
+        // 예측 중에는 그 칸에 이미 복제돼 있는 종류를 쓴다 — 칸별 종류가 따로 복제되므로 추측이 아니라 사실이다.
+        private byte HeldEquipmentKindNow => _slotPredicted
+            ? (_predictedSlot == HandSlot.BasicWeapon ? BasicWeaponKindState : FreeSlotKindState)
+            : HeldEquipmentKindState;
+        public bool HasHeldEquipment => HeldEquipmentKindNow != 0;
+        public EquipmentKind HeldEquipmentKind => (EquipmentKind)(HeldEquipmentKindNow - 1);
 
         /// <summary>
         /// 가위를 <b>가지고 있는가</b>(Host, 매 틱). 손에 들었는지가 아니라 보유다.
@@ -163,8 +169,9 @@ namespace GetOut.Interaction.Network
         // 순번이 byte 인 이유도 같다 — Player는 "값이 바뀌었다"만 보면 되고, 래핑해도 바뀐 것은 바뀐 것이다.
         [Networked] public byte AttackSequenceState { get; private set; }
         [Networked] public byte AttackWeaponState { get; private set; }
-        public byte AttackSequence => AttackSequenceState;
-        public HeldItemKind AttackWeapon => (HeldItemKind)AttackWeaponState;
+        public byte AttackSequence => _attackPredictionLive ? _exposedAttackSequence : AttackSequenceState;
+        public HeldItemKind AttackWeapon =>
+            (HeldItemKind)(_attackPredictionLive ? _exposedAttackWeapon : AttackWeaponState);
 
         // 그 공격의 재사용 대기(초) — Player가 클립 재생 속도를 대기 시간에 맞추는 데 쓴다.
         // 복제하지 않는다: 무기 설정은 씬이 들고 있어 모든 피어가 같고, 십자선이 이미 같은 설정에서 사거리를 읽는다
@@ -424,8 +431,150 @@ namespace GetOut.Interaction.Network
             }
         }
 
+        // <b>천장 통과 중인가</b>(바운스 패드 -443/-458). Host 가 쓰고 모든 피어가 읽는다.
+        //
+        // <b>Physics.IgnoreCollision 은 복제되지 않는 로컬 설정</b>이다. 함정 감시는 Host 안에서만 도니까
+        // Host 만 통과하고, 입력 권한 클라이언트는 자기 캡슐을 예측하며 <b>천장에 계속 부딪혔다</b> —
+        // 두 시뮬레이션이 갈려 매 틱 교정이 들어가고, 그것이 화면에서는 순간이동·고무줄로 보였다
+        // (사용자 지적 2026-09-21 "다른 함정은 호스트 클라이언트 고려해서 하고 있다").
+        //
+        // 그래서 <b>사실만 복제하고 적용은 피어마다</b> 한다 — 뷰가 구멍을 각자 여는 것과 같은 문법이다.
+        [Networked] public NetworkBool CeilingPassing { get; set; }
+
+        // <b>통과시킬 높이 띠</b>(월드 y). 함정 감시가 뚫는 천장 타일에서 계산해 함께 복제한다.
+        //
+        // 예전에는 「허리 위, 반경 3m」로 넓게 잡았다. 그러면 매달린 자리 근처의 <b>2층 벽</b>도 경계
+        // 윗면이 허리보다 높아서 통과 대상에 들어간다 — 벽을 뚫고 밀려 나갈 수 있었다(위험 점검
+        // 2026-09-21, 사용자 결정 "안전하게 가자"). 이제 <b>그 슬래브 두께 안에 걸친 것만</b> 통과한다.
+        [Networked] public float PassBandMinY { get; set; }
+        [Networked] public float PassBandMaxY { get; set; }
+
+        private Collider[] _passBody;
+        private readonly List<Collider> _passIgnored = new List<Collider>();
+        // <b>실측(2026-09-21): 함정이 하나도 없는 맵에서 이미 최대 78 이다.</b> 바닥 타일 4,670 곳에서
+        // 같은 상자를 돌려 센 값이라 32 는 <b>평소에도 잘리고 있었다</b>. 그 위에 아래가 더해진다 —
+        // 구멍 한 칸마다 테두리 널빤지 실물이 스무 개 가까이 서고
+        // (BounceCeilingView.SpawnPlankColliders) 반경 3m 상자가 그것을 통째로 쓸어 담는다 —
+        // 같은 질의를 하는 함정 쪽은 이미 128 로 올려 뒀다(NetworkPlacedTrapAuthority.CeilingScratch).
+        // 잘리면 널빤지 몇 개가 무시 목록에서 빠져 밀려 나가다 거기에 걸린다.
+        private static readonly Collider[] PassScratch = new Collider[256];
+
+        // 머리 주변에서 통과시킬 것 — 천장 타일·구멍 테두리 널빤지, 그리고 함정 실물(주먹 몸통).
+        private const float PassRadius = 3f;
+        // 발밑에서 이만큼 위부터만 통과 대상으로 본다(허리 높이). 밟고 선 바닥을 지키는 선이다.
+        private const float PassFloorGuard = 1f;
+
+        // 통과가 이만큼 이어지면 호스트가 스스로 끈다 — 끌 주체(함정 감시)가 사라졌을 때의 안전판이다.
+        // 매달림 1초 + 낙하 여유를 크게 넘는 값이라 정상 흐름을 자르지 않는다.
+        private const float CeilingPassWatchdogSeconds = 8f;
+
+        [Networked] private int CeilingPassSinceTick { get; set; }
+
+        private void TickCeilingPass()
+        {
+            if (CeilingPassing && HasStateAuthority)
+            {
+                if (CeilingPassSinceTick == 0)
+                {
+                    CeilingPassSinceTick = Runner.Tick;
+                }
+                else if (Runner.Tick - CeilingPassSinceTick
+                         > Mathf.RoundToInt(CeilingPassWatchdogSeconds * Runner.TickRate))
+                {
+                    CeilingPassing = false;   // 누수 — 끌 주체가 사라졌다
+                    CeilingPassSinceTick = 0;
+                }
+            }
+            else if (!CeilingPassing && HasStateAuthority && CeilingPassSinceTick != 0)
+            {
+                CeilingPassSinceTick = 0;
+            }
+            if (CeilingPassing)
+            {
+                if (_passBody == null)
+                {
+                    var kept = new List<Collider>();
+                    foreach (Collider c in GetComponentsInChildren<Collider>(false))
+                    {
+                        if (c != null && !c.isTrigger)
+                        {
+                            kept.Add(c);
+                        }
+                    }
+                    _passBody = kept.ToArray();
+                }
+                Collider self = GetComponent<Collider>();
+                float feet = transform.position.y;
+                float top = self != null ? self.bounds.max.y : feet + 2f;
+                // <b>발밑은 절대 건드리지 않는다.</b> 상자를 발 아래까지 잡으면 서 있는 바닥까지 통과해
+                // <b>세상 밖으로 떨어진다</b>(실기 2026-09-21 "맵 밖으로 떨어진다"). 상자는 허리 위부터,
+                // 무시 대상도 <b>경계 윗면이 허리보다 높은 것</b>만 고른다 — 천장·위층 바닥·벽에 붙은
+                // 함정 몸통이 그것이고, 발판은 어떤 경우에도 빠지지 않는다.
+                float waist = feet + PassFloorGuard;
+                Vector3 center = new Vector3(transform.position.x, (waist + top) * 0.5f + 0.8f, transform.position.z);
+                Vector3 half = new Vector3(PassRadius, Mathf.Max(0.6f, (top - waist) * 0.5f + 1.8f), PassRadius);
+                int count = PhysicsBufferWatch.Check(Runner.GetPhysicsScene().OverlapBox(center, half, PassScratch, Quaternion.identity, ~0,
+                    QueryTriggerInteraction.Ignore), 256, "천장 통과 무시 목록");
+                for (int i = 0; i < count; i++)
+                {
+                    Collider found = PassScratch[i];
+                    if (found == null || found.transform.IsChildOf(transform) || _passIgnored.Contains(found))
+                    {
+                        continue;
+                    }
+                    if (found.bounds.max.y <= waist)
+                    {
+                        continue;   // 발판·낮은 물건 — 밟고 서 있는 것은 통과시키지 않는다
+                    }
+                    if (PassBandMaxY > PassBandMinY
+                        && (found.bounds.max.y < PassBandMinY || found.bounds.min.y > PassBandMaxY))
+                    {
+                        continue;   // 슬래브 띠를 벗어난 것(벽·가구·난간)은 그대로 막는다
+                    }
+                    NetworkObject owner = found.GetComponentInParent<NetworkObject>();
+                    if (owner != null && owner.InputAuthority != PlayerRef.None)
+                    {
+                        continue;   // 사람 몸은 그대로 — 통과시킬 것은 집과 물건이다
+                    }
+                    for (int b = 0; b < _passBody.Length; b++)
+                    {
+                        if (_passBody[b] != null)
+                        {
+                            Physics.IgnoreCollision(_passBody[b], found, true);
+                        }
+                    }
+                    _passIgnored.Add(found);
+                }
+                return;
+            }
+            if (_passIgnored.Count == 0)
+            {
+                return;
+            }
+            for (int i = 0; i < _passIgnored.Count; i++)
+            {
+                Collider other = _passIgnored[i];
+                if (other == null || _passBody == null)
+                {
+                    continue;
+                }
+                for (int b = 0; b < _passBody.Length; b++)
+                {
+                    if (_passBody[b] != null)
+                    {
+                        Physics.IgnoreCollision(_passBody[b], other, false);
+                    }
+                }
+            }
+            _passIgnored.Clear();
+        }
+
         public override void FixedUpdateNetwork()
         {
+            // 천장 통과는 <b>예측 틱에서도</b> 적용해야 한다 — Host 전용 갈래보다 먼저 둔다.
+            TickCeilingPass();
+            // 내 손의 반응(손 바꾸기·공격 모션)도 Host 를 기다리지 않는다 — 위 예측 묶음 주석.
+            TickLocalPredictions();
             // 판정 진입은 Host에서만 — 클라이언트 예측 틱에서 심판을 부르면 판정이 두 곳에서 돈다.
             if (!HasStateAuthority)
             {
@@ -483,6 +632,204 @@ namespace GetOut.Interaction.Network
                 CableTieCountState = ties;
             }
         }
+
+        // ── 내 손의 반응만 앞당긴다 (클라이언트 예측) ─────────────────────────────────────
+        //
+        // <b>왜 필요한가.</b> 손 바꾸기와 공격 모션은 Host 가 복제값을 올려야 화면이 움직인다
+        // (HeldSlotState·AttackSequenceState). 그래서 호스트는 누른 그 틱에 휘두르는데 클라이언트는
+        // <b>왕복 지연을 기다린 뒤에</b> 휘두른다. 판정이 늦는 것은 옳지만 <b>내 손이 늦는 것은 옳지
+        // 않다</b> — 남이 확인해 줄 일이 아니다(사용자 지적 2026-09-21).
+        //
+        // <b>무엇을 앞당기고 무엇을 안 앞당기는가.</b> 여기서 만지는 것은 <b>읽는 값</b>뿐이다. 장부도
+        // 판정도 그대로 Host 에 있고, 이 피어에서는 탄약이 줄지도 쿨다운이 찍히지도 않는다. 즉 보이는
+        // 것만 앞서고 일어나는 일은 전과 같다. 설치·줍기·떨구기는 <b>일부러</b> 앞당기지 않는다 —
+        // 거부될 수 있는 것을 미리 그리면 유령 함정과 유령 아이템이 생긴다.
+        //
+        // <b>어긋나면 어떻게 되는가.</b> 예측은 정본이 따라잡으면 그 자리에서 꺼지고, 안 따라잡으면
+        // 시한이 지나 꺼진다(= Host 가 거부했다). 손은 그때 정본 자리로 되돌아가고, 이미 나간 스윙은
+        // 그냥 헛스윙 한 번으로 남는다. 되돌릴 수 없는 것을 예측하지 않았으므로 그것이 전부다.
+        //
+        // <b>리심에서 두 번 세지 않는다.</b> Runner.IsForward 인 틱에서만 에지를 읽는다.
+
+        // 정본이 따라오기를 기다리는 한도(초). 왕복 지연보다 넉넉하고, 거부됐을 때 손이 되돌아가는
+        // 것이 눈에 띄지 않을 만큼은 짧다.
+        private const float PredictionHoldSeconds = 0.5f;
+
+        private NetworkButtons _predictedPreviousButtons;
+
+        private bool _slotPredicted;
+        private HandSlot _predictedSlot;
+        private float _slotPredictedUntil;
+
+        // 예측이 살아 있는 동안 읽히는 값. 정본 순번과 따로 들고 <b>올라가기만</b> 한다 —
+        // 내려가면 읽는 쪽이 그것을 또 하나의 「바뀜」으로 보고 스윙을 한 번 더 그린다.
+        private bool _attackPredictionLive;
+        private byte _exposedAttackSequence;
+        private byte _exposedAttackWeapon;
+        private byte _lastSeenAttackState;
+        private int _attackPending;          // 아직 Host 가 확인해 주지 않은 예측 스윙 수
+        private float _attackPendingUntil;
+        private float _predictedAttackReadyAt;   // 이 피어가 스스로 재는 재사용 대기
+
+        private void TickLocalPredictions()
+        {
+            if (HasStateAuthority || Object == null || !Object.HasInputAuthority || Runner == null)
+            {
+                return;   // Host 는 예측할 것이 없고, 남의 아바타는 예측하면 안 된다
+            }
+            SettleAttackPrediction();
+            SettleSlotPrediction();
+            if (!Runner.IsForward || !GetInput(out PlayerInputData input))
+            {
+                return;   // 리심 틱에서 에지를 다시 읽으면 한 번 누른 것이 여러 번이 된다
+            }
+            NetworkButtons pressed = input.Buttons.GetPressed(_predictedPreviousButtons);
+            _predictedPreviousButtons = input.Buttons;
+
+            for (int i = 0; i < SlotButtonCount; i++)
+            {
+                if (SlotButtonContract.IsLanded(SlotButtonMask, i) && pressed.IsSet(Slot1Button + i))
+                {
+                    PredictSlot(i + 1);
+                    break;   // 같은 틱에 둘이 오면 작은 번호가 이긴다 — Host 와 같은 규칙
+                }
+            }
+            if (pressed.IsSet((int)PlayerInputButton.Fire))
+            {
+                PredictAttack();
+            }
+        }
+
+        // 정본이 예측을 따라잡았거나 시한이 지났으면 예측을 거둔다.
+        private void SettleSlotPrediction()
+        {
+            if (!_slotPredicted)
+            {
+                return;
+            }
+            if ((HandSlot)HeldSlotState == _predictedSlot || Time.time >= _slotPredictedUntil)
+            {
+                _slotPredicted = false;
+            }
+        }
+
+        private void SettleAttackPrediction()
+        {
+            if (!_attackPredictionLive)
+            {
+                _lastSeenAttackState = AttackSequenceState;
+                return;
+            }
+            // Host 가 올린 만큼은 이미 화면에 나간 것으로 친다 — 그만큼 예측을 지운다.
+            int advanced = unchecked((byte)(AttackSequenceState - _lastSeenAttackState));
+            if (advanced > 0)
+            {
+                _lastSeenAttackState = AttackSequenceState;
+                if (_attackPending >= advanced)
+                {
+                    _attackPending -= advanced;
+                }
+                else
+                {
+                    // 예측보다 많이 올랐다 — 예측하지 않은 공격(다른 경로)이 섞였다. 그 몫은 보여 준다.
+                    _exposedAttackSequence = unchecked((byte)(_exposedAttackSequence + (advanced - _attackPending)));
+                    _exposedAttackWeapon = AttackWeaponState;
+                    _attackPending = 0;
+                }
+            }
+            if (_attackPending > 0 && Time.time >= _attackPendingUntil)
+            {
+                _attackPending = 0;   // 거부됐다 — 이미 나간 스윙은 그대로 두고 기다리기만 그만둔다
+            }
+            if (_attackPending == 0 && _exposedAttackSequence == AttackSequenceState)
+            {
+                _attackPredictionLive = false;   // 정본과 같아졌다 — 예측을 걷는다
+            }
+        }
+
+        // 숫자키. Host 의 HandSelection.TrySelectSlot 과 같은 규칙을 <b>복제된 사실</b>만으로 돌린다 —
+        // 1번은 기본 무기가 있을 때만, 2번은 비어 있어도 고를 수 있다(고르면 맨손이 되고 그 맨손이 대답이다).
+        // 3·4번 예약 칸은 예측하지 않는다.
+        private void PredictSlot(int slotNumber)
+        {
+            if (!CanPredictHandChange())
+            {
+                return;
+            }
+            HandSlot slot;
+            if (slotNumber == 1 && BasicWeaponItemIdState != 0)
+            {
+                slot = HandSlot.BasicWeapon;
+            }
+            else if (slotNumber == 2)
+            {
+                slot = HandSlot.FreeSlot;
+            }
+            else
+            {
+                return;
+            }
+            if (HeldSlot == slot)
+            {
+                return;   // 이미 그 손이다
+            }
+            _predictedSlot = slot;
+            _slotPredicted = true;
+            _slotPredictedUntil = Time.time + PredictionHoldSeconds;
+        }
+
+        // 좌클릭. <b>무기를 든 손일 때만</b> 앞당긴다 — 함정 손의 좌클릭은 설치라 예측 대상이 아니고,
+        // 도구·맨손은 애초에 모션이 없다. 탄약과 재사용 대기는 이 피어가 아는 만큼만 본다(둘 다 복제값·설정값).
+        private void PredictAttack()
+        {
+            if (HeldSlot == HandSlot.Trap || !HasHeldEquipment || _context == null)
+            {
+                return;
+            }
+            EquipmentKind kind = HeldEquipmentKind;
+            if (!WeaponUseRule.IsWeapon(kind) || !CanPredictHandChange())
+            {
+                return;
+            }
+            if (WeaponUseRule.IsRanged(kind) && AmmoOf(HeldSlot) == 0)
+            {
+                return;   // 빈 총은 Host 가 거부한다 — 헛스윙을 미리 그리지 않는다
+            }
+            if (Time.time < _predictedAttackReadyAt)
+            {
+                return;   // 이 피어가 재는 재사용 대기
+            }
+            float reuse = _context.WeaponRule.Settings.ReuseSecondsFor(kind);
+            _predictedAttackReadyAt = Time.time + reuse;
+            if (!_attackPredictionLive)
+            {
+                _exposedAttackSequence = AttackSequenceState;
+                _lastSeenAttackState = AttackSequenceState;
+                _attackPredictionLive = true;
+            }
+            _exposedAttackSequence = unchecked((byte)(_exposedAttackSequence + 1));
+            _exposedAttackWeapon = (byte)HeldItemMapping.FromEquipment(kind);
+            _attackPending++;
+            _attackPendingUntil = Time.time + PredictionHoldSeconds;
+        }
+
+        // 손을 움직일 수 없는 상태는 이 피어도 안다 — 기절·수면은 Player 컴포넌트가, 속박은 우리
+        // 복제 상태가 답한다(ActorStatus 를 발행할 때 쓰는 것과 같은 두 자리다). 규칙 자체는 Host 의
+        // HandSelection.CanChangeHand 가 쥐고 있고, 여기서는 <b>확실히 막히는 경우만</b> 거른다 —
+        // 놓친 것은 Host 가 거부하고 예측이 시한에 걷힌다.
+        private bool CanPredictHandChange()
+        {
+            if (_restraint != null && _restraint.IsRestrained)
+            {
+                return false;
+            }
+            return _incapacitationQuery == null
+                   || !_incapacitationQuery.TryGetIncapacitation(out IncapacitationKind kind)
+                   || kind == IncapacitationKind.None;
+        }
+
+        private byte AmmoOf(HandSlot slot) =>
+            slot == HandSlot.BasicWeapon ? BasicWeaponAmmoState : FreeSlotAmmoState;
 
         private void ProcessInput(in PlayerInputData input)
         {
@@ -1286,7 +1633,7 @@ namespace GetOut.Interaction.Network
             {
                 return true;
             }
-            int count = Runner.GetPhysicsScene().Raycast(from, delta / length, ReachHits, length, ~0, QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(Runner.GetPhysicsScene().Raycast(from, delta / length, ReachHits, length, ~0, QueryTriggerInteraction.Ignore), 8, "팔 닿는 거리 검사");
             for (int i = 0; i < count; i++)
             {
                 if (!ReachHits[i].transform.IsChildOf(transform))
@@ -1305,8 +1652,8 @@ namespace GetOut.Interaction.Network
         {
             Vector3 origin = from + Vector3.up * _groundProbeHeight;
             // 러너의 물리 씬 — 멀티피어 모드에서 전역 Physics는 다른 씬을 본다.
-            int count = Runner.GetPhysicsScene().Raycast(origin, Vector3.down, GroundHits, _groundProbeHeight + _groundProbeDepth,
-                ~0, QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(Runner.GetPhysicsScene().Raycast(origin, Vector3.down, GroundHits, _groundProbeHeight + _groundProbeDepth,
+                ~0, QueryTriggerInteraction.Ignore), 8, "발밑 지점 검사");
             float best = float.MaxValue;
             point = default;
             for (int i = 0; i < count; i++)
@@ -1736,10 +2083,16 @@ namespace GetOut.Interaction.Network
 
         // 함정 보유 수량·자격 복제(Host, 매 틱) — 바뀔 때만 쓴다.
         // 쓸 수 없는 역할이면 수량을 0으로 눕힌다. 남의 인벤토리를 읽지 않는다(자기 배우 것만).
+        //
+        // <b>연습장(로비)에서는 역할과 무관하게 거짓이다</b>(사용자 요청 2026-09-20 "아예 감추려고").
+        // 09-18 에 도둑 쪽은 역할로 막혔지만 집주인은 띠가 그대로 떴다 — 함정을 지급하는 것은
+        // NetworkMatchSpawner 뿐이고 로비에는 그것이 없어서 <b>수량 0인 빈 띠</b>가 걸려 있었다.
+        // 로비에서 함정을 깔지 않기로 한 결정(축구장 바닥에 표면 분류가 없다)이 UI 에도 닿게 한다.
         private void SyncTrapCounts()
         {
             int actorId = ActorIds.From(Object.InputAuthority);
             bool canUse = _context != null
+                && !_context.IsPracticeRange
                 && _context.TryGetRole(actorId, out PlayerRole role)
                 && TrapPlacementRule.CanUseTraps(role);
             if (CanUseTrapsState != canUse)
@@ -1903,8 +2256,8 @@ namespace GetOut.Interaction.Network
             {
                 return true;
             }
-            int count = Runner.GetPhysicsScene().Raycast(from, delta / length, ReachHits, length, ~0,
-                QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(Runner.GetPhysicsScene().Raycast(from, delta / length, ReachHits, length, ~0,
+                QueryTriggerInteraction.Ignore), 8, "팔 닿는 거리 검사");
             for (int i = 0; i < count; i++)
             {
                 Collider hit = ReachHits[i].collider;
@@ -1955,6 +2308,26 @@ namespace GetOut.Interaction.Network
             }
             // 경기에서 빠진 사람에게 붙은 대상(탈출자의 속박 어댑터)은 후보가 아니다 — 상호작용 판정에서도 제외한다.
             if (candidate.InputAuthority != PlayerRef.None && IsOutOfMatch(candidate.InputAuthority))
+            {
+                return null;
+            }
+            // <b>설치된 함정은 뿌리에 붙은 콜라이더로만 고른다</b>(실측 2026-09-20).
+            //
+            // 함정 프리팹은 뿌리에 감지 구 하나를 두고, 그 밖의 형상은 자식에 둔다 — 밀가루의 낙하 기둥
+            // (FallColumn, 반지름 0.645·높이 3m)과 주먹의 타격 구역(StrikeZone)이 그렇다. 그 자식들도
+            // GetComponentInParent 로 같은 함정을 답하므로, 2층에서 바닥붕괴를 보고 눌러도 천장에서
+            // 바닥까지 내려온 밀가루 기둥이 <b>더 가까운 후보</b>로 먼저 잡혀 밀가루가 회수됐다.
+            //
+            // 자식 형상은 감지·연출용이고 「이 함정을 집는 자리」가 아니다. 후보에서 빼면 트리거는
+            // 그대로 통과(Passable)가 되어 뒤에 있는 진짜 대상이 잡힌다.
+            //
+            // <b>예외는 자기가 집는 자리라고 밝힌 자식뿐이다</b>(TrapPickupVolume). 바닥붕괴는 뿌리의
+            // 감지 구를 토큰 크기로 재우고 감지를 자식 상자에 넘겨서, 이 규칙만 두면 조준이 맞을
+            // 콜라이더가 없어져 회수가 안 됐다(사용자 지적 2026-09-21). 옵트인이라 표시를 붙이지 않은
+            // 밀가루 기둥·주먹 타격 구역은 예전 그대로 빠진다.
+            if (candidate.Interactable == InteractableKind.PlacedTrap
+                && candidate is Component trapRoot && trapRoot.gameObject != collider.gameObject
+                && collider.GetComponent<TrapPickupVolume>() == null)
             {
                 return null;
             }

@@ -25,13 +25,67 @@ namespace GetOut.Interaction.Network
     [RequireComponent(typeof(NetworkPlacedTrapAuthority))]
     public sealed class BounceCeilingView : NetworkBehaviour
     {
-        public const int MaxHoles = 8;
+        // 돌려 쓰는 칸 수. 8 이면 주먹 기계에 밀려 길게 연쇄될 때(-466) 앞쪽 구멍이 덮어써져
+        // 지나온 자리가 다시 메워졌다(실측 2026-09-20: 밀기 네 번에 구멍 8칸을 다 썼다). 24 로 늘린다.
+        public const int MaxHoles = 24;
 
         // 천장 접촉 지점(머리 위치, 월드) — <b>돌려 쓰는 칸</b> 8개. HoleSerial 은 지금까지 기록한 총수이고 칸은
         // serial % MaxHoles. 칸이 차면 가장 오래된 것을 덮어쓴다 — 예전엔 8개가 차면 새 접촉이 아예 기록되지 않아
         // "박았는데 자국이 안 난다"가 됐다(2026-09-17 실기).
         [Networked, Capacity(MaxHoles)] private NetworkArray<Vector3> HolePoints { get; }
         [Networked] public int HoleSerial { get; private set; }
+
+        // <b>어느 천장이 부서지는지도 호스트가 정해 복제한다.</b>
+        //
+        // 접촉 지점만 복제하고 「천장 면은 각 피어가 그 지점에서 위로 재어 스스로 찾는다 — 씬
+        // 지오메트리는 모든 피어에서 같다」고 두었는데, 그 전제가 <b>바닥 붕괴 앞에서 깨진다.</b>
+        // 붕괴는 타일 콜라이더를 끄고 그 적용 시점이 호스트(틱)와 클라이언트(Render)에서 달라서,
+        // 같은 접촉점에서 위로 재도 한쪽은 이미 사라진 타일을 못 보고 다른 쪽은 본다. 그러면
+        // 부서지는 타일 묶음도 잔해 아트의 자리·크기도 화면마다 갈린다 — 바닥 붕괴(2026-09-20
+        // 두 창 실측)와 밀가루 구름 높이(집주인 지하·도둑 2층)에서 이미 확인된 병이다.
+        //
+        // 그래서 같은 처방을 쓴다: 호스트가 접촉을 기록하는 그 자리에서 묶음 경계까지 정해 함께
+        // 싣고, 나머지 피어는 그 상자를 받아 쓴다.
+        [Networked, Capacity(MaxHoles)] private NetworkArray<Vector3> HoleCenters { get; }
+        [Networked, Capacity(MaxHoles)] private NetworkArray<Vector3> HoleSizes { get; }
+
+        // <b>구멍마다 어느 벽이 뚫렸나</b>(-466). 비트: 1=+Z(N), 2=+X(E), 4=-Z(S), 8=-X(W).
+        //
+        // 주먹 기계에 밀려 옆 칸으로 넘어갈 때, 지나온 칸은 <b>밀린 방향</b>의 벽이 뚫리고 도착 칸은
+        // <b>반대쪽</b> 벽이 뚫린 채 시작한다 — "왼쪽에서 오른쪽으로 밀렸으면 지나온 좌우는 뚫려 있고
+        // 도착 칸의 오른쪽은 막혀 있다"(사용자 설계 2026-09-18). 뚫린 벽에는 잔해를 세우지 않는다.
+        [Networked, Capacity(MaxHoles)] private NetworkArray<byte> HoleWalls { get; }
+
+        public const byte WallNorth = 1;   // +Z
+        public const byte WallEast = 2;    // +X
+        public const byte WallSouth = 4;   // -Z
+        public const byte WallWest = 8;    // -X
+
+        // 수평 방향을 벽 비트로. 밀린 방향(정규화 전 값도 무방)에서 가장 큰 축을 고른다.
+        public static byte WallBitOf(Vector3 flatDirection)
+        {
+            flatDirection.y = 0f;
+            // <b>방향이 없으면 어느 벽도 아니다.</b> 0 벡터가 +X(동)로 떨어져, 제자리에서 「나간 쪽」을
+            // 물었을 때 엉뚱한 변이 뚫렸다(사용자 지적 2026-09-21).
+            if (flatDirection.sqrMagnitude < 0.000001f)
+            {
+                return 0;
+            }
+            if (Mathf.Abs(flatDirection.x) >= Mathf.Abs(flatDirection.z))
+            {
+                return flatDirection.x >= 0f ? WallEast : WallWest;
+            }
+            return flatDirection.z >= 0f ? WallNorth : WallSouth;
+        }
+
+        public static byte OppositeWall(byte wall)
+        {
+            if (wall == WallNorth) return WallSouth;
+            if (wall == WallSouth) return WallNorth;
+            if (wall == WallEast) return WallWest;
+            if (wall == WallWest) return WallEast;
+            return 0;
+        }
 
         // 지금까지 기록된 접촉 수(늦게 합류한 피어가 볼 수 있는 건 마지막 8개).
         public int HoleCount => HoleSerial;
@@ -69,11 +123,35 @@ namespace GetOut.Interaction.Network
         // Host — 접촉 지점을 기록한다. 칸이 차면 가장 오래된 것을 덮어쓴다.
         public void HostRecordHole(Vector3 headPoint)
         {
+            HostRecordHole(headPoint, 0);
+        }
+
+        // walls = 이 구멍에서 뚫린 벽 비트(0 이면 사방이 잔해로 둘러싸인 첫 구멍).
+        public void HostRecordHole(Vector3 headPoint, byte walls)
+        {
             if (!HasStateAuthority)
             {
                 return;
             }
-            HolePoints.Set(HoleSerial % MaxHoles, headPoint);
+            // 묶음까지 <b>여기서</b> 정한다 — 기록과 같은 순간의 지오메트리를 봐야 한다.
+            Bounds hole = default;
+            if (TryFindCeilingTile(Runner.GetPhysicsScene(), headPoint, _probeUp, _maxTileSpan,
+                    out Collider tile, out Vector3 point))
+            {
+                if (_context == null)
+                {
+                    _context = InteractionLedgerContext.FindInScene(gameObject.scene);
+                }
+                // <b>구멍은 밟은 자리 위의 한 칸이다.</b> 타일이 2m 격자라 한 칸이 곧 2×2m 구멍이고
+                // (463 에서 정한 규칙), 발자국으로 이웃까지 묶으면 경계 근처에서 두 칸이 열려 천장에
+                // 긴 자국이 남았다 — 「바닥붕괴처럼 깔쌈하게」가 안 되는 이유였다(사용자 지적 2026-09-21).
+                hole = tile.bounds;
+            }
+            int slot = HoleSerial % MaxHoles;
+            HolePoints.Set(slot, headPoint);
+            HoleCenters.Set(slot, hole.center);
+            HoleSizes.Set(slot, hole.size);   // 크기 0 = 뚫을 천장이 없었다
+            HoleWalls.Set(slot, walls);
             HoleSerial++;
         }
 
@@ -85,6 +163,7 @@ namespace GetOut.Interaction.Network
         public override void Render()
         {
             ApplyPending();
+            DropRubbleOnCollapsedTiles();
         }
 
         private void ApplyPending()
@@ -99,7 +178,8 @@ namespace GetOut.Interaction.Network
             }
             while (_applied < HoleSerial)
             {
-                OpenHole(HolePoints.Get(_applied % MaxHoles));
+                int slot = _applied % MaxHoles;
+                OpenHole(HolePoints.Get(slot), new Bounds(HoleCenters.Get(slot), HoleSizes.Get(slot)), HoleWalls.Get(slot));
                 _applied++;
             }
         }
@@ -108,25 +188,29 @@ namespace GetOut.Interaction.Network
         // 자리에 박으면 자국이 여덟 장 겹쳐 검은 덩어리가 됐다(2026-09-17 실기). 한 자리 한 자국이면 충분하다.
         private const float MarkMergeMeters = 1.0f;
 
-        private void OpenHole(Vector3 headPoint)
+        private void OpenHole(Vector3 headPoint, Bounds hole, byte walls)
         {
-            if (!TryFindCeilingTile(Runner.GetPhysicsScene(), headPoint, _probeUp, _maxTileSpan,
-                    out Collider ceilingTile, out Vector3 point))
+            if (hole.size.sqrMagnitude < 0.0001f)
             {
-                return;   // 천장이 그새 사라졌다(붕괴·앞선 박치기) — 뚫을 것이 없다
+                return;   // 호스트가 기록할 때 뚫을 천장이 없었다 — 각 피어가 다시 찾지 않는다
             }
-            BreakCeiling(ceilingTile, point);
+            BreakCeiling(hole, walls);
 
             // <b>자국 데칼은 더 이상 그리지 않는다</b>(사용자 결정 2026-09-18). 예전에는 타일을 두고
             // "구멍 그림"만 아랫면에 붙였는데, 이제 진짜로 뚫으므로 그 그림이 구멍 위에 한 겹 더
             // 얹히는 꼴이다. _markPrefab 배선은 남겨 두되 쓰지 않는다 — 구멍을 못 뚫는 자리에서
             // 흔적만 남기고 싶어지면 여기만 되살리면 된다.
+            //
+            // 되살릴 때 <b>자국 자리는 천장 면 위의 점</b>이어야 한다. 예전에는 TryFindCeilingTile 이
+            // 돌려주던 접촉점을 썼는데, 이제 천장 찾기는 호스트가 기록할 때 한 번만 한다 — 머리 지점
+            // (headPoint)에서 위로 다시 재든, 복제된 상자의 아랫면을 쓰든 그때 정하면 된다.
             return;
 #pragma warning disable 162
             if (_markPrefab == null)
             {
                 return;
             }
+            Vector3 point = new Vector3(headPoint.x, hole.min.y, headPoint.z);
             // 보이는 면(-Z)이 아래를 향하게 눕히고, 자국마다 다르게 보이도록 제자리에서 돌린다.
             Quaternion facing = Quaternion.AngleAxis(Mathf.Repeat(point.x * 37f + point.z * 91f, 360f), Vector3.up)
                 * Quaternion.FromToRotation(QuadFacing, Vector3.down);
@@ -163,21 +247,152 @@ namespace GetOut.Interaction.Network
         //
         // 오브젝트를 끄지 않고 콜라이더·렌더러만 끈다(FloorCollapseView 와 같은 이유 — 그 타일에
         // 붙은 TrapSurface·다른 함정의 부모까지 죽는다).
-        private void BreakCeiling(Collider anchor, Vector3 point)
+        // <b>칸마다 테두리 네 조각을 들고 있는다.</b> 나중에 그 칸의 한 벽이 뚫리면(주먹에 밀려
+        // 지나갈 때) 그 방향 조각만 걷어내야 한다 — 「지나온 좌우는 뚫려 있고 도착 칸의 나갈 쪽은
+        // 막혀 있다」(-466 설계). 들고 있지 않으면 지나간 칸마다 사방 테두리가 남아 구멍이 아니라
+        // 칸마다 액자가 걸린 그림이 된다(사용자 지적 2026-09-21).
+        // <b>테두리 한 조각과 그것이 맡은 변.</b>
+        //
+        // 변은 <b>세워 놓고 재서</b> 정한다. 예전에는 「몇 번째로 돌려 세웠나」(q)로 변을 알아냈는데,
+        // 그것은 잔해 아트가 앞쪽 변을 로컬 +Z 에 두고 있다는 <b>아트의 약속</b>에 얹힌 계산이다 —
+        // 아트가 바뀌면(경첩이 다른 축에 서거나 한 겹 더 감싸이면) 표가 말없이 틀어져 엉뚱한 변이
+        // 걷힌다(사용자 지적 2026-09-21 "잔해 에셋 바뀌면 그것마저 바뀌는 것이냐"). 세운 조각이
+        // 실제로 어디에 붙었는지를 칸 중심과 견주면 아트가 무엇이든 맞는 변이 나온다.
+        //
+        // 널빤지 <b>실물</b>(SpawnPlankColliders 의 보이지 않는 상자)도 조각마다 함께 들고 있는다.
+        // 아트만 지우면 뚫린 변에 턱이 남아 밀려 나가다 걸린다.
+        private sealed class CellPiece
         {
-            if (_context == null)
+            public GameObject Art;
+            public readonly List<GameObject> Solids = new List<GameObject>();
+            public byte Wall;
+        }
+
+        private sealed class CellRim
+        {
+            public readonly List<CellPiece> Pieces = new List<CellPiece>();
+            public byte OpenWalls;
+        }
+
+        private readonly Dictionary<Collider, CellRim> _rims = new Dictionary<Collider, CellRim>();
+
+        // 이미 부순 칸의 벽을 뒤늦게 뚫는다 — 그 변을 맡은 조각을 지운다.
+        private void OpenWalls(Collider tile, byte walls)
+        {
+            if (tile == null || walls == 0 || !_rims.TryGetValue(tile, out CellRim rim))
             {
-                _context = InteractionLedgerContext.FindInScene(gameObject.scene);
+                return;
             }
-            float footprint = _context != null ? _context.BounceCeilingHoleMeters : 0f;
+            rim.OpenWalls |= walls;
+            for (int i = rim.Pieces.Count - 1; i >= 0; i--)
+            {
+                CellPiece piece = rim.Pieces[i];
+                if (piece.Wall == 0 || (walls & piece.Wall) == 0)
+                {
+                    continue;
+                }
+                DestroyPiece(piece);
+                rim.Pieces.RemoveAt(i);
+            }
+        }
+
+        private static void DestroyPiece(CellPiece piece)
+        {
+            if (piece.Art != null)
+            {
+                Destroy(piece.Art);
+                piece.Art = null;
+            }
+            for (int i = 0; i < piece.Solids.Count; i++)
+            {
+                if (piece.Solids[i] != null)
+                {
+                    Destroy(piece.Solids[i]);
+                }
+            }
+            piece.Solids.Clear();
+        }
+
+        // 세워 놓은 조각이 <b>어느 변에 붙었나</b> — 보이는 부분의 상자를 칸 중심과 견준다.
+        // 한가운데 놓인 것(칸 반지름의 1/4 도 못 벗어난 것)은 어느 변도 아니라 두고, 걷어내지 않는다.
+        private static byte WallOfPiece(Transform art, Bounds tileBounds)
+        {
+            Renderer[] parts = art.GetComponentsInChildren<Renderer>(includeInactive: false);
+            if (parts.Length == 0)
+            {
+                return 0;
+            }
+            Bounds box = parts[0].bounds;
+            for (int i = 1; i < parts.Length; i++)
+            {
+                box.Encapsulate(parts[i].bounds);
+            }
+            Vector3 offset = box.center - tileBounds.center;
+            offset.y = 0f;
+            float slack = Mathf.Max(tileBounds.extents.x, tileBounds.extents.z) * 0.25f;
+            return offset.magnitude < slack ? (byte)0 : WallBitOf(offset);
+        }
+
+        // <b>남이 그 칸을 진짜로 뚫었으면 내 잔해도 걷는다</b>(사용자 요청 2026-09-21
+        // "바닥붕괴가 나중에 적용되어서 바운스 파괴 에셋마저 없애는 건 어때").
+        //
+        // 바운스 구멍은 <b>보이기만</b> 뚫는다 — 타일 콜라이더는 남긴다. 그 자리에 세운 테두리
+        // 널빤지는 실물(밟는 턱)이 있다. 그런데 나중에 같은 칸에 <b>바닥붕괴</b>가 걸리면 붕괴는
+        // 타일 콜라이더를 <b>끈다</b>: 바닥은 사라졌는데 내 널빤지 턱만 남아 「구멍 위에 서 있는데
+        // 안 떨어지는 자리」가 된다(사용자 실기 2026-09-21). 붕괴의 테두리 아트와 두 겹으로
+        // 겹치기도 한다.
+        //
+        // 그래서 <b>칸이 꺼진 것을 보면 그 칸의 잔해를 지운다.</b> 누가 껐는지는 묻지 않는다 —
+        // 「내 잔해는 바닥이 있는 칸에만 선다」는 규칙 하나로 족하다. 각 피어가 자기 화면의
+        // 실물을 지우는 것이라 호스트와 클라이언트가 어긋나지 않는다(콜라이더 끄기는 붕괴가
+        // 복제된 사실로 이미 맞춰 둔 것이다).
+        private readonly List<Collider> _collapsedTiles = new List<Collider>();
+
+        private void DropRubbleOnCollapsedTiles()
+        {
+            if (_rims.Count == 0)
+            {
+                return;
+            }
+            _collapsedTiles.Clear();
+            foreach (KeyValuePair<Collider, CellRim> entry in _rims)
+            {
+                if (entry.Key == null || !entry.Key.enabled)
+                {
+                    _collapsedTiles.Add(entry.Key);
+                }
+            }
+            for (int i = 0; i < _collapsedTiles.Count; i++)
+            {
+                if (!_rims.TryGetValue(_collapsedTiles[i], out CellRim rim))
+                {
+                    continue;
+                }
+                for (int q = 0; q < rim.Pieces.Count; q++)
+                {
+                    DestroyPiece(rim.Pieces[q]);
+                }
+                rim.Pieces.Clear();
+                _rims.Remove(_collapsedTiles[i]);
+            }
+        }
+
+        private void BreakCeiling(Bounds hole, byte walls)
+        {
             PhysicsScene physics = Runner.GetPhysicsScene();
-            Collider[] tiles = CollapseFootprint.Collect(physics, anchor, point, footprint, _maxTileSpan);
+            // 상자는 호스트가 정한 것이다 — 여기서 앵커를 다시 찾지 않는다(HoleCenters 주석).
+            Collider[] tiles = CollapseFootprint.CollectInBounds(physics, hole, _maxTileSpan);
 
             for (int i = 0; i < tiles.Length; i++)
             {
                 Collider tile = tiles[i];
-                if (tile == null || !tile.enabled || _brokenTiles.Contains(tile))
+                if (tile == null || !tile.enabled)
                 {
+                    continue;
+                }
+                if (_brokenTiles.Contains(tile))
+                {
+                    OpenWalls(tile, walls);   // 이미 부순 칸 — 이번에 뚫린 벽만 걷어낸다
                     continue;
                 }
                 Bounds b = tile.bounds;
@@ -185,7 +400,7 @@ namespace GetOut.Interaction.Network
                 _hiddenRenderers.AddRange(FloorTileVisual.CollectRenderers(tile, b));
                 CollectCompanions(physics, tile, b);
                 _brokenTiles.Add(tile);
-                SpawnRubble(b);
+                SpawnRubble(tile, b, walls);
             }
             FloorTileVisual.SetVisible(_hiddenRenderers.ToArray(), false);
         }
@@ -193,12 +408,18 @@ namespace GetOut.Interaction.Network
         // <b>부서진 널빤지를 그 자리에 세운다.</b> 잔해 아트는 바닥용이라 테두리 경첩이 윗면에 붙어 있다 —
         // 천장에서는 뒤집어 달아야 아래서 볼 때 부러진 단면이 보인다. 떨어진 조각(FallenBoard·Litter)은
         // 바닥 붕괴에서도 숨기는 것이라(아래층에 물건이 생기지 않게) 여기서도 숨긴다.
-        private void SpawnRubble(Bounds tileBounds)
+        private void SpawnRubble(Collider tile, Bounds tileBounds, byte walls)
         {
             if (_rubblePrefab == null)
             {
                 return;
             }
+            if (!_rims.TryGetValue(tile, out CellRim rim))
+            {
+                rim = new CellRim();
+                _rims[tile] = rim;
+            }
+            rim.OpenWalls = walls;
             Vector3 at = new Vector3(tileBounds.center.x, tileBounds.min.y, tileBounds.center.z);
             float sx = Mathf.Clamp(tileBounds.size.x / RubbleArtTileMeters, 0.5f, 3f);
             float sz = Mathf.Clamp(tileBounds.size.z / RubbleArtTileMeters, 0.5f, 3f);
@@ -215,17 +436,104 @@ namespace GetOut.Interaction.Network
             {
                 GameObject art = Instantiate(_rubblePrefab, at, Quaternion.Euler(180f, q * 90f, 0f));
                 art.name = "BounceCeilingRubble_" + q.ToString();
-                art.transform.localScale = new Vector3(sx, 1f, sz);
-                foreach (Transform piece in art.transform)
-                {
-                    if (piece.localPosition.y < -1f)
-                    {
-                        piece.gameObject.SetActive(false);   // 떨어진 조각은 안 쓴다
-                    }
-                }
+                // <b>90°·270° 는 가로세로를 바꿔 넣는다.</b> 돌리면 아트의 x·z 가 뒤바뀌므로 배율을 그대로
+                // 주면 두 장이 타일을 넘어 삐죽 늘어난다 — 「구멍이 이상하게 생긴다」가 그것이었다
+                // (사용자 지적 2026-09-21). 바닥붕괴 테두리(FloorCollapseView.RingRim)가 쓰는 규칙과 같게 맞춘다.
+                art.transform.localScale = (q & 1) == 1 ? new Vector3(sz, 1f, sx) : new Vector3(sx, 1f, sz);
+                TrapRubbleRim.HideFallenPieces(art.transform);   // 떨어진 조각·부스러기는 안 쓴다(붕괴와 같은 헬퍼)
+                TrapRubbleRim.FillEdgeMidpoints(art.transform);
+                // <b>한 장이 한 변만 칠한다.</b> 잔해 아트 한 장은 앞뒤 두 변을 덮는데(TrapRubbleRim 주석)
+                // 네 장을 90°씩 돌려 겹치면 변마다 <b>두 겹</b>이 되어, 뚫린 자리에 판자가 그대로 깔린
+                // 것처럼 보였다(사용자 지적 2026-09-21 "모든 4방향에 부서진 나무판자 그대로"). 뒤쪽 변을
+                // 끄면 네 장이 각각 한 변을 맡아 한 겹이 되고, 벽 장부로 그 변만 걷어낼 수도 있게 된다.
+                KeepFrontEdgeOnly(art.transform);
                 art.SetActive(true);
                 UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(art, gameObject.scene);
+                // <b>뚫린 변에는 잔해를 세우지 않는다</b>(-466). 밀려 지나온 쪽은 열려 있어야 그
+                // 방향으로 넘어간 것이 보이고, 막힌 쪽은 잔해가 남아 "여기서 멈췄다"가 읽힌다.
+                // 어느 변을 맡았는지는 <b>세워 놓고 재서</b> 안다 — 회전 번호로 따지지 않는다.
+                byte wall = WallOfPiece(art.transform, tileBounds);
+                if (wall != 0 && (walls & wall) != 0)
+                {
+                    Destroy(art);
+                    continue;
+                }
+                var piece = new CellPiece { Art = art, Wall = wall };
                 _rubble.Add(art);
+                rim.Pieces.Add(piece);
+                SpawnPlankColliders(art, tile, tileBounds.max.y, piece);
+            }
+        }
+
+        // 널빤지 실물이 바닥 면 위로 <b>세워지는</b> 높이(m).
+        //
+        // 처음에는 아트 높이를 이 값으로 <b>자르게</b> 두었는데 아무 느낌이 없었다(사용자 2026-09-20
+        // "티가 안 남"). 잔해는 천장 타일 <b>아랫면</b>에 매달려 있어서 위층 바닥 면 위로는 많아야 7cm
+        // 나오고, 대부분은 아예 바닥 밑에 묻힌다 — 자르나 마나 밟을 것이 없었다. 그래서 자르는 대신
+        // <b>이 높이까지 올려 세운다.</b>
+        //
+        // 접지 중 CharacterController.stepOffset 은 0.3 이라 그보다 낮게 둔다 — 널빤지를 딛는 턱은
+        // 분명히 느껴지되 점프 없이 그냥 걸어도 스윽 넘어간다.
+        private const float PlankStepLipMeters = 0.2f;
+
+        // <b>널빤지에 실물을 준다.</b> 잔해 아트에는 콜라이더가 하나도 없어서 지금은 테두리를 그대로
+        // 통과한다. 아트 메시를 그대로 쓰면 조각마다 볼록 메시를 구워야 하고, 부러진 단면이 뾰족해
+        // 발이 걸린다. 그래서 조각 하나당 <b>보이지 않는 축 정렬 상자 하나</b>를 세운다.
+        //
+        // 상자의 바닥과 가로세로는 아트를 따르고, <b>윗면만 바닥 면 + PlankStepLipMeters 로 올린다.</b>
+        // 아트를 그대로 따르면 널빤지가 천장 아랫면에 매달려 있어 바닥 위로 거의 안 나온다 — 밟을
+        // 것이 없다. 넘는 높이를 아트가 아니라 이 값이 정하므로, 타일 두께가 어떻든 같은 턱이 난다.
+        //
+        // 상자는 씬 루트에 둔다. 아트 밑에 달면 회전(180°)과 비균등 배율(sx·sz)을 물려받아 상자가
+        // 기울고 늘어난다. _rubble 에 함께 넣으므로 함정이 사라질 때 같이 지워진다.
+        private void SpawnPlankColliders(GameObject art, Collider tile, float floorTop, CellPiece rimPiece)
+        {
+            foreach (Transform piece in art.transform)
+            {
+                if (!piece.gameObject.activeSelf)
+                {
+                    continue;
+                }
+                Renderer[] parts = piece.GetComponentsInChildren<Renderer>(includeInactive: false);
+                if (parts.Length == 0)
+                {
+                    continue;
+                }
+                Bounds box = parts[0].bounds;
+                for (int i = 1; i < parts.Length; i++)
+                {
+                    box.Encapsulate(parts[i].bounds);
+                }
+                float top = floorTop + PlankStepLipMeters;
+                float bottom = Mathf.Min(box.min.y, top - PlankStepLipMeters);
+                var solid = new GameObject(piece.name + "_Solid");
+                solid.layer = tile.gameObject.layer;
+                solid.transform.position = new Vector3(box.center.x, (top + bottom) * 0.5f, box.center.z);
+                solid.AddComponent<BoxCollider>().size = new Vector3(box.size.x, top - bottom, box.size.z);
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(solid, gameObject.scene);
+                _rubble.Add(solid);
+                rimPiece.Solids.Add(solid);
+            }
+        }
+
+        // 잔해 한 장에서 <b>앞쪽 변</b>만 남긴다. 조각의 로컬 z 부호가 변을 가른다
+        // (TrapRubbleRim.FillEdgeMidpoints 가 쓰는 것과 같은 기준이다).
+        private static void KeepFrontEdgeOnly(Transform art)
+        {
+            if (art == null)
+            {
+                return;
+            }
+            foreach (Transform piece in art)
+            {
+                if (!piece.gameObject.activeSelf)
+                {
+                    continue;
+                }
+                if (piece.localPosition.z < 0f)
+                {
+                    piece.gameObject.SetActive(false);
+                }
             }
         }
 
@@ -235,8 +543,8 @@ namespace GetOut.Interaction.Network
             float bottom = tileBounds.min.y - CollapseCompanion.MaxGapMeters;
             Vector3 center = new Vector3(tileBounds.center.x, (tileBounds.max.y + bottom) * 0.5f, tileBounds.center.z);
             Vector3 half = new Vector3(tileBounds.extents.x, (tileBounds.max.y - bottom) * 0.5f, tileBounds.extents.z);
-            int count = physics.OverlapBox(center, half, CompanionHits, Quaternion.identity, ~0,
-                QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(physics.OverlapBox(center, half, CompanionHits, Quaternion.identity, ~0,
+                QueryTriggerInteraction.Ignore), 16, "천장 동반 조각 수집");
             for (int i = 0; i < count; i++)
             {
                 Collider piece = CompanionHits[i];
@@ -253,7 +561,20 @@ namespace GetOut.Interaction.Network
 
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
-            // 부서뜨린 천장을 되돌린다 — 되돌리지 않으면 다음 판에 깨진 천장이 남는다.
+            // <b>함정을 걷어도 뚫린 천장은 남는다</b>(사용자 지적 2026-09-21 "철거하니 부순 바닥까지 없앤다").
+            //
+            // 부순 것은 함정이 아니라 집이다. 회수는 판자를 주워 가는 것이지 천장을 고치는 것이 아니다.
+            // 되돌리는 것은 <b>세션이 끝날 때뿐</b>이다 — 그때는 hasState 가 거짓으로 온다. 씬 지오메트리는
+            // 판을 넘어 살아 있어서, 그 자리에서는 원래대로 돌려놓아야 다음 판에 깨진 천장이 안 남는다.
+            if (hasState)
+            {
+                _rubble.Clear();
+                _brokenTiles.Clear();
+                _hiddenRenderers.Clear();
+                _rims.Clear();
+                _marks.Clear();
+                return;
+            }
             FloorTileVisual.SetVisible(_hiddenRenderers.ToArray(), true);
             for (int i = 0; i < _rubble.Count; i++)
             {
@@ -265,6 +586,7 @@ namespace GetOut.Interaction.Network
             _rubble.Clear();
             _brokenTiles.Clear();
             _hiddenRenderers.Clear();
+            _rims.Clear();
 
             for (int i = 0; i < _marks.Count; i++)
             {
@@ -281,7 +603,7 @@ namespace GetOut.Interaction.Network
         public static bool TryFindCeilingTile(PhysicsScene physics, Vector3 from, float range, float maxTileSpan,
             out Collider tile, out Vector3 point)
         {
-            int count = physics.Raycast(from, Vector3.up, CeilingHits, range, ~0, QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(physics.Raycast(from, Vector3.up, CeilingHits, range, ~0, QueryTriggerInteraction.Ignore), 32, "머리 위 천장 찾기");
             tile = null;
             point = from;
             float nearest = float.MaxValue;
@@ -308,6 +630,8 @@ namespace GetOut.Interaction.Network
             return tile != null;
         }
 
-        private static readonly RaycastHit[] CeilingHits = new RaycastHit[8];
+        // RaycastNonAlloc 은 <b>가까운 순으로 채우지 않는다</b> — 잘리면 어느 것이 빠질지 정해지지
+        // 않아 피어마다 다른 천장을 고를 수 있다. 널빤지가 선 뒤에는 머리 위로 쉽게 여덟을 넘는다.
+        private static readonly RaycastHit[] CeilingHits = new RaycastHit[32];
     }
 }
