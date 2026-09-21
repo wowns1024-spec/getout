@@ -14,7 +14,8 @@ namespace GetOut.Player
         [SerializeField] private Transform cameraTransform;
         // 3인칭 카메라 (-480). 행동불능(KnockedOut) 중에만 켠다 — 쓰러진 채 1인칭이면 바닥만 보인다.
         // ⚠️ AudioListener를 붙이지 않는다: 1인칭 쪽 리스너를 Fusion의 EnableOnSingleRunner가 관리하는데
-        // 그 밖에 하나 더 두면 Multi-Peer에서 리스너가 둘이 된다.
+        // 그 밖에 하나 더 두면 Multi-Peer에서 리스너가 둘이 된다. <b>이 결정은 그대로다</b> —
+        // 그리고 그 덕에 이 카메라는 예전처럼 <b>오브젝트째</b> 켜고 끌 수 있다(아래 firstPersonCamera 주석).
         // ⚠️ 프리팹에서 카메라 자식 순서를 바꾸지 말 것: Interaction의 FirstPersonArmsView가
         // GetComponentInChildren<Camera>(true)로 첫 카메라를 잡아 복제 팔을 붙인다(J1 리뷰).
         // Main Camera가 앞이어야 한다.
@@ -73,6 +74,24 @@ namespace GetOut.Player
         private bool devFocusHeld;   // F1 개발 토글이 잡은 포커스 — UI 요청자와 독립
         private int mySceneHandle;   // Spawned에서 저장 — 파괴 후엔 gameObject 접근이 NRE (-306)
 
+        // <b>두 카메라를 다르게 다룬다</b> (-480 긴급 ②, 2026-09-21). 1인칭은 오브젝트를 켜 둔 채
+        // 이 Camera 컴포넌트만 여닫고, 3인칭은 예전처럼 오브젝트째 켜고 끈다. 가르는 것은
+        // <b>AudioListener가 어디 붙어 있는가</b> 하나다.
+        //
+        // <b>1인칭이 컴포넌트인 이유.</b> 1인칭 카메라 오브젝트(Main Camera)에 AudioListener가
+        // 같이 붙어 있다. 오브젝트째 끄면 리스너도 같이 죽어 <b>기절·속박 내내 소리가 통째로
+        // 끊긴다</b> — 그 구간이 제일 길고(속박은 무기한) 소리로 상황을 읽어야 하는 때다.
+        // 리스너를 다른 오브젝트로 옮기는 길은 막혀 있다: 같은 오브젝트의
+        // Fusion.EnableOnSingleRunner가 Multi-Peer에서 리스너 중복을 막고 있어, 옮기면 그
+        // 관리에서 빠져 피어 수만큼 리스너가 생긴다.
+        //
+        // <b>3인칭이 오브젝트인 이유.</b> 거기엔 리스너가 없어 켜 둘 이유가 없고, 괜히 켜 두면
+        // <b>두 카메라가 같은 depth로 겹쳐 렌더 순서가 정해지지 않는다</b> — ①차 수정에서 3인칭까지
+        // 같은 방식으로 다뤘다가 로비에서 그 사고가 났다(2026-09-21 실기: 무기를 버려 팔 리그가
+        // 다시 서자 3인칭이 이겼고, 몸은 ShadowsOnly라 안 보이고 팔만 떴다).
+        // 그래서 3인칭 Camera는 캐싱하지도 건드리지도 않는다.
+        private Camera firstPersonCamera;
+
         public override void Spawned()
         {
 
@@ -86,8 +105,19 @@ namespace GetOut.Player
             // 내 아바타인지 판정
             isMyAvatar = Object.HasInputAuthority;
             mySceneHandle = gameObject.scene.handle;   // -306: 파괴 후에도 쓸 수 있게 미리 저장
-            // 카메라를 내 것일 때만 켠다
+
+            // GetComponent는 비활성 오브젝트에서도 답한다 — 프리팹 상태와 무관하게 잡힌다
+            firstPersonCamera = cameraTransform != null ? cameraTransform.GetComponent<Camera>() : null;
+            if (isMyAvatar && firstPersonCamera == null)
+                Debug.LogError("[Look] 1인칭 Transform에 Camera 컴포넌트가 없다 — 시점 전환 불가", this);
+
+            // 1인칭: 오브젝트는 켜 둔 채 Camera만 여닫는다 — 위 firstPersonCamera 주석이 이유다.
+            // ⚠️ 이 줄이 true가 아니라 isMyAvatar인 것은 <b>남의 아바타 때문</b>이다. 거기서는
+            // AudioListener가 켜지면 한 피어에 리스너가 여럿이 되므로 오브젝트째 꺼야 한다.
             cameraTransform.gameObject.SetActive(isMyAvatar);
+            SetCameraEnabled(firstPersonCamera, isMyAvatar);
+
+            // 3인칭: 리스너가 없으니 오브젝트째 끈다. 켜 두면 두 카메라가 같은 depth로 겹친다(위 주석).
             if (thirdPersonCameraTransform != null)
                 thirdPersonCameraTransform.gameObject.SetActive(false);
             // 내 것일 때만 커서 잠금
@@ -201,7 +231,16 @@ namespace GetOut.Player
             if (wantThirdPerson == thirdPersonActive) return;   // 전이에만
             thirdPersonActive = wantThirdPerson;
 
-            cameraTransform.gameObject.SetActive(!wantThirdPerson);
+            // 1인칭은 Camera만, 3인칭은 오브젝트째 — 둘을 다르게 다루는 이유는 firstPersonCamera
+            // 선언부 주석에. 한쪽만 고치면 로비에서 겪은 겹침이 되돌아온다.
+            //
+            // ⚠️ <b>실기 확인 필요(2026-09-21).</b> 1인칭 카메라 오브젝트가 계속 활성이라
+            // 그 밑의 FirstPersonArmsView 팔 리그(_rigRoot는 카메라의 자식이다)도 계속 활성이다.
+            // 예전에는 오브젝트가 꺼지며 리그까지 같이 멎었다. 팔 <b>렌더러</b>는 카메라 밑이 아니라
+            // 몸 렌더러의 부모 밑에 살고, 그쪽이 「몸이 그려지는 중(= 3인칭)」이면 스스로 끄고 있어
+            // 3인칭 화면에 팔이 비칠 일은 없어야 한다. 다만 그 판단은 아래 shadowCastingMode를 보고
+            // LateUpdate에서 내려지므로 전이 프레임 한 장은 늦을 수 있다. 눈으로 확인한다.
+            SetCameraEnabled(firstPersonCamera, !wantThirdPerson);
             thirdPersonCameraTransform.gameObject.SetActive(wantThirdPerson);
 
             // 1인칭에서는 자기 몸을 그리지 않는다(그림자만). 3인칭에서는 보여야 한다.
@@ -210,6 +249,12 @@ namespace GetOut.Player
                 : UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
             foreach (var r in ownBodyRenderers)
                 r.shadowCastingMode = mode;
+        }
+
+        private static void SetCameraEnabled(Camera camera, bool value)
+        {
+            if (camera == null) return;   // 미배선은 Spawned에서 이미 에러로 알렸다 — 여기서 또 찍지 않는다
+            camera.enabled = value;
         }
 
         // 예측 정정을 눈에서만 눕힌다(-486) — 위 필드 묶음의 주석이 이유다.
