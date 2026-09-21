@@ -46,10 +46,10 @@ namespace GetOut.Network
         /// 복제 배열의 정원.
         ///
         /// <c>Capacity</c> 특성은 컴파일 시점 상수만 받으므로 별도 상수로 둔다.
-        /// 값을 직접 쓰지 않고 <see cref="LobbyRules.RequiredPlayerCount"/> 에서 가져오므로
+        /// 값을 직접 쓰지 않고 <see cref="LobbyRules.SessionCapacity"/> 에서 가져오므로
         /// 정원이 바뀌어도 두 곳이 어긋나지 않는다.
         /// </summary>
-        private const int MaxPlayers = LobbyRules.RequiredPlayerCount;
+        private const int MaxPlayers = LobbyRules.SessionCapacity;
 
         // ────────────────────────────────────────────────────────────
         //  복제 상태

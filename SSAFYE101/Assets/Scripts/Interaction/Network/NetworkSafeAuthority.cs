@@ -58,9 +58,38 @@ namespace GetOut.Interaction.Network
         //     반폭   0.10·0.08·0.06·0.045 → 0.13·0.11·0.09·0.075
         //   곡선 모양(뒤로 갈수록 좁아짐)은 그대로 두고 네 칸을 통째로 올렸다 — 마지막 칸이 특히
         //   가혹했다(0.045 는 허용 오차 ±1틱이 없으면 거의 못 맞추는 폭이다).
-        [SerializeField] private float _lockBarPeriodSeconds = 1.8f;
-        [SerializeField] private float[] _lockZoneHalfWidths01 = { 0.13f, 0.11f, 0.09f, 0.075f };
+        //
+        // ★ 2026-09-21 <b>하향분의 딱 절반을 되돌린다</b>(사용자 요청).
+        //     주기   1.8 → 1.7                      (하향 전 1.6 과의 한가운데)
+        //     반폭   0.13·0.11·0.09·0.075 → 0.115·0.096·0.076·0.061
+        //
+        //   난이도를 재는 자리는 폭이 아니라 <b>존 안에 머무는 시간</b>이다 — 바가 한 주기에 0→1→0 을
+        //   한 번 도므로, 한 번 지날 때 존 안에 있는 시간이 <b>반폭 × 주기</b>다. 폭만 보면 주기를 함께
+        //   바꿨을 때 실제로 얼마나 어려워졌는지 알 수 없다.
+        //
+        //   그 시간으로 네 칸을 전부 정확히 가운데에 놓았다(단위 초).
+        //     칸      하향 전   하향 후   지금
+        //     1회차   0.160     0.234     0.196
+        //     2회차   0.128     0.198     0.163
+        //     3회차   0.096     0.162     0.129
+        //     4회차   0.072     0.135     0.104
+        //
+        //   허용 오차 1틱은 그대로 둔다 — 그것이 난이도의 하한이라 같이 내리면 곡선이 아니라 벽이 된다.
+        [SerializeField] private float _lockBarPeriodSeconds = 1.7f;
+        [SerializeField] private float[] _lockZoneHalfWidths01 = { 0.115f, 0.096f, 0.076f, 0.061f };
         [SerializeField] private int _lockPressToleranceTicks = 1;
+
+        // <b>시도 사이에 한 박자 쉬고 출발한다</b>(2026-09-21).
+        //
+        // 바 출발 틱·존 중심·존 반폭은 Host 가 정하는 복제값이고 <b>클라이언트가 예측하지 못한다</b> —
+        // 중심은 Host 의 난수라 같은 값을 미리 계산할 방법이 없다. 그래서 시도 직후 바를 곧바로 다시
+        // 출발시키면, 클라이언트는 왕복 지연 동안 <b>옛 존·옛 위상</b>의 바를 보면서 누르고 Host 는 이미
+        // 바뀐 존으로 판정한다. 호스트만 즉시 바뀌므로 호스트가 유리한 비대칭이 된다.
+        //
+        // 출발을 이만큼 미루면 그 지연이 통째로 이 틈에 들어간다 — 바가 실제로 움직이기 시작할 때는
+        // 새 값이 이미 모든 피어에 도착해 있다. Position01 은 출발 전 틱에 0 을 돌려주므로 그동안 바는
+        // 출발선에 서 있고, 그 사이의 입력은 판정하지 않고 버린다(정지한 바를 누른 것을 실수로 셀 수 없다).
+        [SerializeField, Min(0f)] private float _lockBarArmDelaySeconds = 0.3f;
         // 개방 시 돈이 나올 자리 — 프리팹 안의 자식으로 금고 내부 바닥 한가운데에 둔다(안쪽 바닥 윗면, 좌우·앞뒤 중앙).
         // 미운반 상태의 돈 더미는 이 자리를 밑면 한가운데로 삼아 쌓인다(MoneyBag 프리팹의 UntouchedView).
         // 비우면 금고 위치 — 그러면 더미가 바닥 아래로 절반 잠긴다.
@@ -472,6 +501,10 @@ namespace GetOut.Interaction.Network
             switch (_progress.Stage)
             {
                 case SafeStage.Lock:
+                    if (pressTick < LockBarStartTick)
+                    {
+                        return;   // 아직 출발 전 — 멈춰 선 바를 누른 것은 시도가 아니다(위 한 박자 주석)
+                    }
                     bool hit = SafeLockBar.Judge(pressTick, LockBarStartTick, Runner.TickRate, in _lockBarSettings,
                         LockZoneCenter01, LockZoneHalfWidth01);
                     HostApplyLockAttempt(requester, hit);
@@ -485,7 +518,8 @@ namespace GetOut.Interaction.Network
         // 시도마다 바를 다시 출발시키고 존을 새로 뽑는다(스타포스: 매 시도 존 위치가 다르다).
         private void HostRestartLockBar()
         {
-            LockBarStartTick = Runner.Tick;
+            // 한 박자 뒤에 출발한다 — 위 _lockBarArmDelaySeconds 주석이 이유다.
+            LockBarStartTick = Runner.Tick + Mathf.RoundToInt(_lockBarArmDelaySeconds * Runner.TickRate);
             // 반폭부터 정하고 그 반폭으로 중심을 뽑는다 — 중심 추첨 범위가 반폭에 달려 있다(반환점 배제).
             // 연속 수는 이 호출 시점의 값이다: 시도 처리(ApplyLockAttempt) 뒤에 부르므로 다음 시도의 난이도가 된다.
             LockZoneHalfWidth01 = _lockBarSettings.ZoneHalfWidthAt(_progress != null ? _progress.LockStreak : 0);

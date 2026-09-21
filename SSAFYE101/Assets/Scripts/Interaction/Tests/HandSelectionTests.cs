@@ -192,8 +192,10 @@ namespace GetOut.Interaction.Tests
 
         // --- 재검증 ---
 
+        // 자유 칸을 떨궈도 그 칸에 머문다 — 빈 칸도 고를 수 있게 된 결정(2026-09-18)의 나머지 반쪽이다.
+        // 되돌리면 「2번을 눌렀는데 총이 그대로」가 다시 난다(사용자 지적 2026-09-19).
         [Test]
-        public void 재검증_자유칸을_떨구면_기본무기로_돌아간다()
+        public void 재검증_자유칸을_떨궈도_맨손으로_머문다()
         {
             _inventory.GrantBasicWeapon(Homeowner, EquipmentKind.TranquilizerGun);
             PickUp(Homeowner, PlayerRole.Homeowner, EquipmentKind.FryingPan);
@@ -205,7 +207,9 @@ namespace GetOut.Interaction.Tests
             Assert.That(_inventory.TryGetDroppableItem(Homeowner, out _), Is.False, "드롭 전제");
 
             Assert.That(HandSelection.Revalidate(_inventory, _traps, _moneyBag, Homeowner, HandSlot.FreeSlot, ref kind),
-                Is.EqualTo(HandSlot.BasicWeapon));
+                Is.EqualTo(HandSlot.FreeSlot));
+            Assert.That(HandSelection.TryGetHeldItem(_inventory, Homeowner, HandSlot.FreeSlot, out _), Is.False,
+                "그 칸에 머물지만 손에 든 것은 없다 — 맨손이 화면에 떠야 한다");
         }
 
         [Test]

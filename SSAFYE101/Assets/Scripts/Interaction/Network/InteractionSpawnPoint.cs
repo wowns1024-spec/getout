@@ -164,7 +164,7 @@ namespace GetOut.Interaction.Network
         private static bool TryFindFloor(PhysicsScene physics, Vector3 from, float length, bool allowTerrain,
             bool requireOpenGround, out Vector3 floor)
         {
-            int count = physics.Raycast(from, Vector3.down, FloorHits, length, ~0, QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(physics.Raycast(from, Vector3.down, FloorHits, length, ~0, QueryTriggerInteraction.Ignore), 8, "스폰 지점 바닥 찾기");
             float best = float.MaxValue;
             floor = default;
             bool bestIsTerrain = false;
