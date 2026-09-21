@@ -116,7 +116,12 @@ namespace GetOut.Interaction.Network
         // <b>이 값은 프리팹(InteractionSystems)에 적혀 있다.</b> [SerializeField] 인데 파일에
         // 없으면 유니티가 아티팩트에 구워 둔 옛 기본값을 계속 써서, 여기만 고치면 안 먹는다.
         [SerializeField] private float _trapStumbleSeconds = 0.3f;
-        [SerializeField] private float _bananaDetectionRadius = 0.5f;
+        // <b>감지를 넓혔다</b>(사용자 지시 2026-09-21 "바나나 트리거 늘려"). 실물 트리거가
+        // 반경 0.30m(지름 0.6m)라 전 함정 중 가장 좁았고, 피해도 넉백뿐이라 밟히지 않으면
+        // 한 칸을 쓸 이유가 없었다 — 자리값 계산에서 꼴찌였다. 레고와 같은 급(지름 1.2m)으로
+        // 올린다. 진실은 프리팹의 트리거 구이고(PlacedTrap_Banana, 0.30 → 0.60) 이 값은
+        // 그것을 못 찾았을 때의 후퇴값이라 같이 맞춰 둔다.
+        [SerializeField] private float _bananaDetectionRadius = 0.6f;
         [SerializeField] private float _bananaArmingSeconds = 1f;
         [SerializeField] private float _bananaKnockbackMeters = 6f;
 

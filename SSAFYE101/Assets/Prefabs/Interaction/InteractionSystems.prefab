@@ -96,7 +96,7 @@ MonoBehaviour:
   _legoMoveSpeedMultiplier: 0.7
   _legoEffectSeconds: 3
   _trapStumbleSeconds: 0.3
-  _bananaDetectionRadius: 0.5
+  _bananaDetectionRadius: 0.6
   _bananaArmingSeconds: 1
   _bananaKnockbackMeters: 6
   _knockbackSpeedPerMeter: 6.91
