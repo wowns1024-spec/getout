@@ -37,6 +37,38 @@ namespace GetOut.Player
         [Networked] private float Yaw { get; set; }
         // 기존 private LookState lookState; 는 삭제
         // Start() 도 삭제 — 커서 잠금은 Spawned()로 이동
+        // ── 예측 정정 완충 (-486) ───────────────────────────────────────────────
+        //
+        // <b>왜 필요한가.</b> 넉백은 Host 만 만든다 — 밟음 판정도 피해도 넉백도 전부
+        // HasStateAuthority 뒤에 있다. 그래서 클라이언트의 예측은 그 구간 내내 "나는 그냥 걷고
+        // 있다"로 굴러가고, 정본이 도착하면 Fusion 이 그 틱까지 되감고 현재 틱까지 <b>한 프레임에</b>
+        // 다시 굴린다. 바나나는 초기 속도가 41.5m/s 라 60Hz 에서 틱당 0.69m — 예측 깊이가 몇 틱만
+        // 돼도 몇 미터가 한 프레임에 지나간다. 그것이 "클라에서 바나나 밟으면 순간이동"이다.
+        //
+        // <b>무엇을 고치는가.</b> 물리 좌표는 정본 그대로 둔다 — 판정은 한 톨도 바뀌지 않는다.
+        // <b>보이는 자리만</b> 몇 프레임에 걸쳐 따라가게 한다. 회전은 건드리지 않아 조준도 그대로다.
+        //
+        // <b>무엇으로 가르는가 — 한 프레임의 거리.</b> 정상 시뮬로는 한 프레임에 아무리 빨라도
+        // 넉백 최고속의 한 프레임치(60fps 0.69m·30fps 1.4m)를 넘지 못한다. 리심 정정은 몇 미터가
+        // 한 번에 온다. 속도가 아니라 <b>한 프레임 변위</b>로 가르는 것이 요점이다.
+        //
+        // <b>걷어낸 대안 둘.</b> 「급히 반대로 가면 정정으로 보고 상쇄」는 카메라 뒤집힘을 8 → 12.5 로
+        // 늘렸고, SmoothDamp 추격은 움직임의 울퉁불퉁함을 1.29배로 만들었다(짧게 잡아도 1.20배) —
+        // 위치는 부드러워져도 속도가 울퉁불퉁해진다. 둘 다 실측 후 버렸다.
+        private const float MaxStepMeters = 1.5f;
+
+        // 이보다 먼 도약은 정정이 아니라 텔레포트다(낙하 복귀) — 따라가지 않고 끊는다.
+        private const float SnapMeters = 10f;
+
+        // 빚(정정 오프셋)의 상한과 갚는 속도. 반감기가 짧을수록 빨리 따라잡고 길수록 부드럽다.
+        private const float MaxOffsetMeters = 6f;
+        private const float CorrectionHalfLifeSeconds = 0.08f;
+
+        private Vector3 cameraRestLocalPosition;   // 프리팹이 정한 카메라 자리 — 오프셋은 여기에 더한다
+        private Vector3 correctionOffset;          // 아직 안 갚은 정정(월드)
+        private Vector3 lastRestPosition;          // 지난 프레임의 정본 자리(월드)
+        private bool hasLastRest;
+
         private PlayerHealthController health;
         private bool devFocusHeld;   // F1 개발 토글이 잡은 포커스 — UI 요청자와 독립
         private int mySceneHandle;   // Spawned에서 저장 — 파괴 후엔 gameObject 접근이 NRE (-306)
@@ -45,6 +77,12 @@ namespace GetOut.Player
         {
 
             health = GetComponent<PlayerHealthController>();// 가드 밖 — 모든 아바타에서
+            // 완충이 더할 기준 자리(-486). <b>흔들리기 전에</b> 잡아 둔다 — 한 번이라도 오프셋을
+            // 얹은 뒤에 읽으면 그 값이 기준으로 굳어 카메라가 제자리로 못 돌아온다.
+            if (cameraTransform != null)
+            {
+                cameraRestLocalPosition = cameraTransform.localPosition;
+            }
             // 내 아바타인지 판정
             isMyAvatar = Object.HasInputAuthority;
             mySceneHandle = gameObject.scene.handle;   // -306: 파괴 후에도 쓸 수 있게 미리 저장
@@ -146,6 +184,9 @@ namespace GetOut.Player
         public override void Render()
         {
             if (!isMyAvatar) return;
+            // 완충은 <b>매 프레임</b> 돌아야 한다(-486). 아래 전이 갈래는 바뀔 때만 통과하므로
+            // 그 뒤에 두면 거의 안 돈다 — 그래서 3인칭 카메라 가드보다도 앞이다.
+            TickCorrectionBuffer();
             if (thirdPersonCameraTransform == null) return;
 
             // 속박도 KnockedOut(무기한)으로 온다 — 둘 다 이 조건에 걸린다(J3 확인).
@@ -169,6 +210,53 @@ namespace GetOut.Player
                 r.shadowCastingMode = mode;
         }
 
+        // 예측 정정을 눈에서만 눕힌다(-486) — 위 필드 묶음의 주석이 이유다.
+        //
+        // Render 에 두는 것은 이것이 <b>표시</b>이기 때문이다. FixedUpdateNetwork 에 두면 틱당 한 번만
+        // 갚아 프레임률이 높을수록 계단이 보이고, 시뮬레이션 값이 아닌 것을 시뮬레이션 안에서 만지게 된다.
+        //
+        // <b>3인칭 동안에는 쉰다.</b> 그때 1인칭 카메라는 꺼져 있어 갚아 봐야 보이지 않고, 빚을 안고
+        // 있다가 돌아오면 그 순간 화면이 밀린다. 자리만 따라가며 빚을 비운다.
+        private void TickCorrectionBuffer()
+        {
+            if (cameraTransform == null) return;
+
+            Vector3 rest = transform.position;
+            if (thirdPersonActive)
+            {
+                correctionOffset = Vector3.zero;
+                lastRestPosition = rest;
+                hasLastRest = true;
+                return;
+            }
+
+            if (hasLastRest)
+            {
+                Vector3 step = rest - lastRestPosition;
+                float distance = step.magnitude;
+                if (distance > SnapMeters)
+                {
+                    correctionOffset = Vector3.zero;   // 텔레포트 — 빚을 지지 않는다
+                }
+                else if (distance > MaxStepMeters)
+                {
+                    // 한 프레임에 갈 수 없는 몫만 빚으로 넘긴다. 정상 이동분은 그대로 보여 준다.
+                    correctionOffset -= step.normalized * (distance - MaxStepMeters);
+                    correctionOffset = Vector3.ClampMagnitude(correctionOffset, MaxOffsetMeters);
+                }
+            }
+            lastRestPosition = rest;
+            hasLastRest = true;
+
+            correctionOffset *= Mathf.Pow(0.5f, Time.deltaTime / CorrectionHalfLifeSeconds);
+            if (correctionOffset.sqrMagnitude < 0.0001f)
+            {
+                correctionOffset = Vector3.zero;   // 1cm 아래는 갚은 것으로 본다 — 안 끝나는 꼬리 방지
+            }
+            // 빚은 월드 좌표고 적용은 로컬이다 — 변환을 빼면 몸이 돌 때마다 엉뚱한 쪽으로 밀린다.
+            cameraTransform.localPosition = cameraRestLocalPosition
+                + transform.InverseTransformVector(correctionOffset);
+        }
     }
 
 }

@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 778537322175194089}
   - component: {fileID: 1556831742393844246}
+  - component: {fileID: 7586800700720233289}
   m_Layer: 0
   m_Name: Body
   m_TagString: Untagged
@@ -53,6 +54,18 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.8, y: 0.7, z: 0.8}
   m_Center: {x: 0, y: 0.35, z: 0}
+--- !u!114 &7586800700720233289
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 389704577065570732}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 22510ce8a09290d4689f8cdde94fb72a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.TrapPickupVolume
 --- !u!1 &3517570998559332845
 GameObject:
   m_ObjectHideFlags: 0
@@ -202,6 +215,8 @@ MonoBehaviour:
     m_Bits: 0
   _sightProbeHeight: 1
   _ReplicatedElapsedSeconds: 0
+  _ReplicatedTotalSeconds: 0
+  _AttemptId: 0
   _PlacementId: 0
   _KindState: 0
   _IsArmed:
@@ -210,6 +225,7 @@ MonoBehaviour:
     RawValue: 0
   _TriggerCount: 0
   _OwnerActorId: 0
+  _ArmingRemainingState: 0
 --- !u!114 &1790656351729222830
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -22,6 +22,21 @@ namespace GetOut.Player
 
         [Networked] private Vector3 KnockbackVelocity { get; set; }   // 신규 — 틱을 넘는 속도이므로 필수
 
+        // <b>접지도 틱을 넘는 값이라 복제한다.</b>
+        //
+        // 예전에는 매 틱 controller.isGrounded 를 그대로 읽었다. 그런데 그 값은 <b>롤백되지 않는다</b> —
+        // [Networked] 가 아니라 CharacterController 내부 상태다. 게다가 BeforeAllTicks 가 리심마다
+        // 컨트롤러를 껐다 켜는데(아래 주석), 토글은 그 내부 접지를 <b>초기화한다.</b> 그래서 클라이언트는
+        // 되감을 때마다 「공중에 있다」로 시작해 중력·점프 갈래를 호스트와 다르게 굴렸다.
+        //
+        // 실측(2026-09-20 점프 17회): 클라이언트 아바타 Y 가 점프 중 최대 <b>0.23m</b> 위아래로 튕겼고
+        // (방향 뒤집힘 중앙 11회), 리심이 없는 호스트는 0.028m·0.5회로 사실상 없었다. 그 차이가
+        // "점프할 때 끊긴다"의 정체다.
+        //
+        // 값을 복제하면 리심이 <b>호스트가 그 틱에 봤던 접지</b>로 되돌려 주므로 같은 갈래를 탄다.
+        // 뜻은 예전과 같다 — 원래 주석대로 "지난 Move 의 결과"다.
+        [Networked] private NetworkBool Grounded { get; set; }
+
         private Vector3 LastGroundedPosition { get; set; }   // 낙하 복귀 지점. 접지 틱마다 갱신
         private float GroundedStreak { get; set; }          // 연속 접지 시간
         private Vector3 CandidateGroundPos { get; set; }    // 이번 접지 구간의 시작 위치
@@ -273,7 +288,7 @@ namespace GetOut.Player
 
             state.stamina = Stamina;
             state.verticalVelocity = VerticalVelocity;
-            state.isGrounded = controller.isGrounded;
+            state.isGrounded = Grounded;   // 복제·롤백되는 값 — 위 Grounded 주석
             state.timeSinceRun = TimeSinceRun;
             state.knockbackVelocity = KnockbackVelocity;
             state.pendingLaunch = PendingLaunch;
@@ -301,11 +316,13 @@ namespace GetOut.Player
             // Move 앞에 둔다 — stepOffset은 이번 Move의 스윕이 읽는 값이라 뒤에 두면 한 틱 늦는다.
             // state.isGrounded(= 위에서 담은 controller.isGrounded) 자체가 지난 Move의 결과라 판정은 한 틱 뒤처지지만, 60Hz에서 한 틱은
             // 넉백 41m/s 기준 약 0.7m — 타일 한 변 2~4m 안이라 수용 가능.
-            controller.stepOffset = state.isGrounded ? groundedStepOffset : 0f;
+            controller.stepOffset = Grounded ? groundedStepOffset : 0f;
 
             controller.Move(transform.TransformDirection(displacement)
                 + state.knockbackVelocity * Runner.DeltaTime);
 
+            // 이번 Move 의 결과를 남긴다 — 다음 틱이 state.isGrounded 로 읽고, 리심이 이 값을 되돌린다.
+            Grounded = controller.isGrounded;
             lastOverGround = controller.isGrounded && IsCenterOverGround();
 
             if (HasStateAuthority)
@@ -324,7 +341,7 @@ namespace GetOut.Player
             }
             AnimMoveDir = new Vector2(intent.moveX, intent.moveZ);  // ← 차단(movementBlocked)됐으면 intent가 default라 자동으로 0
             AnimIsRunning = isRunning;
-            AnimIsGrounded = controller.isGrounded;
+            AnimIsGrounded = Grounded;
         }
         private bool IsCenterOverGround()
         {
