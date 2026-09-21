@@ -121,7 +121,7 @@ MonoBehaviour:
   _legoHitDamage: 20
   _punchHitDamage: 15
   _bounceHitDamage: 20
-  _collapseHitDamage: 25
+  _collapseHitDamage: 30
   _trapStaggerSeconds: 1
   _slimeDetectionRadius: 0.8
   _slimeArmingSeconds: 1
@@ -140,7 +140,7 @@ MonoBehaviour:
   _fryingPanKnockbackMeters: 1
   _baseballBatKnockbackMeters: 3
   _trapAimRange: 4
-  _trapSiteSearchRadius: 3
+  _trapSiteSearchRadius: 4
   _trapObstructionClearance: 0.05
   _matchElapsedSecondsStub: 330
 --- !u!114 &3375543315346416687
@@ -214,7 +214,7 @@ MonoBehaviour:
     m_Bits: 0
   _candidateClearRadius: 0.75
   _cableTieCount: 8
-  _scissorsCount: 4
+  _scissorsCount: 6
   _crowbarMin: 1
   _crowbarMax: 3
   _meleeMinimum: 4

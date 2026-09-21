@@ -218,7 +218,7 @@ namespace GetOut.Interaction.Network
         // 낙하 거리가 자리마다 갈린다는 예전 반론(실측 2026-09-11, 1.5~4m 315곳 / 4~8m 197곳)은
         // 「낙하 자체를 피해로 환산하지 말자」는 뜻이었다. 이 값은 낙하 피해가 아니라 <b>밟은
         // 순간의 피해</b>라 자리에 따라 달라지지 않는다.
-        [SerializeField] private float _collapseHitDamage = 25f;
+        [SerializeField] private float _collapseHitDamage = 30f;
 
         // 바운스는 <b>천장에 부딪히는 순간</b>의 피해다(사용자 확정 2026-09-18 "박치기가 피해다").
         // 밟는 순간에는 0 이고, 위가 뚫려 있으면(야외·뚫린 홀) 접촉을 못 찾아 피해도 기절도 없다 —
@@ -285,7 +285,10 @@ namespace GetOut.Interaction.Network
         // 설치 지점 측정 조정값 — 시선 사거리·주변 탐색 반경·관통 검사 여유. 규칙 값이 아니라 "어떻게 재는가"라
         // TrapPlacementSettings와 따로 둔다. Host 사이트 소스와 클라이언트 미리보기가 같은 값을 읽는다.
         [SerializeField] private float _trapAimRange = 4f;
-        [SerializeField] private float _trapSiteSearchRadius = 3f;
+        // <b>가장 큰 설치 금지 여유보다 커야 한다.</b> 이 반경으로 주변 콜라이더를 모아 금지 영역을
+        // 판정하므로, 금고의 3m 고리를 담으려면 그보다 넓어야 한다(2026-09-21: 3 → 4).
+        // 타일 스냅은 이 값을 쓰지 않는다 — 제 상수를 따로 둔다(TrapSiteProbe.TileSnapRadiusMeters).
+        [SerializeField] private float _trapSiteSearchRadius = 4f;
         [SerializeField] private float _trapObstructionClearance = 0.05f;
 
         public float KnockbackSpeedPerMeter => _knockbackSpeedPerMeter;
