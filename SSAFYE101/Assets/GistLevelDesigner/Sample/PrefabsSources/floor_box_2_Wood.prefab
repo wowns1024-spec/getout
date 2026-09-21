@@ -16,6 +16,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: floor_box_2_Wood
       objectReference: {fileID: 0}
+    - target: {fileID: 100000002, guid: 84092006838f39da547ca59b460c97c8, type: 3}
+      propertyPath: m_TagString
+      value: Floor_Wood
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

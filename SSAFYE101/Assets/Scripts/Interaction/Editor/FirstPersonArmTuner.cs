@@ -76,13 +76,27 @@ namespace GetOut.Interaction.Editor
             EditorGUILayout.LabelField("총 — 두 손", EditorStyles.boldLabel);
             FirstPersonArmsView.RifleHandLocal = EditorGUILayout.Vector3Field("소총 오른손 자리(카메라 기준 m)", FirstPersonArmsView.RifleHandLocal);
             FirstPersonArmsView.PistolHandLocal = EditorGUILayout.Vector3Field("권총 오른손 자리(카메라 기준 m)", FirstPersonArmsView.PistolHandLocal);
-            FirstPersonArmsView.RifleSupportStretch = EditorGUILayout.Slider("소총 왼손 뻗는 비율", FirstPersonArmsView.RifleSupportStretch, 0.2f, 1.5f);
+            // 상한은 2.0 이다 — 1.5 로 두었더니 코드 값(1.50)이 슬라이더 끝에 걸려 더 뻗어 볼 수가 없었다.
+            FirstPersonArmsView.RifleSupportStretch = EditorGUILayout.Slider("소총 왼손 뻗는 비율", FirstPersonArmsView.RifleSupportStretch, 0.2f, 2.0f);
             FirstPersonArmsView.GunGripInwardDegrees = EditorGUILayout.Slider("손가락 안쪽 꺾임(도)", FirstPersonArmsView.GunGripInwardDegrees, 0f, 90f);
             FirstPersonArmsView.RifleSupportDrop = EditorGUILayout.Slider("소총 왼손 내림(m)", FirstPersonArmsView.RifleSupportDrop, 0f, 0.15f);
             FirstPersonArmsView.GunLiftInHand = EditorGUILayout.Slider("총을 주먹 위로(m)", FirstPersonArmsView.GunLiftInHand, -0.05f, 0.15f);
             FirstPersonArmsView.GunHandSpread = EditorGUILayout.Slider("왼손 벌림(m)", FirstPersonArmsView.GunHandSpread, 0f, 0.15f);
             FirstPersonArmsView.GunSideGap = EditorGUILayout.Slider("오른손과 총 사이(m)", FirstPersonArmsView.GunSideGap, 0f, 0.15f);
             EditorGUILayout.LabelField("왼손은 총 기준 받침 자리를 따라온다(소총은 그 비율만큼). 겨누는 방향은 안 바뀐다.", EditorStyles.wordWrappedMiniLabel);
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("반동", EditorStyles.boldLabel);
+            FirstPersonArmsView.RecoilPitchDegrees = EditorGUILayout.Slider("젖히는 각도(도)", FirstPersonArmsView.RecoilPitchDegrees, 0f, 45f);
+            FirstPersonArmsView.RecoilBackMeters = EditorGUILayout.Slider("뒤로 밀림(m)", FirstPersonArmsView.RecoilBackMeters, 0f, 0.25f);
+            FirstPersonArmsView.RecoilUpMeters = EditorGUILayout.Slider("위로 들림(m)", FirstPersonArmsView.RecoilUpMeters, 0f, 0.15f);
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("돈보따리 — 두 손", EditorStyles.boldLabel);
+            FirstPersonArmsView.MoneyBagLocal = EditorGUILayout.Vector3Field("자루 자리(카메라 기준 m)", FirstPersonArmsView.MoneyBagLocal);
+            FirstPersonArmsView.MoneyBagHandSpread = EditorGUILayout.Slider("두 손 벌림(m)", FirstPersonArmsView.MoneyBagHandSpread, 0.05f, 0.45f);
+            FirstPersonArmsView.MoneyBagHandBack = EditorGUILayout.Slider("손을 자루보다 뒤로(m)", FirstPersonArmsView.MoneyBagHandBack, 0f, 0.15f);
+            EditorGUILayout.LabelField("손은 자루 좌우 같은 거리에 선다. 자루 각도는 앞면이 눈을 보게 자동으로 돈다.", EditorStyles.wordWrappedMiniLabel);
 
             EditorGUILayout.Space();
             if (GUILayout.Button("이 값을 코드에 박을 문장으로 복사", GUILayout.Height(26f)))
@@ -92,6 +106,7 @@ namespace GetOut.Interaction.Editor
                 Vector3 rifle = FirstPersonArmsView.RifleHandLocal;
                 Vector3 pistol = FirstPersonArmsView.PistolHandLocal;
                 Vector3 stand = FirstPersonArmsView.ToolStand;
+                Vector3 bag = FirstPersonArmsView.MoneyBagLocal;
                 EditorGUIUtility.systemCopyBuffer =
                     $"private static readonly Vector3 RigLocalPosition = new Vector3("
                     + $"{rig.localPosition.x:F2}f, {rig.localPosition.y:F2}f, {rig.localPosition.z:F2}f);\n"
@@ -106,7 +121,13 @@ namespace GetOut.Interaction.Editor
                     + $"public static float GunLiftInHand = {FirstPersonArmsView.GunLiftInHand:F2}f;\n"
                     + $"public static float GunHandSpread = {FirstPersonArmsView.GunHandSpread:F2}f;\n"
                     + $"public static float GunSideGap = {FirstPersonArmsView.GunSideGap:F2}f;\n"
-                    + $"public static Vector3 ToolStand = new Vector3({stand.x:F2}f, {stand.y:F2}f, {stand.z:F2}f);";
+                    + $"public static Vector3 ToolStand = new Vector3({stand.x:F2}f, {stand.y:F2}f, {stand.z:F2}f);\n"
+                    + $"public static float RecoilPitchDegrees = {FirstPersonArmsView.RecoilPitchDegrees:F0}f;\n"
+                    + $"public static float RecoilBackMeters = {FirstPersonArmsView.RecoilBackMeters:F2}f;\n"
+                    + $"public static float RecoilUpMeters = {FirstPersonArmsView.RecoilUpMeters:F2}f;\n"
+                    + $"public static Vector3 MoneyBagLocal = new Vector3({bag.x:F2}f, {bag.y:F2}f, {bag.z:F2}f);\n"
+                    + $"public static float MoneyBagHandSpread = {FirstPersonArmsView.MoneyBagHandSpread:F2}f;\n"
+                    + $"public static float MoneyBagHandBack = {FirstPersonArmsView.MoneyBagHandBack:F2}f;";
                 ShowNotification(new GUIContent("복사했다"));
             }
             EditorGUILayout.LabelField("FirstPersonArmsView 에 붙이면 다음 판부터 그 값으로 선다.",
