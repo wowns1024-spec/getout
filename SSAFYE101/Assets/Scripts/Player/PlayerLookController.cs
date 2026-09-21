@@ -14,7 +14,9 @@ namespace GetOut.Player
         [SerializeField] private Transform cameraTransform;
         // 3인칭 카메라 (-480). 행동불능(KnockedOut) 중에만 켠다 — 쓰러진 채 1인칭이면 바닥만 보인다.
         // ⚠️ AudioListener를 붙이지 않는다: 1인칭 쪽 리스너를 Fusion의 EnableOnSingleRunner가 관리하는데
-        // 그 밖에 하나 더 두면 Multi-Peer에서 리스너가 둘이 된다.
+        // 그 밖에 하나 더 두면 Multi-Peer에서 리스너가 둘이 된다. <b>이 결정은 그대로다</b> —
+        // 오히려 더 중요해졌다. 아래 긴급 수정으로 내 아바타에서는 이 오브젝트가 <b>계속 활성</b>이라,
+        // 여기 리스너를 붙이면 3인칭이 아닐 때도 내내 살아 있게 된다.
         // ⚠️ 프리팹에서 카메라 자식 순서를 바꾸지 말 것: Interaction의 FirstPersonArmsView가
         // GetComponentInChildren<Camera>(true)로 첫 카메라를 잡아 복제 팔을 붙인다(J1 리뷰).
         // Main Camera가 앞이어야 한다.
@@ -73,6 +75,18 @@ namespace GetOut.Player
         private bool devFocusHeld;   // F1 개발 토글이 잡은 포커스 — UI 요청자와 독립
         private int mySceneHandle;   // Spawned에서 저장 — 파괴 후엔 gameObject 접근이 NRE (-306)
 
+        // 시점 전환은 <b>오브젝트가 아니라 이 컴포넌트</b>를 켜고 끈다 (-480 긴급, 2026-09-21).
+        //
+        // <b>왜.</b> 1인칭 카메라 오브젝트(Main Camera)에 AudioListener가 같이 붙어 있다.
+        // 오브젝트째 끄면 리스너도 같이 죽어 <b>기절·속박 내내 소리가 통째로 끊긴다</b> —
+        // 그 구간이 제일 길고(속박은 무기한) 소리로 상황을 읽어야 하는 때다.
+        //
+        // <b>왜 리스너를 옮기지 않는가.</b> 같은 오브젝트의 Fusion.EnableOnSingleRunner가
+        // Multi-Peer에서 리스너 중복을 막고 있다. 다른 오브젝트로 옮기면 그 관리에서 빠져
+        // 피어 수만큼 리스너가 생긴다. 그래서 오브젝트는 두고 Camera만 끈다.
+        private Camera firstPersonCamera;
+        private Camera thirdPersonCamera;
+
         public override void Spawned()
         {
 
@@ -86,10 +100,36 @@ namespace GetOut.Player
             // 내 아바타인지 판정
             isMyAvatar = Object.HasInputAuthority;
             mySceneHandle = gameObject.scene.handle;   // -306: 파괴 후에도 쓸 수 있게 미리 저장
-            // 카메라를 내 것일 때만 켠다
-            cameraTransform.gameObject.SetActive(isMyAvatar);
-            if (thirdPersonCameraTransform != null)
-                thirdPersonCameraTransform.gameObject.SetActive(false);
+
+            // GetComponent는 비활성 오브젝트에서도 답한다 — 프리팹이 3인칭 카메라를 꺼 둔 채로 와도 잡힌다
+            firstPersonCamera = cameraTransform != null ? cameraTransform.GetComponent<Camera>() : null;
+            thirdPersonCamera = thirdPersonCameraTransform != null
+                ? thirdPersonCameraTransform.GetComponent<Camera>()
+                : null;
+            if (isMyAvatar && firstPersonCamera == null)
+                Debug.LogError("[Look] 1인칭 Transform에 Camera 컴포넌트가 없다 — 시점 전환 불가", this);
+            if (isMyAvatar && thirdPersonCameraTransform != null && thirdPersonCamera == null)
+                Debug.LogError("[Look] 3인칭 Transform에 Camera 컴포넌트가 없다 — 기절 시점 전환 불가", this);
+
+            if (isMyAvatar)
+            {
+                // 오브젝트는 켜 둔 채 Camera만 여닫는다 — 위 firstPersonCamera 주석이 이유다(AudioListener).
+                cameraTransform.gameObject.SetActive(true);
+                SetCameraEnabled(firstPersonCamera, true);
+                if (thirdPersonCameraTransform != null)
+                {
+                    thirdPersonCameraTransform.gameObject.SetActive(true);
+                    SetCameraEnabled(thirdPersonCamera, false);
+                }
+            }
+            else
+            {
+                // ⚠️ 남의 아바타는 <b>지금처럼 오브젝트째</b> 끈다. 여기서는 오브젝트를 끄는 것 자체가
+                // 목적이다 — AudioListener가 남의 아바타에서도 켜지면 한 피어에 리스너가 여럿이 된다.
+                cameraTransform.gameObject.SetActive(false);
+                if (thirdPersonCameraTransform != null)
+                    thirdPersonCameraTransform.gameObject.SetActive(false);
+            }
             // 내 것일 때만 커서 잠금
             if (isMyAvatar)
             {
@@ -201,8 +241,16 @@ namespace GetOut.Player
             if (wantThirdPerson == thirdPersonActive) return;   // 전이에만
             thirdPersonActive = wantThirdPerson;
 
-            cameraTransform.gameObject.SetActive(!wantThirdPerson);
-            thirdPersonCameraTransform.gameObject.SetActive(wantThirdPerson);
+            // 오브젝트가 아니라 Camera만 — firstPersonCamera 선언부 주석이 이유다(AudioListener).
+            //
+            // ⚠️ <b>실기 확인 필요(2026-09-21).</b> 1인칭 카메라 오브젝트가 계속 활성이라
+            // 그 밑의 FirstPersonArmsView 팔 리그(_rigRoot는 카메라의 자식이다)도 계속 활성이다.
+            // 예전에는 오브젝트가 꺼지며 리그까지 같이 멎었다. 팔 <b>렌더러</b>는 카메라 밑이 아니라
+            // 몸 렌더러의 부모 밑에 살고, 그쪽이 「몸이 그려지는 중(= 3인칭)」이면 스스로 끄고 있어
+            // 3인칭 화면에 팔이 비칠 일은 없어야 한다. 다만 그 판단은 아래 shadowCastingMode를 보고
+            // LateUpdate에서 내려지므로 전이 프레임 한 장은 늦을 수 있다. 눈으로 확인한다.
+            SetCameraEnabled(firstPersonCamera, !wantThirdPerson);
+            SetCameraEnabled(thirdPersonCamera, wantThirdPerson);
 
             // 1인칭에서는 자기 몸을 그리지 않는다(그림자만). 3인칭에서는 보여야 한다.
             var mode = wantThirdPerson
@@ -210,6 +258,12 @@ namespace GetOut.Player
                 : UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
             foreach (var r in ownBodyRenderers)
                 r.shadowCastingMode = mode;
+        }
+
+        private static void SetCameraEnabled(Camera camera, bool value)
+        {
+            if (camera == null) return;   // 미배선은 Spawned에서 이미 에러로 알렸다 — 여기서 또 찍지 않는다
+            camera.enabled = value;
         }
 
         // 예측 정정을 눈에서만 눕힌다(-486) — 위 필드 묶음의 주석이 이유다.
