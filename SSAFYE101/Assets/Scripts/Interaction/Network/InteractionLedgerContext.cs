@@ -272,10 +272,11 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _meleeCastRadius = 0.5f;
         [SerializeField] private float _fryingPanReuseSeconds = 0.35f;
         [SerializeField] private float _baseballBatReuseSeconds = 1.2f;
-        // 프라이팬 14 · 방망이 35(사용자 확정 2026-09-21). 도둑 넷이 한 번씩 휘둘러도
-        // 집주인(도둑 수 비례 HP)이 즉사하지 않는 선이 방망이 35 이고, 프라이팬은 그 40% 로
-        // 「주운 무기」와 「집에서 잡히는 무기」의 서열을 둔다.
-        [SerializeField] private float _fryingPanDamage = 14f;
+        // 프라이팬 15 · 방망이 35(사용자 확정 2026-09-21). 도둑 넷이 한 번씩 휘둘러도
+        // 집주인(도둑 수 비례 HP)이 즉사하지 않는 선이 방망이 35 이고, 프라이팬은 그 40%대로
+        // 「주운 무기」와 「집에서 잡히는 무기」의 서열을 둔다. 재사용이 0.35초(방망이 1.2초)라
+        // 초당 피해는 프라이팬이 약 1.5배다 — 난타와 한 방의 갈림이 값의 전부다.
+        [SerializeField] private float _fryingPanDamage = 15f;
         [SerializeField] private float _baseballBatDamage = 35f;
         // 무기별 — 팬은 난타라 작게, 방망이는 한 방이라 크게(집주인이 도둑을 자기 함정 쪽으로 민다).
         [SerializeField] private float _fryingPanKnockbackMeters = 1.0f;
