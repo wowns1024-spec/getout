@@ -38,8 +38,13 @@ namespace GetOut.Interaction.Network
         // 총구를 못 찾았을 때 눈앞 이만큼에 낸다.
         private const float FallbackMuzzleMeters = 0.45f;
 
-        private static readonly Color TranqColor = new Color(1f, 0.86f, 0.45f);   // 마취총 — 따뜻한 화약빛
-        private static readonly Color TaserColor = new Color(0.45f, 0.78f, 1f);   // 테이저 — 푸른 전기
+        // <b>UI 아이콘 색을 따른다</b>(사용자 지적 2026-09-22 "마취총은 파란색이었는데").
+        // 처음에 화약빛/전기빛이라는 통념으로 넣었다가 정반대가 됐다. 아이콘을 실측해서 맞춘다 —
+        // weapon-tranquilizer-v4 의 유채색 주조는 RGB(40,80,160) 계열이고,
+        // status-taser 는 RGB(240,160,40) 이다. 손에 든 것과 화면의 표시가 같은 색이어야
+        // 무엇을 쏘는지가 한눈에 읽힌다.
+        private static readonly Color TranqColor = new Color(0.35f, 0.62f, 1f);    // 마취총 — 파랑
+        private static readonly Color TaserColor = new Color(1f, 0.72f, 0.25f);    // 테이저 — 주황
 
         private InteractionInputRelay _state;
         private HeldItemHandView _hand;
@@ -111,8 +116,9 @@ namespace GetOut.Interaction.Network
                 return;   // 근접은 휘두름이 따로 있다
             }
             // 광원은 세게. 사거리 7m·밝기 4 로는 멀리서 보면 아무것도 안 바뀐다.
+            // 파란 빛은 같은 밝기여도 눈에 어둡게 읽혀 마취총 쪽을 조금 더 준다.
             Fire(weapon == HeldItemKind.TaserGun ? TaserColor : TranqColor,
-                weapon == HeldItemKind.TaserGun ? 16f : 12f);
+                weapon == HeldItemKind.TaserGun ? 14f : 16f);
         }
 
         private void Fire(Color color, float intensity)
