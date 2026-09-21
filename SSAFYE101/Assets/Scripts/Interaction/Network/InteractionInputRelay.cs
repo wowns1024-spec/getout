@@ -224,9 +224,38 @@ namespace GetOut.Interaction.Network
         //
         // <b>점프를 영구히 막지 않는다.</b> 창이 지나면 평소대로 돌아온다 — 조작을 마친 사람이
         // 그 자리에서 못 뛰면 그건 다른 버그다.
+        // ★ <b>시간만으로는 못 막는다</b>(실기 2026-09-21: "2단계는 막히는데 3단계 누르다 보니 열리면서
+        //   점프함"). 3단계는 <b>연타</b>라 손이 초당 열 번 넘게 오간다 — 0.2초 창은 그중 한두 번만
+        //   덮고, 창이 지난 뒤의 다음 누름이 그대로 점프로 나간다. 2단계는 한 박자씩 누르니 창 안에
+        //   들어와 막혔던 것이고, 그래서 단계마다 결과가 달랐다.
+        //
+        //   그래서 <b>손을 뗄 때까지</b> 막는다. 조작이 끝난 순간 걸쇠를 걸고, 스페이스가 <b>한 번이라도
+        //   떨어진 것을 본 뒤에</b> 푼다 — 연타 속도와 무관하게 정확하다. 창은 걸쇠를 못 거는 경우
+        //   (입력이 안 오는 피어)의 받침으로 남긴다.
         private const float SafeJumpGraceSeconds = 0.2f;
+
+        // 걸쇠가 영영 안 풀리지 않게 두는 상한. 손을 계속 쥐고 있어도 이만큼 지나면 놓아준다 —
+        // "조작을 마친 사람이 그 자리에서 못 뛰면 그건 다른 버그다"가 그대로 유효하다.
+        private const float SafeJumpLatchMaxSeconds = 2f;
+
         private bool _wasOperatingSafe;
         private float _safeReleasedAt = float.NegativeInfinity;
+        private bool _safeJumpLatched;     // 조작이 끝났고 아직 스페이스를 안 뗐다
+        private bool _jumpHeld;            // 이 피어의 이번 틱 스페이스 상태(SampleJumpHeld)
+
+        // 입력 권한자 피어에서 스페이스를 쥐고 있는지만 읽는다. Host 도 자기 아바타에서는 여기에 든다.
+        // 리심 틱에서 다시 읽어도 같은 값이라 해는 없지만, 앞으로 나아가는 틱만 보는 편이 뜻이 분명하다.
+        private void SampleJumpHeld()
+        {
+            if (Object == null || !Object.HasInputAuthority || Runner == null || !Runner.IsForward)
+            {
+                return;
+            }
+            if (GetInput(out PlayerInputData input))
+            {
+                _jumpHeld = input.Buttons.IsSet((int)PlayerInputButton.Jump);
+            }
+        }
 
         // Render(입력 권한자에서만 돈다)에서 매 프레임 부른다 — 점프를 판단하는 그 피어가 여기다.
         private void TickSafeJumpGrace()
@@ -235,11 +264,18 @@ namespace GetOut.Interaction.Network
             if (_wasOperatingSafe && !operating)
             {
                 _safeReleasedAt = Time.unscaledTime;
+                _safeJumpLatched = true;   // 손을 뗄 때까지 막는다
             }
             _wasOperatingSafe = operating;
+            if (_safeJumpLatched
+                && (!_jumpHeld || Time.unscaledTime - _safeReleasedAt >= SafeJumpLatchMaxSeconds))
+            {
+                _safeJumpLatched = false;
+            }
         }
 
         public bool IsOperatingSafe => OperatingSafeState
+            || _safeJumpLatched
             || Time.unscaledTime - _safeReleasedAt < SafeJumpGraceSeconds;
 
         // 속박 조회(IInteractionStateQuery, Core) — 사실은 Host 의 속박 장부가 들고, 우리는 아바타에 붙은
@@ -573,6 +609,8 @@ namespace GetOut.Interaction.Network
         {
             // 천장 통과는 <b>예측 틱에서도</b> 적용해야 한다 — Host 전용 갈래보다 먼저 둔다.
             TickCeilingPass();
+            // 스페이스를 쥐고 있는가 — 금고를 마친 뒤 점프가 새지 않게 쓰는 값(아래 SafeJumpGrace 주석).
+            SampleJumpHeld();
             // 내 손의 반응(손 바꾸기·공격 모션)도 Host 를 기다리지 않는다 — 위 예측 묶음 주석.
             TickLocalPredictions();
             // 판정 진입은 Host에서만 — 클라이언트 예측 틱에서 심판을 부르면 판정이 두 곳에서 돈다.
