@@ -33,5 +33,21 @@ namespace GetOut.Interaction.Network
             TrapSurface surface = hit.GetComponentInParent<TrapSurface>();
             return surface != null ? surface.Kind : TrapSurfaceKind.None;
         }
+
+        // 조준점까지 아는 자리(설치 측정)가 쓰는 입구. 표시가 있으면 그것이 답이고, 표시 없는
+        // <b>지형 콜라이더</b>일 때만 TrapGroundArea(울타리 안 사각형)에 그 점을 물어 Ground 를 받는다.
+        //
+        // 지형만 받는 이유: 마당의 소품·도로 메시도 분류가 없지만 그것들까지 열면 "손에 들 수 있는
+        // 작은 물체에는 설치할 수 없다"가 마당에서 무너진다. 도로에 깔고 싶으면 도로에 TrapSurface 를
+        // 붙이는 것이 맞다(Level).
+        public static TrapSurfaceKind Resolve(Component hit, Vector3 point)
+        {
+            TrapSurfaceKind marked = Resolve(hit);
+            if (marked != TrapSurfaceKind.None || !(hit is TerrainCollider))
+            {
+                return marked;
+            }
+            return TrapGroundArea.ResolveAt(point);
+        }
     }
 }
