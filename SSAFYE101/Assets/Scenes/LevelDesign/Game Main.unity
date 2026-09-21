@@ -2426356,6 +2426356,7 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
+  - {fileID: 262722623}
   - {fileID: 330585546}
   - {fileID: 410087041}
   - {fileID: 832575519}
@@ -2426408,3 +2426409,34 @@ SceneRoots:
   - {fileID: 1426705628}
   - {fileID: 1759318206}
   - {fileID: 1987176070}
+
+--- !u!1001 &1338755885
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 4269638410986596877, guid: 3bdba524475cc4347b2ef9bcf3679a36, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -88.66181
+      objectReference: {fileID: 0}
+    - target: {fileID: 4269638410986596877, guid: 3bdba524475cc4347b2ef9bcf3679a36, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.0018943397
+      objectReference: {fileID: 0}
+    - target: {fileID: 4269638410986596877, guid: 3bdba524475cc4347b2ef9bcf3679a36, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 36.439583
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 3bdba524475cc4347b2ef9bcf3679a36, type: 3}
+--- !u!4 &262722623 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4269638410986596877, guid: 3bdba524475cc4347b2ef9bcf3679a36, type: 3}
+  m_PrefabInstance: {fileID: 1338755885}
+  m_PrefabAsset: {fileID: 0}
