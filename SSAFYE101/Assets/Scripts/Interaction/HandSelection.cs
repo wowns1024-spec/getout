@@ -123,8 +123,16 @@ namespace GetOut.Interaction
             switch (held)
             {
                 case HandSlot.FreeSlot:
+                    // <b>빈 자유 칸은 그대로 둔다 — 그 빈손이 대답이다</b>(사용자 지적 2026-09-19:
+                    // "2번에 도구 칸 없을 시 2번 누름이 반영이 안 됨, 맨손이 떠야 하는데").
+                    //
+                    // 09-18 에 TrySelectSlot 만 고쳐서 반쪽이었다. 고를 수는 있게 됐는데 같은 틱의 재검증이
+                    // 「비었으니 기본 무기로」 하고 되돌려, 2번을 눌러도 총이 그대로 손에 있었다.
+                    //
+                    // 그래서 자유 칸에서는 재검증이 손을 옮기지 않는다. 드롭으로 칸이 비어도 맨손으로
+                    // 남는다 — 방금 내려놓은 손이 빈손인 것이 자연스럽고, 총이 필요하면 1번이 있다.
                     heldKind = TrapKind.None;
-                    return inventory.TryGetDroppableItem(actorId, out _) ? HandSlot.FreeSlot : HandSlot.BasicWeapon;
+                    return HandSlot.FreeSlot;
                 case HandSlot.Trap:
                     if (moneyBag.CarrierId == actorId)
                     {

@@ -36,7 +36,15 @@ namespace GetOut.Interaction
                 || marked == TrapSurfaceKind.Wall
                 || marked == TrapSurfaceKind.Ceiling)
             {
-                if (up >= UpDot) { return TrapSurfaceKind.Floor; }
+                // <b>천장이라고 표시된 것의 윗면은 바닥이 아니다.</b> 맵이 「이것은 천장」이라고
+                // 밝혔으면 쓸모 있는 면은 아랫면이고, 윗면은 층과 층 사이의 죽은 공간이라 아무도
+                // 딛지 못한다.
+                //
+                // 이 갈래가 없으면 지하 천장 슬래브(Ceiling 표시, 2026-09-20)가 위에서 볼 때 Floor 로
+                // 읽혀 <b>붕괴의 타일 후보가 된다</b> — 1층 바닥판보다 5cm 위에 걸친 자리에서는
+                // 슬래브가 먼저 잡혀 엉뚱한 것이 꺼진다(FloorCollapseView.TryFindTile 주석의 5곳).
+                // 예전에는 슬래브가 무분류라 조용히 걸러졌던 자리다.
+                if (up >= UpDot) { return marked == TrapSurfaceKind.Ceiling ? TrapSurfaceKind.Ceiling : TrapSurfaceKind.Floor; }
                 if (up <= -UpDot) { return TrapSurfaceKind.Ceiling; }
                 return TrapSurfaceKind.Wall;
             }

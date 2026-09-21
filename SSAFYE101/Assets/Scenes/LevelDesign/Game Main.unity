@@ -796744,6 +796744,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1498839953}
+  - component: {fileID: 1498839954}
   m_Layer: 0
   m_Name: Basement_Ceiling_Slabs
   m_TagString: Untagged
@@ -798145,6 +798146,19 @@ Transform:
   - {fileID: 1690351521}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1498839954
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1498839952}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f1e75b5b0249d764eba81c00c0903a2d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Interaction.Network::GetOut.Interaction.Network.TrapSurface
+  _kind: 8
 --- !u!1 &1498950021
 GameObject:
   m_ObjectHideFlags: 0
