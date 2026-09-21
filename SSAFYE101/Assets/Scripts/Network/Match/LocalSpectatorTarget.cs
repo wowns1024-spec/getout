@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace GetOut.Network
 {
@@ -46,17 +47,25 @@ namespace GetOut.Network
         /// 대상을 게시한다. <b>같은 값이면 알리지 않는다</b> — 구독자가 매 프레임 카메라를 다시
         /// 붙이는 것을 막는다(<see cref="LocalAvatarCamera"/> 의 갱신 규칙과 같다).
         /// 무효값(<see cref="PlayerId.None"/>)을 게시하면 그 씬의 대상을 지운다.
+        ///
+        /// <para>
+        /// <b>구독자 예외를 가둔다.</b> 게시자는 UI 인데, Player 구독자가 새 대상에 관전 카메라를
+        /// 붙이다 던지면 그 예외가 UI 의 게시 경로로 번져선 안 된다(가족 중 <c>LocalBgm</c> 과 같은
+        /// 처리). 없으면 key 없는 default 는 <see cref="PlayerId.None"/> 과 같아 조회 한 번으로 가른다.
+        /// </para>
         /// </summary>
         public static void Set(int sceneHandle, PlayerId id)
         {
-            var current = Get(sceneHandle);
+            // 없으면 default(PlayerId) = None(Value 0) 이라, Get 을 또 부르지 않고 이 한 번으로 가른다.
+            targets.TryGetValue(sceneHandle, out var current);
 
             if (current.Equals(id)) { return; }
 
             if (id.IsValid) { targets[sceneHandle] = id; }
             else { targets.Remove(sceneHandle); }
 
-            Changed?.Invoke(sceneHandle, id);
+            try { Changed?.Invoke(sceneHandle, id); }
+            catch (Exception e) { Debug.LogException(e); }
         }
 
         /// <summary>그 씬의 게시를 지운다. 씬이 내려갈 때 부른다.</summary>

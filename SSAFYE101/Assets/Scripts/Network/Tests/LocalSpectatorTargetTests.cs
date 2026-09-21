@@ -95,5 +95,18 @@ namespace GetOut.Network.Tests
             Assert.AreEqual(new PlayerId(3), LocalSpectatorTarget.Get(SceneA));
             Assert.AreEqual(new PlayerId(7), LocalSpectatorTarget.Get(SceneB));
         }
+
+        [Test]
+        public void 다른_씬을_게시하면_그_씬의_핸들과_대상을_싣고_알린다()
+        {
+            LocalSpectatorTarget.Set(SceneA, new PlayerId(3));
+            _events.Clear();
+
+            LocalSpectatorTarget.Set(SceneB, new PlayerId(7));
+
+            Assert.AreEqual(1, _events.Count);
+            Assert.AreEqual(SceneB, _events[0].scene, "다른 씬을 게시했는데 A 의 핸들이 실려선 안 된다");
+            Assert.AreEqual(new PlayerId(7), _events[0].id);
+        }
     }
 }
