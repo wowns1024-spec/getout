@@ -24,10 +24,10 @@ namespace GetOut.Player
 
         [SerializeField] private RolePart[] homeownerParts;
 
-        // 집주인 최대 체력 (-432). 인원이 많을수록 도둑이 많아지므로 같이 올린다.
-        // 2인 120에서 1명당 10씩, 5인 150. 도둑은 settings.MaxHealth 그대로.
-        [SerializeField] private float homeownerBaseHealth = 120f;
-        [SerializeField] private float homeownerHealthPerExtraPlayer = 10f;
+        // 집주인 최대 체력 (-432, -493). 인원이 많을수록 도둑이 많아지므로 같이 올린다.
+        // 2인 140에서 1명당 20씩, 5인 200 (기획 확정 2026-09-21). 도둑은 settings.MaxHealth 그대로.
+        [SerializeField] private float homeownerBaseHealth = 140f;
+        [SerializeField] private float homeownerHealthPerExtraPlayer = 20f;
 
         // ── 이벤트 3종 — 모든 피어에서 발화 (변경 감지 기반, 연출용) ──
         public event System.Action<float, float> OnDamaged;        // (이전 체력, 현재 체력)
@@ -53,12 +53,30 @@ namespace GetOut.Player
         // 로비 아바타는 Unassigned로 온다: "아직 모른다"가 아니라 "이 오브젝트는 역할을 안 갖는다".
         [Networked] private FinalRole Role { get; set; }
 
+        // 확정된 집주인 최대 체력 (-493). 0 이면 「아직 확정 전」이라는 뜻이다 —
+        // 실제 확정치는 homeownerBaseHealth 아래로 내려가지 않으므로 0 과 겹치지 않는다.
+        //
+        // 왜 [Networked] 인가 — 피어마다 MatchParticipants 가 차는 시점이 다르다.
+        // 각자 세면 같은 판에서 값이 갈린다(Host 는 200, 늦게 받은 피어는 140 식으로).
+        // Host 가 한 번 정해 복제하면 전 피어가 같은 수를 읽는다.
+        //
+        // 왜 Spawned() 가 아닌가 — 그 시점엔 명부가 덜 차 있다. 클라이언트 쪽 명부는
+        // 씬 로드 완료에 채워지므로, 스폰 때 세면 2인으로 보이는 일이 흔하다.
+        //
+        // 근본 해결은 인원수를 역할처럼 스폰 스냅샷에 싣는 것이다(Network, J1).
+        // 이건 그때까지 Player 안에서 버티는 임시 해법이다.
+        [Networked] private float HomeownerMax { get; set; }
+
         public float CurrentHealth => Health;
         public IncapacitationKind CurrentIncapacitation => Kind;
 
         // 이 아바타의 최대 체력. 집주인은 인원수에 따라 다르다 (-432).
+        // 확정 전(HomeownerMax == 0)에는 잠정 계산으로 답한다 — 확정 시점까지 HUD 가
+        // 빈 게이지를 그리지 않게. 확정된 뒤로는 모두 그 한 값을 읽는다 (-493).
         private float MaxHealthOfRole
-            => Role == FinalRole.Homeowner ? HomeownerMaxHealth() : settings.MaxHealth;
+            => Role != FinalRole.Homeowner ? settings.MaxHealth
+             : HomeownerMax > 0f ? HomeownerMax
+             : HomeownerMaxHealth();
 
         private int mySceneHandle;   // 파괴 후 gameObject 접근은 NRE (-306)
         private bool isLocalAvatar;  // Spawned에서 한 번 계산
@@ -96,7 +114,9 @@ namespace GetOut.Player
 
             if (Object.HasStateAuthority)
             {
-                Health = isHomeowner ? HomeownerMaxHealth() : settings.MaxHealth;
+                // 집주인은 잠정 최대치로 시작한다 — 준비 단계가 끝날 때
+                // TryFixHomeownerMaxHealth 가 확정치로 다시 채운다 (-493).
+                Health = MaxHealthOfRole;
                 SpeedMultiplier = 1f;
             }
 
@@ -113,6 +133,8 @@ namespace GetOut.Player
         {
 
             if (!Object.HasStateAuthority) return;
+
+            TryFixHomeownerMaxHealth();
 
             HealthState state = ReadState();
             state = HealthCalculator.Tick(state, settings, Runner.DeltaTime);
@@ -257,9 +279,41 @@ namespace GetOut.Player
             base.Despawned(runner, hasState);
         }
 
-        // 인원수는 역할처럼 스냅샷에 실리지 않아 여기서 조회한다. 스폰 시점에 명부가
-        // 아직 안 찼을 수 있어(클라이언트는 씬 로드 완료에 채워진다) 2 미만이면 2로 본다
-        // — 값이 틀려도 한 판의 밸런스일 뿐이라 감수한다. 자주 어긋나면 스냅샷에 싣는 쪽으로 옮긴다.
+        // 집주인 최대 체력을 한 번 확정한다 (-493). Host 에서만, 준비 국면을 벗어나는
+        // 순간에 부른다.
+        //
+        // 왜 그 순간인가 — 준비가 끝날 무렵이면 명부가 다 차 있다. 그리고 준비 중에는
+        // 집주인이 피해를 입지 않으므로(기획 확인 2026-09-21) 그때까지는 잠정값이어도 된다.
+        //
+        // 확정과 함께 Health 를 가득 채운다. 준비 중 입은 피해가 없으니 깎여 있을 리 없고,
+        // 최대치만 올리고 현재치를 두면 「200 중 140」으로 시작하는 바로 그 버그가 된다.
+        private void TryFixHomeownerMaxHealth()
+        {
+            if (Role != FinalRole.Homeowner) { return; }
+            if (HomeownerMax > 0f) { return; }   // 이미 확정 — 한 판에 한 번뿐이다
+
+            // 국면은 스냅샷 하나로만 읽는다. CurrentMatchPhase · IsMatchPhaseReady 를
+            // 따로 부르면 그 사이에 값이 바뀌어 찢어진 조합이 나온다 (MatchPhaseSnapshot 계약).
+            var services = NetworkServices.Instance;
+            if (services == null) { return; }    // Awake 전
+            MatchPhaseSnapshot snapshot = services.CurrentMatchSnapshot;
+
+            // 시계가 없으면 국면은 「아직 모름」이다 — 백엔드가 서기 전의 Preparation 은
+            // 진짜 준비가 아니라 안전한 기본값일 뿐이다. 그 둘을 HasClock 으로 가른다.
+            // 여기서 가르지 않으면 「모름」을 준비로 읽고 잠정값에 눌러앉는다.
+            if (!snapshot.HasClock) { return; }
+
+            // 준비를 벗어난 순간. 크기로 비교하지 않는다 — 국면 순서의 정본은
+            // MatchPhaseRules.NextOf 이고, enum 값의 대소를 읽으면 그 정본과 갈린다.
+            if (snapshot.Phase == MatchPhase.Preparation) { return; }
+
+            HomeownerMax = HomeownerMaxHealth();
+            Health = HomeownerMax;
+        }
+
+        // 인원수는 역할처럼 스냅샷에 실리지 않아 여기서 조회한다. 확정 전에만 쓰는 잠정
+        // 계산이다 — 스폰 시점엔 명부가 아직 안 찼을 수 있어(클라이언트는 씬 로드 완료에
+        // 채워진다) 2 미만이면 2로 본다. 실제 값은 TryFixHomeownerMaxHealth 가 정한다 (-493).
         private float HomeownerMaxHealth()
         {
             int count = NetworkServices.Instance != null
