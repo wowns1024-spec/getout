@@ -791,6 +791,17 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
+            // <b>준비 60초에는 예측하지 않는다.</b> 규칙이 "양측의 공격과 피해 판정을 비활성화한다"라
+            // Host 가 거부하는데(WeaponUseRule.TryBeginUse 의 PreparationLocked), 예측이 그것을 안 보면
+            // <b>클라이언트에서만 모션이 난다</b> — 호스트는 예측이 없어 조용하고 클라만 휘두른다
+            // (실기 2026-09-21: "발사는 안 되는데 도둑 쪽 1인칭 발사 모션이 나온다").
+            //
+            // 경기 시계는 이 피어도 본다 — 국면 브리지가 모든 피어에서 Start 에 붙는다
+            // (MatchBridgeInstaller). 연습장은 그 잠금 자체가 없으므로 같이 본다.
+            if (_context.MatchElapsedSeconds < 0f && !_context.IsPracticeRange)
+            {
+                return;
+            }
             if (WeaponUseRule.IsRanged(kind) && AmmoOf(HeldSlot) == 0)
             {
                 return;   // 빈 총은 Host 가 거부한다 — 헛스윙을 미리 그리지 않는다
