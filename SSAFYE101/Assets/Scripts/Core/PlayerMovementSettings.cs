@@ -23,6 +23,10 @@ namespace GetOut.Core
         [SerializeField] private float terminalVelocity = -50f;   // 낙하 속도 하한 (음수). 무한 낙하 시 좌표 정밀도 붕괴 방지 (-93)
         [SerializeField] private float killFloorY = -50f;   // 이 Y 아래로 떨어지면 마지막 접지 위치로 복귀 (-93). 맵 최저점보다 충분히 낮게
         [SerializeField] private float safeGroundConfirmSeconds = 1f;
+        // 속박 중 걷기 속도 배율 (-494). WalkSpeed 6 기준 1.5m/s.
+        // 슬라임 0.5(3m/s)·보따리 0.75와 확실히 구분되는 「기어가는」 속도여야
+        // 다른 둔화와 헷갈리지 않는다.
+        [SerializeField] private float restrainedSpeedMultiplier = 0.25f;
 
         public float WalkSpeed => walkSpeed;
         public float Gravity => gravity;
@@ -39,5 +43,6 @@ namespace GetOut.Core
         public float TerminalVelocity => terminalVelocity;
         public float KillFloorY => killFloorY;
         public float SafeGroundConfirmSeconds => safeGroundConfirmSeconds;
+        public float RestrainedSpeedMultiplier => restrainedSpeedMultiplier;
     }
 }

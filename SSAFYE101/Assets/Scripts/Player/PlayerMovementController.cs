@@ -14,7 +14,8 @@ namespace GetOut.Player
         [SerializeField] private PlayerMovementSettings settings;
         //[Networked] 프로퍼티 두 개
         //         Stamina, VerticalVelocity
-        //         isGrounded 는 매 틱 재조회하므로 제외
+        //         (접지는 더 이상 예외가 아니다 — 매 틱 재조회에서 [Networked] Grounded 로 바뀌었다.
+        //          아래 Grounded 선언부 주석이 이유다.)
         [Networked] private float Stamina { get; set; }
         [Networked] private float VerticalVelocity { get; set; }
         [Networked] private float TimeSinceRun { get; set; }
@@ -293,6 +294,9 @@ namespace GetOut.Player
             state.knockbackVelocity = KnockbackVelocity;
             state.pendingLaunch = PendingLaunch;
             state.hangRemaining = HangRemaining;
+            // 속박 사실은 Interaction 쪽 복제 값이다 (-494). 계산기가 이 값으로 행동불능 차단을 풀고
+            // 기어가기 속도로 바꾼다. interaction 없으면 false — health null과 같은 원칙(위 jumpBlocked 주석).
+            state.isRestrained = interaction != null && interaction.IsRestrained;
 
             float speedMultiplier = health != null ? health.CurrentSpeedMultiplier : 1f;
             // 행동불능 판정 — -92의 조회 계약을 자가 소비. health 없는 프리팹에서도 이동은 살아야 하므로 null이면 false

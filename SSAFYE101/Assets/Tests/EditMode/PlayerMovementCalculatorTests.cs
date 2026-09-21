@@ -525,4 +525,76 @@ public class PlayerMovementCalculatorTests
 
         Assert.IsTrue(isRunning);
     }
+
+    [Test]
+    public void 속박_중_이동하면_기어가는_속도로_움직인다()
+    {
+        // 준비 — 속박은 무기한 KnockedOut이라 movementBlocked가 참인 채로 온다 (-494)
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = new MoveState { isGrounded = true, isRestrained = true };
+        MoveIntent intent = new MoveIntent { moveZ = 1f };
+        float dt = 0.1f;
+
+        // 실행
+        PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, true,
+            out Vector3 displacement, out bool isRunning);
+
+        // 검증
+        Assert.AreEqual(settings.WalkSpeed * settings.RestrainedSpeedMultiplier * dt, displacement.z, 0.0001f);
+    }
+
+    [Test]
+    public void 속박_중_점프키를_눌러도_점프하지_않는다()
+    {
+        // 준비
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = new MoveState { isGrounded = true, isRestrained = true, stamina = settings.MaxStamina };
+        MoveIntent intent = new MoveIntent { jumpPressed = true };
+        float dt = 0.1f;
+
+        // 실행
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, true,
+            out Vector3 displacement, out bool isRunning);
+
+        // 검증 — 점프가 아니라 평소 접지 스냅이 들어간다
+        Assert.AreNotEqual(settings.JumpImpulse, next.verticalVelocity);
+        Assert.AreEqual(settings.GroundedSnap, next.verticalVelocity, 0.0001f);
+    }
+
+    [Test]
+    public void 속박_중_스프린트를_눌러도_달리지_않고_스태미나가_안_준다()
+    {
+        // 준비
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = new MoveState { isGrounded = true, isRestrained = true, stamina = settings.MaxStamina };
+        MoveIntent intent = new MoveIntent { moveZ = 1f, sprintHeld = true };
+        float dt = 0.1f;
+
+        // 실행
+        MoveState next = PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, true,
+            out Vector3 displacement, out bool isRunning);
+
+        // 검증 — RunSpeed(10)가 기어가기 속도보다 빠르므로 스프린트가 새면 바로 드러난다
+        Assert.IsFalse(isRunning);
+        Assert.AreEqual(settings.MaxStamina, next.stamina, 0.0001f);
+        Assert.AreEqual(settings.WalkSpeed * settings.RestrainedSpeedMultiplier * dt, displacement.z, 0.0001f);
+    }
+
+    [Test]
+    public void 속박이_아닌_기절은_기존대로_전혀_못_움직인다()
+    {
+        // 준비 — 같은 KnockedOut이라도 묶이지 않았으면 입력이 통째로 지워진다
+        var settings = ScriptableObject.CreateInstance<PlayerMovementSettings>();
+        MoveState state = new MoveState { isGrounded = true, isRestrained = false };
+        MoveIntent intent = new MoveIntent { moveX = 1f, moveZ = 1f };
+        float dt = 0.1f;
+
+        // 실행
+        PlayerMovementCalculator.Calculate(state, intent, settings, dt, 1f, true,
+            out Vector3 displacement, out bool isRunning);
+
+        // 검증
+        Assert.AreEqual(0f, displacement.x, 0.0001f);
+        Assert.AreEqual(0f, displacement.z, 0.0001f);
+    }
 }
