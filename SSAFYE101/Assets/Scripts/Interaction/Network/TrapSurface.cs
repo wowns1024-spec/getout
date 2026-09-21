@@ -43,11 +43,44 @@ namespace GetOut.Interaction.Network
         public static TrapSurfaceKind Resolve(Component hit, Vector3 point)
         {
             TrapSurfaceKind marked = Resolve(hit);
-            if (marked != TrapSurfaceKind.None || !(hit is TerrainCollider))
+            if (marked != TrapSurfaceKind.None || hit == null)
             {
                 return marked;
             }
-            return TrapGroundArea.ResolveAt(point);
+            TrapGroundArea area = TrapGroundArea.FindContaining(point);
+            if (area == null)
+            {
+                return TrapSurfaceKind.None;
+            }
+            if (hit is TerrainCollider)
+            {
+                return area.Kind;
+            }
+            // 분류 없는 다른 콜라이더(진입로·차도 메시) — 바로 아래 지형과의 높이 차가 허용치 안이면
+            // 지면에 붙은 포장면으로 본다. 소품 윗면은 지형에서 높아 여기서 떨어진다.
+            return IsPavementOverTerrain(hit, point, area.PavementHeightBand) ? area.Kind : TrapSurfaceKind.None;
+        }
+
+        private static readonly RaycastHit[] BelowHits = new RaycastHit[16];
+
+        private static bool IsPavementOverTerrain(Component hit, Vector3 point, float band)
+        {
+            if (band <= 0f)
+            {
+                return false;
+            }
+            PhysicsScene physics = hit.gameObject.scene.GetPhysicsScene();
+            Vector3 origin = point + Vector3.up * 0.05f;
+            int count = physics.Raycast(origin, Vector3.down, BelowHits, band + 0.05f + 1f, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                if (!(BelowHits[i].collider is TerrainCollider))
+                {
+                    continue;
+                }
+                return point.y - BelowHits[i].point.y <= band;
+            }
+            return false;
         }
     }
 }
