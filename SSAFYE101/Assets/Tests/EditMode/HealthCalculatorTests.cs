@@ -352,4 +352,37 @@ public class HealthCalculatorTests
         Assert.IsTrue(HealthRules.IsKnockbackImmune(IncapacitationKind.Asleep));
         Assert.IsTrue(HealthRules.IsKnockbackImmune(IncapacitationKind.KnockedOut));
     }
+
+    // ───────── 역할별 최대 체력 (2026-09-21) ─────────
+    //
+    // 집주인은 인원수에 따라 140~200 이고 도둑은 설정값 100 이다. 설정 자산 하나로는 그 둘을
+    // 못 적어서 최대치를 인자로 받는다. 이게 없던 동안 집주인의 늘어난 체력이 첫 피격에
+    // 설정값으로 잘렸다.
+
+    [Test]
+    public void 최대치를_넘기면_그_값으로_자른다()
+    {
+        HealthState state = NormalState(health: 200f);
+        var request = new DamageRequest(20f, Vector3.zero, DamageSourceKind.Trap, 0f);
+
+        HealthState capped = HealthCalculator.ApplyDamage(state, in request, settings);
+        Assert.AreEqual(100f, capped.health, 0.001f, "인자가 없으면 예전처럼 설정값(100)으로 잘린다");
+
+        HealthState owner = HealthCalculator.ApplyDamage(state, in request, settings, 200f);
+        Assert.AreEqual(180f, owner.health, 0.001f, "집주인 최대치를 넘기면 깎인 만큼만 준다");
+    }
+
+    [Test]
+    public void 기절_만료_부활은_넘긴_최대치의_반이다()
+    {
+        HealthState state = NormalState(health: 0f);
+        state.kind = IncapacitationKind.KnockedOut;
+        state.ccDuration = 15f;
+        state.timeSinceCc = 14f;
+
+        HealthState revived = HealthCalculator.Tick(state, settings, 2f, 200f);
+
+        Assert.AreEqual(IncapacitationKind.None, revived.kind);
+        Assert.AreEqual(100f, revived.health, 0.001f, "200 의 반 — 설정값 100 의 반(50)이 아니다");
+    }
 }
