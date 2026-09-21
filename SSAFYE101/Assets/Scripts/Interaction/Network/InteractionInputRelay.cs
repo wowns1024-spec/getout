@@ -1628,9 +1628,12 @@ namespace GetOut.Interaction.Network
                     aimPoint = AimHits[0].Point;
                 }
             }
+            // 바닥 장비만 종류를 싣는다 — UI 가 「· 장비」 대신 실제 이름을 그린다. 실물 어댑터의 Kind 는
+            // 복제되는 값이라 입력 권한자 클라이언트에서 그대로 읽는다.
+            EquipmentKind groundKind = aimed is NetworkGroundItemAuthority ground ? ground.Kind : default;
             return new AimState(true, interactable, hasWeapon, weapon, target, distance, targetId, aimPoint,
                 aimed != null ? aimed.Interactable : InteractableKind.None, aimed != null ? aimed.InteractableId : 0,
-                InteractableDenyOf(aimed, role));
+                InteractableDenyOf(aimed, role), groundKind);
         }
 
         /// <summary>
