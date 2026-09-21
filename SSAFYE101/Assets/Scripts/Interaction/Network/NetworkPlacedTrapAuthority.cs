@@ -97,6 +97,13 @@ namespace GetOut.Interaction.Network
         private readonly List<PendingImpact> _pendingImpacts = new List<PendingImpact>();
         // 소모가 예약됐지만 아직 닿지 않은 명중이 남아 기다리는 중. 큐가 비면 소멸시킨다.
         private bool _despawnWhenImpactsLand;
+        // <b>마지막 발동의 뒤 국면이 끝날 시각</b>(본게임 경과 초, 음수면 대기 없음).
+        //
+        // 사용 한도로 사라지는 함정이 그 자리에서 즉시 디스폰되면 <b>제 연출을 끊는다</b> —
+        // 밀가루는 구름(15초)이 이 오브젝트의 자식이라 세 번째로 터뜨린 사람만 시야가 안 가려지고,
+        // 바운스는 아직 날고 있는 사람의 천장 처리가 주인을 잃는다. 장부에서는 이미 지워졌으므로
+        // (TrapGone) 기다리는 동안 다시 터지지는 않는다 — 연출만 마치고 사라지는 시체다.
+        private float _despawnAtMatchSeconds = -1f;
         private ITrapImpactDelay _impactDelay;
         private bool _impactDelayResolved;
 
@@ -230,6 +237,7 @@ namespace GetOut.Interaction.Network
             base.FixedUpdateNetwork(); // 회수 홀드 생명주기
             TickArming();
             TickPendingImpacts();
+            TickDeferredDespawn();
             TickPendingLaunchStuns();
             TickStationaryOverlap();
             PruneInside();
@@ -1071,8 +1079,34 @@ namespace GetOut.Interaction.Network
                 _pendingImpacts.RemoveAt(i);
                 HostApplyImpact(pending.Victim, in pending.Effect);
             }
-            // 미뤄 뒀던 소멸을 이제 치른다 — 마지막 명중까지 닿은 뒤다.
-            if (_despawnWhenImpactsLand && _pendingImpacts.Count == 0)
+        }
+
+        // <b>미뤄 둔 소멸</b> — 마지막 명중이 닿고, 뒤 국면(구름·비행)의 수명도 끝난 뒤에 사라진다.
+        //
+        // TickPendingImpacts 안에 두면 안 된다: 그쪽은 큐가 비면 곧바로 돌아가므로(위) 명중이
+        // 없는 종류나 이미 다 닿은 뒤에는 이 검사가 <b>한 번도 돌지 않는다</b>.
+        private void TickDeferredDespawn()
+        {
+            if (!HasStateAuthority || Object == null || !Object.IsValid)
+            {
+                return;
+            }
+            if (_pendingImpacts.Count > 0)
+            {
+                return;   // 아직 닿을 명중이 남았다
+            }
+            if (_despawnAtMatchSeconds >= 0f)
+            {
+                if (Context == null || Context.MatchElapsedSeconds < _despawnAtMatchSeconds)
+                {
+                    return;   // 뒤 국면이 아직 살아 있다
+                }
+                _despawnAtMatchSeconds = -1f;
+                _despawnWhenImpactsLand = false;
+                Runner.Despawn(Object);
+                return;
+            }
+            if (_despawnWhenImpactsLand)
             {
                 _despawnWhenImpactsLand = false;
                 Runner.Despawn(Object);
@@ -1359,11 +1393,20 @@ namespace GetOut.Interaction.Network
             // 다시 판단하지 않는다(사용 한도는 TrapDefinition.MaxActivations 주석).
             if (result.Phase == TrapPhase.Trigger && result.Removed)
             {
+                // 뒤 국면의 수명만큼 기다렸다 사라진다(_despawnAtMatchSeconds 주석). 재무장 시간이
+                // 곧 그 수명이다 — 밀가루는 구름 15초, 바운스는 비행 3초, 주먹은 팔 0.9초.
+                float linger = Context != null && Context.TrapCatalog.TryGet(Kind, out TrapDefinition def)
+                    ? def.RearmSeconds
+                    : 0f;
+                if (linger > 0f && Context != null)
+                {
+                    _despawnAtMatchSeconds = Context.MatchElapsedSeconds + linger;
+                }
                 if (_pendingImpacts.Count > 0)
                 {
                     _despawnWhenImpactsLand = true;
                 }
-                else
+                else if (_despawnAtMatchSeconds < 0f)
                 {
                     Runner.Despawn(Object);
                 }
