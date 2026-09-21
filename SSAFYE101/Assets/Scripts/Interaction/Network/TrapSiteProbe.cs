@@ -263,7 +263,19 @@ namespace GetOut.Interaction.Network
             for (int i = 0; i < count; i++)
             {
                 Collider candidate = TileCandidates[i];
-                if (candidate == null || candidate.isTrigger || !IsTileKind(TrapSurface.Resolve(candidate)))
+                // <b>표시를 그대로 비교하지 않는다 — 법선으로 좁힌 뒤에 본다.</b>
+                //
+                // 여기만 원시 비교(<c>== Floor</c>)로 남아 있었다. 같은 판을 위에서는 바닥,
+                // 아래에서는 천장으로 쓰려고 맵이 <b>Floor|Ceiling(9)</b> 조합을 적기 시작하자
+                // (천장 표시 작업 2026-09-21, 바닥판 2,550곳) 그 조합이 이 등호에 걸려 전부
+                // 탈락했다 — <b>타일 스냅이 되는 자리와 안 되는 자리가 갈렸다</b>(사용자 지적:
+                // "타일에 맞게 실루엣이 딱딱 배치되게 했는데 왜 일부만 되냐").
+                //
+                // 구멍을 실제로 뚫는 쪽(FloorCollapseView.TryFindTile·CollapseFootprint)은 이미
+                // Refine 을 거치고 있었다. 그래서 <b>구멍은 제대로 뚫리는데 미리보기만 안 맞는</b>
+                // 어긋남이 났다. 윗면을 찾는 자리이므로 법선은 위쪽이다.
+                if (candidate == null || candidate.isTrigger
+                    || !IsTileKind(TrapSurfaceOrientation.Refine(TrapSurface.Resolve(candidate), Vector3.up)))
                 {
                     continue;
                 }
@@ -464,7 +476,9 @@ namespace GetOut.Interaction.Network
                 {
                     continue;
                 }
-                if (TrapSurface.Resolve(other) == TrapSurfaceKind.Wall)
+                // 벽 비트가 있으면 벽으로 본다 — 조합 표시(Floor|Wall 같은)가 등호를 빠져나가면
+                // 벽을 관통한 자리가 허락된다. 막는 검사는 넓게 보는 쪽이 안전하다.
+                if ((TrapSurface.Resolve(other) & TrapSurfaceKind.Wall) != 0)
                 {
                     return true;
                 }

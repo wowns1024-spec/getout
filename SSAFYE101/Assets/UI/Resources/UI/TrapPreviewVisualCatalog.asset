@@ -43,7 +43,7 @@ MonoBehaviour:
     Parts:
     - Mesh: {fileID: -2432090755550338912, guid: 3ab7624f66c3aae4fab416f0f5c8f1fe, type: 3}
       Position: {x: 0, y: 0, z: 0}
-      Scale: {x: 0.029023642, y: 0.029023642, z: 0.029023642}
+      Scale: {x: 0.046437826, y: 0.046437826, z: 0.046437826}
       Rotation: {x: 0, y: 0, z: 0, w: 1}
     ShowsDetectionSphere: 1
   - Kind: 4
