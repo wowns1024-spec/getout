@@ -7,7 +7,7 @@ namespace GetOut.Sound
 {
     // MonoBehaviour — NetworkBehaviour 아님 (Fusion 무참조 원칙, -91)
     // static 금지 (Multi-Peer 피어당 1개)
-    public class SoundManager : MonoBehaviour, IVolumeControl
+    public class SoundManager : MonoBehaviour, IVolumeControl, ISfxPlayer
     {
         [SerializeField] private AudioSource sfx2DSource;
 
@@ -24,6 +24,7 @@ namespace GetOut.Sound
         private const string SfxParam = "SfxVolume";
         private const string BgmParam = "BgmVolume";
         private int publishedSceneHandle;   // 마지막으로 게시한 씬. 0 = 미게시
+        private int publishedSfxSceneHandle;   // SFX 통로는 따로 — 볼륨 API가 죽어도 발소리는 살아야 한다 (-477)
         private bool volumeApiReady;        // mixer·파라미터 검증 통과 여부
 
 
@@ -55,6 +56,7 @@ namespace GetOut.Sound
                     Debug.LogError("[SoundManager] SetupPool: 템플릿에 믹서 그룹 없음 — SFX 볼륨이 먹지 않는다");
                 pool[i].name = $"Sfx3D_{i}";
             }
+            EnsureSfxPublished();   // 풀이 선 순간 게시 — Awake 시점 핸들로 먼저, 러너 씬으로 옮겨지면 Update가 옮겨 게시한다
         }
         // 볼륨 API 등록 (-390). 믹서와 노출 파라미터 셋을 먼저 확인하고, 다 있을 때만 게시한다.
         // SetFloat은 이름이 틀려도 조용히 false만 돌려주므로 여기서 잡지 않으면 슬라이더가 소리 없이 헛돈다(-389 그룹 검사와 같은 이유).
@@ -94,9 +96,24 @@ namespace GetOut.Sound
             LocalSoundControl.Publish(now, this);
             publishedSceneHandle = now;
         }
+        // SFX 게시 (-477). EnsurePublished와 같은 "지금 씬 ≠ 게시한 씬" 패턴이지만 핸들도 가드도 따로 둔다.
+        // 볼륨 API와 분리한다 — 믹서 파라미터 이름이 틀리면 volumeApiReady가 거짓인데,
+        // 그것 때문에 발소리까지 죽을 이유가 없다.
+        // 가드가 pool인 이유: Play3D가 풀 없이는 경고만 찍고 돌아간다 — 못 낼 소리를 낼 수 있다고 게시하지 않는다.
+        private void EnsureSfxPublished()
+        {
+            if (pool == null) return;
+            int now = gameObject.scene.handle;
+            if (now == publishedSfxSceneHandle) return;
+            if (publishedSfxSceneHandle != 0)
+                LocalSfx.Clear(publishedSfxSceneHandle, this);
+            LocalSfx.Publish(now, this);
+            publishedSfxSceneHandle = now;
+        }
         private void Update()
         {
             EnsurePublished();
+            EnsureSfxPublished();
         }
         public void Play2D(AudioClip clip)
         {
@@ -154,6 +171,8 @@ namespace GetOut.Sound
         {
             if (publishedSceneHandle != 0)
                 LocalSoundControl.Clear(publishedSceneHandle, this);   // 본인 등록만 지움 — ReferenceEquals 가드는 등록소 쪽
+            if (publishedSfxSceneHandle != 0)
+                LocalSfx.Clear(publishedSfxSceneHandle, this);
         }
         // IVolumeControl
         public bool TrySetVolume(VolumeChannel channel, float value01, out float applied)

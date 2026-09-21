@@ -61,5 +61,23 @@ namespace GetOut.Interaction.Tests
 
             Assert.That(_ledger.IsHanging(Thief + 1, 10f), Is.False);
         }
+    
+        [Test]
+        public void 먼저_민_기계가_권한을_쥔다()
+        {
+            _ledger.Begin(Thief, 10f);
+
+            Assert.That(_ledger.TryClaimPusher(Thief, 1, 5f, 0.5f), Is.True);
+            Assert.That(_ledger.TryClaimPusher(Thief, 2, 5.2f, 0.5f), Is.False);   // 다른 기계는 그 사이 못 민다
+            Assert.That(_ledger.TryClaimPusher(Thief, 1, 5.2f, 0.5f), Is.True);    // 같은 기계는 이어서 민다
+        }
+
+        [Test]
+        public void 권한은_시간이_지나면_다음_기계로_넘어간다()
+        {
+            Assert.That(_ledger.TryClaimPusher(Thief, 1, 5f, 0.5f), Is.True);
+
+            Assert.That(_ledger.TryClaimPusher(Thief, 2, 5.6f, 0.5f), Is.True);    // 0.5초 뒤에는 이어받는다
+        }
     }
 }

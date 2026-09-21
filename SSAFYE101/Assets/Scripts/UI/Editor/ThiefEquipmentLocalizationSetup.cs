@@ -32,9 +32,17 @@ namespace GetOut.UI.Editor
                 { "usage-unknown", "사용 상태 확인 중", "Awaiting use status" },
                 { "ammo-format", "{0} / {1} · {2}", "{0} / {1} · {2}" },
                 { "carry-restriction", "공격·장비 불가", "Attack/equipment blocked" },
+                // 운반 둔화 — GAME_RULES 상수를 옮겨 적은 값이다(2026-09-18 기준 25%).
+                { "carry-speed", "-25%", "-25%" },
                 // 탈출 마감 1분 미만 재촉(도둑 전용 안내) — 디자인 결정 2026-09-18.
                 { "escape-closing-title", "지금 탈출하세요", "Escape now" },
-                { "escape-closing-detail", "탈출 마감 1분 전", "Less than a minute until escape closes" }
+                { "escape-closing-detail", "탈출 마감 1분 전", "Less than a minute until escape closes" },
+                // 금고 발견 안내 — 다른 도둑이 금고를 처음 조작하면 팀에게 뜬다(발견자 본인 제외, 금고당 1회).
+                // named 는 발견자 이름을 안다(({0}). 「이름 님이」는 조사 없이 붙어 이름 끝 글자에 상관없이 읽힌다.
+                // 이름을 못 찾으면(단독 검증 등) named 대신 익명 문안으로 되돌아간다.
+                { "safe-discovered-title", "금고 발견!", "Safe found!" },
+                { "safe-discovered-detail", "동료가 금고를 발견했습니다", "A teammate found a safe" },
+                { "safe-discovered-detail-named", "{0} 님이 금고를 발견했습니다", "{0} found a safe" }
             };
             foreach (bool ko in new[] { true, false })
             {

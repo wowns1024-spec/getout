@@ -67,6 +67,22 @@ MonoBehaviour:
     m_Key: escape-closing-detail
     m_Metadata:
       m_Items: []
+  - m_Id: 1199951881
+    m_Key: carry-speed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1806593872482304
+    m_Key: safe-discovered-title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1806593922813952
+    m_Key: safe-discovered-detail
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1806593922813953
+    m_Key: safe-discovered-detail-named
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

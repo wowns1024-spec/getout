@@ -70,25 +70,46 @@ namespace GetOut.Interaction.Tests
             Assert.That(_rule.TryBeginUse(Actor(2, PlayerRole.Homeowner), bat, now: 1.3f).Allowed, Is.True);
         }
 
-        // 준비 시간에도 쏠 수 있게 열었다(팀 요청 2026-09-18 — 시작 전에 조작을 익힐 자리).
-        // 원문이 막는 둘 중 공격 동작만 풀고 피해 판정은 그대로다 — 맞아도 아무 일이 없는 것은
-        // 어댑터(InteractionInputRelay.ApplyHit)가 지키므로 여기서는 검사하지 않는다.
+        // "준비 시간에는 양측의 공격과 피해 판정을 비활성화한다" — 본게임의 준비 60초는 원문대로 막는다.
+        //
+        // 한때 여기를 열었다가 되돌렸다(2026-09-18). "시작 전에 조작을 익힐 자리"를 준비 시간에
+        // 만들려 한 것인데, 그 시간에는 담장이 도둑을 집 밖에 붙들어 두어 서로 닿지도 않는다.
+        // 연습 자리는 대기방(로비 축구장)이 맡고, 그쪽은 아래 연습장 스위치로 연다.
         [Test]
-        public void 준비_시간에도_쏠_수_있고_탄약은_안_줄어든다()
+        public void 준비_시간에는_쏠_수_없다()
         {
             WeaponUseVerdict v = _rule.TryBeginUse(Actor(1, PlayerRole.Homeowner, elapsed: -30f), Tranq, now: 0f);
 
-            Assert.That(v.Allowed, Is.True, "준비 시간에도 발사는 허가된다");
-            // 연습으로 탄을 비우면 본게임을 빈손으로 시작한다 — 마취총은 6발뿐이다.
-            Assert.That(_ammo.Remaining(Tranq), Is.EqualTo(6), "준비 시간 발사는 탄약을 쓰지 않는다");
+            Assert.That(v.Allowed, Is.False);
+            Assert.That(v.Reason, Is.EqualTo(WeaponUseDenyReason.PreparationLocked));
+            Assert.That(_ammo.Remaining(Tranq), Is.EqualTo(6), "막혔으니 탄약도 그대로다");
         }
 
-        // 쿨다운(연사 간격)은 준비 시간에도 그대로다 — 탄이 안 줄어든다고 스팸까지 열리면 안 된다.
+        // <b>연습장(대기방)은 경기 전에도 쏠 수 있고 탄약이 줄지 않는다.</b>
+        // 본게임과 같은 「경과 음수」를 쓰지만 스위치가 갈라 준다 — 그 둘을 한 신호로 묶었더니
+        // 대기방을 열자 본게임 준비 시간까지 같이 열렸다(사용자 지적 2026-09-18).
         [Test]
-        public void 준비_시간에도_연사_간격은_지킨다()
+        public void 연습장에서는_경기_전에도_쏠_수_있고_탄약은_안_줄어든다()
         {
-            Assert.That(_rule.TryBeginUse(Actor(1, PlayerRole.Homeowner, elapsed: -30f), Tranq, now: 0f).Allowed, Is.True);
-            Assert.That(_rule.TryBeginUse(Actor(1, PlayerRole.Homeowner, elapsed: -30f), Tranq, now: 0.1f).Reason,
+            var practice = new WeaponUseRule(_ammo, _restraints, _moneyBag, _carSeats, WeaponSettings.Default,
+                practiceRange: true);
+
+            WeaponUseVerdict v = practice.TryBeginUse(Actor(1, PlayerRole.Homeowner, elapsed: -30f), Tranq, now: 0f);
+
+            Assert.That(v.Allowed, Is.True, "연습장에서는 발사가 허가된다");
+            // 연습으로 탄을 비우면 본게임을 빈손으로 시작한다 — 마취총은 6발뿐이다.
+            Assert.That(_ammo.Remaining(Tranq), Is.EqualTo(6), "연습장 발사는 탄약을 쓰지 않는다");
+        }
+
+        // 쿨다운(연사 간격)은 연습장에서도 그대로다 — 탄이 안 줄어든다고 스팸까지 열리면 안 된다.
+        [Test]
+        public void 연습장에서도_연사_간격은_지킨다()
+        {
+            var practice = new WeaponUseRule(_ammo, _restraints, _moneyBag, _carSeats, WeaponSettings.Default,
+                practiceRange: true);
+
+            Assert.That(practice.TryBeginUse(Actor(1, PlayerRole.Homeowner, elapsed: -30f), Tranq, now: 0f).Allowed, Is.True);
+            Assert.That(practice.TryBeginUse(Actor(1, PlayerRole.Homeowner, elapsed: -30f), Tranq, now: 0.1f).Reason,
                 Is.EqualTo(WeaponUseDenyReason.Cooldown));
         }
 

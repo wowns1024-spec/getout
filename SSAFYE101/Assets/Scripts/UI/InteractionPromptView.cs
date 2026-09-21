@@ -22,6 +22,7 @@ namespace GetOut.UI
         private TMP_Text _key;
         private TMP_Text _primary;
         private TMP_Text _secondary;
+        private TMP_Text _hint;
         private RawImage _icon;
         private Image _track;
         private Image _fill;
@@ -113,15 +114,21 @@ namespace GetOut.UI
             bool validProgress = snapshot.Progress01.HasValue && !float.IsNaN(snapshot.Progress01.Value) && !float.IsInfinity(snapshot.Progress01.Value);
             bool disabled = snapshot.State == InteractionPromptState.Disabled;
             _keyBorder.gameObject.SetActive(!feedback && !string.IsNullOrEmpty(snapshot.Binding));
-            _keyBorder.color = disabled ? LobbyUiTokens.DisabledBorder : LobbyUiTokens.InkNavy;
-            _keySurface.color = disabled ? LobbyUiTokens.DisabledSurface : LobbyUiTokens.WarmIvory;
-            _key.color = disabled ? LobbyUiTokens.DisabledLabel : LobbyUiTokens.InkNavy;
+            // 막힌 키는 <b>빨강</b>이다(디자인 결정 2026-09-19) — 회색은 「비활성」으로 읽혀 지금 왜 안 되는지를
+            // 말해 주지 않았다. 바탕은 그대로 두고 테두리와 글자만 바꾼다: 키캡 모양이 흔들리지 않게.
+            _keyBorder.color = disabled ? LobbyUiTokens.Error : LobbyUiTokens.InkNavy;
+            _keySurface.color = LobbyUiTokens.WarmIvory;
+            _key.color = disabled ? LobbyUiTokens.Error : LobbyUiTokens.InkNavy;
             _key.text = snapshot.Binding;
             _primary.text = snapshot.Primary;
             _primary.font = LobbyUiResources.LoadFont(feedback ? LobbyUiTokens.FontFace.NotoRegular : LobbyUiTokens.FontFace.NotoBold);
             _primary.color = snapshot.State == InteractionPromptState.Complete ? LobbyUiTokens.Success : LobbyUiTokens.WarmIvory;
             _secondary.text = snapshot.Secondary;
             _secondary.gameObject.SetActive(!string.IsNullOrEmpty(snapshot.Secondary));
+            // 둘째 줄 — 용도 안내. 없는 대상이 대부분이라 줄 자체를 접고 패널 높이도 되돌린다.
+            bool hasHint = !string.IsNullOrEmpty(snapshot.Hint);
+            _hint.text = hasHint ? snapshot.Hint : string.Empty;
+            _hint.gameObject.SetActive(hasHint);
             _icon.gameObject.SetActive(feedback);
             _icon.texture = snapshot.State == InteractionPromptState.Complete ? _success : _error;
             _track.gameObject.SetActive(hold && validProgress);
@@ -141,8 +148,11 @@ namespace GetOut.UI
             if (_secondary.preferredWidth > secondarySpace && !string.IsNullOrEmpty(snapshot.ShortSecondary)) _secondary.text = snapshot.ShortSecondary;
             float secondaryWidth = Mathf.Min(_secondary.preferredWidth + 1, secondarySpace);
             float rowWidth = leadingWidth + leadingGap + primaryWidth + textGap + secondaryWidth;
-            float width = Mathf.Min(maxWidth, Mathf.Max(hold ? 264 : 24, rowWidth + 24));
-            float height = hold ? 76 : 56;
+            // 안내 줄은 키캡 아래가 아니라 패널 폭 전체를 쓴다 — 첫 줄이 짧아도 문장이 잘리지 않게 한다.
+            float hintWidth = hasHint ? Mathf.Min(_hint.preferredWidth + 1, maxWidth - 24) : 0;
+            float hintHeight = hasHint ? 24 : 0;
+            float width = Mathf.Min(maxWidth, Mathf.Max(hold ? 264 : 24, Mathf.Max(rowWidth, hintWidth) + 24));
+            float height = (hold ? 76 : 56) + hintHeight;
             _panel.sizeDelta = new Vector2(width, height);
             _content.sizeDelta = _panel.sizeDelta;
             float x = (width - rowWidth) * .5f;
@@ -161,7 +171,8 @@ namespace GetOut.UI
                 SetRect(_primary.rectTransform, x, -12, primaryWidth, 32);
                 SetRect(_secondary.rectTransform, x + primaryWidth + textGap, -12, secondaryWidth, 32);
             }
-            SetRect(_track.rectTransform, (width - 240) * .5f, -56, 240, 12);
+            if (hasHint) SetRect(_hint.rectTransform, (width - hintWidth) * .5f, -44, hintWidth, 24);
+            SetRect(_track.rectTransform, (width - 240) * .5f, -56 - hintHeight, 240, 12);
             // 내용 행 중심을 조준점 아래 96px에 유지하고 Hold 높이만 아래로 늘린다.
             Vector2 desired = new((_anchor.x - .5f) * _canvasSize.x, (_anchor.y - .5f) * _canvasSize.y - 68);
             _panel.anchoredPosition = new Vector2(Mathf.Clamp(desired.x, safe.xMin + width * .5f, safe.xMax - width * .5f),
@@ -214,6 +225,9 @@ namespace GetOut.UI
             _primary = Label("Primary", _content, 18, LobbyUiTokens.FontFace.NotoBold);
             _secondary = Label("Secondary", _content, LobbyUiTokens.CaptionS.Size, LobbyUiTokens.FontFace.NotoRegular);
             _secondary.color = LobbyUiTokens.WithAlpha(LobbyUiTokens.WarmIvory, .72f);
+            _hint = Label("Hint", _content, LobbyUiTokens.CaptionS.Size, LobbyUiTokens.FontFace.NotoRegular);
+            _hint.color = LobbyUiTokens.WithAlpha(LobbyUiTokens.WarmIvory, .64f);
+            _hint.gameObject.SetActive(false);
             _icon = CreateRect("FeedbackIcon", _content).gameObject.AddComponent<RawImage>();
             _icon.raycastTarget = false;
             _track = AddImage(CreateRect("HoldTrack", _content), LobbyUiTokens.WithAlpha(LobbyUiTokens.WarmIvory, .32f));

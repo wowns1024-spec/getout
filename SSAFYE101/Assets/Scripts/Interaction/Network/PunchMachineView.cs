@@ -101,12 +101,21 @@ namespace GetOut.Interaction.Network
             }
             // 발동의 상승 에지에서 한 번 시작한다. 이미 재생 중이면 다시 시작하지 않는다 —
             // 연출이 끝나기 전에 다음 보고가 와도 팔이 되감기지 않는다.
+            //
+            // <b>오른 것만 센다.</b> 「달라졌다」로 보면 안 된다 — 복제된 값은 한 프레임 옛 상태로
+            // 흔들릴 수 있고, 그러면 1 → 0 → 1 을 오가며 팔이 <b>끝없이</b> 나간다(사용자 지적
+            // 2026-09-21 "주먹 계속 나가던데"). 기준값은 오를 때만 올린다 — 내려간 값은 옛 상태이니
+            // 무시한다. 그러면 발동 한 번이 연출 한 번이고, 재생 중에 온 다음 발동은 버린다(팔이
+            // 되감기는 것보다 낫다).
             int triggerCount = _trap.TriggerCount;
-            if (triggerCount != _seenTriggerCount && _elapsed < 0f)
+            if (triggerCount > _seenTriggerCount)
             {
-                _elapsed = 0f;
+                _seenTriggerCount = triggerCount;
+                if (_elapsed < 0f)
+                {
+                    _elapsed = 0f;
+                }
             }
-            _seenTriggerCount = triggerCount;
 
             if (_elapsed < 0f)
             {

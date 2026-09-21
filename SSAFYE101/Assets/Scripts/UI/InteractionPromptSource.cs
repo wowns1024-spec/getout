@@ -137,6 +137,34 @@ namespace GetOut.UI
                 !TrapPreviewFeed.Get(_sceneHandle).IsShown;
             string action = visible ? _copy.GetEntry("interact")?.LocalizedValue : null;
             string target = visible ? _copy.GetEntry(key)?.LocalizedValue : null;
+            string hint = null;
+            // 바닥 장비는 종류까지 안다 — 「· 장비」 대신 실제 이름을 쓰고 용도 한 줄을 덧붙인다.
+            // 번역이 아직 없는 종류는 조용히 종류 단위 안내로 남는다(빈 줄을 그리지 않는다).
+            if (visible && !holding && targetKind == InteractableKind.GroundEquipment)
+            {
+                string namedKey = InteractionPromptCopyKeys.Equipment(aim.InteractableEquipment);
+                string named = namedKey != null ? _copy.GetEntry(namedKey)?.LocalizedValue : null;
+                if (!string.IsNullOrEmpty(named)) target = named;
+                string hintKey = InteractionPromptCopyKeys.EquipmentHint(aim.InteractableEquipment);
+                if (hintKey != null) hint = _copy.GetEntry(hintKey)?.LocalizedValue;
+                if (string.IsNullOrEmpty(hint)) hint = null;
+            }
+            // 금고 앞에서 빠루를 들고 있으면 E 는 「조작 진입」이 아니라 「한 단계 생략」이다
+            // (NetworkSafeAuthority.HostUseCrowbar — 같은 E 가 권한을 잡고 그 자리에서 빠루를 쓴다).
+            // 빠루는 쓰는 순간 사라지므로 누르기 전에 무엇이 일어나는지 적어 준다.
+            //
+            // 손에 든 것으로 가른다 — 어댑터가 GetHeldItem 으로 갈라서, 가방에 둔 빠루는 이 길을 타지 않는다.
+            // 역할은 따로 보지 않는다: 금고는 도둑에게만 후보라(IsCandidateFor) 여기 온 시점에 이미 도둑이다.
+            if (visible && !holding && targetKind == InteractableKind.Safe && HoldsCrowbar())
+            {
+                string use = _copy.GetEntry("safe-use-crowbar")?.LocalizedValue;
+                if (!string.IsNullOrEmpty(use))
+                {
+                    action = use;
+                    hint = _copy.GetEntry("safe-crowbar-hint")?.LocalizedValue;
+                    if (string.IsNullOrEmpty(hint)) hint = null;
+                }
+            }
             if (string.IsNullOrEmpty(action) || string.IsNullOrEmpty(target))
             {
                 _targetKey = null;
@@ -153,28 +181,38 @@ namespace GetOut.UI
             bool rescueHold = holding && _localThief && targetKind == InteractableKind.RestrainedPlayer;
             if (holding) { _progressAttempt = hold.AttemptId; _progress = hold.Progress01; }
             if (rescueHold) action = _copy.GetEntry("rescue-hold")?.LocalizedValue;
-            // 조준 단계 「가위 필요」(2026-09-18 팀 테스트) — 도둑이 묶인 동료를 보는데 공개 보유 정보에 가위가 없으면
-            // E 를 누르기 전에 회색 키로 알린다. 거절 사유(hold-equipment)는 그대로 남는다 — 이건 그 전 단계의 안내다.
+            // 조준 단계 구조 안내(2026-09-18 팀 테스트, 2026-09-19 확정). 묶인 동료에게 다가가 커서를 올리면
+            //   가위 없음 → E 빨강 + 「가위 필요」      가위 있음 → E 흰색 + 「상호작용 · 속박 해제」
+            // 가위 보유 판정은 <b>Host 가 한 것을 그대로 쓴다</b>(AimState.InteractableDeny) — 그 값이 이 경우
+            // (도둑이 묶인 동료 조준)만 MissingEquipment 로 오고, 집주인의 케이블타이 갈래는 None 이다.
+            // 눌러 본 뒤의 거절 사유(hold-equipment)는 그대로 남는다 — 이건 그 전 단계의 안내다.
             var aimState = InteractionPromptState.Available;
-            if (!holding && _localThief && targetKind == InteractableKind.RestrainedPlayer && LacksScissors())
+            if (!holding && targetKind == InteractableKind.RestrainedPlayer && _localThief)
             {
-                string need = _copy.GetEntry("rescue-need-scissors")?.LocalizedValue;
-                if (!string.IsNullOrEmpty(need)) { action = need; aimState = InteractionPromptState.Disabled; }
+                string rescueTarget = _copy.GetEntry("rescue-target")?.LocalizedValue;
+                if (!string.IsNullOrEmpty(rescueTarget)) target = rescueTarget;
+                if (aim.InteractableDeny == HoldDenyReason.MissingEquipment)
+                {
+                    string need = _copy.GetEntry("rescue-need-scissors")?.LocalizedValue;
+                    if (!string.IsNullOrEmpty(need)) { action = need; aimState = InteractionPromptState.Disabled; }
+                }
             }
             if (string.IsNullOrEmpty(action)) { Publish(default); return; }
             // 100%나 홀드 소멸은 성공 사건이 아니다. 종료 후에는 최신 조준 안내로만 돌아간다.
             Publish(new InteractionPromptSnapshot(holding ? HoldKey(targetKind, targetId, hold.AttemptId) : _targetKey,
                 holding ? InteractionPromptState.Hold : aimState, _binding,
-                action, target, holding ? hold.Progress01 : (float?)null), rescueHold);
+                action, target, holding ? hold.Progress01 : (float?)null, hint: hint), rescueHold);
         }
 
-        // 가위는 자유 칸(FreeSlot)의 보유 정보다. 보유 정보가 아직 발행되지 않았으면(IsShown 거짓) 모른다고 답한다 — 없다고 단정하지 않는다.
-        private bool LacksScissors()
+        // 빠루는 <b>손에 든 것</b>이다 — 보유(가위)와 다른 축이다. 금고 어댑터가 Context.GetHeldItem 으로
+        // 가르므로 여기도 든 칸을 본다. 손 정보가 아직 안 왔으면(IsShown 거짓) 평소 안내로 남긴다.
+        private bool HoldsCrowbar()
         {
             var loadout = WeaponLoadoutFeed.Get(_sceneHandle);
-            if (!loadout.IsShown) return false;
-            return !(loadout.FreeSlot.HasItem && loadout.FreeSlot.Kind == EquipmentKind.Scissors);
+            return loadout.IsShown && loadout.TryGetHeld(out EquipmentSlotView slot)
+                && slot.HasItem && slot.Kind == EquipmentKind.Crowbar;
         }
+
 
         private string HoldKey(InteractableKind kind, int id, int attempt)
         {

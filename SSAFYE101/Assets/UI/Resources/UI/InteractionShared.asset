@@ -107,6 +107,70 @@ MonoBehaviour:
     m_Key: rescue-need-scissors
     m_Metadata:
       m_Items: []
+  - m_Id: 363665652305924
+    m_Key: rescue-target
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183753211904
+    m_Key: equipment-tranquilizer-gun
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960640
+    m_Key: equipment-taser-gun
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960641
+    m_Key: equipment-scissors
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960642
+    m_Key: equipment-hint-scissors
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960643
+    m_Key: equipment-crowbar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960644
+    m_Key: equipment-hint-crowbar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960645
+    m_Key: equipment-lockpick
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960646
+    m_Key: equipment-frying-pan
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960647
+    m_Key: equipment-hint-frying-pan
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960648
+    m_Key: equipment-baseball-bat
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960649
+    m_Key: equipment-hint-baseball-bat
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960650
+    m_Key: equipment-cable-tie
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960651
+    m_Key: equipment-hint-cable-tie
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960652
+    m_Key: safe-use-crowbar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960653
+    m_Key: safe-crowbar-hint
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

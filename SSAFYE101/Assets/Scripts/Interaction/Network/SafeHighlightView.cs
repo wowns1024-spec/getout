@@ -17,6 +17,11 @@ namespace GetOut.Interaction.Network
 
         private InteractionLedgerContext _context;
 
+        // <b>금고도 모양 그대로 비친다</b>(사용자 요청 2026-09-21 "하는 김에 금고도"). 예전에는
+        // 프리팹에 넣어 둔 상자 하나(HighlightBox)를 켰다 — 벽 뒤에서 보이는 것이 네모라 금고인지
+        // 무엇인지 알 수 없었다. 이제 금고 메시를 그대로 복제해 비춘다(함정 표시와 같은 공용 수법,
+        // XrayMirror). 상자는 <b>재질을 빌려 오는 자리</b>로만 남긴다 — 프리팹 재배선이 필요 없고,
+        // 복제를 못 세우는 상황에서는 예전처럼 상자를 켜는 길로 물러선다.
         public override void Spawned()
         {
             if (_highlightRenderer == null)
@@ -26,14 +31,46 @@ namespace GetOut.Interaction.Network
             _context = InteractionLedgerContext.FindInScene(gameObject.scene);
         }
 
+        public override void Despawned(NetworkRunner runner, bool hasState)
+        {
+            if (_mirror != null)
+            {
+                _mirror.Clear();
+                _mirror = null;
+            }
+        }
+
         public override void Render()
         {
             if (_highlightRenderer == null)
             {
                 return;
             }
-            _highlightRenderer.enabled = ShouldShow();
+            bool show = ShouldShow();
+            // 복제는 <b>금고 자신의 메시</b>다. 상자(HighlightBox)는 복제 대상에서 빠져야 하므로
+            // 세우기 전에 꺼 둔다 — 켜진 채로 복제하면 네모가 하나 더 붙는다.
+            if (_highlightRenderer.enabled)
+            {
+                _highlightRenderer.enabled = false;
+            }
+            if (_mirror == null || !_mirror.IsAlive())
+            {
+                if (_mirror != null)
+                {
+                    _mirror.Clear();
+                }
+                _mirror = XrayMirror.Build(transform, _highlightRenderer.sharedMaterial, gameObject.scene);
+            }
+            if (_mirror.Count == 0)
+            {
+                _highlightRenderer.enabled = show;   // 복제할 메시가 없다 — 예전 상자로 물러선다
+                return;
+            }
+            _mirror.Follow();
+            _mirror.SetVisible(show);
         }
+
+        private XrayMirror _mirror;
 
         private bool ShouldShow()
         {

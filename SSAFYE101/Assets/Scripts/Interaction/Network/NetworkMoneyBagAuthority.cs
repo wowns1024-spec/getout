@@ -151,7 +151,7 @@ namespace GetOut.Interaction.Network
 
         private Vector3 FloorBelow(Vector3 position, float range)
         {
-            int count = Runner.GetPhysicsScene().Raycast(position, Vector3.down, FloorHits, range, ~0, QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(Runner.GetPhysicsScene().Raycast(position, Vector3.down, FloorHits, range, ~0, QueryTriggerInteraction.Ignore), 8, "돈보따리 바닥 찾기");
             float best = float.MaxValue;
             Vector3 floor = position;
             for (int i = 0; i < count; i++)

@@ -349,6 +349,9 @@ MonoBehaviour:
     m_Bits: 0
   _sightProbeHeight: 1
   _ReplicatedElapsedSeconds: 0
+  _ReplicatedTotalSeconds: 0
+  _AttemptId: 0
+  _trapExclusionMargin: 0.5
   _dialDigitCount: 4
   _dialPoolMin: 1
   _dialPoolMax: 9
@@ -356,12 +359,28 @@ MonoBehaviour:
   _lockRequiredStreak: 4
   _openGaugeAmount: 3
   _maxInteractDistance: 3
-  _crowbarHoldSeconds: 3
+  _openTapAmount: 0.25
+  _openTapMinIntervalTicks: 6
+  _lockBarPeriodSeconds: 1.7
+  _lockZoneHalfWidths01:
+  - 0.115
+  - 0.096
+  - 0.076
+  - 0.061
+  _lockPressToleranceTicks: 1
+  _lockBarArmDelaySeconds: 0.3
   _moneyBagDropPoint: {fileID: 4378788045132257441}
   _StageState: 0
   _OperatorActorId: 0
   _OpenProgress01: 0
   _DialMissCount: 0
+  _DialRecordCount: 0
+  _DialTotalGuessCount: 0
+  _LockStreakState: 0
+  _BeepCount: 0
+  _LockBarStartTick: 0
+  _LockZoneCenter01: 0
+  _LockZoneHalfWidth01: 0
 --- !u!114 &1773751988622162439
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -725,7 +744,7 @@ Transform:
   m_GameObject: {fileID: 8443653827945636749}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.14, z: 0.12}
+  m_LocalPosition: {x: 0, y: 0.13, z: 0.025000002}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
