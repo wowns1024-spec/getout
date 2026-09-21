@@ -21,8 +21,8 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _holdSeconds = 2f;
         [SerializeField] private float _maxInteractDistance = 3f;
         // GAME_RULES: 본게임 5분(300초) 개방 · 6분(360초) 경찰 도착.
-        [SerializeField] private float _escapeOpensAtSeconds = 300f;
-        [SerializeField] private float _escapeClosesAtSeconds = 360f;
+        [SerializeField] private float _escapeOpensAtSeconds = 240f;
+        [SerializeField] private float _escapeClosesAtSeconds = 300f;
 
         [Networked] public NetworkBool IsUsed { get; private set; }
 

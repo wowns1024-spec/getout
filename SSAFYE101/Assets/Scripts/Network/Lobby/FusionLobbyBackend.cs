@@ -516,11 +516,40 @@ namespace GetOut.Network
         internal static PlayerRef ToPlayerRef(PlayerId id) => PlayerRef.FromEncoded(id.Value);
 
         /// <summary>
-        /// 임시 표시 이름.
+        /// 대체 표시 이름 (-491). 영문 형용사+명사+숫자 (예: <c>SwiftFox42</c>).
         ///
-        /// 이름을 실어 나르는 통로가 아직 없다. 접속 토큰이나 플레이어 데이터로 받아야 하며
-        /// 후속 작업으로 남긴다. <see cref="NetworkServices"/> 도 같은 자리에서 이것을 쓴다.
+        /// <para>
+        /// <b>Host 만 부르고, 결과가 <c>LobbyPlayerNetState.DisplayName</c>(NetworkString&lt;_32&gt;)로
+        /// 전 피어에 복제되므로 랜덤이어도 모두 같은 이름을 본다.</b> 길이는 최대 ~16자로 32자 안에 든다.
+        /// </para>
+        /// <para>
+        /// 같은 로비 안 중복은 조합 공간(형용사×명사×10000)이 커 확률이 낮다 — 숫자로 최소화한다(5인 ~0.0007%).
+        /// 완전 유일이 필요해지면 호출부에서 기존 명부와 대조해 재생성하면 된다(후속).
+        /// <b>실제 닉네임</b>을 접속 토큰으로 싣는 것은 여전히 후속 작업이다.
+        /// <see cref="NetworkServices"/> 도 같은 자리에서 이것을 쓴다.
+        /// </para>
         /// </summary>
-        internal static string BuildPlaceholderName(PlayerId id) => $"Player {id.Value}";
+        internal static string BuildPlaceholderName()
+        {
+            string adjective = NameAdjectives[NameRng.Next(NameAdjectives.Length)];
+            string noun = NameNouns[NameRng.Next(NameNouns.Length)];
+            int number = NameRng.Next(0, 10000);
+            return $"{adjective}{noun}{number}";
+        }
+
+        private static readonly string[] NameAdjectives =
+        {
+            "Swift", "Sneaky", "Brave", "Sly", "Quick", "Bold",
+            "Witty", "Jolly", "Nimble", "Fierce", "Lucky", "Silent",
+        };
+
+        private static readonly string[] NameNouns =
+        {
+            "Fox", "Badger", "Otter", "Raven", "Wolf", "Hare",
+            "Lynx", "Mole", "Owl", "Cat", "Crow", "Toad",
+        };
+
+        // System.Random 으로 한정한다 — using UnityEngine 이 있어 그냥 Random 은 모호하다(CS0104).
+        private static readonly System.Random NameRng = new System.Random();
     }
 }

@@ -51,36 +51,42 @@ namespace GetOut.Network.Tests
             Assert.That(MatchPhaseRules.ResolveByTime(Prep, Session(0f)), Is.EqualTo(Prep));
         }
 
-        // ─── 침입 → 탈출. 경계는 본게임 300.0 ────────────────────────
+        // ─── 침입 → 탈출. 경계는 탈출 개방 시각(본게임 240.0) ──────────
+        //
+        // 숫자를 베껴 적지 않는다 — 2026-09-21 에 경기 6분 → 5분, 탈출 개방 300 → 240 으로
+        // 옮기면서 여기 네 곳이 한꺼번에 깨졌다. 경계를 묻는 시험은 상수를 그대로 읽는다.
+
+        private const float EscapeOpens = MatchPhaseRules.EscapeOpensAtSeconds;
+        private const float Police = MatchPhaseRules.PoliceArrivesAtSeconds;
 
         [Test]
-        public void 본게임_5분_전에는_탈출로_가지_않는다()
+        public void 탈출_개방_직전에는_탈출로_가지_않는다()
         {
-            Assert.That(MatchPhaseRules.ResolveByTime(Intru, Match(299.9f)), Is.EqualTo(Intru));
+            Assert.That(MatchPhaseRules.ResolveByTime(Intru, Match(EscapeOpens - 0.1f)), Is.EqualTo(Intru));
         }
 
         [Test]
-        public void 본게임_정각_300초에_탈출로_간다()
+        public void 탈출_개방_정각에_탈출로_간다()
         {
-            Assert.That(MatchPhaseRules.ResolveByTime(Intru, Match(300f)), Is.EqualTo(Esc));
+            Assert.That(MatchPhaseRules.ResolveByTime(Intru, Match(EscapeOpens)), Is.EqualTo(Esc));
         }
 
-        // ─── 탈출 → 종료. 경계는 본게임 360.0 이고 여기만 초과다 ──────
+        // ─── 탈출 → 종료. 경계는 경찰 도착(본게임 300.0)이고 여기만 초과다 ──
 
         /// <summary>
         /// GAME_RULES 150행 "완료 시각이 6분 경찰 도착 시각과 같거나 빠를 때만 성공".
         /// 정각에 끝내면 그 틱에 탈출한 도둑이 체포로 뒤집힌다.
         /// </summary>
         [Test]
-        public void 본게임_정각_360초에는_종료로_가지_않는다()
+        public void 경찰_도착_정각에는_종료로_가지_않는다()
         {
-            Assert.That(MatchPhaseRules.ResolveByTime(Esc, Match(360f)), Is.EqualTo(Esc));
+            Assert.That(MatchPhaseRules.ResolveByTime(Esc, Match(Police)), Is.EqualTo(Esc));
         }
 
         [Test]
-        public void 본게임_360초를_넘기면_종료로_간다()
+        public void 경찰_도착을_넘기면_종료로_간다()
         {
-            Assert.That(MatchPhaseRules.ResolveByTime(Esc, Match(360.1f)), Is.EqualTo(End));
+            Assert.That(MatchPhaseRules.ResolveByTime(Esc, Match(Police + 0.1f)), Is.EqualTo(End));
         }
 
         /// <summary>
@@ -90,10 +96,10 @@ namespace GetOut.Network.Tests
         [Test]
         public void 두_경계의_부등호가_서로_반대다()
         {
-            Assert.That(MatchPhaseRules.ResolveByTime(Intru, Match(300f)), Is.EqualTo(Esc),
-                "탈출 개방은 이상이어야 한다 — JudgeAt 이 t < 300 만 막는다");
-            Assert.That(MatchPhaseRules.ResolveByTime(Esc, Match(360f)), Is.EqualTo(Esc),
-                "종료는 초과여야 한다 — JudgeAt 이 t > 360 만 막는다");
+            Assert.That(MatchPhaseRules.ResolveByTime(Intru, Match(EscapeOpens)), Is.EqualTo(Esc),
+                "탈출 개방은 이상이어야 한다 — JudgeAt 이 개방 시각 미만만 막는다");
+            Assert.That(MatchPhaseRules.ResolveByTime(Esc, Match(Police)), Is.EqualTo(Esc),
+                "종료는 초과여야 한다 — JudgeAt 이 경찰 도착 초과만 막는다");
         }
 
         // ─── 이미 종료면 시간 판정을 하지 않는다 ─────────────────────
@@ -105,9 +111,9 @@ namespace GetOut.Network.Tests
         }
 
         [Test]
-        public void 조기_종료된_판은_360초를_넘겨도_종료_그대로다()
+        public void 조기_종료된_판은_경찰_도착을_넘겨도_종료_그대로다()
         {
-            Assert.That(MatchPhaseRules.ResolveByTime(End, Match(360.1f)), Is.EqualTo(End));
+            Assert.That(MatchPhaseRules.ResolveByTime(End, Match(Police + 0.1f)), Is.EqualTo(End));
         }
 
         // ─── 한 틱에 한 단계만 올라간다 ─────────────────────────────
@@ -194,7 +200,7 @@ namespace GetOut.Network.Tests
         {
             Assert.That(MatchPhaseRules.ToMatchElapsedSeconds(60f), Is.EqualTo(0f));
             Assert.That(MatchPhaseRules.ToMatchElapsedSeconds(0f), Is.EqualTo(-60f));
-            Assert.That(MatchPhaseRules.ToMatchElapsedSeconds(360f), Is.EqualTo(300f));
+            Assert.That(MatchPhaseRules.ToMatchElapsedSeconds(360f), Is.EqualTo(300f));   // 준비 60 을 뺀 값
         }
 
         // ─── ResolveByTime 이 낸 국면은 언제나 CanTransition 을 통과한다 ──
@@ -274,11 +280,11 @@ namespace GetOut.Network.Tests
         public void 시작이_막혀도_침입_이후_전이는_돈다()
         {
             Assert.That(
-                MatchPhaseRules.ResolveByTime(Intru, Match(300f), startBlocked: true),
+                MatchPhaseRules.ResolveByTime(Intru, Match(EscapeOpens), startBlocked: true),
                 Is.EqualTo(Esc));
 
             Assert.That(
-                MatchPhaseRules.ResolveByTime(Esc, Match(360.1f), startBlocked: true),
+                MatchPhaseRules.ResolveByTime(Esc, Match(Police + 0.1f), startBlocked: true),
                 Is.EqualTo(End));
         }
 
@@ -325,34 +331,35 @@ namespace GetOut.Network.Tests
         /// <b>침입과 탈출의 카운트다운이 이어진다.</b> 둘 다 경찰 도착 하나를 기다린다.
         ///
         /// <para>
-        /// 국면마다 따로 세면 5분에 「60초 남음」이 「360초 남음」으로 튄다 —
+        /// 국면마다 따로 세면 탈출 진입에서 「60초 남음」이 「경기 전체 길이」로 튄다 —
         /// 탈출 진입에서 숫자가 커지는 화면은 사용자가 버그로 읽는다.
         /// </para>
         /// </summary>
         [Test]
-        public void 침입과_탈출은_같은_360_카운트다운을_쓴다()
+        public void 침입과_탈출은_같은_카운트다운을_쓴다()
         {
-            Assert.That(MatchPhaseRules.RemainingSecondsIn(Intru, Match(0f)), Is.EqualTo(360f));
-            Assert.That(MatchPhaseRules.RemainingSecondsIn(Intru, Match(299f)), Is.EqualTo(61f));
+            Assert.That(MatchPhaseRules.RemainingSecondsIn(Intru, Match(0f)), Is.EqualTo(Police));
+            Assert.That(MatchPhaseRules.RemainingSecondsIn(Intru, Match(EscapeOpens - 1f)),
+                Is.EqualTo(MatchPhaseRules.EscapeWindowSeconds + 1f));
 
             // 탈출 진입 경계. 침입의 마지막 값과 탈출의 첫 값이 같아야 이어진다.
             Assert.That(
-                MatchPhaseRules.RemainingSecondsIn(Esc, Match(300f)),
-                Is.EqualTo(MatchPhaseRules.RemainingSecondsIn(Intru, Match(300f))),
+                MatchPhaseRules.RemainingSecondsIn(Esc, Match(EscapeOpens)),
+                Is.EqualTo(MatchPhaseRules.RemainingSecondsIn(Intru, Match(EscapeOpens))),
                 "탈출로 넘어가는 순간 남은 시간이 튄다");
 
-            Assert.That(MatchPhaseRules.RemainingSecondsIn(Esc, Match(359f)), Is.EqualTo(1f));
+            Assert.That(MatchPhaseRules.RemainingSecondsIn(Esc, Match(Police - 1f)), Is.EqualTo(1f));
         }
 
         /// <summary>
-        /// <b>정각 360.0 은 0 이다.</b> 아직 종료 전이가 나기 전인데(초과 &gt; 라서),
+        /// <b>경찰 도착 정각은 0 이다.</b> 아직 종료 전이가 나기 전인데(초과 &gt; 라서),
         /// 남은 시간은 이미 0 이어야 한다. 0.0 을 지나 음수로 가면 화면이 「-3초」를 그린다.
         /// </summary>
         [Test]
         public void 남은시간은_0에서_멈춘다()
         {
-            Assert.That(MatchPhaseRules.RemainingSecondsIn(Esc, Match(360f)), Is.EqualTo(0f));
-            Assert.That(MatchPhaseRules.RemainingSecondsIn(Esc, Match(400f)), Is.EqualTo(0f));
+            Assert.That(MatchPhaseRules.RemainingSecondsIn(Esc, Match(Police)), Is.EqualTo(0f));
+            Assert.That(MatchPhaseRules.RemainingSecondsIn(Esc, Match(Police + 40f)), Is.EqualTo(0f));
 
             // 준비도 같다. 시작 조건이 막히면 준비에 머무르면서 시간은 계속 흐른다.
             Assert.That(MatchPhaseRules.RemainingSecondsIn(Prep, Session(60f)), Is.EqualTo(0f));
@@ -386,7 +393,7 @@ namespace GetOut.Network.Tests
         [Test]
         public void 종료로_전이하는_시각에는_남은시간이_0이다()
         {
-            const float justPastPolice = 360.01f;
+            const float justPastPolice = MatchPhaseRules.PoliceArrivesAtSeconds + 0.01f;
 
             Assert.That(
                 MatchPhaseRules.ResolveByTime(Esc, Match(justPastPolice)),

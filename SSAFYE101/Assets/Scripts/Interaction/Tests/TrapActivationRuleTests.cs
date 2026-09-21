@@ -458,5 +458,68 @@ namespace GetOut.Interaction.Tests
             Assert.That(result.MoneyBagDropped, Is.False);
             Assert.That(_moneyBag.CarrierId, Is.EqualTo(ThiefA));
         }
+
+        // --- 사용 한도(2026-09-21: "작동 3번되면 사라지게 하자") ---
+
+        // 한도만 다른 슬라임 — 두 국면을 가져 체류가 횟수를 세지 않는다는 것까지 본다.
+        private static TrapDefinition LimitedSlime(int maxActivations) =>
+            new TrapDefinition(TrapKind.Slime, 1f, TrapSurfaceKind.Floor, 1f,
+                SlimeEffect(), SlimeEffect(), maxActivations: maxActivations);
+
+        private int PlaceArmedSlime(int maxActivations)
+        {
+            _catalog.Register(LimitedSlime(maxActivations));
+            int id = _placements.Place(Homeowner, TrapKind.Slime, 0);
+            _placements.MarkArmed(id);
+            return id;
+        }
+
+        [Test]
+        public void 재사용형은_한도까지만_발동하고_사라진다()
+        {
+            int id = PlaceArmedSlime(3);
+
+            Assert.That(_rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief)).Removed, Is.False);
+            Assert.That(_rule.TryTrigger(id, Actor(ThiefB, PlayerRole.Thief)).Removed, Is.False);
+
+            TrapActivationResult third = _rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief));
+            Assert.That(third.Triggered, Is.True, "세 번째도 효과는 그대로 들어간다");
+            Assert.That(third.Removed, Is.True, "세 번째 발동으로 사라진다");
+            Assert.That(_placements.TryGet(id, out _), Is.False);
+
+            // 사라진 자리는 더 이상 발동하지 않는다.
+            Assert.That(_rule.TryTrigger(id, Actor(ThiefB, PlayerRole.Thief)).Reason,
+                Is.EqualTo(TrapActivationDenyReason.TrapGone));
+        }
+
+        [Test]
+        public void 체류는_사용_횟수를_세지_않는다()
+        {
+            int id = PlaceArmedSlime(3);
+
+            // 앞 국면 한 번 뒤, 같은 배우가 올라선 채 뒤 국면이 여러 번 들어와도 닳지 않는다.
+            Assert.That(_rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief)).Removed, Is.False);
+            for (int i = 0; i < 5; i++)
+            {
+                Assert.That(_rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief), TrapPhase.Linger).Removed, Is.False);
+            }
+
+            Assert.That(_placements.TryGet(id, out TrapPlacement placement), Is.True);
+            Assert.That(placement.ActivationCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void 한도가_없으면_계속_발동한다()
+        {
+            // 바닥 붕괴가 이 갈래다 — 실물이 곧 구멍이라 사라지면 되돌릴 주인이 없어진다.
+            int id = PlaceArmedSlime(0);
+
+            for (int i = 0; i < 6; i++)
+            {
+                Assert.That(_rule.TryTrigger(id, Actor(ThiefA, PlayerRole.Thief)).Removed, Is.False);
+            }
+
+            Assert.That(_placements.TryGet(id, out _), Is.True);
+        }
     }
 }
