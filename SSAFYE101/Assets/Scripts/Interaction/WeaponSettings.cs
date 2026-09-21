@@ -82,7 +82,7 @@ namespace GetOut.Interaction
             tranquilizerAmmo: 6, taserAmmo: 5, sleepSeconds: 5f, disableSeconds: 3f,
             tranquilizerRange: 25f, taserRange: 15f, rangedReuseSeconds: 0.6f,
             fryingPanReach: 2.0f, baseballBatReach: 2.6f, meleeCastRadius: 0.5f, fryingPanReuseSeconds: 0.35f, baseballBatReuseSeconds: 1.2f,
-            fryingPanDamage: 14f, baseballBatDamage: 35f,
+            fryingPanDamage: 15f, baseballBatDamage: 35f,
             fryingPanKnockbackMeters: 1.0f, baseballBatKnockbackMeters: 3.0f);
 
         public int AmmoFor(EquipmentKind kind)

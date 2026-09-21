@@ -135,7 +135,7 @@ MonoBehaviour:
   _meleeCastRadius: 0.5
   _fryingPanReuseSeconds: 0.35
   _baseballBatReuseSeconds: 1.2
-  _fryingPanDamage: 14
+  _fryingPanDamage: 15
   _baseballBatDamage: 35
   _fryingPanKnockbackMeters: 1
   _baseballBatKnockbackMeters: 3
