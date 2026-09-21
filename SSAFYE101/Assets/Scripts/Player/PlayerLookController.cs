@@ -189,7 +189,9 @@ namespace GetOut.Player
             TickCorrectionBuffer();
             if (thirdPersonCameraTransform == null) return;
 
-            // 속박도 KnockedOut(무기한)으로 온다 — 둘 다 이 조건에 걸린다(J3 확인).
+            // 속박도 KnockedOut(무기한)으로 온다 — 둘 다 이 조건에 걸린다(J3 확인.
+            // IInteractionStateQuery.IsRestrained 주석이 같은 사실을 적어 둔 곳이다).
+            // 묶인 쪽은 -494로 기어서 움직이기까지 하니, 제 몸이 보이는 3인칭이 더 맞다.
             // Disabled(테이저·함정)는 짧아 시점이 튀었다 돌아오면 어지럽고,
             // Asleep은 BlocksLook으로 시야가 막혀 3인칭이 의미 없다.
             bool wantThirdPerson = health != null
