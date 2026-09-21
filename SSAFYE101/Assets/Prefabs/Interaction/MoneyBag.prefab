@@ -6465,7 +6465,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 0
   _sightProbeHeight: 1
-  _carrySpeedMultiplier: 0.9
+  _carrySpeedMultiplier: 0.75
   _carrySpeedRefreshSeconds: 0.25
   _LocationState: 0
   _CarrierActorId: 0
