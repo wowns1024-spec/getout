@@ -293,9 +293,13 @@ namespace GetOut.Interaction.Network
         [Networked] public int BasicWeaponItemIdState { get; private set; }
         [Networked] public byte BasicWeaponKindState { get; private set; }
         [Networked] public byte BasicWeaponAmmoState { get; private set; }
+        // 최대 탄약도 복제한다 — 마취총은 명부가 선 뒤 도둑 수 × 3 으로 정해져(Host 장부) 클라이언트
+        // 설정값(6)과 다르다. 잔탄만 보내면 HUD 가 3/6·12/6 을 그린다(사용자 지적 2026-09-22).
+        [Networked] public byte BasicWeaponMaxAmmoState { get; private set; }
         [Networked] public int FreeSlotItemIdState { get; private set; }
         [Networked] public byte FreeSlotKindState { get; private set; }
         [Networked] public byte FreeSlotAmmoState { get; private set; }
+        [Networked] public byte FreeSlotMaxAmmoState { get; private set; }
 
         // 좌석 조회(IInteractionStateQuery, Core) — Player 가 탑승 중 아바타를 좌석으로 옮기는 자리다.
         // 자리를 못 찾으면 제자리를 답한다 — 아바타가 원점으로 순간이동하는 것보다 그 자리에 서 있는 편이 낫다.
@@ -2025,19 +2029,19 @@ namespace GetOut.Interaction.Network
                 return;
             }
             WeaponSettings settings = _context.WeaponRule.Settings;
-            EquipmentSlotView basic = SlotViewOf(BasicWeaponItemIdState, BasicWeaponKindState, BasicWeaponAmmoState, true, in settings);
-            EquipmentSlotView free = SlotViewOf(FreeSlotItemIdState, FreeSlotKindState, FreeSlotAmmoState, false, in settings);
+            EquipmentSlotView basic = SlotViewOf(BasicWeaponItemIdState, BasicWeaponKindState, BasicWeaponAmmoState, BasicWeaponMaxAmmoState, true);
+            EquipmentSlotView free = SlotViewOf(FreeSlotItemIdState, FreeSlotKindState, FreeSlotAmmoState, FreeSlotMaxAmmoState, false);
             WeaponLoadoutFeed.Publish(SceneHandle, new WeaponLoadout(true, HeldSlot, in basic, in free), this);
         }
 
-        private static EquipmentSlotView SlotViewOf(int itemId, byte kindState, byte ammoState, bool isBasicIssue, in WeaponSettings settings)
+        private static EquipmentSlotView SlotViewOf(int itemId, byte kindState, byte ammoState, byte maxAmmoState, bool isBasicIssue)
         {
             if (itemId == 0 || kindState == 0)
             {
                 return EquipmentSlotView.Empty;
             }
             var item = new EquipmentItem(itemId, (EquipmentKind)(kindState - 1), isBasicIssue);
-            return EquipmentSlotView.Of(in item, ammoState, in settings);
+            return EquipmentSlotView.Of(in item, ammoState, maxAmmoState);
         }
 
         // 무기 두 칸 복제(Host, 틱 앞과 입력 처리 뒤) — 바뀔 때만 쓴다. 잔탄은 장부에서 읽는다 — Host 가 발사를
@@ -2048,33 +2052,40 @@ namespace GetOut.Interaction.Network
             int actorId = ActorIds.From(Object.InputAuthority);
             EquipmentItem basic = default;
             bool hasBasic = _context != null && _context.Equipment.TryGetBasicWeapon(actorId, out basic);
-            SlotStateOf(hasBasic, in basic, out int basicId, out byte basicKind, out byte basicAmmo);
+            SlotStateOf(hasBasic, in basic, out int basicId, out byte basicKind, out byte basicAmmo, out byte basicMax);
             if (BasicWeaponItemIdState != basicId) { BasicWeaponItemIdState = basicId; }
             if (BasicWeaponKindState != basicKind) { BasicWeaponKindState = basicKind; }
             if (BasicWeaponAmmoState != basicAmmo) { BasicWeaponAmmoState = basicAmmo; }
+            if (BasicWeaponMaxAmmoState != basicMax) { BasicWeaponMaxAmmoState = basicMax; }
 
             EquipmentItem free = default;
             bool hasFree = _context != null && _context.Equipment.TryGetDroppableItem(actorId, out free);
-            SlotStateOf(hasFree, in free, out int freeId, out byte freeKind, out byte freeAmmo);
+            SlotStateOf(hasFree, in free, out int freeId, out byte freeKind, out byte freeAmmo, out byte freeMax);
             if (FreeSlotItemIdState != freeId) { FreeSlotItemIdState = freeId; }
             if (FreeSlotKindState != freeKind) { FreeSlotKindState = freeKind; }
             if (FreeSlotAmmoState != freeAmmo) { FreeSlotAmmoState = freeAmmo; }
+            if (FreeSlotMaxAmmoState != freeMax) { FreeSlotMaxAmmoState = freeMax; }
         }
 
-        private void SlotStateOf(bool has, in EquipmentItem item, out int itemId, out byte kind, out byte ammo)
+        private void SlotStateOf(bool has, in EquipmentItem item, out int itemId, out byte kind, out byte ammo, out byte maxAmmo)
         {
             if (!has || item.ItemId == 0)
             {
                 itemId = 0;
                 kind = 0;
                 ammo = 0;
+                maxAmmo = 0;
                 return;
             }
             itemId = item.ItemId;
             kind = (byte)((int)item.Kind + 1);
             // 근접·도구는 장부가 int.MaxValue 를 답한다 — 탄약 개념이 없으니 0 으로 눕힌다.
-            ammo = WeaponUseRule.IsRanged(item.Kind)
+            bool ranged = WeaponUseRule.IsRanged(item.Kind);
+            ammo = ranged
                 ? (byte)Mathf.Clamp(_context.WeaponAmmo.Remaining(in item), 0, byte.MaxValue)
+                : (byte)0;
+            maxAmmo = ranged
+                ? (byte)Mathf.Clamp(_context.WeaponAmmo.Capacity(item.Kind), 0, byte.MaxValue)
                 : (byte)0;
         }
 
