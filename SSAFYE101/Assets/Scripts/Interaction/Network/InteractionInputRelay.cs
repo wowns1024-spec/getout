@@ -1062,6 +1062,14 @@ namespace GetOut.Interaction.Network
             {
                 _aim = AimProbe.GetOrAttach(gameObject);
             }
+            // <b>대기방 축구공</b>은 피해자가 아니라 맞고 날아가는 물건이다(사용자 요청 2026-09-21).
+            // 명중 판정 앞에 두되 흐름을 끊지 않는다 — 공을 맞혀도 스윙은 평소대로 이어진다.
+            // 본게임 씬에는 공이 없어 ActiveCount 가 0 이고, 그러면 물리 질의 없이 바로 돌아선다.
+            if (LobbyBall.ActiveCount > 0 && !WeaponUseRule.IsRanged(weapon.Kind))
+            {
+                LobbyBall.TryKick(Runner.GetPhysicsScene(), _aim.Origin, _aim.Direction,
+                    weapon.Kind == EquipmentKind.BaseballBat);
+            }
             NetworkObject victim = WeaponUseRule.IsRanged(weapon.Kind)
                 ? FindRangedVictim(_context.WeaponRule.Settings.RangeFor(weapon.Kind))
                 : FindMeleeVictim(_context.WeaponRule.Settings.RangeFor(weapon.Kind), _context.WeaponRule.Settings.MeleeCastRadius,
