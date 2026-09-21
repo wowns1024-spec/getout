@@ -301,7 +301,7 @@ MonoBehaviour:
   - {fileID: 6680608203099346291}
   defaultState: 1
   crossfadeSeconds: 0.8
-  maxVolume: 0.3
+  maxVolume: 0.06
   clips:
   - state: 0
     clip: {fileID: 8300000, guid: 0702a297ed3e5c84aafdc84542ad3aad, type: 3}
