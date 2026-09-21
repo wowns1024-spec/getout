@@ -21,12 +21,19 @@ namespace GetOut.Interaction.Tests
 
         private static LobbyLoadoutCatalog Catalog() => new LobbyLoadoutCatalog();
 
+        // 예전에는 「TrapKind 전부가 카탈로그에 있다」를 고정했다(J3 합의 2026-09-03) — 종류가 늘 때
+        // 손으로 적은 사본이 따라오지 않는 사각지대를 막는 고정이었다.
+        //
+        // 로비에서 함정을 깔지 않기로 하면서(2026-09-18, 축구장 바닥에 표면 분류가 없다) 카탈로그를
+        // 비웠으므로(사용자 확정 2026-09-20) 고정의 방향이 뒤집힌다. 대조를 없애지 않고 뒤집는 이유는
+        // 같다 — 로비에 함정을 되살리려는 사람의 테스트가 깨져야 계약 12.6 도 같이 본다.
         [Test]
-        public void EveryTrapKind_IsListedInLobbyCatalog()
+        public void LobbyCatalog_ListsNoTraps()
         {
             var listed = Catalog().Traps.Select(t => t.TrapId).ToList();
-            var missing = TrapKindNames.Where(n => !listed.Contains(n)).ToList();
-            Assert.IsEmpty(missing, $"로비 카탈로그에 없는 함정 종류: {string.Join(", ", missing)} — LobbyLoadoutCatalog에 추가 필요");
+            Assert.IsEmpty(listed,
+                $"로비 카탈로그에 함정이 실렸다: {string.Join(", ", listed)} — 로비는 함정을 지급하지 않는다"
+                + "(인게임 지급은 NetworkMatchSpawner 뿐이고 로비에는 없다). 되살리려면 계약 12.6 과 함께 정하라.");
         }
 
         [Test]

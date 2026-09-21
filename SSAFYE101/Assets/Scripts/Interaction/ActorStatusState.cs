@@ -36,8 +36,23 @@ namespace GetOut.Interaction
         // 그렇다. 지어내지 않는 것이 이 칸의 목적이다.
         public readonly IncapacitationCause Cause;
 
+        // <b>지금 탈출 자동차에 타고 있는가</b>(UI 요청 2026-09-19).
+        //
+        // 화면이 「공격·장비 불가」를 띄우는 근거가 둘인데(돈보따리 운반·탑승) 탑승 쪽을 읽을 자리가
+        // 없었다 — <c>Aboard</c> 는 좌석 장부와 거부 사유에만 있고 피드에 실린 적이 없다.
+        // "돈보따리를 든 캐릭터는 … 무기로 공격하거나 일반 장비를 사용할 수 없다. <b>탑승 중에도 같은
+        // 이유로</b> 공격과 일반 장비 사용을 막는다"(GAME_RULES 136행)가 그 둘을 한 문장에 묶는다.
+        //
+        // <b>돈보따리 쪽(MoneyBagStatusState)이 아니라 여기에 싣는다.</b> 이 구조체의 뜻이 「내 배우의
+        // 상태 한 장」이고, 기절·수면·속박과 같은 줄에 서는 것이 탑승이다. 한 틱 어긋남 걱정도 없다 —
+        // 두 피드를 같은 Render() 에서 잇따라 발행하므로 같은 틱의 값이다.
+        //
+        // <b>좌석 번호·차량 식별은 싣지 않는다</b>(UI 가 안 쓴다). 판정도 하지 않는다 — 「타고 있다」는
+        // 사실만 내고, 무엇을 띄울지는 화면이 정한다.
+        public readonly bool IsAboard;
+
         public ActorStatusState(bool isReady, IncapacitationKind kind, bool hasRemaining, float remainingSeconds,
-            bool isRestrained, IncapacitationCause cause = IncapacitationCause.Unknown)
+            bool isRestrained, IncapacitationCause cause = IncapacitationCause.Unknown, bool isAboard = false)
         {
             IsReady = isReady;
             Kind = kind;
@@ -45,6 +60,7 @@ namespace GetOut.Interaction
             RemainingSeconds = remainingSeconds;
             IsRestrained = isRestrained;
             Cause = cause;
+            IsAboard = isAboard;
         }
 
         public static ActorStatusState Hidden => default;

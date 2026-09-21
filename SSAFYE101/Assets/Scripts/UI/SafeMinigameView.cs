@@ -27,23 +27,25 @@ namespace GetOut.UI
     [DisallowMultipleComponent]
     public sealed class SafeMinigameView : MonoBehaviour
     {
-        private const float PanelWidth = 880, PanelHeight = 660;
+        // 단계마다 패널이 다르다. 1단계는 키패드 한 열만 쓰는 세로형이고(2026-09-20 사용자 시안),
+        // 2·3단계는 가로 바가 있어 넓은 가로형을 유지한다 — 바를 좁히면 판정은 그대로인데
+        // 같은 존이 더 좁게 보여 난도만 오른 것처럼 느껴진다.
+        private const float DialPanelWidth = 444, DialPanelHeight = 588;
+        private const float WidePanelWidth = 880, LockPanelHeight = 464, OpenPanelHeight = 424;
 
         private ISafeMinigameSource _source;
         private bool _subscribed, _built;
         private long _painted = -1;
         private int _paintedDenyRevision = -1;
 
-        private RectTransform _root, _panel, _entryRow, _keypad, _logContent;
+        private RectTransform _root, _panel, _entryRow, _keypad;
         private RectTransform _lockBody, _openBody;
-        private const float TrackWidth = PanelWidth - 64;
+        private const float TrackWidth = WidePanelWidth - 64;
         private readonly Image[] _streakDots = new Image[SafeDialRules.LockRequiredStreak];
         private TMP_Text _streakLabel, _openLabel;
         private CanvasGroup _panelGroup, _denyGroup;
         private Image _dim;
-        private ScrollRect _log;
-        private TMP_Text _stepLabel, _stageLabel, _beepLabel, _missLabel, _totalLabel,
-                         _hintLabel, _teamLabel, _stageHint, _denyLabel, _logEmpty;
+        private TMP_Text _stepLabel, _stageLabel, _stageHint, _denyLabel;
         /// 입력 칸. <b>길이가 형식에서 온다</b> — 상수 배열로 두면 자릿수가 바뀔 때 칸만 옛 개수로 남는다.
         private TMP_Text[] _entrySlots = System.Array.Empty<TMP_Text>();
         private Image[] _entrySlotFills = System.Array.Empty<Image>();
@@ -56,7 +58,6 @@ namespace GetOut.UI
         private readonly Dictionary<int, Button> _digits = new();
         private readonly Dictionary<int, Image> _digitFills = new();
         private readonly Dictionary<int, TMP_Text> _digitLabels = new();
-        private readonly List<TMP_Text> _logLines = new();
         private readonly StringBuilder _accessible = new();
 
         public Canvas HudCanvas { get; private set; }
@@ -150,20 +151,12 @@ namespace GetOut.UI
             bool open = s.Stage == SafeStage.Open;
             _stepLabel.text = Format(SafeMinigameTextKeys.StageStep, StepNumber(s.Stage));
             _stageLabel.text = Text(StageKey(s.Stage));
-            _beepLabel.text = Format(SafeMinigameTextKeys.BeepLabel, s.BeepCount);
-            // 삑이 막 올랐을 때만 색을 바꾼다. 소리도 플래시도 없다.
-            _beepLabel.color = s.BeepJustRaised ? LobbyUiTokens.Warning : LobbyUiTokens.WarmIvory;
+            ApplyPanelSize(s.Stage);
 
             _entryRow.gameObject.SetActive(dial);
             _keypad.gameObject.SetActive(dial);
             SubmitButton.gameObject.SetActive(dial);
             BackspaceButton.gameObject.SetActive(dial);
-            // 키패드만 남긴다(디자인 결정 2026-09-18·19) — 미스·총 시도 줄도 기록 메모와 함께 걷는다.
-            // 값 계산은 그대로 둔다: 다시 켜려면 이 두 줄을 dial 로 되돌리면 된다.
-            _missLabel.gameObject.SetActive(false);
-            _totalLabel.gameObject.SetActive(false);
-            // 「2S2B」 메모는 없앤다 — 키패드만(디자인 결정 2026-09-18). 총 횟수·미스 표시는 남는다.
-            _log.gameObject.SetActive(false);
             _stageHint.gameObject.SetActive(!dial);
             _lockBody.gameObject.SetActive(lockStage);
             _openBody.gameObject.SetActive(open);
@@ -172,8 +165,6 @@ namespace GetOut.UI
             else if (lockStage) PaintLock(s);
             else PaintOpen(s);
 
-            _hintLabel.text = Text(SafeMinigameTextKeys.ReleaseHint);
-            _teamLabel.text = Text(SafeMinigameTextKeys.TeamHint);
             BuildAccessible(s, dial);
         }
 
@@ -222,9 +213,6 @@ namespace GetOut.UI
             SubmitButton.interactable = s.CanSubmit && !revealing;
             BackspaceButton.interactable = !revealing && (s.Entry?.Length ?? 0) > 0;
 
-            _missLabel.text = Format(SafeMinigameTextKeys.DialMiss, s.MissCount, s.MissesUntilBeep);
-            _totalLabel.text = Format(SafeMinigameTextKeys.DialTotal, s.TotalGuessCount);
-            PaintLog(s);
         }
 
         private void PaintLock(SafeMinigameSnapshot s)
@@ -256,45 +244,6 @@ namespace GetOut.UI
             _openLabel.text = Format(SafeMinigameTextKeys.OpenProgress, Mathf.RoundToInt(progress * 100f));
         }
 
-        private void PaintLog(SafeMinigameSnapshot s)
-        {
-            var records = s.Records;
-            int count = records?.Count ?? 0;
-            // 기록은 오래된 것부터 온다. 위→아래로 같은 순서로 쌓고 최신이 보이게 끝으로 내린다.
-            EnsureLogLines(count);
-            for (int i = 0; i < _logLines.Count; i++)
-            {
-                bool live = i < count;
-                _logLines[i].gameObject.SetActive(live);
-                if (!live) continue;
-                var record = records[i];
-                _logLines[i].text = Format(SafeMinigameTextKeys.DialRecord, record.Guess, record.Strikes, record.Balls);
-            }
-
-            _logEmpty.gameObject.SetActive(count == 0);
-            if (count == 0) _logEmpty.text = Text(SafeMinigameTextKeys.DialEmpty);
-
-            // 32줄을 넘기면 앞이 버려진다. 「총 N회 중 최근 32회」를 적어 잘렸다는 사실을 숨기지 않는다.
-            bool truncated = s.TotalGuessCount > count;
-            _totalLabel.text = truncated
-                ? Format(SafeMinigameTextKeys.DialTruncated, s.TotalGuessCount, count)
-                : Format(SafeMinigameTextKeys.DialTotal, s.TotalGuessCount);
-
-            _logContent.sizeDelta = new Vector2(_logContent.sizeDelta.x, Mathf.Max(1, count) * 32f + 8f);
-            if (_log.verticalNormalizedPosition > 0f) _log.verticalNormalizedPosition = 0f;   // 최신이 보이게
-        }
-
-        private void EnsureLogLines(int count)
-        {
-            while (_logLines.Count < count)
-            {
-                var line = Label("Record" + _logLines.Count, _logContent, 18, LobbyUiTokens.FontFace.NotoRegular);
-                Place(line.rectTransform, 12, -4 - _logLines.Count * 32f, 380, Box(18));
-                line.color = LobbyUiTokens.WarmIvory;
-                _logLines.Add(line);
-            }
-        }
-
         private void SetPanel(bool shown)
         {
             if (_panelGroup == null) return;
@@ -323,12 +272,9 @@ namespace GetOut.UI
         {
             _accessible.Clear();
             _accessible.Append(_stepLabel.text).Append(' ').Append(_stageLabel.text);
-            _accessible.Append(" | ").Append(_beepLabel.text);
             if (dial)
             {
                 _accessible.Append(" | ").Append(string.IsNullOrEmpty(s.Entry) ? "----" : s.Entry);
-                _accessible.Append(" | ").Append(_missLabel.text);
-                _accessible.Append(" | ").Append(_totalLabel.text);
                 _accessible.Append(" | submit=").Append(s.CanSubmit ? "on" : "off");
             }
             else if (s.Stage == SafeStage.Lock)
@@ -369,12 +315,7 @@ namespace GetOut.UI
                 hash = hash * 31 + (s.Entry?.GetHashCode() ?? 0);
                 hash = hash * 31 + s.UsedDigits;
                 hash = hash * 31 + (s.CanSubmit ? 1 : 0);
-                hash = hash * 31 + s.MissCount;
-                hash = hash * 31 + s.TotalGuessCount;
-                hash = hash * 31 + (s.Records?.Count ?? -1);
                 hash = hash * 31 + s.LandedSerial;
-                hash = hash * 31 + s.BeepCount;
-                hash = hash * 31 + (s.BeepJustRaised ? 1 : 0);
                 // 2·3단계 연속값은 1/1000 로 양자화한다 — 픽셀 아래 변화로 매 프레임 다시 그리지 않게.
                 if (s.Stage == SafeStage.Lock)
                 {
@@ -439,7 +380,7 @@ namespace GetOut.UI
 
         private void BuildPanel()
         {
-            _panel = Rect("Panel", _root, 0, 0, PanelWidth, PanelHeight);
+            _panel = Rect("Panel", _root, 0, 0, DialPanelWidth, DialPanelHeight);
             _panel.anchorMin = _panel.anchorMax = _panel.pivot = new Vector2(.5f, .5f);
             _panel.anchoredPosition = Vector2.zero;
             Panel(_panel, LobbyUiTokens.InkNavy);
@@ -450,19 +391,26 @@ namespace GetOut.UI
             Place(_stepLabel.rectTransform, 32, -30, 80, Box(22));
             _stageLabel = Line("Stage", _panel, 32, LobbyUiTokens.FontFace.NotoBold, LobbyUiTokens.WarmIvory, 40);
             Place(_stageLabel.rectTransform, 112, -24, 300, Box(32));
-            _beepLabel = Line("Beep", _panel, 22, LobbyUiTokens.FontFace.NotoMedium, LobbyUiTokens.WarmIvory, 28);
-            Place(_beepLabel.rectTransform, PanelWidth - 372, -30, 280, Box(22));
-            _beepLabel.alignment = TextAlignmentOptions.MidlineRight;
-
-            CloseButton = SmallButton("Close", _panel, "×", PanelWidth - 64, -20, 48, 48, () => _source?.RequestRelease());
+            // 나가는 길은 이 버튼 하나로 읽힌다. 그래서 「Esc 또는 우클릭으로 나가기」 안내 줄을 두지 않는다
+            // (Esc·우클릭은 그대로 먹는다 — 입력을 없앤 게 아니라 안내 줄만 없앴다).
+            CloseButton = SmallButton("Close", _panel, "×", DialPanelWidth - 64, -20, 48, 48, () => _source?.RequestRelease());
 
             BuildDialBody();
+        }
 
-            // 발
-            _hintLabel = Line("ReleaseHint", _panel, 18, LobbyUiTokens.FontFace.NotoRegular, LobbyUiTokens.WarmIvory, 24);
-            Place(_hintLabel.rectTransform, 32, -(PanelHeight - 82), PanelWidth - 64, Box(18));
-            _teamLabel = Line("TeamHint", _panel, 16, LobbyUiTokens.FontFace.NotoRegular, LobbyUiTokens.DisabledSurface, 22);
-            Place(_teamLabel.rectTransform, 32, -(PanelHeight - 52), PanelWidth - 64, Box(16));
+        /// <summary>
+        /// 단계에 맞는 패널 크기와 닫기 버튼 자리. <b>1단계만 세로형</b>이라 단계가 바뀔 때마다 부른다.
+        /// 패널은 화면 중앙 기준으로 놓여 있어 크기만 바꾸면 가운데 정렬이 유지된다.
+        /// </summary>
+        private void ApplyPanelSize(SafeStage stage)
+        {
+            bool dial = stage == SafeStage.Dial;
+            float width = dial ? DialPanelWidth : WidePanelWidth;
+            float height = dial ? DialPanelHeight : stage == SafeStage.Lock ? LockPanelHeight : OpenPanelHeight;
+            _panel.sizeDelta = new Vector2(width, height);
+            Place((RectTransform)CloseButton.transform, width - 64, -20, 48, 48);
+            // 제목 칸은 닫기 버튼 앞에서 끊는다 — 세로형에서 긴 단계 이름이 × 자리까지 밀고 들어오지 않게.
+            Place(_stageLabel.rectTransform, 112, -24, width - 176, Box(32));
         }
 
         private void BuildDialBody()
@@ -474,28 +422,10 @@ namespace GetOut.UI
             BackspaceButton = SmallButton("Backspace", _panel, "←", 32, -500, 118, 56, () => _source?.Backspace());
             SubmitButton = SmallButton("Submit", _panel, "OK", 162, -500, 250, 56, () => _source?.Submit(), primary: true);
 
-            _missLabel = Line("Miss", _panel, 18, LobbyUiTokens.FontFace.NotoMedium, LobbyUiTokens.Warning, 24);
-            Place(_missLabel.rectTransform, 444, -96, 404, Box(18));
-            _totalLabel = Line("Total", _panel, 16, LobbyUiTokens.FontFace.NotoRegular, LobbyUiTokens.DisabledSurface, 22);
-            Place(_totalLabel.rectTransform, 444, -128, 404, Box(16));
-
-            // 기록 로그
-            var viewport = Rect("LogViewport", _panel, 444, -166, 404, 386);
-            Panel(viewport, new Color(0, 0, 0, .25f));
-            viewport.gameObject.AddComponent<RectMask2D>();
-            _logContent = Rect("LogContent", viewport, 0, 0, 404, 400);
-            _log = viewport.gameObject.AddComponent<ScrollRect>();
-            _log.content = _logContent;
-            _log.viewport = viewport;
-            _log.horizontal = false;
-            _log.movementType = ScrollRect.MovementType.Clamped;
-            _log.scrollSensitivity = 24;
-
-            _logEmpty = Line("LogEmpty", viewport, 16, LobbyUiTokens.FontFace.NotoRegular, LobbyUiTokens.DisabledLabel, 22);
-            Place(_logEmpty.rectTransform, 12, -12, 380, Box(16));
-
+            // 추리 기록 로그와 미스·삑 카운터는 두지 않는다(2026-09-20 사용자 확정) — 맞은 자리는
+            // 키패드 색으로 읽힌다. 기록 자체는 여전히 팀에 남고 피드로도 온다(SafeMinigameSnapshot.Records).
             _stageHint = Line("StageHint", _panel, 22, LobbyUiTokens.FontFace.NotoMedium, LobbyUiTokens.WarmIvory, 28);
-            Place(_stageHint.rectTransform, 32, -200, PanelWidth - 64, Box(22));
+            Place(_stageHint.rectTransform, 32, -200, WidePanelWidth - 64, Box(22));
             _stageHint.alignment = TextAlignmentOptions.Midline;
 
             BuildLockBody();

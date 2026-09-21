@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Fusion;
 using UnityEngine;
 
@@ -78,7 +79,11 @@ namespace GetOut.Interaction.Network
     {
         private static readonly AimHit[] Hits = new AimHit[32];
         private static readonly AimHitKind[] Kinds = new AimHitKind[32];
-        private static readonly Collider[] Overlaps = new Collider[64];
+        // <b>64 였다가 키웠다.</b> 이 버퍼가 차면 유니티는 <b>말없이 잘라낸다</b> — 방 안은 바닥 타일·
+        // 슬래브·소품이 빽빽해 반경 3m 질의가 64칸을 그것들로 먼저 채웠고, 그래서 함정·플레이어·금지
+        // 구역이 목록에 들어오지도 못했다(실측 2026-09-20: hits=64 로 포화). 함정 간격은 명부를 훑는
+        // 쪽으로 옮겼지만, 플레이어 거리와 금지 구역은 여전히 이 질의를 쓰므로 자리를 넉넉히 준다.
+        private static readonly Collider[] Overlaps = new Collider[512];
 
         // detectionRadius는 실물 프리팹의 감지 트리거 반경이다(사용자 결정 2026-09-07: 정의값 안 씀, 프리팹값으로) —
         // 설치 어댑터가 프리팹에서 읽어 넘긴다. 다른 함정과의 간격·관통·미리보기 원반이 전부 이 값을 쓴다.
@@ -119,7 +124,7 @@ namespace GetOut.Interaction.Network
         // 타일의 기준은 붕괴 표시(FloorCollapseView)와 같다: 바닥·가구 윗면으로 분류되고 한 변이 상한 이하인 콜라이더.
         // Host 의 사이트 소스와 클라이언트 미리보기가 같은 함수를 부르므로 잠긴 자리와 그려진 자리가 어긋나지 않는다.
         public static TrapSiteMeasurement MeasureOnTile(
-            AimProbe aim, Transform placer, float detectionRadius, in TrapSiteProbeSettings settings)
+            AimProbe aim, Transform placer, float detectionRadius, in TrapSiteProbeSettings settings, float footprintMeters)
         {
             TrapSiteMeasurement aimed = Measure(aim, placer, detectionRadius, in settings);
             if (!aimed.HasSite || !aim.TryGetPhysicsScene(out PhysicsScene physics))
@@ -149,7 +154,94 @@ namespace GetOut.Interaction.Network
             // 않으므로 설치자 정면 정렬이 그대로다.
             Quaternion rotation = SurfaceRotation(Vector3.up, Vector3.forward);
             TrapPlacementSite facts = MeasureFacts(top, Vector3.up, tile, placer, detectionRadius, in settings, physics);
-            return new TrapSiteMeasurement(true, top, Vector3.up, rotation, tile, facts, true, bounds);
+            Bounds hole = FootprintBoundsOf(physics, tile, top, footprintMeters);
+            // <b>함정 간격은 구멍끼리 직접 잰다.</b>
+            //
+            // 자리(top)와 반경으로 재면 안 된다 — 함정은 밟은 타일 중심에 서는데 구멍은 <b>한쪽으로
+            // 치우쳐</b> 있어(CollapseFootprint 의 모서리 정렬), 자리끼리의 거리가 구멍끼리의 거리와
+            // 다르다. 그래서 내 반경을 키우면 맞닿는 것까지 막히고, 안 키우면 치우침이 반대인 조합에서
+            // 구멍이 겹친 채 둘이 깔린다 — 2026-09-20 에 양쪽을 다 겪었다.
+            //
+            // 경계 상자끼리의 간격은 치우침이 어떻든 옳은 답을 낸다. 겹치면 음수라 거부되고, 맞닿으면
+            // 0 이상이라 허락된다.
+            facts = WithTrapSpacing(in facts, hole, physics, placer);
+            return new TrapSiteMeasurement(true, top, Vector3.up, rotation, tile, facts, true, hole);
+        }
+
+        // <b>미리보기가 그릴 네모 = 실제로 꺼질 묶음의 경계.</b>
+        //
+        // 예전에는 고른 타일 한 장의 경계를 그대로 냈다. 그런데 붕괴가 실제로 끄는 것은 타일 한 장이
+        // 아니라 <b>발자국(CollapseFootprintMeters, 4m)이 덮는 묶음 전부</b>다 — 맵이 2m 격자라
+        // 2×2 네 장이 꺼진다. 그래서 <b>보이는 판자보다 두 배 넓게 부서졌다</b>(사용자 지적 2026-09-20).
+        //
+        // 붕괴가 쓰는 바로 그 함수로 묶음을 구해 경계를 낸다. 두 곳이 같은 계산을 써야
+        // "미리보기와 Host의 최종 검증은 동일한 판정 로직을 사용한다"가 크기에도 성립한다.
+        private static Bounds FootprintBoundsOf(PhysicsScene physics, Collider tile, Vector3 point, float footprintMeters)
+        {
+            Bounds union = tile.bounds;
+            Collider[] tiles = CollapseFootprint.Collect(physics, tile, point, footprintMeters, TileMaxSpanMeters);
+            for (int i = 0; i < tiles.Length; i++)
+            {
+                if (tiles[i] != null)
+                {
+                    union.Encapsulate(tiles[i].bounds);
+                }
+            }
+            return union;
+        }
+
+        // 꺼질 구멍과 이미 깔린 함정들 사이의 <b>경계 간 거리</b>로 함정 간격 항목을 다시 채운다.
+        //
+        // 상대 쪽은 그 함정의 콜라이더 경계를 쓴다 — 붕괴라면 제 구멍만 한 감지 박스
+        // (FloorCollapseView.FitTriggerToHole)가 있어 구멍 대 구멍으로 재지고, 다른 종류면 감지 구라
+        // 예전과 같은 뜻이 된다. 규칙(최소 0.5m)은 그대로 이 값을 읽는다.
+        private static TrapPlacementSite WithTrapSpacing(
+            in TrapPlacementSite facts, Bounds hole, PhysicsScene physics, Transform placer)
+        {
+            float nearest = float.MaxValue;
+            // <b>물리 질의로 찾지 않는다.</b> OverlapBox 는 버퍼가 차면 말없이 잘라내고, 방 안은 바닥
+            // 타일·소품으로 64칸이 먼저 찬다 — 함정이 목록에 들어오지도 못해 겹설치가 통과됐다
+            // (실측 2026-09-20: hits=64 trapCols=0). 명부를 직접 훑으면 몇 개가 있든 전부 보인다.
+            IReadOnlyList<NetworkPlacedTrapAuthority> live = NetworkPlacedTrapAuthority.Live;
+            for (int i = 0; i < live.Count; i++)
+            {
+                NetworkPlacedTrapAuthority trap = live[i];
+                if (trap == null || (placer != null && trap.transform.IsChildOf(placer)))
+                {
+                    continue;
+                }
+                if (placer != null && trap.gameObject.scene != placer.gameObject.scene)
+                {
+                    continue;   // 다른 러너의 씬 — 멀티피어에서 남의 판을 보지 않는다
+                }
+                foreach (Collider col in trap.GetComponentsInChildren<Collider>())
+                {
+                    if (col == null || !col.enabled)
+                    {
+                        continue;
+                    }
+                    float gap = BoundsGapXZ(hole, col.bounds);
+                    if (gap < nearest)
+                    {
+                        nearest = gap;
+                    }
+                }
+            }
+            return new TrapPlacementSite(facts.Surface, facts.IsInBlockedZone, nearest,
+                facts.DistanceToNearestOtherPlayer, facts.DetectionIntersectsBlockingGeometry,
+                facts.ParentObjectId, facts.HasSpaceBelow, facts.SurfaceSupportsFootprint, facts.SurfaceCarriesWall);
+        }
+
+        // 두 상자의 수평 간격. 겹치면 음수(겹친 깊이)다 — 높이는 보지 않는다(같은 층의 구멍만 겨룬다).
+        private static float BoundsGapXZ(Bounds a, Bounds b)
+        {
+            float dx = Mathf.Max(a.min.x - b.max.x, b.min.x - a.max.x);
+            float dz = Mathf.Max(a.min.z - b.max.z, b.min.z - a.max.z);
+            if (dx >= 0f && dz >= 0f)
+            {
+                return Mathf.Sqrt(dx * dx + dz * dz);
+            }
+            return Mathf.Max(dx, dz);   // 한 축이라도 겹치면 그 축의 겹친 깊이(음수)를 낸다
         }
 
         // 타일 한 변 상한 — FloorCollapseView._maxTileSpan 과 같은 값. 이보다 크면 방바닥이라 꺼지지 않으므로 자리도 아니다.
@@ -165,7 +257,7 @@ namespace GetOut.Interaction.Network
         // 유효 = 타일 기준을 만족하고 윗면 중심 아래에 떨어질 공간이 있다(HasSpaceBelow, 설치 규칙과 같은 검사).
         private static bool TryFindNearestTile(Vector3 point, float radius, PhysicsScene physics, out Collider tile)
         {
-            int count = physics.OverlapSphere(point, radius, TileCandidates, ~0, QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(physics.OverlapSphere(point, radius, TileCandidates, ~0, QueryTriggerInteraction.Ignore), 64, "설치 타일 후보");
             tile = null;
             float nearest = float.MaxValue;
             for (int i = 0; i < count; i++)
@@ -219,7 +311,7 @@ namespace GetOut.Interaction.Network
             float nearestPlayer = float.MaxValue;
             bool blockedZone = false;
 
-            int count = physics.OverlapSphere(point, settings.SearchRadius, Overlaps, ~0, QueryTriggerInteraction.Collide);
+            int count = PhysicsBufferWatch.Check(physics.OverlapSphere(point, settings.SearchRadius, Overlaps, ~0, QueryTriggerInteraction.Collide), 512, "설치 간격·관통 검사");
             for (int i = 0; i < count; i++)
             {
                 Collider other = Overlaps[i];
@@ -291,8 +383,8 @@ namespace GetOut.Interaction.Network
                 return false;
             }
             Vector3 origin = new Vector3(point.x, surface.bounds.max.y + BelowProbeClearance, point.z);
-            int count = physics.Raycast(origin, Vector3.down, BelowHits, BelowProbeRange, ~0,
-                QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(physics.Raycast(origin, Vector3.down, BelowHits, BelowProbeRange, ~0,
+                QueryTriggerInteraction.Ignore), 24, "설치 낙차 검사");
             float nearest = float.MaxValue;
             for (int i = 0; i < count; i++)
             {
@@ -363,8 +455,8 @@ namespace GetOut.Interaction.Network
             Bounds tile = surface.bounds;
             Vector3 center = new Vector3(tile.center.x, tile.max.y + WallProbeHeight * 0.5f, tile.center.z);
             Vector3 half = new Vector3(tile.extents.x, WallProbeHeight * 0.5f, tile.extents.z);
-            int count = physics.OverlapBox(center, half, Overlaps, Quaternion.identity, ~0,
-                QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(physics.OverlapBox(center, half, Overlaps, Quaternion.identity, ~0,
+                QueryTriggerInteraction.Ignore), 512, "설치 간격·관통 검사");
             for (int i = 0; i < count; i++)
             {
                 Collider other = Overlaps[i];
@@ -419,7 +511,7 @@ namespace GetOut.Interaction.Network
                 return false; // 레이어가 없는 씬 — 검사 없음(시야·바닥 측정과 같은 후퇴)
             }
             Vector3 center = point + normal * (radius + clearance);
-            int count = physics.OverlapSphere(center, radius, Overlaps, mask, QueryTriggerInteraction.Ignore);
+            int count = PhysicsBufferWatch.Check(physics.OverlapSphere(center, radius, Overlaps, mask, QueryTriggerInteraction.Ignore), 512, "설치 간격·관통 검사");
             for (int i = 0; i < count; i++)
             {
                 Collider other = Overlaps[i];
