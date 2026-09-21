@@ -116,7 +116,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.029023642, y: 0.029023642, z: 0.029023642}
+  m_LocalScale: {x: 0.046437826, y: 0.046437826, z: 0.046437826}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 3432961223426584881}
@@ -200,10 +200,17 @@ MonoBehaviour:
     m_Bits: 0
   _sightProbeHeight: 1
   _ReplicatedElapsedSeconds: 0
+  _ReplicatedTotalSeconds: 0
+  _AttemptId: 0
   _PlacementId: 0
   _KindState: 0
   _IsArmed:
     RawValue: 0
+  _IsRevealed:
+    RawValue: 0
+  _TriggerCount: 0
+  _OwnerActorId: 0
+  _ArmingRemainingState: 0
 --- !u!114 &8364316002624242000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -236,7 +243,7 @@ SphereCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Radius: 1.38
+  m_Radius: 2.208
   m_Center: {x: 0, y: 0.3, z: 0}
 --- !u!54 &4668152896642291483
 Rigidbody:

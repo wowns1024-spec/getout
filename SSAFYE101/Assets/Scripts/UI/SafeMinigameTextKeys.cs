@@ -17,6 +17,8 @@ namespace GetOut.UI
         public const string StageLock = "safe.stage.lock";
         public const string StageOpen = "safe.stage.open";
         public const string StageStep = "safe.stage.step";        // "{0}/3"
+        // 아래 셋과 1단계의 미스·기록 키는 2026-09-20 시안에서 화면에서 내렸다. 값은 여전히 피드로 오고
+        // 번역도 그대로 있어, 다시 그리기로 하면 View 에서 붙이기만 하면 된다 — 그래서 지우지 않는다.
         public const string BeepLabel = "safe.beep.label";
         public const string ReleaseHint = "safe.release.hint";
         public const string TeamHint = "safe.team.hint";

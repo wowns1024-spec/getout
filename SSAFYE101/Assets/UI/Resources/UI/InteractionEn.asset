@@ -114,6 +114,66 @@ MonoBehaviour:
     m_Localized: "\xB7 Free teammate"
     m_Metadata:
       m_Items: []
+  - m_Id: 1813183753211904
+    m_Localized: "\xB7 Tranquilizer gun"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960640
+    m_Localized: "\xB7 Taser"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960641
+    m_Localized: "\xB7 Scissors"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960642
+    m_Localized: Might help a teammate who is tied up.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960643
+    m_Localized: "\xB7 Crowbar"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960644
+    m_Localized: Might help with cracking the safe.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960645
+    m_Localized: "\xB7 Lockpick"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960646
+    m_Localized: "\xB7 Frying pan"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960647
+    m_Localized: The world's finest cooking tool.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960648
+    m_Localized: "\xB7 Baseball bat"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960649
+    m_Localized: A baseball bat, for self-defense.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960650
+    m_Localized: "\xB7 Cable tie"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960651
+    m_Localized: Might work on a knocked-out thief.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960652
+    m_Localized: Use crowbar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1813183790960653
+    m_Localized: Skips one stage. The crowbar is used up.
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

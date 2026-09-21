@@ -116,7 +116,12 @@ namespace GetOut.Interaction.Network
         // <b>이 값은 프리팹(InteractionSystems)에 적혀 있다.</b> [SerializeField] 인데 파일에
         // 없으면 유니티가 아티팩트에 구워 둔 옛 기본값을 계속 써서, 여기만 고치면 안 먹는다.
         [SerializeField] private float _trapStumbleSeconds = 0.3f;
-        [SerializeField] private float _bananaDetectionRadius = 0.5f;
+        // <b>감지를 넓혔다</b>(사용자 지시 2026-09-21 "바나나 트리거 늘려"). 실물 트리거가
+        // 반경 0.30m(지름 0.6m)라 전 함정 중 가장 좁았고, 피해도 넉백뿐이라 밟히지 않으면
+        // 한 칸을 쓸 이유가 없었다 — 자리값 계산에서 꼴찌였다. 레고와 같은 급(지름 1.2m)으로
+        // 올린다. 진실은 프리팹의 트리거 구이고(PlacedTrap_Banana, 0.30 → 0.60) 이 값은
+        // 그것을 못 찾았을 때의 후퇴값이라 같이 맞춰 둔다.
+        [SerializeField] private float _bananaDetectionRadius = 0.6f;
         [SerializeField] private float _bananaArmingSeconds = 1f;
         [SerializeField] private float _bananaKnockbackMeters = 6f;
 
@@ -183,21 +188,42 @@ namespace GetOut.Interaction.Network
         // 않으므로, 다섯 번은 서로 다른 함정 다섯 개를 뜻한다(동시 설치 한도 16). 접근과
         // 쿨다운을 지불하는 근접 무기와 서열이 뒤집히지 않는 것은 피해 크기가 아니라
         // 이 빈도 제약이 잡아 준다.
-        [SerializeField] private float _flourHitDamage = 10f;
+        [SerializeField] private float _flourHitDamage = 15f;
 
-        // 함정 명중 피해 — 밸런스 조정 (사용자 확정 2026-09-18). 밀가루는 20 -> 10 으로 내렸고
-        // 나머지 셋은 0 이던 것을 연다. 넷 다 <b>밟는(맞는) 순간</b>의 피해다.
+        // 함정 명중 피해 — 밸런스 조정 (사용자 확정 2026-09-18). 넷 다 <b>밟는(맞는) 순간</b>의 피해다.
+        //
+        // <b>2026-09-21 재조정</b>: 집주인이 너무 약하다는 실기 결론에서 함정 피해를 한 단계 올렸다
+        // (레고 5→20, 주먹 10→15, 밀가루 10→15, 바운스 15→20, 붕괴 0→25). 같은 판에서 함정은
+        // <b>한 자리에서 세 번만</b> 일하게 됐으므로(TrapUseLimit) 총량이 아니라 한 방의 무게로
+        // 값을 옮긴 것이다 — 도둑 체력 100 기준, 함정 둘을 밟으면 방망이 한 대 값이 된다.
+        //
+        // <b>레고가 가장 세다.</b> 감지 구가 0.54m 로 가장 작아 "밟기 어려운 대신 비싸다"를 값으로
+        // 준 것이다(사용자 확정 2026-09-21 "크기 작은 대신 하이리스크 하이리턴"). 넘어짐(0.7배
+        // 3초)도 그대로 남는다.
         //
         // ⚠️ <b>레고는 원문과 어긋나는 값이다.</b> GAME_RULES 273행이 "직접 피해나 완전 기절은
-        // 주지 않는다"라고 적고 있고, 그래서 여기가 0 이었다. 5 는 그 문장을 바꾸는 결정이므로
-        // 기획 쪽에 원문 개정이 필요하다 — 코드만 바꿔 두면 다음 사람이 273행을 근거로 되돌린다.
-        [SerializeField] private float _legoHitDamage = 5f;
-        [SerializeField] private float _punchHitDamage = 10f;
+        // 주지 않는다"라고 적고 있고, 그래서 여기가 0 이었다. 20 은 그 문장을 크게 바꾸는
+        // 결정이므로 기획 쪽에 원문 개정이 필요하다 — 코드만 바꿔 두면 다음 사람이 273행을
+        // 근거로 되돌린다.
+        [SerializeField] private float _legoHitDamage = 20f;
+        [SerializeField] private float _punchHitDamage = 15f;
+
+        // 바닥 붕괴의 <b>최초 발동</b> 피해(사용자 확정 2026-09-21 "처음 걸릴 때는 데미지 주고
+        // 이미 붕괴된 바닥은 그냥 바닥 떨어지는 거니 데미지 안 주는 거고").
+        //
+        // 「최초만」을 따로 세지 않는다 — 한 번 꺼지면 감지 구가 토큰 크기로 잠들어
+        // (FloorCollapseView.NarrowRootSphere) 두 번째 사람은 <b>발동시키지 않고</b> 그냥 뚫린
+        // 구멍에 빠진다. 규칙이 이미 그 모양이라 값만 얹으면 된다.
+        //
+        // 낙하 거리가 자리마다 갈린다는 예전 반론(실측 2026-09-11, 1.5~4m 315곳 / 4~8m 197곳)은
+        // 「낙하 자체를 피해로 환산하지 말자」는 뜻이었다. 이 값은 낙하 피해가 아니라 <b>밟은
+        // 순간의 피해</b>라 자리에 따라 달라지지 않는다.
+        [SerializeField] private float _collapseHitDamage = 30f;
 
         // 바운스는 <b>천장에 부딪히는 순간</b>의 피해다(사용자 확정 2026-09-18 "박치기가 피해다").
         // 밟는 순간에는 0 이고, 위가 뚫려 있으면(야외·뚫린 홀) 접촉을 못 찾아 피해도 기절도 없다 —
         // TrapEffect.LaunchStunDamage 로 실려 기절과 같은 자리에서 적용된다.
-        [SerializeField] private float _bounceHitDamage = 15f;
+        [SerializeField] private float _bounceHitDamage = 20f;
         // 함정에 당한 직후 잠깐 못 움직이는 길이. <b>종류별 값이 아니라 하나를 공유한다.</b>
         //
         // 밀가루는 뒤집어써서, 바운스 패드는 천장에 박혀서 — 원인은 달라도 결과는 "잠깐
@@ -212,6 +238,14 @@ namespace GetOut.Interaction.Network
         // 길이는 속박 홀드(3초)보다 짧게 둔다. 그래야 밟자마자 묶이는 체포 사슬이 열리지
         // 않는다 — 함정 피해가 단독으로 기절에 도달하지 않는다는 선과 같은 이유다.
         [SerializeField] private float _trapStaggerSeconds = 1f;
+        // <b>한 자리에서 몇 번까지 일하는가</b>(사용자 확정 2026-09-21 "작동 3번되면 사라지게 하자,
+        // 4번 되기 전에 회수할 수 있다 치고"). 회수해 다시 깔면 횟수는 처음부터다 — 새 기록이라
+        // 그렇게 된다. 바닥 붕괴만 빠진다(TrapDefinition.MaxActivations 주석).
+        //
+        // 상수로 둔다: 종류마다 다르게 할 이유가 아직 없고, 프리팹 인스펙터로 흩어 두면
+        // 「세 번」이 종류별로 어긋난다.
+        private const int TrapUseLimit = 3;
+
         [SerializeField] private float _slimeDetectionRadius = 0.5f;
         [SerializeField] private float _slimeArmingSeconds = 1f;
         [SerializeField] private float _slimeMoveSpeedMultiplier = 0.5f;
@@ -238,7 +272,11 @@ namespace GetOut.Interaction.Network
         [SerializeField] private float _meleeCastRadius = 0.5f;
         [SerializeField] private float _fryingPanReuseSeconds = 0.35f;
         [SerializeField] private float _baseballBatReuseSeconds = 1.2f;
-        [SerializeField] private float _fryingPanDamage = 25f;
+        // 프라이팬 15 · 방망이 35(사용자 확정 2026-09-21). 도둑 넷이 한 번씩 휘둘러도
+        // 집주인(도둑 수 비례 HP)이 즉사하지 않는 선이 방망이 35 이고, 프라이팬은 그 40%대로
+        // 「주운 무기」와 「집에서 잡히는 무기」의 서열을 둔다. 재사용이 0.35초(방망이 1.2초)라
+        // 초당 피해는 프라이팬이 약 1.5배다 — 난타와 한 방의 갈림이 값의 전부다.
+        [SerializeField] private float _fryingPanDamage = 15f;
         [SerializeField] private float _baseballBatDamage = 35f;
         // 무기별 — 팬은 난타라 작게, 방망이는 한 방이라 크게(집주인이 도둑을 자기 함정 쪽으로 민다).
         [SerializeField] private float _fryingPanKnockbackMeters = 1.0f;
@@ -247,7 +285,10 @@ namespace GetOut.Interaction.Network
         // 설치 지점 측정 조정값 — 시선 사거리·주변 탐색 반경·관통 검사 여유. 규칙 값이 아니라 "어떻게 재는가"라
         // TrapPlacementSettings와 따로 둔다. Host 사이트 소스와 클라이언트 미리보기가 같은 값을 읽는다.
         [SerializeField] private float _trapAimRange = 4f;
-        [SerializeField] private float _trapSiteSearchRadius = 3f;
+        // <b>가장 큰 설치 금지 여유보다 커야 한다.</b> 이 반경으로 주변 콜라이더를 모아 금지 영역을
+        // 판정하므로, 금고의 3m 고리를 담으려면 그보다 넓어야 한다(2026-09-21: 3 → 4).
+        // 타일 스냅은 이 값을 쓰지 않는다 — 제 상수를 따로 둔다(TrapSiteProbe.TileSnapRadiusMeters).
+        [SerializeField] private float _trapSiteSearchRadius = 4f;
         [SerializeField] private float _trapObstructionClearance = 0.05f;
 
         public float KnockbackSpeedPerMeter => _knockbackSpeedPerMeter;
@@ -579,7 +620,7 @@ namespace GetOut.Interaction.Network
             CarSeats = new CarSeats(new CarEscapeSettings(_carDepartureHoldSeconds, _maxInteractDistance, _carSeatCount));
             MoneyBag = new MoneyBagLedger(Restraints, new MoneyBagSettings(_repickupBlockSeconds, _maxInteractDistance));
             WeaponSettings weaponSettings = new WeaponSettings(
-                tranquilizerAmmo: 6, taserAmmo: 3, sleepSeconds: 5f, disableSeconds: 3f,
+                tranquilizerAmmo: 6, taserAmmo: 5, sleepSeconds: 5f, disableSeconds: 3f,
                 _tranquilizerRange, _taserRange, _rangedReuseSeconds,
                 _fryingPanReach, _baseballBatReach, _meleeCastRadius, _fryingPanReuseSeconds, _baseballBatReuseSeconds,
                 _fryingPanDamage, _baseballBatDamage,
@@ -626,7 +667,8 @@ namespace GetOut.Interaction.Network
                     damage: _legoHitDamage,
                     dropsMoneyBag: true,
                     consumedOnTrigger: false,
-                    incapacitationSeconds: _trapStumbleSeconds)));
+                    incapacitationSeconds: _trapStumbleSeconds),
+                maxActivations: TrapUseLimit));
             // 바나나 — 넉백 축의 첫 인스턴스. 둔화·피해 없이 밀어내기만 한다.
             TrapCatalog.Register(new TrapDefinition(
                 TrapKind.Banana,
@@ -641,7 +683,8 @@ namespace GetOut.Interaction.Network
                     damage: 0f,
                     dropsMoneyBag: true,
                     consumedOnTrigger: false,
-                    knockbackDistanceMeters: _bananaKnockbackMeters)));
+                    knockbackDistanceMeters: _bananaKnockbackMeters),
+                maxActivations: TrapUseLimit));
             // 슬라임 — 두 국면을 다 가진 첫 함정이고, 두 국면의 값이 같다. 겹침 보고가 매 틱
             // 들어오고 소모되지 않으므로 "위에 있는 동안 둔화"가 지속시간 갱신으로 성립한다.
             // 효과 시간을 짧게 둔 이유가 그것이다.
@@ -681,7 +724,8 @@ namespace GetOut.Interaction.Network
                 TrapSurfaceKind.Floor,
                 _slimeArmingSeconds,
                 slimeTrigger,
-                slimeLinger));
+                slimeLinger,
+                maxActivations: TrapUseLimit));
             // 주먹 기계 — 벽에서 가로로 민다. 밀려난 곳에 무엇이 있느냐가 이 함정의 값이라
             // (좁은 복도면 반대편 벽, 계단 옆이면 굴러떨어짐, 붕괴 구멍 옆이면 빠짐) 넉백을
             // 근접 무기보다 세게 잡았다. 기절은 주지 않는다 — 미는 것으로 끝내야 밀려난 곳이
@@ -722,12 +766,14 @@ namespace GetOut.Interaction.Network
                     knockbackDistanceMeters: _punchKnockbackMeters,
                     knockbackOrigin: TrapKnockbackOrigin.SurfaceNormal,
                     incapacitationSeconds: _punchStunSeconds),
-                rearmSeconds: _punchRearmSeconds));
-            // 바닥 붕괴 — 밟으면 그 자리 타일이 꺼진다. 효과 축은 거의 비어 있다: 떨어지는 것은
-            // 피해자에게 적용하는 값이 아니라 월드가 바뀐 결과이고, 중력이 알아서 한다.
+                rearmSeconds: _punchRearmSeconds,
+                maxActivations: TrapUseLimit));
+            // 바닥 붕괴 — 밟으면 그 자리 타일이 꺼진다. 떨어지는 것은 피해자에게 적용하는 값이
+            // 아니라 월드가 바뀐 결과이고, 중력이 알아서 한다.
             //
-            // 낙하 피해를 넣지 않는다 — 실측(2026-09-11) 낙하 거리가 1.5~4m 315곳, 4~8m 197곳으로
-            // 갈려서 피해를 붙이면 같은 함정의 값이 맵 자리마다 달라진다. 떨어진다는 것 자체가 대가다.
+            // <b>밟은 순간의 피해는 연다</b>(_collapseHitDamage 주석). 낙하 자체를 피해로 환산하지
+            // 않는다는 예전 결론은 그대로다 — 이 값은 자리와 무관한 발동 피해이고, 두 번째부터는
+            // 감지 구가 잠들어 발동하지 않으므로 자연히 「최초 발동만」이 된다.
             //
             // RequiresSpaceBelow — 떨어질 곳이 없는 자리(최하층·야외)에는 깔 수 없다.
             // 비소모다: 뚫린 구멍이 남는 것이 이 함정의 지속 효과이고, 장부에 기록이 남아야
@@ -742,7 +788,7 @@ namespace GetOut.Interaction.Network
                     moveSpeedMultiplier: 1f,
                     effectSeconds: 0f,
                     incapacitationOnTrigger: IncapacitationKind.None,
-                    damage: 0f,
+                    damage: _collapseHitDamage,
                     dropsMoneyBag: true,
                     consumedOnTrigger: false,
                     // 운반자만 떨어지고 화물은 구멍 테두리에 남는다 — 층을 가르는 것이
@@ -786,7 +832,8 @@ namespace GetOut.Interaction.Network
                     damage: 0f,
                     dropsMoneyBag: false,
                     consumedOnTrigger: false),
-                rearmSeconds: _flourCloudSeconds));
+                rearmSeconds: _flourCloudSeconds,
+                maxActivations: TrapUseLimit));
             // 바운스 패드 — 밟은 도둑이 수직으로 발사되어 천장에 부딪히고 기절한 채 떨어진다(기획 확정).
             //
             // 효과 축이 둘로 갈린다: 발동 틱에는 <b>발사만</b> 하고(행동 불가 없음 — 있으면 Player가 "행동 불가 중
@@ -821,7 +868,8 @@ namespace GetOut.Interaction.Network
                     // 접촉을 못 찾고 창이 지나 기절도 피해도 없이 내려온다.
                     launchStunDamage: _bounceHitDamage,
                     incapacitationSeconds: _bounceTriggerStunSeconds),
-                rearmSeconds: _bounceRearmSeconds));
+                rearmSeconds: _bounceRearmSeconds,
+                maxActivations: TrapUseLimit));
             TrapActivation = new TrapActivationRule(TrapPlacements, TrapCatalog, MoneyBag, Restraints);
         }
 

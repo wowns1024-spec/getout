@@ -1095,12 +1095,13 @@ namespace GetOut.Interaction.Network
                     continue; // 경기에서 빠진 몸은 대상도 가림도 아니다 — 총알이 지나간다
                 }
                 AimHits[kept] = AimHits[i];
-                AimKinds[kept] = AimClassification.Ranged(avatar != null);
+                AimKinds[kept] = AimClassification.Ranged(avatar != null, IsCarShell(AimHits[i].Collider));
                 AimDistances[kept] = AimHits[i].Distance;
                 kept++;
             }
             count = kept;
-            return AimSelection.SelectFirst(AimKinds, count);
+            int pick = AimSelection.SelectFirst(AimKinds, count);
+            return IsPickThroughCarValid(pick) ? pick : -1;
         }
 
         // 눈에서 시선 방향으로 구 캐스트(두께 MeleeCastRadius, 사거리 = 무기별 원점 간 거리) — "한 번 휘둘렀을 때 판정 순서상
@@ -1122,7 +1123,8 @@ namespace GetOut.Interaction.Network
             int center = ClassifyMelee(_aim.CastAll(0f, reach, ~0, QueryTriggerInteraction.Ignore, AimHits), attackerRole, weaponKind, reach);
             occlusion = AimSelection.OcclusionDistance(AimKinds, AimDistances, center);
             count = ClassifyMelee(_aim.CastAll(castRadius, reach, ~0, QueryTriggerInteraction.Ignore, AimHits), attackerRole, weaponKind, reach);
-            return AimSelection.SelectFirst(AimKinds, AimDistances, count, occlusion);
+            int pick = AimSelection.SelectFirst(AimKinds, AimDistances, count, occlusion);
+            return IsPickThroughCarValid(pick) ? pick : -1;
         }
 
         // 근접 목록 분류 — 몸은 유효성으로, 환경은 막힘으로. 사거리는 공격자 원점에서 상대 원점까지의 거리로 잰다(다른 규칙의 유효
@@ -1143,7 +1145,7 @@ namespace GetOut.Interaction.Network
                 }
                 bool valid = isBody && TryResolveHit(attackerRole, weaponKind, avatar, out _, out _);
                 AimHits[kept] = AimHits[i];
-                AimKinds[kept] = AimClassification.Melee(isBody, valid);
+                AimKinds[kept] = AimClassification.Melee(isBody, valid, IsCarShell(AimHits[i].Collider));
                 AimDistances[kept] = AimHits[i].Distance;
                 kept++;
             }
@@ -1167,6 +1169,53 @@ namespace GetOut.Interaction.Network
         }
 
         // 히트한 콜라이더가 속한 아바타 — 피해를 받을 수 있는(IDamageable, Player 계약) 네트워크 오브젝트만 몸이다.
+        // <b>자동차 껍데기인가.</b> 탈출차 루트에 상자 콜라이더 하나가 차 전체를 감싸고 있어
+        // (EscapeCar.prefab) 그것이 조준을 막으면 탑승자에게는 아무것도 닿지 않는다.
+        private static bool IsCarShell(Collider collider)
+        {
+            return collider != null && collider.GetComponentInParent<NetworkCarAuthority>() != null;
+        }
+
+        // <b>차를 뚫고 고른 몸이면 탑승자여야 한다.</b>
+        //
+        // 껍데기를 통과로 바꾸면 차를 엄폐물로 쓴 사람까지 뚫린다 — 그건 규칙에 없다. 고른 몸
+        // 앞에 껍데기가 있었으면 그 몸이 <b>타고 있는 사람</b>일 때만 유효하다.
+        //
+        // 탑승 사실은 Host 는 장부에서, 다른 피어는 피해자 아바타의 복제 좌석 번호(IsSeated)에서
+        // 읽는다 — 십자선과 판정이 같은 답을 내야 하는데 장부는 Host 것이다.
+        private bool IsPickThroughCarValid(int pick)
+        {
+            if (pick <= 0)
+            {
+                return true;   // 못 골랐거나 첫 히트 — 앞을 가린 것이 없다
+            }
+            bool throughCar = false;
+            for (int i = 0; i < pick; i++)
+            {
+                if (IsCarShell(AimHits[i].Collider))
+                {
+                    throughCar = true;
+                    break;
+                }
+            }
+            if (!throughCar)
+            {
+                return true;
+            }
+            NetworkObject avatar = AvatarOf(AimHits[pick].Collider);
+            return avatar != null && IsAboardBody(avatar);
+        }
+
+        private bool IsAboardBody(NetworkObject avatar)
+        {
+            if (HasStateAuthority && _context != null)
+            {
+                return _context.CarSeats.IsAboard(ActorIds.From(avatar.InputAuthority));
+            }
+            InteractionInputRelay relay = avatar.GetComponent<InteractionInputRelay>();
+            return relay != null && relay.IsSeated;
+        }
+
         private static NetworkObject AvatarOf(Collider collider)
         {
             if (collider == null)
@@ -1695,8 +1744,20 @@ namespace GetOut.Interaction.Network
 
         private static readonly RaycastHit[] GroundHits = new RaycastHit[8];
 
+        // 마스크 밖 면을 바닥으로 볼 최소 기울기. 서 있을 수 있는 경사(45°)까지만 받는다.
+        private const float FloorNormalDot = 0.7f;
+
         // 바닥 = 마스크 레이어(기본 Environment) 또는 Terrain. 마당·도로는 Environment가 아니라
         // 지형까지 바닥으로 보지 않으면 집 밖에서는 아무것도 내려놓을 수 없다(실측 2026-09-04).
+        //
+        // ★ <b>규약 밖의 바닥도 바닥이다</b>(사용자 지적 2026-09-21: "축구장에서 도구 줍고 버리면 사라지더라").
+        // 대기방(Lobby.unity)은 에셋팩 스타디움으로 세운 씬이라 바닥이 전부 Default 레이어다 — 씬 안에
+        // Environment(레이어 3)가 <b>하나도 없다</b>. 그러면 여기서 바닥을 못 찾아 놓기가 NoValidGround로
+        // 막히고, 실물이 안 생기니 손에 든 것이 사라진 것처럼 보인다.
+        //
+        // 그래서 <b>마스크로 아무것도 못 찾았을 때만</b> 위를 보는 단단한 면(법선 y ≥ 0.7, 약 45°)을
+        // 바닥으로 받는다. 마스크 바닥이 하나라도 있으면 예전 그대로라 본게임은 한 줄도 달라지지 않고,
+        // 법선 조건이 벽면을 거르며, 벽 속으로 넣는 것은 이전대로 IsReachable이 막는다.
         private bool TryRaycastDown(Vector3 from, int mask, out Vector3 point)
         {
             Vector3 origin = from + Vector3.up * _groundProbeHeight;
@@ -1704,18 +1765,41 @@ namespace GetOut.Interaction.Network
             int count = PhysicsBufferWatch.Check(Runner.GetPhysicsScene().Raycast(origin, Vector3.down, GroundHits, _groundProbeHeight + _groundProbeDepth,
                 ~0, QueryTriggerInteraction.Ignore), 8, "발밑 지점 검사");
             float best = float.MaxValue;
+            float bestSolid = float.MaxValue;
+            Vector3 solidPoint = default;
             point = default;
             for (int i = 0; i < count; i++)
             {
                 Collider hit = GroundHits[i].collider;
-                bool isFloor = ((1 << hit.gameObject.layer) & mask) != 0 || hit is TerrainCollider;
-                if (isFloor && GroundHits[i].distance < best)
+                if (hit == null || hit.transform.IsChildOf(transform))
                 {
-                    best = GroundHits[i].distance;
-                    point = GroundHits[i].point;
+                    continue;   // 내 몸은 바닥이 아니다
+                }
+                bool isFloor = ((1 << hit.gameObject.layer) & mask) != 0 || hit is TerrainCollider;
+                if (isFloor)
+                {
+                    if (GroundHits[i].distance < best)
+                    {
+                        best = GroundHits[i].distance;
+                        point = GroundHits[i].point;
+                    }
+                }
+                else if (GroundHits[i].distance < bestSolid && GroundHits[i].normal.y >= FloorNormalDot)
+                {
+                    bestSolid = GroundHits[i].distance;
+                    solidPoint = GroundHits[i].point;
                 }
             }
-            return best < float.MaxValue;
+            if (best < float.MaxValue)
+            {
+                return true;
+            }
+            if (bestSolid < float.MaxValue)
+            {
+                point = solidPoint;
+                return true;
+            }
+            return false;
         }
 
         // --- 십자선 상태 (입력 권한자 피어, 매 프레임) ---
@@ -2075,9 +2159,12 @@ namespace GetOut.Interaction.Network
                     aimPoint = AimHits[0].Point;
                 }
             }
+            // 바닥 장비만 종류를 싣는다 — UI 가 「· 장비」 대신 실제 이름을 그린다. 실물 어댑터의 Kind 는
+            // 복제되는 값이라 입력 권한자 클라이언트에서 그대로 읽는다.
+            EquipmentKind groundKind = aimed is NetworkGroundItemAuthority ground ? ground.Kind : default;
             return new AimState(true, interactable, hasWeapon, weapon, target, distance, targetId, aimPoint,
                 aimed != null ? aimed.Interactable : InteractableKind.None, aimed != null ? aimed.InteractableId : 0,
-                InteractableDenyOf(aimed, role));
+                InteractableDenyOf(aimed, role), groundKind);
         }
 
         /// <summary>
