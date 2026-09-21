@@ -252,6 +252,23 @@ namespace GetOut.Interaction.Network
                 {
                     continue;
                 }
+                // <b>파티클은 함정의 모양이 아니다 — 그리고 비어 있으면 원점을 가리킨다.</b>
+                //
+                // 밀가루 포대에 Burst·Cloud·Halo 세 파티클이 달려 있는데, 입자가 하나도 없는 동안
+                // ParticleSystemRenderer.bounds 는 <b>월드 원점에 크기 0</b>인 상자다(유니티 동작,
+                // 실측 2026-09-21). 그것을 Encapsulate 하면 이 상자가 <b>함정에서 월드 원점까지</b>
+                // 늘어난다 — 실측한 프리팹에서 16×51×2.2m 가 나왔다.
+                //
+                // 그러면 가림 판정이 겨누는 상자 가운데가 <b>천장이 아니라 바닥 속 어딘가</b>가 되어
+                // 언제나 막힌 것으로 읽혔다. 눈앞의 밀가루가 계속 주황색이던 이유가 이것이다
+                // (사용자 스크린샷 2026-09-21 12:02, 회수 프롬프트까지 떠 있는데 빛났다).
+                //
+                // 빈 상자는 어떤 렌더러든 같은 사고를 내므로 크기로도 한 번 거른다.
+                if (renderers[i] is ParticleSystemRenderer
+                    || renderers[i].bounds.size.sqrMagnitude <= 0.0000001f)
+                {
+                    continue;
+                }
                 if (any)
                 {
                     box.Encapsulate(renderers[i].bounds);
