@@ -124,7 +124,7 @@ namespace GetOut.Interaction.Tests
         public void 원거리의_최대_탄은_설정_종류_기본값이다()
         {
             Assert.AreEqual(6, Slot(EquipmentKind.TranquilizerGun, 1, true, 6).MaxAmmo);
-            Assert.AreEqual(3, Slot(EquipmentKind.TaserGun, 1, true, 3).MaxAmmo);
+            Assert.AreEqual(5, Slot(EquipmentKind.TaserGun, 1, true, 5).MaxAmmo);   // 2026-09-21: 3 → 5
         }
 
         [Test]
@@ -171,7 +171,7 @@ namespace GetOut.Interaction.Tests
         {
             var ledger = new WeaponAmmoLedger(WeaponSettings.Default);
             var taser = new EquipmentItem(1, EquipmentKind.TaserGun, true);
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < WeaponSettings.Default.TaserAmmo; i++)
             {
                 Assert.IsTrue(ledger.TryConsume(in taser));
             }

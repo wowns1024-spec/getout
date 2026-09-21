@@ -91,6 +91,9 @@ namespace GetOut.Interaction.Network
         [UnityEngine.Serialization.FormerlySerializedAs("_initialLegoCount")]
         [SerializeField] private int _initialTrapCountPerKind = DefaultInitialTrapCountPerKind;
 
+        // 도둑 한 명당 마취총 탄약(사용자 확정 2026-09-21 "3x 도둑수"). 1대4 면 12발이다.
+        [SerializeField, Min(1)] private int _tranquilizerAmmoPerThief = 3;
+
         // 집주인이 들고 시작하는 케이블타이(사용자 확정 2026-09-21). 맵에서 줍는 8개와 별개다 —
         // 첫 체포까지 맵을 뒤지지 않아도 되게 하는 시작 자원이고, 최대 중첩에 걸리면 그만큼만 든다.
         [SerializeField, Min(0)] private int _initialCableTies = 2;
@@ -290,6 +293,15 @@ namespace GetOut.Interaction.Network
             else
             {
                 Debug.LogWarning("[NetworkMatchSpawner] 종료 판정 어댑터가 없다 — 명부가 서지 않는다", this);
+            }
+
+            // <b>마취총 탄창은 도둑 수에 비례한다</b>(사용자 확정 2026-09-21 "3x 도둑수").
+            // 잡아야 할 사람이 늘면 재울 기회도 같이 늘어야 한다 — 집주인 체력이 도둑 수를
+            // 따라가는 것과 같은 축이다. 명부가 선 <b>직후, 무기를 쥐여 주기 전</b>이 이 값을
+            // 정할 자리다(탄약은 첫 발사 때 이 용량으로 채워진다).
+            if (thieves.Count > 0)
+            {
+                _context.WeaponAmmo.TranquilizerAmmoOverride = _tranquilizerAmmoPerThief * thieves.Count;
             }
 
             for (int i = 0; i < roster.Count; i++)
