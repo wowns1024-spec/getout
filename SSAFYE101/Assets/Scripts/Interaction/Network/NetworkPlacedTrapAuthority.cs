@@ -449,7 +449,8 @@ namespace GetOut.Interaction.Network
                         IgnoreTrapBodiesNear(ref pending, avatar, head);
                         SetCeilingPassing(avatar, true);   // 밟는 순간부터 켜져 있다 — 재확인
                         pending.EndTick = Runner.Tick + Mathf.Max(1, Mathf.RoundToInt(LaunchWatchSeconds * Runner.TickRate));
-                        if (pending.TriggerStun > 0f)
+                        if (pending.TriggerStun > 0f
+                            && Context.AcceptsStatus(ActorIds.From(pending.Victim), IncapacitationKind.Disabled))
                         {
                             damageable.ApplyIncapacitation(IncapacitationKind.Disabled, pending.TriggerStun, DamageSourceKind.Trap);
                             Context.IncapacitationCauses.NoteApplied(ActorIds.From(pending.Victim),
@@ -591,13 +592,17 @@ namespace GetOut.Interaction.Network
         // 행동 불가 + 진행 중 행위 취소 + 천장 자국. markPoint 는 타일 <b>아래</b>의 점이어야 한다(각 피어가 위로 재어 타일을 찾는다).
         private void ApplyLaunchStun(PlayerRef victim, IDamageable damageable, float seconds, float damage, Vector3 markPoint)
         {
-            damageable.ApplyIncapacitation(IncapacitationKind.Disabled, seconds, DamageSourceKind.Trap);
-            // 원인은 「바운스 천장 박치기」다 — Kind 로 적는다. 여기 오는 종류는 Bounce 하나뿐이지만
-            // 값을 손으로 쓰지 않는 쪽이 대응표를 한 자리(TrapCauseMapping)로 지킨다.
-            Context.IncapacitationCauses.NoteApplied(ActorIds.From(victim), IncapacitationKind.Disabled,
-                TrapCauseMapping.CauseOf(Kind));
-            Context.HostCancelActorActions(victim,
-                HoldReasonMapping.ToCancelReason(HoldDenyReason.ActorIncapacitated, IncapacitationKind.Disabled));
+            // 기절보다 낮은 단계는 체력 층이 버리므로 원인·취소도 같이 건너뛴다(Context.AcceptsStatus 주석).
+            if (Context.AcceptsStatus(ActorIds.From(victim), IncapacitationKind.Disabled))
+            {
+                damageable.ApplyIncapacitation(IncapacitationKind.Disabled, seconds, DamageSourceKind.Trap);
+                // 원인은 「바운스 천장 박치기」다 — Kind 로 적는다. 여기 오는 종류는 Bounce 하나뿐이지만
+                // 값을 손으로 쓰지 않는 쪽이 대응표를 한 자리(TrapCauseMapping)로 지킨다.
+                Context.IncapacitationCauses.NoteApplied(ActorIds.From(victim), IncapacitationKind.Disabled,
+                    TrapCauseMapping.CauseOf(Kind));
+                Context.HostCancelActorActions(victim,
+                    HoldReasonMapping.ToCancelReason(HoldDenyReason.ActorIncapacitated, IncapacitationKind.Disabled));
+            }
             // <b>박치기 피해는 여기에서만 난다.</b> 이 함수는 천장 접촉을 확인한 뒤에만 불리므로,
             // 위가 뚫려 있으면 도달하지 않는다 — 「천장이 없으면 피해도 없다」가 구조로 지켜진다.
             //
@@ -785,8 +790,11 @@ namespace GetOut.Interaction.Network
             if (damageable is ILaunchHang chained)
             {
                 chained.ApplyHang(pending.Seconds);
-                damageable.ApplyIncapacitation(IncapacitationKind.Disabled,
-                    Mathf.Max(pending.Seconds, pending.TriggerStun), DamageSourceKind.Trap);
+                if (Context.AcceptsStatus(ActorIds.From(pending.Victim), IncapacitationKind.Disabled))
+                {
+                    damageable.ApplyIncapacitation(IncapacitationKind.Disabled,
+                        Mathf.Max(pending.Seconds, pending.TriggerStun), DamageSourceKind.Trap);
+                }
                 Context.LaunchHang.Begin(ActorIds.From(pending.Victim),
                     Context.MatchElapsedSeconds + pending.Seconds);
                 pending.EndTick = Runner.Tick
@@ -1123,6 +1131,16 @@ namespace GetOut.Interaction.Network
             {
                 return;   // 아직 닿을 명중이 남았다
             }
+            // <b>비행 중인 사람이 있으면 기다린다.</b> 마지막 발동(사용 한도)의 박치기까지 이 감시가
+            // 끝내야 한다 — 재무장 3초만 기다리면 떠오르기(최대 3초)·상승(최대 3초)이 그보다 길어
+            // 천장에 닿기 전에 사라지고, Despawned 가 감시를 걷으면서 박치기 피해·기절·천장 자국이
+            // 전부 빠진다(사용자 지적 2026-09-22 "2번 박치기까지 진행되고 사라지게"). 감시는 천장
+            // 접촉·시간 초과 어느 쪽으로든 스스로 비므로 영영 기다리지는 않는다 — 천장이 없는 자리도
+            // 시간 초과로 비고 소멸이 이어진다(사용 횟수는 발동 시점에 장부가 이미 셌다).
+            if (_pendingLaunchStuns.Count > 0)
+            {
+                return;
+            }
             if (_despawnAtMatchSeconds >= 0f)
             {
                 if (Context == null || Context.MatchElapsedSeconds < _despawnAtMatchSeconds)
@@ -1430,7 +1448,8 @@ namespace GetOut.Interaction.Network
                 {
                     _despawnAtMatchSeconds = Context.MatchElapsedSeconds + linger;
                 }
-                if (_pendingImpacts.Count > 0)
+                // 비행 감시도 명중과 같이 기다린다(TickDeferredDespawn 주석) — 마지막 발동의 박치기가 빠지지 않게.
+                if (_pendingImpacts.Count > 0 || _pendingLaunchStuns.Count > 0)
                 {
                     _despawnWhenImpactsLand = true;
                 }
@@ -1572,7 +1591,9 @@ namespace GetOut.Interaction.Network
             }
             // 행동 축. 지속시간은 정의가 따로 적은 값을 쓴다 — 안 적었으면 이동 축과 같다
             // (무기 경로가 이미 쓰는 문법: InteractionInputRelay 의 effect.IncapacitationSeconds).
-            if (effect.IncapacitationOnTrigger != IncapacitationKind.None)
+            // 기절보다 낮은 단계는 체력 층이 버리므로 원인·취소도 같이 건너뛴다(Context.AcceptsStatus 주석).
+            if (effect.IncapacitationOnTrigger != IncapacitationKind.None
+                && Context.AcceptsStatus(ActorIds.From(victim), effect.IncapacitationOnTrigger))
             {
                 damageable.ApplyIncapacitation(effect.IncapacitationOnTrigger, effect.IncapacitationSeconds, DamageSourceKind.Trap);
                 // 무엇에 당했는지 적어 둔다 — 개인 상태 표시가 읽는다(-452). 종류(Disabled)만으로는
@@ -1672,7 +1693,9 @@ namespace GetOut.Interaction.Network
             // 발사 축(바운스 패드) — 수직 초기 속도를 Player 에 넘긴다(넉백과 다른 통로: 넉백은 지수 감쇠라 포물선이
             // 안 나온다). 기절·수면·행동 불가 중이면 Player 가 버린다. 행동 불가는 지금 걸지 않고 정점 시각에 건다 —
             // 같은 틱에 걸면 Player 가 "행동 불가 중 발사"로 보고 버린다(TrapEffect.LaunchStunWindowSeconds 주석).
-            if (effect.Launches)
+            // 기절·수면 중에는 쏘아 올리지 않는다(Context.IsKnockbackImmune 주석) — Player 는 발사를 버리지 않고
+            // 보류했다가 회복 첫 틱에 쏘므로, 여기서 걸러야 「일어나자마자 천장에 박힘」이 안 생긴다.
+            if (effect.Launches && !Context.IsKnockbackImmune(ActorIds.From(victim)))
             {
                 damageable.ApplyLaunch(effect.LaunchUpwardSpeed);
                 // <b>비행이 시작됐다</b>고 장부에 적는다 — 상승·매달림·낙하가 한 사건이라는 사실.

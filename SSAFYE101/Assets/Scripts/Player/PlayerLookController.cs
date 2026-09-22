@@ -251,9 +251,29 @@ namespace GetOut.Player
                 r.shadowCastingMode = mode;
         }
 
+        // <b>Camera.enabled 만 바꾸면 혼자서는 못 이긴다.</b> 이 프로젝트는 Fusion PeerMode 가 Multiple 이라
+        // 네트워크 오브젝트의 Renderer·AudioListener·Camera·Canvas·Light 마다 RunnerVisibilityLink 가 붙고,
+        // 가시성이 다시 평가될 때마다(다른 오브젝트 스폰·디스폰 등) 링크가 자기 DefaultState 를 컴포넌트에
+        // 도로 써 넣는다. -480 으로 1인칭을 오브젝트 대신 Camera 컴포넌트로 끄게 되자 그 길이 열렸다 —
+        // 기절해 3인칭인 채로 함정 하나만 깔려도 1인칭 Camera 가 되살아나 두 카메라가 같은 depth 로 겹쳤다
+        // (테스터 보고 2026-09-22 "기절 시 3인칭인데 갑자기 1인칭이 된다"). 바닥 타일 렌더러가 되살아나던
+        // 것과 같은 병이고 처방도 같다(Interaction 의 FloorTileVisual.SetVisible): 링크가 있으면 링크에게
+        // 말하고 DefaultState 까지 바꿔 재평가를 견딘다.
+        //
+        // 링크는 <b>이 카메라의 것</b>이어야 한다 — Main Camera 오브젝트에는 AudioListener 의 링크도 같이
+        // 붙어 있어, 첫 링크를 잡으면 카메라 대신 리스너를 꺼 기절 내내 소리가 죽는다(-480 의 그 병).
         private static void SetCameraEnabled(Camera camera, bool value)
         {
             if (camera == null) return;   // 미배선은 Spawned에서 이미 에러로 알렸다 — 여기서 또 찍지 않는다
+            foreach (RunnerVisibilityLink link in camera.GetComponents<RunnerVisibilityLink>())
+            {
+                if (link.Component == camera)
+                {
+                    link.DefaultState = value;
+                    link.SetEnabled(value);
+                    return;
+                }
+            }
             camera.enabled = value;
         }
 

@@ -188,14 +188,19 @@ namespace GetOut.Interaction.Network
         // 않으므로, 다섯 번은 서로 다른 함정 다섯 개를 뜻한다(동시 설치 한도 16). 접근과
         // 쿨다운을 지불하는 근접 무기와 서열이 뒤집히지 않는 것은 피해 크기가 아니라
         // 이 빈도 제약이 잡아 준다.
-        [SerializeField] private float _flourHitDamage = 15f;
+        [SerializeField] private float _flourHitDamage = 10f;
 
         // 함정 명중 피해 — 밸런스 조정 (사용자 확정 2026-09-18). 넷 다 <b>밟는(맞는) 순간</b>의 피해다.
         //
         // <b>2026-09-21 재조정</b>: 집주인이 너무 약하다는 실기 결론에서 함정 피해를 한 단계 올렸다
-        // (레고 5→20, 주먹 10→15, 밀가루 10→15, 바운스 15→20, 붕괴 0→25). 같은 판에서 함정은
+        // (레고 5→20, 주먹 10→15, 밀가루 10→15, 바운스 15→20, 붕괴 0→30). 같은 판에서 함정은
         // <b>한 자리에서 세 번만</b> 일하게 됐으므로(TrapUseLimit) 총량이 아니라 한 방의 무게로
         // 값을 옮긴 것이다 — 도둑 체력 100 기준, 함정 둘을 밟으면 방망이 한 대 값이 된다.
+        //
+        // <b>2026-09-22 일괄 -5</b>(사용자 확정 "함정 데미지 있는 것들 일괄 5씩 깎아"): 레고 15, 주먹 10,
+        // 밀가루 10, 붕괴 25. 바운스는 같은 날 한 번 더 내려 <b>10</b>이다(사용자 확정 "바운스패드도 10").
+        // 서열은 그대로다 — 레고가 여전히 가장 세고 붕괴는 최초 발동만.
+        // 값의 진실은 InteractionSystems 프리팹이고 여기 기본값은 그 사본이다(둘을 같이 옮긴다).
         //
         // <b>레고가 가장 세다.</b> 감지 구가 0.54m 로 가장 작아 "밟기 어려운 대신 비싸다"를 값으로
         // 준 것이다(사용자 확정 2026-09-21 "크기 작은 대신 하이리스크 하이리턴"). 넘어짐(0.7배
@@ -205,8 +210,8 @@ namespace GetOut.Interaction.Network
         // 주지 않는다"라고 적고 있고, 그래서 여기가 0 이었다. 20 은 그 문장을 크게 바꾸는
         // 결정이므로 기획 쪽에 원문 개정이 필요하다 — 코드만 바꿔 두면 다음 사람이 273행을
         // 근거로 되돌린다.
-        [SerializeField] private float _legoHitDamage = 20f;
-        [SerializeField] private float _punchHitDamage = 15f;
+        [SerializeField] private float _legoHitDamage = 15f;
+        [SerializeField] private float _punchHitDamage = 10f;
 
         // 바닥 붕괴의 <b>최초 발동</b> 피해(사용자 확정 2026-09-21 "처음 걸릴 때는 데미지 주고
         // 이미 붕괴된 바닥은 그냥 바닥 떨어지는 거니 데미지 안 주는 거고").
@@ -218,12 +223,12 @@ namespace GetOut.Interaction.Network
         // 낙하 거리가 자리마다 갈린다는 예전 반론(실측 2026-09-11, 1.5~4m 315곳 / 4~8m 197곳)은
         // 「낙하 자체를 피해로 환산하지 말자」는 뜻이었다. 이 값은 낙하 피해가 아니라 <b>밟은
         // 순간의 피해</b>라 자리에 따라 달라지지 않는다.
-        [SerializeField] private float _collapseHitDamage = 30f;
+        [SerializeField] private float _collapseHitDamage = 25f;
 
         // 바운스는 <b>천장에 부딪히는 순간</b>의 피해다(사용자 확정 2026-09-18 "박치기가 피해다").
         // 밟는 순간에는 0 이고, 위가 뚫려 있으면(야외·뚫린 홀) 접촉을 못 찾아 피해도 기절도 없다 —
         // TrapEffect.LaunchStunDamage 로 실려 기절과 같은 자리에서 적용된다.
-        [SerializeField] private float _bounceHitDamage = 20f;
+        [SerializeField] private float _bounceHitDamage = 10f;
         // 함정에 당한 직후 잠깐 못 움직이는 길이. <b>종류별 값이 아니라 하나를 공유한다.</b>
         //
         // 밀가루는 뒤집어써서, 바운스 패드는 천장에 박혀서 — 원인은 달라도 결과는 "잠깐
@@ -244,7 +249,10 @@ namespace GetOut.Interaction.Network
         //
         // 상수로 둔다: 종류마다 다르게 할 이유가 아직 없고, 프리팹 인스펙터로 흩어 두면
         // 「세 번」이 종류별로 어긋난다.
-        private const int TrapUseLimit = 3;
+        //
+        // <b>2026-09-22 두 번으로</b>(사용자 확정 "3회 사용 시 사라지는 거를 2회로 줄여"). 바운스는 두 번째
+        // 박치기가 끝난 뒤에 사라진다 — 실물 소멸이 비행 감시를 기다린다(NetworkPlacedTrapAuthority.TickDeferredDespawn).
+        private const int TrapUseLimit = 2;
 
         [SerializeField] private float _slimeDetectionRadius = 0.5f;
         [SerializeField] private float _slimeArmingSeconds = 1f;
@@ -541,6 +549,25 @@ namespace GetOut.Interaction.Network
         {
             get => _incapacitationSource ?? _noIncapacitation;
             set => _incapacitationSource = value;
+        }
+
+        // <b>기절 중 덮어쓰기 방지.</b> 체력 층(HealthCalculator.ApplyIncapacitation)은 지금 상태보다 낮은
+        // 단계를 버린다 — 기절(KnockedOut) 위에 테이저·함정의 행동 불가(Disabled)는 걸리지 않는다. 그런데
+        // 이쪽 원인 장부(IncapacitationCauses)와 진행 중 행위 취소는 그 거부를 모르고 그대로 적어, 기절해
+        // 누운 도둑이 테이저·함정에 닿으면 화면 상태가 "행동 불가·테이저"로 바뀌고 남은 시간 표시가 어긋났다
+        // (사용자 지적 2026-09-22 "기절 중엔 덮어씌워지면 안 되지"). 체력 층과 같은 잣대(같은 단계 이상만
+        // 받는다)로 미리 거른다 — 조회는 복제 상태라 Host 판정 지점에서 그대로 읽힌다.
+        public bool AcceptsStatus(int actorId, IncapacitationKind kind)
+        {
+            return !IncapacitationSource.TryGetIncapacitation(actorId, out IncapacitationKind current) || kind >= current;
+        }
+
+        // "기절·수면 중에는 넉백을 받지 않는다"의 잣대를 발사(바운스)에도 쓴다 — Player 는 기절 중 발사를
+        // 버리지 않고 보류했다가 회복 첫 틱에 쏘아 올려, 일어나자마자 천장에 박는 그림이 됐다.
+        public bool IsKnockbackImmune(int actorId)
+        {
+            return IncapacitationSource.TryGetIncapacitation(actorId, out IncapacitationKind current)
+                && HealthRules.IsKnockbackImmune(current);
         }
 
         // 설치 지점 공급자 — 실측(조준 레이캐스트·표면 분류·좌표 잠금)은 배치 입력 해석이
