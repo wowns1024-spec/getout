@@ -487,8 +487,7 @@ namespace GetOut.Interaction.Network
                         {
                             // 타일은 없는데 머리가 천장 물건(램프·샹들리에)에 닿았다 — 박치기로 끝. 기절·피해는 주고
                             // 구멍·매달림은 없다(사용자 확정 2026-09-22). 통과 플래그는 밟는 순간 켜 두었으니 여기서 접는다.
-                            if (BounceCeilingView.TryFindCeilingTile(physics, head, CeilingContactMeters, CeilingTileMaxSpan,
-                                    out _, out Vector3 bump, acceptCeilingProps: true))
+                            if (TryFindCeilingPropContact(physics, head, out Vector3 bump))
                             {
                                 SetCeilingPassing(avatar, false);
                                 SetCollision(in pending, true);
@@ -895,6 +894,26 @@ namespace GetOut.Interaction.Network
 
         // 통과시킬 높이 띠를 적는다 — 뚫는 슬래브 두께에 위아래 여유를 조금 준다.
         // 띠가 비어 있으면(0,0) 릴레이는 허리 위 전부를 후보로 보므로, 타일을 찾은 그 순간 채운다.
+        // 머리 주변에 천장 물건(램프·샹들리에)이 닿아 있는가 — 중심선 한 줄로는 갓의 비스듬한 면을 놓친다
+        // (경사면 법선이 아랫면 기준을 간신히 넘거나 못 넘는다). 접촉 반경 안의 겹침으로 잡는다.
+        private static bool TryFindCeilingPropContact(PhysicsScene physics, Vector3 head, out Vector3 point)
+        {
+            int count = PhysicsBufferWatch.Check(physics.OverlapSphere(head, CeilingContactMeters, CeilingScratch, ~0,
+                QueryTriggerInteraction.Ignore), 256, "머리 위 천장 물건 접촉");
+            for (int i = 0; i < count; i++)
+            {
+                Collider found = CeilingScratch[i];
+                if (!BounceCeilingView.IsCeilingProp(found))
+                {
+                    continue;
+                }
+                point = head;   // 오목 메시는 ClosestPoint 를 지원하지 않는다 — 머리 자리를 접촉점으로 쓴다
+                return true;
+            }
+            point = head;
+            return false;
+        }
+
         private static void SetPassBand(NetworkObject avatar, Collider tile)
         {
             if (avatar == null || tile == null)

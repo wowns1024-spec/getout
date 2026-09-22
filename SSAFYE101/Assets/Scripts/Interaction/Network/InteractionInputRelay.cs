@@ -598,6 +598,13 @@ namespace GetOut.Interaction.Network
                     {
                         continue;   // 발판·낮은 물건 — 밟고 서 있는 것은 통과시키지 않는다
                     }
+                    // 천장에 매달린 두꺼운 물건(램프·샹들리에)은 통과시키지 않는다 — 머리를 찧고 끝나는 상대다
+                    // (사용자 확정 2026-09-22). 띠가 정해지기 전에는 허리 위 전부를 통과시키던 탓에 램프를 뚫고
+                    // 올라가 위층 타일에 구멍을 냈다(실측 T2). 얇은 천장 판·위층 바닥은 그대로 통과한다.
+                    if (BounceCeilingView.IsCeilingProp(found))
+                    {
+                        continue;
+                    }
                     if (PassBandMaxY > PassBandMinY
                         && (found.bounds.max.y < PassBandMinY || found.bounds.min.y > PassBandMaxY))
                     {

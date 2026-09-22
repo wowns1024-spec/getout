@@ -649,7 +649,15 @@ namespace GetOut.Interaction.Network
 
         // 천장 표시뿐인 물건을 "판"으로 봐 주는 두께 상한(m). 욕실 천장 판 0.26, 2층 천장 판 0.63 은 판이고
         // 램프 1.4 는 물건이다.
-        private const float CeilingSlabMaxThickness = 0.7f;
+        public const float CeilingSlabMaxThickness = 0.7f;
+
+        // 천장 표시뿐인 <b>두꺼운 물건</b>(램프·샹들리에)인가 — 타일도 판도 아닌, 머리를 찧고 끝나는 상대.
+        public static bool IsCeilingProp(Collider collider)
+        {
+            return collider != null && !collider.isTrigger
+                && TrapSurface.Resolve(collider) == TrapSurfaceKind.Ceiling
+                && collider.bounds.size.y > CeilingSlabMaxThickness;
+        }
 
         // 머리 위로 가장 가까운 아랫면 — 바닥 타일이거나 천장 표시뿐인 물건. floorTilesOnly 면 후자는 건너뛴다.
         private static bool TryFindCeilingContact(PhysicsScene physics, Vector3 from, float range, float maxTileSpan,
