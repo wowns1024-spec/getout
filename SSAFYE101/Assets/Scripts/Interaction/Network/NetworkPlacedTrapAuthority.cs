@@ -485,6 +485,17 @@ namespace GetOut.Interaction.Network
                         if (!BounceCeilingView.TryFindCeilingTile(physics, head, CeilingApproachMeters,
                                 CeilingTileMaxSpan, out Collider tile, out _))
                         {
+                            // 타일은 없는데 머리가 천장 물건(램프·샹들리에)에 닿았다 — 박치기로 끝. 기절·피해는 주고
+                            // 구멍·매달림은 없다(사용자 확정 2026-09-22). 통과 플래그는 밟는 순간 켜 두었으니 여기서 접는다.
+                            if (BounceCeilingView.TryFindCeilingTile(physics, head, CeilingContactMeters, CeilingTileMaxSpan,
+                                    out _, out Vector3 bump, acceptCeilingProps: true))
+                            {
+                                SetCeilingPassing(avatar, false);
+                                SetCollision(in pending, true);
+                                _pendingLaunchStuns.RemoveAt(i);
+                                ApplyLaunchStun(pending.Victim, damageable, pending.Seconds, pending.Damage, bump);
+                                continue;
+                            }
                             continue;   // 짝이 없거나(야외·뚫린 홀) 아직 멀다
                         }
                         pending.Tile = tile;
@@ -580,7 +591,10 @@ namespace GetOut.Interaction.Network
                     continue;
                 }
                 // ② 매달리기 지원 없음 — 아랫면에 닿는 순간 기절.
-                if (!BounceCeilingView.TryFindCeilingTile(physics, head, CeilingContactMeters, CeilingTileMaxSpan, out _, out _))
+                // 접촉만은 천장 물건(램프·샹들리에)도 받는다 — 머리를 찧으면 기절·피해는 그대로다. 구멍·매달림은
+                // 타일이 있을 때만 생기므로(접근 단계·HostRecordHole 은 기본 답을 쓴다) 물건에는 박치기로 끝난다.
+                if (!BounceCeilingView.TryFindCeilingTile(physics, head, CeilingContactMeters, CeilingTileMaxSpan, out _, out _,
+                        acceptCeilingProps: true))
                 {
                     continue;   // 아직 올라가는 중
                 }
