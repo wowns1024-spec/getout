@@ -1325,7 +1325,8 @@ namespace GetOut.Interaction.Network
                 return;
             }
             HoldCancelReason cancelReason = HoldCancelReason.Damaged;
-            if (effect.Incapacitation != IncapacitationKind.None)
+            // 기절보다 낮은 단계(테이저·마취)는 체력 층이 버리므로 원인·취소도 같이 건너뛴다(Context.AcceptsStatus 주석).
+            if (effect.Incapacitation != IncapacitationKind.None && _context.AcceptsStatus(victimId, effect.Incapacitation))
             {
                 damageable.ApplyIncapacitation(effect.Incapacitation, effect.IncapacitationSeconds, DamageSourceKind.OwnerAttack);
                 // 무엇에 당했는지는 여기서만 안다 — Player 에게 넘기는 DamageSourceKind 는 OwnerAttack

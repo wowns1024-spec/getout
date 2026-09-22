@@ -249,7 +249,10 @@ namespace GetOut.Interaction.Network
         //
         // 상수로 둔다: 종류마다 다르게 할 이유가 아직 없고, 프리팹 인스펙터로 흩어 두면
         // 「세 번」이 종류별로 어긋난다.
-        private const int TrapUseLimit = 3;
+        //
+        // <b>2026-09-22 두 번으로</b>(사용자 확정 "3회 사용 시 사라지는 거를 2회로 줄여"). 바운스는 두 번째
+        // 박치기가 끝난 뒤에 사라진다 — 실물 소멸이 비행 감시를 기다린다(NetworkPlacedTrapAuthority.TickDeferredDespawn).
+        private const int TrapUseLimit = 2;
 
         [SerializeField] private float _slimeDetectionRadius = 0.5f;
         [SerializeField] private float _slimeArmingSeconds = 1f;
@@ -546,6 +549,25 @@ namespace GetOut.Interaction.Network
         {
             get => _incapacitationSource ?? _noIncapacitation;
             set => _incapacitationSource = value;
+        }
+
+        // <b>기절 중 덮어쓰기 방지.</b> 체력 층(HealthCalculator.ApplyIncapacitation)은 지금 상태보다 낮은
+        // 단계를 버린다 — 기절(KnockedOut) 위에 테이저·함정의 행동 불가(Disabled)는 걸리지 않는다. 그런데
+        // 이쪽 원인 장부(IncapacitationCauses)와 진행 중 행위 취소는 그 거부를 모르고 그대로 적어, 기절해
+        // 누운 도둑이 테이저·함정에 닿으면 화면 상태가 "행동 불가·테이저"로 바뀌고 남은 시간 표시가 어긋났다
+        // (사용자 지적 2026-09-22 "기절 중엔 덮어씌워지면 안 되지"). 체력 층과 같은 잣대(같은 단계 이상만
+        // 받는다)로 미리 거른다 — 조회는 복제 상태라 Host 판정 지점에서 그대로 읽힌다.
+        public bool AcceptsStatus(int actorId, IncapacitationKind kind)
+        {
+            return !IncapacitationSource.TryGetIncapacitation(actorId, out IncapacitationKind current) || kind >= current;
+        }
+
+        // "기절·수면 중에는 넉백을 받지 않는다"의 잣대를 발사(바운스)에도 쓴다 — Player 는 기절 중 발사를
+        // 버리지 않고 보류했다가 회복 첫 틱에 쏘아 올려, 일어나자마자 천장에 박는 그림이 됐다.
+        public bool IsKnockbackImmune(int actorId)
+        {
+            return IncapacitationSource.TryGetIncapacitation(actorId, out IncapacitationKind current)
+                && HealthRules.IsKnockbackImmune(current);
         }
 
         // 설치 지점 공급자 — 실측(조준 레이캐스트·표면 분류·좌표 잠금)은 배치 입력 해석이
