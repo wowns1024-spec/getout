@@ -293,9 +293,13 @@ namespace GetOut.Interaction.Network
         [Networked] public int BasicWeaponItemIdState { get; private set; }
         [Networked] public byte BasicWeaponKindState { get; private set; }
         [Networked] public byte BasicWeaponAmmoState { get; private set; }
+        // 최대 탄약도 복제한다 — 마취총은 명부가 선 뒤 도둑 수 × 3 으로 정해져(Host 장부) 클라이언트
+        // 설정값(6)과 다르다. 잔탄만 보내면 HUD 가 3/6·12/6 을 그린다(사용자 지적 2026-09-22).
+        [Networked] public byte BasicWeaponMaxAmmoState { get; private set; }
         [Networked] public int FreeSlotItemIdState { get; private set; }
         [Networked] public byte FreeSlotKindState { get; private set; }
         [Networked] public byte FreeSlotAmmoState { get; private set; }
+        [Networked] public byte FreeSlotMaxAmmoState { get; private set; }
 
         // 좌석 조회(IInteractionStateQuery, Core) — Player 가 탑승 중 아바타를 좌석으로 옮기는 자리다.
         // 자리를 못 찾으면 제자리를 답한다 — 아바타가 원점으로 순간이동하는 것보다 그 자리에 서 있는 편이 낫다.
@@ -398,6 +402,9 @@ namespace GetOut.Interaction.Network
             HeldItemHandView.GetOrAttach(gameObject);
             // 1인칭 팔 — 같은 이유로 자동 부착이다. 안에서 입력 권한자인지 가리고, 아니면 스스로 꺼진다.
             FirstPersonArmsView.GetOrAttach(gameObject);
+            // 총구 섬광·탄선 — 같은 이유로 자동 부착이다. 모든 피어에서 돈다:
+            // 공격 순번이 복제 상태라 남이 쏘는 것도 내 화면에 보여야 한다.
+            MuzzleFlashView.GetOrAttach(gameObject);
             // UI가 보내는 요청을 받는다(입력 권한자만).
             SubscribeUiRequests(true);
             if (!HasStateAuthority)
@@ -1061,6 +1068,14 @@ namespace GetOut.Interaction.Network
             if (_aim == null)
             {
                 _aim = AimProbe.GetOrAttach(gameObject);
+            }
+            // <b>대기방 축구공</b>은 피해자가 아니라 맞고 날아가는 물건이다(사용자 요청 2026-09-21).
+            // 명중 판정 앞에 두되 흐름을 끊지 않는다 — 공을 맞혀도 스윙은 평소대로 이어진다.
+            // 본게임 씬에는 공이 없어 ActiveCount 가 0 이고, 그러면 물리 질의 없이 바로 돌아선다.
+            if (LobbyBall.ActiveCount > 0 && !WeaponUseRule.IsRanged(weapon.Kind))
+            {
+                LobbyBall.TryKick(Runner.GetPhysicsScene(), _aim.Origin, _aim.Direction,
+                    weapon.Kind == EquipmentKind.BaseballBat);
             }
             NetworkObject victim = WeaponUseRule.IsRanged(weapon.Kind)
                 ? FindRangedVictim(_context.WeaponRule.Settings.RangeFor(weapon.Kind))
@@ -1775,6 +1790,10 @@ namespace GetOut.Interaction.Network
                 {
                     continue;   // 내 몸은 바닥이 아니다
                 }
+                if (LobbyBall.ActiveCount > 0 && hit.GetComponentInParent<LobbyBall>() != null)
+                {
+                    continue;   // 굴러다니는 공은 바닥이 아니다 — 위에 놓으면 공만 굴러가고 물건이 뜬다
+                }
                 bool isFloor = ((1 << hit.gameObject.layer) & mask) != 0 || hit is TerrainCollider;
                 if (isFloor)
                 {
@@ -1790,16 +1809,25 @@ namespace GetOut.Interaction.Network
                     solidPoint = GroundHits[i].point;
                 }
             }
-            if (best < float.MaxValue)
-            {
-                return true;
-            }
-            if (bestSolid < float.MaxValue)
+            // <b>둘 중 가까운 쪽이 바닥이다.</b>
+            //
+            // 예전에는 마스크 바닥이 하나라도 있으면 그것을 무조건 썼다. 그런데 지형은
+            // 레이어와 무관하게 바닥으로 치므로(위 isFloor), <b>지형 위에 얹힌 판</b>이
+            // 마스크에 없으면 판을 건너뛰고 저 아래 지형을 고른다.
+            //
+            // 축구장이 그 모양이었다 — 잔디판은 y 1.73, 지형은 y 0. 그래서 대기방에서
+            // 버린 물건이 <b>잔디 밑 1.7m에 묻혔다</b>(2026-09-21 실측 로그:
+            // "바닥측정 자리=(1823.65, 0.00, ...)"). 장부도 스폰도 정상이라 사라진 것처럼
+            // 보였을 뿐이다.
+            //
+            // 거리로 고르면 실내는 예전 그대로다(지형이 없다). 야외도 그대로다(지형이
+            // 곧 가장 가까운 바닥이다). 달라지는 것은 이 경우뿐이다.
+            if (bestSolid < best)
             {
                 point = solidPoint;
                 return true;
             }
-            return false;
+            return best < float.MaxValue;
         }
 
         // --- 십자선 상태 (입력 권한자 피어, 매 프레임) ---
@@ -2001,19 +2029,19 @@ namespace GetOut.Interaction.Network
                 return;
             }
             WeaponSettings settings = _context.WeaponRule.Settings;
-            EquipmentSlotView basic = SlotViewOf(BasicWeaponItemIdState, BasicWeaponKindState, BasicWeaponAmmoState, true, in settings);
-            EquipmentSlotView free = SlotViewOf(FreeSlotItemIdState, FreeSlotKindState, FreeSlotAmmoState, false, in settings);
+            EquipmentSlotView basic = SlotViewOf(BasicWeaponItemIdState, BasicWeaponKindState, BasicWeaponAmmoState, BasicWeaponMaxAmmoState, true);
+            EquipmentSlotView free = SlotViewOf(FreeSlotItemIdState, FreeSlotKindState, FreeSlotAmmoState, FreeSlotMaxAmmoState, false);
             WeaponLoadoutFeed.Publish(SceneHandle, new WeaponLoadout(true, HeldSlot, in basic, in free), this);
         }
 
-        private static EquipmentSlotView SlotViewOf(int itemId, byte kindState, byte ammoState, bool isBasicIssue, in WeaponSettings settings)
+        private static EquipmentSlotView SlotViewOf(int itemId, byte kindState, byte ammoState, byte maxAmmoState, bool isBasicIssue)
         {
             if (itemId == 0 || kindState == 0)
             {
                 return EquipmentSlotView.Empty;
             }
             var item = new EquipmentItem(itemId, (EquipmentKind)(kindState - 1), isBasicIssue);
-            return EquipmentSlotView.Of(in item, ammoState, in settings);
+            return EquipmentSlotView.Of(in item, ammoState, maxAmmoState);
         }
 
         // 무기 두 칸 복제(Host, 틱 앞과 입력 처리 뒤) — 바뀔 때만 쓴다. 잔탄은 장부에서 읽는다 — Host 가 발사를
@@ -2024,33 +2052,40 @@ namespace GetOut.Interaction.Network
             int actorId = ActorIds.From(Object.InputAuthority);
             EquipmentItem basic = default;
             bool hasBasic = _context != null && _context.Equipment.TryGetBasicWeapon(actorId, out basic);
-            SlotStateOf(hasBasic, in basic, out int basicId, out byte basicKind, out byte basicAmmo);
+            SlotStateOf(hasBasic, in basic, out int basicId, out byte basicKind, out byte basicAmmo, out byte basicMax);
             if (BasicWeaponItemIdState != basicId) { BasicWeaponItemIdState = basicId; }
             if (BasicWeaponKindState != basicKind) { BasicWeaponKindState = basicKind; }
             if (BasicWeaponAmmoState != basicAmmo) { BasicWeaponAmmoState = basicAmmo; }
+            if (BasicWeaponMaxAmmoState != basicMax) { BasicWeaponMaxAmmoState = basicMax; }
 
             EquipmentItem free = default;
             bool hasFree = _context != null && _context.Equipment.TryGetDroppableItem(actorId, out free);
-            SlotStateOf(hasFree, in free, out int freeId, out byte freeKind, out byte freeAmmo);
+            SlotStateOf(hasFree, in free, out int freeId, out byte freeKind, out byte freeAmmo, out byte freeMax);
             if (FreeSlotItemIdState != freeId) { FreeSlotItemIdState = freeId; }
             if (FreeSlotKindState != freeKind) { FreeSlotKindState = freeKind; }
             if (FreeSlotAmmoState != freeAmmo) { FreeSlotAmmoState = freeAmmo; }
+            if (FreeSlotMaxAmmoState != freeMax) { FreeSlotMaxAmmoState = freeMax; }
         }
 
-        private void SlotStateOf(bool has, in EquipmentItem item, out int itemId, out byte kind, out byte ammo)
+        private void SlotStateOf(bool has, in EquipmentItem item, out int itemId, out byte kind, out byte ammo, out byte maxAmmo)
         {
             if (!has || item.ItemId == 0)
             {
                 itemId = 0;
                 kind = 0;
                 ammo = 0;
+                maxAmmo = 0;
                 return;
             }
             itemId = item.ItemId;
             kind = (byte)((int)item.Kind + 1);
             // 근접·도구는 장부가 int.MaxValue 를 답한다 — 탄약 개념이 없으니 0 으로 눕힌다.
-            ammo = WeaponUseRule.IsRanged(item.Kind)
+            bool ranged = WeaponUseRule.IsRanged(item.Kind);
+            ammo = ranged
                 ? (byte)Mathf.Clamp(_context.WeaponAmmo.Remaining(in item), 0, byte.MaxValue)
+                : (byte)0;
+            maxAmmo = ranged
+                ? (byte)Mathf.Clamp(_context.WeaponAmmo.Capacity(item.Kind), 0, byte.MaxValue)
                 : (byte)0;
         }
 
