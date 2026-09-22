@@ -109,6 +109,7 @@ MonoBehaviour:
   _matchElapsedSecondsStub: 330
   _IsOpen:
     RawValue: 0
+  _OpenerPosition: {x: 0, y: 0, z: 0}
 --- !u!114 &7275318447755382943
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -135,6 +136,10 @@ PrefabInstance:
     - target: {fileID: 318101485739333529, guid: 8443366242fa54c4895e91b6de6aee1a, type: 3}
       propertyPath: m_Name
       value: door_021
+      objectReference: {fileID: 0}
+    - target: {fileID: 318101485739333529, guid: 8443366242fa54c4895e91b6de6aee1a, type: 3}
+      propertyPath: m_Layer
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 1090380395078487331, guid: 8443366242fa54c4895e91b6de6aee1a, type: 3}
       propertyPath: m_LocalPosition.x

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace GetOut.Network
@@ -42,32 +42,38 @@ namespace GetOut.Network
         /// 종류를 로비에 띄우면 그 조항을 여기서 깨는 것이 된다.
         ///
         /// <para>
-        /// <b>지금은 셋이 맞다.</b> 티켓 190 이 병합돼 <c>Interaction/dev</c> 의
-        /// <c>NetworkMatchSpawner</c> 가 <c>foreach (TrapKind)</c> 로 <b>전 종류를
-        /// 각 4개씩</b> 지급한다. 종류는 티켓 172 로 <c>TrapKind</c> 에 들어간 셋이다.
+        /// <b>지금은 비어 있는 것이 맞다.</b> 인게임 지급은 <c>NetworkMatchSpawner</c> 하나뿐인데
+        /// 로비에는 그것이 없다 — 준비 시간이 없으니 아무도 함정을 받지 않는다. 위 규칙을 그대로
+        /// 따르면 목록은 비어야 한다.
         /// </para>
         ///
         /// <para>
-        /// <b><c>TrapKind</c> 가 늘면 여기도 늘려야 한다.</b> 저쪽은 <c>foreach</c> 라
-        /// 배선 없이 따라가는데 이 목록은 손으로 적은 사본이다. 어셈블리 방향이
-        /// Interaction → Network 라 enum 을 볼 수 없어서 그렇다.
+        /// <b>이 목록이 <c>TrapKind</c> 를 따라갈 필요는 이제 없다.</b> 예전에는 손으로 적은 사본이라
+        /// (어셈블리 방향이 Interaction → Network 라 enum 을 볼 수 없다) 종류가 늘 때 같이 늘려야 했고,
+        /// 그 사각지대를 <c>GetOut.Interaction.Tests</c> 가 「카탈로그 함정 식별자 = <c>TrapKind</c> 에서
+        /// <c>None</c> 을 뺀 전부」로 막았다(J3 합의 2026-09-03). 목록을 비우면서 그 고정도 「로비는
+        /// 함정을 싣지 않는다」로 뒤집었다 — 대조는 여전히 enum 을 소유한 쪽에 있다.
         /// </para>
         ///
         /// <para>
-        /// 그 사각지대는 <b>Interaction 쪽 테스트가 잡는다</b> —
-        /// <c>GetOut.Interaction.Tests</c> 가 <c>GetOut.Network</c> 를 참조해
-        /// 「카탈로그 함정 식별자 = <c>TrapKind</c> 에서 <c>None</c> 을 뺀 전부」를 고정한다
-        /// (J3 합의 2026-09-03). <c>None</c> 은 「없음」을 뜻하는 0 값이라 지급도 되지 않는다 —
-        /// 저쪽 <c>foreach</c> 도 그것만 <c>continue</c> 로 건너뛴다.
-        /// <b>대조를 베끼는 쪽이 아니라 바꾸는 쪽에 두는 것이다</b> — enum 을 고치는
-        /// 사람의 테스트가 깨져야 그 사람이 안다. 반대로 두면 정작 알아야 할 쪽이 조용하다.
+        /// <b>로비에 함정을 되살릴 때는 그 테스트와 계약 12.6 이 함께 움직인다.</b> 둘 중 하나만 고치면
+        /// 목록과 근거가 어긋난 채 남는다.
         /// </para>
         /// </summary>
         private static readonly string[] TrapIds =
         {
-            "Lego",   // 밟는 순간 발동하고 소모된다
-            "Banana", // 넉백 — 밟는 순간 발동하고 소모된다
-            "Slime",  // 체류형 둔화 — 소모되지 않고 겹쳐 있는 동안 갱신된다
+            // <b>비어 있는 것이 지금의 사실이다</b>(사용자 확정 2026-09-20).
+            //
+            // 로비에서 함정을 깔지 않기로 했다(2026-09-18) — 축구장 바닥에 표면 분류(TrapSurface)가
+            // 없어 설치가 전부 InvalidTrapSurface 로 거부되고, 붕괴는 타일과 낙차까지 요구한다.
+            // 자유 칸은 근접 무기(방망이)가 대신 채운다.
+            //
+            // 위 문단이 이 목록의 규칙("병합된 인게임 지급과 같은 것만 적는다")을 그대로 따른 결과다 —
+            // <b>로비에서는 아무도 함정을 지급받지 않는다.</b> 지급은 NetworkMatchSpawner 뿐이고 로비에는
+            // 그것이 없다. 일곱 줄을 남겨 두면 UI 가 쓸 수 없는 함정 HUD·휠을 그린다(2026-09-20 실기).
+            //
+            // <b>되살릴 때는 두 곳이 같이 움직인다.</b> LobbyLoadoutCatalogConsistencyTests 가 이 목록의
+            // 내용을 고정하고, 계약 12.6("로비 함정 최대 수량은 인게임 지급 수량과 같다")이 그 근거다.
         };
 
         /// <summary>

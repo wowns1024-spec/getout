@@ -20,8 +20,14 @@ namespace GetOut.Interaction.Network
             LayerMask sightBlockingLayers,
             float sightProbeHeight,
             float matchElapsedSeconds,
-            out ActorSnapshot snapshot)
+            out ActorSnapshot snapshot,
+            Vector3 sightTargetNormal = default,
+            Vector3? distanceOrigin = null,
+            bool distanceFromEye = false)
         {
+            // 대상점을 어느 방향으로 올려 쏠지. 기본은 월드 up(문·금고 등 바닥 원점 대상). 설치된 함정처럼 대상이
+            // 천장·벽에 붙으면 부착면 법선(방을 향한 쪽)을 넘겨 준다 — 안 그러면 목표점이 천장 위로 나가 천장에 막힌다.
+            Vector3 targetNormal = sightTargetNormal == Vector3.zero ? Vector3.up : sightTargetNormal;
             int actorId = ActorIds.From(player);
             // 거리 실측. 아바타가 없으면(접속 종료 등) 거리 무한대 → 거리 이탈로 수렴.
             float distance = float.MaxValue;
@@ -29,7 +35,20 @@ namespace GetOut.Interaction.Network
             if (runner.TryGetPlayerObject(player, out NetworkObject avatar) && avatar != null)
             {
                 Vector3 eye = avatar.transform.position + Vector3.up * sightProbeHeight;
-                distance = Vector3.Distance(avatar.transform.position, targetPosition);
+                // 거리를 재는 원점. 기본은 아바타 원점이고, 넘겨받으면 그 자리에서 잰다.
+                //
+                // ★ 천장 대상이 이 선택을 가른다. 아바타 원점은 발밑이라(S15P21E101-395 로 캡슐·모델·
+                // 카메라를 정렬한 뒤의 기준이다) 천장까지의 거리에는 눈높이가 통째로 얹힌다 —
+                // Game Main 실측 천장 중앙값 4.35m 가 발밑에서 4.35m, 눈에서 3.15m 다. 바닥 대상은
+                // 두 기준의 차이가 작지만 천장은 그 차이 하나로 판정이 뒤집힌다.
+                //
+                // 넘기는 곳은 함정 설치뿐이다(NetworkTrapPlacementAuthority). 조준이 눈에서 나가는데
+                // 판정만 발밑에서 재면 "조준선에는 잡히는데 설치는 거부"인 구간이 생긴다.
+                // 회수처럼 눈에서 조준해 고른 대상은 눈에서 재야 설치와 기준이 같아진다
+                // (distanceFromEye) — 발밑 기준이면 1층에서 천장 함정이 4.32m 로 잡혀 유효 거리 4m 를
+                // 넘겨 「설치는 되는데 회수는 거부」가 된다(실측 2026-09-20).
+                Vector3 distanceFrom = distanceOrigin ?? (distanceFromEye ? eye : avatar.transform.position);
+                distance = Vector3.Distance(distanceFrom, targetPosition);
                 // 시야 = 눈높이→대상 환경 장애물 라인캐스트. "플레이어 충돌체 제외" 기준은
                 // 마스크에 플레이어 레이어를 넣지 않는 것으로 표현한다. 빈 마스크면 통과값.
                 // 러너의 물리 씬으로 쏜다 — 멀티피어 모드는 러너마다 물리 씬이 따로라
@@ -38,7 +57,7 @@ namespace GetOut.Interaction.Network
                 // 대상점도 같은 높이로 올린다 — 어댑터의 transform.position은 바닥 원점(문 경첩·
                 // 금고 밑면)이라 눈높이에서 바닥점으로 내려 쏘면 바닥이나 대상 자기 몸에 걸린다.
                 // 대상 자신의 콜라이더(문짝·금고 몸체)는 시야를 막는 장애물이 아니다 — 무시한다.
-                hasLineOfSight = HasLineOfSight(runner, eye, targetPosition + Vector3.up * sightProbeHeight,
+                hasLineOfSight = HasLineOfSight(runner, eye, targetPosition + targetNormal * sightProbeHeight,
                     ignoreRoot, avatar.transform, sightBlockingLayers);
             }
 
@@ -73,7 +92,9 @@ namespace GetOut.Interaction.Network
 
         private static readonly RaycastHit[] SightHits = new RaycastHit[16];
 
-        private static bool HasLineOfSight(
+        // 시야 기준 한 곳 — 스냅샷과 근접 명중(릴레이)이 같은 기준을 쓴다: 플레이어 몸(ignoreRoot·actorRoot) 제외,
+        // 마스크 레이어(기본 Environment)의 장애물만 막는다.
+        public static bool HasLineOfSight(
             NetworkRunner runner, Vector3 eye, Vector3 target, Transform ignoreRoot, Transform actorRoot, LayerMask mask)
         {
             Vector3 toTarget = target - eye;

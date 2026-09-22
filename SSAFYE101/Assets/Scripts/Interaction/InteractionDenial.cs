@@ -21,6 +21,7 @@ namespace GetOut.Interaction
         public static InteractionDenial HoldBegin(HoldDenyReason reason) => new InteractionDenial(InteractionDenialKind.HoldBegin, (byte)reason);
         public static InteractionDenial HoldCanceled(HoldCancelReason reason) => new InteractionDenial(InteractionDenialKind.HoldCanceled, (byte)reason);
         public static InteractionDenial CarBoarding(CarBoardingDenyReason reason) => new InteractionDenial(InteractionDenialKind.CarBoarding, (byte)reason);
+        public static InteractionDenial CarDisembark(CarBoardingDenyReason reason) => new InteractionDenial(InteractionDenialKind.CarDisembark, (byte)reason);
         public static InteractionDenial DoorOperation(DoorOperationDenyReason reason) => new InteractionDenial(InteractionDenialKind.DoorOperation, (byte)reason);
         public static InteractionDenial EquipmentPickup(EquipmentPickupDenyReason reason) => new InteractionDenial(InteractionDenialKind.EquipmentPickup, (byte)reason);
         public static InteractionDenial EquipmentDrop(EquipmentDropDenyReason reason) => new InteractionDenial(InteractionDenialKind.EquipmentDrop, (byte)reason);
@@ -29,6 +30,7 @@ namespace GetOut.Interaction
         public static InteractionDenial SafeOperation(SafeOperationDenyReason reason) => new InteractionDenial(InteractionDenialKind.SafeOperation, (byte)reason);
         public static InteractionDenial TrapPlacement(HoldDenyReason reason) => new InteractionDenial(InteractionDenialKind.TrapPlacement, (byte)reason);
         public static InteractionDenial TrapPlacementCanceled(HoldCancelReason reason) => new InteractionDenial(InteractionDenialKind.TrapPlacementCanceled, (byte)reason);
+        public static InteractionDenial WeaponUse(WeaponUseDenyReason reason) => new InteractionDenial(InteractionDenialKind.WeaponUse, (byte)reason);
 
         // Kind에 맞는 사유 enum으로 되돌린다. 짝은 InteractionDenialKind 주석이 정한다.
         public T ReasonAs<T>() where T : struct, Enum => (T)Enum.ToObject(typeof(T), Code);

@@ -31,8 +31,11 @@ namespace GetOut.Network.Tests
         public void 인원이_부족하면_방장이_아니어도_인원_부족을_받는다()
         {
             // 계약이 요구하는 핵심 규칙이다. 순서를 뒤집으면 비방장에게는
-            // 영영 "당신은 방장이 아닙니다"만 뜨고 5명 안내를 볼 수 없다.
-            var players = MakePlayers(3);
+            // 영영 "당신은 방장이 아닙니다"만 뜨고 인원 안내를 볼 수 없다.
+            //
+            // ★ 인원을 3 에서 1 로 내렸다 (S15P21E101-459). 최소가 2 가 되어
+            // 3명은 더 이상 「부족」이 아니다 — 판정하는 규칙은 그대로고 경계만 옮겼다.
+            var players = MakePlayers(1);
 
             var reason = LobbyRules.EvaluateStartBlockedReason(
                 players, LobbyPhase.Waiting, Host, Other);
@@ -206,7 +209,7 @@ namespace GetOut.Network.Tests
 
             Assert.AreEqual("K7XM29", info.RoomCode);
             Assert.AreEqual(5, info.CurrentPlayerCount);
-            Assert.AreEqual(LobbyRules.RequiredPlayerCount, info.MaxPlayerCount);
+            Assert.AreEqual(LobbyRules.SessionCapacity, info.MaxPlayerCount);
             Assert.IsTrue(info.AllPlayersReady);
             Assert.IsTrue(info.HasDuplicatedHomeownerPreference);
         }
@@ -302,7 +305,7 @@ namespace GetOut.Network.Tests
         [Test]
         public void 요구_인원을_낮추면_그_이상에서_시작할_수_있다()
         {
-            // 개발 빌드의 인원 제한 해제(GAME_RULES 52행)를 위한 경로다.
+            // 개발 빌드의 인원 제한 해제(GAME_RULES 58행)를 위한 경로다.
             // 같음으로 비교하면 요구치를 넘긴 순간 오히려 막힌다.
             var players = MakePlayers(3);
 
@@ -333,6 +336,162 @@ namespace GetOut.Network.Tests
             Assert.AreEqual(RolePreference.Thief, state.PreferredRole);
             Assert.AreEqual(ReadyState.Waiting, state.Ready);
             Assert.AreEqual(FinalRole.Unassigned, state.FinalRole);
+        }
+
+        // ── 로비가 이동을 막나 (S15P21E101-255) ──────────────────────────────
+        //
+        // 표 네 줄이 이 티켓의 계약이다. 소비자(Player)가 이 값 하나만 보고
+        // 이동을 판정하므로, 「아니다」 세 가지가 정말 같은 값인지가 회귀 지점이다.
+
+        private static LobbyPermissions PermissionsWithCanMove(bool canMove)
+            => new LobbyPermissions(
+                canChangePreferredRole: false,
+                canSetReady: false,
+                canUnsetReady: false,
+                canStartGame: false,
+                startBlockedReason: StartBlockedReason.None,
+                canMove: canMove,
+                canShoot: false,
+                canPlaceTrap: false,
+                isInputLocked: false);
+
+        [Test]
+        public void 로비가_관할이_아니면_막지_않는다()
+        {
+            // 본게임 중이 이 경우다. 낡은 권한이 「못 움직인다」고 답해도 무시해야 한다.
+            Assert.IsFalse(LobbyRules.BlocksMovement(false, PermissionsWithCanMove(false)));
+        }
+
+        [Test]
+        public void 관할이_아니고_권한도_없으면_막지_않는다()
+        {
+            // 방을 열기 전·나간 뒤가 이 경우다.
+            Assert.IsFalse(LobbyRules.BlocksMovement(false, null));
+        }
+
+        [Test]
+        public void 관할인데_권한을_아직_못_받았으면_막지_않는다()
+        {
+            // 백엔드를 찾는 중이다. 막을 아바타가 아직 없다.
+            Assert.IsFalse(LobbyRules.BlocksMovement(true, null));
+        }
+
+        [Test]
+        public void 관할이고_움직일_수_있으면_막지_않는다()
+        {
+            Assert.IsFalse(LobbyRules.BlocksMovement(true, PermissionsWithCanMove(true)));
+        }
+
+        [Test]
+        public void 관할이고_움직일_수_없으면_막는다()
+        {
+            // 카운트다운이 이 경우다. 여기 하나만 true 여야 한다.
+            Assert.IsTrue(LobbyRules.BlocksMovement(true, PermissionsWithCanMove(false)));
+        }
+
+        [Test]
+        public void 카운트다운_권한을_그대로_넣어도_막는다()
+        {
+            // 위 넷은 값을 손으로 넣었다. 이건 실제 판정 함수가 낸 권한을 그대로 넘긴다 —
+            // 두 함수의 접합이 어긋나면 여기서 걸린다.
+            var players = MakePlayers(LobbyRules.SessionCapacity);
+
+            var waiting = LobbyRules.BuildPermissions(players, LobbyPhase.Waiting, Host, Host);
+            var countdown = LobbyRules.BuildPermissions(players, LobbyPhase.Countdown, Host, Host);
+
+            Assert.IsFalse(LobbyRules.BlocksMovement(true, waiting), "대기 국면은 막지 않는다");
+            Assert.IsTrue(LobbyRules.BlocksMovement(true, countdown), "카운트다운은 막는다");
+        }
+
+        // ─── 시작 최소 인원 (S15P21E101-459) ──────────────────────────
+        //
+        // 「정확히 5명」에서 「2~5명」으로 바뀌었다. 코드와 GAME_RULES 가 모두 그렇다.
+        //
+        // ★ 표로 두는 이유. 경계가 둘(아래쪽 2, 위쪽 정원)이고 그 사이가 전부
+        //   열려 있어야 한다. 한 점만 확인하면 「3명은 되는데 4명은 막힌다」 같은
+        //   가운데 구멍이 안 보인다.
+        //
+        // ★ 상한은 여기서 안 막는다. 세션 정원이 6번째의 접속 자체를 거절하므로
+        //   이 판정에 6명이 올 수 없다. 그 사실은 실측으로 확인한다 (완료 기준 2).
+
+        [TestCase(1, StartBlockedReason.NotEnoughPlayers)]
+        [TestCase(2, StartBlockedReason.None)]
+        [TestCase(3, StartBlockedReason.None)]
+        [TestCase(4, StartBlockedReason.None)]
+        [TestCase(5, StartBlockedReason.None)]
+        public void 시작_최소_인원은_둘이다(int count, StartBlockedReason expected)
+        {
+            var players = MakePlayers(count);
+
+            var reason = LobbyRules.EvaluateStartBlockedReason(
+                players, LobbyPhase.Waiting, Host, Host);
+
+            Assert.AreEqual(expected, reason, $"인원 {count}");
+        }
+
+        // ─── 카운트다운 계속 조건 (S15P21E101-459) ────────────────────
+        //
+        // ★ 인원이 아니라 역할을 센다. 최소 인원을 내리자 「집주인이 남아 있나」가
+        //   인원 조건에서 떨어져 나왔다 — 전에는 누가 나가도 무조건 접혀서 덮여 있었다.
+        //
+        // 표로 두는 이유. 경계가 둘이고(집주인 정확히 1 · 도둑 1 이상) 둘 다
+        //   틀리는 방향이 서로 다르다.  집주인 0 은 「집주인 없는 경기」,
+        //   집주인 2 는 「배정이 깨진 경기」다.
+
+        private static List<LobbyPlayerState> MakeAssigned(int homeowners, int thieves)
+        {
+            var players = new List<LobbyPlayerState>();
+            var id = 1;
+
+            for (var i = 0; i < homeowners; i++, id++)
+            {
+                players.Add(LobbyPlayerState.Joined(new PlayerId(id), $"H{id}", id)
+                    .WithFinalRole(FinalRole.Homeowner, wasRandomlyAssigned: false));
+            }
+
+            for (var i = 0; i < thieves; i++, id++)
+            {
+                players.Add(LobbyPlayerState.Joined(new PlayerId(id), $"T{id}", id)
+                    .WithFinalRole(FinalRole.Thief, wasRandomlyAssigned: false));
+            }
+
+            return players;
+        }
+
+        [TestCase(1, 4, true,  "5인 정식 구성")]
+        [TestCase(1, 3, true,  "도둑 하나가 나가도 계속한다")]
+        [TestCase(1, 1, true,  "2인 최소 구성")]
+        [TestCase(0, 4, false, "★ 집주인이 나갔다 — 집주인 없는 경기가 된다")]
+        [TestCase(1, 0, false, "★ 도둑이 다 나갔다 — 상대가 없다")]
+        [TestCase(2, 2, false, "★ 집주인이 둘 — 배정이 깨진 상태다")]
+        [TestCase(0, 0, false, "아무도 없다")]
+        public void 카운트다운은_집주인_하나와_도둑_하나_이상일_때만_계속한다(
+            int homeowners, int thieves, bool expected, string why)
+        {
+            var players = MakeAssigned(homeowners, thieves);
+
+            Assert.AreEqual(expected, LobbyRules.CanContinueCountdown(players), why);
+        }
+
+        [Test]
+        public void 배정_전_목록으로는_카운트다운을_계속하지_않는다()
+        {
+            // 대기 국면의 목록에는 확정 역할이 없다. 이 함수만 보고 판정하면
+            // 「구성이 깨졌다」로 읽히므로, 부르는 쪽이 국면을 먼저 봐야 한다 —
+            // 그 전제를 여기서 못 박는다.
+            Assert.IsFalse(LobbyRules.CanContinueCountdown(MakePlayers(5)));
+        }
+
+        // 상수를 가르는 것이 이 티켓의 핵심이다. 둘이 같은 값으로 되돌아가면
+        // 복제 배열 정원이 최소 인원까지 줄어 5명이 못 들어온다 — 그 회귀를 여기서 막는다.
+        [Test]
+        public void 시작_최소_인원과_세션_정원은_다른_값이다()
+        {
+            Assert.Less(
+                LobbyRules.MinPlayersToStart,
+                LobbyRules.SessionCapacity,
+                "최소 인원이 정원과 같아지면 「정확히 N명」으로 돌아간 것이다. " +
+                "정원은 복제 배열의 Capacity 라 줄이면 그만큼만 들어온다.");
         }
     }
 }

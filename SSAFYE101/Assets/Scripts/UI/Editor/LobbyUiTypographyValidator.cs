@@ -83,6 +83,14 @@ namespace GetOut.UI.Editor
                 Rect buttonRect = ((RectTransform)button.transform).rect;
                 if (token.Name == LobbyUiTokens.DisplayL.Name) continue;
                 Require(token.Name == LobbyUiTokens.LabelL.Name, "버튼 Label/L 누락: " + label.text);
+                if (Mathf.Approximately(buttonRect.width, 40f) && Mathf.Approximately(buttonRect.height, 40f))
+                {
+                    Require(button.name is "Button_Copy" or "Button_Settings" or "Button_Leave",
+                        "승인되지 않은 아이콘 버튼 규격: " + button.name);
+                    Require(Mathf.Approximately(bounds.width, buttonRect.width),
+                        "아이콘 버튼 Glyph 영역 불일치: " + button.name);
+                    continue;
+                }
                 Require(Mathf.Approximately(buttonRect.height, LobbyUiTokens.ButtonHeight) &&
                     buttonRect.width >= LobbyUiTokens.ButtonMinWidth, "버튼 규격 불일치: " + button.name);
                 Require(Mathf.Approximately(bounds.width, buttonRect.width - LobbyUiTokens.ButtonPadding * 2),

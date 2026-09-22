@@ -19,14 +19,16 @@ namespace GetOut.Interaction.Tests
             float distanceToNearestTrapBoundary = float.MaxValue,
             float distanceToNearestOtherPlayer = float.MaxValue,
             bool detectionObstructed = false,
-            int parentObjectId = 0) =>
+            int parentObjectId = 0,
+            bool hasSpaceBelow = true) =>
             new TrapPlacementSite(
                 surface,
                 inBlockedZone,
                 distanceToNearestTrapBoundary,
                 distanceToNearestOtherPlayer,
                 detectionObstructed,
-                parentObjectId);
+                parentObjectId,
+                hasSpaceBelow);
 
         public bool IsLocked(int actorId) => _lockedByActor.ContainsKey(actorId);
 

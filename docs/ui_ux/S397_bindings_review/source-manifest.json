@@ -1,0 +1,605 @@
+{
+  "checkedAt": "2026-09-16T11:02:57.5781394+09:00",
+  "main": "d7078c8481bb8a5ab2f041d8641446ae00862012",
+  "scope": "UI 반영 후보의 정적 리뷰. 이전 사본 목록과 S362 커밋 UI 차이를 합쳤으며 제품 파일 복사·컴파일은 수행하지 않음.",
+  "worktrees": [
+    {
+      "worktree": "C:/w359",
+      "head": "d21aea6df0a8b868e4b14d77c6841e23d65160c9",
+      "count": 18,
+      "entries": [
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/InteractionPromptBindingCheck.cs",
+          "blob": "3d95fc75932e1d397d1fae8602f5ead93f926628",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/InteractionPromptBindingCheck.cs.meta",
+          "blob": "ba7e450c82d19a761b556b1f7ea2ba7abb6d54be",
+          "guid": "1da5c70254013274a9f5869b7b794681"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/InteractionPromptBindingSetup.cs",
+          "blob": "2127a1d6f631bfac496898bab8a17330273139ce",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/InteractionPromptBindingSetup.cs.meta",
+          "blob": "033ee68839587aa8fde55a997cf340a8360f17bb",
+          "guid": "4b80adab2ec508943b4bacf107dff64f"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/InteractionPromptInstaller.cs",
+          "blob": "9b128d533c1cd87fc78a28dab5633ef0af79fd41",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/InteractionPromptInstaller.cs.meta",
+          "blob": "c994ae46ebef1af999d793047e9734c26391f891",
+          "guid": "03d62aabba431d94cbd22fe7871e7535"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/InteractionPromptRuntime.cs",
+          "blob": "79d1db66bd8aef32d7eab5e68217d148a121e254",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/InteractionPromptRuntime.cs.meta",
+          "blob": "3012ee41f36fc4d989dff3669703e26ebd1eebfb",
+          "guid": "f964282da5d1b6f4192e4746c59aea32"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/InteractionPromptSource.cs",
+          "blob": "1797ff8cd96406e6dc5de64ccbe936d1c2e271de",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/InteractionPromptSource.cs.meta",
+          "blob": "1d74cf93fc55bf897a1580e2a66daa89eb838e6b",
+          "guid": "42e3275aaa368ca4e8ed8a5986f2e0f6"
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/InteractionEn.asset",
+          "blob": "d18f411c9ff584ef7cc06a606957c52fa2d3af26",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/InteractionEn.asset.meta",
+          "blob": "a834abf1e5f4a7836e447b935c637c1f245d5765",
+          "guid": "460a43329af141a4fa370dca5eaf02f8"
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/InteractionInput.asset",
+          "blob": "8f6f92e77a0680da80b71111e2d34ef9fceb6c51",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/InteractionInput.asset.meta",
+          "blob": "7d4df1486a1d0417336edcdfa862cacc1efd430f",
+          "guid": "415c34f74d3f5944fa5bb748f210f297"
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/InteractionKo.asset",
+          "blob": "c878b122b7c540269bae8f580104fd121cf34801",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/InteractionKo.asset.meta",
+          "blob": "4ebe82c22a129a2eea837dc5850e3537f60ccaa5",
+          "guid": "7b76d1db942883342bc3cfbdf9404649"
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/InteractionShared.asset",
+          "blob": "3058511fbef8c8b0d978533af7173619a6d8eccc",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/InteractionShared.asset.meta",
+          "blob": "60ba32bbbd70527c67cb4606eae45aa56f952cda",
+          "guid": "731532e3d63aae44b9e331a5ebae28b9"
+        }
+      ]
+    },
+    {
+      "worktree": "C:/w368",
+      "head": "d21aea6df0a8b868e4b14d77c6841e23d65160c9",
+      "count": 21,
+      "entries": [
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/ThiefEquipmentBindingCheck.cs",
+          "blob": "290605cab37c1c7005ba3acbe12ddd1e25680113",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/ThiefEquipmentBindingCheck.cs.meta",
+          "blob": "de074daf6d151f16b58d1d76fb5ccc66e57941eb",
+          "guid": "2bf2c94c00573c941806ea78fd4206da"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/ThiefEquipmentLocalizationSetup.cs",
+          "blob": "c54cfd26bd196ac0fefff3483eb31ff4cfa89911",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/ThiefEquipmentLocalizationSetup.cs.meta",
+          "blob": "23cc7c42f41cedf12a2f2c9d37fe2ec70eca606c",
+          "guid": "d156542c6859edb409c71f456a973b14"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/ThiefHudCheck.cs",
+          "blob": "cfc292f7c9ead58749cb12d6b605d63615a7a9e2",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/ThiefEquipmentContext.cs",
+          "blob": "1b8b301da33658bef4b2e87a4c497fbf269bf761",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/ThiefEquipmentContext.cs.meta",
+          "blob": "bb4940b92d2aed615075fcd889740b27e0340d2f",
+          "guid": "9cf29ddeb162cd34b87d1a7bdae03848"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/ThiefEquipmentInstaller.cs",
+          "blob": "e09e04842e141d70d2f5323215e25191eecf3bfc",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/ThiefEquipmentInstaller.cs.meta",
+          "blob": "3287f86288a2807b568db4077b74d9676b523eb9",
+          "guid": "c5c06a4db525920449af81b8fb95c686"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/ThiefEquipmentRuntime.cs",
+          "blob": "3d1ad534f734379b87906742e6e7c57c61e4af1f",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/ThiefEquipmentRuntime.cs.meta",
+          "blob": "d54566e94edf5ff01e333d2f941841dc5bdb05c8",
+          "guid": "7107bc16e9619584aaba30f89e3f8a11"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/ThiefEquipmentSnapshot.cs",
+          "blob": "9d1c9b5ee655c7207d8d46516dbd4dbe90fd195c",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/ThiefEquipmentSource.cs",
+          "blob": "28e0b618c07ef1b323aa18700cc43d00611036ba",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/ThiefEquipmentSource.cs.meta",
+          "blob": "579ae01a0e149e610d0f28d419ae3eee5714d7e2",
+          "guid": "80ff599498845ce4da00dfed23558958"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/ThiefHudView.cs",
+          "blob": "81b315f700124fb134ca0ebb3fce01924c17912a",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/ThiefEquipmentEn.asset",
+          "blob": "09f930635ff69c21185d7efddc50af7c9e59d65f",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/ThiefEquipmentEn.asset.meta",
+          "blob": "84a36161a676db859f5127f885907b75660b212b",
+          "guid": "972d21c9ec892ea4aa2887b1a5fa804d"
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/ThiefEquipmentKo.asset",
+          "blob": "3653ed248018e889fb503b9b57e576bd0fac400a",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/ThiefEquipmentKo.asset.meta",
+          "blob": "3fb93439ffd3e7a1ecd515f6c7d056d1ea4e5f06",
+          "guid": "d34b663e571d7a340b1477dd7aa1112b"
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/ThiefEquipmentShared.asset",
+          "blob": "6d5b4664e1b6cff3fd6655927bab2c1a7eb4c4c5",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/ThiefEquipmentShared.asset.meta",
+          "blob": "481715ae8072900586d75ca210f48833558942de",
+          "guid": "492798498024516458a71ecc69dbe53b"
+        }
+      ]
+    },
+    {
+      "worktree": "C:/w371",
+      "head": "d21aea6df0a8b868e4b14d77c6841e23d65160c9",
+      "count": 22,
+      "entries": [
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/EscapeObjectiveBindingCheck.cs",
+          "blob": "863f613566d76d3216c50b0eb379ce990924b249",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/EscapeObjectiveBindingCheck.cs.meta",
+          "blob": "aace17798da98028ce67fa58794f98c35c15b28d",
+          "guid": "d5072632a00b1a24cbdcbbd728a362e5"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/EscapeObjectiveHudCheck.cs",
+          "blob": "9241c9f2d7b380d205f0c3e224d6e37f6e3a6ab3",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/EscapeObjectiveLocalizationSetup.cs",
+          "blob": "f3481aa6972a1684673d3a788531dccd76b35069",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/EscapeObjectiveLocalizationSetup.cs.meta",
+          "blob": "39c96f2664e1579755e9098d779666a300d96df8",
+          "guid": "ef44c0ceb5a1a164981785f0b7b091e8"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/EscapeObjectiveBinding.cs",
+          "blob": "7fa62d369419dcae5071b612ceaaf63e2437a5b3",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/EscapeObjectiveBinding.cs.meta",
+          "blob": "06757693aee0586cda808c257ea1e41d606085a8",
+          "guid": "9cf2bfbeafbb34642991ef5d3de96e8a"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/EscapeObjectiveHudView.cs",
+          "blob": "70de265dd040006e0c253c7290cd03334e107c96",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/EscapeObjectiveInstaller.cs",
+          "blob": "aa118d0519513d41b92e45922900820348a4772d",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/EscapeObjectiveInstaller.cs.meta",
+          "blob": "6bc6affc49356412117387f7728170c3f5cc1ec5",
+          "guid": "d615881461480c749aba5ffac216c32c"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/EscapeObjectiveMatchState.cs",
+          "blob": "d179889b7440741ad6dd0272cfa406ebc95517ad",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/EscapeObjectiveMatchState.cs.meta",
+          "blob": "862e2670e0166d82bea542edfe2b9d440958e9ad",
+          "guid": "24b53553732521f4da7db5d381a2ff35"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/EscapeObjectiveRuntime.cs",
+          "blob": "a253fd9eb3c64503346d47a06c0bbe5303aa812f",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/EscapeObjectiveRuntime.cs.meta",
+          "blob": "34f767e7ea7da805b550ad4bbdb68a1994582083",
+          "guid": "ae61adead5c92e34992862c309b7cc14"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/NetworkEscapeObjectiveContext.cs",
+          "blob": "89eff698fdec9b980817a2131f7413ccc4107ce7",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/NetworkEscapeObjectiveContext.cs.meta",
+          "blob": "9fc9dcaa1d43e56e1b07e3b52b403b34e257419b",
+          "guid": "63c856858a49ffe40b2bdb765deb7dba"
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/EscapeObjectiveEn.asset",
+          "blob": "8fde1d88996d9a22a26b72624d94b19c15dbabd7",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/EscapeObjectiveEn.asset.meta",
+          "blob": "2a54def216e76435d9f307b9326cb2020725f528",
+          "guid": "95d555516f4e34944b1e780145f3cdf5"
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/EscapeObjectiveKo.asset",
+          "blob": "49723ea81f09d641d0459a86afb5924ed693353a",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/EscapeObjectiveKo.asset.meta",
+          "blob": "47da36a968621968928b9e64d5e85733e009ae24",
+          "guid": "3ec703aa9e802914f992635f70fc3b0f"
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/EscapeObjectiveShared.asset",
+          "blob": "e56422e1f7612d5f910e82a38510e7f6d1bf4523",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/EscapeObjectiveShared.asset.meta",
+          "blob": "2135c8a45c661b41b406bb79a3e11e4089295521",
+          "guid": "7714ea71eb57e4b418fdc1d9e7fca240"
+        }
+      ]
+    },
+    {
+      "worktree": "C:/w397-main-promotion",
+      "head": "1fec840036b279efc7bfde6230012a24cd676774",
+      "count": 52,
+      "entries": [
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapArmingVisibilityCheck.cs",
+          "blob": "31583a637b518b0ffd7679a774a6db9d981a5ed7",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapArmingVisibilityCheck.cs.meta",
+          "blob": "56ae2906050889f8b1753ad69c9704708442d2df",
+          "guid": "be7cd22c11f832b4a966648a55c45b91"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapLoadoutBindingCheck.cs",
+          "blob": "ce4eea055ab0bb81b58a396831d7926a897ff07c",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapLoadoutBindingCheck.cs.meta",
+          "blob": "0281bff874f58809139f478c166e8d7a4bc0a9ec",
+          "guid": "e4431b04b3154f14aa8d4edfd0bee911"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapModelIconBake.cs",
+          "blob": "1c235e681f43d68e5275a5ea322109d3f442a15b",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapModelIconBake.cs.meta",
+          "blob": "bc5b3d5b4bbf1ef91af33de8a78770f32b00c2c5",
+          "guid": "5e95b8c32e83456439269685ada9ecbf"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapPreviewBindingCheck.cs",
+          "blob": "4833d11a6308f9b1fbc6cb21e4c70850c4178d11",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapPreviewBindingCheck.cs.meta",
+          "blob": "1483e2c865b9474f005c5b92d52fd52170b39e9a",
+          "guid": "66268ced03c2a8c4897138299d345844"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapWheelDeviceCheck.cs",
+          "blob": "c537028a7fa967db0cc6f42bf4dc69bb3c71063f",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapWheelDeviceCheck.cs.meta",
+          "blob": "c8d598fb6d09b60909c727946e6b54e4527d05be",
+          "guid": "7f6aa451290f73f48a668784782f1d83"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapWheelPeerBuild.cs",
+          "blob": "7ce998b1882e2bf3e65733746ef208128abc7609",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapWheelPeerBuild.cs.meta",
+          "blob": "e7c8051a986aec7581f551a4fd23d9f8682ed96f",
+          "guid": "7cfe4a52ed97e7442bfb8ef77e515b95"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapWorkBindingCheck.cs",
+          "blob": "9da5f0ed2e1d838511368fd3e05387c4f2f81455",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/Editor/TrapWorkBindingCheck.cs.meta",
+          "blob": "8db0f045699e261a3986a000f610c397e527d695",
+          "guid": "4585211bd7caadd4a8371c7145ee774b"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapHudView.cs",
+          "blob": "1430f90b48f2fe6b2863b8cc4a519462d838ef3f",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapLoadoutInstaller.cs",
+          "blob": "59956f59ed31ded0e57d1fce2562f84f48c61b47",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapLoadoutInstaller.cs.meta",
+          "blob": "8f2d80e0d2747afa1608baab7cf4abff8a7d8990",
+          "guid": "7be5f4a06094a584f98f0ec1955179fe"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapLoadoutRuntime.cs",
+          "blob": "4a1655f58d650b47329699dffc3c87e50c6fb272",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapLoadoutRuntime.cs.meta",
+          "blob": "f1acc50f5143a10da13194dcdc69aab95d57e93c",
+          "guid": "cb48e93df8d85b04d844b933b4a4ca3d"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapLoadoutSource.cs",
+          "blob": "dd3fbde89d88b1839e882b5542cfcd14fbfd852d",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapLoadoutSource.cs.meta",
+          "blob": "67817a382bef69f94d206436e17b05e322e90498",
+          "guid": "acde2642f7debd240b4ce0cdd382f178"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapPreviewLease.cs",
+          "blob": "af24b4a9cc108fe268ce01244b376b093963e0b9",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapPreviewLease.cs.meta",
+          "blob": "9ca2deb6e2c91f5823d22b4d8d7c4308ede3fe51",
+          "guid": "dc179c07cb343774d98f5cd4396d8cca"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapPreviewView.cs",
+          "blob": "5b70cfe2d9c89617f00da11fdc81fe9b548e7e7b",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/HomeownerTrapPreviewView.cs.meta",
+          "blob": "b706777666ea16069a8213077fba7781f4bb8169",
+          "guid": "9be1cffbc5a48d3438e37570a57f18dc"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/LobbyUiResources.cs",
+          "blob": "ac3b9f75d5ebd847a269dda39bd0bf0d31eb87af",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/TrapArmingView.cs",
+          "blob": "accf213ff4fea2d38287ea923339d7460821ede7",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/TrapArmingView.cs.meta",
+          "blob": "79f8808f9a0b6d23e59017c83ada2859c856230a",
+          "guid": "9b58c6fbaee11cc47817a65577633a8e"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/TrapPreviewVisualCatalog.cs",
+          "blob": "2f018cf373fa9c45091b23d16b68dc6fe1b69958",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/TrapPreviewVisualCatalog.cs.meta",
+          "blob": "7bc31c533b094e270820c53400d44e3e8b62581f",
+          "guid": "d5e4740050c1d0145b14db7fe6363969"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/TrapWheelPeerProbe.cs",
+          "blob": "35ea4c7c52d8723715cd3e2072c03a44d806d940",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/TrapWheelPeerProbe.cs.meta",
+          "blob": "e5a80970cae3fcc1d0bf909bd87a6fc12ad0e117",
+          "guid": "4de57f6c6f22b034699e19f3c904f849"
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/TrapWorkPresentation.cs",
+          "blob": "a7077f7675668c7bddbf1393197d31f7dd95c640",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/Scripts/UI/TrapWorkPresentation.cs.meta",
+          "blob": "892acdc4f3a1a90968686c5420e2861c515b204b",
+          "guid": "546b38864da316d4783a8f62a5bbe647"
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/trap-collapse-model.png",
+          "blob": "81895d670984db17c095753de7fd0e0f1c7bd6a9",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/trap-collapse-model.png.meta",
+          "blob": "dc0b44a39fbd2bb5161a8fa9c5383047f983f118",
+          "guid": "8a4e33b72da22c14194e4c8360911927"
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/trap-flour-model.png",
+          "blob": "64a79ea95de2377b44b76af8cbfb069d66b7177b",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/trap-flour-model.png.meta",
+          "blob": "c38ec98cbaa8b763b783d19f6f3a6b47c0962b17",
+          "guid": "3a3f682ca4413864c80fef33f6c5d92b"
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/trap-punch-model.png",
+          "blob": "5e400ee244634e41c48d4a2ac053a0cdcc2c7f48",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/Icons/trap-punch-model.png.meta",
+          "blob": "af86ff070af35cdf5615ee4901f1cfcaa314a03e",
+          "guid": "30fcb2e08e81327459cf498b42dfb582"
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/TrapLoadoutEn.asset",
+          "blob": "3b14457c973a9b58dfe70ade687d89455490a90c",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/TrapLoadoutEn.asset.meta",
+          "blob": "5593500d3ac0f82f94d3fdc27abfc2f2b74015e7",
+          "guid": "76409562e344eed41975328796c09d6b"
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/TrapLoadoutKo.asset",
+          "blob": "8092c028d23bc9060476783500707d6c96244fd0",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/TrapLoadoutKo.asset.meta",
+          "blob": "7c15193379443a4a482421576b4934a0ab235230",
+          "guid": "536eca3a2bd5eea43b87c42d507d41ea"
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/TrapLoadoutShared.asset",
+          "blob": "4d5347666a0033c68f963564d72efa7abe5421df",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/TrapLoadoutShared.asset.meta",
+          "blob": "e2a0933340f0a9bdfbd8fa3afc4946b3b85b2f2d",
+          "guid": "b6a0f492d817a964bbda7d909711a2b6"
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/TrapPreview.shader",
+          "blob": "4d99afc5e56c0c92d15b0d1bbd28862537b8ccf2",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/TrapPreview.shader.meta",
+          "blob": "74a10ca4dfda15adc56736f50d2086905920181f",
+          "guid": "4b26bc89e1a885346b91294214688ac3"
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/TrapPreviewVisualCatalog.asset",
+          "blob": "8a394e177156142e27a9ecdfd9d690f90c5ee2ed",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/TrapPreviewVisualCatalog.asset.meta",
+          "blob": "a048a556b505e339145f33c625d7ea99b8de4e4c",
+          "guid": "7ae0458f0ca8c4b44b8acaae5ce2a8c8"
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/TrapWheelAction.asset",
+          "blob": "d4cbe6b86ad25d81b0f7044e5aae28f88b9533f6",
+          "guid": null
+        },
+        {
+          "path": "SSAFYE101/Assets/UI/Resources/UI/TrapWheelAction.asset.meta",
+          "blob": "14bab456ad335752ddaf90e2cc41f033899cd398",
+          "guid": "6608e6c3d3e26994d9be0f00c7904cfd"
+        }
+      ]
+    }
+  ],
+  "totalUniquePaths": 113,
+  "pathCollisions": [],
+  "metaGuidsChecked": 10855,
+  "guidCollisions": [],
+  "resourceCollisions": []
+}

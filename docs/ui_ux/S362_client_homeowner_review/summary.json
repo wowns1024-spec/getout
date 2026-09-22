@@ -1,0 +1,109 @@
+{
+  "source": "3f16a9a44",
+  "main": "0e1c4629",
+  "run": "C:/w397-main-promotion-review/main-0e1c/client-homeowner",
+  "renderedPeers": [
+    0,
+    1
+  ],
+  "headlessPeers": [
+    2,
+    3,
+    4
+  ],
+  "input": "user physical keyboard/mouse",
+  "selection": [
+    {
+      "kind": "Lego",
+      "pass": true,
+      "requests": 1,
+      "allFiveMatchingSamples": 32,
+      "firstMatchingUtc": "2026-09-15T08:16:14.5051189Z",
+      "actor": 5,
+      "clientSelected": "Lego",
+      "total": 24,
+      "cursor": "Locked",
+      "authorityPeer": 0,
+      "inputPeer": 1
+    },
+    {
+      "kind": "Banana",
+      "pass": true,
+      "requests": 1,
+      "allFiveMatchingSamples": 27,
+      "firstMatchingUtc": "2026-09-15T08:16:24.3177454Z",
+      "actor": 5,
+      "clientSelected": "Banana",
+      "total": 24,
+      "cursor": "Locked",
+      "authorityPeer": 0,
+      "inputPeer": 1
+    },
+    {
+      "kind": "Slime",
+      "pass": true,
+      "requests": 1,
+      "allFiveMatchingSamples": 14,
+      "firstMatchingUtc": "2026-09-15T08:16:33.7058367Z",
+      "actor": 5,
+      "clientSelected": "Slime",
+      "total": 24,
+      "cursor": "Locked",
+      "authorityPeer": 0,
+      "inputPeer": 1
+    },
+    {
+      "kind": "Punch",
+      "pass": true,
+      "requests": 1,
+      "allFiveMatchingSamples": 24,
+      "firstMatchingUtc": "2026-09-15T08:16:38.91841Z",
+      "actor": 5,
+      "clientSelected": "Punch",
+      "total": 24,
+      "cursor": "Locked",
+      "authorityPeer": 0,
+      "inputPeer": 1
+    },
+    {
+      "kind": "Collapse",
+      "pass": true,
+      "requests": 1,
+      "allFiveMatchingSamples": 24,
+      "firstMatchingUtc": "2026-09-15T08:16:46.2218084Z",
+      "actor": 5,
+      "clientSelected": "Collapse",
+      "total": 24,
+      "cursor": "Locked",
+      "authorityPeer": 0,
+      "inputPeer": 1
+    },
+    {
+      "kind": "Flour",
+      "pass": true,
+      "requests": 1,
+      "allFiveMatchingSamples": 349,
+      "firstMatchingUtc": "2026-09-15T08:16:53.3676771Z",
+      "actor": 5,
+      "clientSelected": "Flour",
+      "total": 24,
+      "cursor": "Locked",
+      "authorityPeer": 0,
+      "inputPeer": 1
+    }
+  ],
+  "denials": 0,
+  "totalRequests": 6,
+  "cancel": {
+    "pass": true,
+    "time": 186.08666270175738,
+    "g": true,
+    "esc": true,
+    "wheel": false,
+    "menu": false,
+    "focus": false,
+    "cursor": "Locked",
+    "requests": 6
+  },
+  "allPass": true
+}

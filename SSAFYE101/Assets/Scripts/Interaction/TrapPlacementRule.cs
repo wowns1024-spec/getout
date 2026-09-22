@@ -22,6 +22,7 @@ namespace GetOut.Interaction
         private readonly TrapPlacementLedger _placements;
         private readonly TrapInventory _inventory;
         private readonly ITrapSiteSource _sites;
+        private readonly MoneyBagLedger _moneyBag;
         private readonly TrapDefinition _definition;
         private readonly TrapPlacementSettings _settings;
 
@@ -33,6 +34,7 @@ namespace GetOut.Interaction
             TrapPlacementLedger placements,
             TrapInventory inventory,
             ITrapSiteSource sites,
+            MoneyBagLedger moneyBag,
             TrapDefinition definition,
             TrapPlacementSettings settings)
         {
@@ -48,11 +50,16 @@ namespace GetOut.Interaction
             {
                 throw new ArgumentNullException(nameof(sites));
             }
+            if (moneyBag == null)
+            {
+                throw new ArgumentNullException(nameof(moneyBag));
+            }
             SettingsGuard.ThrowIfDefault(in definition, nameof(definition));
             SettingsGuard.ThrowIfDefault(in settings, nameof(settings));
             _placements = placements;
             _inventory = inventory;
             _sites = sites;
+            _moneyBag = moneyBag;
             _definition = definition;
             _settings = settings;
         }
@@ -60,6 +67,10 @@ namespace GetOut.Interaction
         // 설치는 시작 조건과 지속 조건이 같다. 원문이 완료 시점에 같은 항목을 다시 검사하도록
         // 요구하므로("Host는 2초 설치 완료 시점에 설치 표면, 금지 영역, 다른 함정과의 겹침,
         // 주변 플레이어 거리를 다시 검증한다") 갈래를 나누지 않는 편이 검증 누락을 막는다.
+        // "맵에서 획득하는 추가 함정은 집주인 전용 장비다. 도둑은 추가 함정을 줍거나 옮기거나
+        // 사용할 수 없다." — 판정과 UI 표시(휠을 띄울 자격)가 같은 문장을 봐야 해서 여기 한 곳에 둔다.
+        public static bool CanUseTraps(PlayerRole role) => role == PlayerRole.Homeowner;
+
         public HoldRuleVerdict CanBegin(in ActorSnapshot actor) => CanContinue(actor);
 
         public HoldRuleVerdict CanContinue(in ActorSnapshot actor)
@@ -149,11 +160,15 @@ namespace GetOut.Interaction
         // 배우 쪽 조건 — 지점을 읽기 전에 답할 수 있는 것들.
         private HoldRuleVerdict JudgeActor(in ActorSnapshot actor)
         {
-            // "맵에서 획득하는 추가 함정은 집주인 전용 장비다. 도둑은 추가 함정을 줍거나
-            //  옮기거나 사용할 수 없다."
-            if (actor.Role != PlayerRole.Homeowner)
+            if (!CanUseTraps(actor.Role))
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.WrongRole);
+            }
+            // "돈보따리를 든 캐릭터는 … 무기로 공격하거나 일반 장비를 사용할 수 없다"(131행) — 함정 슬롯도 같이
+            // 잠근다(사용자 확정 2026-09-06). 진행 중 획득하면 매 틱 재검증이 여기서 끊는다(EligibilityLost).
+            if (_moneyBag.CarrierId == actor.ActorId)
+            {
+                return HoldRuleVerdict.Deny(HoldDenyReason.CarryingMoneyBag);
             }
             // 보유 수량 0이면 놓을 것이 없다. 소모는 완료 확정 시점에만 일어난다.
             if (_inventory.CountOf(actor.ActorId, _definition.Kind) <= 0)
@@ -169,12 +184,33 @@ namespace GetOut.Interaction
         }
 
         // 지점 쪽 조건 — 한 번 읽은 지점 하나에 대해 전부 판정한다.
-        private HoldRuleVerdict JudgeSite(in ActorSnapshot actor, in TrapPlacementSite site)
+        private HoldRuleVerdict JudgeSite(in ActorSnapshot actor, in TrapPlacementSite site) =>
+            JudgeSite(in _definition, in _settings, in actor, in site);
+
+        // 지점 판정의 순수 형태 — 클라이언트 미리보기(초록/빨강 고스트)가 Host 장부 없이 같은 판정을 돌리는
+        // 입구다: "설치 미리보기와 Host의 최종 검증은 동일한 판정 로직을 사용한다." 배우 쪽 조건(역할·재고·
+        // 운반·한도)은 장부가 필요해 여기 없다 — 미리보기가 초록인데 Host가 그 사유로 거부할 수는 있어도,
+        // 지점 사유로 색과 판정이 갈리는 일은 없다.
+        public static HoldRuleVerdict JudgeSite(
+            in TrapDefinition definition, in TrapPlacementSettings settings, in ActorSnapshot actor, in TrapPlacementSite site)
         {
             // 분류가 없는 표면(운반 가능한 작은 물체 등)은 여기서 함께 걸린다.
-            if (!_definition.Allows(site.Surface))
+            if (!definition.Allows(site.Surface))
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.InvalidTrapSurface);
+            }
+            // 바닥이 꺼지는 종류는 떨어질 곳이 있어야 한다. 요구하는지는 정의가, 만족하는지는
+            // 지점이 답하므로 여기에 종류별 조건문이 생기지 않는다.
+            if (definition.RequiresSpaceBelow && !site.HasSpaceBelow)
+            {
+                return HoldRuleVerdict.Deny(HoldDenyReason.NoSpaceBelowTrap);
+            }
+            // 면을 없애는 종류는 그 면이 벽을 받치고 있으면 안 된다 — 받치던 바닥이 사라지면
+            // 벽이 허공에 뜨고 그 아래로 지나갈 수 있다. 요구하는지는 정의가, 그런 면인지는
+            // 지점이 답하므로 여기에도 종류별 조건문이 생기지 않는다.
+            if (definition.RemovesSurface && site.SurfaceCarriesWall)
+            {
+                return HoldRuleVerdict.Deny(HoldDenyReason.TrapWouldUndermineWall);
             }
             // "하수구의 사용 위치에는 함정을 직접 겹쳐 설치할 수 없는 최소 설치 금지 영역을 둔다."
             if (site.IsInBlockedZone)
@@ -187,21 +223,27 @@ namespace GetOut.Interaction
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.TrapDetectionObstructed);
             }
+            // 부착면이 함정 발자국을 끝까지 받쳐야 한다 — 가장자리에 걸치면 몸체 일부가
+            // 면 밖 허공에 뜬다. 위 검사와 방향만 반대다("있어야 할 곳에 지형이 없다").
+            if (!site.SurfaceSupportsFootprint)
+            {
+                return HoldRuleVerdict.Deny(HoldDenyReason.TrapOverhangsSurface);
+            }
             // "서로 다른 함정의 트리거 경계 사이에는 최소 0.5m 간격을 둔다" —
             // 정확히 최소 간격은 간격을 둔 것이므로 허용하고, 미만만 거부한다.
-            if (site.DistanceToNearestTrapBoundary < _settings.MinTrapSpacing)
+            if (site.DistanceToNearestTrapBoundary < settings.MinTrapSpacing)
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.TrapTooClose);
             }
             // "다른 플레이어와 1m 이내이거나 플레이어의 충돌 영역과 겹치는 위치에는 함정을
             //  설치할 수 없다" — 이쪽은 이내라서 경계값도 거부다. 함정 간격과 경계 해석이
             //  반대인 것은 원문 문장이 다르기 때문이다.
-            if (site.DistanceToNearestOtherPlayer <= _settings.MinPlayerDistance)
+            if (site.DistanceToNearestOtherPlayer <= settings.MinPlayerDistance)
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.PlayerTooClose);
             }
             // 설치 지점까지의 거리와 설치자의 상태이상 (공통 검사)
-            HoldDenyReason commonDeny = CommonHoldChecks.Check(in actor, _settings.MaxInteractDistance);
+            HoldDenyReason commonDeny = CommonHoldChecks.Check(in actor, settings.MaxInteractDistance);
             if (commonDeny != HoldDenyReason.None)
             {
                 return HoldRuleVerdict.Deny(commonDeny);

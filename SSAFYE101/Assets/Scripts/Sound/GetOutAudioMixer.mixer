@@ -61,7 +61,8 @@ AudioMixerGroupController:
   m_Name: SFX
   m_AudioMixer: {fileID: 24100000}
   m_GroupID: 6e01084737f034348b6f9afac58eedb5
-  m_Children: []
+  m_Children:
+  - {fileID: -3264459257028442670}
   m_Volume: c3b784a7c136b54408b5dd7f3db9c75d
   m_Pitch: 7c3a1a932d6b51e4cb2c8970d2f7f10c
   m_Send: 00000000000000000000000000000000
@@ -86,7 +87,13 @@ AudioMixerController:
   m_SuspendThreshold: -80
   m_EnableSuspend: 1
   m_UpdateMode: 0
-  m_ExposedParameters: []
+  m_ExposedParameters:
+  - guid: 7478bb79d66faee4da39ab5a79dc59d8
+    name: BgmVolume
+  - guid: e89b906026333cc4b96bd8459897bb78
+    name: MasterVolume
+  - guid: c3b784a7c136b54408b5dd7f3db9c75d
+    name: SfxVolume
   m_AudioMixerGroupViews:
   - guids:
     - 767fb065f6041604d8d8f9a3f605d902
@@ -108,7 +115,6 @@ AudioMixerGroupController:
   m_Children:
   - {fileID: -351275423523979174}
   - {fileID: -5545958452093891858}
-  - {fileID: -3264459257028442670}
   m_Volume: e89b906026333cc4b96bd8459897bb78
   m_Pitch: d0bb6df729c3f554ba8a9c651ef786f6
   m_Send: 00000000000000000000000000000000

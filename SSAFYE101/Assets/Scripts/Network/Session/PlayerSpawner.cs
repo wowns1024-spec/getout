@@ -34,8 +34,29 @@ namespace GetOut.Network
         /// <summary>임시 배치의 반지름. 서로 보이되 겹치지 않을 정도.</summary>
         private const float FallbackRingRadius = 3f;
 
-        /// <summary>임시 배치의 높이. 0 으로 두면 바닥에 반쯤 묻힌다.</summary>
-        private const float FallbackHeight = 1f;
+        /// <summary>
+        /// 임시 배치의 높이. <b>프리팹에서 유도한다.</b> 0 으로 두면 피벗이 캡슐 가운데인
+        /// 아바타가 바닥에 반쯤 묻힌다.
+        ///
+        /// <para>
+        /// <b>값을 직접 적지 않는다.</b> 씬에 놓는 지점의 높이 규약과 같은 수인데
+        /// 두 벌로 두면 한쪽만 고쳐진다 — 그러면 표식의 기즈모와 이 임시 배치가
+        /// 서로 다른 바닥을 가정하게 된다 (S15P21E101-294).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>상수였다가 생성자에서 재는 값이 됐다.</b> 캡슐 형상이 브랜치마다 달라서
+        /// 한 숫자가 양쪽을 만족할 수 없었다 (S15P21E101-457). <b>여기서는 에셋 경로를
+        /// 쓰지 않는다</b> — 스포너는 쓸 프리팹을 이미 들고 있다.
+        /// </para>
+        ///
+        /// <para>
+        /// <c>CharacterController</c> 가 없으면 <c>0</c> 이다. 그 경우 아바타의 피벗이
+        /// 어디인지 알 방법이 없어서 <b>「띄우지 않는다」가 유일하게 정직한 답</b>이다 —
+        /// 임의의 수를 넣으면 그만큼 떠 있거나 묻힌 채로 아무 신호 없이 돈다.
+        /// </para>
+        /// </summary>
+        private readonly float _fallbackHeight;
 
         private readonly NetworkObject _prefab;
 
@@ -56,6 +77,75 @@ namespace GetOut.Network
         ///
         /// 스폰이 비동기라 요청과 완료 사이에 틈이 있다. 그 사이에 다시 요청하면
         /// 한 사람이 둘로 보인다. 완료를 기다리는 동안에도 막아야 해서 따로 둔다.
+        ///
+        /// <para>
+        /// <b>이 표시가 탈출자 재스폰 차단을 겸한다.</b> 탈출자는 몸만 내려지고
+        /// 이 표시가 남아 <see cref="Spawn"/> 의 <c>_requested</c> 검사에 걸린다
+        /// (GAME_RULES: 「탈출하여 월드 오브젝트가 제거된 도둑은 같은 경기 안에서
+        /// 다시 스폰하지 않는다」). <b>그래서 이 집합을 지우는 곳은 전부 그 차단을
+        /// 여는 곳이다.</b> 넷이다. <b>읽는 곳은 하나다.</b>
+        /// </para>
+        ///
+        /// <code>
+        /// 지우는 곳
+        ///   NotifySceneChanged     전체    씬 전환.   규칙이 정한 해제 시점이 여기다
+        ///   Reset                  전체    방 종료.   ReleaseSpawnState 에서만 불리는데
+        ///                                 그 함수가 정상 종료(HandleLobbyExited)와
+        ///                                 로비 백엔드 실패(AbandonLobbyBackend) 둘에서 불린다.
+        ///                                 둘 다 러너를 내린 뒤라 무해하다
+        ///   Despawn                한 명   이탈.      ⚠️ 구멍이다 — 그 함수 설명을 볼 것
+        ///   HandleSpawnCompleted   한 명   스폰 실패.  다시 시도해야 하므로 풀리는 것이 맞다
+        ///
+        /// 읽는 곳
+        ///   Spawn 의 _requested 검사   ⚠️ 이 차단의 유일한 방어선이다
+        /// </code>
+        ///
+        /// <para>
+        /// <b>위치가 아니라 이름으로 적는다.</b> <see cref="Spawn"/> 의 첫 가드는
+        /// <c>IsHost</c> 다 — 「첫 가드」로 적으면 감사하러 온 사람이 그것을 방어선으로
+        /// 읽는다 (S15P21E101-284).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>읽는 곳이 하나뿐인 이유.</b> <see cref="Spawn"/> 에서 중복을 막는 가드는
+        /// 둘인데, <c>TryGetPlayerObject</c> 쪽은 <b>몸이 있는 사람만</b> 잡는다.
+        /// <b>탈출 처리 경로는 러너의 디스폰을 직접 불러 몸만 내리므로</b>
+        /// (<see cref="Despawn"/> 을 쓰지 않는다 — 그 함수 설명 참고)
+        /// 탈출자는 그 가드를 통과한다.
+        /// <b>지우는 곳 넷을 다 지켜도 이 한 줄이 바뀌면 차단이 무너진다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// <b>표를 필드에 두는 이유.</b> 다섯 곳 중 하나의 주석에 두면 나머지를 고치는
+        /// 사람이 만나지 못한다. 필드에 있으면 어느 곳에서 출발해도 여기로 온다
+        /// (S15P21E101-261 리뷰 지적).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>이 차단은 전제 셋 위에 서 있다.</b> 하나라도 깨지면
+        /// <b>이 표시에 기대지 말고 탈출자를 내리는 쪽에서 다시 판단해야 한다.</b>
+        /// 처방은 여기 한 번만 적는다 — 두 곳에 적으면 갈린다.
+        /// </para>
+        ///
+        /// <code>
+        /// 언제 지워지나
+        ///   경기 중에 네트워크 씬을 다시 로드하지 않는다   레벨 전환·맵 교체가 들어오면 깨진다
+        ///   진행 중인 경기에 다시 들어올 수 없다          재연결·참가 차단 완화가 들어오면 깨진다
+        ///                                          S15P21E101-235 가 지금 이것을 막고 있다
+        ///
+        /// 어디에 있나
+        ///   Host 가 바뀌지 않는다                     정본이 지금 이것을 막고 있다 —
+        ///                                          「이 정책은 재연결이나 Host 이전을
+        ///                                           알파에 추가하지 않는다」(GAME_RULES)
+        /// </code>
+        ///
+        /// <para>
+        /// <b>셋째는 성질이 다르다.</b> 앞의 둘은 「언제 지워지나」인데 이것은
+        /// 「어디에 있나」다 — 이 집합은 <c>[Networked]</c> 가 아니라 <b>Host 프로세스의
+        /// 로컬 메모리</b>다. Host 가 바뀌면 새 Host 의 집합이 비어 있어 모든 탈출자가
+        /// 다시 스폰 가능해진다. <b>위 「지우는 곳」 어디도 안 거치고 통째로 사라지므로
+        /// 그 표로는 잡히지 않는다</b> (S15P21E101-277 리뷰 지적).
+        /// </para>
         /// </summary>
         private readonly HashSet<PlayerRef> _requested = new HashSet<PlayerRef>();
 
@@ -64,6 +154,33 @@ namespace GetOut.Network
 
         /// <summary>NetworkTransform 경고를 한 번만 내기 위한 표시.</summary>
         private bool _transformWarned;
+
+        /// <summary>
+        /// 역할 수신자 경고를 한 번만 내기 위한 표시.
+        ///
+        /// <b>경고는 역할이 정해진 스폰에서만 낸다.</b> 로비 스폰은 언제나
+        /// <see cref="FinalRole.Unassigned"/> 라서, 거기서도 내면 매 판 처음 다섯 줄이
+        /// 「역할을 못 넣었다」로 채워진다 — 정작 문제인 경기 씬 줄이 그 사이에 묻힌다.
+        /// </summary>
+        private bool _roleReceiverWarned;
+
+        /// <summary>
+        /// 같은 역할 칸끼리 자리를 맞바꿀 때 쓰는 씨앗. <b>씬이 바뀔 때 한 번만 새로 뽑는다.</b>
+        ///
+        /// <para>
+        /// <b>이 값이 경기 중에 바뀌면 두 사람이 같은 자리에 선다.</b>
+        /// <see cref="SpawnAssignment.Assign"/> 이 스폰마다 다시 계산되므로(5명이면 5번),
+        /// 계산마다 다른 순서가 나오면 뒤에 오는 사람이 앞사람의 배정과 어긋난다.
+        /// 그래서 스폰 경로에서는 읽기만 한다 — 새로 뽑는 곳은
+        /// <see cref="NotifySceneChanged"/> 하나다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>복제하지 않는다.</b> 스폰은 Host 에서만 돌고(<see cref="Spawn"/> 의 첫 가드)
+        /// 다른 피어는 좌표를 복제로 받으므로, 피어 간에 같은 값일 필요가 없다.
+        /// </para>
+        /// </summary>
+        private int _arrangementSeed = Environment.TickCount;
 
         /// <param name="prefab">Player 담당이 지정한 플레이어 프리팹.</param>
         /// <param name="resolveRole">
@@ -81,6 +198,14 @@ namespace GetOut.Network
                 : throw new ArgumentNullException(nameof(prefab));
 
             _resolveRole = resolveRole ?? throw new ArgumentNullException(nameof(resolveRole));
+
+            // 프리팹 형상을 한 번 잰다. 스폰마다 다시 재지 않는 이유는 이 인스턴스가
+            // 그 프리팹 하나에 묶여 있어서다 — 바뀌면 스포너가 새로 만들어진다.
+            var controller = _prefab.GetComponentInChildren<CharacterController>();
+
+            _fallbackHeight = controller != null
+                ? PlayerSpawnPoint.PivotHeightFrom(controller.height, controller.center.y)
+                : 0f;
         }
 
         /// <summary>
@@ -116,6 +241,9 @@ namespace GetOut.Network
 
             // 이미 요청했거나 이미 서 있다. 둘 다 확인해야 한다.
             // _requested 는 완료 전을, PlayerObject 는 완료 후를 막는다.
+            //
+            // 「_requested 검사가 탈출자 재스폰 차단의 유일한 방어선이다.」 탈출자는
+            // 몸이 없어 TryGetPlayerObject 검사를 통과한다 — 그 필드 주석의 표를 볼 것.
             if (_requested.Contains(player)) { return; }
             if (runner.TryGetPlayerObject(player, out var existing) && existing != null) { return; }
 
@@ -138,7 +266,11 @@ namespace GetOut.Network
                 position,
                 rotation,
                 player,
-                onBeforeSpawned: (spawnRunner, spawned) => ApplySpawnPose(spawned, position, rotation),
+                onBeforeSpawned: (spawnRunner, spawned) =>
+                {
+                    ApplySpawnPose(spawned, position, rotation);
+                    ApplySpawnRole(spawned, player);
+                },
                 onCompleted: operation => HandleSpawnCompleted(operation, player));
         }
 
@@ -178,10 +310,208 @@ namespace GetOut.Network
         }
 
         /// <summary>
+        /// 스폰될 아바타에 그 사람의 확정 역할을 넣는다.
+        /// <b>스폰이 네트워크에 올라가기 직전에 불린다.</b>
+        ///
+        /// <para>
+        /// <b>이 콜백 안이어야 한다.</b> 여기서 넣은 값은 스폰 스냅샷에 실려 모든 피어에
+        /// <b>첫 상태</b>로 간다 — 받는 쪽이 <c>Spawned()</c> 에서 바로 읽을 수 있다.
+        /// 스폰이 끝난 뒤에 넣으면 그 값이 한 박자 뒤에 도착해서, 그동안 아바타가 틀린
+        /// 외형으로 한 프레임 보인다. 2피어로 확인했다 (2026-09-18) — 이 콜백이 돌지 않는
+        /// 클라이언트에서도 두 아바타가 서로 다른 값을 정확히 갖고 있었다.
+        /// </para>
+        ///
+        /// <para>
+        /// ★ <b>로비 스폰에서는 <see cref="FinalRole.Unassigned"/> 가 들어간다.</b> 역할은
+        /// 경기 씬 로드에서 정해지기 때문이다. <b>안 부르는 것이 아니라 그 값으로 부른다</b> —
+        /// 받는 쪽이 「아직 안 왔다」와 「이 오브젝트는 역할을 안 갖는다」를 가르지 않아도
+        /// 되게 하려는 것이다. 로비 아바타는 경기 씬으로 넘어가지 않고 거기서 새로
+        /// 스폰되므로, 그 값이 나중에 채워지는 일은 없다.
+        /// </para>
+        /// </summary>
+        private void ApplySpawnRole(NetworkObject spawned, PlayerRef player)
+        {
+            var role = _resolveRole(player);
+
+            var receivers = CollectReceivers(spawned);
+
+            ApplyRoleToAll(receivers, role);
+
+            WarnIfNoRoleReceiver(receivers.Count, role, spawned);
+        }
+
+        /// <summary>
+        /// 스폰되는 <b>이 오브젝트가 직접 들고 있는</b> 수신자만 모은다.
+        ///
+        /// <para>
+        /// <b>자식 중에 다른 <see cref="NetworkObject"/> 가 있으면 건너뛴다.</b>
+        /// <c>GetComponentsInChildren</c> 은 그 경계를 모르므로, 거르지 않으면 <b>아직
+        /// 스폰되지 않은 남의 네트워크 오브젝트</b>의 복제 상태에 쓰게 된다. 지금 아바타
+        /// 프리팹에는 <c>NetworkObject</c> 가 하나뿐이라 걸러도 결과가 같지만, 손에 드는
+        /// 물건 같은 것이 중첩으로 붙는 날 조용히 깨지는 자리다 (/code-review 2026-09-18).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>비활성 자식까지 본다.</b> 역할로 갈리는 외형은 꺼둔 채 스폰될 수 있다.
+        /// </para>
+        /// </summary>
+        private static List<ISpawnRoleReceiver> CollectReceivers(NetworkObject spawned)
+        {
+            var found = spawned.GetComponentsInChildren<ISpawnRoleReceiver>(true);
+
+            var owned = new List<ISpawnRoleReceiver>(found.Length);
+
+            for (var i = 0; i < found.Length; i++)
+            {
+                if (found[i] is Component component == false) { continue; }
+
+                // 자기 자신부터 위로 올라가며 가장 가까운 NetworkObject 를 찾는다.
+                // 그것이 지금 스폰되는 오브젝트일 때만 우리 것이다.
+                if (component.GetComponentInParent<NetworkObject>(true) != spawned) { continue; }
+
+                owned.Add(found[i]);
+            }
+
+            return owned;
+        }
+
+        /// <summary>
+        /// 받은 수신자 전부에게 같은 역할을 넘긴다.
+        ///
+        /// <para>
+        /// <b>찾는 일과 넣는 일을 가른 이유는 여기가 잴 수 있는 자리이기 때문이다.</b>
+        /// 찾는 쪽(<c>GetComponentsInChildren</c>)은 씬과 프리팹이 있어야 돌지만,
+        /// 이쪽은 유니티 타입을 받지 않아 표로 잴 수 있다.
+        /// </para>
+        ///
+        /// <para>
+        /// 수신자가 없으면 아무 일도 하지 않는다. <b>이 계약이 먼저 들어가고 구현이
+        /// 나중에 와도 스폰은 그대로 된다</b> — 없는 것은 실패가 아니라 아직 안 온 것이다.
+        /// </para>
+        ///
+        /// <para>
+        /// ★ <b>한 수신자가 던진 예외를 여기서 잡는다.</b> 이 함수는 <c>onBeforeSpawned</c>
+        /// 안에서 돌고, 구현은 다른 모듈의 코드다.
+        /// </para>
+        ///
+        /// <para>
+        /// ⚠️ <b>스폰이 깨지는 것을 막으려는 것이 아니다 — 그건 안 깨진다.</b>
+        /// 리뷰에서 「예외가 새면 <see cref="Spawn"/> 이 찍어둔 <c>_requested</c> 가 남아
+        /// 그 사람이 같은 경기 안에서 다시 세워지지 않는다」고 적었는데,
+        /// <b>2026-09-18 실측에서 틀린 것으로 나왔다</b> — Fusion 이 자기 콜백 호출부
+        /// (<c>InvokeBeforeSpawnedCallbacks</c>) 안에서 예외를 잡고 스폰을 계속한다.
+        /// 격리를 뺀 빌드에서도 16ms 뒤에 <c>Spawned</c> 가 돌았고 스폰 실패 로그는 0건이었다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>그래서 이 <c>catch</c> 가 하는 일은 둘이다.</b>
+        /// ① Fusion 이 남기는 줄에는 <b>누가 무슨 역할을 받다가 터졌는지가 없다</b> —
+        /// 그 줄을 우리가 쓴다.
+        /// ② Fusion 이 앞으로도 삼킨다는 보장은 우리 것이 아니다. 버전에 걸린 동작이다.
+        /// <b>버티는 근거가 「몸을 못 갖는다」가 아니라는 것을 적어 둔다</b> —
+        /// 그 근거로 알고 있으면 다음 사람이 이 자리를 지울 때 엉뚱한 것을 센다.
+        /// </para>
+        /// </summary>
+        public static void ApplyRoleToAll(IReadOnlyList<ISpawnRoleReceiver> receivers, FinalRole role)
+        {
+            if (receivers == null) { return; }
+
+            for (var i = 0; i < receivers.Count; i++)
+            {
+                var receiver = receivers[i];
+
+                if (receiver == null) { continue; }
+
+                try
+                {
+                    receiver.ApplySpawnRole(role);
+                }
+                catch (Exception exception)
+                {
+                    // 삼키지 않는다 — 조용히 넘기면 역할이 안 선 이유가 아무 데도 안 남는다.
+                    // 다만 이 스폰은 계속 간다. 뒤에 남은 수신자도 받아야 한다.
+                    Debug.LogError(
+                        $"{receiver.GetType().Name} 이 역할({role})을 받다가 예외를 던졌습니다. " +
+                        $"이 아바타의 역할이 서지 않았습니다. 스폰은 그대로 진행합니다.\n{exception}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// 역할이 정해졌는데 받을 사람이 없으면 한 번 알린다.
+        ///
+        /// <para>
+        /// <b><see cref="FinalRole.Unassigned"/> 에서는 내지 않는다.</b> 로비 스폰이 언제나
+        /// 그 값이라, 거기서도 내면 매 판 처음 다섯 줄이 이 경고로 채워지고 정작 문제인
+        /// 경기 씬 줄이 묻힌다. <b>역할이 있는데 못 넣은 것만 결함이다.</b>
+        /// </para>
+        /// </summary>
+        private void WarnIfNoRoleReceiver(int receiverCount, FinalRole role, NetworkObject spawned)
+        {
+            if (ShouldWarnNoReceiver(receiverCount, role, _roleReceiverWarned) == false) { return; }
+
+            _roleReceiverWarned = true;
+
+            Debug.LogWarning(
+                $"스폰된 아바타 '{spawned.name}' 에 {nameof(ISpawnRoleReceiver)} 구현이 없어 " +
+                $"역할({role})을 넣지 못했습니다. 역할로 갈리는 외형·체력이 서지 않습니다. " +
+                "아바타 컴포넌트가 그 인터페이스를 구현해야 합니다 (Player 담당).",
+                spawned);
+        }
+
+        /// <summary>
+        /// 「받을 사람이 없다」를 알릴 차례인가. <b>조건 셋을 함수로 뺀 자리다.</b>
+        ///
+        /// <para>
+        /// 안에 두면 뒤집혀도 아무 테스트가 안 깨진다 — 로그를 안 세기 때문이다.
+        /// <c>Unassigned</c> 가드가 반대로 서면 <b>매 판 로비에서 다섯 줄이 나고
+        /// 정작 결함인 경우가 조용해진다</b>. 그 뒤집힘을 표로 잡는다 (/code-review 2026-09-18).
+        /// </para>
+        /// </summary>
+        /// <param name="receiverCount">이 아바타에서 찾은 수신자 수.</param>
+        /// <param name="role">넣으려던 역할.</param>
+        /// <param name="alreadyWarned">이미 한 번 알렸나. 매 스폰마다 내면 로그가 묻힌다.</param>
+        public static bool ShouldWarnNoReceiver(int receiverCount, FinalRole role, bool alreadyWarned)
+            => receiverCount == 0
+               && role != FinalRole.Unassigned
+               && alreadyWarned == false;
+
+        /// <summary>
         /// 나간 사람의 오브젝트를 치운다.
         ///
         /// <b>이것이 빠지면 나간 사람이 그 자리에 그대로 서 있다.</b>
         /// Host 모드에서는 상태 권한이 Host 에게 있어 Fusion 이 알아서 지우지 않는다.
+        ///
+        /// <para>
+        /// <b>탈출 처리 경로는 이 함수를 쓰지 않는다. 그쪽이 일부러 안 쓴다.</b>
+        /// 탈출자 아바타를 내리는 쪽(Interaction)은 러너의 디스폰을 직접 불러
+        /// <b>몸만 내리고 아래 <c>_requested</c> 표시는 남긴다.</b> 그래야
+        /// <see cref="Spawn"/> 의 <c>_requested</c> 검사에 걸려 같은 경기 안에서
+        /// 다시 세워지지 않는다
+        /// (GAME_RULES: 「탈출하여 월드 오브젝트가 제거된 도둑은 같은 경기 안에서 다시
+        /// 스폰하지 않는다」). 이 함수는 표시까지 지우므로 그 차단을 열어버린다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>그래서 이 자리에 「탈출자도 여기로 보내자」 는 정리를 하면 안 된다.</b>
+        /// 이탈과 탈출은 겉모습이 같고(몸이 사라진다) 뒤가 반대다 —
+        /// 이탈자는 다시 들어오면 세워야 하고, 탈출자는 그 경기 안에서는 세우면 안 된다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>⚠️ 그런데 이탈 경로는 누구에게든 이 함수를 부른다.</b>
+        /// <c>NetworkServices.HandlePlayerLeft</c> 가 마지막에 이 함수를 부르므로,
+        /// <b>탈출한 도둑이 세션을 떠나면 표시가 지워지고 차단이 열린다.</b>
+        /// 위 문단의 약속은 <b>탈출 처리 경로</b>에 대한 것이고, 이탈 경로는 그 밖이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>지금 증상이 없는 이유는 다른 티켓이다.</b> S15P21E101-235 가 진행 중인
+        /// 경기의 참가를 막아 그 사람이 다시 들어올 수 없다 —
+        /// <b>이 차단은 235 에 암묵적으로 의존한다.</b> 재연결이 알파 뒤에 들어오거나
+        /// 참가 차단이 완화되면 그날 깨진다. 그때 무엇을 해야 하는지는
+        /// <c>_requested</c> 필드 주석에 한 번만 적어 두었다.
+        /// </para>
         /// </summary>
         public void Despawn(NetworkRunner runner, PlayerRef player)
         {
@@ -197,7 +527,7 @@ namespace GetOut.Network
         }
 
         /// <summary>
-        /// 씬이 바뀌었다. <b>"이미 세웠다" 는 기억만 지운다.</b>
+        /// 씬이 바뀌었다. <b>"이미 세웠다" 는 기억을 지우고, 자리 배치를 새로 뽑는다.</b>
         ///
         /// <para>
         /// 씬을 바꾸면 그전에 스폰한 오브젝트가 사라진다. 그런데 이 클래스는
@@ -206,12 +536,49 @@ namespace GetOut.Network
         /// </para>
         ///
         /// <para>
-        /// 자리 배정은 남긴다. 같은 사람이 같은 번호를 유지해야
-        /// 씬이 바뀌어도 배치가 뒤섞이지 않는다.
+        /// <b>슬롯 번호는 남긴다.</b> 같은 사람이 같은 번호를 유지해야
+        /// 씬이 바뀌어도 누가 누구 자리로 가는지가 뒤섞이지 않는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>번호가 가리키는 지점은 반대로 여기서 새로 정해진다</b> —
+        /// <c>_arrangementSeed</c> 를 다시 뽑기 때문이다. 그것이 「경기마다 집주인이
+        /// 다른 지점에 선다」다 (S15P21E101-308). 슬롯 번호를 남기는 것과 지점을
+        /// 다시 뽑는 것은 서로 다른 층이고 둘 다 의도된 것이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>⚠️ 씨앗을 여기 말고 다른 데서 뽑으면 안 된다.</b> 스폰 경로로 내리면
+        /// 스폰마다 값이 달라지고, <see cref="SpawnAssignment.Assign"/> 이 스폰마다
+        /// 전체를 재계산하므로 <b>두 사람이 같은 지점에 선다.</b>
+        /// 쓰는 곳은 이 메서드 하나이고 스폰 경로는 읽기만 한다 —
+        /// <c>_arrangementSeed</c> 필드 주석에 같은 내용이 있다.
         /// </para>
         ///
         /// 혹시 오브젝트가 살아남았더라도 <see cref="Spawn"/> 이
         /// <c>TryGetPlayerObject</c> 로 한 번 더 거르므로 둘로 늘어나지 않는다.
+        ///
+        /// <para>
+        /// <b>규칙이 정한 해제 시점이 여기다.</b> 탈출자는 몸만 내려지고
+        /// <c>_requested</c> 표시가 남아 차단되는데(<see cref="Despawn"/> 설명 참고),
+        /// 규칙이 정한 해제 시점 둘 — 「전체 경기 종료 후 파티 로비로 복귀」와
+        /// 「다음 경기를 시작」 — 이 모두 씬 전환이라서 이 자리가 맞는다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>씬 전환으로 푸는 자리는 하나지만 세우는 자리는 하나가 아니다.</b> 부르는 쪽을 보면
+        /// 씬 로드 완료 처리가 이 함수를 부른 <b>같은 블록 안에서 바로 뒤이어</b> 전원을 세우고,
+        /// 로비를 세우는 경로에도 같은 호출이 하나 더 있다. 그래서 경기 중에 네트워크 씬을
+        /// 다시 로드하는 경로가 생기면 <b>차단이 풀리는 데 그치지 않고 그 자리에서 즉시
+        /// 다시 세워진다.</b> 로비를 경기 중에 다시 세우는 경로가 생기면 두 번째 호출도
+        /// 같은 성질이 된다(S15P21E101-238).
+        /// </para>
+        ///
+        /// <para>
+        /// <b>지우는 곳 넷·읽는 곳 하나와 이 차단이 서 있는 전제 셋은 <c>_requested</c>
+        /// 필드 주석에 있다.</b> 다섯 곳 중 하나에 적어 두면 나머지를 고치는 사람이
+        /// 못 만난다 (S15P21E101-261·277 리뷰 지적).
+        /// </para>
         /// </summary>
         public void NotifySceneChanged()
         {
@@ -219,10 +586,18 @@ namespace GetOut.Network
 
             // 새 씬에는 표식이 없을 수 있다. 씬마다 한 번씩은 알려야 한다.
             _fallbackWarned = false;
+
+            // 자리 배치를 새로 뽑는다 — 경기마다 집주인이 다른 지점에 서는 것이 이 한 줄이다.
+            // 스폰 경로에서 뽑으면 계산마다 달라져 두 사람이 같은 자리에 선다(-308).
+            _arrangementSeed = Environment.TickCount;
         }
 
         /// <summary>
         /// 방이 끝났다. 자리 배정을 버린다.
+        ///
+        /// <b>정상 종료만이 아니다.</b> <c>ReleaseSpawnState</c> 가 로비 백엔드를 못 세워
+        /// 세션을 닫는 경로에서도 불린다. 둘 다 러너를 내린 뒤라 무해하지만,
+        /// <b>이 함수는 탈출자 재스폰 차단을 여는 자리다</b> — <c>_requested</c> 필드 주석 참고.
         ///
         /// 오브젝트는 러너와 함께 사라지므로 여기서 디스폰하지 않는다.
         /// 남는 것은 이 클래스가 들고 있는 자리 정보뿐이고,
@@ -289,6 +664,13 @@ namespace GetOut.Network
             {
                 Array.Sort(points, CompareSpawnPoints);
 
+                // 정렬 뒤에 같은 역할 칸끼리만 자리를 맞바꾼다(-308). 씨앗이 씬마다 고정이라
+                // 이 경기의 스폰 다섯 번이 모두 같은 순서를 본다.
+                // 집주인 지점이 하나뿐이면 맞바꿀 상대가 없어 아무 일도 일어나지 않는다.
+                SpawnPointShuffle.Apply(
+                    points,
+                    SpawnPointShuffle.BuildOrder(RolesOf(points), SpawnRole.Homeowner, _arrangementSeed));
+
                 var point = AssignPoint(points, slot);
 
                 position = point.position;
@@ -344,9 +726,7 @@ namespace GetOut.Network
         /// </summary>
         private Transform AssignPoint(PlayerSpawnPoint[] sorted, int slot)
         {
-            var pointRoles = new SpawnRole[sorted.Length];
-
-            for (var i = 0; i < sorted.Length; i++) { pointRoles[i] = sorted[i].Role; }
+            var pointRoles = RolesOf(sorted);
 
             var occupants = new FinalRole?[_slotOccupants.Count];
 
@@ -365,6 +745,22 @@ namespace GetOut.Network
             // -1 은 빈 자리거나 지점이 없을 때다. 여기까지 왔다면 지점은 있으므로
             // 앞자리로 세운다. 겹칠 수는 있어도 아무 데도 못 서는 것보다 낫다.
             return index >= 0 ? sorted[index].transform : sorted[0].transform;
+        }
+
+        /// <summary>
+        /// 지점 배열에서 역할만 뽑는다. <b>순서를 그대로 지킨다</b> — 색인이 곧 자리 번호다.
+        /// </summary>
+        /// <remarks>
+        /// 두 곳이 같은 배열에서 같은 것을 뽑는다 — 자리를 맞바꾸는 쪽과 배정하는 쪽이다.
+        /// 한쪽만 고치면 섞은 순서와 배정이 서로 다른 배열을 보게 되므로 한 곳에 둔다.
+        /// </remarks>
+        private static SpawnRole[] RolesOf(PlayerSpawnPoint[] points)
+        {
+            var roles = new SpawnRole[points.Length];
+
+            for (var i = 0; i < points.Length; i++) { roles[i] = points[i].Role; }
+
+            return roles;
         }
 
         /// <summary>
@@ -390,7 +786,7 @@ namespace GetOut.Network
             var radians = slot * (2f * Mathf.PI / ExpectedPlayerCount);
             var offset = new Vector3(Mathf.Sin(radians), 0f, Mathf.Cos(radians)) * FallbackRingRadius;
 
-            position = offset + Vector3.up * FallbackHeight;
+            position = offset + Vector3.up * _fallbackHeight;
 
             // 안쪽을 본다. offset 이 바깥 방향이므로 뒤집으면 원점 쪽이다.
             rotation = Quaternion.LookRotation(-offset.normalized, Vector3.up);

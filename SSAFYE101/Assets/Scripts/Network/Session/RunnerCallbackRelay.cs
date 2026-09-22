@@ -6,11 +6,15 @@ using Fusion.Sockets;
 namespace GetOut.Network
 {
     /// <summary>
-    /// <see cref="INetworkRunnerCallbacks"/> 중 우리가 쓰는 넷만 델리게이트로 넘기는 중계기.
+    /// <see cref="INetworkRunnerCallbacks"/> 중 우리가 쓰는 것만 델리게이트로 넘기는 중계기.
     ///
-    /// 인터페이스가 19개를 요구하는데 그중 넷만 필요하다.
-    /// <see cref="NetworkServices"/> 에 직접 구현하면 빈 메서드 열다섯 개가 섞여
+    /// 인터페이스가 19개를 요구하는데 몸을 채운 것은 아홉이고 나머지 열은 비어 있다.
+    /// <see cref="NetworkServices"/> 에 직접 구현하면 그 빈 메서드들이 섞여
     /// "얇은 래퍼" 라는 그 파일의 목적이 흐려진다. 그래서 여기로 뺐다.
+    ///
+    /// <b>이 개수는 콜백을 채우거나 비울 때마다 어긋난다.</b> 실제로 「넷 · 열다섯」으로
+    /// 적혀 있다가 2026-09-14 에 세어 고쳤고, 「여덟 · 열하나」였던 것을 2026-09-18 에
+    /// 또 고쳤다 — 그때마다 콜백을 채우면서 이 줄을 안 봤다.
     ///
     /// 러너에는 <c>runner.AddCallbacks(relay)</c> 로 등록한다.
     /// </summary>
@@ -71,6 +75,41 @@ namespace GetOut.Network
         /// 그래서 여기서 다시 세워야 한다.
         /// </summary>
         public Action SceneLoadDone;
+
+        /// <summary>
+        /// 네트워크 씬 전환이 <b>시작됐다.</b> 모든 피어에서 불린다.
+        ///
+        /// <para>
+        /// <b>완료가 아니라 시작이어야 하는 자리가 있다.</b> 결과 제공을 완료에서
+        /// 닫으면 전환 시작과 완료 사이가 뚫린다 — 그 구간에 조회가 오면
+        /// 다음 씬으로 가는 중인데도 지난 경기 결과가 현재 값으로 나간다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>목적지를 같이 넘긴다.</b> 2026-09-14 실측에서 이 시점의
+        /// <c>runner.SceneInfo</c> 가 <b>이미 목적지</b>였다 — 출발지가 아니다.
+        /// 받는 쪽이 그 값으로 「어디로 가는 전환인가」를 가린다.
+        /// </para>
+        ///
+        /// <para>
+        /// 씬 개수도 같이 넘긴다. 우리 전이는 단일 로드이므로 <b>1 이 아니면 우리가
+        /// 모르는 경로</b>이고, 받는 쪽이 그것을 로그로 남길 수 있어야 한다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>세션의 첫 씬 로드에는 오지 않는다</b> — Fusion 이 그 로드에는 콜백을
+        /// 내지 않는다(2026-09-09 측정). 돌고 있는 러너에 <c>LoadScene</c> 을 부를
+        /// 때만 온다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>⚠️ 함께 넘기는 <c>int</c> 는 열려 있는 씬의 수가 아니다.</b>
+        /// <c>SceneInfo.SceneCount</c> — Fusion 이 이 세션에 싣는 씬의 개수이고,
+        /// 바로 아래에서 <c>Scenes</c> 배열의 길이로도 쓰고 있다. 받는 쪽 로그는
+        /// 그래서 칸 이름을 <c>싣는씬개수</c> 로 적는다 (S15P21E101-467).
+        /// </para>
+        /// </summary>
+        public Action<SceneRef, int> SceneLoadStarting;
 
         public void OnPlayerJoined(NetworkRunner runner, PlayerRef player)
         {
@@ -202,12 +241,87 @@ namespace GetOut.Network
 
         public void OnSceneLoadDone(NetworkRunner runner) => SceneLoadDone?.Invoke();
 
+        /// <summary>
+        /// 씬 전환이 시작됐다. <b>목적지를 읽어 넘긴다.</b>
+        ///
+        /// <para>
+        /// <b>이 자리는 원래 빈 몸이었다.</b> 2026-09-14 실측으로 이 시점의
+        /// <c>SceneInfo</c> 가 <b>이미 목적지</b>임을 확인하고 채웠다 — 출발지였다면
+        /// 여기서는 「어디로 가는가」를 알 수 없어 다른 훅을 써야 했다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>판정하지 않고 값만 넘긴다.</b> 「이 목적지가 결과 제공을 닫을 대상인가」는
+        /// 로비 씬이 무엇인지 아는 쪽의 일이고, 이 중계기는 그것을 모른다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>개수가 0 이어도 부른다.</b> 목적지가 없는 전환은 우리 경로에 없지만,
+        /// 여기서 조용히 삼키면 <b>받는 쪽이 「전환이 있었다」는 사실조차 못 본다</b> —
+        /// 결과 제공이 열린 채 남는 쪽이 더 위험하다.
+        /// </para>
+        /// </summary>
+        public void OnSceneLoadStart(NetworkRunner runner)
+        {
+            if (runner == null) { return; }
+
+            var info = runner.SceneInfo;
+            var destination = info.SceneCount > 0 ? info.Scenes[0] : default;
+
+            SceneLoadStarting?.Invoke(destination, info.SceneCount);
+        }
+
+        /// <summary>
+        /// <b>지금 새 접속을 받아도 되는지 묻는다</b> (S15P21E101-459).
+        /// 비워두면 전부 받는다 — 로비 밖에서 세션을 쓰는 경로를 막지 않기 위해서다.
+        /// </summary>
+        public Func<bool> ShouldAcceptConnection;
+
+        /// <summary>
+        /// 누가 접속을 요청했다. <b>Host 에서만 온다.</b>
+        ///
+        /// <para>
+        /// <b>이 콜백은 명부에 넣기 전에 온다</b> — 이 자리와 Fusion 의
+        /// <c>adding player</c> 로그 사이가 1ms 였고 이쪽이 먼저였다(2026-09-18 실측).
+        /// 그래서 여기서 거절하면 <b>들어온 사람을 내보내는 것이 아니라 안 들이는 것</b>이
+        /// 되고, 거절당한 쪽은 참가 실패로 끝난다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>왜 이 자리가 필요한가.</b> 카운트다운이 시작될 때 신규 접수를 닫지만,
+        /// 그것은 Photon 클라우드 쪽 문이다. <b>닫기 직전에 승인을 받은 접속은 그 문을
+        /// 이미 지나 있어</b> 그 뒤에 호스트로 도착한다. 간격 사다리로 그 구간을 쟀다 —
+        /// 참가 뒤 승인까지 ~800ms, 호스트 도착까지 ~1.3초. 그 사이에 방이 닫히면
+        /// 여기가 유일한 관문이다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>거절하면 <c>ShutdownReason.ConnectionRefused</c> 가 간다</b> (실측).
+        /// 클라우드가 막은 <c>GameClosed</c> 와 사유가 다르므로, 세션 쪽 변환이
+        /// 둘 다 같은 결과로 옮긴다 — 같은 원인인데 안내 문구가 갈리면 안 된다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>받는 쪽도 명시적으로 부른다.</b> 예전에는 빈 몸이었고 그래도 접속이 됐다 —
+        /// 아무것도 안 부르면 받는 쪽이 기본이라는 뜻이다. 그래도 <c>Accept</c> 를 부르는
+        /// 이유는, 기본값이 바뀌는 날 <b>받는 판에서 먼저 드러나게</b> 하기 위해서다.
+        /// </para>
+        /// </summary>
+        public void OnConnectRequest(
+            NetworkRunner runner, NetworkRunnerCallbackArgs.ConnectRequest request, byte[] token)
+        {
+            if (ShouldAcceptConnection == null || ShouldAcceptConnection())
+            {
+                request.Accept();
+                return;
+            }
+
+            request.Refuse();
+        }
+
         // ────────────────────────────────────────────────────────────
         //  쓰지 않는 콜백 — 인터페이스가 요구해서 비워둔다
         // ────────────────────────────────────────────────────────────
-
-        public void OnConnectRequest(
-            NetworkRunner runner, NetworkRunnerCallbackArgs.ConnectRequest request, byte[] token) { }
 
         public void OnConnectedToServer(NetworkRunner runner) { }
 
@@ -225,8 +339,6 @@ namespace GetOut.Network
 
         public void OnReliableDataReceived(
             NetworkRunner runner, PlayerRef player, ReliableKey key, ReadOnlySpan<byte> data) { }
-
-        public void OnSceneLoadStart(NetworkRunner runner) { }
 
         public void OnSessionListUpdated(NetworkRunner runner, List<SessionInfo> sessionList) { }
 

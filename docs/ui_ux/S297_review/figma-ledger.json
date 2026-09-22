@@ -1,0 +1,126 @@
+{
+  "task": "S15P21E101-297",
+  "fileKey": "wVisIs5Xb5BGX0bP80dK7Z",
+  "approval": "설정 톱니만 승인 래스터를 참고해 공통 컴포넌트로 추가하도록 사용자 명시 승인",
+  "references": [
+    "219:23",
+    "872:7117",
+    "881:23"
+  ],
+  "gear": {
+    "createdNodeIds": [
+      "1104:10398",
+      "1104:10399",
+      "I1104:10399;54616:25510"
+    ],
+    "component": "1104:10398",
+    "source": "1103:10401",
+    "token": "VariableID:394:2049"
+  },
+  "qa": {
+    "createdNodeIds": [
+      "1105:10399",
+      "1105:10400",
+      "I1105:10400;396:2048",
+      "I1105:10400;396:2048;1104:10399;54616:25510",
+      "1105:10409",
+      "I1105:10409;396:2055",
+      "I1105:10409;396:2055;1104:10399;54616:25510",
+      "1105:10418",
+      "I1105:10418;396:2062",
+      "I1105:10418;396:2062;1104:10399;54616:25510",
+      "1105:10427",
+      "I1105:10427;396:2069",
+      "I1105:10427;396:2069;1104:10399;54616:25510",
+      "1105:10436",
+      "I1105:10436;396:2076",
+      "I1105:10436;396:2076;1104:10399;54616:25510"
+    ],
+    "states": [
+      {
+        "state": "Tone=Neutral, State=Default",
+        "id": "1105:10400",
+        "icon": "I1105:10400;396:2048"
+      },
+      {
+        "state": "Tone=Neutral, State=Hover",
+        "id": "1105:10409",
+        "icon": "I1105:10409;396:2055"
+      },
+      {
+        "state": "Tone=Neutral, State=Pressed",
+        "id": "1105:10418",
+        "icon": "I1105:10418;396:2062"
+      },
+      {
+        "state": "Tone=Neutral, State=Focused",
+        "id": "1105:10427",
+        "icon": "I1105:10427;396:2069"
+      },
+      {
+        "state": "Tone=Neutral, State=Disabled",
+        "id": "1105:10436",
+        "icon": "I1105:10436;396:2076"
+      }
+    ],
+    "component": "1104:10398",
+    "qa": "1105:10399"
+  },
+  "assets": [
+    {
+      "name": "action-copy",
+      "id": "395:2050",
+      "method": "exportAsync PNG contentsOnly=true"
+    },
+    {
+      "name": "action-leave",
+      "id": "395:2057",
+      "method": "exportAsync PNG contentsOnly=true"
+    },
+    {
+      "name": "action-settings",
+      "id": "1104:10398",
+      "method": "exportAsync PNG contentsOnly=true"
+    },
+    {
+      "name": "role-homeowner-standard",
+      "id": "333:1394",
+      "method": "exportAsync PNG contentsOnly=true"
+    },
+    {
+      "name": "role-thief-standard",
+      "id": "333:3534",
+      "method": "exportAsync PNG contentsOnly=true"
+    },
+    {
+      "name": "role-homeowner-compact",
+      "id": "333:1391",
+      "method": "exportAsync PNG contentsOnly=true"
+    },
+    {
+      "name": "role-thief-compact",
+      "id": "333:3531",
+      "method": "exportAsync PNG contentsOnly=true"
+    },
+    {
+      "name": "ready-off",
+      "id": "389:2223",
+      "method": "exportAsync PNG contentsOnly=true"
+    },
+    {
+      "name": "ready-on",
+      "id": "390:2202",
+      "method": "exportAsync PNG contentsOnly=true"
+    },
+    {
+      "name": "button-hover-arrow",
+      "id": "235:72",
+      "method": "exportAsync PNG contentsOnly=true"
+    },
+    {
+      "name": "radial-selection-arrow",
+      "id": "873:7133",
+      "method": "exportAsync PNG contentsOnly=true"
+    }
+  ]
+}

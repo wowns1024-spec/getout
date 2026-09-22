@@ -38,7 +38,7 @@ namespace GetOut.Network
         ///
         /// <para>
         /// <b>명부 조회를 Network 가 하는 비용은 없다.</b> 정원이
-        /// <see cref="LobbyRules.RequiredPlayerCount"/> 명이고 명부는 이 프로세스가
+        /// <see cref="LobbyRules.SessionCapacity"/> 명이고 명부는 이 프로세스가
         /// 이미 들고 있다.
         /// </para>
         ///

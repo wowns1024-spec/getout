@@ -109,6 +109,7 @@ MonoBehaviour:
   _matchElapsedSecondsStub: 330
   _IsOpen:
     RawValue: 0
+  _OpenerPosition: {x: 0, y: 0, z: 0}
 --- !u!114 &7066481903617886785
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -175,6 +176,10 @@ PrefabInstance:
     - target: {fileID: 2885721446593645963, guid: d7ba14252de80b6429b7694725fa160f, type: 3}
       propertyPath: m_Name
       value: door_019
+      objectReference: {fileID: 0}
+    - target: {fileID: 2885721446593645963, guid: d7ba14252de80b6429b7694725fa160f, type: 3}
+      propertyPath: m_Layer
+      value: 3
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

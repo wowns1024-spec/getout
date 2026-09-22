@@ -33,6 +33,7 @@ namespace GetOut.UI
         private NetworkServices _services;
         private ISessionService _session;
         private ILobbyService _lobby;
+        private ILobbyLoadoutService _loadout;
         private bool _hasPendingExitNotice;
         private LobbyExitReason _pendingExitReason;
 
@@ -91,6 +92,8 @@ namespace GetOut.UI
             if (_controller != null) { UnbindController(); }
 
             if (_session != null) { UnbindSession(); }
+
+            if (_loadout != null) { UnbindLoadout(); }
 
             if (_services != null) { _services.LobbyAvailable -= HandleLobbyAvailable; }
 
@@ -160,6 +163,9 @@ namespace GetOut.UI
             HandleSessionAvailabilityChanged();
             HandleCreateRoomStateChanged(_session.CreateRoomState);
             HandleJoinRoomStateChanged(_session.JoinRoomState);
+
+            // 복귀로 새로 생긴 UI는 LobbyEntered를 다시 받지 못한다. 데이터 도착은 별도로 기다린다.
+            if (_session.IsInLobby) { HandleLobbyEntered(); }
         }
 
         private void UnbindSession()
@@ -169,6 +175,38 @@ namespace GetOut.UI
             _session.JoinRoomStateChanged -= HandleJoinRoomStateChanged;
             _session.JoinRoomCompleted -= HandleJoinRoomCompleted;
             _session.LobbyEntered -= HandleLobbyEntered;
+        }
+
+        private void BindLoadout()
+        {
+            if (ReferenceEquals(_loadout, _services.LobbyLoadout)) return;
+            if (_loadout != null) UnbindLoadout();
+            _loadout = _services.LobbyLoadout;
+            if (_loadout == null)
+            {
+                Debug.LogWarning("로비 장비 서비스를 찾지 못해 장비 HUD를 비워둡니다.", this);
+                _controller.PresentLoadout(null, null);
+                return;
+            }
+
+            _loadout.LoadoutChanged += HandleLoadoutChanged;
+            HandleLoadoutChanged();
+        }
+
+        private void UnbindLoadout()
+        {
+            _loadout.LoadoutChanged -= HandleLoadoutChanged;
+            _loadout = null;
+        }
+
+        private void HandleLoadoutChanged()
+        {
+            if (_loadout == null) return;
+            // 「대기방에서는 함정을 설치하지 않는다」(Interaction 계약 2026-09-19, S15P21E101-463).
+            // 축구장 바닥에는 TrapSurface 분류가 없어 함정을 쥐여 줘도 어디를 조준하든 설치가 거부된다 —
+            // 눌러도 되지 않는 안내를 띄우지 않으려고 <b>화면에서</b> 거른다. 공급(LobbyLoadoutCatalog)과
+            // 계약은 그대로 두었다: 대기방에 함정을 여는 날 이 한 줄만 되돌리면 된다.
+            _controller.PresentLoadout(_loadout.Weapons, System.Array.Empty<TrapSlotState>());
         }
 
         private void HandleSessionAvailabilityChanged()
@@ -200,8 +238,11 @@ namespace GetOut.UI
 
         private void HandleLobbyAvailable()
         {
-            if (_lobby != null) { return; }
             if (_services == null) { return; }
+
+            // 로드아웃은 방 입장 완료 직전에 생성된다. 메인 메뉴의 null을 계속 보존하지 않는다.
+            BindLoadout();
+            if (_lobby != null) { return; }
 
             _lobby = _services.Lobby;
 
@@ -234,6 +275,8 @@ namespace GetOut.UI
         /// </summary>
         private void DetachLobby()
         {
+            if (_loadout != null) UnbindLoadout();
+            if (_controller != null) _controller.PresentLoadout(null, null);
             if (_lobby == null) { return; }
 
             _lobby.RoomChanged -= HandleRoomChanged;

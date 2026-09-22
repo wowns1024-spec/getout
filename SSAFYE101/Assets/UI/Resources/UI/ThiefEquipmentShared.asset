@@ -1,0 +1,96 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b11a58205ec3474ca216360e9fa74a8, type: 3}
+  m_Name: ThiefEquipmentShared
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.SharedTableData
+  m_TableCollectionName: ThiefEquipment
+  m_TableCollectionNameGuidString: 492798498024516458a71ecc69dbe53b
+  m_Entries:
+  - m_Id: 1166397440
+    m_Key: role
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1199951872
+    m_Key: bag-unknown
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1199951873
+    m_Key: empty
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1199951874
+    m_Key: usage-unknown
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1199951875
+    m_Key: ammo-format
+    m_Metadata:
+      m_Items: []
+  - m_Id: 749858273480704
+    m_Key: bag-in-safe
+    m_Metadata:
+      m_Items: []
+  - m_Id: 749858323812352
+    m_Key: bag-on-ground
+    m_Metadata:
+      m_Items: []
+  - m_Id: 749858328006656
+    m_Key: bag-carried-me
+    m_Metadata:
+      m_Items: []
+  - m_Id: 749858328006657
+    m_Key: bag-carried-other
+    m_Metadata:
+      m_Items: []
+  - m_Id: 749858328006658
+    m_Key: bag-extracted
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1199951878
+    m_Key: carry-restriction
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1199951879
+    m_Key: escape-closing-title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1199951880
+    m_Key: escape-closing-detail
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1199951881
+    m_Key: carry-speed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1806593872482304
+    m_Key: safe-discovered-title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1806593922813952
+    m_Key: safe-discovered-detail
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1806593922813953
+    m_Key: safe-discovered-detail-named
+    m_Metadata:
+      m_Items: []
+  m_Metadata:
+    m_Items: []
+  m_KeyGenerator:
+    rid: 7577100028660678656
+  references:
+    version: 2
+    RefIds:
+    - rid: 7577100028660678656
+      type: {class: DistributedUIDGenerator, ns: UnityEngine.Localization.Tables, asm: Unity.Localization}
+      data:
+        m_CustomEpoch: 1789522171811

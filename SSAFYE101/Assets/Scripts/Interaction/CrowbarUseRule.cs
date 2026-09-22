@@ -2,7 +2,7 @@ using System;
 
 namespace GetOut.Interaction
 {
-    // GAME_RULES 금고 절의 빠루 사용 홀드 규칙.
+    // GAME_RULES 금고 절의 빠루 사용 규칙 — 즉시형이다.
     //
     // 금고 진행도(SafeCrackingProgress)에 이미 있는 SkipCurrentStage를 부를 자격을
     // 판정하는 것이 전부다. 단계 배정은 원문이 "어떤 장비가 어느 단계를 생략하는지는
@@ -14,15 +14,14 @@ namespace GetOut.Interaction
     // 시작 조건으로 가질 몫이기 때문이다. 다만 그 규칙이 아직 없으므로 지금은 아무것도
     // 그 전제를 강제하지 않는다: 조작 권한 규칙이 시야를 걸지 않으면 유효 거리만으로는
     // 얇은 벽 너머·아래층에서도 생략이 성립한다. 그 규칙의 요구사항으로 넘긴다.
-    // 선점 예약과 시간 전이는 IHoldAuthority/HoldInteractionTracker 몫이다.
-    public sealed class CrowbarUseRule : IHoldInteractionRule
+    // 홀드가 아니라서 선점 예약도 시간 전이도 없다. 판정 한 번과 커밋 한 번이 전부다 —
+    // "빠루·락픽 단계 생략은 Host가 요청을 승인하는 즉시 해당 단계를 완료 처리한다"(원문).
+    public sealed class CrowbarUseRule
     {
         private readonly SafeCrackingProgress _progress;
         private readonly ISafeOperatorSource _operators;
         private readonly RestraintLedger _restraints;
         private readonly CrowbarSettings _settings;
-
-        public float HoldSeconds => _settings.HoldSeconds;
 
         public CrowbarUseRule(
             SafeCrackingProgress progress,
@@ -50,10 +49,8 @@ namespace GetOut.Interaction
             _settings = settings;
         }
 
-        // 시작 조건 = 지속 조건 전부. 완료 재검증(TryCompleteUse)도 같은 판정을 지난다.
-        public HoldRuleVerdict CanBegin(in ActorSnapshot actor) => CanContinue(actor);
-
-        public HoldRuleVerdict CanContinue(in ActorSnapshot actor)
+        // 자격 판정 하나. TryCompleteUse도 이것을 지난다 — 즉시형이라 "시작"과 "완료"가 같은 순간이다.
+        public HoldRuleVerdict CanUse(in ActorSnapshot actor)
         {
             // "빠루와 락픽은 도둑 전용 장비다. 집주인은 줍거나 옮기거나 사용할 수 없다."
             if (actor.Role != PlayerRole.Thief)
@@ -68,13 +65,12 @@ namespace GetOut.Interaction
                 return HoldRuleVerdict.Deny(HoldDenyReason.SafeAlreadyOpened);
             }
             // "현재 금고 조작 권한을 가진 도둑만 빠루와 락픽을 사용할 수 있다."
-            // 권한은 홀드 도중에도 넘어갈 수 있으므로(취소 시 다른 도둑이 즉시 요청 가능)
-            // 지속 조건이다 — 권한을 잃은 채 완주해도 완료 재검증에서 걸린다.
+            // 어댑터가 같은 E에서 권한을 먼저 잡고 부르므로, 진입에 실패했으면 여기서 걸린다.
             if (!_operators.TryGetOperator(out int operatorId) || operatorId != actor.ActorId)
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.NotSafeOperator);
             }
-            // 빠루는 자발적 드롭·전달·자동 교환이 가능하므로 홀드 도중 손을 떠날 수 있다.
+            // 보유 기준이다 — 손에 들었는지는 어댑터가 갈랐다(손에 든 사람만 여기까지 온다).
             if ((actor.Equipment & EquipmentFlags.Crowbar) == 0)
             {
                 return HoldRuleVerdict.Deny(HoldDenyReason.MissingEquipment);
@@ -96,9 +92,7 @@ namespace GetOut.Interaction
             return HoldRuleVerdict.Allow();
         }
 
-        // 홀드 완료(사용 확정) 시 호출. 취소 경로에서는 절대 부르지 않는다.
-        //
-        // 완료 순간의 스냅샷으로 규칙 전체를 재검증하고, 통과할 때만 단계를 생략한다.
+        // 사용 확정. 그 순간의 스냅샷으로 규칙 전체를 다시 보고, 통과할 때만 단계를 생략한다.
         // 반환값 true가 곧 "보유 수량 1개 소모" 통보다 — "빠루와 락픽은 Host가 지정된
         // 금고 단계의 생략 성공을 확정한 뒤 보유 수량 하나를 소모한다" / "빠루·락픽
         // 사용이 취소되거나 거리·상태·소유권 등 Host 검증에 실패하면 아이템을 소모하지
@@ -108,7 +102,7 @@ namespace GetOut.Interaction
         // 분리된 연출로 재생한다".
         public bool TryCompleteUse(in ActorSnapshot actor)
         {
-            if (!CanContinue(in actor).Allowed)
+            if (!CanUse(in actor).Allowed)
             {
                 return false;
             }

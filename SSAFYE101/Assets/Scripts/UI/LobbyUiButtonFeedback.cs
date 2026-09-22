@@ -36,6 +36,17 @@ namespace GetOut.UI
         private float _hoverFrom;
         private float _focusTarget;
         private float _hoverTarget;
+        private RawImage _icon;
+        private GameObject _tooltip;
+        private bool _iconDanger;
+
+        public void ConfigureIcon(RawImage icon, GameObject tooltip, bool danger)
+        {
+            _icon = icon;
+            _tooltip = tooltip;
+            _iconDanger = danger;
+            Refresh(true);
+        }
 
         public void Configure(RectTransform visual, Graphic focus, Graphic hover, Button target,
             TMP_Text label, Outline border)
@@ -82,6 +93,7 @@ namespace GetOut.UI
             if (visualLayer != null) visualLayer.anchoredPosition = _basePosition;
             if (focusMark != null) focusMark.gameObject.SetActive(false);
             if (_hoverMark != null) _hoverMark.gameObject.SetActive(false);
+            if (_tooltip != null) _tooltip.SetActive(false);
         }
 
         private void LateUpdate()
@@ -155,6 +167,13 @@ namespace GetOut.UI
             if (button == null || visualLayer == null) return;
             bool available = IsInteractable;
             button.targetGraphic.color = available ? _fillColor : LobbyUiTokens.DisabledSurface;
+            if (_icon != null)
+            {
+                _icon.color = available ? LobbyUiTokens.InkNavy : LobbyUiTokens.DisabledLabel;
+                if (available && _hovered && !_pressed && !_iconDanger)
+                    button.targetGraphic.color = LobbyUiTokens.PlayfulYellow;
+                _tooltip.SetActive(available && (_hovered || _keyboardFocus));
+            }
             if (_label != null) _label.color = available ? _labelColor : LobbyUiTokens.DisabledLabel;
             if (_border != null)
             {

@@ -1,0 +1,62 @@
+[
+  {
+    "run": "statusrun8",
+    "observed": {
+      "count": 1,
+      "kind": "Disabled",
+      "cause": "TrapLego",
+      "remainingMax": 0.26875001192092896,
+      "sawPill": true,
+      "pill": {
+        "visible": true,
+        "effect": "Taser",
+        "label": "행동 불가",
+        "cause": "레고 밟음",
+        "remaining": "0.1초",
+        "icon": "trap-lego-blocks-v6",
+        "entry": false,
+        "accessible": "행동 불가 0.1초 레고 밟음"
+      }
+    }
+  },
+  {
+    "run": "statusrun9",
+    "observed": {
+      "episodes": 1,
+      "kind": "Disabled",
+      "cause": "TrapLego",
+      "remainingMax": 0.23750001192092896,
+      "sawPill": true,
+      "pill": {
+        "visible": true,
+        "effect": "Taser",
+        "label": "행동 불가",
+        "cause": "레고 밟음",
+        "remaining": "0.0초",
+        "icon": "trap-lego-blocks-v6",
+        "entry": false,
+        "accessible": "행동 불가 0.0초 레고 밟음"
+      }
+    }
+  },
+  {
+    "run": "statusrun10",
+    "observed": {
+      "episodes": 1,
+      "kind": "Disabled",
+      "cause": "TrapLego",
+      "remainingMax": 0.23750001192092896,
+      "sawPill": true,
+      "pill": {
+        "visible": true,
+        "effect": "Taser",
+        "label": "행동 불가",
+        "cause": "레고 밟음",
+        "remaining": "0.0초",
+        "icon": "trap-lego-blocks-v6",
+        "entry": false,
+        "accessible": "행동 불가 0.0초 레고 밟음"
+      }
+    }
+  }
+]

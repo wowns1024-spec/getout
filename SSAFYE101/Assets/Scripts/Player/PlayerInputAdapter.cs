@@ -1,5 +1,6 @@
 
 using Fusion;
+using GetOut.Core;
 using GetOut.Network;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -20,6 +21,9 @@ namespace GetOut.Player
         [SerializeField] private InputActionReference altFireAction;
         [SerializeField] private InputActionReference dropAction;
 
+        [SerializeField] private InputActionReference[] slotActions;   // 1~4
+        [SerializeField] private InputActionReference trapWheelAction; // G
+
         // PlayerLookSettings 참조 추가
         //         감도를 여기서 곱해야 하므로 필요하다
         [SerializeField] private PlayerLookSettings settings;
@@ -27,15 +31,21 @@ namespace GetOut.Player
         // Update 는 프레임마다, OnInput 은 틱마다 호출되므로
         // 짧은 입력이 틱 사이에 끼어 사라지는 것을 막는다.(Jump전용)
         private bool jumpQueued;
-
         //누적 필드 추가
         //         private Vector2 lookAccumulated;
         //         jumpQueued 옆에 두면 성격이 같아 읽기 좋다
         private Vector2 lookAccumulated;
 
-        private void OnEnable()
+        // 액션은 공용 에셋 객체라 아바타 5개가 같은 인스턴스를 공유한다(-306).
+        // OnEnable/OnDisable로 켜고 끄면 남의 아바타가 디스폰될 때 내 입력까지 꺼진다.
+        // 켜고 끄는 시점은 소유자(PlayerMovementController)가 입력 권한을 확인한 뒤 지정한다.
+        private bool actionsEnabled;
+
+        public void EnableActions()
         {
-            // 모든 액션 Enable
+            if (actionsEnabled) return;
+            actionsEnabled = true; // 먼저 세운다 — 중간에 예외가 나도 DisableActions가 켠 것을 끌 수 있게 (-306, J3 09-15 리뷰 §2)
+
             moveAction.action.Enable();
             sprintAction.action.Enable();
             jumpAction.action.Enable();
@@ -44,11 +54,23 @@ namespace GetOut.Player
             fireAction.action.Enable();
             altFireAction.action.Enable();
             dropAction.action.Enable();
-        }
+            if (slotActions != null)
+                foreach (var a in slotActions) a?.action.Enable();
+            trapWheelAction?.action.Enable();
 
-        private void OnDisable()
+            if (slotActions == null || slotActions.Length < 4)
+                Debug.LogError("[Input] slotActions 배선 누락 - 슬롯 전환이 동작하지 않습니다.", this);
+            if (trapWheelAction == null)
+                Debug.LogError("[Input] trapWheelAction 배선 누락 - 함정 휠이 동작하지 않습니다.",this);
+
+           
+        }
+        public void DisableActions()
         {
-            // 모든 액션 Disable
+            // 내가 켜지 않았으면 남의 액션이다 — 끄지 않는다. 이 가드가 -306의 핵심
+            if (!actionsEnabled) return;
+            actionsEnabled = false;
+
             moveAction.action.Disable();
             sprintAction.action.Disable();
             jumpAction.action.Disable();
@@ -57,8 +79,16 @@ namespace GetOut.Player
             fireAction.action.Disable();
             altFireAction.action.Disable();
             dropAction.action.Disable();
-        }
+            if (slotActions != null)
+                foreach (var a in slotActions) a?.action.Disable();
+            trapWheelAction?.action.Disable();
 
+        }
+        private void OnDestroy()
+        {
+            // 씬 전환 등 Despawned가 오지 않는 파괴 경로 대비. 플래그 가드로 남의 것은 건드리지 않는다
+            DisableActions();
+        }
         private void Update()
         {
             // 눌림 감지해서 큐에 세우기 — 순간 입력인 Jump 전용.
@@ -79,6 +109,7 @@ namespace GetOut.Player
         // 여기에 Set() 으로 구조체를 담으면 네트워크로 나간다.
         public void CollectInput(NetworkInput input)
         {
+
             // PlayerInputData 인스턴스 생성
             //         var data = new PlayerInputData();
             var data = new PlayerInputData();
@@ -100,6 +131,19 @@ namespace GetOut.Player
             data.Buttons.Set((int)PlayerInputButton.AltFire, altFireAction.action.IsPressed());
             data.Buttons.Set((int)PlayerInputButton.Drop, dropAction.action.IsPressed());
 
+            // v1.2 — 전송은 상태, 에지 판정은 소비자(Interaction)가 GetPressed로 한다
+            if (slotActions != null)
+            {
+                int count = Mathf.Min(slotActions.Length, 4);
+                for (int i = 0; i < count; i++)
+                {
+                    if (slotActions[i] == null) continue;
+                    data.Buttons.Set((int)PlayerInputButton.Slot1 + i, slotActions[i].action.IsPressed());
+                }
+            }
+            if (trapWheelAction != null)
+                data.Buttons.Set((int)PlayerInputButton.TrapWheel, trapWheelAction.action.IsPressed());
+
             // 큐 비우기
             //     비우지 않으면 한 번 누른 점프가 계속 반복된다
             jumpQueued = false;
@@ -108,6 +152,11 @@ namespace GetOut.Player
             //         Vector2.zero 로 초기화
             //         비우지 않으면 계속 더해져서 시점이 폭주한다
             lookAccumulated = Vector2.zero;
+
+            // UI 포커스 등급별 마스킹 (-407). 등급 표는 InputFocusKind 주석.
+            // 로컬 InputAction은 살려둔다 — UI 휠은 로컬 액션으로 도니 비트만 0이면 된다(J3 09-15 정정)
+            if (InputFocus.TryGetKind(gameObject.scene.handle, out var focusKind))
+                data = InputFocusMask.Apply(data, focusKind);
 
             input.Set(data);
         }

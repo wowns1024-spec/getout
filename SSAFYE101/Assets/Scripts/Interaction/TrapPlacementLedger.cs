@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace GetOut.Interaction
@@ -66,6 +66,30 @@ namespace GetOut.Interaction
             }
             _placements[placementId] = placement.WithState(TrapPlacementState.Active);
             return true;
+        }
+
+        // 앞 국면이 열린 순간에 부른다. 이 시각이 지나야 다시 열린다 — 남은 시간을 세는
+        // 타이머 대신 시각 하나로 대신한다.
+        public bool MarkRearming(int placementId, float atSeconds)
+        {
+            if (!_placements.TryGetValue(placementId, out TrapPlacement placement))
+            {
+                return false;
+            }
+            _placements[placementId] = placement.WithRearmAt(atSeconds);
+            return true;
+        }
+
+        // 앞 국면이 열릴 때마다 한 번. 올린 뒤의 횟수를 돌려준다(기록이 없으면 0).
+        public int MarkActivated(int placementId)
+        {
+            if (!_placements.TryGetValue(placementId, out TrapPlacement placement))
+            {
+                return 0;
+            }
+            int next = placement.ActivationCount + 1;
+            _placements[placementId] = placement.WithActivationCount(next);
+            return next;
         }
 
         // 회수 완료·발동 소모·부모 오브젝트 소멸의 공통 출구. 없는 기록의 제거는 무시(멱등).

@@ -46,10 +46,10 @@ namespace GetOut.Network
         /// 복제 배열의 정원.
         ///
         /// <c>Capacity</c> 특성은 컴파일 시점 상수만 받으므로 별도 상수로 둔다.
-        /// 값을 직접 쓰지 않고 <see cref="LobbyRules.RequiredPlayerCount"/> 에서 가져오므로
+        /// 값을 직접 쓰지 않고 <see cref="LobbyRules.SessionCapacity"/> 에서 가져오므로
         /// 정원이 바뀌어도 두 곳이 어긋나지 않는다.
         /// </summary>
-        private const int MaxPlayers = LobbyRules.RequiredPlayerCount;
+        private const int MaxPlayers = LobbyRules.SessionCapacity;
 
         // ────────────────────────────────────────────────────────────
         //  복제 상태
@@ -363,9 +363,59 @@ namespace GetOut.Network
         /// 걸러낼 뿐 예외를 던지지 않아 아무 표시도 나지 않는다.
         ///
         /// 이 갈래가 없으면 Host 만 역할 변경도 준비도 시작도 되지 않는다.
+        ///
+        /// <para>
+        /// <b><see cref="IsReady"/> 를 먼저 본다.</b> 아래 두 갈래는 Host 와 클라이언트뿐인데
+        /// <b>상태는 셋이다</b> — 디스폰된 뒤가 빠져 있었다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>잰 것과 추론한 것을 갈라 적는다</b> (S15P21E101-126).
+        ///
+        /// <list type="bullet">
+        /// <item>
+        /// <b>관측</b> (2026-09-09 2피어): 경기 씬에서 이탈을 부르면 <b>두 피어 모두</b>
+        /// <c>Behaviour not initialized: Object not set.</c> 로 터지고, 그 뒤 씬 목록이
+        /// 바뀌지 않는다 — 이탈 경로가 멈춰 경기 씬에 갇힌다.
+        /// </item>
+        /// <item>
+        /// <b>추론</b>: 그 본문은 Fusion 의 <c>Object</c> 가 null 일 때 나오고
+        /// <b>밟는 경로가 둘</b>이다. <see cref="IsReady"/> 가 거짓이면 <see cref="IsHost"/>
+        /// 의 <c>&amp;&amp;</c> 가 단락되어 <c>RpcRequest</c> 안에서 터지고, 참이면
+        /// <see cref="IsHost"/> 를 읽는 그 자리에서 터진다. <b>본문이 같아 로그로 가를 수
+        /// 없었다.</b>
+        /// </item>
+        /// <item>
+        /// <b>그래서 이 가드는 앞쪽일 때만 듣는다.</b> 뒤쪽이면 이 줄을 통과하고 다음 줄이
+        /// 같은 예외를 던진다. <b>호출 순간의 <see cref="IsReady"/> 값은 아직 안 쟀다</b> —
+        /// 재현 실측에서 같이 찍어야 이 문단이 확정된다.
+        /// </item>
+        /// </list>
+        /// </para>
+        ///
+        /// <para>
+        /// <b>못 보낸 채로 돌아서는 것이 맞다.</b> 이 요청은 통보용이고 응답을 기다리지
+        /// 않는다 — <see cref="ILobbyBackend.LeaveSession"/> 설명이 「Host 의 확인을
+        /// 기다리지 않는 이유는 … 영영 로비에 갇히기 때문이다」로 적어 둔 그 성질이다.
+        /// <b>예외는 그것보다 나쁘다:</b> 코어가 이탈 요청을 먼저 보내고 그다음
+        /// <c>LeaveSession</c> 을 부르므로, 여기서 터지면 <b>뒤의 것이 아예 안 불린다.</b>
+        /// 러너가 살아남아 경기 씬에 갇힌다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>통보가 사라지지 않는다는 근거에 조건이 붙는다.</b> Host 는 러너가 꺼질 때
+        /// 접속 종료로 알게 되는데, 그 러너를 끄는 것이 <see cref="LeaveSession"/> 이고
+        /// <b>그 함수는 <c>Runner</c> 가 null 이면 조용히 돌아선다.</b> 이 가드가 요청을
+        /// 삼킨 뒤 <c>Runner</c> 까지 null 이면 <c>Shutdown</c> 이 생략되고, 그래도
+        /// 코어는 퇴장을 확정한다 — <b>예외는 0 인데 세션에는 붙어 있는 상태</b>가 된다.
+        /// 재현 실측에서 「예외 0」만 보지 말고 <b>러너 종료와 남은 피어의 이탈 알림</b>을
+        /// 같이 재야 한다.
+        /// </para>
         /// </summary>
         public void SendRequest(LobbyRequestKind kind, RolePreference preference, bool ready)
         {
+            if (IsReady == false) { return; }
+
             if (IsHost)
             {
                 _coordinator?.HandleRequest(LocalPlayerId, kind, preference, ready);
@@ -428,18 +478,11 @@ namespace GetOut.Network
             RequestRejectionReason reason)
             => _coordinator?.ApplyRejection(kind, reason);
 
-        /// <summary>
-        /// 세션을 떠난다. Host 면 방이 종료된다.
-        ///
-        /// 러너를 끄면 이 오브젝트도 디스폰되므로 이 뒤로는 아무것도 보낼 수 없다.
-        /// 코어가 이탈 요청을 먼저 보내고 이것을 부르는 순서인 이유가 그것이다.
-        /// </summary>
-        public void LeaveSession()
-        {
-            if (Runner == null) { return; }
-
-            Runner.Shutdown();
-        }
+        // 「세션을 떠난다」를 여기서 뺐다 (S15P21E101-126).
+        //
+        // 이 클래스는 로비 씬과 함께 죽는다. 경기 씬으로 넘어간 뒤에는 Runner 가 null 이라
+        // 「if (Runner == null) { return; }」로 조용히 돌아섰고, 러너가 살아남았다.
+        // 세션을 끄는 통로는 세션 쪽에 두고 코어가 생성자로 받는다.
 
         // ────────────────────────────────────────────────────────────
         //  식별자 변환
@@ -473,11 +516,40 @@ namespace GetOut.Network
         internal static PlayerRef ToPlayerRef(PlayerId id) => PlayerRef.FromEncoded(id.Value);
 
         /// <summary>
-        /// 임시 표시 이름.
+        /// 대체 표시 이름 (-491). 영문 형용사+명사+숫자 (예: <c>SwiftFox42</c>).
         ///
-        /// 이름을 실어 나르는 통로가 아직 없다. 접속 토큰이나 플레이어 데이터로 받아야 하며
-        /// 후속 작업으로 남긴다. <see cref="NetworkServices"/> 도 같은 자리에서 이것을 쓴다.
+        /// <para>
+        /// <b>Host 만 부르고, 결과가 <c>LobbyPlayerNetState.DisplayName</c>(NetworkString&lt;_32&gt;)로
+        /// 전 피어에 복제되므로 랜덤이어도 모두 같은 이름을 본다.</b> 길이는 최대 ~16자로 32자 안에 든다.
+        /// </para>
+        /// <para>
+        /// 같은 로비 안 중복은 조합 공간(형용사×명사×10000)이 커 확률이 낮다 — 숫자로 최소화한다(5인 ~0.0007%).
+        /// 완전 유일이 필요해지면 호출부에서 기존 명부와 대조해 재생성하면 된다(후속).
+        /// <b>실제 닉네임</b>을 접속 토큰으로 싣는 것은 여전히 후속 작업이다.
+        /// <see cref="NetworkServices"/> 도 같은 자리에서 이것을 쓴다.
+        /// </para>
         /// </summary>
-        internal static string BuildPlaceholderName(PlayerId id) => $"Player {id.Value}";
+        internal static string BuildPlaceholderName()
+        {
+            string adjective = NameAdjectives[NameRng.Next(NameAdjectives.Length)];
+            string noun = NameNouns[NameRng.Next(NameNouns.Length)];
+            int number = NameRng.Next(0, 10000);
+            return $"{adjective}{noun}{number}";
+        }
+
+        private static readonly string[] NameAdjectives =
+        {
+            "Swift", "Sneaky", "Brave", "Sly", "Quick", "Bold",
+            "Witty", "Jolly", "Nimble", "Fierce", "Lucky", "Silent",
+        };
+
+        private static readonly string[] NameNouns =
+        {
+            "Fox", "Badger", "Otter", "Raven", "Wolf", "Hare",
+            "Lynx", "Mole", "Owl", "Cat", "Crow", "Toad",
+        };
+
+        // System.Random 으로 한정한다 — using UnityEngine 이 있어 그냥 Random 은 모호하다(CS0104).
+        private static readonly System.Random NameRng = new System.Random();
     }
 }

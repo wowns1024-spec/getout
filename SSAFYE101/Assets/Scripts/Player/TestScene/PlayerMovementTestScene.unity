@@ -128,6 +128,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 648169042}
+  - component: {fileID: 2100000001}
   m_Layer: 0
   m_Name: Homeowner
   m_TagString: Untagged
@@ -159,6 +160,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 787894775}
+  - component: {fileID: 2100000003}
   m_Layer: 0
   m_Name: Thief_1
   m_TagString: Untagged
@@ -192,8 +194,6 @@ GameObject:
   - component: {fileID: 917260693}
   - component: {fileID: 917260692}
   - component: {fileID: 917260691}
-  - component: {fileID: 917260694}
-  - component: {fileID: 917260695}
   m_Layer: 0
   m_Name: SoundManager
   m_TagString: Untagged
@@ -214,6 +214,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: GetOut.Sound::GetOut.Sound.SoundManager
   sfx2DSource: {fileID: 917260692}
+  sfx3DTemplate: {fileID: 3930078177540594616, guid: 8e917b8194452bd46916747aec4da91a, type: 3}
+  poolSize: 16
+  mixer: {fileID: 24100000, guid: 87af6d8554a088142b7e884e93cf1704, type: 2}
 --- !u!82 &917260692
 AudioSource:
   m_ObjectHideFlags: 0
@@ -223,7 +226,7 @@ AudioSource:
   m_GameObject: {fileID: 917260690}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: -3264459257028442670, guid: 87af6d8554a088142b7e884e93cf1704, type: 2}
+  OutputAudioMixerGroup: {fileID: -351275423523979174, guid: 87af6d8554a088142b7e884e93cf1704, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 0
@@ -326,32 +329,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &917260694
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 917260690}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 869e5d0ea6a50a641bcb01ea41803494, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: GetOut.Player::SoundSmokeTest
-  soundManager: {fileID: 917260691}
-  testClip: {fileID: 8300000, guid: f553e885457ddc4419dc926604474f07, type: 3}
---- !u!114 &917260695
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 917260690}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 3027fa367070cf84b983cb2c64d58471, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: GetOut.Player::HealthSmokeTest
 --- !u!1 &1259655775
 GameObject:
   m_ObjectHideFlags: 0
@@ -474,6 +451,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1486939226}
+  - component: {fileID: 2100000005}
   m_Layer: 0
   m_Name: Thief_3
   m_TagString: Untagged
@@ -698,7 +676,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2008288592}
-  - component: {fileID: 2008288591}
   m_Layer: 0
   m_Name: SpawnPoints
   m_TagString: Untagged
@@ -706,24 +683,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &2008288591
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2008288590}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 867e0d096a5df844da5afd1741e4ade0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: GetOut.Player::GetOut.Player.PlayerSpawnPoints
-  homeownerSpawn: {fileID: 648169042}
-  thiefSpawns:
-  - {fileID: 2046813980}
-  - {fileID: 787894775}
-  - {fileID: 2040299837}
-  - {fileID: 1486939226}
 --- !u!4 &2008288592
 Transform:
   m_ObjectHideFlags: 0
@@ -753,6 +712,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2040299837}
+  - component: {fileID: 2100000004}
   m_Layer: 0
   m_Name: Thief_2
   m_TagString: Untagged
@@ -784,6 +744,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2046813980}
+  - component: {fileID: 2100000002}
   m_Layer: 0
   m_Name: Thief_0
   m_TagString: Untagged
@@ -933,6 +894,76 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
+--- !u!114 &2100000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 648169041}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f7f2df7cf4f24048a5e668c48d05c69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Network::GetOut.Network.PlayerSpawnPoint
+  role: 1
+  order: 0
+--- !u!114 &2100000002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2046813979}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f7f2df7cf4f24048a5e668c48d05c69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Network::GetOut.Network.PlayerSpawnPoint
+  role: 2
+  order: 0
+--- !u!114 &2100000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 787894774}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f7f2df7cf4f24048a5e668c48d05c69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Network::GetOut.Network.PlayerSpawnPoint
+  role: 2
+  order: 1
+--- !u!114 &2100000004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2040299836}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f7f2df7cf4f24048a5e668c48d05c69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Network::GetOut.Network.PlayerSpawnPoint
+  role: 2
+  order: 2
+--- !u!114 &2100000005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1486939225}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f7f2df7cf4f24048a5e668c48d05c69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Network::GetOut.Network.PlayerSpawnPoint
+  role: 2
+  order: 3
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
