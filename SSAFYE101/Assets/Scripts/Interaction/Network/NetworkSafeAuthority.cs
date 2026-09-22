@@ -281,6 +281,33 @@ namespace GetOut.Interaction.Network
         private CrowbarUseRule _crowbarRule;
         private PlayerRef _operatorRef = PlayerRef.None;
 
+        // 1단계 입력 형식(자릿수·풀)은 순수 인스펙터 값이라 <b>모든 피어</b>가 스스로 채운다. 규칙을 만드는
+        // CreateRule 은 Host 에서만 돌아, 조작자가 클라이언트면 Render 가 0,0,0 을 흘리고 UI 는 상수
+        // (SafeDialRules.Fallback*)로 물러났다 — 인스펙터와 상수가 같은 동안만 맞는 우연이었고, 어긋나면
+        // 클라이언트는 틀린 형식으로 거르고 Host 는 진짜 형식으로 버려 거부 통지도 없이 조용히 안 먹는다.
+        // 문제(정답)·규칙은 그대로 Host 몫이다.
+        public override void Spawned()
+        {
+            _crackingSettings = BuildCrackingSettings();
+            base.Spawned();
+        }
+
+        // 내려갈 때 내 미니게임 패널을 걷는다. 조작 중에 판이 끝나면(파티 복귀·세션 종료) Render 의 정리가
+        // 못 돌고, 멀티피어에서는 러너 씬 핸들이 다음 판에도 같아 새 금고가 뜰 때까지 죽은 패널이 남는다.
+        public override void Despawned(NetworkRunner runner, bool hasState)
+        {
+            if (_showingMine)
+            {
+                SafeMinigameFeed.Clear(gameObject.scene.handle);
+                _showingMine = false;
+            }
+            base.Despawned(runner, hasState);
+        }
+
+        private SafeCrackingSettings BuildCrackingSettings() => new SafeCrackingSettings(
+            _dialDigitCount, _dialPoolMin, _dialPoolMax,
+            _dialMissesPerBeep, _lockRequiredStreak, _openGaugeAmount);
+
         protected override IHoldInteractionRule CreateRule()
         {
             if (Context == null)
@@ -288,9 +315,7 @@ namespace GetOut.Interaction.Network
                 Debug.LogWarning("[NetworkSafeAuthority] 장부 컨텍스트가 씬에 없다 — 금고가 배선되지 않는다");
                 return null;
             }
-            SafeCrackingSettings crackingSettings = new SafeCrackingSettings(
-                _dialDigitCount, _dialPoolMin, _dialPoolMax,
-                _dialMissesPerBeep, _lockRequiredStreak, _openGaugeAmount);
+            SafeCrackingSettings crackingSettings = BuildCrackingSettings();
             _crackingSettings = crackingSettings;
             _lockBarSettings = new SafeLockBarSettings(_lockBarPeriodSeconds, _lockZoneHalfWidths01, _lockPressToleranceTicks);
             // 문제(정답 코드)는 Host가 만들고 팀 공유로 지속된다 — 조작자가 바뀌어도 유지.
