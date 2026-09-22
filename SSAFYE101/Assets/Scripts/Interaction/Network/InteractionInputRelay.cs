@@ -887,6 +887,14 @@ namespace GetOut.Interaction.Network
             {
                 return;   // 빈 총은 Host 가 거부한다 — 헛스윙을 미리 그리지 않는다
             }
+            // <b>돈보따리 운반·차 탑승도 Host 가 거부한다</b>(WeaponUseRule.TryBeginUse 의 CarryingMoneyBag·AboardCar).
+            // 예측이 이 둘을 안 보면 클라이언트에서만 총구 섬광·휘두름이 나고 탄약은 안 준다(테스터 보고 2026-09-22
+            // "돈보따리 들었는데 테이저건 이펙트 나가네, 탄창은 안 줄어드는데"). 기절·속박은 CanPredictHandChange 가
+            // 이미 보고, 둘 다 복제값이라 이 피어도 안다. Host 는 예측이 없어 원래 조용했다 — 클라이언트만의 병이다.
+            if (IsCarryingMoneyBag || IsSeated)
+            {
+                return;
+            }
             if (Time.time < _predictedAttackReadyAt)
             {
                 return;   // 이 피어가 재는 재사용 대기

@@ -73,13 +73,19 @@ namespace GetOut.Interaction.Network
         // 주먹은 미는 방향을 집주인이 벽으로 고른다. 피해를 올린 같은 판(2026-09-21)에서 <b>수량으로
         // 총량을 되돌린 것</b>이라, 한 방은 무거워지고 몇 번 쓸 수 있는지는 줄었다.
         //
-        // 합계는 4×4 + 3×3 = 25 로 소지 한도 28 안이고, 동시 설치 한도(맵 16)보다 크다 — 다 깔지
+        // <b>붕괴·바운스는 2개</b>(사용자 확정 2026-09-22 "바운스 2개 바닥붕괴 2개로"). 둘 다 집을 세로로
+        // 가르는 함정이다 — 붕괴는 층을 뚫고, 바운스는 천장을 뚫어 위층을 엿보게 한다. 한 자리 두 번
+        // 한도(TrapUseLimit 2)와 합쳐 "네 번의 세로 이동"이 상한이다.
+        //
+        // 합계는 4×3 + 3×2 + 2×2 = 22 로 소지 한도 28 안이고, 동시 설치 한도(맵 16)보다 크다 — 다 깔지
         // 못하니 무엇을 아낄지가 집주인의 선택이 된다.
         public static int DefaultInitialCountFor(TrapKind kind)
         {
             switch (kind)
             {
                 case TrapKind.Collapse:
+                case TrapKind.Bounce:
+                    return 2;
                 case TrapKind.Flour:
                 case TrapKind.Punch:
                     return 3;
