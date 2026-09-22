@@ -193,19 +193,68 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: GetOut.Player::GetOut.Player.PlayerMovementController
   settings: {fileID: 11400000, guid: 3259b47202e897b4a86f0d7e2d2f38f8, type: 2}
-  walkFootstepClips:
-  - {fileID: 8300000, guid: 64cbde3e134056a4a88a7f8195abb2bf, type: 3}
-  - {fileID: 8300000, guid: 52ac4d18a4413b746bf7f07a9df1d393, type: 3}
-  - {fileID: 8300000, guid: a6e184681fc39c04d81017b1ea47ac02, type: 3}
-  - {fileID: 8300000, guid: 4e53a6ab44bfdd34791eccff8a48305d, type: 3}
-  runFootstepClips:
-  - {fileID: 8300000, guid: a6e184681fc39c04d81017b1ea47ac02, type: 3}
-  - {fileID: 8300000, guid: ac5dd13766fcf5b448683c87b2711f39, type: 3}
-  - {fileID: 8300000, guid: 8ed2fd5111179694282b20b3a548a4c8, type: 3}
-  - {fileID: 8300000, guid: b1e353af9faa34847b161c12a7b82bca, type: 3}
+  footsteps:
+  - tag: 
+    walkClips:
+    - {fileID: 8300000, guid: 64cbde3e134056a4a88a7f8195abb2bf, type: 3}
+    - {fileID: 8300000, guid: 52ac4d18a4413b746bf7f07a9df1d393, type: 3}
+    - {fileID: 8300000, guid: ac5dd13766fcf5b448683c87b2711f39, type: 3}
+    - {fileID: 8300000, guid: 4e53a6ab44bfdd34791eccff8a48305d, type: 3}
+    runClips:
+    - {fileID: 8300000, guid: b1e353af9faa34847b161c12a7b82bca, type: 3}
+    - {fileID: 8300000, guid: a6e184681fc39c04d81017b1ea47ac02, type: 3}
+    - {fileID: 8300000, guid: 8ed2fd5111179694282b20b3a548a4c8, type: 3}
+    - {fileID: 8300000, guid: b08d1e39a8c3499418a9e111e95ed0ce, type: 3}
+  - tag: Floor_Wood
+    walkClips:
+    - {fileID: 8300000, guid: 64cbde3e134056a4a88a7f8195abb2bf, type: 3}
+    - {fileID: 8300000, guid: 52ac4d18a4413b746bf7f07a9df1d393, type: 3}
+    - {fileID: 8300000, guid: ac5dd13766fcf5b448683c87b2711f39, type: 3}
+    - {fileID: 8300000, guid: 4e53a6ab44bfdd34791eccff8a48305d, type: 3}
+    runClips:
+    - {fileID: 8300000, guid: b1e353af9faa34847b161c12a7b82bca, type: 3}
+    - {fileID: 8300000, guid: a6e184681fc39c04d81017b1ea47ac02, type: 3}
+    - {fileID: 8300000, guid: 8ed2fd5111179694282b20b3a548a4c8, type: 3}
+    - {fileID: 8300000, guid: b08d1e39a8c3499418a9e111e95ed0ce, type: 3}
+  - tag: Floor_Grass
+    walkClips:
+    - {fileID: 8300000, guid: 827ba39e0979f984ea00ee0b1d8a2dda, type: 3}
+    - {fileID: 8300000, guid: a8e1b732fad260647a86e42207283b9f, type: 3}
+    - {fileID: 8300000, guid: b175cc576958723439a885c51961480e, type: 3}
+    - {fileID: 8300000, guid: a8b9b28b94e3fe34b8d57a96da2fd256, type: 3}
+    runClips:
+    - {fileID: 8300000, guid: f68aadbeaf6441643853ea15714a3b8e, type: 3}
+    - {fileID: 8300000, guid: 4a89b3c76fb3e4b42adf874888fd043d, type: 3}
+    - {fileID: 8300000, guid: dfe0f48ff2a686941b316a8901cb17cf, type: 3}
+    - {fileID: 8300000, guid: e6c25399d2be3ee469d773aed04e0e31, type: 3}
+  - tag: Floor_Gravel
+    walkClips:
+    - {fileID: 8300000, guid: 7527218e26ba832438cbc65a6bec501e, type: 3}
+    - {fileID: 8300000, guid: cde89c905b1d0e8438fdd00e9a1846d4, type: 3}
+    - {fileID: 8300000, guid: c866fdec166e49a47b11a39e4675b496, type: 3}
+    - {fileID: 8300000, guid: 691b29a44f7b3b34a898c7c91f90c2a4, type: 3}
+    runClips:
+    - {fileID: 8300000, guid: 6a5dde5d0f57cb0498b2872c363867ee, type: 3}
+    - {fileID: 8300000, guid: 92b40eb003546bb4d9408bd75df66901, type: 3}
+    - {fileID: 8300000, guid: e8dd8d602236bd540ab260f6285a3d79, type: 3}
+    - {fileID: 8300000, guid: f13d580c9a7edc442a3c22f0caea5356, type: 3}
+  - tag: Floor_Concrete
+    walkClips:
+    - {fileID: 8300000, guid: c42bdf8168656984b95cac20806c772d, type: 3}
+    - {fileID: 8300000, guid: 79f4f2cca993fc9469c5aadb46bef8e5, type: 3}
+    - {fileID: 8300000, guid: 060f73cbae631f04aa3da9ac2ee049fc, type: 3}
+    - {fileID: 8300000, guid: 6b238354242835f4287e1e89ffd7677f, type: 3}
+    runClips:
+    - {fileID: 8300000, guid: ac11e66b7b0384e41bc8451eca28f6d7, type: 3}
+    - {fileID: 8300000, guid: 82f511ef93af12a45954562c4ec74fc0, type: 3}
+    - {fileID: 8300000, guid: 5fd2a1f49a772e34d925ca451684ca32, type: 3}
+    - {fileID: 8300000, guid: 16496b1085086324b86ebf1b30f4bf8e, type: 3}
   walkStepDistance: 2.2
   runStepDistance: 3
   attackSwingClip: {fileID: 7400000, guid: b25d4914b18445b2bb0f064c0ba81751, type: 2}
+  panSwingClip: {fileID: 8300000, guid: 3085033eb809448c1aa04c41f2b036ae, type: 3}
+  batSwingClip: {fileID: 8300000, guid: d4bf182ca8c5f4c459c03b1b229fe492, type: 3}
+  knockedOutClip: {fileID: 8300000, guid: fdfd32ca1db8c4fd4a36e1417c8bd013, type: 3}
 --- !u!114 &4433578025599098476
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -322,8 +371,8 @@ MonoBehaviour:
     mesh: {fileID: 1543909213277224155, guid: 095cb1232f3d47ae87e8dd48388d940c, type: 3}
   - target: {fileID: 2024808499284774059}
     mesh: {fileID: 3899179701337655370, guid: cbcf510f955848d9998b265d20cfd60d, type: 3}
-  homeownerBaseHealth: 120
-  homeownerHealthPerExtraPlayer: 10
+  homeownerBaseHealth: 140
+  homeownerHealthPerExtraPlayer: 20
 --- !u!114 &-3545032080813394412
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -66,6 +66,27 @@ namespace GetOut.Interaction
         // 무엇이 없어지는지는 지점이 잰다(SurfaceCarriesWall) — RequiresSpaceBelow 와 같은 문법.
         public readonly bool RemovesSurface;
 
+        // <b>몇 번까지 쓸 수 있는가.</b> 0이면 무제한(예전 동작).
+        //
+        // "작동 3번되면 사라지게 하자 — 4번 되기 전에 회수할 수 있다 치고"(사용자 확정 2026-09-21).
+        // 재사용형 함정이 한 자리에서 무한히 일하는 것을 막아, 집주인이 <b>회수해 다시 까는</b>
+        // 운영을 하게 만드는 값이다. 소모형(ConsumedOnTrigger)에는 의미가 없다 — 첫 발동에
+        // 이미 사라진다.
+        //
+        // <b>회수하면 횟수가 초기화된다 — 그리고 그것이 의도다</b>(사용자 확정 2026-09-21
+        // "걍 냅둘거임 잡기술로"). 횟수는 설치 기록에 붙어 있어 회수로 기록이 지워지고 다시 깔면
+        // 0 부터 센다. 갱신 한 바퀴의 값은 회수 1초 + 설치 즉시 + 작동 준비 1초 = <b>약 2초</b>이고,
+        // 그동안 집주인은 그 자리에 서 있어야 한다 — 이 게임에서 가장 비싼 자원이 집주인의 시간이라
+        // 공짜는 아니다(시뮬: 수색 4초가 승률 10%p). 다만 금고방을 지키는 집주인에게는 거의 무료라,
+        // 한도를 실질적으로 무력화하는 기술로 남는다. <b>알고 남긴 것이니 버그로 고치지 말 것.</b>
+        // 값을 다시 매기고 싶으면 작동 준비 시간(_legoArmingSeconds 등)을 올리는 쪽이 손잡이다.
+        //
+        // 바닥 붕괴는 0(무제한)으로 둔다. 그 함정의 값은 <b>꺼진 타일</b> 자체라 실물이 사라지면
+        // 구멍을 되돌릴 주인이 없어진다(회수해야 바닥이 돌아온다). 게다가 두 번째부터는 이미
+        // 뚫린 구멍에 빠지는 것이라 발동이랄 것도 없다 — 최초 발동만 피해를 주는 규칙이 그
+        // 한도를 대신한다.
+        public readonly int MaxActivations;
+
         // 뒤 국면이 있는가. 값이 채워졌는지로만 판단한다(TrapEffect.IsInitialized).
         public bool HasLingering => WhileLingering.IsInitialized;
 
@@ -80,7 +101,8 @@ namespace GetOut.Interaction
             TrapEffect whileLingering = default,
             bool requiresSpaceBelow = false,
             float rearmSeconds = 0f,
-            bool removesSurface = false)
+            bool removesSurface = false,
+            int maxActivations = 0)
         {
             if (kind == TrapKind.None)
             {
@@ -117,6 +139,7 @@ namespace GetOut.Interaction
             RequiresSpaceBelow = requiresSpaceBelow;
             RearmSeconds = rearmSeconds;
             RemovesSurface = removesSurface;
+            MaxActivations = maxActivations < 0 ? 0 : maxActivations;
         }
 
         // 국면이 요구하는 효과. 뒤 국면이 없는데 Linger를 물으면 거짓 — 호출자는 아무것도

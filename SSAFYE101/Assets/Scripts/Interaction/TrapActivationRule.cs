@@ -163,15 +163,27 @@ namespace GetOut.Interaction
                         actor.MatchElapsedSeconds + definition.RearmSeconds);
                 }
                 // "발동한 함정은 소모된다" — 재사용형 함정(정의값 false)이 생기면 남는다.
-                if (effect.ConsumedOnTrigger)
+                bool removed = effect.ConsumedOnTrigger;
+                if (removed)
                 {
                     _placements.Remove(placementId);
+                }
+                else
+                {
+                    // <b>사용 한도</b> — 재사용형도 정해진 횟수를 넘으면 그 자리에서 없어진다
+                    // (정의의 MaxActivations 주석). 세는 것은 앞 국면뿐이라 체류는 닳지 않는다.
+                    int used = _placements.MarkActivated(placementId);
+                    if (definition.MaxActivations > 0 && used >= definition.MaxActivations)
+                    {
+                        _placements.Remove(placementId);
+                        removed = true;
+                    }
                 }
                 // "돈보따리를 든 도둑이 집주인이 설치한 함정에 걸리면 기절 여부와 관계없이
                 //  돈보따리를 즉시 떨어뜨린다" — 운반자가 아니면 ForceDrop이 거짓을 돌려준다.
                 bool dropped = effect.DropsMoneyBag
                     && _moneyBag.ForceDrop(actor.ActorId, MoneyBagDropCause.Trap);
-                return TrapActivationResult.Trigger(effect, dropped, phase);
+                return TrapActivationResult.Trigger(effect, dropped, phase, removed);
             }
 
             // 재무장으로 내려온 국면도 여기로 온다 — 호출자는 result.Phase 를 봐야 한다.

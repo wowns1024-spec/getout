@@ -614,7 +614,12 @@ namespace GetOut.Interaction.Network
                 {
                     continue;   // 아랫면이 아니면 천장이 아니다
                 }
-                if (TrapSurface.Resolve(hit.collider) != TrapSurfaceKind.Floor)
+                // <b>위에서 보면 바닥인 판</b>만. 원시 비교로는 Floor|Ceiling(9) 조합이 탈락해
+                // 천장 표시를 한 자리(2026-09-21, 바닥판 2,550곳)에서 자국이 안 남았다 —
+                // TrapSiteProbe.TryFindNearestTile 과 같은 종류의 구멍이다. 우리가 맞은 면은
+                // 아랫면이지만 묻는 것은 "이게 위층 바닥이냐"이므로 법선은 위쪽으로 좁힌다.
+                if (TrapSurfaceOrientation.Refine(TrapSurface.Resolve(hit.collider), Vector3.up)
+                    != TrapSurfaceKind.Floor)
                 {
                     continue;   // 위층 바닥 타일만 — 슬래브·지형·가구는 자국을 내지 않는다
                 }

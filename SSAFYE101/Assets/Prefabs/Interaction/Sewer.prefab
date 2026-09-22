@@ -110,8 +110,8 @@ MonoBehaviour:
   _ReplicatedElapsedSeconds: 0
   _holdSeconds: 2
   _maxInteractDistance: 3
-  _escapeOpensAtSeconds: 300
-  _escapeClosesAtSeconds: 360
+  _escapeOpensAtSeconds: 240
+  _escapeClosesAtSeconds: 300
   _IsUsed:
     RawValue: 0
 --- !u!114 &1305323515484819376

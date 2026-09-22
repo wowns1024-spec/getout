@@ -158,7 +158,22 @@ namespace GetOut.Interaction.Network
             }
             NetworkObject spawned = Runner.Spawn(
                 _groundItemPrefab.GetComponent<NetworkObject>(), position, Quaternion.identity);
+            // <b>스폰이 실패하면 물건이 증발한다.</b> 장부에는 바닥에 있다고 적혀 있는데 실물이 없어
+            // "주웠다 버리니 사라졌다"가 된다. 예전에는 여기서 곧장 NRE 가 나 원인이 묻혔다.
+            if (spawned == null)
+            {
+                Debug.LogError(string.Format(
+                    "[NetworkEquipmentManager] 바닥 실물 스폰 실패 — id={0} 종류={1} 자리={2}. 프리팹이 Fusion 에 등록됐는지 본다.",
+                    item.ItemId, item.Kind, position));
+                return;
+            }
             NetworkGroundItemAuthority authority = spawned.GetComponent<NetworkGroundItemAuthority>();
+            if (authority == null)
+            {
+                Debug.LogError("[NetworkEquipmentManager] 바닥 실물에 어댑터가 없다 — 프리팹 배선 오류");
+                Runner.Despawn(spawned);
+                return;
+            }
             authority.HostInitialize(item.ItemId, item.Kind);
             _groundItems[item.ItemId] = authority;
         }

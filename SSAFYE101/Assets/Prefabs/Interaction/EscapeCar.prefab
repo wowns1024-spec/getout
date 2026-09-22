@@ -290,8 +290,8 @@ MonoBehaviour:
   _ReplicatedTotalSeconds: 0
   _AttemptId: 0
   _trapExclusionMargin: 0.5
-  _escapeOpensAtSeconds: 300
-  _escapeClosesAtSeconds: 360
+  _escapeOpensAtSeconds: 240
+  _escapeClosesAtSeconds: 300
   _seatAnchors:
   - {fileID: 2120262781357461701}
   - {fileID: 1449192558164272846}

@@ -13,7 +13,9 @@ namespace GetOut.Sound
 
         // 3D 풀 (-389). 감쇠값은 코드가 모른다 — 템플릿 프리팹의 인스펙터가 정본
         [SerializeField] private AudioSource sfx3DTemplate;
-        [SerializeField] private int poolSize = 16;   // 5인×발소리 2 + 타격·함정·문 동시 5 ≈ 15
+        // 5인×발소리 2 + 타격 5 + 스윙·기절(-496) 5 ≈ 20, 여유 포함 24.
+        // 함정·문은 아직 이 풀을 쓰지 않는다 — 배선 전이다(J3 배선표 2026-09-21).
+        [SerializeField] private int poolSize = 24;
 
         private AudioSource[] pool;
         private float[] startedAt;   // 풀 고갈 시 가장 오래된 것을 뺏기 위한 시작 시각

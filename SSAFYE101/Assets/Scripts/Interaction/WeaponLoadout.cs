@@ -38,6 +38,11 @@ namespace GetOut.Interaction
         // 장부 사실 → 표시값. remainingAmmo 는 장부의 답(근접이면 int.MaxValue 가 올 수 있다) — 원거리일 때만 쓴다.
         // 최대 탄 수는 설정에서 읽는다 — UI 가 6·3 을 상수로 갖지 않게 하려는 것이다.
         public static EquipmentSlotView Of(in EquipmentItem item, int remainingAmmo, in WeaponSettings settings)
+            => Of(in item, remainingAmmo, item.ItemId == 0 ? 0 : settings.AmmoFor(item.Kind));
+
+        // 최대치를 직접 받는 입구 — 마취총 최대는 설정값이 아니라 장부(도둑 수 × 3)가 답하므로,
+        // 복제된 값을 그대로 넣는다. 설정값 입구는 장부가 없는 자리(테스트·단독 검증)용으로 남긴다.
+        public static EquipmentSlotView Of(in EquipmentItem item, int remainingAmmo, int maxAmmo)
         {
             if (item.ItemId == 0)
             {
@@ -45,7 +50,7 @@ namespace GetOut.Interaction
             }
             bool usesAmmo = WeaponUseRule.IsRanged(item.Kind);
             int ammo = usesAmmo ? (remainingAmmo < 0 ? 0 : remainingAmmo) : 0;
-            int max = usesAmmo ? settings.AmmoFor(item.Kind) : 0;
+            int max = usesAmmo ? (maxAmmo < 0 ? 0 : maxAmmo) : 0;
             return new EquipmentSlotView(true, item.Kind, item.ItemId, item.IsBasicIssue, usesAmmo, ammo, max);
         }
     }
