@@ -357,8 +357,29 @@ namespace GetOut.Interaction.Network
             _context?.NotifyTrapWork(Object.InputAuthority, TrapWorkKind.Placing, kind, placementId, outcome, deny, cancel);
         }
 
+        // 컨텍스트 재탐색 — 중계기(InteractionInputRelay.ProbeContextIfMissing)와 같은 이유. 여기서 못 잡으면
+        // 설치 지점 소스가 등록되지 않아 이 사람의 함정 설치는 전부 NoPlacementSite 로 거부된다.
+        private const float ContextProbeSeconds = 0.5f;
+        private float _nextContextProbe;
+
+        private void ProbeContextIfMissing()
+        {
+            if (_context != null || Time.unscaledTime < _nextContextProbe)
+            {
+                return;
+            }
+            _nextContextProbe = Time.unscaledTime + ContextProbeSeconds;
+            _context = InteractionLedgerContext.FindInScene(gameObject.scene);
+            if (_context == null || !HasStateAuthority)
+            {
+                return;
+            }
+            _context.RegisterTrapSiteSource(PlacerActorId, this);
+        }
+
         public override void FixedUpdateNetwork()
         {
+            ProbeContextIfMissing();
             if (!HasStateAuthority || _activeRule == null)
             {
                 return;
@@ -410,6 +431,7 @@ namespace GetOut.Interaction.Network
 
         public override void Render()
         {
+            ProbeContextIfMissing();
             if (Object == null || !Object.HasInputAuthority)
             {
                 return;
