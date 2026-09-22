@@ -101,28 +101,40 @@ namespace GetOut.UI
                 Rescue.DisplayAllowed = _snapshot.Active && effect == PersonalStatusEffect.Normal;
             }
             if (!visible) { AccessibleText = ""; return; }
-            string icon = effect switch { PersonalStatusEffect.Sleep => "thief-hud-sleep", PersonalStatusEffect.Taser => "status-taser", PersonalStatusEffect.Knockdown => "thief-hud-knockdown", _ => "thief-hud-bound" };
-            _icon.texture = LobbyUiResources.LoadUiIcon(icon);
+            // 아이콘은 공급자가 고른다 — 상태만으로는 행동 불가 다섯 갈래를 가르지 못한다.
+            // 안 실어 보내는 공급자가 있으면 상태 기본값으로 돌아간다.
+            _icon.texture = LobbyUiResources.LoadUiIcon(string.IsNullOrEmpty(_snapshot.IconName)
+                ? PersonalStatusIcons.Resource(effect)
+                : _snapshot.IconName);
             _label.text = _snapshot.Label ?? ""; _cause.text = _snapshot.Cause ?? "";
             _time.text = _snapshot.RemainingText ?? "";
-            _cause.gameObject.SetActive(_entry && !string.IsNullOrEmpty(_cause.text));
+            // 원인 줄이 서는 경우가 둘이다 — 수면 진입(타이머 대신)과 행동 불가 지속(타이머와 함께).
+            bool cause = (_entry || _snapshot.ShowCause) && !string.IsNullOrEmpty(_cause.text);
+            _cause.gameObject.SetActive(cause);
             bool timer = !_entry && effect != PersonalStatusEffect.Bound && !string.IsNullOrEmpty(_time.text);
             _time.gameObject.SetActive(timer);
             _time.color = effect == PersonalStatusEffect.Taser ? LobbyUiTokens.PlayfulYellow : LobbyUiTokens.WithAlpha(LobbyUiTokens.WarmIvory, .72f);
+            // 둘째 줄이 서면 승인 Entry 와 같은 치수를 쓴다 — 높이 56, 아이콘 32, 여백 60/16.
+            // 글꼴만 진입 쪽이 굵고 크다(18 Bold): 진입은 한 번 크게 말하고, 지속은 계속 떠 있는 값이다.
+            bool tall = _entry || cause;
             _label.fontSize = _entry ? 18 : 16;
             _label.font = LobbyUiResources.LoadFont(_entry ? LobbyUiTokens.FontFace.NotoBold : LobbyUiTokens.FontFace.NotoMedium);
-            float leading = _entry ? 60 : 44, trailing = _entry ? 16 : 12;
+            float leading = tall ? 60 : 44, trailing = tall ? 16 : 12;
             float available = Mathf.Max(240, _safe.rect.width - 48);
             float timeWidth = timer ? Mathf.Min(120, _time.preferredWidth + 2) : 0;
             float labelWidth = Mathf.Min(_label.preferredWidth + 2, available - leading - trailing - (timer ? timeWidth + 8 : 0));
-            float contentWidth = _entry ? Mathf.Max(labelWidth, Mathf.Min(_cause.preferredWidth + 2, available - leading - trailing)) : labelWidth + (timer ? timeWidth + 8 : 0);
+            // 두 줄은 서로 길이가 다르다. 넓은 쪽이 알약 너비를 정한다 — 좁은 쪽에 맞추면 잘린다.
+            float firstLine = labelWidth + (timer ? timeWidth + 8 : 0);
+            float causeWidth = cause ? Mathf.Min(_cause.preferredWidth + 2, available - leading - trailing) : 0;
+            float contentWidth = Mathf.Max(firstLine, causeWidth);
             float width = leading + contentWidth + trailing;
-            _pill.sizeDelta = new Vector2(width, _entry ? 56 : 40);
-            Place(_icon.rectTransform, _entry ? 16 : 12, _entry ? -12 : -8, _entry ? 32 : 24, _entry ? 32 : 24);
-            Place(_label.rectTransform, leading, _entry ? -1 : -6, labelWidth, 28);
-            Place(_cause.rectTransform, leading, -27, contentWidth, 26);
-            Place(_time.rectTransform, leading + labelWidth + 8, -7, timeWidth, 26);
-            AccessibleText = _label.text + (_entry ? " " + _cause.text : timer ? " " + _time.text : "");
+            _pill.sizeDelta = new Vector2(width, tall ? 56 : 40);
+            Place(_icon.rectTransform, tall ? 16 : 12, tall ? -12 : -8, tall ? 32 : 24, tall ? 32 : 24);
+            Place(_label.rectTransform, leading, tall ? -1 : -6, labelWidth, 28);
+            Place(_cause.rectTransform, leading, -27, causeWidth, 26);
+            // 남은 시간은 상태 이름과 같은 줄이다 — 이름 상자(높이 28)의 세로 중심에 맞춘다.
+            Place(_time.rectTransform, leading + labelWidth + 8, tall ? -2 : -7, timeWidth, 26);
+            AccessibleText = _label.text + (timer ? " " + _time.text : "") + (cause ? " " + _cause.text : "");
         }
         private void Build()
         {

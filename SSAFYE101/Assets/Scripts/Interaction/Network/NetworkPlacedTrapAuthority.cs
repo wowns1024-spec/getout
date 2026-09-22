@@ -596,7 +596,10 @@ namespace GetOut.Interaction.Network
             if (Context.AcceptsStatus(ActorIds.From(victim), IncapacitationKind.Disabled))
             {
                 damageable.ApplyIncapacitation(IncapacitationKind.Disabled, seconds, DamageSourceKind.Trap);
-                Context.IncapacitationCauses.NoteApplied(ActorIds.From(victim), IncapacitationKind.Disabled, IncapacitationCause.Trap);
+                // 원인은 「바운스 천장 박치기」다 — Kind 로 적는다. 여기 오는 종류는 Bounce 하나뿐이지만
+                // 값을 손으로 쓰지 않는 쪽이 대응표를 한 자리(TrapCauseMapping)로 지킨다.
+                Context.IncapacitationCauses.NoteApplied(ActorIds.From(victim), IncapacitationKind.Disabled,
+                    TrapCauseMapping.CauseOf(Kind));
                 Context.HostCancelActorActions(victim,
                     HoldReasonMapping.ToCancelReason(HoldDenyReason.ActorIncapacitated, IncapacitationKind.Disabled));
             }
@@ -1594,8 +1597,10 @@ namespace GetOut.Interaction.Network
             {
                 damageable.ApplyIncapacitation(effect.IncapacitationOnTrigger, effect.IncapacitationSeconds, DamageSourceKind.Trap);
                 // 무엇에 당했는지 적어 둔다 — 개인 상태 표시가 읽는다(-452). 종류(Disabled)만으로는
-                // 테이저와 구분되지 않는다.
-                Context.IncapacitationCauses.NoteApplied(ActorIds.From(victim), effect.IncapacitationOnTrigger, IncapacitationCause.Trap);
+                // 테이저와 구분되지 않고, 함정끼리도 갈리지 않는다. <b>어느 함정인지까지 적는다</b>
+                // (사용자 요청 2026-09-21) — 이 자리가 Kind 를 아는 유일한 층이다.
+                Context.IncapacitationCauses.NoteApplied(ActorIds.From(victim), effect.IncapacitationOnTrigger,
+                    TrapCauseMapping.CauseOf(Kind));
                 // 상태이상은 진행 중이던 행위를 끊는다 — 매 틱 재검증이 못 잡는 축이다
                 // (GAME_RULES 298행, 금고 절). 둔화만 있는 함정(슬라임)은 끊지 않는다.
                 Context.HostCancelActorActions(victim,

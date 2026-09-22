@@ -54,6 +54,22 @@ MonoBehaviour:
     m_Localized: "{0}\uCD08"
     m_Metadata:
       m_Items: []
+  - m_Id: 1426957162369024
+    m_Localized: "\uB808\uACE0 \uBC1F\uC74C"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1426957212700672
+    m_Localized: "\uC8FC\uBA39 \uAE30\uACC4 \uC791\uB3D9"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1426957212700673
+    m_Localized: "\uBC00\uAC00\uB8E8 \uD3EC\uB300 \uBA85\uC911"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1426957212700674
+    m_Localized: "\uCC9C\uC7A5\uC5D0 \uBD80\uB52A\uD798"
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []
