@@ -131,7 +131,7 @@ namespace GetOut.Interaction.Network
             {
                 return aimed;
             }
-            TrapSurfaceKind aimedKind = TrapSurfaceOrientation.Refine(TrapSurface.Resolve(aimed.Surface), aimed.Normal);
+            TrapSurfaceKind aimedKind = TrapSurfaceOrientation.Refine(TrapSurface.Resolve(aimed.Surface, aimed.Point), aimed.Normal);
             if (!IsTileKind(aimedKind))
             {
                 return aimed;   // 벽·천장 — 평소대로 표면 거부가 난다
@@ -321,7 +321,7 @@ namespace GetOut.Interaction.Network
             float detectionRadius, in TrapSiteProbeSettings settings, PhysicsScene physics)
         {
             // 맵의 표시를 맞은 면의 방향으로 좁힌다 — 같은 바닥 큐브라도 윗면은 바닥, 아랫면은 천장이다.
-            TrapSurfaceKind surfaceKind = TrapSurfaceOrientation.Refine(TrapSurface.Resolve(surface), normal);
+            TrapSurfaceKind surfaceKind = TrapSurfaceOrientation.Refine(TrapSurface.Resolve(surface, point), normal);
             float radius = detectionRadius;
             float nearestTrapBoundary = float.MaxValue;
             float nearestPlayer = float.MaxValue;

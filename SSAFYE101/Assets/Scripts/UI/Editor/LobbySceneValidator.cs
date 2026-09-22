@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using GetOut.Interaction.Network;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -53,9 +54,29 @@ namespace GetOut.UI.Editor
 
                     Type type = component.GetType();
                     string typeName = type.FullName ?? type.Name;
-                    if (typeName.Contains("NetworkObject", StringComparison.Ordinal) ||
-                        typeName.Contains("NetworkRunner", StringComparison.Ordinal) ||
+                    if (typeName.Contains("NetworkRunner", StringComparison.Ordinal) ||
                         typeName.Contains("NetworkServices", StringComparison.Ordinal))
+                    {
+                        // 러너와 서비스는 Bootstrap 이 소유하는 단일 개체다. 로비에 또 있으면
+                        // 그것이 이 가드가 원래 잡으려던 사고다 — 예외 없이 막는다.
+                        forbiddenComponents.Add($"{component.gameObject.name}: {typeName}");
+                        continue;
+                    }
+
+                    if (!typeName.Contains("NetworkObject", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    // <b>연습장 노드만 예외다.</b> 4516386b0「대기방을 연습장으로」가 로비에서
+                    // 무한탄창 사격을 붙이면서 복제 개체(NetworkObject)를 로비 씬에 들였다.
+                    // 그때 이 가드를 같이 고치지 않아 ValidateEntryScene 을 타는 하네스 36개와
+                    // 배치 빌드가 전부 멈춰 있었다(2026-09-18 ~ 2026-09-21).
+                    //
+                    // <b>이름이 아니라 타입으로 가른다.</b> "LobbyInteractionSystems" 같은 문자열은
+                    // 오브젝트 이름을 바꾸는 순간 조용히 통과하거나 조용히 막힌다. 연습장을 연습장이게
+                    // 하는 것은 LobbyPracticeIssuer 이므로 그것을 단 노드만 복제 개체를 가질 수 있다.
+                    if (component.GetComponent<LobbyPracticeIssuer>() == null)
                     {
                         forbiddenComponents.Add($"{component.gameObject.name}: {typeName}");
                     }
@@ -71,7 +92,8 @@ namespace GetOut.UI.Editor
 
             Debug.Log(
                 "[GetOut.UI] Lobby scene validation passed: " +
-                "controller=1, integration slot=1, network binder=1, network components=0");
+                "controller=1, integration slot=1, network binder=1, " +
+                "network components=0 (연습장 노드의 NetworkObject 는 허용)");
         }
     }
 }

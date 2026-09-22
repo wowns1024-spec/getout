@@ -49,11 +49,19 @@ namespace GetOut.UI
                 Active = reading.Active,
                 Effect = reading.Effect,
                 ShowSleepEntry = reading.ShowSleepEntry,
+                ShowCause = reading.ShowCause,
+                // 아이콘은 상태가 정하고 원인이 덮는다 — 행동 불가 다섯 갈래를 가르는 것이 그 덮기다.
+                IconName = reading.Active
+                    ? PersonalStatusIcons.Resource(reading.Effect, reading.Cause)
+                    : string.Empty,
                 // 회차가 바뀌면 뷰가 처음부터 다시 그린다. 같은 상태가 다시 걸린 것을 알리는 유일한 통로다.
                 ContextId = reading.Active ? reading.Effect + ":" + reading.Episode : string.Empty,
                 Label = reading.Active ? Text(LabelKey(reading.Effect)) : string.Empty,
-                // 원인은 수면 진입에서만 화면에 나간다. 모르는 원인은 줄을 비운다 — 지어내지 않는다.
-                Cause = reading.ShowSleepEntry ? Text(CauseKey(reading.Cause)) : string.Empty,
+                // 원인이 나가는 자리는 둘이다 — 수면 진입(1.1초)과 행동 불가 지속 내내.
+                // 모르는 원인은 줄을 비운다 — 지어내지 않는다.
+                Cause = reading.ShowSleepEntry || reading.ShowCause
+                    ? Text(CauseKey(reading.Cause))
+                    : string.Empty,
                 RemainingText = reading.HasTimer ? Seconds(reading.RemainingSeconds) : string.Empty,
                 // 모션 저감은 제품에 공급이 없다. 있는 척하지 않는다 — 설정 항목이 서면 그때 잇는다(D6).
                 ReduceMotion = false,
@@ -66,6 +74,7 @@ namespace GetOut.UI
 
         private static bool Same(in PersonalStatusHudSnapshot a, in PersonalStatusHudSnapshot b)
             => a.Active == b.Active && a.Effect == b.Effect && a.ShowSleepEntry == b.ShowSleepEntry
+               && a.ShowCause == b.ShowCause && a.IconName == b.IconName
                && a.ContextId == b.ContextId && a.Label == b.Label && a.Cause == b.Cause
                && a.RemainingText == b.RemainingText && a.ReduceMotion == b.ReduceMotion;
 
@@ -87,8 +96,13 @@ namespace GetOut.UI
             {
                 case IncapacitationCause.TranquilizerGun: return PersonalStatusTextKeys.CauseTranquilizer;
                 case IncapacitationCause.TaserGun: return PersonalStatusTextKeys.CauseTaser;
-                case IncapacitationCause.Trap: return PersonalStatusTextKeys.CauseTrap;
                 case IncapacitationCause.CableTie: return PersonalStatusTextKeys.CauseCableTie;
+                case IncapacitationCause.TrapLego: return PersonalStatusTextKeys.CauseTrapLego;
+                case IncapacitationCause.TrapPunch: return PersonalStatusTextKeys.CauseTrapPunch;
+                case IncapacitationCause.TrapFlour: return PersonalStatusTextKeys.CauseTrapFlour;
+                case IncapacitationCause.TrapBounce: return PersonalStatusTextKeys.CauseTrapBounce;
+                // 칸을 내지 않은 함정 — 「함정 작동」으로 뭉뚱그린다(TrapCauseMapping 의 default).
+                case IncapacitationCause.Trap: return PersonalStatusTextKeys.CauseTrap;
                 // Unknown 은 체력 소진 기절이다. 승인 시안도 그 화면에 원인 줄이 없다.
                 default: return null;
             }

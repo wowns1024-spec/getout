@@ -120,3 +120,10 @@ InitTestScene*.unity*
 /SSAFYE101/[Rr]ecordings/
 /SSAFYE101/ServerData/
 /SSAFYE101/[Aa]ssets/AddressableAssetsData/*/*.bin*
+# ---
+# UI 검수 하네스가 뱉는 캡처 덤프.
+# PersonalStatusHudCheck.RunBatch 는 한/영 × 케이스 × 해상도로 132장(≈125MB)을 쏟아낸다.
+# *.png 는 LFS 대상이라(.gitattributes) 통째로 들어가면 비싸고, 저장소 관례도
+# 전량이 아니라 추린 것이다(S297_review 30장, S397_bindings_review 18장).
+# 리뷰에 쓸 것만 손으로 add 한다. 실행 요약(checks.txt)은 계속 추적한다.
+/docs/ui_ux/S373_review/captures/*.png

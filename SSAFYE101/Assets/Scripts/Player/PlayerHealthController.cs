@@ -25,7 +25,13 @@ namespace GetOut.Player
         [SerializeField] private RolePart[] homeownerParts;
 
         // 집주인 최대 체력 (-432, -493). 인원이 많을수록 도둑이 많아지므로 같이 올린다.
-        // 2인 140에서 1명당 20씩, 5인 200 (기획 확정 2026-09-21). 도둑은 settings.MaxHealth 그대로.
+        //
+        // <b>도둑 1명 140 에서 1명당 20 씩, 4명 200</b>(기획 확정값 — 파일 주인 확인 2026-09-21).
+        // 참가 인원 기준 식이라 기본 140 · 1명당 20 이고, 도둑 2·3·4 명이 160·180·200 이 된다.
+        //
+        // 한때 110 + 30/인(도둑 2·3·4 → 140·170·200)으로 바꿨다가 되돌렸다. 1대4 끝값은 200 으로
+        // 같고 중간 구간만 낮은 안이었는데, 근거였던 승률 시뮬을 같이 보고 다시 판단하기로 했다.
+        // 도둑은 settings.MaxHealth 그대로.
         [SerializeField] private float homeownerBaseHealth = 140f;
         [SerializeField] private float homeownerHealthPerExtraPlayer = 20f;
 
@@ -137,7 +143,8 @@ namespace GetOut.Player
             TryFixHomeownerMaxHealth();
 
             HealthState state = ReadState();
-            state = HealthCalculator.Tick(state, settings, Runner.DeltaTime);
+            // 역할별 최대치를 넘긴다 — 집주인 200 이 설정값 100 으로 잘리지 않게(MaxOf 주석).
+            state = HealthCalculator.Tick(state, settings, Runner.DeltaTime, MaxHealthOfRole);
             WriteState(state);
         }
 
@@ -150,7 +157,7 @@ namespace GetOut.Player
             HealthState state = ReadState();
 
             bool knockbackImmune = HealthRules.IsKnockbackImmune(state.kind);
-            state = HealthCalculator.ApplyDamage(state, request, settings);
+            state = HealthCalculator.ApplyDamage(state, request, settings, MaxHealthOfRole);
 
             WriteState(state);
 
@@ -269,6 +276,38 @@ namespace GetOut.Player
 
             return true;
         }
+
+        /// <summary>
+        /// 종류를 가리지 않는 남은 시간 — 개인 상태 알약의 타이머가 읽는다.
+        ///
+        /// <para>
+        /// <b>위의 TryGetKnockoutRemaining 을 넓히지 않고 새로 낸 이유가 있다.</b> 그쪽은 케이블타이
+        /// 규칙의 「기절했는가」 판정식이라(CableTieRestrainRule 69·94행, NetworkRestraintAuthority
+        /// 122·134행), 수면·행동 불가에도 참을 주면 <b>테이저 맞은 도둑을 포박</b>할 수 있게 된다.
+        /// </para>
+        ///
+        /// <para>
+        /// 시간 자체는 종류와 무관하게 이미 재고 있다 — HealthCalculator.ApplyIncapacitation 이
+        /// 모든 종류에 ccDuration·timeSinceCc 를 적는다. 막혀 있던 것은 내주는 입구뿐이었다.
+        /// </para>
+        /// </summary>
+        public bool TryGetIncapacitationRemaining(out float remainingSeconds)
+        {
+            HealthState state = ReadState();
+
+            if (state.kind == IncapacitationKind.None)
+            {
+                remainingSeconds = 0f;
+                return false;
+            }
+
+            // sentinel은 산술 전에 원본에서 검사 — 뺄셈에 들어간 -1은 복구 불가
+            remainingSeconds = state.ccDuration == HealthRules.InfiniteDuration
+                ? float.PositiveInfinity
+                : state.ccDuration - state.timeSinceCc;
+
+            return true;
+        }
         /// 현재 이동속도 배율 (1 = 정상). MovementController가 매 틱 읽는다.
         public float CurrentSpeedMultiplier => SpeedMultiplier;
 
@@ -291,6 +330,19 @@ namespace GetOut.Player
         {
             if (Role != FinalRole.Homeowner) { return; }
             if (HomeownerMax > 0f) { return; }   // 이미 확정 — 한 판에 한 번뿐이다
+
+            // <b>확정 전에는 잠정 최대치를 현재 체력도 따라가게 한다.</b>
+            //
+            // Spawned 가 그 순간의 잠정치로 Health 를 한 번 채우는데, 스폰 시점에는 명부가 비어
+            // 있어 최소 인원(2)으로 계산된다 — 기본값 그대로인 110 이 그대로 굳는다. 명부는 곧
+            // 차지만 Health 는 확정 순간(준비 종료)까지 안 올라가서, <b>준비 60초 내내 「200 중
+            // 110」</b>으로 보였다(사용자 지적 2026-09-21 "최대체력은 늘었는데 왜 시작할 때 계속
+            // 110이냐"). 준비 중에는 피해를 입지 않으므로 가득 찬 쪽이 진실이다.
+            float provisional = HomeownerMaxHealth();
+            if (Health < provisional)
+            {
+                Health = provisional;
+            }
 
             // 국면은 스냅샷 하나로만 읽는다. CurrentMatchPhase · IsMatchPhaseReady 를
             // 따로 부르면 그 사이에 값이 바뀌어 찢어진 조합이 나온다 (MatchPhaseSnapshot 계약).
