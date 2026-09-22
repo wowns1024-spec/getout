@@ -219,7 +219,11 @@ namespace GetOut.Interaction.Network
                 Context?.LaunchHang.End(ActorIds.From(pending.Victim));
             }
             _pendingLaunchStuns.Clear();
-            PlacedTrapsFeed.Remove(gameObject.scene.handle, PlacementId);
+            // PlacementId 는 복제 상태다 — 세션 종료(hasState 거짓)에는 못 읽는다. 그때는 러너 씬이 통째로 죽으니 목록도 같이 간다.
+            if (hasState)
+            {
+                PlacedTrapsFeed.Remove(gameObject.scene.handle, PlacementId);
+            }
             base.Despawned(runner, hasState);
         }
 
@@ -558,6 +562,14 @@ namespace GetOut.Interaction.Network
                     // 트랜스폼으로 순간이동한 뒤 되살린다(그냥 대입하면 보간이 되돌린다). 높이는
                     // 건드리지 않는다 — 뚫고 오르는 중의 높이가 곧 매달릴 높이다.
                     SnapToCellCenter(avatar, pending.Tile);
+                    // 스냅이 컨트롤러를 껐다 켜서 되돌아간 무시 짝을 장부대로 다시 끈다(ReapplyIgnores 주석).
+                    // 천장 통과 목록(릴레이)도 같은 이유로 다시 끈다.
+                    ReapplyIgnores(in pending);
+                    InteractionInputRelay snappedRelay = avatar.GetComponent<InteractionInputRelay>();
+                    if (snappedRelay != null)
+                    {
+                        snappedRelay.ReapplyCeilingPassIgnores();
+                    }
                     // <b>옮긴 뒤에 다시 훑는다.</b> 스냅 전 자리에서 끈 것만으로는 새 자리의 테두리·주먹
                     // 몸통이 살아 있어 그것들에 밀려 모서리로 나갔다("가운데로 박힐 때도 주먹 콜라이더를
                     // 무시하게 해야겠다").
@@ -1000,18 +1012,36 @@ namespace GetOut.Interaction.Network
             SetCollisionWith(in pending, pending.Tile, enabled);
         }
 
+        // 꺼진 콜라이더는 건너뛴다 — 유니티는 꺼진 짝에 IgnoreCollision 을 부르면 오류를 내고("Both colliders need to
+        // be activated"), 어차피 꺼질 때 무시 짝도 함께 지운다. 매달린 사람의 타일을 바닥붕괴가 껐거나 회수·소멸로
+        // 이 함정이 먼저 사라질 때 그 자리로 들어온다.
         private static void SetCollisionWith(in PendingLaunchStun pending, Collider other, bool enabled)
         {
-            if (other == null || pending.Body == null)
+            if (other == null || pending.Body == null || !other.enabled || !other.gameObject.activeInHierarchy)
             {
                 return;
             }
             for (int i = 0; i < pending.Body.Length; i++)
             {
-                if (pending.Body[i] != null)
+                if (pending.Body[i] != null && pending.Body[i].enabled)
                 {
                     Physics.IgnoreCollision(pending.Body[i], other, !enabled);
                 }
+            }
+        }
+
+        // 칸 중심 스냅(SnapToCellCenter)이 CharacterController 를 껐다 켜면 유니티는 그 콜라이더의 충돌 무시 짝을
+        // 전부 되돌린다. 장부(pending.Ignored)는 그대로라 스냅 뒤 재훑기가 "이미 껐다"며 건너뛰고, 사람은 새 자리에서
+        // 타일·널빤지에 다시 걸린다. 장부대로 한 번 더 끈다 — 같은 짝을 다시 끄는 것은 해가 없다.
+        private static void ReapplyIgnores(in PendingLaunchStun pending)
+        {
+            if (pending.Body == null || pending.Ignored == null)
+            {
+                return;
+            }
+            for (int k = 0; k < pending.Ignored.Count; k++)
+            {
+                SetCollisionWith(in pending, pending.Ignored[k], false);
             }
         }
 

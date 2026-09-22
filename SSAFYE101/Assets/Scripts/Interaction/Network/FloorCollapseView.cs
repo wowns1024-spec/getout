@@ -159,6 +159,9 @@ namespace GetOut.Interaction.Network
                 }
                 tileRenderers.AddRange(FloorTileVisual.CollectRenderers(tile, b));
                 tile.enabled = false;
+                // 이 칸에 바운스 잔해·널빤지 턱이 서 있으면 걷는다 — 바운스 함정이 이미 사라졌어도(사용 한도)
+                // 널빤지 실물만 남아 「구멍 위에 서 있는데 안 떨어지는 자리」가 되는 것을 막는다(BounceCeilingView 장부).
+                BounceCeilingView.DropRubbleOn(tile);
             }
             _companionColliders = companions.ToArray();
             _companionRenderers = CollectCompanionRenderers(_companionColliders);
