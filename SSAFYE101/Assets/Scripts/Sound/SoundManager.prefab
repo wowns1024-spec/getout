@@ -279,7 +279,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: GetOut.Sound::GetOut.Sound.SoundManager
   sfx2DSource: {fileID: 1721018910165631987}
   sfx3DTemplate: {fileID: 3930078177540594616, guid: 8e917b8194452bd46916747aec4da91a, type: 3}
-  poolSize: 16
+  poolSize: 24
   mixer: {fileID: 24100000, guid: 87af6d8554a088142b7e884e93cf1704, type: 2}
 --- !u!114 &3890662341211043707
 MonoBehaviour:
