@@ -54,6 +54,22 @@ MonoBehaviour:
     m_Localized: '{0}s'
     m_Metadata:
       m_Items: []
+  - m_Id: 1426957162369024
+    m_Localized: Stepped on bricks
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1426957212700672
+    m_Localized: Punched by a wall trap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1426957212700673
+    m_Localized: Hit by a flour sack
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1426957212700674
+    m_Localized: Slammed into the ceiling
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

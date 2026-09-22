@@ -1848,7 +1848,10 @@ namespace GetOut.Interaction.Network
             {
                 kind = IncapacitationKind.None;
             }
-            bool hasRemaining = _incapacitationQuery.TryGetKnockoutRemaining(out float remaining);
+            // <b>표시용 질의다.</b> TryGetKnockoutRemaining 은 케이블타이 규칙의 판정식이라 기절에만
+            // 참을 주고, 그것을 여기서 쓰면 테이저·수면에는 남은 시간이 영영 오지 않는다
+            // (그래서 행동 불가 알약에 숫자가 안 떴다 — 2026-09-21 확인).
+            bool hasRemaining = _incapacitationQuery.TryGetIncapacitationRemaining(out float remaining);
             bool restrained = IsRestrained;
             // 탑승 여부는 우리 복제 상태(좌석 번호)에서 그대로 나온다 — 좌석 장부는 Host 것이라 묻지 않는다.
             ActorStatusFeed.Publish(SceneHandle,

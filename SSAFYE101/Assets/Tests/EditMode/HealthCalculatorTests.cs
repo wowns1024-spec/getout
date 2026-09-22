@@ -185,6 +185,46 @@ public class HealthCalculatorTests
         Assert.AreEqual(0f, next.timeSinceCc, 0.001f);
     }
 
+    // ───────── 남은 시간은 종류를 가리지 않고 적힌다 (개인 상태 알약 타이머의 전제) ─────────
+    //
+    // 전에는 행동 불가·수면 알약에 숫자가 뜨지 않았는데, 원인은 시간을 안 재서가 아니라
+    // 내주는 입구(TryGetKnockoutRemaining)가 기절만 통과시켜서였다. 그 입구는 케이블타이
+    // 규칙의 판정식이라 넓힐 수 없어 표시용 질의를 따로 냈다(2026-09-21).
+    // 이 테스트는 <b>시간이 실제로 적혀 있다</b>는 그 전제를 못 박는다.
+
+    [Test]
+    public void 행동_불가에도_지속시간이_적힌다()
+    {
+        HealthState next = HealthCalculator.ApplyIncapacitation(
+            NormalState(), IncapacitationKind.Disabled, 0.3f);
+
+        Assert.AreEqual(IncapacitationKind.Disabled, next.kind);
+        Assert.AreEqual(0.3f, next.ccDuration, 1e-4f, "레고 0.3초 — 재지 않으면 화면이 셀 수 없다");
+        Assert.AreEqual(0f, next.timeSinceCc, 1e-4f);
+    }
+
+    [Test]
+    public void 수면에도_지속시간이_적힌다()
+    {
+        HealthState next = HealthCalculator.ApplyIncapacitation(
+            NormalState(), IncapacitationKind.Asleep, 5f);
+
+        Assert.AreEqual(5f, next.ccDuration, 1e-4f);
+    }
+
+    [Test]
+    public void 행동_불가_시간은_Tick으로_흐른다()
+    {
+        HealthState state = HealthCalculator.ApplyIncapacitation(
+            NormalState(), IncapacitationKind.Disabled, 3f);
+
+        state = HealthCalculator.Tick(state, settings, 1f);
+
+        Assert.AreEqual(IncapacitationKind.Disabled, state.kind, "아직 안 풀렸다");
+        // 화면이 그리는 값은 ccDuration - timeSinceCc 다. 2.0초가 남아야 한다.
+        Assert.AreEqual(2f, state.ccDuration - state.timeSinceCc, 1e-3f);
+    }
+
     // ───────── ApplyIncapacitation — 우선순위 가드 3방향 ─────────
 
     [Test]
