@@ -23,6 +23,12 @@ namespace GetOut.Interaction
         FurnitureSide = 1 << 5,
         Door = 1 << 6,
         LargeMovableObject = 1 << 7,
+        // 야외 지면(마당의 Terrain). 실내 바닥(Floor)과 갈라 두는 이유: 지형은 타일이 없어 구멍을 뚫을 수
+        // 없고(붕괴 제외), 위에 천장이 없어 떨어질 것도 없다(밀가루 제외). "울타리 안 마당에도 함정을
+        // 깐다"(사용자 확정 2026-09-22)는 종류별 허용 목록에 이 비트를 더하는 것으로 표현한다.
+        // 지형에는 TrapSurface 를 붙이지 않는다 — 지형 한 장이 3km 라 울타리 밖까지 열린다. 대신
+        // TrapGroundArea(울타리 안 사각형)가 분류 없는 지형 콜라이더에 이 값을 준다.
+        Ground = 1 << 8,
 
         // 레고 함정처럼 "모든 유효 표면"에 붙는 종류가 쓰는 조합.
         All = Floor | Stairs | Wall | Ceiling | FurnitureTop | FurnitureSide | Door | LargeMovableObject,

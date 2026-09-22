@@ -20,7 +20,12 @@ namespace GetOut.Interaction
         // 행동 불가 종류. None 이면 정상.
         public readonly IncapacitationKind Kind;
 
-        // 남은 시간을 아는가 — 기절(KnockedOut)만 잰다(Player 계약: 수면·행동 불가는 시간을 주지 않는다).
+        // 남은 시간을 아는가 — <b>종류를 가리지 않는다</b>(수면·행동 불가·기절 전부).
+        //
+        // 한때 기절만 왔다. 릴레이가 TryGetKnockoutRemaining 을 읽었는데 그쪽은 이름과 달리
+        // 케이블타이 규칙의 판정식이라 기절에만 참을 주기 때문이다 — 그래서 테이저·함정 알약에
+        // 숫자가 영영 뜨지 않았다. 표시용 질의(TryGetIncapacitationRemaining)를 따로 내어 고쳤다
+        // (2026-09-21). 판정식 쪽은 그대로다.
         public readonly bool HasRemaining;
         public readonly float RemainingSeconds;   // HasRemaining 이 참일 때만. 무한 지속이면 PositiveInfinity.
 
