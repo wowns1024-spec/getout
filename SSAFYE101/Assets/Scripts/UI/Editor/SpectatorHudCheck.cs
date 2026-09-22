@@ -227,6 +227,11 @@ namespace GetOut.UI.Editor
                 services.RegisterSpectatorTargetCheck(predicate);
                 Check(runtime.SelectedTarget.Value == 2 && Subscribers() == before + 1, "등록 알림 즉시 재조회·본인/집주인 제외·명부 순서 첫 후보");
 
+                // ★ 관전 카메라(-444)가 읽는 게시판에 대상이 올라가는가 (S15P21E101-495 게시자).
+                // 이 검사가 없던 동안 그 자리가 비어 있었다 — HUD 는 대상을 골랐는데 게시자가 없어
+                // 카메라가 따라가지 못하고 고정 시점이 남았다(Player 보고 2026-09-22).
+                Check(LocalSpectatorTarget.Get(scene) == runtime.SelectedTarget, "고른 대상이 관전 게시판에 올라간다");
+
                 // ★ 런타임이 제 EventSystem 을 세우는지 (S15P21E101-397 후속).
                 // 이 검사가 없던 동안 그 자리가 비어 있었다 — 관전 진입 직후 EventSystem.current 가
                 // null 이라 버튼 값이 전부 살아 있는데도 「다음 ▶」이 눌리지 않았다(Network 보고 2026-09-21).
@@ -252,6 +257,7 @@ namespace GetOut.UI.Editor
                 runtime.View.RequestPrevious(); Check(runtime.SelectedTarget.Value == 2, "이전 요청");
                 runtime.View.RequestPrevious(); Check(runtime.SelectedTarget.Value == 4, "이전 순환");
                 runtime.View.RequestNext(); Check(runtime.SelectedTarget.Value == 2, "다음 순환");
+                Check(LocalSpectatorTarget.Get(scene) == runtime.SelectedTarget, "전환한 대상이 게시판에 따라온다");
                 allowed.Remove(2); services.NotifySpectatorTargetsChanged();
                 Check(runtime.SelectedTarget.Value == 3 && !runtime.CurrentSnapshot.PreviousTargetStillValid && Text(runtime.View, "SpectatorOldNickname") == "",
                     "현재 부적격이면 다음 유효 대상·옛 이름 즉시 제거");
@@ -261,6 +267,9 @@ namespace GetOut.UI.Editor
                 allowed.Remove(4); services.NotifySpectatorTargetsChanged();
                 Check(runtime.CurrentSnapshot.Availability == SpectatorTargetAvailability.NoTargets && !runtime.SelectedTarget.IsValid && runtime.CurrentSnapshot.Active,
                     "후보 없음은 관전 대상만 비우며 경기 종료/로비 전환 아님");
+                // 대상이 없어진 것은 게시 취소다 — 게시판의 지우는 문은 Clear 하나이고, 안 거두면
+                // 카메라가 사라진 사람을 계속 따라간다.
+                Check(!LocalSpectatorTarget.Get(scene).IsValid, "후보가 없어지면 게시도 거둔다");
                 services.UnregisterSpectatorTargetCheck(predicate);
                 Check(runtime.CurrentSnapshot.Availability == SpectatorTargetAvailability.Unready, "판정 해제 즉시 준비 전");
                 allowed.Add(2); allowed.Add(3); services.RegisterSpectatorTargetCheck(predicate);
@@ -310,6 +319,7 @@ namespace GetOut.UI.Editor
                 Check(!runtime.SelectedTarget.IsValid && !runtime.CurrentSnapshot.Active, "종료 뒤 후보 알림으로 관전 재진입하지 않음");
                 runtime.enabled = false;
                 Check(Subscribers() == before && !runtime.SelectedTarget.IsValid && !Part(runtime.View, "SpectatorBar").activeInHierarchy, "비활성 구독/선택/표시 정리");
+                Check(!LocalSpectatorTarget.Get(scene).IsValid, "비활성 시 게시도 남기지 않는다");
                 // 화면을 접을 때 EventSystem 도 같이 내린다. 안 내리면 관전이 끝난 뒤에도
                 // 우리 것이 current 로 남아 결과 화면이 그것을 「직전 것」으로 저장한다.
                 Check(!runtimeEvents.gameObject.activeSelf, "비활성 시 제 EventSystem 도 내린다");
