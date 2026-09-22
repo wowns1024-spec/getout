@@ -283,13 +283,24 @@ namespace GetOut.Interaction.Network
                 {
                     continue;
                 }
+                // <b>천장 표시뿐인 판은 타일이 아니다.</b> Refine 은 Ceiling 표시도 위에서 보면 Floor 로 돌려주는데
+                // (2026-09-21 조합값 정제 되돌림), 1층 타일 0.2m 밑에 깔린 지하 천장 슬래브 1,379장이 그 길로 후보에
+                // 들어왔다. 조준점은 타일 안이자 슬래브 안이라 XZ 거리가 둘 다 0 이고, 겹침 버퍼는 순서가 없어 어느
+                // 쪽이 이길지 자리마다 갈렸다 — 슬래브가 이기면 설치점이 슬래브 윗면(-0.16)이 되고 그 위에 띄운
+                // 감지 구가 바로 위 타일에 걸려 TrapDetectionObstructed 로 거부됐다(실측 2026-09-22: 1층 여덟 자리
+                // 중 셋, 사용자 보고 "1층 잘 안 깔림"). 바닥 표시가 없는 판은 여기서 거른다.
+                if (TrapSurface.Resolve(candidate) == TrapSurfaceKind.Ceiling)
+                {
+                    continue;
+                }
                 Bounds bounds = candidate.bounds;
                 if (bounds.size.x > TileMaxSpanMeters || bounds.size.z > TileMaxSpanMeters
                     || Mathf.Abs(bounds.max.y - point.y) > TileHeightToleranceMeters)
                 {
                     continue;
                 }
-                float distance = DistanceOutsideXZ(bounds, point);
+                // 같은 XZ 거리면 조준점 높이에 가까운 윗면을 고른다 — 층이 겹친 자리에서 순서 운에 맡기지 않는다.
+                float distance = DistanceOutsideXZ(bounds, point) + Mathf.Abs(bounds.max.y - point.y) * 0.001f;
                 if (distance >= nearest)
                 {
                     continue;
