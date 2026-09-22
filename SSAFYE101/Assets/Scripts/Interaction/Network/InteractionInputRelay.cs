@@ -238,10 +238,17 @@ namespace GetOut.Interaction.Network
         // "조작을 마친 사람이 그 자리에서 못 뛰면 그건 다른 버그다"가 그대로 유효하다.
         private const float SafeJumpLatchMaxSeconds = 2f;
 
+        // ★ <b>떨어진 순간이 아니라 손이 멎은 것을 본 뒤에 푼다</b>(실기 2026-09-22: "연타하고 나서 자꾸
+        //   점프가 샌다"). 3단계 연타는 탭 사이마다 스페이스가 떨어진다 — 「한 번이라도 떨어지면」으로
+        //   풀면 완료 뒤 첫 탭 사이(50ms)에 걸쇠가 풀리고 다음 탭이 점프로 나간다. 연타 간격(초당 10회,
+        //   100ms)보다 긴 시간 동안 <b>연속으로</b> 안 누른 것을 봐야 손이 멎은 것이다.
+        private const float SafeJumpSettleSeconds = 0.3f;
+
         private bool _wasOperatingSafe;
         private float _safeReleasedAt = float.NegativeInfinity;
-        private bool _safeJumpLatched;     // 조작이 끝났고 아직 스페이스를 안 뗐다
+        private bool _safeJumpLatched;     // 조작이 끝났고 아직 손이 멎지 않았다
         private bool _jumpHeld;            // 이 피어의 이번 틱 스페이스 상태(SampleJumpHeld)
+        private float _jumpReleasedAt = float.NegativeInfinity;   // 마지막으로 스페이스가 떨어진 시각
 
         // 입력 권한자 피어에서 스페이스를 쥐고 있는지만 읽는다. Host 도 자기 아바타에서는 여기에 든다.
         // 리심 틱에서 다시 읽어도 같은 값이라 해는 없지만, 앞으로 나아가는 틱만 보는 편이 뜻이 분명하다.
@@ -253,8 +260,16 @@ namespace GetOut.Interaction.Network
             }
             if (GetInput(out PlayerInputData input))
             {
-                _jumpHeld = input.Buttons.IsSet((int)PlayerInputButton.Jump);
+                bool held = input.Buttons.IsSet((int)PlayerInputButton.Jump);
+                if (_jumpHeld && !held)
+                {
+                    _jumpReleasedAt = Time.unscaledTime;
+                }
+                _jumpHeld = held;
             }
+            // 전이·해제 판단을 틱에서도 돌린다 — Player 는 FixedUpdateNetwork 에서 IsOperatingSafe 를 읽으므로
+            // Render 에서만 걸쇠를 걸면 상태가 내려간 첫 틱의 누름이 걸쇠보다 먼저 지나간다.
+            TickSafeJumpGrace();
         }
 
         // Render(입력 권한자에서만 돈다)에서 매 프레임 부른다 — 점프를 판단하는 그 피어가 여기다.
@@ -267,8 +282,14 @@ namespace GetOut.Interaction.Network
                 _safeJumpLatched = true;   // 손을 뗄 때까지 막는다
             }
             _wasOperatingSafe = operating;
-            if (_safeJumpLatched
-                && (!_jumpHeld || Time.unscaledTime - _safeReleasedAt >= SafeJumpLatchMaxSeconds))
+            if (!_safeJumpLatched)
+            {
+                return;
+            }
+            float now = Time.unscaledTime;
+            bool settled = !_jumpHeld && now - _jumpReleasedAt >= SafeJumpSettleSeconds
+                && now - _safeReleasedAt >= SafeJumpSettleSeconds;
+            if (settled || now - _safeReleasedAt >= SafeJumpLatchMaxSeconds)
             {
                 _safeJumpLatched = false;
             }
