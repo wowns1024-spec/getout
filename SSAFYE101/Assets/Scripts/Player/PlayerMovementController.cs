@@ -106,6 +106,22 @@ namespace GetOut.Player
         // 배속 계산용. 상수 대신 클립에서 길이를 읽는다 — 클립을 갈아도 코드가 안 바뀌게
         [SerializeField] private AnimationClip attackSwingClip;
 
+        // 스윙음 (-496). 무기별로 나눈다 — 팬과 방망이는 휘두르는 소리가 다르다.
+        // 원거리(마취총·테이저건)는 PlayAttack이 이미 걸러내므로 여기에 칸을 두지 않는다.
+        [SerializeField] private AudioClip panSwingClip;
+        [SerializeField] private AudioClip batSwingClip;
+
+        // 기절음 (-496).
+        //
+        // <b>왜 이 컴포넌트인가.</b> PlayerHealthController 는 [Networked] 장부라 로컬 연출을
+        // 얹지 않는다(PlayerBgmReporter 주석과 같은 가름). 그렇다고 PlayerBgmReporter 처럼
+        // 컴포넌트를 새로 빼지도 않았다 — 그쪽이 독립한 이유는 「게시자는 피어당 하나」라
+        // 로컬 아바타에서만 돌아야 했고 전투 판정용 링 버퍼를 들고 있어서인데, 기절음은
+        // 반대다. 전 피어에서 나야 하고 들고 다닐 상태가 하나도 없다. 여기는 이미 health 를
+        // 쥐고 PlayHitReaction 을 그쪽에서 받고 있으며 발소리로 LocalSfx 통로까지 열어 둔
+        // 곳이라, 컴포넌트를 더 붙여 health·씬 핸들을 다시 캐싱할 값을 치를 이유가 없다.
+        [SerializeField] private AudioClip knockedOutClip;
+
         [Networked] private NetworkBool WasSeated { get; set; } // 지난 틱 탑승 여부. CC 토글을 착석·하차 전이에만 돌린다 (-429, J1 리뷰 ②③)
 
         private void Awake()
@@ -126,6 +142,10 @@ namespace GetOut.Player
             }
 
             health = GetComponent<PlayerHealthController>();
+            // 기절음 구독 (-496). isLocalAvatar 로 가르지 않는다 — OnIncapacitated 는
+            // ChangeDetector 기반이라 전 피어에서 발화하고, 기절음도 전 피어에서 들려야 한다.
+            if (health != null) health.OnIncapacitated += OnIncapacitated;
+
             interaction = GetComponent<IInteractionStateQuery>();
             if (interaction == null)
                 Debug.LogError("[Attack] IInteractionStateQuery 없음 — 공격 모션 불가", this);
@@ -143,6 +163,7 @@ namespace GetOut.Player
 
             lastFootstepPosition = transform.position;
             VerifyFootsteps();   // 배선 오타는 조용히 기본값으로 떨어지므로 스폰 때 검사한다 (-483)
+            VerifyCombatClips(); // 미배선은 예외 없이 그 소리만 사라지므로 스폰 때 검사한다 (-496)
 
             _changeDetector = GetChangeDetector(ChangeDetector.Source.SimulationState);
             mySceneHandle = gameObject.scene.handle;
@@ -181,6 +202,8 @@ namespace GetOut.Player
         //         내 아바타였다면 SetInputProvider(null) 로 해제
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
+            UnsubscribeHealth();
+
             if (isLocalAvatar) LocalPlayerStamina.Clear(mySceneHandle, this);
 
             // 권한 조건 밖: 파괴 순서에 따라 Object 접근이 실패할 수 있고,
@@ -193,8 +216,37 @@ namespace GetOut.Player
 
         private void OnDestroy()
         {
+            // isLocalAvatar 가드보다 앞이다 — 구독은 전 피어에 걸려 있어 남의 아바타도 풀어야 한다
+            UnsubscribeHealth();
+
             if (!isLocalAvatar) return;
             LocalPlayerStamina.Clear(mySceneHandle, this);
+        }
+
+        // Despawned·OnDestroy 두 곳에서 불린다 — PlayerBgmReporter.Cleanup 과 같은 모양.
+        // health 를 비워 두 번째 호출을 무해하게 만든다(-= 자체도 두 번 불려 안전하다).
+        private void UnsubscribeHealth()
+        {
+            if (health == null) return;
+            health.OnIncapacitated -= OnIncapacitated;
+            health = null;
+        }
+
+        // Health 의 Render 안에서 불린다 — 구독자 예외가 게시자 쪽으로 새면 그 변경 감지 루프가
+        // 통째로 끊기므로 가볍게 둔다(PlayerBgmReporter.OnDamaged 와 같은 이유).
+        //
+        // KnockedOut 일 때만 재생한다. OnIncapacitated 는 None→무언가 말고도 <c>curr &gt; prev</c> 인
+        // 상태 상승에서 다시 발화하므로, Disabled(테이저) 중에 속박이 걸리면 한 번 더 온다.
+        // Disabled·Asleep 은 짧고 흔해서 6.28초 스팅어를 매번 깔면 시끄럽고 저희끼리 겹친다 —
+        // 여기서 걸러 두면 Disabled→KnockedOut 상승만 통과해 의도한 한 번이 남는다.
+        private void OnIncapacitated(IncapacitationKind kind)
+        {
+            if (kind != IncapacitationKind.KnockedOut) return;
+            if (knockedOutClip == null) return;
+
+            // 발소리(PlayFootstepIfDue)와 같은 문법 — TryGet 실패는 조용히 버리고 씬 핸들은 캐싱하지 않는다
+            if (!LocalSfx.TryGet(gameObject.scene.handle, out var sfx)) return;
+            sfx.Play3D(knockedOutClip, transform.position);
         }
         public void ApplyKnockback(Vector3 sourcePosition, float power)
         {
@@ -573,10 +625,33 @@ namespace GetOut.Player
             if (!hasDefault)
                 Debug.LogError("[Footstep] 빈 tag 항목 없음 — 태그 없는 바닥(실내)에서 발소리가 안 난다", this);
         }
+
+        // 배선 검사 (-496). VerifyFootsteps와 같은 이유로 둔다 — 미배선은 예외가 나지 않고
+        // 그 소리만 조용히 사라진다. 재생부가 null이면 그냥 돌아가도록 되어 있어서, 실기에서는
+        // "원래 이 소리가 없나?"와 구분이 안 된다. 그래서 스폰 때 한 번 시끄럽게 찍는다.
+        private void VerifyCombatClips()
+        {
+            if (panSwingClip == null)
+                Debug.LogError("[Attack] panSwingClip 미배선 — 프라이팬 스윙음이 나지 않는다", this);
+
+            if (batSwingClip == null)
+                Debug.LogError("[Attack] batSwingClip 미배선 — 야구방망이 스윙음이 나지 않는다", this);
+
+            if (knockedOutClip == null)
+                Debug.LogError("[Incapacitation] knockedOutClip 미배선 — 기절음이 나지 않는다", this);
+        }
+
         private void PlayAttack(HeldItemKind weapon, float recoverySeconds)
         {
             // 근접만 재생. 원거리(마취총·테이저건)는 발사 클립이 없어 이번 범위 밖 (-414)
             if (weapon != HeldItemKind.FryingPan && weapon != HeldItemKind.BaseballBat) return;
+
+            // 스윙음 (-496). 위 걸름을 통과했으니 둘 중 하나다.
+            // 발소리(PlayFootstepIfDue)와 같은 문법 — TryGet 실패는 조용히 버리고 씬 핸들은 캐싱하지 않는다.
+            // PlayAttack 은 Render 에서 불리므로(호출부는 공격 승인 순번 비교) 재생 관례에 맞는다.
+            AudioClip swingClip = weapon == HeldItemKind.FryingPan ? panSwingClip : batSwingClip;
+            if (swingClip != null && LocalSfx.TryGet(gameObject.scene.handle, out var sfx))
+                sfx.Play3D(swingClip, transform.position);
 
             // 클립이 쿨다운보다 길면 배속으로 맞춘다. 짧으면 1×로 두고 남는 시간은 idle (J3 합의, 하한 1×)
             // 팬 0.35s → 2.19×, 방망이 1.2s → 1× (Punch 0.767s 기준)
