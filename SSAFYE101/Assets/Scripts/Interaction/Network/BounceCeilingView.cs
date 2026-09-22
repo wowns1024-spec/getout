@@ -607,13 +607,16 @@ namespace GetOut.Interaction.Network
         // 진짜 위층 바닥 타일은 그대로 남는다(사용자 지적 2026-09-22 "잔해는 있는데 기존 바닥 타일은 안
         // 사라지는 경우"; 실측: 1층 천장 램프 15개 전부 위에 바닥 타일이 있다).
         //
-        // 그래서 뽑는 것은 <b>바닥 표시가 있는 판</b>이다. 머리가 먼저 닿은 것이 천장 표시뿐인 물건이면
-        // 그 위로 한 번 더 재어 바닥 타일을 찾고, 있으면 <b>접촉점은 그 물건, 타일은 위의 바닥</b>으로 돌려준다
-        // — 램프는 그 타일의 동반 조각(CollapseCompanion)이라 함께 가려진다. 위에 바닥 타일이 없으면
-        // (욕실 천장 판 70장 — 위에 아무것도 없다) <b>얇은 천장 판</b>에 한해 그것을 타일로 쓴다. 두꺼운
-        // 물건(램프·샹들리에·가구)은 위에 바닥이 없으면 천장이 아니다.
+        // 그래서 뽑는 것은 <b>바닥 표시가 있는 판</b>과 <b>얇은 천장 판</b>(욕실 천장 판 70장·2층 천장 판 —
+        // 위에 아무것도 없어 그것이 곧 천장이다)이다. 얇은 판 바로 위에 바닥 타일이 있으면 그 바닥을 타일로
+        // 돌려준다 — 판은 그 타일의 동반 조각(CollapseCompanion)이라 함께 가려진다.
+        //
+        // <b>두꺼운 물건(램프·샹들리에)은 타일이 아니다.</b> 기본 답은 "천장 없음"이라 접근 단계에서 통과
+        // 설정이 걸리지 않고(매달림 없음) 구멍 기록도 크기 0 으로 남는다. 다만 <b>접촉 판정</b>만은
+        // acceptCeilingProps 로 물건도 받는다 — 머리가 램프에 부딪히면 기절·피해는 그대로 주고, 그것으로
+        // 끝이다(사용자 확정 2026-09-22 "램프에 박치기하고 끝"). 그때 point 는 물건에 닿은 점이다.
         public static bool TryFindCeilingTile(PhysicsScene physics, Vector3 from, float range, float maxTileSpan,
-            out Collider tile, out Vector3 point)
+            out Collider tile, out Vector3 point, bool acceptCeilingProps = false)
         {
             if (!TryFindCeilingContact(physics, from, range, maxTileSpan, out Collider contact, out point, out bool contactIsFloorTile))
             {
@@ -625,8 +628,14 @@ namespace GetOut.Interaction.Network
                 tile = contact;
                 return true;
             }
-            // 천장 표시뿐인 물건에 닿았다 — 그 물건 두께 + 여유만큼 위에서 바닥 타일을 찾는다.
             Bounds contactBounds = contact.bounds;
+            if (contactBounds.size.y > CeilingSlabMaxThickness)
+            {
+                // 두꺼운 천장 물건 — 박치기 상대로만 인정한다.
+                tile = acceptCeilingProps ? contact : null;
+                return acceptCeilingProps;
+            }
+            // 얇은 천장 판 — 바로 위에 바닥 타일이 있으면 그것이 진짜 타일이다(판은 동반 조각으로 가려진다).
             float reach = (contactBounds.max.y - point.y) + CollapseCompanion.MaxGapMeters;
             if (TryFindCeilingContact(physics, point, reach, maxTileSpan, out Collider above, out _, out bool aboveIsFloorTile, floorTilesOnly: true)
                 && aboveIsFloorTile)
@@ -634,18 +643,21 @@ namespace GetOut.Interaction.Network
                 tile = above;
                 return true;
             }
-            if (contactBounds.size.y <= CeilingSlabMaxThickness)
-            {
-                tile = contact;   // 얇은 천장 판 — 위에 바닥이 없으니 이것이 곧 천장이다
-                return true;
-            }
-            tile = null;
-            return false;
+            tile = contact;
+            return true;
         }
 
         // 천장 표시뿐인 물건을 "판"으로 봐 주는 두께 상한(m). 욕실 천장 판 0.26, 2층 천장 판 0.63 은 판이고
         // 램프 1.4 는 물건이다.
-        private const float CeilingSlabMaxThickness = 0.7f;
+        public const float CeilingSlabMaxThickness = 0.7f;
+
+        // 천장 표시뿐인 <b>두꺼운 물건</b>(램프·샹들리에)인가 — 타일도 판도 아닌, 머리를 찧고 끝나는 상대.
+        public static bool IsCeilingProp(Collider collider)
+        {
+            return collider != null && !collider.isTrigger
+                && TrapSurface.Resolve(collider) == TrapSurfaceKind.Ceiling
+                && collider.bounds.size.y > CeilingSlabMaxThickness;
+        }
 
         // 머리 위로 가장 가까운 아랫면 — 바닥 타일이거나 천장 표시뿐인 물건. floorTilesOnly 면 후자는 건너뛴다.
         private static bool TryFindCeilingContact(PhysicsScene physics, Vector3 from, float range, float maxTileSpan,
