@@ -600,12 +600,61 @@ namespace GetOut.Interaction.Network
 
         // 머리 위 천장 타일 — 바닥으로 분류된 콜라이더의 <b>아랫면</b>이고 한 변이 타일 크기인 것. point 는 그 면 위의 접촉점.
         // Host 의 접촉 판정과 각 피어의 자국 적용이 같은 함수를 쓴다 — 두 눈이 다르면 자국이 엉뚱한 곳에 난다.
+        //
+        // <b>천장 표시(Ceiling)만 붙은 물건은 구멍이 나는 타일이 아니다.</b> 예전에는 「위에서 보면 바닥」
+        // (Refine(…, up) == Floor)으로 골랐는데, 그 식은 Ceiling 표시도 Floor 로 돌려줘 천장에 매달린 램프·
+        // 샹들리에(높이 1.4m)와 욕실 천장 판이 <b>타일</b>로 뽑혔다. 그러면 램프만 가리고 그 자리에 잔해가 서며
+        // 진짜 위층 바닥 타일은 그대로 남는다(사용자 지적 2026-09-22 "잔해는 있는데 기존 바닥 타일은 안
+        // 사라지는 경우"; 실측: 1층 천장 램프 15개 전부 위에 바닥 타일이 있다).
+        //
+        // 그래서 뽑는 것은 <b>바닥 표시가 있는 판</b>이다. 머리가 먼저 닿은 것이 천장 표시뿐인 물건이면
+        // 그 위로 한 번 더 재어 바닥 타일을 찾고, 있으면 <b>접촉점은 그 물건, 타일은 위의 바닥</b>으로 돌려준다
+        // — 램프는 그 타일의 동반 조각(CollapseCompanion)이라 함께 가려진다. 위에 바닥 타일이 없으면
+        // (욕실 천장 판 70장 — 위에 아무것도 없다) <b>얇은 천장 판</b>에 한해 그것을 타일로 쓴다. 두꺼운
+        // 물건(램프·샹들리에·가구)은 위에 바닥이 없으면 천장이 아니다.
         public static bool TryFindCeilingTile(PhysicsScene physics, Vector3 from, float range, float maxTileSpan,
             out Collider tile, out Vector3 point)
         {
-            int count = PhysicsBufferWatch.Check(physics.Raycast(from, Vector3.up, CeilingHits, range, ~0, QueryTriggerInteraction.Ignore), 32, "머리 위 천장 찾기");
+            if (!TryFindCeilingContact(physics, from, range, maxTileSpan, out Collider contact, out point, out bool contactIsFloorTile))
+            {
+                tile = null;
+                return false;
+            }
+            if (contactIsFloorTile)
+            {
+                tile = contact;
+                return true;
+            }
+            // 천장 표시뿐인 물건에 닿았다 — 그 물건 두께 + 여유만큼 위에서 바닥 타일을 찾는다.
+            Bounds contactBounds = contact.bounds;
+            float reach = (contactBounds.max.y - point.y) + CollapseCompanion.MaxGapMeters;
+            if (TryFindCeilingContact(physics, point, reach, maxTileSpan, out Collider above, out _, out bool aboveIsFloorTile, floorTilesOnly: true)
+                && aboveIsFloorTile)
+            {
+                tile = above;
+                return true;
+            }
+            if (contactBounds.size.y <= CeilingSlabMaxThickness)
+            {
+                tile = contact;   // 얇은 천장 판 — 위에 바닥이 없으니 이것이 곧 천장이다
+                return true;
+            }
             tile = null;
+            return false;
+        }
+
+        // 천장 표시뿐인 물건을 "판"으로 봐 주는 두께 상한(m). 욕실 천장 판 0.26, 2층 천장 판 0.63 은 판이고
+        // 램프 1.4 는 물건이다.
+        private const float CeilingSlabMaxThickness = 0.7f;
+
+        // 머리 위로 가장 가까운 아랫면 — 바닥 타일이거나 천장 표시뿐인 물건. floorTilesOnly 면 후자는 건너뛴다.
+        private static bool TryFindCeilingContact(PhysicsScene physics, Vector3 from, float range, float maxTileSpan,
+            out Collider contact, out Vector3 point, out bool isFloorTile, bool floorTilesOnly = false)
+        {
+            int count = PhysicsBufferWatch.Check(physics.Raycast(from, Vector3.up, CeilingHits, range, ~0, QueryTriggerInteraction.Ignore), 32, "머리 위 천장 찾기");
+            contact = null;
             point = from;
+            isFloorTile = false;
             float nearest = float.MaxValue;
             for (int i = 0; i < count; i++)
             {
@@ -614,14 +663,14 @@ namespace GetOut.Interaction.Network
                 {
                     continue;   // 아랫면이 아니면 천장이 아니다
                 }
-                // <b>위에서 보면 바닥인 판</b>만. 원시 비교로는 Floor|Ceiling(9) 조합이 탈락해
-                // 천장 표시를 한 자리(2026-09-21, 바닥판 2,550곳)에서 자국이 안 남았다 —
-                // TrapSiteProbe.TryFindNearestTile 과 같은 종류의 구멍이다. 우리가 맞은 면은
-                // 아랫면이지만 묻는 것은 "이게 위층 바닥이냐"이므로 법선은 위쪽으로 좁힌다.
-                if (TrapSurfaceOrientation.Refine(TrapSurface.Resolve(hit.collider), Vector3.up)
-                    != TrapSurfaceKind.Floor)
+                // 원시 표시로 가른다. Floor|Ceiling(9) 조합(바닥판 2,550곳의 표시)은 바닥이고, Ceiling 만 붙은 것은
+                // 천장 물건이다. Refine 을 거치면 둘이 같은 Floor 가 되어 구분이 사라진다(위 주석).
+                TrapSurfaceKind marked = TrapSurface.Resolve(hit.collider);
+                bool floorTile = (marked & TrapSurfaceKind.Floor) != TrapSurfaceKind.None;
+                bool ceilingThing = !floorTile && marked == TrapSurfaceKind.Ceiling;
+                if (!floorTile && (floorTilesOnly || !ceilingThing))
                 {
-                    continue;   // 위층 바닥 타일만 — 슬래브·지형·가구는 자국을 내지 않는다
+                    continue;   // 슬래브·지형·가구는 자국을 내지 않는다
                 }
                 Vector3 span = hit.collider.bounds.size;
                 if (span.x > maxTileSpan || span.z > maxTileSpan)
@@ -629,10 +678,11 @@ namespace GetOut.Interaction.Network
                     continue;
                 }
                 nearest = hit.distance;
-                tile = hit.collider;
+                contact = hit.collider;
                 point = hit.point;
+                isFloorTile = floorTile;
             }
-            return tile != null;
+            return contact != null;
         }
 
         // RaycastNonAlloc 은 <b>가까운 순으로 채우지 않는다</b> — 잘리면 어느 것이 빠질지 정해지지
