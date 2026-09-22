@@ -14,23 +14,29 @@ namespace GetOut.UI
         /// <summary>수면 진입 화면인가. <b>지속 시간은 뷰가 센다</b>(1.1초).</summary>
         public readonly bool ShowSleepEntry;
 
+        /// <summary>
+        /// 원인 줄을 <b>걸려 있는 동안 내내</b> 그리는가. 수면 진입(1.1초짜리)과는 다른 축이다.
+        /// </summary>
+        public readonly bool ShowCause;
+
         /// <summary>남은 시간을 그리는가. 무한 지속과 속박은 그리지 않는다.</summary>
         public readonly bool HasTimer;
 
         public readonly float RemainingSeconds;
 
-        /// <summary>원인. <b>수면 진입에서만 화면에 나간다.</b></summary>
+        /// <summary>원인. <see cref="ShowSleepEntry"/> 나 <see cref="ShowCause"/> 가 참일 때 화면에 나간다.</summary>
         public readonly IncapacitationCause Cause;
 
         /// <summary>몇 번째 상태인가. 같은 상태가 다시 걸린 것을 뷰에 알리는 재료다.</summary>
         public readonly int Episode;
 
         public PersonalStatusReading(bool active, PersonalStatusEffect effect, bool showSleepEntry,
-            bool hasTimer, float remainingSeconds, IncapacitationCause cause, int episode)
+            bool showCause, bool hasTimer, float remainingSeconds, IncapacitationCause cause, int episode)
         {
             Active = active;
             Effect = effect;
             ShowSleepEntry = showSleepEntry;
+            ShowCause = showCause;
             HasTimer = hasTimer;
             RemainingSeconds = remainingSeconds;
             Cause = cause;
@@ -72,6 +78,16 @@ namespace GetOut.UI
             bool started = active && (effect != _effect || Refreshed(state, hasTimer));
             if (started) { _episode++; }
 
+            // <b>행동 불가만 원인을 계속 말한다.</b> 그 화면으로 오는 길이 다섯이라(테이저·레고·주먹·
+            // 밀가루·바운스 천장) 이름과 시간만으로는 무엇에 당했는지 알 수 없다 — 0.3초짜리 레고와
+            // 3초짜리 테이저가 같은 「행동 불가」로 뜬다.
+            //
+            // 나머지 셋은 그대로 둔다. 수면은 거는 것이 마취총뿐이라 진입 화면이 이미 다 말했고,
+            // 기절·포박은 승인 시안에 원인 줄이 없다(사용자 결정 2026-09-21).
+            bool showCause = active
+                && effect == PersonalStatusEffect.Taser
+                && state.Cause != IncapacitationCause.Unknown;
+
             _effect = active ? effect : PersonalStatusEffect.Normal;
             _remaining = hasTimer ? state.RemainingSeconds : 0f;
             _hadRemaining = hasTimer;
@@ -81,6 +97,7 @@ namespace GetOut.UI
                 active ? effect : PersonalStatusEffect.Normal,
                 // 수면은 걸린 순간에만 원인을 말한다. 그 뒤로는 남은 시간을 말한다.
                 started && effect == PersonalStatusEffect.Sleep,
+                showCause,
                 hasTimer,
                 hasTimer ? state.RemainingSeconds : 0f,
                 state.Cause,

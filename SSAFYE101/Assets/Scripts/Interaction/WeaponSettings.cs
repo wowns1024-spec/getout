@@ -145,6 +145,12 @@ namespace GetOut.Interaction
         }
 
         // 이 무기가 가득 찼을 때의 탄약. 마취총만 명부 기반 덮어쓰기를 본다.
+        //
+        // HUD 의 "잔탄/최대"에서 최대가 이 값이어야 한다 — 설정값(6)을 그대로 쓰면 1대1 은 3/6,
+        // 1대4 는 12/6 으로 뜬다(사용자 지적 2026-09-22 "3/12가 맞지 않냐"). 잔탄과 최대는
+        // 같은 장부에서 나와야 어긋나지 않는다.
+        public int Capacity(EquipmentKind kind) => CapacityOf(kind);
+
         private int CapacityOf(EquipmentKind kind)
         {
             if (kind == EquipmentKind.TranquilizerGun && TranquilizerAmmoOverride > 0)

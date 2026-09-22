@@ -135,6 +135,31 @@ namespace GetOut.Interaction.Network
         // 발밑 기준이면 1층 천장(4.44m)에 붙인 밀가루가 4.32m 로 잡혀 유효 거리 4m 를 넘겼다 —
         // 눈에서 조준해 후보로 고른 함정이 「너무 멀다」로 거부되는 구간이 생긴다. 설치는 이미 눈에서 잰다.
         protected override bool MeasureDistanceFromEye => true;
+
+        // <b>집는 자리가 따로 있으면 그 자리로 재다</b>(사용자 실기 2026-09-22: 테라스 소품 사이의 바닥붕괴가
+        // 프롬프트는 뜨는데 회수가 시작되지 않았다 — 소품 없는 바닥에서는 됐다).
+        //
+        // 바닥붕괴는 뿌리(밟은 타일 중심)의 감지 구를 재우고 구멍 위에 발자국 상자(TrapPickupVolume)를
+        // 따로 두어 조준은 그 상자에 맞는다. 그런데 시야·거리는 뿌리로 쟀다 — 상자는 눈앞인데 뿌리는
+        // 1~2m 옆이라 그 사이 소품에 시야 레이가 막혀 NoLineOfSight 로 거부됐다. 조준한 자리와 판정하는
+        // 자리를 같게 한다. 상자는 설치 뒤 뷰가 만들므로 매번 찾되, 한 번 찾으면 붙잡아 둔다.
+        protected override Vector3 SightTargetPosition
+        {
+            get
+            {
+                if (_pickupVolume == null)
+                {
+                    _pickupVolume = GetComponentInChildren<TrapPickupVolume>();
+                }
+                if (_pickupVolume == null)
+                {
+                    return transform.position;
+                }
+                Collider volume = _pickupVolume.GetComponent<Collider>();
+                return volume != null ? volume.bounds.center : _pickupVolume.transform.position;
+            }
+        }
+        private TrapPickupVolume _pickupVolume;
         // 설치자만 후보다(역할 분리 2026-09-06). 도둑에게 후보였다면 은닉된 함정이 문·돈보따리보다 가까울 때
         // E를 가로채고(문이 안 열린다) 회수 거부 사유로 "여기 함정이 있다"가 새어 나갔다. 회수는 어차피
         // 설치자만 할 수 있다(NotTrapOwner)라 잃는 판정이 없다. 장부가 아니라 복제된 설치자로 답한다 — 클라이언트
@@ -567,7 +592,10 @@ namespace GetOut.Interaction.Network
         private void ApplyLaunchStun(PlayerRef victim, IDamageable damageable, float seconds, float damage, Vector3 markPoint)
         {
             damageable.ApplyIncapacitation(IncapacitationKind.Disabled, seconds, DamageSourceKind.Trap);
-            Context.IncapacitationCauses.NoteApplied(ActorIds.From(victim), IncapacitationKind.Disabled, IncapacitationCause.Trap);
+            // 원인은 「바운스 천장 박치기」다 — Kind 로 적는다. 여기 오는 종류는 Bounce 하나뿐이지만
+            // 값을 손으로 쓰지 않는 쪽이 대응표를 한 자리(TrapCauseMapping)로 지킨다.
+            Context.IncapacitationCauses.NoteApplied(ActorIds.From(victim), IncapacitationKind.Disabled,
+                TrapCauseMapping.CauseOf(Kind));
             Context.HostCancelActorActions(victim,
                 HoldReasonMapping.ToCancelReason(HoldDenyReason.ActorIncapacitated, IncapacitationKind.Disabled));
             // <b>박치기 피해는 여기에서만 난다.</b> 이 함수는 천장 접촉을 확인한 뒤에만 불리므로,
@@ -1548,8 +1576,10 @@ namespace GetOut.Interaction.Network
             {
                 damageable.ApplyIncapacitation(effect.IncapacitationOnTrigger, effect.IncapacitationSeconds, DamageSourceKind.Trap);
                 // 무엇에 당했는지 적어 둔다 — 개인 상태 표시가 읽는다(-452). 종류(Disabled)만으로는
-                // 테이저와 구분되지 않는다.
-                Context.IncapacitationCauses.NoteApplied(ActorIds.From(victim), effect.IncapacitationOnTrigger, IncapacitationCause.Trap);
+                // 테이저와 구분되지 않고, 함정끼리도 갈리지 않는다. <b>어느 함정인지까지 적는다</b>
+                // (사용자 요청 2026-09-21) — 이 자리가 Kind 를 아는 유일한 층이다.
+                Context.IncapacitationCauses.NoteApplied(ActorIds.From(victim), effect.IncapacitationOnTrigger,
+                    TrapCauseMapping.CauseOf(Kind));
                 // 상태이상은 진행 중이던 행위를 끊는다 — 매 틱 재검증이 못 잡는 축이다
                 // (GAME_RULES 298행, 금고 절). 둔화만 있는 함정(슬라임)은 끊지 않는다.
                 Context.HostCancelActorActions(victim,

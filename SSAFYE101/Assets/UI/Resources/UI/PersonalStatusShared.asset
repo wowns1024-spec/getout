@@ -51,6 +51,22 @@ MonoBehaviour:
     m_Key: status.time.seconds
     m_Metadata:
       m_Items: []
+  - m_Id: 1426957162369024
+    m_Key: status.cause.trap.lego
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1426957212700672
+    m_Key: status.cause.trap.punch
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1426957212700673
+    m_Key: status.cause.trap.flour
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1426957212700674
+    m_Key: status.cause.trap.bounce
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:
