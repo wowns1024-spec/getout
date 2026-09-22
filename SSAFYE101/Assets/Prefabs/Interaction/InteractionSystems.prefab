@@ -117,11 +117,11 @@ MonoBehaviour:
   _bounceTriggerStunSeconds: 3
   _bounceRearmSeconds: 3
   _flourCloudSeconds: 15
-  _flourHitDamage: 15
-  _legoHitDamage: 20
-  _punchHitDamage: 15
-  _bounceHitDamage: 20
-  _collapseHitDamage: 30
+  _flourHitDamage: 10
+  _legoHitDamage: 15
+  _punchHitDamage: 10
+  _bounceHitDamage: 10
+  _collapseHitDamage: 25
   _trapStaggerSeconds: 1
   _slimeDetectionRadius: 0.8
   _slimeArmingSeconds: 1
