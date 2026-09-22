@@ -1,3 +1,4 @@
+using System;
 using Fusion;
 using GetOut.Core;
 using GetOut.Network;
@@ -72,13 +73,30 @@ namespace GetOut.Player
 
         // 발소리 (-477). 이동 거리를 누적해 임계를 넘을 때마다 한 번.
         // 애니메이션 이벤트는 클립마다 심어야 해서 이번 범위 밖.
-        // 걷기·달리기 클립을 따로 둔다 (-477). 같은 재질이어도 발 디디는 세기가 달라 소리가 다르다.
-        [SerializeField] private AudioClip[] walkFootstepClips;
-        [SerializeField] private AudioClip[] runFootstepClips;   // 비워두면 걷기 클립을 쓴다
+        //
+        // 바닥 재질별로 짝을 배선한다 (-483). RolePart(-432)·BgmClip(-481)과 같은 꼴 —
+        // 인스펙터에서 「이 태그에 이 클립들」을 짝지어 둔다.
+        [Serializable]
+        private struct FloorFootstep
+        {
+            // 빈 문자열이면 태그 없는 바닥의 기본값이다. 실내 바닥은 씬에 구워져 있어 태그가 없고,
+            // 실내는 전부 나무로 간다(기획 2026-09-21) — 68개에 태그를 일괄로 박는 것보다
+            // 기본값 하나가 낫다. 새 바닥을 놓을 때마다 태그를 기억하지 않아도 된다.
+            public string tag;
+
+            // 걷기·달리기를 따로 둔다 (-477). 같은 재질이어도 발 디디는 세기가 달라 소리가 다르다.
+            public AudioClip[] walkClips;
+            public AudioClip[] runClips;   // 비워두면 walkClips를 쓴다
+        }
+
+        // 같은 tag가 둘이면 먼저 배선된 것이 이긴다 — BgmPlayer.ClipOf와 같은 규약.
+        // 태그 문자열의 정본은 GetOut.Core.FloorTags다.
+        [SerializeField] private FloorFootstep[] footsteps;
         [SerializeField] private float walkStepDistance = 2.2f;
         [SerializeField] private float runStepDistance = 3.0f;
         private float stepAccumulated;
         private Vector3 lastFootstepPosition;
+        private string currentFloorTag;   // 마지막으로 밟은 바닥. OnControllerColliderHit이 채운다
 
         // 스태미나 게시(UI 요청). PlayerHealthController의 LocalPlayerHealth 게시와 같은 규약.
         private ChangeDetector _changeDetector;
@@ -87,6 +105,22 @@ namespace GetOut.Player
         private float lastPublishedStamina;   // 게시 임계값 비교용 (-475 후속)
         // 배속 계산용. 상수 대신 클립에서 길이를 읽는다 — 클립을 갈아도 코드가 안 바뀌게
         [SerializeField] private AnimationClip attackSwingClip;
+
+        // 스윙음 (-496). 무기별로 나눈다 — 팬과 방망이는 휘두르는 소리가 다르다.
+        // 원거리(마취총·테이저건)는 PlayAttack이 이미 걸러내므로 여기에 칸을 두지 않는다.
+        [SerializeField] private AudioClip panSwingClip;
+        [SerializeField] private AudioClip batSwingClip;
+
+        // 기절음 (-496).
+        //
+        // <b>왜 이 컴포넌트인가.</b> PlayerHealthController 는 [Networked] 장부라 로컬 연출을
+        // 얹지 않는다(PlayerBgmReporter 주석과 같은 가름). 그렇다고 PlayerBgmReporter 처럼
+        // 컴포넌트를 새로 빼지도 않았다 — 그쪽이 독립한 이유는 「게시자는 피어당 하나」라
+        // 로컬 아바타에서만 돌아야 했고 전투 판정용 링 버퍼를 들고 있어서인데, 기절음은
+        // 반대다. 전 피어에서 나야 하고 들고 다닐 상태가 하나도 없다. 여기는 이미 health 를
+        // 쥐고 PlayHitReaction 을 그쪽에서 받고 있으며 발소리로 LocalSfx 통로까지 열어 둔
+        // 곳이라, 컴포넌트를 더 붙여 health·씬 핸들을 다시 캐싱할 값을 치를 이유가 없다.
+        [SerializeField] private AudioClip knockedOutClip;
 
         [Networked] private NetworkBool WasSeated { get; set; } // 지난 틱 탑승 여부. CC 토글을 착석·하차 전이에만 돌린다 (-429, J1 리뷰 ②③)
 
@@ -108,6 +142,10 @@ namespace GetOut.Player
             }
 
             health = GetComponent<PlayerHealthController>();
+            // 기절음 구독 (-496). isLocalAvatar 로 가르지 않는다 — OnIncapacitated 는
+            // ChangeDetector 기반이라 전 피어에서 발화하고, 기절음도 전 피어에서 들려야 한다.
+            if (health != null) health.OnIncapacitated += OnIncapacitated;
+
             interaction = GetComponent<IInteractionStateQuery>();
             if (interaction == null)
                 Debug.LogError("[Attack] IInteractionStateQuery 없음 — 공격 모션 불가", this);
@@ -124,6 +162,8 @@ namespace GetOut.Player
             }
 
             lastFootstepPosition = transform.position;
+            VerifyFootsteps();   // 배선 오타는 조용히 기본값으로 떨어지므로 스폰 때 검사한다 (-483)
+            VerifyCombatClips(); // 미배선은 예외 없이 그 소리만 사라지므로 스폰 때 검사한다 (-496)
 
             _changeDetector = GetChangeDetector(ChangeDetector.Source.SimulationState);
             mySceneHandle = gameObject.scene.handle;
@@ -162,6 +202,8 @@ namespace GetOut.Player
         //         내 아바타였다면 SetInputProvider(null) 로 해제
         public override void Despawned(NetworkRunner runner, bool hasState)
         {
+            UnsubscribeHealth();
+
             if (isLocalAvatar) LocalPlayerStamina.Clear(mySceneHandle, this);
 
             // 권한 조건 밖: 파괴 순서에 따라 Object 접근이 실패할 수 있고,
@@ -174,8 +216,37 @@ namespace GetOut.Player
 
         private void OnDestroy()
         {
+            // isLocalAvatar 가드보다 앞이다 — 구독은 전 피어에 걸려 있어 남의 아바타도 풀어야 한다
+            UnsubscribeHealth();
+
             if (!isLocalAvatar) return;
             LocalPlayerStamina.Clear(mySceneHandle, this);
+        }
+
+        // Despawned·OnDestroy 두 곳에서 불린다 — PlayerBgmReporter.Cleanup 과 같은 모양.
+        // health 를 비워 두 번째 호출을 무해하게 만든다(-= 자체도 두 번 불려 안전하다).
+        private void UnsubscribeHealth()
+        {
+            if (health == null) return;
+            health.OnIncapacitated -= OnIncapacitated;
+            health = null;
+        }
+
+        // Health 의 Render 안에서 불린다 — 구독자 예외가 게시자 쪽으로 새면 그 변경 감지 루프가
+        // 통째로 끊기므로 가볍게 둔다(PlayerBgmReporter.OnDamaged 와 같은 이유).
+        //
+        // KnockedOut 일 때만 재생한다. OnIncapacitated 는 None→무언가 말고도 <c>curr &gt; prev</c> 인
+        // 상태 상승에서 다시 발화하므로, Disabled(테이저) 중에 속박이 걸리면 한 번 더 온다.
+        // Disabled·Asleep 은 짧고 흔해서 6.28초 스팅어를 매번 깔면 시끄럽고 저희끼리 겹친다 —
+        // 여기서 걸러 두면 Disabled→KnockedOut 상승만 통과해 의도한 한 번이 남는다.
+        private void OnIncapacitated(IncapacitationKind kind)
+        {
+            if (kind != IncapacitationKind.KnockedOut) return;
+            if (knockedOutClip == null) return;
+
+            // 발소리(PlayFootstepIfDue)와 같은 문법 — TryGet 실패는 조용히 버리고 씬 핸들은 캐싱하지 않는다
+            if (!LocalSfx.TryGet(gameObject.scene.handle, out var sfx)) return;
+            sfx.Play3D(knockedOutClip, transform.position);
         }
         public void ApplyKnockback(Vector3 sourcePosition, float power)
         {
@@ -255,9 +326,26 @@ namespace GetOut.Player
             }
 
             // 하차 전이 — 좌석 중 차가 움직여 CC 캐시가 뒤처져 있다. 아래 Move가 옛 자리에서 스윕을 시작하지 않게 재초기화
+            //
+            // 여기서 <b>탄 자리로 되돌린다</b> (-469). 안 하면 내린 사람이 좌석 자리에 그대로 서서 차 안에 박힌다
+            // (IInteractionStateQuery.SeatExitPosition 주석: "하차할 땐 E 눌렀던 위치에서 다시 내리게끔").
+            // 읽는 때가 바로 이 틱이다 — 좌석은 이미 비었지만 그 값은 배우의 복제 상태라 남아 있다.
+            // CC를 끈 사이에 옮기는 이유는 착석 쪽(244행)과 같다: CC가 켜진 채로 transform.position을 대입하면
+            // 내부 캐시와 어긋난다 (-307).
+            //
+            // <b>권한을 보지 않는 것은 착석 쪽과 같은 규칙이다.</b> 좌석 자세는 복제하지 않고 각 피어가 자기
+            // 자동차에서 앵커를 찾아 매 틱 옮긴다(SeatPosition 주석) — 그래서 이 아바타의 CC 캐시는 모든 피어에서
+            // 똑같이 뒤처져 있고, 재초기화도 모든 피어가 해야 한다. 위치 대입이 피어마다 돌아도 어긋나지 않는다:
+            // SeatExitState가 복제 상태라 모두 같은 좌표를 쓴다(InteractionInputRelay). 오히려 권한으로 막으면
+            // 클라이언트의 예측 아바타가 호스트 좌표를 받을 때까지 좌석에 남아 차 안에서 Move 스윕을 시작한다.
+            //
+            // interaction 가드: WasSeated는 복제 상태라 착석 갈래(interaction != null)를 거치지 않고도 참으로
+            // 도착할 수 있다. 그때도 CC 재초기화는 그대로 필요하므로 위치만 건너뛴다 — interaction 없으면
+            // 원래대로 도는 jumpBlocked·isRestrained와 같은 원칙.
             if (WasSeated)
             {
                 controller.enabled = false;
+                if (interaction != null) transform.position = interaction.SeatExitPosition;
                 controller.enabled = true;
                 WasSeated = false;
             }
@@ -433,6 +521,28 @@ namespace GetOut.Player
             if (animator == null) return;
             animator.SetTrigger(HitId);
         }
+        // 밟고 있는 바닥의 태그를 갱신한다 (-483). CharacterController.Move가 부딪힌 것마다 부른다.
+        //
+        // 한 번의 Move에 여러 번 불린다 — 벽에 붙어 걸으면 벽과 바닥이 같이 온다.
+        // normal.y로 가른다: 바닥은 위를 보고(1에 가깝다) 벽은 옆을 본다(0 근처).
+        // 경사로도 밟는 바닥이므로 slopeLimit과 같은 기준을 쓴다 — 45도면 cos 0.707.
+        // 임계를 상수로 박지 않는 이유: 인스펙터에서 CC의 Slope Limit을 바꾸면 그 순간 어긋난다.
+        //
+        // 이 콜백은 Move를 도는 피어에서만 온다(입력 권한자·Host). 남의 아바타는 이 값이 비어
+        // 있어 기본값으로 재생된다 — 그게 의도다. 남의 발소리는 위치를 알리는 것이 목적이지
+        // 재질까지 가릴 이유가 없고, 재질을 복제하려면 enum으로 바꿔 [Networked]에 실어야
+        // 하는데 매 틱 도는 상태 예산을 쓸 만한 값이 아니다(설계 판단 2026-09-21).
+        private void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            float walkableY = Mathf.Cos(controller.slopeLimit * Mathf.Deg2Rad);
+            if (hit.normal.y < walkableY) return;   // 벽·천장·못 오를 비탈
+
+            // 태그를 거르지 않고 그대로 담는다. Untagged나 Floor_가 아닌 태그가 와도 footsteps에
+            // 짝이 없어 기본값(빈 tag)으로 떨어지므로, 접두어 검사를 따로 둘 이유가 없다.
+            // 한 Move에 바닥이 둘이면 마지막 것이 이긴다 — 경계에 걸쳐 있는 동안뿐이라 무해하다.
+            currentFloorTag = hit.collider.tag;
+        }
+
         private void PlayFootstepIfDue()
         {
             if (!AnimIsGrounded) return;                               // 공중
@@ -449,19 +559,99 @@ namespace GetOut.Player
             if (stepAccumulated < threshold) return;
             stepAccumulated = 0f;
 
-            // 달리기 클립이 비어 있으면 걷기 것을 쓴다 — 배선이 하나만 돼 있어도 소리가 죽지 않게
-            AudioClip[] clips = (AnimIsRunning && runFootstepClips != null && runFootstepClips.Length > 0)
-                ? runFootstepClips
-                : walkFootstepClips;
+            AudioClip[] clips = ClipsFor(currentFloorTag);
             if (clips == null || clips.Length == 0) return;
 
             if (!LocalSfx.TryGet(gameObject.scene.handle, out var sfx)) return;
-            sfx.Play3D(clips[Random.Range(0, clips.Length)], now);
+            // using System의 Random과 겹치므로 정식 이름으로 부른다
+            sfx.Play3D(clips[UnityEngine.Random.Range(0, clips.Length)], now);
         }
+
+        // 밟고 있는 재질의 클립을 고른다 (-483). 짝이 없으면 빈 tag 항목(기본값)으로 떨어지고,
+        // 그것마저 없으면 null — 호출부가 조용히 돌아간다(기존과 같다).
+        private AudioClip[] ClipsFor(string floorTag)
+        {
+            if (footsteps == null) return null;
+
+            AudioClip[] fallback = null;
+            for (int i = 0; i < footsteps.Length; i++)
+            {
+                if (string.IsNullOrEmpty(footsteps[i].tag))
+                {
+                    if (fallback == null) fallback = ClipsOf(footsteps[i]);   // 기본값도 먼저 배선된 것이 이긴다
+                    continue;
+                }
+                if (footsteps[i].tag == floorTag) return ClipsOf(footsteps[i]);   // 같은 tag가 둘이면 먼저 것이 이긴다
+            }
+            return fallback;
+        }
+
+        // 달리기 클립이 비어 있으면 걷기 것을 쓴다 — 배선이 하나만 돼 있어도 소리가 죽지 않게
+        private AudioClip[] ClipsOf(FloorFootstep entry)
+        {
+            return (AnimIsRunning && entry.runClips != null && entry.runClips.Length > 0)
+                ? entry.runClips
+                : entry.walkClips;
+        }
+
+        // 배선 검사 (-483). 태그를 인스펙터에서 문자열로 배선하므로 컴파일러가 오타를 못 잡는다 —
+        // FloorTags 상수를 만든 목적이 여기서 실현된다. 틀려도 예외가 나지 않고 그 재질만 조용히
+        // 기본값으로 떨어질 뿐이라 실기에서 알아채기 어렵다. 그래서 스폰 때 한 번 시끄럽게 찍는다.
+        private void VerifyFootsteps()
+        {
+            if (footsteps == null || footsteps.Length == 0)
+            {
+                Debug.LogError("[Footstep] footsteps 미배선 — 발소리가 전혀 나지 않는다", this);
+                return;
+            }
+
+            bool hasDefault = false;
+            for (int i = 0; i < footsteps.Length; i++)
+            {
+                string wiredTag = footsteps[i].tag;
+                if (string.IsNullOrEmpty(wiredTag))
+                {
+                    hasDefault = true;
+                    continue;
+                }
+
+                if (wiredTag != FloorTags.Wood && wiredTag != FloorTags.Grass
+                    && wiredTag != FloorTags.Gravel && wiredTag != FloorTags.Concrete)
+                    Debug.LogError($"[Footstep] footsteps[{i}] 태그 \"{wiredTag}\" — FloorTags에 없는 값이다. 이 항목은 영영 안 걸린다", this);
+            }
+
+            // 빈 tag 항목이 기본값이다. 실내 바닥은 씬에 구워져 있어 태그가 없으므로,
+            // 이것이 없으면 실내에서 발소리가 통째로 사라진다.
+            if (!hasDefault)
+                Debug.LogError("[Footstep] 빈 tag 항목 없음 — 태그 없는 바닥(실내)에서 발소리가 안 난다", this);
+        }
+
+        // 배선 검사 (-496). VerifyFootsteps와 같은 이유로 둔다 — 미배선은 예외가 나지 않고
+        // 그 소리만 조용히 사라진다. 재생부가 null이면 그냥 돌아가도록 되어 있어서, 실기에서는
+        // "원래 이 소리가 없나?"와 구분이 안 된다. 그래서 스폰 때 한 번 시끄럽게 찍는다.
+        private void VerifyCombatClips()
+        {
+            if (panSwingClip == null)
+                Debug.LogError("[Attack] panSwingClip 미배선 — 프라이팬 스윙음이 나지 않는다", this);
+
+            if (batSwingClip == null)
+                Debug.LogError("[Attack] batSwingClip 미배선 — 야구방망이 스윙음이 나지 않는다", this);
+
+            if (knockedOutClip == null)
+                Debug.LogError("[Incapacitation] knockedOutClip 미배선 — 기절음이 나지 않는다", this);
+        }
+
         private void PlayAttack(HeldItemKind weapon, float recoverySeconds)
         {
             // 근접만 재생. 원거리(마취총·테이저건)는 발사 클립이 없어 이번 범위 밖 (-414)
             if (weapon != HeldItemKind.FryingPan && weapon != HeldItemKind.BaseballBat) return;
+
+            // 스윙음 (-496). 위 걸름을 통과했으니 둘 중 하나다.
+            // 발소리(PlayFootstepIfDue)와 같은 문법 — TryGet 실패는 조용히 버리고 씬 핸들은 캐싱하지 않는다.
+            // PlayAttack 은 Render 에서 불리므로(호출부는 공격 승인 순번 비교) 재생 관례에 맞는다.
+            AudioClip swingClip = weapon == HeldItemKind.FryingPan ? panSwingClip : batSwingClip;
+            if (swingClip != null && LocalSfx.TryGet(gameObject.scene.handle, out var sfx))
+                sfx.Play3D(swingClip, transform.position);
 
             // 클립이 쿨다운보다 길면 배속으로 맞춘다. 짧으면 1×로 두고 남는 시간은 idle (J3 합의, 하한 1×)
             // 팬 0.35s → 2.19×, 방망이 1.2s → 1× (Punch 0.767s 기준)
