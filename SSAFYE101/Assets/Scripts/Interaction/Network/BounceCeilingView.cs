@@ -448,7 +448,12 @@ namespace GetOut.Interaction.Network
                 // 끄면 네 장이 각각 한 변을 맡아 한 겹이 되고, 벽 장부로 그 변만 걷어낼 수도 있게 된다.
                 KeepFrontEdgeOnly(art.transform);
                 art.SetActive(true);
-                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(art, gameObject.scene);
+                // <b>잔해는 타일의 씬에 둔다</b> — 함정의 씬이 아니라. 빌드에서 경기 씬은 additive 로 실리고 스폰된 함정은
+                // 러너의 상주 씬에 있어, 함정 씬에 옮긴 잔해가 경기 씬을 내리고 다시 올린 뒤(리겜)에도 살아남아 새 맵 위에
+                // 겹쳐 보였다(사용자 보고 2026-09-22 "리겜하고 나면 바운스패드 잔해가 남아 기존 맵과 겹침"). 함정이 먼저
+                // 사라지면(사용 한도·회수) 잔해 목록은 비워지므로 그때부터는 아무도 지우지 않는다 — 타일과 같은 씬에 있으면
+                // 맵이 내려갈 때 함께 내려간다. 멀티피어에서도 타일은 이 러너의 경기 씬 사본이라 같은 뜻이다.
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(art, tile.gameObject.scene);
                 // <b>뚫린 변에는 잔해를 세우지 않는다</b>(-466). 밀려 지나온 쪽은 열려 있어야 그
                 // 방향으로 넘어간 것이 보이고, 막힌 쪽은 잔해가 남아 "여기서 멈췄다"가 읽힌다.
                 // 어느 변을 맡았는지는 <b>세워 놓고 재서</b> 안다 — 회전 번호로 따지지 않는다.
@@ -510,7 +515,7 @@ namespace GetOut.Interaction.Network
                 solid.layer = tile.gameObject.layer;
                 solid.transform.position = new Vector3(box.center.x, (top + bottom) * 0.5f, box.center.z);
                 solid.AddComponent<BoxCollider>().size = new Vector3(box.size.x, top - bottom, box.size.z);
-                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(solid, gameObject.scene);
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(solid, tile.gameObject.scene);   // 잔해와 같은 이유(SpawnRubble 주석)
                 _rubble.Add(solid);
                 rimPiece.Solids.Add(solid);
             }
