@@ -89,8 +89,9 @@ namespace GetOut.UI
         {
             UpdateBackdrop();
             float age = Mathf.Max(0, (float)(Time.unscaledTimeAsDouble - _started));
-            _zLeft.anchoredPosition = new Vector2(64, _reduced ? 0 : (1 - Mathf.Cos(age * Mathf.PI * 2 / 1.8f)) * 3);
-            _zRight.anchoredPosition = new Vector2(-64, _reduced ? 0 : (1 - Mathf.Cos((age + .45f) * Mathf.PI * 2 / 1.8f)) * 3);
+            // zzz 그림은 더 이상 만들지 않는다(Build 주석) — 남아 있을 때만 흔든다.
+            if (_zLeft != null) _zLeft.anchoredPosition = new Vector2(64, _reduced ? 0 : (1 - Mathf.Cos(age * Mathf.PI * 2 / 1.8f)) * 3);
+            if (_zRight != null) _zRight.anchoredPosition = new Vector2(-64, _reduced ? 0 : (1 - Mathf.Cos((age + .45f) * Mathf.PI * 2 / 1.8f)) * 3);
             _electricAccent.alpha = _reduced || age >= .3f ? .6f : age <= .12f ? 1 : Mathf.Lerp(1, .6f, (age - .12f) / .18f);
             _impact.gameObject.SetActive(_effect == PersonalStatusEffect.Knockdown && !_reduced && age < .16f);
             _bound.anchoredPosition = new Vector2(0, _reduced ? 0 : -8 * (1 - Mathf.Clamp01(age / .18f)));
@@ -140,14 +141,10 @@ namespace GetOut.UI
             if (blurShader != null) _blurMaterial = new Material(blurShader) { hideFlags = HideFlags.HideAndDontSave };
             _sleep = Layer("SleepEdgeVfx"); _taser = Layer("TaserEdgeVfx");
             _knockdown = Layer("KnockdownEdgeVfx"); _bound = Layer("BoundEdgeVfx");
-            _zLeft = Edge(_sleep, "SleepZLeft", "status-vfx-sleep-z", new Vector2(0, .3f), new Vector2(64, 0), new Vector2(56, 84));
-            _zRight = Edge(_sleep, "SleepZRight", "status-vfx-sleep-z", new Vector2(1, .4f), new Vector2(-64, 0), new Vector2(56, 84));
+            // 가장자리 그림(zzz·번개·별)은 그리지 않는다 — 사용자 요청 2026-09-22 "번개 그림 함 지워보셈, 기절 시 별 그림이나
+            // zzz 이런 그림도". 배경 효과(수면·기절 백드롭)와 기절 진입 충격, 속박 케이블타이는 그대로다.
+            // 번개는 테이저뿐 아니라 함정의 행동 불가에도 같은 층(Taser)으로 떴다 — 그림만 걷고 층·강조(CanvasGroup)는 남긴다.
             _electricAccent = _taser.gameObject.AddComponent<CanvasGroup>();
-            Edge(_taser, "ElectricLeft", "status-vfx-electric", new Vector2(0, .5f), Vector2.zero, new Vector2(84, 1080));
-            Edge(_taser, "ElectricRight", "status-vfx-electric", new Vector2(1, .5f), Vector2.zero, new Vector2(84, 1080), true);
-            Edge(_knockdown, "StarLeft", "status-vfx-star", new Vector2(0, .28f), new Vector2(46, 0), new Vector2(140, 72));
-            Edge(_knockdown, "StarRightTop", "status-vfx-star", new Vector2(1, .8f), new Vector2(-48, 0), new Vector2(140, 72), true);
-            Edge(_knockdown, "StarRightBottom", "status-vfx-star", new Vector2(1, .2f), new Vector2(-60, 0), new Vector2(84, 48), true);
             _impact = Rect("KnockdownEntryImpact", _knockdown); Stretch(_impact);
             Edge(_impact, "ImpactLeft", "status-vfx-impact", new Vector2(0, .5f), Vector2.zero, new Vector2(120, 460));
             Edge(_impact, "ImpactRight", "status-vfx-impact", new Vector2(1, .5f), Vector2.zero, new Vector2(120, 460), true);

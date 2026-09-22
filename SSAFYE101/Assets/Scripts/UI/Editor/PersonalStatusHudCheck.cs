@@ -206,7 +206,10 @@ namespace GetOut.UI.Editor
                 Check(LobbyUiResources.LoadUiIcon(State("trap-unknown").IconName) == LobbyUiResources.LoadUiIcon(State("taser").IconName),
                     "칸 없는 함정은 전기 그림 — 남의 그림을 붙이지 않는다");
                 source.Publish(State("reduced")); await Task.Yield(); await Task.Yield();
-                Check(Part(hud, "SleepZLeft").GetComponent<RectTransform>().anchoredPosition.y == 0 && Part(hud, "SleepZRight").GetComponent<RectTransform>().anchoredPosition.y == 0, "동작 줄이기 Z 정지");
+                // zzz 그림은 더 이상 만들지 않는다(PersonalStatusVfxView.Build, 2026-09-22) — 있을 때만 정지를 본다.
+                var zLeft = hud.GetComponentsInChildren<RectTransform>(true).FirstOrDefault(r => r.name == "SleepZLeft");
+                var zRight = hud.GetComponentsInChildren<RectTransform>(true).FirstOrDefault(r => r.name == "SleepZRight");
+                Check(zLeft == null || zRight == null || (zLeft.anchoredPosition.y == 0 && zRight.anchoredPosition.y == 0), "동작 줄이기 Z 정지");
                 Check(hud.Rescue.ReduceMotion, "공통 구조 전환에도 동작 줄이기 전달");
                 var cleared = State("normal"); cleared.ReduceMotion = true; source.Publish(cleared);
                 Check(!hud.Vfx.BackdropVisible, "동작 줄이기 수면 해제 즉시 반영");
