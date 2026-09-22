@@ -113,8 +113,11 @@ namespace GetOut.Interaction.Network
         // 원하는 기본 무기를 쥐여 준다. 이미 다른 것을 들고 있으면 바꿔 준다.
         //
         // GrantBasicWeapon 은 <b>중복 지급에 예외를 던진다</b>("기본 무기는 한 번만 지급한다") —
-        // 경기용 계약이라 그대로 두고, 여기서는 먼저 비운 뒤 다시 준다. 로비에서는 떨어뜨릴 것이
-        // 없으므로 바닥에 흘리지 않는다(dropToGround: false) — 축구장에 총이 쌓이면 안 된다.
+        // 경기용 계약이라 그대로 두고, 여기서는 먼저 거둔 뒤 다시 준다. 바닥에 흘리지 않는다 —
+        // 축구장에 총이 쌓이면 안 된다.
+        //
+        // <b>거두는 것은 지급품뿐이다.</b> 가방을 통째로 비우면 연습하려고 주워 든 근접 무기까지
+        // 같이 사라진다(사용자 신고 2026-09-21).
         private void EnsureWeapon(int actorId, EquipmentKind want)
         {
             if (_issued.TryGetValue(actorId, out EquipmentKind have) && have == want
@@ -129,7 +132,7 @@ namespace GetOut.Interaction.Network
                     _issued[actorId] = want;
                     return;
                 }
-                _context.Equipment.RemoveActor(actorId, dropToGround: false);
+                _context.Equipment.RemoveBasicWeapon(actorId);
             }
             _context.Equipment.GrantBasicWeapon(actorId, want);
             _issued[actorId] = want;

@@ -654,8 +654,12 @@ namespace GetOut.Interaction.Network
                 //         경사 콜라이더면 기울어 뜬다 — 계단 형상과 그림이 안 맞는다(사용자 확정).
                 //   문·대형 이동 오브젝트  설치물이 부모를 따라가야 하는데(원문 292행) 그 종속을
                 //         구현하지 않기로 했다 — 열리는 문에 붙은 함정이 공중에 뜬다.
+                //
+                // Ground(울타리 안 마당 지면)는 2026-09-22 사용자 확정으로 열었다. 바닥형 넷(레고·바나나·
+                // 슬라임·바운스)만 받는다 — 붕괴는 지형에 구멍을 못 뚫고, 밀가루는 천장이 없고, 주먹은 벽
+                // 전용이라 지면과 무관하다. 바운스는 야외에서 천장이 없어 피해 없이 뜨기만 한다(원문 그대로).
                 TrapSurfaceKind.Floor | TrapSurfaceKind.Wall | TrapSurfaceKind.Ceiling
-                    | TrapSurfaceKind.FurnitureTop | TrapSurfaceKind.FurnitureSide,
+                    | TrapSurfaceKind.FurnitureTop | TrapSurfaceKind.FurnitureSide | TrapSurfaceKind.Ground,
                 _legoArmingSeconds,
                 new TrapEffect(
                     alertsOnTrigger: true,
@@ -677,7 +681,7 @@ namespace GetOut.Interaction.Network
             TrapCatalog.Register(new TrapDefinition(
                 TrapKind.Banana,
                 _bananaDetectionRadius,
-                TrapSurfaceKind.Floor,
+                TrapSurfaceKind.Floor | TrapSurfaceKind.Ground,   // 마당 지면 허용(레고 주석 참조)
                 _bananaArmingSeconds,
                 new TrapEffect(
                     alertsOnTrigger: true,
@@ -725,7 +729,7 @@ namespace GetOut.Interaction.Network
             TrapCatalog.Register(new TrapDefinition(
                 TrapKind.Slime,
                 _slimeDetectionRadius,
-                TrapSurfaceKind.Floor,
+                TrapSurfaceKind.Floor | TrapSurfaceKind.Ground,   // 마당 지면 허용(레고 주석 참조)
                 _slimeArmingSeconds,
                 slimeTrigger,
                 slimeLinger,
@@ -850,7 +854,7 @@ namespace GetOut.Interaction.Network
             TrapCatalog.Register(new TrapDefinition(
                 TrapKind.Bounce,
                 _bounceDetectionRadius,
-                TrapSurfaceKind.Floor,
+                TrapSurfaceKind.Floor | TrapSurfaceKind.Ground,   // 마당 지면 허용(레고 주석 참조)
                 _bounceArmingSeconds,
                 new TrapEffect(
                     alertsOnTrigger: true,

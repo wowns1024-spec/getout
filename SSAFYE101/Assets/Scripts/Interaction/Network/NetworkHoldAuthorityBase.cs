@@ -436,6 +436,10 @@ namespace GetOut.Interaction.Network
         // 천장·벽에 붙는 대상은 눈 기준이어야 조준과 판정이 어긋나지 않는다(설치가 이미 그렇다).
         protected virtual bool MeasureDistanceFromEye => false;
 
+        // 시야·거리를 재는 대상점. 기본은 자기 위치다. 조준이 맞는 자리와 판정하는 자리가 다른
+        // 대상(바닥붕괴 — 뿌리는 밟은 타일 중심, 집는 자리는 치우친 구멍 위 상자)만 재정의한다.
+        protected virtual Vector3 SightTargetPosition => transform.position;
+
         protected bool TryBuildSnapshot(PlayerRef player, out ActorSnapshot snapshot)
         {
             InteractionLedgerContext context = Context;
@@ -444,7 +448,7 @@ namespace GetOut.Interaction.Network
                 snapshot = default;
                 return false;
             }
-            return ActorSnapshotProbe.TryBuild(Runner, context, player, transform.position, transform,
+            return ActorSnapshotProbe.TryBuild(Runner, context, player, SightTargetPosition, transform,
                 InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, context.MatchElapsedSeconds, out snapshot,
                 SightTargetNormal, distanceFromEye: MeasureDistanceFromEye);
         }
