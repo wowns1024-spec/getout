@@ -141,6 +141,26 @@ namespace GetOut.Interaction
             return isBody ? AimHitKind.Target : AimHitKind.Blocking;
         }
 
+        // 같은 규칙에 <b>자동차 껍데기</b>를 더한 갈래. 차체는 탑승자를 가리지 않는다 — 몸도 아니고
+        // 막지도 않는다(통과).
+        //
+        // 규칙 층이 이미 「탑승 중인 피해자」를 셈에 넣고 있다: ResolveHit 의 근접 갈래가
+        // "169행: 탑승 중엔 좌석에서 밀리지 않는다"로 넉백만 지우고 <b>피해는 넣는다</b>. 그런데
+        // 차체 콜라이더(EscapeCar 루트의 상자)가 조준을 먼저 막아 그 갈래에 닿을 길이 없었다 —
+        // 탑승자는 어떤 무기로도 맞지 않았다(사용자 지적 2026-09-21 "차 안에 탄 애들 피격당해야
+        // 하는데 안 그러더라"). 껍데기를 통과로 두면 그 문장이 그대로 산다.
+        //
+        // 차 <b>뒤에 숨은</b> 사람까지 뚫리지는 않는다 — 껍데기를 지나 고른 몸이 탑승자인지는
+        // 호출부가 다시 본다(InteractionInputRelay.IsPickThroughCarValid).
+        public static AimHitKind Ranged(bool isBody, bool isCarShell)
+        {
+            if (isBody)
+            {
+                return AimHitKind.Target;
+            }
+            return isCarShell ? AimHitKind.Passable : AimHitKind.Blocking;
+        }
+
         // 근접(프라이팬·야구방망이) — "판정 순서상 가장 먼저 맞은 유효 대상 한 명"(402행). 무효한 몸
         // (속박 면역·규칙 미정·역할 미확정)은 휘두름을 낭비하지 않도록 건너뛰고 그 뒤의 유효한 몸을 친다.
         // 환경(벽·문짝)은 막는다 — 벽 너머 근접 불가.
@@ -149,6 +169,16 @@ namespace GetOut.Interaction
             if (!isBody)
             {
                 return AimHitKind.Blocking;
+            }
+            return isValidVictim ? AimHitKind.Target : AimHitKind.Passable;
+        }
+
+        // 근접도 같다 — 차체는 통과. 위 Ranged(bool, bool) 주석의 근거가 사실 근접 갈래의 문장이다.
+        public static AimHitKind Melee(bool isBody, bool isValidVictim, bool isCarShell)
+        {
+            if (!isBody)
+            {
+                return isCarShell ? AimHitKind.Passable : AimHitKind.Blocking;
             }
             return isValidVictim ? AimHitKind.Target : AimHitKind.Passable;
         }

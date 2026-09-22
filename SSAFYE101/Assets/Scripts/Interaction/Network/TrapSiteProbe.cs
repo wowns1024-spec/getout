@@ -131,12 +131,12 @@ namespace GetOut.Interaction.Network
             {
                 return aimed;
             }
-            TrapSurfaceKind aimedKind = TrapSurfaceOrientation.Refine(TrapSurface.Resolve(aimed.Surface), aimed.Normal);
+            TrapSurfaceKind aimedKind = TrapSurfaceOrientation.Refine(TrapSurface.Resolve(aimed.Surface, aimed.Point), aimed.Normal);
             if (!IsTileKind(aimedKind))
             {
                 return aimed;   // 벽·천장 — 평소대로 표면 거부가 난다
             }
-            if (!TryFindNearestTile(aimed.Point, settings.SearchRadius, physics, out Collider tile))
+            if (!TryFindNearestTile(aimed.Point, TileSnapRadiusMeters, physics, out Collider tile))
             {
                 return aimed;   // 반경 안에 놓을 타일이 없다 — 평소대로(아래 공간 없음 등) 거부가 난다
             }
@@ -244,6 +244,10 @@ namespace GetOut.Interaction.Network
             return Mathf.Max(dx, dz);   // 한 축이라도 겹치면 그 축의 겹친 깊이(음수)를 낸다
         }
 
+        // 유효 타일로 옮겨 붙는 거리. 설치 지점 탐색 반경과 <b>따로</b> 둔다 — 그쪽은 금지 영역까지
+        // 담아야 해서 넓어졌는데(2026-09-21), 스냅까지 같이 넓어지면 조준한 곳에서 멀리 건너뛴다.
+        private const float TileSnapRadiusMeters = 3f;
+
         // 타일 한 변 상한 — FloorCollapseView._maxTileSpan 과 같은 값. 이보다 크면 방바닥이라 꺼지지 않으므로 자리도 아니다.
         public const float TileMaxSpanMeters = 6f;
 
@@ -263,7 +267,19 @@ namespace GetOut.Interaction.Network
             for (int i = 0; i < count; i++)
             {
                 Collider candidate = TileCandidates[i];
-                if (candidate == null || candidate.isTrigger || !IsTileKind(TrapSurface.Resolve(candidate)))
+                // <b>표시를 그대로 비교하지 않는다 — 법선으로 좁힌 뒤에 본다.</b>
+                //
+                // 여기만 원시 비교(<c>== Floor</c>)로 남아 있었다. 같은 판을 위에서는 바닥,
+                // 아래에서는 천장으로 쓰려고 맵이 <b>Floor|Ceiling(9)</b> 조합을 적기 시작하자
+                // (천장 표시 작업 2026-09-21, 바닥판 2,550곳) 그 조합이 이 등호에 걸려 전부
+                // 탈락했다 — <b>타일 스냅이 되는 자리와 안 되는 자리가 갈렸다</b>(사용자 지적:
+                // "타일에 맞게 실루엣이 딱딱 배치되게 했는데 왜 일부만 되냐").
+                //
+                // 구멍을 실제로 뚫는 쪽(FloorCollapseView.TryFindTile·CollapseFootprint)은 이미
+                // Refine 을 거치고 있었다. 그래서 <b>구멍은 제대로 뚫리는데 미리보기만 안 맞는</b>
+                // 어긋남이 났다. 윗면을 찾는 자리이므로 법선은 위쪽이다.
+                if (candidate == null || candidate.isTrigger
+                    || !IsTileKind(TrapSurfaceOrientation.Refine(TrapSurface.Resolve(candidate), Vector3.up)))
                 {
                     continue;
                 }
@@ -305,7 +321,7 @@ namespace GetOut.Interaction.Network
             float detectionRadius, in TrapSiteProbeSettings settings, PhysicsScene physics)
         {
             // 맵의 표시를 맞은 면의 방향으로 좁힌다 — 같은 바닥 큐브라도 윗면은 바닥, 아랫면은 천장이다.
-            TrapSurfaceKind surfaceKind = TrapSurfaceOrientation.Refine(TrapSurface.Resolve(surface), normal);
+            TrapSurfaceKind surfaceKind = TrapSurfaceOrientation.Refine(TrapSurface.Resolve(surface, point), normal);
             float radius = detectionRadius;
             float nearestTrapBoundary = float.MaxValue;
             float nearestPlayer = float.MaxValue;
@@ -464,7 +480,9 @@ namespace GetOut.Interaction.Network
                 {
                     continue;
                 }
-                if (TrapSurface.Resolve(other) == TrapSurfaceKind.Wall)
+                // 벽 비트가 있으면 벽으로 본다 — 조합 표시(Floor|Wall 같은)가 등호를 빠져나가면
+                // 벽을 관통한 자리가 허락된다. 막는 검사는 넓게 보는 쪽이 안전하다.
+                if ((TrapSurface.Resolve(other) & TrapSurfaceKind.Wall) != 0)
                 {
                     return true;
                 }

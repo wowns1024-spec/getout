@@ -54,6 +54,9 @@ namespace GetOut.UI
             // 버튼의 interactable 이 갱신되고, ApplyFocus 가 그 값을 보고 판단한다.
             _source.Changed += ApplyFocus;
             Refresh();
+            // 구독을 붙이기 전에 정해진 선택이 있으면 알림이 오지 않는다(소스 생성자가 이미 Refresh 한다).
+            // 지금 값을 한 번 올려 그 구멍을 막는다 — 같은 값이면 게시판이 알림을 건너뛰므로 헛일이 아니다.
+            PublishTarget(_source.SelectedTarget);
         }
         private void Refresh()
         {
@@ -63,7 +66,45 @@ namespace GetOut.UI
             SetEvents(_active && _input);
         }
         private void OnLanguage(bool korean) => Refresh();
-        private void ForwardSelection(PlayerId id) => SelectionChanged?.Invoke(id);
+
+        /// <summary>
+        /// 선택이 바뀌면 <b>게시판에 먼저 올리고</b> 우리 구독자에게 알린다.
+        ///
+        /// <para>
+        /// 게시가 먼저인 이유: 관전 카메라(-444)가 이 게시판을 보고 움직인다. 우리 구독자(B7 진입부)가
+        /// 반응할 때는 카메라가 이미 새 대상을 보고 있는 편이 낫다 — 반대로 두면 한 프레임 동안
+        /// 「HUD 는 새 사람, 화면은 옛 사람」이 된다.
+        /// </para>
+        /// </summary>
+        private void ForwardSelection(PlayerId id)
+        {
+            PublishTarget(id);
+            SelectionChanged?.Invoke(id);
+        }
+
+        /// <summary>
+        /// 지금 관전 대상을 <see cref="LocalSpectatorTarget"/> 에 올린다 — <b>관전 카메라(-444)가 읽는
+        /// 유일한 통로다.</b>
+        ///
+        /// <para>
+        /// <b>왜 여기인가.</b> 대상을 고르는 것은 <see cref="SpectatorHudSource"/> 지만 그쪽은 순수한
+        /// 표시 모델이고(주석: "선택은 로컬 표현이며 카메라 전환/관전 진입 판정이 아니다"), 씬 핸들도
+        /// 수명도 우리가 쥔다. 게시판은 <b>게시자 동일성</b>으로 소유권을 가리므로(늦은 <c>Clear</c> 가
+        /// 남의 게시를 지우지 않게) 살아 있는 개체가 게시자여야 한다 — 그게 이 컴포넌트다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>지우는 문은 <c>Clear</c> 하나다.</b> 게시판은 <c>Set</c> 에 유효한 대상만 받는다 —
+        /// <see cref="PlayerId.None"/> 을 넣으면 오류를 남기고 아무것도 바꾸지 않는다.
+        /// 관전 대상이 없어진 것(후보 소진·관전 종료)은 게시 취소이므로 <c>Clear</c> 로 간다.
+        /// </para>
+        /// </summary>
+        private void PublishTarget(PlayerId id)
+        {
+            int scene = gameObject.scene.handle;
+            if (id.IsValid) { LocalSpectatorTarget.Set(scene, this, id); }
+            else { LocalSpectatorTarget.Clear(scene, this); }
+        }
         private void OnEnable() => Connect();
         private void OnDisable() => Disconnect();
         private void OnDestroy()
@@ -84,6 +125,10 @@ namespace GetOut.UI
             SetEvents(false);
             if (View != null) View.Bind(null);
             _source?.Dispose(); _source = null;
+            // 화면을 접으면 게시도 거둔다. Dispose 는 <b>대상이 있었을 때만</b> 선택 알림을 내므로
+            // 그것만 믿으면 대상 없이 접힌 경우가 새고, 무엇보다 OnDisable·OnDestroy 로 우리가
+            // 사라지는 길이 있다. 소유자가 아니면 게시판이 알아서 아무것도 하지 않는다.
+            LocalSpectatorTarget.Clear(gameObject.scene.handle, this);
         }
 
         // ────────────────────────────────────────────────────────────

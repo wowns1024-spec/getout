@@ -97,6 +97,13 @@ namespace GetOut.Interaction.Network
         private readonly List<PendingImpact> _pendingImpacts = new List<PendingImpact>();
         // 소모가 예약됐지만 아직 닿지 않은 명중이 남아 기다리는 중. 큐가 비면 소멸시킨다.
         private bool _despawnWhenImpactsLand;
+        // <b>마지막 발동의 뒤 국면이 끝날 시각</b>(본게임 경과 초, 음수면 대기 없음).
+        //
+        // 사용 한도로 사라지는 함정이 그 자리에서 즉시 디스폰되면 <b>제 연출을 끊는다</b> —
+        // 밀가루는 구름(15초)이 이 오브젝트의 자식이라 세 번째로 터뜨린 사람만 시야가 안 가려지고,
+        // 바운스는 아직 날고 있는 사람의 천장 처리가 주인을 잃는다. 장부에서는 이미 지워졌으므로
+        // (TrapGone) 기다리는 동안 다시 터지지는 않는다 — 연출만 마치고 사라지는 시체다.
+        private float _despawnAtMatchSeconds = -1f;
         private ITrapImpactDelay _impactDelay;
         private bool _impactDelayResolved;
 
@@ -128,6 +135,31 @@ namespace GetOut.Interaction.Network
         // 발밑 기준이면 1층 천장(4.44m)에 붙인 밀가루가 4.32m 로 잡혀 유효 거리 4m 를 넘겼다 —
         // 눈에서 조준해 후보로 고른 함정이 「너무 멀다」로 거부되는 구간이 생긴다. 설치는 이미 눈에서 잰다.
         protected override bool MeasureDistanceFromEye => true;
+
+        // <b>집는 자리가 따로 있으면 그 자리로 재다</b>(사용자 실기 2026-09-22: 테라스 소품 사이의 바닥붕괴가
+        // 프롬프트는 뜨는데 회수가 시작되지 않았다 — 소품 없는 바닥에서는 됐다).
+        //
+        // 바닥붕괴는 뿌리(밟은 타일 중심)의 감지 구를 재우고 구멍 위에 발자국 상자(TrapPickupVolume)를
+        // 따로 두어 조준은 그 상자에 맞는다. 그런데 시야·거리는 뿌리로 쟀다 — 상자는 눈앞인데 뿌리는
+        // 1~2m 옆이라 그 사이 소품에 시야 레이가 막혀 NoLineOfSight 로 거부됐다. 조준한 자리와 판정하는
+        // 자리를 같게 한다. 상자는 설치 뒤 뷰가 만들므로 매번 찾되, 한 번 찾으면 붙잡아 둔다.
+        protected override Vector3 SightTargetPosition
+        {
+            get
+            {
+                if (_pickupVolume == null)
+                {
+                    _pickupVolume = GetComponentInChildren<TrapPickupVolume>();
+                }
+                if (_pickupVolume == null)
+                {
+                    return transform.position;
+                }
+                Collider volume = _pickupVolume.GetComponent<Collider>();
+                return volume != null ? volume.bounds.center : _pickupVolume.transform.position;
+            }
+        }
+        private TrapPickupVolume _pickupVolume;
         // 설치자만 후보다(역할 분리 2026-09-06). 도둑에게 후보였다면 은닉된 함정이 문·돈보따리보다 가까울 때
         // E를 가로채고(문이 안 열린다) 회수 거부 사유로 "여기 함정이 있다"가 새어 나갔다. 회수는 어차피
         // 설치자만 할 수 있다(NotTrapOwner)라 잃는 판정이 없다. 장부가 아니라 복제된 설치자로 답한다 — 클라이언트
@@ -230,6 +262,7 @@ namespace GetOut.Interaction.Network
             base.FixedUpdateNetwork(); // 회수 홀드 생명주기
             TickArming();
             TickPendingImpacts();
+            TickDeferredDespawn();
             TickPendingLaunchStuns();
             TickStationaryOverlap();
             PruneInside();
@@ -1074,8 +1107,34 @@ namespace GetOut.Interaction.Network
                 _pendingImpacts.RemoveAt(i);
                 HostApplyImpact(pending.Victim, in pending.Effect);
             }
-            // 미뤄 뒀던 소멸을 이제 치른다 — 마지막 명중까지 닿은 뒤다.
-            if (_despawnWhenImpactsLand && _pendingImpacts.Count == 0)
+        }
+
+        // <b>미뤄 둔 소멸</b> — 마지막 명중이 닿고, 뒤 국면(구름·비행)의 수명도 끝난 뒤에 사라진다.
+        //
+        // TickPendingImpacts 안에 두면 안 된다: 그쪽은 큐가 비면 곧바로 돌아가므로(위) 명중이
+        // 없는 종류나 이미 다 닿은 뒤에는 이 검사가 <b>한 번도 돌지 않는다</b>.
+        private void TickDeferredDespawn()
+        {
+            if (!HasStateAuthority || Object == null || !Object.IsValid)
+            {
+                return;
+            }
+            if (_pendingImpacts.Count > 0)
+            {
+                return;   // 아직 닿을 명중이 남았다
+            }
+            if (_despawnAtMatchSeconds >= 0f)
+            {
+                if (Context == null || Context.MatchElapsedSeconds < _despawnAtMatchSeconds)
+                {
+                    return;   // 뒤 국면이 아직 살아 있다
+                }
+                _despawnAtMatchSeconds = -1f;
+                _despawnWhenImpactsLand = false;
+                Runner.Despawn(Object);
+                return;
+            }
+            if (_despawnWhenImpactsLand)
             {
                 _despawnWhenImpactsLand = false;
                 Runner.Despawn(Object);
@@ -1357,13 +1416,25 @@ namespace GetOut.Interaction.Network
             // 부품 계약이라 소모형에 붙는 순간 조용히 아무 일도 일어나지 않게 된다.
             //
             // 그림으로도 이쪽이 맞다 — 떨어지는 물건이 닿아 터진 뒤에 함정이 사라진다.
-            if (result.Phase == TrapPhase.Trigger && result.Effect.ConsumedOnTrigger)
+            // <b>소멸은 장부가 정한다.</b> 소모형의 첫 발동이든 재사용형의 마지막 사용이든,
+            // 규칙이 기록을 지웠으면(result.Removed) 실물도 따라 사라진다 — 어느 쪽인지 여기서
+            // 다시 판단하지 않는다(사용 한도는 TrapDefinition.MaxActivations 주석).
+            if (result.Phase == TrapPhase.Trigger && result.Removed)
             {
+                // 뒤 국면의 수명만큼 기다렸다 사라진다(_despawnAtMatchSeconds 주석). 재무장 시간이
+                // 곧 그 수명이다 — 밀가루는 구름 15초, 바운스는 비행 3초, 주먹은 팔 0.9초.
+                float linger = Context != null && Context.TrapCatalog.TryGet(Kind, out TrapDefinition def)
+                    ? def.RearmSeconds
+                    : 0f;
+                if (linger > 0f && Context != null)
+                {
+                    _despawnAtMatchSeconds = Context.MatchElapsedSeconds + linger;
+                }
                 if (_pendingImpacts.Count > 0)
                 {
                     _despawnWhenImpactsLand = true;
                 }
-                else
+                else if (_despawnAtMatchSeconds < 0f)
                 {
                     Runner.Despawn(Object);
                 }

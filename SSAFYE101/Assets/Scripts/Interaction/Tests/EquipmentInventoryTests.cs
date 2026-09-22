@@ -37,6 +37,83 @@ namespace GetOut.Interaction.Tests
             float atSeconds = 100f)
             => new ActorSnapshot(id, role, distance, sight, incapacitation, atSeconds);
 
+        // --- 줍기 → 버리기 왕복(대기방 신고: 버리면 사라진다) ---
+
+        [Test]
+        public void 왕복_주운것을_버리면_바닥_장부에_다시_올라온다()
+        {
+            _inventory.GrantBasicWeapon(ThiefA, EquipmentKind.TaserGun);
+            EquipmentItem bat = _inventory.CreateGroundItem(EquipmentKind.BaseballBat);
+            Assert.IsTrue(_inventory.TryPickUp(Actor(ThiefA, PlayerRole.Thief), bat.ItemId, false).Allowed);
+            Assert.IsFalse(_inventory.TryGetGroundItem(bat.ItemId, out _), "주웠으면 바닥에서 빠진다");
+
+            EquipmentDropResult drop = _inventory.TryDrop(Actor(ThiefA, PlayerRole.Thief),
+                EquipmentKind.BaseballBat, hasValidGroundSpot: true);
+
+            Assert.IsTrue(drop.Allowed, "버리기가 허가돼야 한다");
+            Assert.AreEqual(bat.ItemId, drop.DroppedItemId, "버린 것은 주웠던 그 물건이다");
+            Assert.IsTrue(_inventory.TryGetGroundItem(drop.DroppedItemId, out EquipmentItem onGround),
+                "바닥 장부에 다시 올라와야 어댑터가 실물을 세운다");
+            Assert.AreEqual(EquipmentKind.BaseballBat, onGround.Kind);
+            Assert.IsFalse(_inventory.Carries(ThiefA, EquipmentKind.BaseballBat), "손에서는 빠진다");
+        }
+
+        [Test]
+        public void 왕복_버린것을_다시_주울_수_있다()
+        {
+            _inventory.GrantBasicWeapon(ThiefA, EquipmentKind.TaserGun);
+            EquipmentItem bat = _inventory.CreateGroundItem(EquipmentKind.BaseballBat);
+            _inventory.TryPickUp(Actor(ThiefA, PlayerRole.Thief), bat.ItemId, false);
+            EquipmentDropResult drop = _inventory.TryDrop(Actor(ThiefA, PlayerRole.Thief),
+                EquipmentKind.BaseballBat, hasValidGroundSpot: true);
+
+            // 재획득 금지가 풀린 뒤(Ban 0.5초) 같은 물건을 다시 줍는다.
+            EquipmentPickupResult again = _inventory.TryPickUp(
+                Actor(ThiefA, PlayerRole.Thief, atSeconds: 200f), drop.DroppedItemId, false);
+
+            Assert.IsTrue(again.Allowed, "버린 것을 다시 주울 수 있어야 한다: " + again.Reason);
+        }
+
+        // --- 기본 무기 회수(대기방 역할 교체) ---
+
+        [Test]
+        public void 기본무기회수_지급품만_빠지고_주운것은_손에_남는다()
+        {
+            _inventory.GrantBasicWeapon(ThiefA, EquipmentKind.TaserGun);
+            EquipmentItem bat = _inventory.CreateGroundItem(EquipmentKind.BaseballBat);
+            Assert.IsTrue(_inventory.TryPickUp(Actor(ThiefA, PlayerRole.Thief), bat.ItemId, false).Allowed);
+
+            Assert.IsTrue(_inventory.RemoveBasicWeapon(ThiefA));
+
+            Assert.IsFalse(_inventory.TryGetBasicWeapon(ThiefA, out _), "지급품은 거둬져야 한다");
+            Assert.IsTrue(_inventory.Carries(ThiefA, EquipmentKind.BaseballBat), "주운 것은 남아야 한다");
+        }
+
+        [Test]
+        public void 기본무기회수_뒤_다른_총을_다시_지급할_칸이_남는다()
+        {
+            _inventory.GrantBasicWeapon(Homeowner, EquipmentKind.TaserGun);
+            EquipmentItem pan = _inventory.CreateGroundItem(EquipmentKind.FryingPan);
+            Assert.IsTrue(_inventory.TryPickUp(Actor(Homeowner, PlayerRole.Homeowner), pan.ItemId, false).Allowed);
+
+            _inventory.RemoveBasicWeapon(Homeowner);
+            Assert.DoesNotThrow(() => _inventory.GrantBasicWeapon(Homeowner, EquipmentKind.TranquilizerGun));
+
+            Assert.IsTrue(_inventory.TryGetBasicWeapon(Homeowner, out EquipmentItem issued));
+            Assert.AreEqual(EquipmentKind.TranquilizerGun, issued.Kind);
+            Assert.IsTrue(_inventory.Carries(Homeowner, EquipmentKind.FryingPan), "역할을 바꿔도 주운 것은 안 사라진다");
+        }
+
+        [Test]
+        public void 기본무기회수_지급품이_없으면_거짓이고_아무것도_안_건드린다()
+        {
+            EquipmentItem bat = _inventory.CreateGroundItem(EquipmentKind.BaseballBat);
+            Assert.IsTrue(_inventory.TryPickUp(Actor(ThiefB, PlayerRole.Thief), bat.ItemId, false).Allowed);
+
+            Assert.IsFalse(_inventory.RemoveBasicWeapon(ThiefB));
+            Assert.IsTrue(_inventory.Carries(ThiefB, EquipmentKind.BaseballBat));
+        }
+
         // --- 획득: 기본 경로와 선점 ---
 
         [Test]

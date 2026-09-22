@@ -28,6 +28,22 @@ namespace GetOut.Interaction.Tests
         // --- 표면의 성질 ---
 
         [Test]
+        public void 최대_탄약은_설정값이_아니라_장부의_용량이다()
+        {
+            // 명부가 서면 마취총 용량은 도둑 수 × 3 으로 덮인다 — HUD 의 최대도 그 값이어야 한다(3/3·12/12).
+            var ledger = new WeaponAmmoLedger(WeaponSettings.Default) { TranquilizerAmmoOverride = 12 };
+            var tranq = new EquipmentItem(1, EquipmentKind.TranquilizerGun, true);
+            EquipmentSlotView view = EquipmentSlotView.Of(in tranq, ledger.Remaining(in tranq), ledger.Capacity(tranq.Kind));
+            Assert.AreEqual(12, view.Ammo);
+            Assert.AreEqual(12, view.MaxAmmo);
+            // 설정값 입구는 그대로 6 — 장부 없는 자리의 기본값.
+            Assert.AreEqual(6, EquipmentSlotView.Of(in tranq, 6, WeaponSettings.Default).MaxAmmo);
+            // 근접은 최대를 넘겨도 0.
+            var pan = new EquipmentItem(2, EquipmentKind.FryingPan, false);
+            Assert.AreEqual(0, EquipmentSlotView.Of(in pan, 0, 99).MaxAmmo);
+        }
+
+        [Test]
         public void 발행_전에는_감춰진다()
         {
             WeaponLoadout loadout = WeaponLoadoutFeed.Get(PeerA);
@@ -124,7 +140,7 @@ namespace GetOut.Interaction.Tests
         public void 원거리의_최대_탄은_설정_종류_기본값이다()
         {
             Assert.AreEqual(6, Slot(EquipmentKind.TranquilizerGun, 1, true, 6).MaxAmmo);
-            Assert.AreEqual(3, Slot(EquipmentKind.TaserGun, 1, true, 3).MaxAmmo);
+            Assert.AreEqual(5, Slot(EquipmentKind.TaserGun, 1, true, 5).MaxAmmo);   // 2026-09-21: 3 → 5
         }
 
         [Test]
@@ -171,7 +187,7 @@ namespace GetOut.Interaction.Tests
         {
             var ledger = new WeaponAmmoLedger(WeaponSettings.Default);
             var taser = new EquipmentItem(1, EquipmentKind.TaserGun, true);
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < WeaponSettings.Default.TaserAmmo; i++)
             {
                 Assert.IsTrue(ledger.TryConsume(in taser));
             }

@@ -112,6 +112,28 @@ namespace GetOut.Interaction
             return item;
         }
 
+        // <b>준비 시간 케이블타이 기본 지급</b>(사용자 확정 2026-09-21 "집주인 존나 약함 — 케이블타이
+        // 기본 2개 받고 시작"). 실물을 줍는 경로를 거치지 않고 묶음 수만 올린다 — 맵 스폰과 같은
+        // 자원이라 최대 중첩은 그대로 지킨다.
+        //
+        // 반환값은 실제로 올라간 수. 한도에 걸려 덜 들어가면 호출자가 기록을 남길 수 있게 한다.
+        public int GrantCableTies(int actorId, int count)
+        {
+            if (count <= 0)
+            {
+                return 0;
+            }
+            int have = CableTieCount(actorId);
+            int want = have + count;
+            int capped = want > _settings.CableTieMaxStack ? _settings.CableTieMaxStack : want;
+            if (capped == have)
+            {
+                return 0;
+            }
+            _cableTies[actorId] = capped;
+            return capped - have;
+        }
+
         // 즉시형 획득. 승인되면 그 자리에서 아이템이 손에 들어온다.
         //
         // hasValidDropSurface는 바깥(맵 층)이 잰 사실이다 — "기존 장비를 떨어뜨릴 수
@@ -451,6 +473,33 @@ namespace GetOut.Interaction
                 _cableTies.Remove(actorId);
             }
             return dropped;
+        }
+
+        // <b>기본 무기만 거둔다</b> — 역할이 바뀌어 다른 총으로 바꿔 줄 때 쓴다.
+        //
+        // 예전에는 RemoveActor(dropToGround: false)로 비웠는데, 그것은 <b>가방을 통째로</b>
+        // 비운다(_carried.Remove). 그래서 대기방에서 주워 든 근접 무기가 바닥 기록도 없이
+        // 사라졌다(사용자 신고 2026-09-21 "줍고 버리면 그 아이템은 사라진다"). 지급품만
+        // 거둬야 주운 것이 손에 남는다.
+        //
+        // 참 = 실제로 거둔 것이 있었다. 거짓이면 애초에 지급품이 없었다는 뜻이라 그대로
+        // 지급하면 된다.
+        public bool RemoveBasicWeapon(int actorId)
+        {
+            if (!_carried.TryGetValue(actorId, out List<EquipmentItem> carried))
+            {
+                return false;
+            }
+            for (int i = 0; i < carried.Count; i++)
+            {
+                if (!carried[i].IsBasicIssue)
+                {
+                    continue;
+                }
+                carried.RemoveAt(i);
+                return true;
+            }
+            return false;
         }
 
         public bool TryGetGroundItem(int itemId, out EquipmentItem item) => _ground.TryGetValue(itemId, out item);

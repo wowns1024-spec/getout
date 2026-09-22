@@ -238,23 +238,46 @@ namespace GetOut.Interaction.Network
         // "조작을 마친 사람이 그 자리에서 못 뛰면 그건 다른 버그다"가 그대로 유효하다.
         private const float SafeJumpLatchMaxSeconds = 2f;
 
+        // ★ <b>떨어진 순간이 아니라 손이 멎은 것을 본 뒤에 푼다</b>(실기 2026-09-22: "연타하고 나서 자꾸
+        //   점프가 샌다"). 3단계 연타는 탭 사이마다 스페이스가 떨어진다 — 「한 번이라도 떨어지면」으로
+        //   풀면 완료 뒤 첫 탭 사이(50ms)에 걸쇠가 풀리고 다음 탭이 점프로 나간다. 연타 간격(초당 10회,
+        //   100ms)보다 긴 시간 동안 <b>연속으로</b> 안 누른 것을 봐야 손이 멎은 것이다.
+        private const float SafeJumpSettleSeconds = 0.3f;
+
         private bool _wasOperatingSafe;
         private float _safeReleasedAt = float.NegativeInfinity;
-        private bool _safeJumpLatched;     // 조작이 끝났고 아직 스페이스를 안 뗐다
+        private bool _safeJumpLatched;     // 조작이 끝났고 아직 손이 멎지 않았다
         private bool _jumpHeld;            // 이 피어의 이번 틱 스페이스 상태(SampleJumpHeld)
+        private float _jumpReleasedAt = float.NegativeInfinity;   // 마지막으로 스페이스가 떨어진 시각
 
-        // 입력 권한자 피어에서 스페이스를 쥐고 있는지만 읽는다. Host 도 자기 아바타에서는 여기에 든다.
+        // 스페이스를 쥐고 있는지 읽는다 — <b>입력 권한자와 상태 권한자 둘 다에서</b>.
+        //
+        // ★ 입력 권한자에서만 읽으면 <b>클라이언트 아바타의 점프가 Host 에서 샌다</b>(실기 2026-09-22
+        //   "여전히 점프한다"). 이동은 Host 가 권한자로 시뮬레이션하고 클라는 예측·정정을 받는데, Host 쪽
+        //   릴레이 사본에는 걸쇠가 없어(샘플링을 안 하니 _jumpHeld 가 늘 거짓) Host 가 연타 입력으로
+        //   점프를 확정하고 클라는 그 결과로 정정됐다. Host 자기 아바타는 입력 권한자라 걸렸고, 그래서
+        //   집주인(Host)으로는 안 새고 도둑(클라)으로만 샜다. Host 는 FixedUpdateNetwork 에서 GetInput 으로
+        //   그 아바타의 입력을 받으므로 같은 자리에서 같은 걸쇠를 건다.
         // 리심 틱에서 다시 읽어도 같은 값이라 해는 없지만, 앞으로 나아가는 틱만 보는 편이 뜻이 분명하다.
         private void SampleJumpHeld()
         {
-            if (Object == null || !Object.HasInputAuthority || Runner == null || !Runner.IsForward)
+            if (Object == null || Runner == null || !Runner.IsForward
+                || (!Object.HasInputAuthority && !Object.HasStateAuthority))
             {
                 return;
             }
             if (GetInput(out PlayerInputData input))
             {
-                _jumpHeld = input.Buttons.IsSet((int)PlayerInputButton.Jump);
+                bool held = input.Buttons.IsSet((int)PlayerInputButton.Jump);
+                if (_jumpHeld && !held)
+                {
+                    _jumpReleasedAt = Time.unscaledTime;
+                }
+                _jumpHeld = held;
             }
+            // 전이·해제 판단을 틱에서도 돌린다 — Player 는 FixedUpdateNetwork 에서 IsOperatingSafe 를 읽으므로
+            // Render 에서만 걸쇠를 걸면 상태가 내려간 첫 틱의 누름이 걸쇠보다 먼저 지나간다.
+            TickSafeJumpGrace();
         }
 
         // Render(입력 권한자에서만 돈다)에서 매 프레임 부른다 — 점프를 판단하는 그 피어가 여기다.
@@ -267,8 +290,14 @@ namespace GetOut.Interaction.Network
                 _safeJumpLatched = true;   // 손을 뗄 때까지 막는다
             }
             _wasOperatingSafe = operating;
-            if (_safeJumpLatched
-                && (!_jumpHeld || Time.unscaledTime - _safeReleasedAt >= SafeJumpLatchMaxSeconds))
+            if (!_safeJumpLatched)
+            {
+                return;
+            }
+            float now = Time.unscaledTime;
+            bool settled = !_jumpHeld && now - _jumpReleasedAt >= SafeJumpSettleSeconds
+                && now - _safeReleasedAt >= SafeJumpSettleSeconds;
+            if (settled || now - _safeReleasedAt >= SafeJumpLatchMaxSeconds)
             {
                 _safeJumpLatched = false;
             }
@@ -293,9 +322,13 @@ namespace GetOut.Interaction.Network
         [Networked] public int BasicWeaponItemIdState { get; private set; }
         [Networked] public byte BasicWeaponKindState { get; private set; }
         [Networked] public byte BasicWeaponAmmoState { get; private set; }
+        // 최대 탄약도 복제한다 — 마취총은 명부가 선 뒤 도둑 수 × 3 으로 정해져(Host 장부) 클라이언트
+        // 설정값(6)과 다르다. 잔탄만 보내면 HUD 가 3/6·12/6 을 그린다(사용자 지적 2026-09-22).
+        [Networked] public byte BasicWeaponMaxAmmoState { get; private set; }
         [Networked] public int FreeSlotItemIdState { get; private set; }
         [Networked] public byte FreeSlotKindState { get; private set; }
         [Networked] public byte FreeSlotAmmoState { get; private set; }
+        [Networked] public byte FreeSlotMaxAmmoState { get; private set; }
 
         // 좌석 조회(IInteractionStateQuery, Core) — Player 가 탑승 중 아바타를 좌석으로 옮기는 자리다.
         // 자리를 못 찾으면 제자리를 답한다 — 아바타가 원점으로 순간이동하는 것보다 그 자리에 서 있는 편이 낫다.
@@ -398,6 +431,9 @@ namespace GetOut.Interaction.Network
             HeldItemHandView.GetOrAttach(gameObject);
             // 1인칭 팔 — 같은 이유로 자동 부착이다. 안에서 입력 권한자인지 가리고, 아니면 스스로 꺼진다.
             FirstPersonArmsView.GetOrAttach(gameObject);
+            // 총구 섬광·탄선 — 같은 이유로 자동 부착이다. 모든 피어에서 돈다:
+            // 공격 순번이 복제 상태라 남이 쏘는 것도 내 화면에 보여야 한다.
+            MuzzleFlashView.GetOrAttach(gameObject);
             // UI가 보내는 요청을 받는다(입력 권한자만).
             SubscribeUiRequests(true);
             if (!HasStateAuthority)
@@ -1062,6 +1098,14 @@ namespace GetOut.Interaction.Network
             {
                 _aim = AimProbe.GetOrAttach(gameObject);
             }
+            // <b>대기방 축구공</b>은 피해자가 아니라 맞고 날아가는 물건이다(사용자 요청 2026-09-21).
+            // 명중 판정 앞에 두되 흐름을 끊지 않는다 — 공을 맞혀도 스윙은 평소대로 이어진다.
+            // 본게임 씬에는 공이 없어 ActiveCount 가 0 이고, 그러면 물리 질의 없이 바로 돌아선다.
+            if (LobbyBall.ActiveCount > 0 && !WeaponUseRule.IsRanged(weapon.Kind))
+            {
+                LobbyBall.TryKick(Runner.GetPhysicsScene(), _aim.Origin, _aim.Direction,
+                    weapon.Kind == EquipmentKind.BaseballBat);
+            }
             NetworkObject victim = WeaponUseRule.IsRanged(weapon.Kind)
                 ? FindRangedVictim(_context.WeaponRule.Settings.RangeFor(weapon.Kind))
                 : FindMeleeVictim(_context.WeaponRule.Settings.RangeFor(weapon.Kind), _context.WeaponRule.Settings.MeleeCastRadius,
@@ -1095,12 +1139,13 @@ namespace GetOut.Interaction.Network
                     continue; // 경기에서 빠진 몸은 대상도 가림도 아니다 — 총알이 지나간다
                 }
                 AimHits[kept] = AimHits[i];
-                AimKinds[kept] = AimClassification.Ranged(avatar != null);
+                AimKinds[kept] = AimClassification.Ranged(avatar != null, IsCarShell(AimHits[i].Collider));
                 AimDistances[kept] = AimHits[i].Distance;
                 kept++;
             }
             count = kept;
-            return AimSelection.SelectFirst(AimKinds, count);
+            int pick = AimSelection.SelectFirst(AimKinds, count);
+            return IsPickThroughCarValid(pick) ? pick : -1;
         }
 
         // 눈에서 시선 방향으로 구 캐스트(두께 MeleeCastRadius, 사거리 = 무기별 원점 간 거리) — "한 번 휘둘렀을 때 판정 순서상
@@ -1122,7 +1167,8 @@ namespace GetOut.Interaction.Network
             int center = ClassifyMelee(_aim.CastAll(0f, reach, ~0, QueryTriggerInteraction.Ignore, AimHits), attackerRole, weaponKind, reach);
             occlusion = AimSelection.OcclusionDistance(AimKinds, AimDistances, center);
             count = ClassifyMelee(_aim.CastAll(castRadius, reach, ~0, QueryTriggerInteraction.Ignore, AimHits), attackerRole, weaponKind, reach);
-            return AimSelection.SelectFirst(AimKinds, AimDistances, count, occlusion);
+            int pick = AimSelection.SelectFirst(AimKinds, AimDistances, count, occlusion);
+            return IsPickThroughCarValid(pick) ? pick : -1;
         }
 
         // 근접 목록 분류 — 몸은 유효성으로, 환경은 막힘으로. 사거리는 공격자 원점에서 상대 원점까지의 거리로 잰다(다른 규칙의 유효
@@ -1143,7 +1189,7 @@ namespace GetOut.Interaction.Network
                 }
                 bool valid = isBody && TryResolveHit(attackerRole, weaponKind, avatar, out _, out _);
                 AimHits[kept] = AimHits[i];
-                AimKinds[kept] = AimClassification.Melee(isBody, valid);
+                AimKinds[kept] = AimClassification.Melee(isBody, valid, IsCarShell(AimHits[i].Collider));
                 AimDistances[kept] = AimHits[i].Distance;
                 kept++;
             }
@@ -1167,6 +1213,53 @@ namespace GetOut.Interaction.Network
         }
 
         // 히트한 콜라이더가 속한 아바타 — 피해를 받을 수 있는(IDamageable, Player 계약) 네트워크 오브젝트만 몸이다.
+        // <b>자동차 껍데기인가.</b> 탈출차 루트에 상자 콜라이더 하나가 차 전체를 감싸고 있어
+        // (EscapeCar.prefab) 그것이 조준을 막으면 탑승자에게는 아무것도 닿지 않는다.
+        private static bool IsCarShell(Collider collider)
+        {
+            return collider != null && collider.GetComponentInParent<NetworkCarAuthority>() != null;
+        }
+
+        // <b>차를 뚫고 고른 몸이면 탑승자여야 한다.</b>
+        //
+        // 껍데기를 통과로 바꾸면 차를 엄폐물로 쓴 사람까지 뚫린다 — 그건 규칙에 없다. 고른 몸
+        // 앞에 껍데기가 있었으면 그 몸이 <b>타고 있는 사람</b>일 때만 유효하다.
+        //
+        // 탑승 사실은 Host 는 장부에서, 다른 피어는 피해자 아바타의 복제 좌석 번호(IsSeated)에서
+        // 읽는다 — 십자선과 판정이 같은 답을 내야 하는데 장부는 Host 것이다.
+        private bool IsPickThroughCarValid(int pick)
+        {
+            if (pick <= 0)
+            {
+                return true;   // 못 골랐거나 첫 히트 — 앞을 가린 것이 없다
+            }
+            bool throughCar = false;
+            for (int i = 0; i < pick; i++)
+            {
+                if (IsCarShell(AimHits[i].Collider))
+                {
+                    throughCar = true;
+                    break;
+                }
+            }
+            if (!throughCar)
+            {
+                return true;
+            }
+            NetworkObject avatar = AvatarOf(AimHits[pick].Collider);
+            return avatar != null && IsAboardBody(avatar);
+        }
+
+        private bool IsAboardBody(NetworkObject avatar)
+        {
+            if (HasStateAuthority && _context != null)
+            {
+                return _context.CarSeats.IsAboard(ActorIds.From(avatar.InputAuthority));
+            }
+            InteractionInputRelay relay = avatar.GetComponent<InteractionInputRelay>();
+            return relay != null && relay.IsSeated;
+        }
+
         private static NetworkObject AvatarOf(Collider collider)
         {
             if (collider == null)
@@ -1695,8 +1788,20 @@ namespace GetOut.Interaction.Network
 
         private static readonly RaycastHit[] GroundHits = new RaycastHit[8];
 
+        // 마스크 밖 면을 바닥으로 볼 최소 기울기. 서 있을 수 있는 경사(45°)까지만 받는다.
+        private const float FloorNormalDot = 0.7f;
+
         // 바닥 = 마스크 레이어(기본 Environment) 또는 Terrain. 마당·도로는 Environment가 아니라
         // 지형까지 바닥으로 보지 않으면 집 밖에서는 아무것도 내려놓을 수 없다(실측 2026-09-04).
+        //
+        // ★ <b>규약 밖의 바닥도 바닥이다</b>(사용자 지적 2026-09-21: "축구장에서 도구 줍고 버리면 사라지더라").
+        // 대기방(Lobby.unity)은 에셋팩 스타디움으로 세운 씬이라 바닥이 전부 Default 레이어다 — 씬 안에
+        // Environment(레이어 3)가 <b>하나도 없다</b>. 그러면 여기서 바닥을 못 찾아 놓기가 NoValidGround로
+        // 막히고, 실물이 안 생기니 손에 든 것이 사라진 것처럼 보인다.
+        //
+        // 그래서 <b>마스크로 아무것도 못 찾았을 때만</b> 위를 보는 단단한 면(법선 y ≥ 0.7, 약 45°)을
+        // 바닥으로 받는다. 마스크 바닥이 하나라도 있으면 예전 그대로라 본게임은 한 줄도 달라지지 않고,
+        // 법선 조건이 벽면을 거르며, 벽 속으로 넣는 것은 이전대로 IsReachable이 막는다.
         private bool TryRaycastDown(Vector3 from, int mask, out Vector3 point)
         {
             Vector3 origin = from + Vector3.up * _groundProbeHeight;
@@ -1704,16 +1809,52 @@ namespace GetOut.Interaction.Network
             int count = PhysicsBufferWatch.Check(Runner.GetPhysicsScene().Raycast(origin, Vector3.down, GroundHits, _groundProbeHeight + _groundProbeDepth,
                 ~0, QueryTriggerInteraction.Ignore), 8, "발밑 지점 검사");
             float best = float.MaxValue;
+            float bestSolid = float.MaxValue;
+            Vector3 solidPoint = default;
             point = default;
             for (int i = 0; i < count; i++)
             {
                 Collider hit = GroundHits[i].collider;
-                bool isFloor = ((1 << hit.gameObject.layer) & mask) != 0 || hit is TerrainCollider;
-                if (isFloor && GroundHits[i].distance < best)
+                if (hit == null || hit.transform.IsChildOf(transform))
                 {
-                    best = GroundHits[i].distance;
-                    point = GroundHits[i].point;
+                    continue;   // 내 몸은 바닥이 아니다
                 }
+                if (LobbyBall.ActiveCount > 0 && hit.GetComponentInParent<LobbyBall>() != null)
+                {
+                    continue;   // 굴러다니는 공은 바닥이 아니다 — 위에 놓으면 공만 굴러가고 물건이 뜬다
+                }
+                bool isFloor = ((1 << hit.gameObject.layer) & mask) != 0 || hit is TerrainCollider;
+                if (isFloor)
+                {
+                    if (GroundHits[i].distance < best)
+                    {
+                        best = GroundHits[i].distance;
+                        point = GroundHits[i].point;
+                    }
+                }
+                else if (GroundHits[i].distance < bestSolid && GroundHits[i].normal.y >= FloorNormalDot)
+                {
+                    bestSolid = GroundHits[i].distance;
+                    solidPoint = GroundHits[i].point;
+                }
+            }
+            // <b>둘 중 가까운 쪽이 바닥이다.</b>
+            //
+            // 예전에는 마스크 바닥이 하나라도 있으면 그것을 무조건 썼다. 그런데 지형은
+            // 레이어와 무관하게 바닥으로 치므로(위 isFloor), <b>지형 위에 얹힌 판</b>이
+            // 마스크에 없으면 판을 건너뛰고 저 아래 지형을 고른다.
+            //
+            // 축구장이 그 모양이었다 — 잔디판은 y 1.73, 지형은 y 0. 그래서 대기방에서
+            // 버린 물건이 <b>잔디 밑 1.7m에 묻혔다</b>(2026-09-21 실측 로그:
+            // "바닥측정 자리=(1823.65, 0.00, ...)"). 장부도 스폰도 정상이라 사라진 것처럼
+            // 보였을 뿐이다.
+            //
+            // 거리로 고르면 실내는 예전 그대로다(지형이 없다). 야외도 그대로다(지형이
+            // 곧 가장 가까운 바닥이다). 달라지는 것은 이 경우뿐이다.
+            if (bestSolid < best)
+            {
+                point = solidPoint;
+                return true;
             }
             return best < float.MaxValue;
         }
@@ -1920,19 +2061,19 @@ namespace GetOut.Interaction.Network
                 return;
             }
             WeaponSettings settings = _context.WeaponRule.Settings;
-            EquipmentSlotView basic = SlotViewOf(BasicWeaponItemIdState, BasicWeaponKindState, BasicWeaponAmmoState, true, in settings);
-            EquipmentSlotView free = SlotViewOf(FreeSlotItemIdState, FreeSlotKindState, FreeSlotAmmoState, false, in settings);
+            EquipmentSlotView basic = SlotViewOf(BasicWeaponItemIdState, BasicWeaponKindState, BasicWeaponAmmoState, BasicWeaponMaxAmmoState, true);
+            EquipmentSlotView free = SlotViewOf(FreeSlotItemIdState, FreeSlotKindState, FreeSlotAmmoState, FreeSlotMaxAmmoState, false);
             WeaponLoadoutFeed.Publish(SceneHandle, new WeaponLoadout(true, HeldSlot, in basic, in free), this);
         }
 
-        private static EquipmentSlotView SlotViewOf(int itemId, byte kindState, byte ammoState, bool isBasicIssue, in WeaponSettings settings)
+        private static EquipmentSlotView SlotViewOf(int itemId, byte kindState, byte ammoState, byte maxAmmoState, bool isBasicIssue)
         {
             if (itemId == 0 || kindState == 0)
             {
                 return EquipmentSlotView.Empty;
             }
             var item = new EquipmentItem(itemId, (EquipmentKind)(kindState - 1), isBasicIssue);
-            return EquipmentSlotView.Of(in item, ammoState, in settings);
+            return EquipmentSlotView.Of(in item, ammoState, maxAmmoState);
         }
 
         // 무기 두 칸 복제(Host, 틱 앞과 입력 처리 뒤) — 바뀔 때만 쓴다. 잔탄은 장부에서 읽는다 — Host 가 발사를
@@ -1943,33 +2084,40 @@ namespace GetOut.Interaction.Network
             int actorId = ActorIds.From(Object.InputAuthority);
             EquipmentItem basic = default;
             bool hasBasic = _context != null && _context.Equipment.TryGetBasicWeapon(actorId, out basic);
-            SlotStateOf(hasBasic, in basic, out int basicId, out byte basicKind, out byte basicAmmo);
+            SlotStateOf(hasBasic, in basic, out int basicId, out byte basicKind, out byte basicAmmo, out byte basicMax);
             if (BasicWeaponItemIdState != basicId) { BasicWeaponItemIdState = basicId; }
             if (BasicWeaponKindState != basicKind) { BasicWeaponKindState = basicKind; }
             if (BasicWeaponAmmoState != basicAmmo) { BasicWeaponAmmoState = basicAmmo; }
+            if (BasicWeaponMaxAmmoState != basicMax) { BasicWeaponMaxAmmoState = basicMax; }
 
             EquipmentItem free = default;
             bool hasFree = _context != null && _context.Equipment.TryGetDroppableItem(actorId, out free);
-            SlotStateOf(hasFree, in free, out int freeId, out byte freeKind, out byte freeAmmo);
+            SlotStateOf(hasFree, in free, out int freeId, out byte freeKind, out byte freeAmmo, out byte freeMax);
             if (FreeSlotItemIdState != freeId) { FreeSlotItemIdState = freeId; }
             if (FreeSlotKindState != freeKind) { FreeSlotKindState = freeKind; }
             if (FreeSlotAmmoState != freeAmmo) { FreeSlotAmmoState = freeAmmo; }
+            if (FreeSlotMaxAmmoState != freeMax) { FreeSlotMaxAmmoState = freeMax; }
         }
 
-        private void SlotStateOf(bool has, in EquipmentItem item, out int itemId, out byte kind, out byte ammo)
+        private void SlotStateOf(bool has, in EquipmentItem item, out int itemId, out byte kind, out byte ammo, out byte maxAmmo)
         {
             if (!has || item.ItemId == 0)
             {
                 itemId = 0;
                 kind = 0;
                 ammo = 0;
+                maxAmmo = 0;
                 return;
             }
             itemId = item.ItemId;
             kind = (byte)((int)item.Kind + 1);
             // 근접·도구는 장부가 int.MaxValue 를 답한다 — 탄약 개념이 없으니 0 으로 눕힌다.
-            ammo = WeaponUseRule.IsRanged(item.Kind)
+            bool ranged = WeaponUseRule.IsRanged(item.Kind);
+            ammo = ranged
                 ? (byte)Mathf.Clamp(_context.WeaponAmmo.Remaining(in item), 0, byte.MaxValue)
+                : (byte)0;
+            maxAmmo = ranged
+                ? (byte)Mathf.Clamp(_context.WeaponAmmo.Capacity(item.Kind), 0, byte.MaxValue)
                 : (byte)0;
         }
 
