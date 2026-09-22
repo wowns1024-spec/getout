@@ -250,11 +250,19 @@ namespace GetOut.Interaction.Network
         private bool _jumpHeld;            // 이 피어의 이번 틱 스페이스 상태(SampleJumpHeld)
         private float _jumpReleasedAt = float.NegativeInfinity;   // 마지막으로 스페이스가 떨어진 시각
 
-        // 입력 권한자 피어에서 스페이스를 쥐고 있는지만 읽는다. Host 도 자기 아바타에서는 여기에 든다.
+        // 스페이스를 쥐고 있는지 읽는다 — <b>입력 권한자와 상태 권한자 둘 다에서</b>.
+        //
+        // ★ 입력 권한자에서만 읽으면 <b>클라이언트 아바타의 점프가 Host 에서 샌다</b>(실기 2026-09-22
+        //   "여전히 점프한다"). 이동은 Host 가 권한자로 시뮬레이션하고 클라는 예측·정정을 받는데, Host 쪽
+        //   릴레이 사본에는 걸쇠가 없어(샘플링을 안 하니 _jumpHeld 가 늘 거짓) Host 가 연타 입력으로
+        //   점프를 확정하고 클라는 그 결과로 정정됐다. Host 자기 아바타는 입력 권한자라 걸렸고, 그래서
+        //   집주인(Host)으로는 안 새고 도둑(클라)으로만 샜다. Host 는 FixedUpdateNetwork 에서 GetInput 으로
+        //   그 아바타의 입력을 받으므로 같은 자리에서 같은 걸쇠를 건다.
         // 리심 틱에서 다시 읽어도 같은 값이라 해는 없지만, 앞으로 나아가는 틱만 보는 편이 뜻이 분명하다.
         private void SampleJumpHeld()
         {
-            if (Object == null || !Object.HasInputAuthority || Runner == null || !Runner.IsForward)
+            if (Object == null || Runner == null || !Runner.IsForward
+                || (!Object.HasInputAuthority && !Object.HasStateAuthority))
             {
                 return;
             }
