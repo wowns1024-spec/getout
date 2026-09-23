@@ -176,6 +176,77 @@ namespace GetOut.Interaction.Network
         //
         // 붕괴가 쓰는 바로 그 함수로 묶음을 구해 경계를 낸다. 두 곳이 같은 계산을 써야
         // "미리보기와 Host의 최종 검증은 동일한 판정 로직을 사용한다"가 크기에도 성립한다.
+        // <b>클라이언트가 고스트에 쓴 타일을 그대로 잰다.</b>
+        //
+        // 고스트는 클라이언트가 제 카메라로, 확정은 Host 가 제 사본의 카메라(복제된 시선, 왕복 지연만큼 늦고
+        // 되감김 보정 빚이 없는 눈)로 잰다. 다른 함정은 그 차이가 몇 cm 로 끝나지만 타일 스냅은 경계 근처에서
+        // 옆 칸(2m)으로 넘어가거나 벽 쪽 타일이 골라져 거부된다 — "고스트와 다른 곳에 깔림·잘 안 깔림"
+        // (실기 2026-09-23, 클라이언트만). 그래서 클라이언트가 고스트 타일의 윗면 중심을 보내고, Host 는
+        // <b>그 지점이 실제로 놓을 수 있는 타일 위인지</b>만 확인해 그 타일을 쓴다. 규칙(거리·아래 공간·간격)은
+        // 이 측정의 사실로 그대로 판정되므로 Host 검증은 남는다.
+        //
+        // 후보는 지점을 <b>XZ 로 품는</b> 타일 하나다 — 가장 가까운 타일이 아니다. 클라가 본 타일이 없으면
+        // (지점이 타일 사이·벽 위) 지점 없음으로 돌려 Host 가 제 측정으로 물러난다. 꼬리(자세·사실·발자국·간격)는
+        // 조준 스냅(MeasureOnTile)과 같은 식이어야 고스트가 그린 네모와 실제로 꺼질 묶음이 같다.
+        public static TrapSiteMeasurement MeasureOnTileAt(
+            Vector3 tileTop, Transform placer, float detectionRadius, in TrapSiteProbeSettings settings, float footprintMeters,
+            PhysicsScene physics)
+        {
+            if (placer == null)
+            {
+                return TrapSiteMeasurement.None(Vector3.zero);
+            }
+            int count = PhysicsBufferWatch.Check(physics.OverlapSphere(tileTop, HintProbeRadiusMeters, TileCandidates, ~0,
+                QueryTriggerInteraction.Ignore), 64, "고스트 타일 후보");
+            Collider tile = null;
+            float best = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                Collider candidate = TileCandidates[i];
+                if (candidate == null || candidate.isTrigger
+                    || !IsTileKind(TrapSurfaceOrientation.Refine(TrapSurface.Resolve(candidate), Vector3.up))
+                    || TrapSurface.Resolve(candidate) == TrapSurfaceKind.Ceiling)
+                {
+                    continue;
+                }
+                Bounds bounds = candidate.bounds;
+                float heightGap = Mathf.Abs(bounds.max.y - tileTop.y);
+                if (bounds.size.x > TileMaxSpanMeters || bounds.size.z > TileMaxSpanMeters
+                    || heightGap > HintHeightToleranceMeters || DistanceOutsideXZ(bounds, tileTop) > HintEdgeToleranceMeters)
+                {
+                    continue;
+                }
+                if (heightGap >= best)
+                {
+                    continue;
+                }
+                Vector3 candidateTop = new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
+                if (!HasSpaceBelow(candidateTop, candidate, physics))
+                {
+                    continue;
+                }
+                best = heightGap;
+                tile = candidate;
+            }
+            if (tile == null)
+            {
+                return TrapSiteMeasurement.None(tileTop);
+            }
+            Bounds tileBounds = tile.bounds;
+            Vector3 top = new Vector3(tileBounds.center.x, tileBounds.max.y, tileBounds.center.z);
+            Quaternion rotation = SurfaceRotation(Vector3.up, Vector3.forward);
+            TrapPlacementSite facts = MeasureFacts(top, Vector3.up, tile, placer, detectionRadius, in settings, physics);
+            Bounds hole = FootprintBoundsOf(physics, tile, top, footprintMeters);
+            facts = WithTrapSpacing(in facts, hole, physics, placer);
+            return new TrapSiteMeasurement(true, top, Vector3.up, rotation, tile, facts, true, hole);
+        }
+
+        // 고스트 타일 지점 주변을 훑는 반경과, 지점이 그 타일 위라고 볼 허용치. 지점은 타일 윗면 중심이라
+        // 정확히 맞으면 0 이고, 허용치는 부동소수·보간 오차 몫이다.
+        private const float HintProbeRadiusMeters = 0.5f;
+        private const float HintHeightToleranceMeters = 0.15f;
+        private const float HintEdgeToleranceMeters = 0.05f;
+
         private static Bounds FootprintBoundsOf(PhysicsScene physics, Collider tile, Vector3 point, float footprintMeters)
         {
             Bounds union = tile.bounds;
