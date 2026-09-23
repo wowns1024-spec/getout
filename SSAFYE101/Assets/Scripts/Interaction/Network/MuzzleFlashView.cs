@@ -1,3 +1,4 @@
+using Fusion;
 using GetOut.Core;
 using UnityEngine;
 
@@ -88,6 +89,14 @@ namespace GetOut.Interaction.Network
                 {
                     return;
                 }
+            }
+            // 숨은 러너(에디터 멀티피어)의 사본은 쏘지 않는다 — 광원·탄선이 런타임 생성이라 가시성 링크가 없어
+            // 보이는 러너 것과 겹쳐 두 배로 밝았다(감사 2026-09-22 F1). 빌드는 러너가 하나라 무관하다.
+            NetworkObject owner = GetComponent<NetworkObject>();
+            if (owner != null && owner.Runner != null && !owner.Runner.GetVisible())
+            {
+                Decay();
+                return;
             }
             TrackShot();
             Decay();
