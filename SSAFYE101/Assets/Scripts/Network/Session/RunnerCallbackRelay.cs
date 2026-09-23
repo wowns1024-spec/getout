@@ -118,6 +118,7 @@ namespace GetOut.Network
 
         public void OnPlayerLeft(NetworkRunner runner, PlayerRef player)
         {
+            LastInputCache.Forget(runner, player);
             PlayerLeft?.Invoke(player);
         }
 
@@ -175,6 +176,7 @@ namespace GetOut.Network
         /// </summary>
         public void OnShutdown(NetworkRunner runner, ShutdownReason shutdownReason)
         {
+            LastInputCache.Clear(runner);
             if (shutdownReason == ShutdownReason.Ok) { return; }
 
             if (IsRoomClosedByHost(runner, shutdownReason))
@@ -329,7 +331,26 @@ namespace GetOut.Network
 
         public void OnHostMigration(NetworkRunner runner, HostMigrationToken hostMigrationToken) { }
 
-        public void OnInputMissing(NetworkRunner runner, PlayerRef player, NetworkInput input) { }
+        /// <summary>
+        /// 이 틱까지 그 플레이어의 입력이 안 왔다 — <b>직전 입력을 이어 쓴다.</b>
+        ///
+        /// <para>
+        /// 비워 두면 Host 는 그 틱을 입력 없음(제자리)으로 돌리고, 한 걸음 예측한 클라이언트는 스냅샷에
+        /// 되감겨 뒤로 잡아당겨진다(실기 2026-09-23, Host 본인은 안 겪는다). 입력은 대개 직전 틱과 같으니
+        /// 이어 쓰는 쪽이 제자리보다 진실에 가깝다. 시선 변화량만 0 으로 둔다 — 회전은 누적값이라 같은
+        /// 틱을 두 번 돌리면 한 번 더 돈다. 버튼은 그대로 둔다: 눌림 판정은 직전 틱과의 차이(에지)라
+        /// 같은 값이 이어지면 다시 눌린 것으로 읽히지 않는다.
+        /// </para>
+        /// </summary>
+        public void OnInputMissing(NetworkRunner runner, PlayerRef player, NetworkInput input)
+        {
+            if (!LastInputCache.TryGet(runner, player, out PlayerInputData last))
+            {
+                return;
+            }
+            last.LookDelta = UnityEngine.Vector2.zero;
+            input.Set(last);
+        }
 
         public void OnObjectEnterAOI(NetworkRunner runner, NetworkObject obj, PlayerRef player) { }
 

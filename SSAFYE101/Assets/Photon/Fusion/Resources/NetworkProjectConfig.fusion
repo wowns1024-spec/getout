@@ -50,7 +50,7 @@
         "StateReceiveBufferDelayAddedUnit": 0,
         "InputReceiveBufferSettings": 0,
         "MaxLateInputs": 5.0,
-        "RedundantInputs": 1.0,
+        "RedundantInputs": 2.0,
         "InputReceiveBufferDelayAdded": 0,
         "InputReceiveBufferDelayAddedUnit": 0,
         "InputDelaySettings": 0,
