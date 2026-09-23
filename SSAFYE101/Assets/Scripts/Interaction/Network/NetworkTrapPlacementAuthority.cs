@@ -439,6 +439,67 @@ namespace GetOut.Interaction.Network
             Preview = ComputePreview();
             // UI가 읽는 자리로 흘린다 — UI는 Fusion을 물지 않는 GetOut.Interaction만 참조한다.
             TrapPreviewFeed.Publish(gameObject.scene.handle, Preview);
+            SendTileHint();
+        }
+
+        // <b>고스트가 고른 타일을 Host 에 알린다</b>(TrapSiteProbe.MeasureOnTileAt 주석 — 클라이언트만의 병).
+        //
+        // 타일이 바뀌었을 때, 그리고 같은 타일이라도 4분의 1초마다 다시 보낸다 — Host 는 신선한 것만 믿는다
+        // (TileHintFreshTicks). 신뢰 채널이 필요 없는 값이라 비신뢰로 보낸다. Host 본인은 제 카메라로 재므로
+        // 보낼 것이 없다.
+        private const int TileHintResendTicks = 16;
+        private const int TileHintFreshTicks = 64;
+        private const float TileHintMaxOffsetMeters = 3.5f;
+        private Vector3 _sentHintTop;
+        private int _sentHintTick = int.MinValue;
+        private Vector3 _hintTop;
+        private int _hintTick = int.MinValue;
+
+        private void SendTileHint()
+        {
+            if (HasStateAuthority || Runner == null || _context == null || _relay == null || !Preview.IsShown || IsPlacing
+                || !_lastPreviewHasTile || !_context.TrapCatalog.TryGet(_relay.HeldTrapKind, out TrapDefinition definition)
+                || !definition.RemovesSurface)
+            {
+                return;
+            }
+            Vector3 top = new Vector3(_lastPreviewTile.center.x, _lastPreviewTile.max.y, _lastPreviewTile.center.z);
+            bool moved = (top - _sentHintTop).sqrMagnitude > 0.01f * 0.01f;
+            if (!moved && Runner.Tick - _sentHintTick < TileHintResendTicks)
+            {
+                return;
+            }
+            _sentHintTop = top;
+            _sentHintTick = Runner.Tick;
+            RpcTileHint(top);
+        }
+
+        [Rpc(RpcSources.InputAuthority, RpcTargets.StateAuthority, Channel = RpcChannel.Unreliable)]
+        private void RpcTileHint(Vector3 tileTop)
+        {
+            _hintTop = tileTop;
+            _hintTick = Runner.Tick;
+        }
+
+        // Host 측정 뒤에 클라이언트의 고스트 타일을 덧씌운다. 신선하고(1초 안), Host 가 겨눈 지점에서 너무 멀지
+        // 않고(다른 방을 가리키는 값은 안 받는다), 실제로 놓을 수 있는 타일 위일 때만이다. 아니면 Host 측정 그대로.
+        private TrapSiteMeasurement ApplyTileHint(in TrapDefinition definition, in TrapSiteMeasurement own, float radius,
+            in TrapSiteProbeSettings settings)
+        {
+            if (!definition.RemovesSurface || Object.HasInputAuthority || _aim == null
+                || Runner.Tick - _hintTick > TileHintFreshTicks || !_aim.TryGetPhysicsScene(out PhysicsScene physics))
+            {
+                return own;
+            }
+            Vector3 anchor = own.HasSite ? own.Point : DistanceOrigin;
+            float allowed = own.HasSite ? TileHintMaxOffsetMeters : settings.AimRange;
+            if (Vector3.Distance(anchor, _hintTop) > allowed)
+            {
+                return own;
+            }
+            TrapSiteMeasurement hinted = TrapSiteProbe.MeasureOnTileAt(_hintTop, transform, radius, in settings,
+                _context != null ? _context.CollapseFootprintMeters : 0f, physics);
+            return hinted.HasSite ? hinted : own;
         }
 
         // Host와 같은 측정(TrapSiteProbe)·같은 지점 판정(JudgeSite 정적)을 클라이언트 물리로 돌린다.
@@ -608,7 +669,12 @@ namespace GetOut.Interaction.Network
                 measurement = default;
                 return false;
             }
-            _aimed = MeasureFor(in definition, _aim, DetectionRadiusFor(kind, in definition), _context.TrapSiteProbeSettings);
+            float aimedRadius = DetectionRadiusFor(kind, in definition);
+            _aimed = MeasureFor(in definition, _aim, aimedRadius, _context.TrapSiteProbeSettings);
+            if (HasStateAuthority)
+            {
+                _aimed = ApplyTileHint(in definition, in _aimed, aimedRadius, _context.TrapSiteProbeSettings);
+            }
             _aimedTick = Runner.Tick;
             _aimedKind = kind;
             measurement = _aimed;
