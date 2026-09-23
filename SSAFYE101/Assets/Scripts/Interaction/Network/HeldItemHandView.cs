@@ -216,6 +216,7 @@ namespace GetOut.Interaction.Network
             ApplySettleHiding();
             ReparentSocketForFirstPerson();
             SyncShadowCopy();
+            ApplyRunnerVisibility();
             // 자세는 매 프레임 다시 잡는다 — 애니메이션이 방금 팔을 다시 놓았기 때문이다.
             Animator animator = GetComponentInChildren<Animator>(true);
             bool wantPose = _socket != null && _model != null && GripOf(_applied).TwoHanded;
@@ -228,6 +229,9 @@ namespace GetOut.Interaction.Network
             if (!wantPose)
             {
                 ApplyBodyAlignedGrip();
+                // 빠루는 그 위에 <b>1인칭 각도</b>를 덧씌운다(사용자 요청 2026-09-22 "3인칭 손에 든 모습을
+                // 1인칭처럼"). 휘두르는 동안·쓰러진 동안은 손 뼈를 그대로 따라간다 — ApplyFirstPersonMirror 주석.
+                ApplyFirstPersonMirror();
             }
 
             EnsureIkRelay(animator);
@@ -265,6 +269,103 @@ namespace GetOut.Interaction.Network
         // 회전 없이 미끄러졌다(사용자 지적 2026-09-16).
         //
         // 그래서 소켓은 손 뼈에 그대로 둔다. 고칠 것은 축이 아니라 <b>각도</b>였다.
+        // <b>남의 화면의 방망이·빠루를 내 눈에 보이는 그대로 든다.</b>
+        //
+        // 1인칭 팔은 눈 기준 고정 자세라 도구가 늘 같은 각도로 서는데(방망이 곧게, 빠루 갈고리 위), 3인칭은
+        // 애니메이션 손 뼈에 매달려 그 각도가 다르다 — 빠루가 가슴 앞에 사선으로 눕고 방망이가 뒤로 기운다
+        // (사용자 지적 2026-09-22 "빠루랑 방망이 1인칭은 좋은데 3인칭은 뭔가 좀 안 맞음"). 종류별 각도를 손으로
+        // 맞추는 대신 <b>1인칭 손의 회전을 그대로 옮긴다</b>: 1인칭 손이 눈 기준으로 갖는 회전(아래 상수, 실측)을
+        // 몸 기준으로 소켓에 박고 그립도 1인칭 값을 쓰면, 서서 앞을 볼 때 두 화면이 같은 방향이 된다.
+        //
+        // <b>두 때는 손 뼈를 따른다.</b> 휘두르는 동안 소켓을 몸에 못 박으면 손목이 돌아도 도구가 안 돌아
+        // 미끄러진다(2026-09-16 지적) — 공격 순번이 오르면 회복 시간만큼 놓는다. 쓰러졌을 때(기절·수면·무력화)도
+        // 몸 뿌리는 서 있으므로 못 박으면 도구만 수직으로 남아 <b>허공에 뜬다</b>(사용자 지적 2026-09-22 "왜 도구가
+        // 둥둥 떠다닐까") — 손을 따라 같이 눕는다. 전환은 0.15초로 섞어 툭 튀지 않게 한다.
+        //
+        // 상수는 2026-09-22 실측(프라이팬·방망이 동일, 1인칭 손 자세가 종류를 안 탄다).
+        private static readonly Quaternion FirstPersonHandInEye = Quaternion.Euler(288.41f, 18.43f, 147.90f);
+        private const float MirrorBlendSeconds = 0.15f;
+        private const float MirrorSwingMinSeconds = 0.25f;
+        private const float MirrorSwingMaxSeconds = 0.8f;
+        private float _mirrorWeight;
+        private float _mirrorSwingUntil = -1f;
+        private byte _mirrorLastAttack;
+        private bool _mirrorHasAttack;
+        private IIncapacitationQuery _incapacitation;
+
+        // 빠루만이다. 방망이도 넣어 봤는데 사용자 결정(2026-09-23)으로 뺐다 — 3인칭 방망이는 예전 각도 그대로 둔다.
+        private static bool MirrorsFirstPerson(HeldItemKind kind)
+            => kind == HeldItemKind.Crowbar;
+
+        private void ApplyFirstPersonMirror()
+        {
+            if (!MirrorsFirstPerson(_applied))
+            {
+                _mirrorWeight = 0f;
+                return;
+            }
+            TrackMirrorSwing();
+            if (_incapacitation == null)
+            {
+                _incapacitation = GetComponent<IIncapacitationQuery>();
+            }
+            bool down = _incapacitation != null
+                && _incapacitation.TryGetIncapacitation(out IncapacitationKind kind)
+                && kind != IncapacitationKind.None;
+            bool swinging = Time.time < _mirrorSwingUntil;
+            float target = swinging || down ? 0f : 1f;
+            _mirrorWeight = MirrorBlendSeconds > 0f
+                ? Mathf.MoveTowards(_mirrorWeight, target, Time.deltaTime / MirrorBlendSeconds)
+                : target;
+            // 1인칭 손 위의 원본은 이미 1인칭 그 자체다 — 진짜 손 위에 있을 때(남의 화면)만 옮긴다.
+            if (!HasFirstPersonHand)
+            {
+                MirrorFirstPerson(_socket, _model);
+            }
+            // 그림자 쌍둥이는 언제나 진짜 손이다(내 그림자도 남이 보는 것과 같아야 한다).
+            MirrorFirstPerson(_shadowSocket, _shadowModel);
+        }
+
+        private void MirrorFirstPerson(Transform socket, GameObject model)
+        {
+            if (socket == null || model == null)
+            {
+                return;
+            }
+            Grip tp = GripOf(_applied);
+            if (!FirstPersonGripOf(_applied, out Grip fp))
+            {
+                fp = tp;
+            }
+            Quaternion pinned = transform.rotation * FirstPersonHandInEye;
+            socket.rotation = Quaternion.Slerp(socket.rotation, pinned, _mirrorWeight);
+            Vector3 tpPos = new Vector3(tp.LocalPosition.x, 0f, tp.LocalPosition.z);
+            Vector3 fpPos = new Vector3(fp.LocalPosition.x, 0f, fp.LocalPosition.z);
+            model.transform.localRotation = Quaternion.Slerp(Quaternion.Euler(tp.LocalEuler), Quaternion.Euler(fp.LocalEuler), _mirrorWeight);
+            model.transform.localPosition = Vector3.Lerp(tpPos, fpPos, _mirrorWeight);
+        }
+
+        // 공격 순번이 오르면(그 무기로) 회복 시간만큼 「휘두르는 중」으로 본다 — FirstPersonArmsView.TrackAttack 과 같은 읽기.
+        private void TrackMirrorSwing()
+        {
+            byte now = _state.AttackSequence;
+            if (!_mirrorHasAttack)
+            {
+                _mirrorLastAttack = now;
+                _mirrorHasAttack = true;
+                return;
+            }
+            if (now == _mirrorLastAttack)
+            {
+                return;
+            }
+            _mirrorLastAttack = now;
+            if (_state.AttackWeapon == _applied)
+            {
+                _mirrorSwingUntil = Time.time + Mathf.Clamp(_state.AttackRecoverySeconds, MirrorSwingMinSeconds, MirrorSwingMaxSeconds);
+            }
+        }
+
         private void ApplyBodyAlignedGrip()
         {
             ApplyBodyAlignedGrip(_socket, _model);
@@ -353,8 +454,7 @@ namespace GetOut.Interaction.Network
         // 매 프레임 다시 넣는다 — 손이 움직이면 소켓이 그 손을 따라가 버리기 때문이다.
         private void CenterShadowSocketBetweenHands(Animator animator)
         {
-            if (_shadowSocket == null || _applied != HeldItemKind.MoneyBag
-                || animator == null || !animator.isHuman)
+            if (_applied != HeldItemKind.MoneyBag || animator == null || !animator.isHuman)
             {
                 return;
             }
@@ -364,8 +464,18 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            _shadowSocket.position = (right.position + left.position) * 0.5f
-                + transform.up * MoneyBagShadowLift;
+            Vector3 center = (right.position + left.position) * 0.5f + transform.up * MoneyBagShadowLift;
+            if (_shadowSocket != null)
+            {
+                _shadowSocket.position = center;
+            }
+            // <b>남의 화면의 원본도 같은 자리다.</b> 진짜 손 위에 있을 때(1인칭 손으로 안 옮겨 갔을 때) 원본은 오른손에
+            // 그대로 매달려 자루가 오른쪽 허벅지 옆에 붙었다 — 그림자 쌍둥이만 가운데로 보내고 원본은 빠져 있었다
+            // (사용자 지적 2026-09-22). 1인칭 손 위의 원본은 PoseMoneyBag 이 소켓을 옮기므로 건드리지 않는다.
+            if (_socket != null && !HasFirstPersonHand)
+            {
+                _socket.position = center;
+            }
         }
 
         // 자루를 두 손보다 <b>위로</b> 올려 두는 양(m, 3인칭).
@@ -795,6 +905,22 @@ namespace GetOut.Interaction.Network
             _hiddenApplied = null;   // 새 모형이니 1인칭 처리를 반드시 다시 건다
             _settleHidden = null;
             ApplyFirstPersonVisibility();
+        }
+
+        // <b>숨은 러너의 사본은 그리지 않는다</b>(에디터 멀티피어). Fusion 은 스폰 때 있던 렌더러에만 가시성
+        // 링크를 달아서, 런타임에 만든 이 모형은 숨은 러너 것도 그대로 그려졌다 — 기절 촬영에서 서 있는 사본의
+        // 도구가 누운 몸 옆 허공에 떠 보인 것이 그것이다(2026-09-22, 감사 F1). 빌드는 러너가 하나라 무관하다.
+        private void ApplyRunnerVisibility()
+        {
+            bool hidden = _networkObject != null && _networkObject.Runner != null && !_networkObject.Runner.GetVisible();
+            if (_model != null && _model.activeSelf == hidden)
+            {
+                _model.SetActive(!hidden);
+            }
+            if (_shadowModel != null && _shadowModel.activeSelf == hidden)
+            {
+                _shadowModel.SetActive(!hidden);
+            }
         }
 
         // 1인칭에서 이 도구를 숨길지 가른다.
@@ -1272,9 +1398,15 @@ namespace GetOut.Interaction.Network
                 // SupportLocal.x 는 0 이다(0.03 → 0, 2026-09-20). 그 값이 왼손을 오른손보다 4cm 낮게
                 // 놓아 두 팔이 어긋나 보였다(사용자 요청: "왼손 오른손 완벽 대칭"). 자루를 가운데 두고
                 // 두 손이 같은 높이에서 좌우로만 갈라서게, 가로 간격(y)만 남긴다.
+                //
+                // <b>y·z 를 배 앞으로 당겼다</b>(사용자 지적 2026-09-22 "돈주머니도 1인칭은 괜찮은데 3인칭이 영…").
+                // (-0.75, 0.45)는 어깨에서 팔 길이의 0.87배라 팔이 거의 펴진 채 <b>허벅지 옆에 늘어뜨린</b> 모양이었다 —
+                // 1인칭은 자루를 배 앞에서 두 손으로 안는다(FirstPersonArmsView.PoseMoneyBag). 어깨 아래 0.41·앞 0.62
+                // (합 0.80)이면 팔꿈치가 굽고 두 손이 배 앞에 온다. 실측(2026-09-22): 어깨 가운데 0.68m, 팔 0.32m →
+                // 손 높이 약 0.55m(배), 앞 0.20m.
                 case HeldItemKind.MoneyBag:
                     return new Grip(new Vector3(0f, 0.06f, 0.04f), Vector3.zero, 1f,
-                        new Vector3(0.41f, -0.75f, 0.45f),
+                        new Vector3(0.41f, -0.41f, 0.62f),
                         new Vector3(0f, -0.22f, 0f));
                 // 야구방망이 — 손잡이가 +X 쪽(얇은 끝)이라 +90 이다. -90 이면 굵은 타격부를 쥔다.
                 // 0.8 × 0.9 × 1.22 = 약 0.88m.
