@@ -725,6 +725,9 @@ namespace GetOut.Interaction.Network
             // 입력 권한자의 입력만 도착한다(Host는 전원 것을 받는다).
             if (GetInput(out PlayerInputData input))
             {
+                // 늦게 오는 틱의 빈자리를 이 값으로 메운다(RunnerCallbackRelay.OnInputMissing) — 클라이언트가 걷다가
+                // 뒤로 잡아당겨지던 것. Host 갈래라 전원 것을 적는다.
+                LastInputCache.Remember(Runner, Object.InputAuthority, in input);
                 ProcessInput(in input);
             }
             // 입력이 손·재고·잔탄을 바꿨을 수 있다(SetHand·HandleDrop·획득·HandleAttack). <b>같은 틱의 스냅샷</b>에
