@@ -1020,12 +1020,16 @@ namespace GetOut.Interaction.Network
             SetCollisionWith(in pending, pending.Tile, enabled);
         }
 
-        // 꺼진 콜라이더는 건너뛴다 — 유니티는 꺼진 짝에 IgnoreCollision 을 부르면 오류를 내고("Both colliders need to
-        // be activated"), 어차피 꺼질 때 무시 짝도 함께 지운다. 매달린 사람의 타일을 바닥붕괴가 껐거나 회수·소멸로
-        // 이 함정이 먼저 사라질 때 그 자리로 들어온다.
+        // 꺼진 콜라이더는 Physics.IgnoreCollision 만 건너뛴다 — 유니티는 꺼진 짝에 부르면 오류를 내고("Both colliders
+        // need to be activated"), 어차피 꺼질 때 무시 짝도 함께 지운다. 매달린 사람의 타일을 바닥붕괴가 껐거나 회수·
+        // 소멸로 이 함정이 먼저 사라질 때 그 자리로 들어온다.
+        //
+        // <b>KCC 무시 목록은 그 성질이 없다.</b> 콜라이더가 꺼져도 목록에 남고, 다시 켜지면 그대로 통과된다. 예전에는
+        // 꺼진 콜라이더를 통째로 건너뛰어 지우지 못했다 — 매달린 천장 타일을 바닥붕괴가 껐다가 회수로 되살리면 호스트의
+        // 그 사람만 바닥을 통과했다(감사 2026-09-28). 목록 정리는 켜짐 여부와 무관하게 먼저 한다.
         private static void SetCollisionWith(in PendingLaunchStun pending, Collider other, bool enabled)
         {
-            if (other == null || pending.Body == null || !other.enabled || !other.gameObject.activeInHierarchy)
+            if (other == null || pending.Body == null)
             {
                 return;
             }
@@ -1038,10 +1042,14 @@ namespace GetOut.Interaction.Network
                 {
                     kcc.Data.Ignores.Remove(other);
                 }
-                else
+                else if (other.enabled && other.gameObject.activeInHierarchy)
                 {
                     kcc.Data.Ignores.Add(kcc.Runner, other.GetComponentInParent<NetworkObject>(), other, true);
                 }
+            }
+            if (!other.enabled || !other.gameObject.activeInHierarchy)
+            {
+                return;
             }
             for (int i = 0; i < pending.Body.Length; i++)
             {

@@ -47,6 +47,8 @@ namespace GetOut.Player
         public bool SuspendGravity { get; private set; }
 
         private Vector3 LastGroundedPosition { get; set; }   // 낙하 복귀 지점. 접지 틱마다 갱신
+        private Vector3 PreviousGroundedPosition { get; set; } // 그 직전 안전 지점 — 마지막 지점이 구멍 위였을 때의 대안
+        private Vector3 SpawnGroundPosition { get; set; }      // 스폰 자리 — 마지막 보루
         private float GroundedStreak { get; set; }          // 연속 접지 시간
         private Vector3 CandidateGroundPos { get; set; }    // 이번 접지 구간의 시작 위치
         private bool lastOverGround;                        // 낙하 복귀(-93) 안전 지점 판정용
@@ -127,6 +129,8 @@ namespace GetOut.Player
             {
                 Stamina = settings.MaxStamina;
                 LastGroundedPosition = transform.position;
+                PreviousGroundedPosition = transform.position;
+                SpawnGroundPosition = transform.position;
             }
 
             lastFootstepPosition = transform.position;
@@ -317,6 +321,7 @@ namespace GetOut.Player
                     GroundedStreak += Runner.DeltaTime;
                     if (GroundedStreak >= settings.SafeGroundConfirmSeconds)
                     {
+                        if (LastGroundedPosition != CandidateGroundPos) PreviousGroundedPosition = LastGroundedPosition;
                         LastGroundedPosition = CandidateGroundPos;   // "1초 전에 서 있던 곳"이 안전 지점
                         GroundedStreak = 0f;                         // 다음 구간
                     }
@@ -353,9 +358,35 @@ namespace GetOut.Player
             return Runner.GetPhysicsScene().Raycast(origin, Vector3.down, length, ~0, QueryTriggerInteraction.Ignore);
         }
 
+        // <b>복귀 지점 밑에 바닥이 있는지 본다.</b> 최하층 바닥붕괴는 떨어질 곳이 없어 killFloorY 에서 되돌리는데,
+        // 마지막 안전 지점이 꺼진 타일 위(밟기 전 1초 이상 서 있던 자리)면 되돌아간 자리에서 다시 떨어져 회수 전까지
+        // 영원히 추락했다(감사 2026-09-28). 마지막 지점 → 그 직전 지점 → 스폰 자리 순으로, 발밑 6m 안에 실체가 있는
+        // 첫 자리로 간다. 꺼진 타일은 레이에 안 잡히므로 구멍은 저절로 걸러진다.
+        private static readonly RaycastHit[] FallProbeHits = new RaycastHit[16];
+
+        private bool HasFloorBelow(Vector3 point)
+        {
+            PhysicsScene physics = Runner.GetPhysicsScene();
+            int count = physics.Raycast(point + Vector3.up * 0.6f, Vector3.down, FallProbeHits, 6f, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider hit = FallProbeHits[i].collider;
+                if (hit == null || !hit.enabled || hit.transform.IsChildOf(transform)) continue;
+                return true;
+            }
+            return false;
+        }
+
+        private Vector3 PickRecoveryPoint()
+        {
+            if (HasFloorBelow(LastGroundedPosition)) return LastGroundedPosition;
+            if (HasFloorBelow(PreviousGroundedPosition)) return PreviousGroundedPosition;
+            return SpawnGroundPosition;
+        }
+
         private void RecoverFromFall()
         {
-            Vector3 target = LastGroundedPosition + Vector3.up * 0.5f;
+            Vector3 target = PickRecoveryPoint() + Vector3.up * 0.5f;
             Debug.LogWarning($"[Fall] Y {transform.position.y:F1} 추락 — {target}로 복귀. 씬에 바닥/스폰 포인트 확인 필요");
             kcc.SetPosition(target, true);   // 순간이동 — 보간을 끊는다
             kcc.SetDynamicVelocity(Vector3.zero);

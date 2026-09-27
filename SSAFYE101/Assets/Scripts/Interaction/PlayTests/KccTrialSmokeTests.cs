@@ -534,6 +534,7 @@ namespace GetOut.PlayTests
             // 11. 마취총(집주인→도둑: 수면) · 테이저(도둑→집주인: 무력화)
             {
                 Vector3 a = Hall + new Vector3(0f, 0f, 5f), b = Hall + new Vector3(0f, 0f, 9f);
+                yield return WaitUntil(() => !_ctx.LaunchHang.IsInFlight(_thiefId, _ctx.MatchElapsedSeconds) && !thiefHealth.TryGetIncapacitation(out _), 15f, "thief landed and recovered before weapons");
                 Teleport(_me, a); Teleport(_thief, b);
                 yield return new WaitForSeconds(0.6f);
                 LookAt(_me, _thief.transform.position + Vector3.up * 1.0f);
@@ -541,7 +542,10 @@ namespace GetOut.PlayTests
                 Call(myRelay, "HostHoldSlot", 1);
                 Call(thiefRelay, "HostHoldSlot", 1);
                 yield return new WaitForSeconds(0.5f);
-                Note("weapons: me slot=" + myRelay.HeldSlot + "/" + myRelay.HeldEquipmentKind + " thief slot=" + thiefRelay.HeldSlot + "/" + thiefRelay.HeldEquipmentKind);
+                Note("weapons: me slot=" + myRelay.HeldSlot + "/" + myRelay.HeldEquipmentKind + " thief slot=" + thiefRelay.HeldSlot + "/" + thiefRelay.HeldEquipmentKind
+                    + " thief at " + _thief.transform.position.ToString("F2") + " grounded=" + thiefKcc.FixedData.IsGrounded + " inc=" + (thiefHealth.TryGetIncapacitation(out IncapacitationKind k0) ? k0.ToString() : "None"));
+                var victim = Call(myRelay, "FindRangedVictim", _ctx.WeaponRule.Settings.RangeFor(EquipmentKind.TranquilizerGun)) as NetworkObject;
+                Note("  ranged victim = " + (victim != null ? victim.name : "null"));
                 Call(myRelay, "HandleFire");
                 yield return new WaitForSeconds(0.5f);
                 bool asleep = thiefHealth.TryGetIncapacitation(out IncapacitationKind k1);
@@ -721,6 +725,7 @@ namespace GetOut.PlayTests
                 if (ko)
                 {
                     _ctx.Equipment.GrantCableTies(_meId, 1);
+                    int tiesBefore = _ctx.Equipment.CableTieCount(_meId);
                     NetworkRestraintAuthority restraint = _thief.GetComponent<NetworkRestraintAuthority>();
                     Check(restraint != null, "도둑에 속박 어댑터가 있다");
                     if (restraint != null)
@@ -736,7 +741,7 @@ namespace GetOut.PlayTests
                         yield return WaitUntil(() => restraint.IsRestrained, 6f, "restrain hold");
                         Note("restrained=" + restraint.IsRestrained + " ties left=" + _ctx.Equipment.CableTieCount(_meId));
                         Check(restraint.IsRestrained, "케이블타이로 묶인다");
-                        Check(_ctx.Equipment.CableTieCount(_meId) == 0, "케이블타이가 소모된다");
+                        Check(_ctx.Equipment.CableTieCount(_meId) == tiesBefore - 1, "케이블타이가 하나 소모된다 (" + tiesBefore + "→" + _ctx.Equipment.CableTieCount(_meId) + ")");
                     }
                 }
             }

@@ -238,7 +238,7 @@ namespace GetOut.Interaction.Network
             Vector3 center = new Vector3(tileBounds.center.x, (tileBounds.max.y + bottom) * 0.5f, tileBounds.center.z);
             Vector3 halfExtents = new Vector3(tileBounds.extents.x, (tileBounds.max.y - bottom) * 0.5f, tileBounds.extents.z);
             int count = PhysicsBufferWatch.Check(Runner.GetPhysicsScene().OverlapBox(center, halfExtents, CompanionHits, Quaternion.identity, ~0,
-                QueryTriggerInteraction.Ignore), 16, "바닥 동반 조각 수집");
+                QueryTriggerInteraction.Ignore), CompanionHits.Length, "바닥 동반 조각 수집");
             var kept = new System.Collections.Generic.List<Collider>();
             for (int i = 0; i < count; i++)
             {
@@ -250,7 +250,9 @@ namespace GetOut.Interaction.Network
             return kept.ToArray();
         }
 
-        private static readonly Collider[] CompanionHits = new Collider[16];
+        // 256 — 타일·슬래브·이웃·바운스 널빤지 실체(칸당 20개 남짓)·아바타까지 들어온다. 16 은 잘려서 슬래브가 피어마다
+        // 다르게 남았다(감사 2026-09-28). CollapseFootprint 와 같은 크기.
+        private static readonly Collider[] CompanionHits = new Collider[256];
 
         // 조각의 렌더러 — 조각은 슬래브를 쪼갠 단순 큐브라 자기 자신과 자식이면 충분하다.
         private static Renderer[] CollectCompanionRenderers(Collider[] companions)
