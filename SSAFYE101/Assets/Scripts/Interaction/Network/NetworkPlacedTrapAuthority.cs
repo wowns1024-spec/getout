@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using Fusion;
+using Fusion.Addons.KCC;
 using GetOut.Core;
 using UnityEngine;
 
@@ -864,6 +865,13 @@ namespace GetOut.Interaction.Network
             }
             Vector3 now = avatar.transform.position;
             Vector3 target = new Vector3(cell.bounds.center.x, now.y, cell.bounds.center.z);
+            // KCC 아바타(feat/kcc-trial) — 순간이동은 KCC 가 제 복제 상태·보간까지 함께 옮긴다. 껐다 켤 컨트롤러가 없다.
+            KCC kcc = avatar.GetComponent<KCC>();
+            if (kcc != null)
+            {
+                kcc.SetPosition(target, true);
+                return;
+            }
             CharacterController controller = avatar.GetComponent<CharacterController>();
             NetworkTransform networkTransform = avatar.GetComponent<NetworkTransform>();
             bool wasEnabled = controller != null && controller.enabled;
@@ -970,7 +978,7 @@ namespace GetOut.Interaction.Network
 
         private static Vector3 HeadOf(NetworkObject avatar)
         {
-            Collider body = avatar.GetComponent<Collider>();
+            Collider body = avatar.GetComponentInChildren<Collider>();   // KCC 아바타는 몸 콜라이더가 자식(KCCCollider)이다
             float top = body != null ? body.bounds.max.y : avatar.transform.position.y + 2f;
             Vector3 anchor = avatar.transform.position;
             return new Vector3(anchor.x, top, anchor.z);
@@ -1020,6 +1028,20 @@ namespace GetOut.Interaction.Network
             if (other == null || pending.Body == null || !other.enabled || !other.gameObject.activeInHierarchy)
             {
                 return;
+            }
+            // KCC 아바타(feat/kcc-trial) — KCC 는 제 질의로 움직여 Physics.IgnoreCollision 을 안 본다. 제 무시 목록에
+            // 넣어야 천장 타일·널빤지·함정 몸통을 통과한다. 몸 콜라이더(KCCCollider)의 부모가 KCC 다.
+            KCC kcc = pending.Body.Length > 0 && pending.Body[0] != null ? pending.Body[0].GetComponentInParent<KCC>() : null;
+            if (kcc != null)
+            {
+                if (enabled)
+                {
+                    kcc.Data.Ignores.Remove(other);
+                }
+                else
+                {
+                    kcc.Data.Ignores.Add(kcc.Runner, other.GetComponentInParent<NetworkObject>(), other, true);
+                }
             }
             for (int i = 0; i < pending.Body.Length; i++)
             {
@@ -1610,10 +1632,12 @@ namespace GetOut.Interaction.Network
             // 계산은 코어(TrapKnockbackGeometry)가 한다 — 여기서는 트랜스폼에서 실측값만 읽는다.
             // 설치면 법선은 로컬 위쪽이다: 설치 자세가 그렇게 맞춘다(TrapSiteProbe.SurfaceRotation).
             CharacterController controller = victim.GetComponent<CharacterController>();
+            KCC kcc = victim.GetComponent<KCC>();
+            Vector3 velocity = controller != null ? controller.velocity : (kcc != null ? kcc.Data.RealVelocity : Vector3.zero);
             return TrapKnockbackGeometry.ResolveOrigin(
                 origin,
                 victim.position,
-                controller != null ? controller.velocity : Vector3.zero,
+                velocity,
                 victim.forward,
                 transform.position,
                 transform.up);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Fusion;
+using Fusion.Addons.KCC;
 using GetOut.Core;
 using GetOut.Network;
 using UnityEngine;
@@ -575,7 +576,7 @@ namespace GetOut.Interaction.Network
                     }
                     _passBody = kept.ToArray();
                 }
-                Collider self = GetComponent<Collider>();
+                Collider self = GetComponentInChildren<Collider>();   // KCC 아바타는 몸 콜라이더가 자식이다
                 float feet = transform.position.y;
                 float top = self != null ? self.bounds.max.y : feet + 2f;
                 // <b>발밑은 절대 건드리지 않는다.</b> 상자를 발 아래까지 잡으면 서 있는 바닥까지 통과해
@@ -624,18 +625,37 @@ namespace GetOut.Interaction.Network
                     }
                     _passIgnored.Add(found);
                 }
+                // KCC 아바타(feat/kcc-trial) — KCC 는 Physics.IgnoreCollision 을 안 보므로 제 무시 목록에 넣는다. 목록은
+                // 복제되지 않고 틱 이력에서 되감기므로, 매 틱 전부 다시 넣어(있으면 그대로) 되감김 뒤에도 빠지지 않게 한다.
+                KCC kccPass = GetComponent<KCC>();
+                if (kccPass != null)
+                {
+                    for (int i = 0; i < _passIgnored.Count; i++)
+                    {
+                        Collider ignored = _passIgnored[i];
+                        if (ignored != null)
+                        {
+                            kccPass.Data.Ignores.Add(kccPass.Runner, ignored.GetComponentInParent<NetworkObject>(), ignored, true);
+                        }
+                    }
+                }
                 return;
             }
             if (_passIgnored.Count == 0)
             {
                 return;
             }
+            KCC kccRestore = GetComponent<KCC>();
             for (int i = 0; i < _passIgnored.Count; i++)
             {
                 Collider other = _passIgnored[i];
                 if (other == null || _passBody == null)
                 {
                     continue;
+                }
+                if (kccRestore != null)
+                {
+                    kccRestore.Data.Ignores.Remove(other);
                 }
                 for (int b = 0; b < _passBody.Length; b++)
                 {
@@ -680,6 +700,17 @@ namespace GetOut.Interaction.Network
             if (_passBody == null)
             {
                 return;
+            }
+            KCC kcc = GetComponent<KCC>();
+            if (kcc != null)
+            {
+                for (int i = 0; i < _passIgnored.Count; i++)
+                {
+                    if (_passIgnored[i] != null)
+                    {
+                        kcc.Data.Ignores.Add(kcc.Runner, _passIgnored[i].GetComponentInParent<NetworkObject>(), _passIgnored[i], true);
+                    }
+                }
             }
             for (int i = 0; i < _passIgnored.Count; i++)
             {
