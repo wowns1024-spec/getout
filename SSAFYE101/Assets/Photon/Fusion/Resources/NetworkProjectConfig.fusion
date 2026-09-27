@@ -98,7 +98,8 @@
         "Assembly-CSharp-firstpass",
         "GetOut.Network",
         "GetOut.Interaction.Network",
-        "GetOut.Player"
+        "GetOut.Player",
+        "Fusion.Addons.KCC"
     ],
     "UseSerializableDictionary": true,
     "NullChecksForNetworkedProperties": true,
