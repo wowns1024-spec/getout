@@ -2630,9 +2630,11 @@ namespace GetOut.Interaction.Network
             // 감지 구를 토큰 크기로 재우고 감지를 자식 상자에 넘겨서, 이 규칙만 두면 조준이 맞을
             // 콜라이더가 없어져 회수가 안 됐다(사용자 지적 2026-09-21). 옵트인이라 표시를 붙이지 않은
             // 밀가루 기둥·주먹 타격 구역은 예전 그대로 빠진다.
-            if (candidate.Interactable == InteractableKind.PlacedTrap
-                && candidate is Component trapRoot && trapRoot.gameObject != collider.gameObject
-                && collider.GetComponent<TrapPickupVolume>() == null)
+            // 설치된 함정은 <b>회수 상자(TrapPickupVolume)만</b> 조준 대상이다. 예전에는 뿌리에 붙은 감지 트리거 구도 세서,
+            // 슬라임(1.38)·밀가루(1.15) 같은 큰 구 옆에 서면 시선이 그 구를 먼저 지나 엉뚱한 함정이 잡혔다(사용자 실기
+            // 2026-09-27 "천장 밀가루를 회수하려는데 발밑 슬라임이 회수된다"). 상자는 스폰 때 모든 함정에 생긴다
+            // (NetworkPlacedTrapAuthority.EnsurePickupVolume).
+            if (candidate.Interactable == InteractableKind.PlacedTrap && collider.GetComponent<TrapPickupVolume>() == null)
             {
                 return null;
             }
