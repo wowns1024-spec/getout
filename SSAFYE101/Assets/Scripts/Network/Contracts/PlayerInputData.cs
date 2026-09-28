@@ -57,6 +57,16 @@ namespace GetOut.Network
         /// 절대 각도를 그대로 받으면 클라이언트가 한계 밖 값을 보낼 수 있다.
         /// </summary>
         public Vector2 LookDelta;
+        /// <summary>
+        /// <b>절대 시선 각도</b>(2026-09-28, 시선 잡아당김 대책). 클라이언트가 누적해 둔 요·피치를 그대로 싣는다.
+        /// 변화량(LookDelta)만 보내면 입력이 안 온 틱의 회전량이 Host 에서 영영 사라져, 다음 스냅샷에서
+        /// 시선이 뒤로 당겨졌다 다시 도는 떨림이 났다(실기 입력 누락 초당 ~7틱). 절대 각도는 누락 틱이 있어도
+        /// 다음 입력에서 같은 값으로 수렴하므로 되감김이 보이지 않는다. 상하 한계는 Host 가 다시 clamp 한다.
+        /// AbsoluteLook 이 false 면(하네스·옛 어댑터) 예전대로 LookDelta 를 누적한다.
+        /// </summary>
+        public float LookYaw;
+        public float LookPitch;
+        public NetworkBool AbsoluteLook;
 
         /// <summary>
         /// 눌린 버튼. 비트 하나가 버튼 하나다.

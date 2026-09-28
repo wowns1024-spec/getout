@@ -75,7 +75,9 @@ namespace GetOut.Interaction.Network
         // 치므로, 상자 한 변이 3m 면 <b>실제로 걸리는 넓이는 4m</b> — 구멍과 같아져 꼭짓점을 밟아도
         // 터졌다(사용자 실측 2026-09-20 "꼭짓점 밟으니 터지던데"). 느껴지는 3m 를 만들려면 상자는
         // 3 − 2×0.5 = 2m, 즉 4m 구멍의 <b>0.5</b> 다.
-        [SerializeField, Range(0.1f, 1f)] private float _collapseTriggerFillRatio = 0.5f;
+        // 0.75 — 4m 구멍이면 3m 상자, 캡슐 반경 0.5 를 더해 구멍 전체가 감지된다. 0.5 는 한가운데 3m 만 잡아 가장자리
+        // 0.5m 띠를 밟으면 안 터졌다(FloorCollapseView.FitTriggerToHole 의 의도 "구멍 전체를 밟으면"과 어긋남, 2026-09-28).
+        [SerializeField, Range(0.1f, 1f)] private float _collapseTriggerFillRatio = 0.75f;
 
         public float CollapseTriggerFillRatio => _collapseTriggerFillRatio;
         [SerializeField] private float _bounceCeilingHoleMeters = 2f;

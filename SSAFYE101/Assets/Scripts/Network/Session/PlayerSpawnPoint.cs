@@ -273,13 +273,31 @@ namespace GetOut.Network
             // 원인을 엉뚱한 데서 찾게 된다.
             var controller = prefab.GetComponentInChildren<CharacterController>();
 
-            if (controller == null) { return false; }
+            if (controller != null)
+            {
+                capsuleHeight = controller.height;
+                capsuleCenterY = controller.center.y;
+                radius = controller.radius;
+                return true;
+            }
 
-            capsuleHeight = controller.height;
-            capsuleCenterY = controller.center.y;
-            radius = controller.radius;
+            // KCC 아바타(feat/kcc-trial) — 캡슐 치수는 KCC 컴포넌트의 설정(_settings.Height/Radius)에 있고, 캡슐은
+            // 발(피벗)에서 위로 선다(중심 = 높이의 절반). 어셈블리 참조 없이 직렬화 필드로 읽는다 — 이 함수는
+            // 에디터 전용이다.
+            foreach (var component in prefab.GetComponentsInChildren<Component>(true))
+            {
+                if (component == null || component.GetType().Name != "KCC") { continue; }
+                var serialized = new UnityEditor.SerializedObject(component);
+                var height = serialized.FindProperty("_settings.Height");
+                var kccRadius = serialized.FindProperty("_settings.Radius");
+                if (height == null || kccRadius == null) { continue; }
+                capsuleHeight = height.floatValue;
+                capsuleCenterY = height.floatValue * 0.5f;
+                radius = kccRadius.floatValue;
+                return true;
+            }
 
-            return true;
+            return false;
 #else
             return false;
 #endif

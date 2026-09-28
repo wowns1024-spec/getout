@@ -1,4 +1,5 @@
 using Fusion;
+using Fusion.Addons.KCC;
 using GetOut.Core;
 using GetOut.Network;
 using UnityEngine;
@@ -91,9 +92,11 @@ namespace GetOut.Player
         // 다시 서자 3인칭이 이겼고, 몸은 ShadowsOnly라 안 보이고 팔만 떴다).
         // 그래서 3인칭 Camera는 캐싱하지도 건드리지도 않는다.
         private Camera firstPersonCamera;
+        private KCC kcc;   // 있으면 yaw 는 KCC 가 몸에 싣는다(feat/kcc-trial) — 없으면 예전대로 transform 에 직접
 
         public override void Spawned()
         {
+            kcc = GetComponent<KCC>();
 
             health = GetComponent<PlayerHealthController>();// 가드 밖 — 모든 아바타에서
             // 완충이 더할 기준 자리(-486). <b>흔들리기 전에</b> 잡아 둔다 — 한 번이라도 오프셋을
@@ -104,6 +107,10 @@ namespace GetOut.Player
             }
             // 내 아바타인지 판정
             isMyAvatar = Object.HasInputAuthority;
+            if (isMyAvatar)
+            {
+                PlayerInputAdapter.SeedLook(Yaw, Pitch);   // 절대 시선의 출발점을 스폰 각도에 맞춘다
+            }
             mySceneHandle = gameObject.scene.handle;   // -306: 파괴 후에도 쓸 수 있게 미리 저장
 
             // GetComponent는 비활성 오브젝트에서도 답한다 — 프리팹 상태와 무관하게 잡힌다
@@ -192,17 +199,42 @@ namespace GetOut.Player
                 //수면 중 시점도 고정 (GAME_RULES: 테이저는 회전 허용) — 조회 계약 자가 소비
                 bool lookBlocked = health != null && health.TryGetIncapacitation(out IncapacitationKind kind) && HealthRules.BlocksLook(kind);
 
-                LookIntent intent = PlayerInputMapper.ToLookIntent(data);
-                LookState state = new LookState(Pitch, Yaw);
-                // 감도는 PlayerInputAdapter.CollectInput에서 이미 곱해져 들어온다 — 여기서는 1f (이중 적용 방지)
-                LookState next = PlayerLookCalculator.Apply(state, intent, 1f, settings.MinPitch, settings.MaxPitch,lookBlocked);
-                
-                Pitch = next.Pitch;
-                Yaw = next.Yaw;
+                if (data.AbsoluteLook)
+                {
+                    // 절대 각도(PlayerInputData.LookYaw 주석). 차단 중이면 안 받고, 대신 어댑터를 지금 각도로 되돌려 둬
+                    // 풀리는 순간 시선이 누적된 값으로 튀지 않게 한다.
+                    if (!lookBlocked)
+                    {
+                        Pitch = Mathf.Clamp(data.LookPitch, settings.MinPitch, settings.MaxPitch);
+                        Yaw = data.LookYaw;
+                    }
+                    else if (isMyAvatar && Runner.IsForward)
+                    {
+                        PlayerInputAdapter.SeedLook(Yaw, Pitch);
+                    }
+                }
+                else
+                {
+                    LookIntent intent = PlayerInputMapper.ToLookIntent(data);
+                    LookState state = new LookState(Pitch, Yaw);
+                    // 감도는 PlayerInputAdapter.CollectInput에서 이미 곱해져 들어온다 — 여기서는 1f (이중 적용 방지)
+                    LookState next = PlayerLookCalculator.Apply(state, intent, 1f, settings.MinPitch, settings.MaxPitch,lookBlocked);
+                    Pitch = next.Pitch;
+                    Yaw = next.Yaw;
+                }
 
             }
             // if 블록 밖에서 트랜스폼 적용
-            transform.localRotation = Quaternion.Euler(0f, Yaw, 0f);
+            if (kcc != null)
+            {
+                // KCC 가 이번 틱 이동에 이 yaw 를 쓰고(PlayerMovementController 가 뒤에서 ManualFixedUpdate), 렌더에서는
+                // 틱 사이를 보간해 몸에 싣는다. 여기서 transform 을 직접 돌리면 KCC 가 되돌린다.
+                kcc.SetLookRotation(Pitch, Yaw);
+            }
+            else
+            {
+                transform.localRotation = Quaternion.Euler(0f, Yaw, 0f);
+            }
             cameraTransform.localRotation = Quaternion.Euler(Pitch, 0f, 0f);
             if (thirdPersonCameraTransform != null)
                 thirdPersonCameraTransform.localRotation = Quaternion.Euler(Pitch, 0f, 0f);

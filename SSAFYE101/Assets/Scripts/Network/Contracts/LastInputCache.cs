@@ -21,6 +21,9 @@ namespace GetOut.Network
     /// </summary>
     public static class LastInputCache
     {
+        // 입력이 안 온 틱 수 — Host 가 마지막 입력을 재사용한 횟수. 잡아당김 원인 가르기용 계측(PlayerMovementController 가 1초마다 찍는다).
+        public static int MissingTicks;
+
         private static readonly Dictionary<NetworkRunner, Dictionary<PlayerRef, PlayerInputData>> ByRunner =
             new Dictionary<NetworkRunner, Dictionary<PlayerRef, PlayerInputData>>();
 

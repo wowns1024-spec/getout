@@ -35,6 +35,22 @@ namespace GetOut.Player
         //         private Vector2 lookAccumulated;
         //         jumpQueued 옆에 두면 성격이 같아 읽기 좋다
         private Vector2 lookAccumulated;
+        // 절대 시선(PlayerInputData.LookYaw/LookPitch 주석). 스폰·시선 차단 중에는 PlayerLookController 가 SeedLook 으로 맞춘다.
+        private float absYaw;
+        private float absPitch;
+        private static PlayerInputAdapter active;
+
+        private void Awake()
+        {
+            active = this;
+        }
+
+        public static void SeedLook(float yaw, float pitch)
+        {
+            if (active == null) return;
+            active.absYaw = yaw;
+            active.absPitch = pitch;
+        }
 
         // 액션은 공용 에셋 객체라 아바타 5개가 같은 인스턴스를 공유한다(-306).
         // OnEnable/OnDisable로 켜고 끄면 남의 아바타가 디스폰될 때 내 입력까지 꺼진다.
@@ -101,7 +117,11 @@ namespace GetOut.Player
 
             //마우스 델타를 매 프레임 누적
             //         lookAccumulated += lookAction.action.ReadValue<Vector2>();
-            lookAccumulated += lookAction.action.ReadValue<Vector2>();
+            Vector2 lookDelta = lookAction.action.ReadValue<Vector2>();
+            lookAccumulated += lookDelta;
+            // 절대 각도도 같은 감도·같은 부호 규칙으로 누적한다(PlayerLookCalculator.Apply 와 동일: yaw += x, pitch -= y).
+            absYaw += lookDelta.x * settings.Sensitivity;
+            absPitch = Mathf.Clamp(absPitch - lookDelta.y * settings.Sensitivity, settings.MinPitch, settings.MaxPitch);
         }
 
         // J1 의 OnInput 콜백이 이 메서드를 호출한다.
@@ -120,6 +140,9 @@ namespace GetOut.Player
             // 시선 회전 — Update()에서 누적한 값을 사용한다.
             // 계약상 감도가 이미 곱해진 값을 보내야 하므로 여기서 곱한다.
             data.LookDelta = lookAccumulated * settings.Sensitivity;
+            data.LookYaw = absYaw;
+            data.LookPitch = absPitch;
+            data.AbsoluteLook = true;
             // 버튼 채우기
             //   Jump 만 큐 (틱 사이 짧은 탭 보존이 필요한 순간 입력)
             //   나머지는 현재 눌림 상태 그대로 — 즉시형 판정은 소비자가

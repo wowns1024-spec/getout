@@ -55,7 +55,9 @@ namespace GetOut.Interaction.Network
 
         private static bool IsPlayer(Collider other)
         {
-            return other.GetComponent<CharacterController>() != null;
+            // CC 아바타는 루트의 CharacterController, KCC 아바타(feat/kcc-trial)는 자식 KCCCollider 로 닿는다.
+            return other.GetComponent<CharacterController>() != null
+                   || other.GetComponentInParent<Fusion.Addons.KCC.KCC>() != null;
         }
 
         private void Apply(bool visible)

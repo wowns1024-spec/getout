@@ -344,6 +344,7 @@ namespace GetOut.Network
         /// </summary>
         public void OnInputMissing(NetworkRunner runner, PlayerRef player, NetworkInput input)
         {
+            LastInputCache.MissingTicks++;
             if (!LastInputCache.TryGet(runner, player, out PlayerInputData last))
             {
                 return;
