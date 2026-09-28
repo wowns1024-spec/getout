@@ -45,6 +45,13 @@ namespace GetOut.Player
             active = this;
         }
 
+        // 렌더에서 프레임마다 읽는다 — 틱(64Hz)이 아니라 프레임마다 시선을 싣기 위해(PlayerLookController.Render).
+        public static bool TryGetLook(out float yaw, out float pitch)
+        {
+            if (active == null) { yaw = 0f; pitch = 0f; return false; }
+            yaw = active.absYaw; pitch = active.absPitch; return true;
+        }
+
         public static void SeedLook(float yaw, float pitch)
         {
             if (active == null) return;

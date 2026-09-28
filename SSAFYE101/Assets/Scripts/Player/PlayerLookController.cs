@@ -246,6 +246,25 @@ namespace GetOut.Player
         public override void Render()
         {
             if (!isMyAvatar) return;
+            // <b>시선은 프레임마다 싣는다</b>(2026-09-28 "마우스가 떨린다"). 틱(64Hz)에서만 싣으면 120fps 화면에서 두 프레임에
+            // 한 번 움직이고, KCC 가 틱 사이를 보간하던 예전 설정(ForcePredictedLookRotation 꺼짐)에서는 한 틱 늦게 따라와
+            // 프레임 간격이 고르지 않을 때 뚝뚝 끊겼다. 어댑터가 프레임마다 누적한 절대 각도를 그대로 쓴다 — 다음 틱의 입력도
+            // 같은 값이라 되감김이 없다. 시선 차단 중(수면)에는 틱 값이 진실이라 건드리지 않는다.
+            bool lookBlockedNow = health != null && health.TryGetIncapacitation(out IncapacitationKind blockKind) && HealthRules.BlocksLook(blockKind);
+            if (!lookBlockedNow && PlayerInputAdapter.TryGetLook(out float renderYaw, out float renderPitch))
+            {
+                renderPitch = Mathf.Clamp(renderPitch, settings.MinPitch, settings.MaxPitch);
+                if (kcc != null)
+                {
+                    kcc.SetLookRotation(renderPitch, renderYaw);
+                }
+                else
+                {
+                    transform.localRotation = Quaternion.Euler(0f, renderYaw, 0f);
+                }
+                if (cameraTransform != null) cameraTransform.localRotation = Quaternion.Euler(renderPitch, 0f, 0f);
+                if (thirdPersonCameraTransform != null) thirdPersonCameraTransform.localRotation = Quaternion.Euler(renderPitch, 0f, 0f);
+            }
             // 완충은 <b>매 프레임</b> 돌아야 한다(-486). 아래 전이 갈래는 바뀔 때만 통과하므로
             // 그 뒤에 두면 거의 안 돈다 — 그래서 3인칭 카메라 가드보다도 앞이다.
             TickCorrectionBuffer();

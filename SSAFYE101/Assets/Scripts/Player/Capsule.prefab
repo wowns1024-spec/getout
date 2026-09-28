@@ -935,7 +935,7 @@ MonoBehaviour:
     InputAuthorityBehavior: 0
     StateAuthorityBehavior: 0
     ProxyInterpolationMode: 0
-    ForcePredictedLookRotation: 0
+    ForcePredictedLookRotation: 1
     AllowClientTeleports: 0
     Processors:
     - {fileID: 8123456789012345603}

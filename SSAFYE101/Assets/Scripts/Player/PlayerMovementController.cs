@@ -401,6 +401,8 @@ namespace GetOut.Player
         private int _probeCorrections;     // 예측 오차 5cm 초과 프레임
         private int _probeFrames;
         private int _probeMissingBase;
+        private int _probeHitches;        // 100ms 넘게 걸린 프레임
+        private float _probeLongestFrame;
 
         private void TickNetProbe()
         {
@@ -409,15 +411,17 @@ namespace GetOut.Player
             _probeErrMax = Mathf.Max(_probeErrMax, err);
             if (err > 0.05f) _probeCorrections++;
             _probeFrames++;
+            if (Time.unscaledDeltaTime > 0.1f) _probeHitches++;
+            _probeLongestFrame = Mathf.Max(_probeLongestFrame, Time.unscaledDeltaTime);
             if (Time.unscaledTime < _probeNextAt) return;
             _probeNextAt = Time.unscaledTime + 1f;
             int missing = GetOut.Network.LastInputCache.MissingTicks - _probeMissingBase;
             _probeMissingBase = GetOut.Network.LastInputCache.MissingTicks;
             double rtt = Runner.GetPlayerRtt(Runner.LocalPlayer);
-            Debug.Log(string.Format("[NetProbe] {0} tick={1} rtt={2:F0}ms errMax={3:F3}m corr>5cm={4}/{5}f missingTicks={6} pos={7}",
+            Debug.Log(string.Format("[NetProbe] {0} tick={1} rtt={2:F0}ms errMax={3:F3}m corr>5cm={4}/{5}f missingTicks={6} hitches={7} longest={8:F0}ms pos={9}",
                 HasStateAuthority ? "host" : "client", Runner.Tick.Raw, rtt * 1000.0, _probeErrMax, _probeCorrections, _probeFrames, missing,
-                transform.position.ToString("F2")));
-            _probeErrMax = 0f; _probeCorrections = 0; _probeFrames = 0;
+                _probeHitches, _probeLongestFrame * 1000f, transform.position.ToString("F2")));
+            _probeErrMax = 0f; _probeCorrections = 0; _probeFrames = 0; _probeHitches = 0; _probeLongestFrame = 0f;
         }
 
         public override void Render()
