@@ -116,10 +116,18 @@ namespace GetOut.Network.Tests
             // 루트가 아니라 자식까지 본다 — 읽는 코드가 그렇게 읽는다.
             // 한쪽만 루트로 보면 컨트롤러가 내려가는 날 이 검사가 먼저 빨개져서,
             // 실제로는 멀쩡한 것을 결함으로 읽게 된다.
+            // CC 아바타면 CharacterController, KCC 아바타(feat/kcc-trial)면 KCC 컴포넌트 — 둘 중 하나는 있어야
+            // TryReadAvatarShape 가 읽을 것이 있다. 이름으로 보는 이유는 이 테스트 어셈블리가 KCC 를 참조하지 않아서다.
+            bool hasController = prefab.GetComponentInChildren<CharacterController>() != null;
+            bool hasKcc = false;
+            foreach (var component in prefab.GetComponentsInChildren<Component>(true))
+            {
+                if (component != null && component.GetType().Name == "KCC") { hasKcc = true; break; }
+            }
             Assert.That(
-                prefab.GetComponentInChildren<CharacterController>(),
-                Is.Not.Null,
-                $"{PlayerSpawnPoint.AvatarPrefabPath} 에 CharacterController 가 없습니다. " +
+                hasController || hasKcc,
+                Is.True,
+                $"{PlayerSpawnPoint.AvatarPrefabPath} 에 CharacterController 도 KCC 도 없습니다. " +
                 "다른 컴포넌트로 바뀌었으면 형상을 그쪽에서 읽도록 " +
                 $"{nameof(PlayerSpawnPoint.TryReadAvatarShape)} 를 고쳐야 합니다.");
 

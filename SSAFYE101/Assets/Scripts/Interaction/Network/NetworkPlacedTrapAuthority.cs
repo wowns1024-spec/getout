@@ -1,5 +1,6 @@
 ﻿using System.Collections.Generic;
 using Fusion;
+using Fusion.Addons.KCC;
 using GetOut.Core;
 using UnityEngine;
 
@@ -219,7 +220,11 @@ namespace GetOut.Interaction.Network
                 Context?.LaunchHang.End(ActorIds.From(pending.Victim));
             }
             _pendingLaunchStuns.Clear();
-            PlacedTrapsFeed.Remove(gameObject.scene.handle, PlacementId);
+            // PlacementId 는 복제 상태다 — 세션 종료(hasState 거짓)에는 못 읽는다. 그때는 러너 씬이 통째로 죽으니 목록도 같이 간다.
+            if (hasState)
+            {
+                PlacedTrapsFeed.Remove(gameObject.scene.handle, PlacementId);
+            }
             base.Despawned(runner, hasState);
         }
 
@@ -558,6 +563,14 @@ namespace GetOut.Interaction.Network
                     // 트랜스폼으로 순간이동한 뒤 되살린다(그냥 대입하면 보간이 되돌린다). 높이는
                     // 건드리지 않는다 — 뚫고 오르는 중의 높이가 곧 매달릴 높이다.
                     SnapToCellCenter(avatar, pending.Tile);
+                    // 스냅이 컨트롤러를 껐다 켜서 되돌아간 무시 짝을 장부대로 다시 끈다(ReapplyIgnores 주석).
+                    // 천장 통과 목록(릴레이)도 같은 이유로 다시 끈다.
+                    ReapplyIgnores(in pending);
+                    InteractionInputRelay snappedRelay = avatar.GetComponent<InteractionInputRelay>();
+                    if (snappedRelay != null)
+                    {
+                        snappedRelay.ReapplyCeilingPassIgnores();
+                    }
                     // <b>옮긴 뒤에 다시 훑는다.</b> 스냅 전 자리에서 끈 것만으로는 새 자리의 테두리·주먹
                     // 몸통이 살아 있어 그것들에 밀려 모서리로 나갔다("가운데로 박힐 때도 주먹 콜라이더를
                     // 무시하게 해야겠다").
@@ -852,6 +865,13 @@ namespace GetOut.Interaction.Network
             }
             Vector3 now = avatar.transform.position;
             Vector3 target = new Vector3(cell.bounds.center.x, now.y, cell.bounds.center.z);
+            // KCC 아바타(feat/kcc-trial) — 순간이동은 KCC 가 제 복제 상태·보간까지 함께 옮긴다. 껐다 켤 컨트롤러가 없다.
+            KCC kcc = avatar.GetComponent<KCC>();
+            if (kcc != null)
+            {
+                kcc.SetPosition(target, true);
+                return;
+            }
             CharacterController controller = avatar.GetComponent<CharacterController>();
             NetworkTransform networkTransform = avatar.GetComponent<NetworkTransform>();
             bool wasEnabled = controller != null && controller.enabled;
@@ -958,7 +978,7 @@ namespace GetOut.Interaction.Network
 
         private static Vector3 HeadOf(NetworkObject avatar)
         {
-            Collider body = avatar.GetComponent<Collider>();
+            Collider body = avatar.GetComponentInChildren<Collider>();   // KCC 아바타는 몸 콜라이더가 자식(KCCCollider)이다
             float top = body != null ? body.bounds.max.y : avatar.transform.position.y + 2f;
             Vector3 anchor = avatar.transform.position;
             return new Vector3(anchor.x, top, anchor.z);
@@ -1000,18 +1020,58 @@ namespace GetOut.Interaction.Network
             SetCollisionWith(in pending, pending.Tile, enabled);
         }
 
+        // 꺼진 콜라이더는 Physics.IgnoreCollision 만 건너뛴다 — 유니티는 꺼진 짝에 부르면 오류를 내고("Both colliders
+        // need to be activated"), 어차피 꺼질 때 무시 짝도 함께 지운다. 매달린 사람의 타일을 바닥붕괴가 껐거나 회수·
+        // 소멸로 이 함정이 먼저 사라질 때 그 자리로 들어온다.
+        //
+        // <b>KCC 무시 목록은 그 성질이 없다.</b> 콜라이더가 꺼져도 목록에 남고, 다시 켜지면 그대로 통과된다. 예전에는
+        // 꺼진 콜라이더를 통째로 건너뛰어 지우지 못했다 — 매달린 천장 타일을 바닥붕괴가 껐다가 회수로 되살리면 호스트의
+        // 그 사람만 바닥을 통과했다(감사 2026-09-28). 목록 정리는 켜짐 여부와 무관하게 먼저 한다.
         private static void SetCollisionWith(in PendingLaunchStun pending, Collider other, bool enabled)
         {
             if (other == null || pending.Body == null)
             {
                 return;
             }
+            // KCC 아바타(feat/kcc-trial) — KCC 는 제 질의로 움직여 Physics.IgnoreCollision 을 안 본다. 제 무시 목록에
+            // 넣어야 천장 타일·널빤지·함정 몸통을 통과한다. 몸 콜라이더(KCCCollider)의 부모가 KCC 다.
+            KCC kcc = pending.Body.Length > 0 && pending.Body[0] != null ? pending.Body[0].GetComponentInParent<KCC>() : null;
+            if (kcc != null)
+            {
+                if (enabled)
+                {
+                    kcc.Data.Ignores.Remove(other);
+                }
+                else if (other.enabled && other.gameObject.activeInHierarchy)
+                {
+                    kcc.Data.Ignores.Add(kcc.Runner, other.GetComponentInParent<NetworkObject>(), other, true);
+                }
+            }
+            if (!other.enabled || !other.gameObject.activeInHierarchy)
+            {
+                return;
+            }
             for (int i = 0; i < pending.Body.Length; i++)
             {
-                if (pending.Body[i] != null)
+                if (pending.Body[i] != null && pending.Body[i].enabled)
                 {
                     Physics.IgnoreCollision(pending.Body[i], other, !enabled);
                 }
+            }
+        }
+
+        // 칸 중심 스냅(SnapToCellCenter)이 CharacterController 를 껐다 켜면 유니티는 그 콜라이더의 충돌 무시 짝을
+        // 전부 되돌린다. 장부(pending.Ignored)는 그대로라 스냅 뒤 재훑기가 "이미 껐다"며 건너뛰고, 사람은 새 자리에서
+        // 타일·널빤지에 다시 걸린다. 장부대로 한 번 더 끈다 — 같은 짝을 다시 끄는 것은 해가 없다.
+        private static void ReapplyIgnores(in PendingLaunchStun pending)
+        {
+            if (pending.Body == null || pending.Ignored == null)
+            {
+                return;
+            }
+            for (int k = 0; k < pending.Ignored.Count; k++)
+            {
+                SetCollisionWith(in pending, pending.Ignored[k], false);
             }
         }
 
@@ -1242,6 +1302,57 @@ namespace GetOut.Interaction.Network
 
         // Fusion 생명주기가 아니라 유니티 것을 쓴다 — 스폰 경로가 어떻든, 파괴가 어떻게 오든
         // 짝이 맞는다(Despawned 가 안 오는 경로에서도 명부에 유령이 남지 않는다).
+        // <b>회수 조준 대상은 몸통 크기의 상자다 — 감지 구가 아니다.</b>
+        //
+        // 주먹 기계 말고는 프리팹에 회수 상자(TrapPickupVolume)가 없어서, 뿌리에 붙은 감지 트리거 구가 그대로 회수
+        // 조준 대상이 됐다. 슬라임(반지름 1.38)·밀가루(1.15) 같은 큰 구는 함정 옆에 서기만 해도 시선이 통과해,
+        // 천장의 밀가루를 겨눴는데 발밑 슬라임이 잡혔다(사용자 실기 2026-09-27). 스폰 때 렌더러 경계에 맞춘 트리거
+        // 상자를 자식으로 만들어 두고, 조준 판정(InteractionInputRelay.CandidateOf)은 이 상자만 회수 대상으로 본다.
+        // 바닥붕괴는 FloorCollapseView 가 발자국 상자에 같은 표식을 달므로 여기서는 만들지 않는다.
+        private const float PickupVolumeMinMeters = 0.35f;
+
+        public override void Spawned()
+        {
+            base.Spawned();
+            EnsurePickupVolume();
+        }
+
+        private void EnsurePickupVolume()
+        {
+            if (GetComponentInChildren<TrapPickupVolume>(true) != null || GetComponentInChildren<FloorCollapseView>(true) != null)
+            {
+                return;
+            }
+            Renderer[] renderers = GetComponentsInChildren<Renderer>(true);
+            bool any = false;
+            Bounds bounds = new Bounds(transform.position, Vector3.zero);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] == null || renderers[i] is ParticleSystemRenderer)
+                {
+                    continue;
+                }
+                if (!any) { bounds = renderers[i].bounds; any = true; }
+                else { bounds.Encapsulate(renderers[i].bounds); }
+            }
+            if (!any)
+            {
+                bounds = new Bounds(transform.position, Vector3.one * PickupVolumeMinMeters);
+            }
+            Vector3 size = Vector3.Max(bounds.size, Vector3.one * PickupVolumeMinMeters);
+            var go = new GameObject("PickupVolume");
+            go.layer = gameObject.layer;
+            go.transform.SetParent(transform, false);
+            go.transform.SetPositionAndRotation(bounds.center, Quaternion.identity);
+            Vector3 scale = transform.lossyScale;
+            go.transform.localScale = new Vector3(
+                scale.x != 0f ? 1f / scale.x : 1f, scale.y != 0f ? 1f / scale.y : 1f, scale.z != 0f ? 1f / scale.z : 1f);
+            var box = go.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            box.size = size;
+            go.AddComponent<TrapPickupVolume>();
+        }
+
         private void OnEnable()
         {
             if (!LiveTraps.Contains(this))
@@ -1284,6 +1395,15 @@ namespace GetOut.Interaction.Network
             // 슬라임은 1.08m) 천장에 붙인 함정이 윗층에서, 바닥에 붙인 함정이 아래층에서 잡혔다.
             // 표면 지점은 설치 지점(이 트랜스폼), 법선은 설치 자세의 위쪽이다.
             if (!TrapSurfaceSide.IsInFront(transform.position, transform.up, other.bounds))
+            {
+                return;
+            }
+            // <b>바닥붕괴는 최초 발동 한 번뿐이다.</b> "처음 걸릴 때는 데미지 주고, 이미 붕괴된 바닥은 그냥 바닥
+            // 떨어지는 거니 데미지 안 주는 거"(사용자 확정 2026-09-21). 꺼진 뒤에도 구멍 위 발자국 상자
+            // (FloorCollapseView.FitTriggerToHole)가 겹침을 계속 중계하고, 떨어지는 동안 들어옴·나감이 오가면
+            // 매번 새 발동으로 읽혀 25 가 거듭 들어갔다(사용자 보고 2026-09-22 "떨어지는 내내 25"). 뿌리 구를
+            // 재우는 것만으로는 부족했다 — 상자가 감지도 겸하기 때문이다. 한 번 터진 붕괴는 여기서 끝낸다.
+            if (Kind == TrapKind.Collapse && TriggerCount > 0)
             {
                 return;
             }
@@ -1571,10 +1691,12 @@ namespace GetOut.Interaction.Network
             // 계산은 코어(TrapKnockbackGeometry)가 한다 — 여기서는 트랜스폼에서 실측값만 읽는다.
             // 설치면 법선은 로컬 위쪽이다: 설치 자세가 그렇게 맞춘다(TrapSiteProbe.SurfaceRotation).
             CharacterController controller = victim.GetComponent<CharacterController>();
+            KCC kcc = victim.GetComponent<KCC>();
+            Vector3 velocity = controller != null ? controller.velocity : (kcc != null ? kcc.Data.RealVelocity : Vector3.zero);
             return TrapKnockbackGeometry.ResolveOrigin(
                 origin,
                 victim.position,
-                controller != null ? controller.velocity : Vector3.zero,
+                velocity,
                 victim.forward,
                 transform.position,
                 transform.up);

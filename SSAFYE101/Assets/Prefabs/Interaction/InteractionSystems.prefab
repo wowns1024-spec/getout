@@ -88,7 +88,7 @@ MonoBehaviour:
   _trapRetrieveHoldSeconds: 1
   _trapPlacementDistance: 4
   _collapseFootprintMeters: 4
-  _collapseTriggerFillRatio: 0.5
+  _collapseTriggerFillRatio: 0.75
   _bounceCeilingHoleMeters: 2
   _isPracticeRange: 0
   _trapMinPlayerDistance: 1

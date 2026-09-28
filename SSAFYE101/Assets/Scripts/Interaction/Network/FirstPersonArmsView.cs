@@ -1118,10 +1118,16 @@ namespace GetOut.Interaction.Network
                 {
                     _controller = GetComponentInParent<CharacterController>();
                 }
+                _kcc = GetComponentInParent<Fusion.Addons.KCC.KCC>();
                 _controllerResolved = true;
+            }
+            if (_kcc != null)
+            {
+                return _kcc.RenderData.IsGrounded;   // KCC 아바타(feat/kcc-trial)
             }
             return _controller == null || _controller.isGrounded;
         }
+        private Fusion.Addons.KCC.KCC _kcc;
 
         // 지금 휘두름의 어느 지점인가 — 키프레임 사이를 부드럽게 잇는다. 휘두르는 중이 아니면 0 자세.
         private void EvaluateSwing(out float pitch, out float yaw, out float roll, out Vector3 offset)
@@ -1400,8 +1406,10 @@ namespace GetOut.Interaction.Network
                 //
                 // Player 가 3인칭을 아직 안 넣은 빌드에서는 몸이 늘 ShadowsOnly 라 예전과 똑같이 돈다.
                 bool bodyDrawn = pair.Source.shadowCastingMode != ShadowCastingMode.ShadowsOnly;
+                // 숨은 러너(에디터 멀티피어)의 팔은 안 그린다 — HeldItemHandView.ApplyRunnerVisibility 와 같은 이유.
+                bool runnerVisible = _networkObject == null || _networkObject.Runner == null || _networkObject.Runner.GetVisible();
                 bool on = pair.Source.enabled && pair.Source.gameObject.activeInHierarchy
-                          && pair.Arms.sharedMesh != null && ShouldShow && !bodyDrawn;
+                          && pair.Arms.sharedMesh != null && ShouldShow && !bodyDrawn && runnerVisible;
                 if (pair.Arms.enabled != on)
                 {
                     pair.Arms.enabled = on;

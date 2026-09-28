@@ -1,3 +1,4 @@
+using Fusion;
 using GetOut.Core;
 using UnityEngine;
 
@@ -88,6 +89,14 @@ namespace GetOut.Interaction.Network
                 {
                     return;
                 }
+            }
+            // 숨은 러너(에디터 멀티피어)의 사본은 쏘지 않는다 — 광원·탄선이 런타임 생성이라 가시성 링크가 없어
+            // 보이는 러너 것과 겹쳐 두 배로 밝았다(감사 2026-09-22 F1). 빌드는 러너가 하나라 무관하다.
+            NetworkObject owner = GetComponent<NetworkObject>();
+            if (owner != null && owner.Runner != null && !owner.Runner.GetVisible())
+            {
+                Decay();
+                return;
             }
             TrackShot();
             Decay();
@@ -180,15 +189,34 @@ namespace GetOut.Interaction.Network
             return bounds.center + direction * reach;
         }
 
+        // <b>러너의 물리 씬으로 잰다.</b> 멀티피어 모드(빌드도 그렇다)에서 집과 아바타는 러너의 물리 씬에
+        // 있어 기본 씬의 Physics.Raycast 는 아무것도 못 맞힌다 — 그래서 선이 늘 최대 길이로 그어져
+        // <b>벽을 뚫고 나갔다</b>(사용자 보고 2026-09-22 "이펙트가 벽을 뚫네"). PlayerMovementController 가
+        // 같은 이유로 러너 물리를 쓴다. 가장 가까운 <b>남의</b> 것을 고른다 — 첫 명중 하나만 보면 총구가
+        // 제 몸 안에서 시작할 때 제 콜라이더에 막혀 다시 최대 길이가 된다.
+        private static readonly RaycastHit[] TracerScratch = new RaycastHit[16];
+
         private float TracerLength(Vector3 muzzle, Vector3 direction)
         {
-            RaycastHit hit;
-            if (Physics.Raycast(muzzle, direction, out hit, TracerMaxMeters, ~0, QueryTriggerInteraction.Ignore)
-                && !hit.transform.IsChildOf(transform))
+            if (!_aim.TryGetPhysicsScene(out PhysicsScene physics))
             {
-                return hit.distance;
+                return TracerMaxMeters;
             }
-            return TracerMaxMeters;
+            int count = physics.Raycast(muzzle, direction, TracerScratch, TracerMaxMeters, ~0, QueryTriggerInteraction.Ignore);
+            float nearest = TracerMaxMeters;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = TracerScratch[i];
+                if (hit.transform == null || hit.transform.IsChildOf(transform))
+                {
+                    continue;
+                }
+                if (hit.distance < nearest)
+                {
+                    nearest = hit.distance;
+                }
+            }
+            return nearest;
         }
 
         private void Decay()

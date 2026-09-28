@@ -348,6 +348,62 @@ namespace GetOut.Interaction.Network
         // 복제된 사실로 이미 맞춰 둔 것이다).
         private readonly List<Collider> _collapsedTiles = new List<Collider>();
 
+        // <b>타일별 잔해 장부(정적).</b> 함정이 사라져도(사용 한도 2회·회수) 잔해와 널빤지 턱은 남는다 — 그 뒤에
+        // 같은 칸에 바닥붕괴가 걸리면 걷을 주체가 없어 「구멍 위에 서 있는데 안 떨어지는 자리」가 되돌아온다.
+        // 이 뷰가 살아 있을 때는 아래 DropRubbleOnCollapsedTiles 가 걷고, 죽은 뒤에는 붕괴 쪽(FloorCollapseView)이
+        // 타일 콜라이더를 끄면서 DropRubbleOn 을 불러 걷는다. 열쇠는 타일 콜라이더라 러너마다 다른 실물이고
+        // (멀티피어), 맵이 내려가면 열쇠가 죽어 다음 등록 때 정리된다. 각 피어가 제 화면의 실물을 지운다.
+        private static readonly Dictionary<Collider, List<GameObject>> RubbleByTile = new Dictionary<Collider, List<GameObject>>();
+        private static readonly List<Collider> DeadTiles = new List<Collider>();
+
+        private static void RememberRubble(Collider tile, GameObject piece)
+        {
+            if (tile == null || piece == null)
+            {
+                return;
+            }
+            if (!RubbleByTile.TryGetValue(tile, out List<GameObject> list))
+            {
+                PruneDeadTiles();
+                list = new List<GameObject>();
+                RubbleByTile[tile] = list;
+            }
+            list.Add(piece);
+        }
+
+        private static void PruneDeadTiles()
+        {
+            DeadTiles.Clear();
+            foreach (KeyValuePair<Collider, List<GameObject>> entry in RubbleByTile)
+            {
+                if (entry.Key == null)
+                {
+                    DeadTiles.Add(entry.Key);
+                }
+            }
+            for (int i = 0; i < DeadTiles.Count; i++)
+            {
+                RubbleByTile.Remove(DeadTiles[i]);
+            }
+        }
+
+        // 바닥붕괴가 이 타일을 껐다 — 그 칸에 선 바운스 잔해·널빤지를 걷는다. 뷰가 이미 사라졌어도 된다.
+        public static void DropRubbleOn(Collider tile)
+        {
+            if (tile == null || !RubbleByTile.TryGetValue(tile, out List<GameObject> list))
+            {
+                return;
+            }
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i] != null)
+                {
+                    Destroy(list[i]);
+                }
+            }
+            RubbleByTile.Remove(tile);
+        }
+
         private void DropRubbleOnCollapsedTiles()
         {
             if (_rims.Count == 0)
@@ -448,7 +504,15 @@ namespace GetOut.Interaction.Network
                 // 끄면 네 장이 각각 한 변을 맡아 한 겹이 되고, 벽 장부로 그 변만 걷어낼 수도 있게 된다.
                 KeepFrontEdgeOnly(art.transform);
                 art.SetActive(true);
-                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(art, gameObject.scene);
+                // <b>잔해는 타일의 루트 밑에 붙인다</b> — 함정 밑도, 씬만 옮기는 것도 아니다. 함정이 먼저 사라지면
+                // (사용 한도·회수) 잔해 목록은 비워지므로 그 뒤로는 맵과 운명을 같이해야 하는데, 이 프로젝트는 빌드도
+                // 멀티피어 모드라 경기 씬이 러너 씬으로 <b>병합</b>되고, 리겜 때 맵을 내리는 것은 씬 언로드가 아니라
+                // 병합 루트([Game Main]) 파괴다(NetworkSceneManagerDefault.UnloadSceneCoroutine). 씬만 타일 것으로
+                // 맞춘 잔해는 그 루트 밖의 뿌리 오브젝트라 살아남아 새 맵 위에 겹쳐 보였다(사용자 보고 2026-09-22
+                // "리겜하고 나면 바운스패드 잔해가 남아 기존 맵과 겹침" — 빌드 g 로 재확인). 타일의 루트 밑이면 병합
+                // 루트가 파괴될 때 함께 사라지고, 단일 피어의 additive 언로드에서도 같은 뜻이다. 루트는 병합 루트 아니면
+                // 맵의 뿌리 오브젝트라 배율 1 이고, 월드 자세를 유지해 붙이므로 잔해 배율은 그대로다.
+                art.transform.SetParent(tile.transform.root, true);
                 // <b>뚫린 변에는 잔해를 세우지 않는다</b>(-466). 밀려 지나온 쪽은 열려 있어야 그
                 // 방향으로 넘어간 것이 보이고, 막힌 쪽은 잔해가 남아 "여기서 멈췄다"가 읽힌다.
                 // 어느 변을 맡았는지는 <b>세워 놓고 재서</b> 안다 — 회전 번호로 따지지 않는다.
@@ -460,6 +524,7 @@ namespace GetOut.Interaction.Network
                 }
                 var piece = new CellPiece { Art = art, Wall = wall };
                 _rubble.Add(art);
+                RememberRubble(tile, art);
                 rim.Pieces.Add(piece);
                 SpawnPlankColliders(art, tile, tileBounds.max.y, piece);
             }
@@ -510,8 +575,9 @@ namespace GetOut.Interaction.Network
                 solid.layer = tile.gameObject.layer;
                 solid.transform.position = new Vector3(box.center.x, (top + bottom) * 0.5f, box.center.z);
                 solid.AddComponent<BoxCollider>().size = new Vector3(box.size.x, top - bottom, box.size.z);
-                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(solid, gameObject.scene);
+                solid.transform.SetParent(tile.transform.root, true);   // 잔해와 같은 이유(SpawnRubble 주석) — 맵과 함께 내려간다
                 _rubble.Add(solid);
+                RememberRubble(tile, solid);
                 rimPiece.Solids.Add(solid);
             }
         }

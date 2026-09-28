@@ -50,11 +50,11 @@
         "StateReceiveBufferDelayAddedUnit": 0,
         "InputReceiveBufferSettings": 0,
         "MaxLateInputs": 5.0,
-        "RedundantInputs": 1.0,
+        "RedundantInputs": 2.0,
         "InputReceiveBufferDelayAdded": 0,
         "InputReceiveBufferDelayAddedUnit": 0,
         "InputDelaySettings": 0,
-        "MinimumInputDelay": 0,
+        "MinimumInputDelay": 2,
         "MinimumInputDelayUnit": 0,
         "ClientsCanAddInputDelayToLimitResims": false,
         "ClientMaxResimsPerFrame": -1
@@ -98,7 +98,8 @@
         "Assembly-CSharp-firstpass",
         "GetOut.Network",
         "GetOut.Interaction.Network",
-        "GetOut.Player"
+        "GetOut.Player",
+        "Fusion.Addons.KCC"
     ],
     "UseSerializableDictionary": true,
     "NullChecksForNetworkedProperties": true,

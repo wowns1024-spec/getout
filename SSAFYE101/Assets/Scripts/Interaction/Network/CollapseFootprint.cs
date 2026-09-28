@@ -117,10 +117,35 @@ namespace GetOut.Interaction.Network
             // 어긋나지 않는다 — 가운데 정렬로 되돌리려면 이웃 중심이 경계에 걸리지 않는 발자국
             // (2m 격자에서 6m = 3×3)이라야 한다.
             float span = footprintMeters;
-            float minX = centerXZ.x >= anchorBounds.center.x ? anchorBounds.min.x : anchorBounds.max.x - span;
-            float minZ = centerXZ.z >= anchorBounds.center.z ? anchorBounds.min.z : anchorBounds.max.z - span;
-            Vector3 center = new Vector3(minX + span * 0.5f, anchorBounds.center.y, minZ + span * 0.5f);
             float half = span * 0.5f;
+            // <b>벽을 가로지르는 쪽은 피한다</b>(사용자 실기 2026-09-28 "바닥붕괴가 안 깔리는 곳이 있다"). 호출자가 타일 중심을
+            // 넘기면 위 규칙은 언제나 +x·+z 쪽으로 붙는데, 그쪽 이웃이 벽 너머 방이면 구멍이 벽 밑을 지나 설치가 거부됐다
+            // (TrapWouldUndermineWall). 네 방향 조합을 <b>정해진 순서</b>로 보고 벽이 없는 첫 조합을 쓴다 — 미리보기·확정·
+            // 실제 붕괴가 같은 앵커·같은 벽으로 같은 답을 내므로 어긋나지 않는다. 전부 벽에 걸리면 원래 쪽으로 간다.
+            bool preferMaxX = centerXZ.x >= anchorBounds.center.x;
+            bool preferMaxZ = centerXZ.z >= anchorBounds.center.z;
+            float minX = 0f, minZ = 0f;
+            bool chosen = false;
+            for (int attempt = 0; attempt < 4 && !chosen; attempt++)
+            {
+                bool towardMaxX = (attempt & 1) == 0 ? preferMaxX : !preferMaxX;
+                bool towardMaxZ = (attempt & 2) == 0 ? preferMaxZ : !preferMaxZ;
+                float tryMinX = towardMaxX ? anchorBounds.min.x : anchorBounds.max.x - span;
+                float tryMinZ = towardMaxZ ? anchorBounds.min.z : anchorBounds.max.z - span;
+                if (attempt == 0) { minX = tryMinX; minZ = tryMinZ; }
+                Vector3 tryCenter = new Vector3(tryMinX + half, anchorBounds.max.y, tryMinZ + half);
+                if (!BoxCarriesWall(physics, tryCenter, half, anchorBounds.max.y))
+                {
+                    minX = tryMinX; minZ = tryMinZ; chosen = true;
+                }
+            }
+            if (!chosen && (float.IsNaN(_lastNoSideLogAt.x) || Vector3.Distance(_lastNoSideLogAt, anchorBounds.center) > 1f))
+            {
+                _lastNoSideLogAt = anchorBounds.center;
+                Debug.Log(string.Format("[TrapSite] footprint: no wall-free side at anchor {0} size {1} span={2:F1}", anchorBounds.center.ToString("F2"),
+                    anchorBounds.size.ToString("F2"), span));
+            }
+            Vector3 center = new Vector3(minX + half, anchorBounds.center.y, minZ + half);
             // 높이는 타일 두께에 여유만 둔다 — 위층·아래층 타일까지 빨아들이면 층이 사라진다.
             float halfY = Mathf.Max(anchorBounds.extents.y, 0.05f) + 0.05f;
             // 경계에 걸린 중심이 빠지지 않게 아주 조금 키워 훑는다(판정은 아래에서 다시 한다).
@@ -157,6 +182,35 @@ namespace GetOut.Interaction.Network
                 kept.Add(candidate);
             }
             return kept.ToArray();
+        }
+
+        // 발자국 상자 위 0.5m 에 벽(Wall 비트)이 서 있는가. 가장자리 WallEdgeMarginMeters 안쪽만 훑는다 — 타일 경계 위의 벽은
+        // 두께 절반이 옆 타일에 걸치는데 그것은 "위에 서 있는" 벽이 아니다(TrapSiteProbe.HoleCarriesWall 과 같은 기준).
+        private const float WallEdgeMarginMeters = 0.3f;
+        private const float WallProbeHeight = 0.5f;
+        private static readonly Collider[] WallHits = new Collider[256];
+        private static Vector3 _lastNoSideLogAt = new Vector3(float.NaN, 0f, 0f);
+
+        private static bool BoxCarriesWall(PhysicsScene physics, Vector3 centerOnTop, float half, float tileTop)
+        {
+            float inner = half - WallEdgeMarginMeters;
+            if (inner <= 0f)
+            {
+                return false;
+            }
+            Vector3 center = new Vector3(centerOnTop.x, tileTop + WallProbeHeight * 0.5f, centerOnTop.z);
+            int count = PhysicsBufferWatch.Check(physics.OverlapBox(center, new Vector3(inner, WallProbeHeight * 0.5f, inner), WallHits,
+                Quaternion.identity, ~0, QueryTriggerInteraction.Ignore), WallHits.Length, "발자국 위 벽 검사");
+            for (int i = 0; i < count; i++)
+            {
+                Collider other = WallHits[i];
+                if (other == null || (TrapSurface.Resolve(other) & TrapSurfaceKind.Wall) == 0 || other.bounds.max.y <= tileTop + 0.02f)
+                {
+                    continue;
+                }
+                return true;
+            }
+            return false;
         }
     }
 }
