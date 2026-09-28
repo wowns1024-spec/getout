@@ -403,6 +403,7 @@ namespace GetOut.Player
         private int _probeFrames;
         private int _probeMissingBase;
         private int _probeHitches;        // 100ms 넘게 걸린 프레임
+        private bool _probeStackTracesOff;
         private float _probeLongestFrame;
 
         private void TickNetProbe()
@@ -412,7 +413,19 @@ namespace GetOut.Player
             _probeErrMax = Mathf.Max(_probeErrMax, err);
             if (err > 0.05f) _probeCorrections++;
             _probeFrames++;
-            if (Time.unscaledDeltaTime > 0.1f) _probeHitches++;
+            if (!_probeStackTracesOff)
+            {
+                // 계측 로그가 많다 — Log 등급의 스택 추적을 꺼서 로그 자체가 끊김을 만들지 않게 한다(경고·오류는 그대로).
+                Application.SetStackTraceLogType(UnityEngine.LogType.Log, UnityEngine.StackTraceLogType.None);
+                _probeStackTracesOff = true;
+            }
+            if (Time.unscaledDeltaTime > 0.1f)
+            {
+                _probeHitches++;
+                // 끊긴 프레임마다 한 줄 — 어느 틱·어느 상황(함정 든 채·설치 중)에서 멈췄는지 다른 로그와 맞춰 본다.
+                Debug.Log(string.Format("[Hitch] {0:F0}ms tick={1} frame={2} pos={3}",
+                    Time.unscaledDeltaTime * 1000f, Runner.Tick.Raw, Time.frameCount, transform.position.ToString("F1")));
+            }
             _probeLongestFrame = Mathf.Max(_probeLongestFrame, Time.unscaledDeltaTime);
             if (Time.unscaledTime < _probeNextAt) return;
             _probeNextAt = Time.unscaledTime + 1f;
