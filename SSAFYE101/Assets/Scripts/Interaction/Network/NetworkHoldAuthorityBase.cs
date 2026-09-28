@@ -156,6 +156,11 @@ namespace GetOut.Interaction.Network
             // 등록은 <b>모든 피어</b>에서 한다 — 진행률을 읽어 게이지를 그리는 쪽은 입력 권한자 클라이언트다.
             // Host 전용으로 두면 내 화면에서 내 홀드를 못 찾는다.
             Register(this);
+            // 설치 금지 구역 링(금고·하수구·자동차) — 함정을 든 집주인에게만 보인다(TrapExclusionZoneRingView 주석).
+            if (this is ITrapExclusionZone zone)
+            {
+                TrapExclusionZoneRingView.Attach(this, zone.TrapExclusionMargin);
+            }
             // 장부 컨텍스트도 <b>모든 피어</b>에서 찾는다. 스폰형 프리팹은 씬 오브젝트를 담아 둘 수 없어
             // 이 줄이 유일한 연결이고, Host 뒤에 두면 클라이언트에서는 영영 null 이다.
             //

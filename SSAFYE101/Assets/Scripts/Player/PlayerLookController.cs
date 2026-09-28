@@ -243,6 +243,37 @@ namespace GetOut.Player
         // 시점 전환 (-480). 행동불능(KnockedOut)이면 3인칭, 아니면 1인칭.
         // Render에서 보는 이유: 시점은 보이는 것이라 렌더 주기로 따라가면 되고,
         // FixedUpdateNetwork는 리심 틱에 같은 구간이 다시 돌아 전이가 여러 번 잡힌다.
+        // <b>시선은 KCC 렌더 갱신 뒤에 직접 놓는다</b>(2026-09-28 "마우스가 떨린다"). KCC 는 렌더에서 시선을 틱 사이 보간으로
+        // 내보낸다 — 입력 권한자는 ForcePredictedLookRotation 으로 끌 수 있지만 <b>호스트 본인 아바타(상태 권한자)는 항상 보간</b>
+        // 이라 마우스가 한 틱 늦고 프레임이 고르지 않으면 끊겼다. 예전 CharacterController 판은 회전을 바로 적용했다.
+        // 그래서 PlayerMovementController.Render 가 kcc.ManualRenderUpdate() 를 끝낸 <b>직후</b> 이 메서드를 불러 몸 회전과
+        // 카메라 피치를 입력 각도로 덮는다. 각도의 출처: 이 러너를 먹이는 어댑터가 있으면 프레임마다 누적한 절대 각도, 아니면
+        // (하네스·멀티피어의 다른 러너) 이 틱의 입력. 시선 차단 중(수면)에는 틱 값이 진실이라 건드리지 않는다.
+        public void ApplyRenderLook()
+        {
+            if (!isMyAvatar || Object == null || Runner == null) return;
+            if (health != null && health.TryGetIncapacitation(out IncapacitationKind blockKind) && HealthRules.BlocksLook(blockKind)) return;
+            float renderYaw, renderPitch;
+            bool have = false;
+            if (LastInputCache.FeedingRunner == Runner && PlayerInputAdapter.TryGetLook(out renderYaw, out renderPitch))
+            {
+                have = true;
+            }
+            else if (Runner.TryGetInputForPlayer(Object.InputAuthority, out PlayerInputData data) && data.AbsoluteLook)
+            {
+                renderYaw = data.LookYaw; renderPitch = data.LookPitch; have = true;
+            }
+            else
+            {
+                renderYaw = Yaw; renderPitch = Pitch;
+            }
+            if (!have) return;
+            renderPitch = Mathf.Clamp(renderPitch, settings.MinPitch, settings.MaxPitch);
+            transform.rotation = Quaternion.Euler(0f, renderYaw, 0f);
+            if (cameraTransform != null) cameraTransform.localRotation = Quaternion.Euler(renderPitch, 0f, 0f);
+            if (thirdPersonCameraTransform != null) thirdPersonCameraTransform.localRotation = Quaternion.Euler(renderPitch, 0f, 0f);
+        }
+
         public override void Render()
         {
             if (!isMyAvatar) return;

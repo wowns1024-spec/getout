@@ -396,11 +396,15 @@ namespace GetOut.Player
 
         // <b>잡아당김 계측</b>(2026-09-28). 클라 로컬 아바타는 KCC 예측 오차(호스트 위치와의 차이)를, Host 는 입력 누락 틱 수를
         // 1초마다 로그에 적는다. 원인이 입력 누락(→ MinimumInputDelay)인지 물리 불일치(→ 코드)인지 로그로 가른다.
+        private PlayerLookController look;
         private float _probeNextAt;
         private float _probeErrMax;
         private int _probeCorrections;     // 예측 오차 5cm 초과 프레임
         private int _probeFrames;
         private int _probeMissingBase;
+        private int _probeHitches;        // 100ms 넘게 걸린 프레임
+        private bool _probeStackTracesOff;
+        private float _probeLongestFrame;
 
         private void TickNetProbe()
         {
@@ -409,15 +413,29 @@ namespace GetOut.Player
             _probeErrMax = Mathf.Max(_probeErrMax, err);
             if (err > 0.05f) _probeCorrections++;
             _probeFrames++;
+            if (!_probeStackTracesOff)
+            {
+                // 계측 로그가 많다 — Log 등급의 스택 추적을 꺼서 로그 자체가 끊김을 만들지 않게 한다(경고·오류는 그대로).
+                Application.SetStackTraceLogType(UnityEngine.LogType.Log, UnityEngine.StackTraceLogType.None);
+                _probeStackTracesOff = true;
+            }
+            if (Time.unscaledDeltaTime > 0.1f)
+            {
+                _probeHitches++;
+                // 끊긴 프레임마다 한 줄 — 어느 틱·어느 상황(함정 든 채·설치 중)에서 멈췄는지 다른 로그와 맞춰 본다.
+                Debug.Log(string.Format("[Hitch] {0:F0}ms tick={1} frame={2} pos={3}",
+                    Time.unscaledDeltaTime * 1000f, Runner.Tick.Raw, Time.frameCount, transform.position.ToString("F1")));
+            }
+            _probeLongestFrame = Mathf.Max(_probeLongestFrame, Time.unscaledDeltaTime);
             if (Time.unscaledTime < _probeNextAt) return;
             _probeNextAt = Time.unscaledTime + 1f;
             int missing = GetOut.Network.LastInputCache.MissingTicks - _probeMissingBase;
             _probeMissingBase = GetOut.Network.LastInputCache.MissingTicks;
             double rtt = Runner.GetPlayerRtt(Runner.LocalPlayer);
-            Debug.Log(string.Format("[NetProbe] {0} tick={1} rtt={2:F0}ms errMax={3:F3}m corr>5cm={4}/{5}f missingTicks={6} pos={7}",
+            Debug.Log(string.Format("[NetProbe] {0} tick={1} rtt={2:F0}ms errMax={3:F3}m corr>5cm={4}/{5}f missingTicks={6} hitches={7} longest={8:F0}ms pos={9}",
                 HasStateAuthority ? "host" : "client", Runner.Tick.Raw, rtt * 1000.0, _probeErrMax, _probeCorrections, _probeFrames, missing,
-                transform.position.ToString("F2")));
-            _probeErrMax = 0f; _probeCorrections = 0; _probeFrames = 0;
+                _probeHitches, _probeLongestFrame * 1000f, transform.position.ToString("F2")));
+            _probeErrMax = 0f; _probeCorrections = 0; _probeFrames = 0; _probeHitches = 0; _probeLongestFrame = 0f;
         }
 
         public override void Render()
@@ -426,6 +444,8 @@ namespace GetOut.Player
             {
                 kcc.ManualRenderUpdate();   // 보간·예측 보정 — 애니메이션·발소리가 읽기 전에
             }
+            if (look == null) look = GetComponent<PlayerLookController>();
+            if (look != null) look.ApplyRenderLook();   // KCC 가 보간한 시선을 입력 각도로 덮는다(PlayerLookController 주석)
             TickNetProbe();
 
             if (isLocalAvatar)

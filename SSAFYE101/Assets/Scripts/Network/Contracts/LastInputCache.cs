@@ -23,6 +23,8 @@ namespace GetOut.Network
     {
         // 입력이 안 온 틱 수 — Host 가 마지막 입력을 재사용한 횟수. 잡아당김 원인 가르기용 계측(PlayerMovementController 가 1초마다 찍는다).
         public static int MissingTicks;
+        // 입력 공급자(PlayerInputAdapter)가 붙은 러너 — 시선 렌더 적용이 "내 어댑터가 먹이는 러너인가"를 가른다.
+        public static NetworkRunner FeedingRunner;
 
         private static readonly Dictionary<NetworkRunner, Dictionary<PlayerRef, PlayerInputData>> ByRunner =
             new Dictionary<NetworkRunner, Dictionary<PlayerRef, PlayerInputData>>();
