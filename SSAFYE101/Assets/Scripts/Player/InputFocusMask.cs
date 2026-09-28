@@ -17,6 +17,7 @@ namespace GetOut.Player
                 case InputFocusKind.Panel:
                     data.MoveDirection = Vector2.zero;
                     data.LookDelta = Vector2.zero;
+                    data.AbsoluteLook = false;   // absolute look is masked with the delta (host keeps the current look)
                     Clear(ref data, PlayerInputButton.Sprint, PlayerInputButton.Fire, PlayerInputButton.Drop,
                           PlayerInputButton.TrapWheel);
                     ClearSlots(ref data);
@@ -24,6 +25,7 @@ namespace GetOut.Player
 
                 case InputFocusKind.Overlay:
                     data.LookDelta = Vector2.zero;
+                    data.AbsoluteLook = false;
                     Clear(ref data, PlayerInputButton.Fire, PlayerInputButton.AltFire, PlayerInputButton.Interact,
                           PlayerInputButton.Drop, PlayerInputButton.TrapWheel);
                     ClearSlots(ref data);
