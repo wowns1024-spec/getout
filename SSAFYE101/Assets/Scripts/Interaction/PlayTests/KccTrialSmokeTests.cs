@@ -93,6 +93,7 @@ namespace GetOut.PlayTests
             PlayerLookController look = avatar.GetComponent<PlayerLookController>();
             typeof(PlayerLookController).GetProperty("Pitch", Priv).SetValue(look, pitch);
             typeof(PlayerLookController).GetProperty("Yaw", Priv).SetValue(look, yaw);
+            if (avatar.HasInputAuthority) PlayerInputAdapter.SeedLook(yaw, pitch);   // absolute look: the local adapter is authoritative
             KCC kcc = avatar.GetComponent<KCC>();
             if (kcc != null) kcc.SetLookRotation(pitch, yaw);
         }

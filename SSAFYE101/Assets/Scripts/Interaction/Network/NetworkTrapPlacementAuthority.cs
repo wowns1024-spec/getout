@@ -665,8 +665,8 @@ namespace GetOut.Interaction.Network
                     site = default;
                     return false;
                 }
-                TrapPlacementSite facts = TrapSiteProbe.MeasureFacts(_lockedSite.Point, _lockedSite.Normal, _lockedSite.Surface,
-                    transform, DetectionRadiusFor(_lockedKind, in definition), _context.TrapSiteProbeSettings, physics);
+                TrapPlacementSite facts = TrapSiteProbe.RefreshFacts(in _lockedSite, transform,
+                    DetectionRadiusFor(_lockedKind, in definition), _context.TrapSiteProbeSettings, physics);
                 // 표면 분류는 잠금 시점 값 — 잠긴 뒤 콜라이더가 사라졌어도(디스폰) 분류는 그대로다.
                 // 아래 공간은 다시 잰 값을 그대로 실어야 한다 — 빠뜨리면 생성자 기본값 false 가 들어가
                 // "아래 공간을 요구하는 종류"(붕괴)가 잠긴 뒤 매 틱 NoSpaceBelowTrap 으로 취소된다.

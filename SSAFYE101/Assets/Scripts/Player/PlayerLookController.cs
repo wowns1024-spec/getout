@@ -107,6 +107,10 @@ namespace GetOut.Player
             }
             // 내 아바타인지 판정
             isMyAvatar = Object.HasInputAuthority;
+            if (isMyAvatar)
+            {
+                PlayerInputAdapter.SeedLook(Yaw, Pitch);   // 절대 시선의 출발점을 스폰 각도에 맞춘다
+            }
             mySceneHandle = gameObject.scene.handle;   // -306: 파괴 후에도 쓸 수 있게 미리 저장
 
             // GetComponent는 비활성 오브젝트에서도 답한다 — 프리팹 상태와 무관하게 잡힌다
@@ -195,13 +199,29 @@ namespace GetOut.Player
                 //수면 중 시점도 고정 (GAME_RULES: 테이저는 회전 허용) — 조회 계약 자가 소비
                 bool lookBlocked = health != null && health.TryGetIncapacitation(out IncapacitationKind kind) && HealthRules.BlocksLook(kind);
 
-                LookIntent intent = PlayerInputMapper.ToLookIntent(data);
-                LookState state = new LookState(Pitch, Yaw);
-                // 감도는 PlayerInputAdapter.CollectInput에서 이미 곱해져 들어온다 — 여기서는 1f (이중 적용 방지)
-                LookState next = PlayerLookCalculator.Apply(state, intent, 1f, settings.MinPitch, settings.MaxPitch,lookBlocked);
-                
-                Pitch = next.Pitch;
-                Yaw = next.Yaw;
+                if (data.AbsoluteLook)
+                {
+                    // 절대 각도(PlayerInputData.LookYaw 주석). 차단 중이면 안 받고, 대신 어댑터를 지금 각도로 되돌려 둬
+                    // 풀리는 순간 시선이 누적된 값으로 튀지 않게 한다.
+                    if (!lookBlocked)
+                    {
+                        Pitch = Mathf.Clamp(data.LookPitch, settings.MinPitch, settings.MaxPitch);
+                        Yaw = data.LookYaw;
+                    }
+                    else if (isMyAvatar && Runner.IsForward)
+                    {
+                        PlayerInputAdapter.SeedLook(Yaw, Pitch);
+                    }
+                }
+                else
+                {
+                    LookIntent intent = PlayerInputMapper.ToLookIntent(data);
+                    LookState state = new LookState(Pitch, Yaw);
+                    // 감도는 PlayerInputAdapter.CollectInput에서 이미 곱해져 들어온다 — 여기서는 1f (이중 적용 방지)
+                    LookState next = PlayerLookCalculator.Apply(state, intent, 1f, settings.MinPitch, settings.MaxPitch,lookBlocked);
+                    Pitch = next.Pitch;
+                    Yaw = next.Yaw;
+                }
 
             }
             // if 블록 밖에서 트랜스폼 적용

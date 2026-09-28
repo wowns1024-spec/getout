@@ -638,6 +638,22 @@ namespace GetOut.Interaction.Network
             return false;
         }
 
+        // <b>잠긴 자리의 사실 재측정</b> — 확정 뒤 2초 동안 매 틱 다시 재는 값. 시작 판정과 <b>같은 식</b>이어야 한다.
+        // 예전에는 여기서 MeasureFacts(지점+반경)만 다시 재서, 붕괴의 함정 간격·벽 검사가 시작 때(구멍 기준)와 달라졌다 —
+        // 초록 고스트에서 눌러 시작까지 됐는데 홀드 중 TargetInvalid 로 취소됐다(클라 집주인 하네스 2026-09-28, 구멍 간격이
+        // 딱 최소치일 때). 타일 묶음이 있으면 구멍 기준 간격·벽 검사를 그대로 덧씌운다.
+        public static TrapPlacementSite RefreshFacts(in TrapSiteMeasurement locked, Transform placer, float detectionRadius,
+            in TrapSiteProbeSettings settings, PhysicsScene physics)
+        {
+            TrapPlacementSite facts = MeasureFacts(locked.Point, locked.Normal, locked.Surface, placer, detectionRadius, in settings, physics);
+            if (!locked.HasTile)
+            {
+                return facts;
+            }
+            facts = WithTrapSpacing(in facts, locked.TileBounds, physics, placer);
+            return WithHoleWallCheck(in facts, locked.TileBounds, physics);
+        }
+
         private static TrapPlacementSite WithHoleWallCheck(in TrapPlacementSite facts, Bounds hole, PhysicsScene physics)
         {
             bool carries = HoleCarriesWall(hole, physics);
@@ -681,6 +697,13 @@ namespace GetOut.Interaction.Network
             {
                 return false; // 레이어가 없는 씬 — 검사 없음(시야·바닥 측정과 같은 후퇴)
             }
+            // <b>천장 부착물은 옆 벽에 막히지 않는다</b>(사용자 결정 2026-09-28 "벽에 붙여도 깔려야지"). 밀가루는 매달려서 곧장
+            // 아래로 떨어지므로 옆 벽은 감지·낙하에 상관없다. 기둥 반경(0.645)으로도 벽에서 0.65m 안쪽은 막혔기에, 천장이면
+            // 자루 폭 정도(CeilingObstructionRadius)만 본다 — 자루가 파묻힐 기둥·보만 막는다.
+            if (normal.y < -0.5f)
+            {
+                radius = Mathf.Min(radius, CeilingObstructionRadius);
+            }
             Vector3 center = point + normal * (radius + clearance);
             int count = PhysicsBufferWatch.Check(physics.OverlapSphere(center, radius, Overlaps, mask, QueryTriggerInteraction.Ignore), 512, "설치 간격·관통 검사");
             for (int i = 0; i < count; i++)
@@ -705,6 +728,7 @@ namespace GetOut.Interaction.Network
             return false;
         }
         private static Vector3 _lastObstructLogAt = new Vector3(float.NaN, 0f, 0f);
+        private const float CeilingObstructionRadius = 0.2f;
         private static Vector3 _lastZoneLogAt = new Vector3(float.NaN, 0f, 0f);
 
         // 플레이어 몸 = 입력 권한자가 있는 네트워크 오브젝트의 콜라이더. 떨어진 장비·돈보따리·함정은 권한자가
