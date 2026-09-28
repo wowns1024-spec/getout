@@ -175,6 +175,7 @@ namespace GetOut.Interaction.Network
             // 경계 상자끼리의 간격은 치우침이 어떻든 옳은 답을 낸다. 겹치면 음수라 거부되고, 맞닿으면
             // 0 이상이라 허락된다.
             facts = WithTrapSpacing(in facts, hole, physics, placer);
+            facts = WithHoleWallCheck(in facts, hole, physics);
             return new TrapSiteMeasurement(true, top, Vector3.up, rotation, tile, facts, true, hole);
         }
 
@@ -248,6 +249,7 @@ namespace GetOut.Interaction.Network
             TrapPlacementSite facts = MeasureFacts(top, Vector3.up, tile, placer, detectionRadius, in settings, physics);
             Bounds hole = FootprintBoundsOf(physics, tile, top, footprintMeters);
             facts = WithTrapSpacing(in facts, hole, physics, placer);
+            facts = WithHoleWallCheck(in facts, hole, physics);
             return new TrapSiteMeasurement(true, top, Vector3.up, rotation, tile, facts, true, hole);
         }
 
@@ -445,6 +447,12 @@ namespace GetOut.Interaction.Network
                 {
                     if (SurfaceDistance(other, point) <= zone.TrapExclusionMargin)
                     {
+                        if (!blockedZone && (float.IsNaN(_lastZoneLogAt.x) || Vector3.Distance(_lastZoneLogAt, point) > 1f))
+                        {
+                            _lastZoneLogAt = point;
+                            Debug.Log(string.Format("[TrapSite] zone blocked at {0} by '{1}' ({2}) dist={3:F2} margin={4:F2}", point.ToString("F2"),
+                                other.name, zone.GetType().Name, SurfaceDistance(other, point), zone.TrapExclusionMargin));
+                        }
                         blockedZone = true;
                     }
                     continue;
@@ -586,6 +594,58 @@ namespace GetOut.Interaction.Network
         // 타일 윗면에서 이만큼 위까지를 "이 면이 받치는 것"으로 본다. 벽 밑동만 잡으면 되므로 얕다.
         private const float WallProbeHeight = 0.5f;
 
+        // <b>벽은 "구멍 위에 서 있는" 것만 센다 — 구멍 가장자리를 스치는 것은 아니다.</b>
+        //
+        // 벽 콜라이더는 타일 경계 위에 놓여 두께의 절반(10cm 안팎)이 양옆 타일에 걸친다. 타일 전체 넓이로 훑으면 벽에
+        // 붙은 타일마다 "벽이 서 있다"가 나와 폭 두 장짜리 복도에서는 어느 타일도 못 깐다(사용자 실기 2026-09-28
+        // "바닥붕괴가 안 깔리는 곳이 있다" — 지하 복도 전부 TrapWouldUndermineWall). 그래서 <b>꺼질 묶음(구멍) 전체</b>를
+        // 보되 가장자리에서 WallEdgeMarginMeters 안쪽만 훑는다. 구멍 한가운데를 가로지르는 칸막이벽은 그대로 잡힌다.
+        private const float WallEdgeMarginMeters = 0.3f;
+        private static Vector3 _lastWallLogAt = new Vector3(float.NaN, 0f, 0f);
+
+        private static bool HoleCarriesWall(Bounds hole, PhysicsScene physics)
+        {
+            float halfX = hole.extents.x - WallEdgeMarginMeters;
+            float halfZ = hole.extents.z - WallEdgeMarginMeters;
+            if (halfX <= 0f || halfZ <= 0f)
+            {
+                return false;
+            }
+            Vector3 center = new Vector3(hole.center.x, hole.max.y + WallProbeHeight * 0.5f, hole.center.z);
+            Vector3 half = new Vector3(halfX, WallProbeHeight * 0.5f, halfZ);
+            int count = PhysicsBufferWatch.Check(physics.OverlapBox(center, half, Overlaps, Quaternion.identity, ~0,
+                QueryTriggerInteraction.Ignore), 512, "구멍 위 벽 검사");
+            for (int i = 0; i < count; i++)
+            {
+                Collider other = Overlaps[i];
+                if (other == null || (TrapSurface.Resolve(other) & TrapSurfaceKind.Wall) == 0)
+                {
+                    continue;
+                }
+                // 바닥 타일 자체가 Floor|Wall 조합이면 위 등호가 잡는다 — 타일 윗면보다 아래에서 끝나는 것은 벽이 아니다
+                if (other.bounds.max.y <= hole.max.y + 0.02f)
+                {
+                    continue;
+                }
+                if (float.IsNaN(_lastWallLogAt.x) || Vector3.Distance(_lastWallLogAt, hole.center) > 1f)
+                {
+                    _lastWallLogAt = hole.center;
+                    Debug.Log(string.Format("[TrapSite] hole {0} size {1} carries wall '{2}' bounds {3}~{4}", hole.center.ToString("F2"),
+                        hole.size.ToString("F2"), other.name, other.bounds.min.ToString("F2"), other.bounds.max.ToString("F2")));
+                }
+                return true;
+            }
+            return false;
+        }
+
+        private static TrapPlacementSite WithHoleWallCheck(in TrapPlacementSite facts, Bounds hole, PhysicsScene physics)
+        {
+            bool carries = HoleCarriesWall(hole, physics);
+            return new TrapPlacementSite(facts.Surface, facts.IsInBlockedZone, facts.DistanceToNearestTrapBoundary,
+                facts.DistanceToNearestOtherPlayer, facts.DetectionIntersectsBlockingGeometry, facts.ParentObjectId,
+                facts.HasSpaceBelow, facts.SurfaceSupportsFootprint, carries);
+        }
+
         private static bool SurfaceSupportsFootprint(Vector3 point, Vector3 normal, float radius, PhysicsScene physics)
         {
             // 둘레 여덟 방향이면 4m 타일에서도 한 변당 두 점이 걸린다.
@@ -630,10 +690,22 @@ namespace GetOut.Interaction.Network
                 {
                     continue;
                 }
+                // 실기 추적 로그(2026-09-28 "깔려야 하는데 안 깔린다") — 무엇이 관통됐는지 이름·경계·거리를 남긴다. 자리가 1m 넘게
+                // 바뀔 때만 한 줄.
+                if (float.IsNaN(_lastObstructLogAt.x) || Vector3.Distance(_lastObstructLogAt, point) > 1f)
+                {
+                    _lastObstructLogAt = point;
+                    Debug.Log(string.Format("[TrapSite] detection obstructed at {0} normal {1} r={2:F2} center {3} by '{4}' layer={5} bounds {6}~{7} dist={8:F2} surface='{9}'",
+                        point.ToString("F2"), normal.ToString("F2"), radius, center.ToString("F2"), other.name, LayerMask.LayerToName(other.gameObject.layer),
+                        other.bounds.min.ToString("F2"), other.bounds.max.ToString("F2"), Vector3.Distance(center, other.ClosestPoint(center)),
+                        surface != null ? surface.name : "null"));
+                }
                 return true;
             }
             return false;
         }
+        private static Vector3 _lastObstructLogAt = new Vector3(float.NaN, 0f, 0f);
+        private static Vector3 _lastZoneLogAt = new Vector3(float.NaN, 0f, 0f);
 
         // 플레이어 몸 = 입력 권한자가 있는 네트워크 오브젝트의 콜라이더. 떨어진 장비·돈보따리·함정은 권한자가
         // 없다(발동 판정과 같은 기준). CharacterController는 겹침에 잡혀도 ClosestPoint를 지원하지 않아

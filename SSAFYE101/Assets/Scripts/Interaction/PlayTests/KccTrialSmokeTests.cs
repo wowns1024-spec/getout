@@ -354,6 +354,37 @@ namespace GetOut.PlayTests
             }
 
 
+            // 11. 마취총(집주인→도둑: 수면) · 테이저(도둑→집주인: 무력화)
+            {
+                Vector3 a = Hall + new Vector3(1.1f, 0f, -2.5f), b = Hall + new Vector3(1.1f, 0f, 1.5f);   // 스폰 근처, 함정 깔기 전
+                yield return WaitUntil(() => !_ctx.LaunchHang.IsInFlight(_thiefId, _ctx.MatchElapsedSeconds) && !thiefHealth.TryGetIncapacitation(out _), 15f, "thief landed and recovered before weapons");
+                Teleport(_me, a); Teleport(_thief, b);
+                yield return new WaitForSeconds(0.6f);
+                LookAt(_me, _thief.transform.position + Vector3.up * 1.0f);
+                LookAt(_thief, _me.transform.position + Vector3.up * 1.0f);
+                Call(myRelay, "HostHoldSlot", 1);
+                Call(thiefRelay, "HostHoldSlot", 1);
+                yield return new WaitForSeconds(0.5f);
+                Note("weapons: me slot=" + myRelay.HeldSlot + "/" + myRelay.HeldEquipmentKind + " thief slot=" + thiefRelay.HeldSlot + "/" + thiefRelay.HeldEquipmentKind
+                    + " thief at " + _thief.transform.position.ToString("F2") + " grounded=" + thiefKcc.FixedData.IsGrounded + " inc=" + (thiefHealth.TryGetIncapacitation(out IncapacitationKind k0) ? k0.ToString() : "None"));
+                var victim = Call(myRelay, "FindRangedVictim", _ctx.WeaponRule.Settings.RangeFor(EquipmentKind.TranquilizerGun)) as NetworkObject;
+                Note("  ranged victim = " + (victim != null ? victim.name : "null"));
+                Call(myRelay, "HandleFire");
+                yield return new WaitForSeconds(0.5f);
+                bool asleep = thiefHealth.TryGetIncapacitation(out IncapacitationKind k1);
+                Note("tranq → thief inc=" + k1 + " seq=" + myRelay.AttackSequence);
+                Check(asleep && k1 == IncapacitationKind.Asleep, "마취총에 도둑이 잠든다 (" + k1 + ")");
+                yield return WaitUntil(() => !thiefHealth.TryGetIncapacitation(out _), 12f, "sleep over");
+                LookAt(_thief, _me.transform.position + Vector3.up * 1.0f);
+                yield return new WaitForSeconds(0.3f);
+                Call(thiefRelay, "HandleFire");
+                yield return new WaitForSeconds(0.5f);
+                bool disabled = myHealth.TryGetIncapacitation(out IncapacitationKind k2);
+                Note("taser → me inc=" + k2 + " seq=" + thiefRelay.AttackSequence);
+                Check(disabled && k2 == IncapacitationKind.Disabled, "테이저에 집주인이 무력화된다 (" + k2 + ")");
+                yield return WaitUntil(() => !myHealth.TryGetIncapacitation(out _), 10f, "disable over");
+            }
+
             // 4. 레고 — 밟으면 발동·행동 불가
             NetworkPlacedTrapAuthority lego = null;
             Vector3 legoSpot = Hall + new Vector3(0f, 0f, 3.5f);
@@ -531,37 +562,6 @@ namespace GetOut.PlayTests
                 yield return new WaitForSeconds(2f);
             }
 
-            // 11. 마취총(집주인→도둑: 수면) · 테이저(도둑→집주인: 무력화)
-            {
-                Vector3 a = Hall + new Vector3(0f, 0f, 5f), b = Hall + new Vector3(0f, 0f, 9f);
-                yield return WaitUntil(() => !_ctx.LaunchHang.IsInFlight(_thiefId, _ctx.MatchElapsedSeconds) && !thiefHealth.TryGetIncapacitation(out _), 15f, "thief landed and recovered before weapons");
-                Teleport(_me, a); Teleport(_thief, b);
-                yield return new WaitForSeconds(0.6f);
-                LookAt(_me, _thief.transform.position + Vector3.up * 1.0f);
-                LookAt(_thief, _me.transform.position + Vector3.up * 1.0f);
-                Call(myRelay, "HostHoldSlot", 1);
-                Call(thiefRelay, "HostHoldSlot", 1);
-                yield return new WaitForSeconds(0.5f);
-                Note("weapons: me slot=" + myRelay.HeldSlot + "/" + myRelay.HeldEquipmentKind + " thief slot=" + thiefRelay.HeldSlot + "/" + thiefRelay.HeldEquipmentKind
-                    + " thief at " + _thief.transform.position.ToString("F2") + " grounded=" + thiefKcc.FixedData.IsGrounded + " inc=" + (thiefHealth.TryGetIncapacitation(out IncapacitationKind k0) ? k0.ToString() : "None"));
-                var victim = Call(myRelay, "FindRangedVictim", _ctx.WeaponRule.Settings.RangeFor(EquipmentKind.TranquilizerGun)) as NetworkObject;
-                Note("  ranged victim = " + (victim != null ? victim.name : "null"));
-                Call(myRelay, "HandleFire");
-                yield return new WaitForSeconds(0.5f);
-                bool asleep = thiefHealth.TryGetIncapacitation(out IncapacitationKind k1);
-                Note("tranq → thief inc=" + k1 + " seq=" + myRelay.AttackSequence);
-                Check(asleep && k1 == IncapacitationKind.Asleep, "마취총에 도둑이 잠든다 (" + k1 + ")");
-                yield return WaitUntil(() => !thiefHealth.TryGetIncapacitation(out _), 12f, "sleep over");
-                LookAt(_thief, _me.transform.position + Vector3.up * 1.0f);
-                yield return new WaitForSeconds(0.3f);
-                Call(thiefRelay, "HandleFire");
-                yield return new WaitForSeconds(0.5f);
-                bool disabled = myHealth.TryGetIncapacitation(out IncapacitationKind k2);
-                Note("taser → me inc=" + k2 + " seq=" + thiefRelay.AttackSequence);
-                Check(disabled && k2 == IncapacitationKind.Disabled, "테이저에 집주인이 무력화된다 (" + k2 + ")");
-                yield return WaitUntil(() => !myHealth.TryGetIncapacitation(out _), 10f, "disable over");
-            }
-
             // 12. 금고 — 도둑이 조작: 다이얼(정답 제출) → 자물쇠(존 안 틱 4연속) → 열기(게이지) → 돈보따리
             List<NetworkSafeAuthority> safes = InHost<NetworkSafeAuthority>();
             Note("safes=" + safes.Count);
@@ -688,7 +688,7 @@ namespace GetOut.PlayTests
 
             // 13. 야구방망이 — 도둑이 집주인을 친다(피해·넉백), 집주인이 도둑을 기절시키고 케이블타이로 묶는다
             {
-                Vector3 a = Hall + new Vector3(0f, 0f, 5f), b = Hall + new Vector3(0f, 0f, 6.8f);
+                Vector3 a = Hall + new Vector3(1.1f, 0f, -2.5f), b = Hall + new Vector3(1.1f, 0f, -0.7f);   // 스폰 근처 — 구멍 없는 자리
                 if (_ctx.MoneyBag.CarrierId == _thiefId) { Call(thiefRelay, "HandleDrop"); yield return new WaitForSeconds(0.3f); }
                 yield return PickUpGround(_thief, _thiefRef, EquipmentKind.BaseballBat, b);
                 yield return PickUpGround(_me, _host.LocalPlayer, EquipmentKind.BaseballBat, a);

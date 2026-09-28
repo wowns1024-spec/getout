@@ -54,7 +54,7 @@
         "InputReceiveBufferDelayAdded": 0,
         "InputReceiveBufferDelayAddedUnit": 0,
         "InputDelaySettings": 0,
-        "MinimumInputDelay": 0,
+        "MinimumInputDelay": 2,
         "MinimumInputDelayUnit": 0,
         "ClientsCanAddInputDelayToLimitResims": false,
         "ClientMaxResimsPerFrame": -1
