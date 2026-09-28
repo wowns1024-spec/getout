@@ -127,8 +127,13 @@ namespace GetOut.Player
             Vector2 lookDelta = lookAction.action.ReadValue<Vector2>();
             lookAccumulated += lookDelta;
             // 절대 각도도 같은 감도·같은 부호 규칙으로 누적한다(PlayerLookCalculator.Apply 와 동일: yaw += x, pitch -= y).
-            absYaw += lookDelta.x * settings.Sensitivity;
-            absPitch = Mathf.Clamp(absPitch - lookDelta.y * settings.Sensitivity, settings.MinPitch, settings.MaxPitch);
+            // UI focus (safe keypad, panels, modal) frees the cursor and masks look: do not accumulate absolute look while focused,
+            // otherwise the view spins under the free cursor and jumps when focus is released.
+            if (!InputFocus.TryGetKind(gameObject.scene.handle, out _))
+            {
+                absYaw += lookDelta.x * settings.Sensitivity;
+                absPitch = Mathf.Clamp(absPitch - lookDelta.y * settings.Sensitivity, settings.MinPitch, settings.MaxPitch);
+            }
         }
 
         // J1 의 OnInput 콜백이 이 메서드를 호출한다.
