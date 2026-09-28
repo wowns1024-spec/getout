@@ -396,6 +396,7 @@ namespace GetOut.Player
 
         // <b>잡아당김 계측</b>(2026-09-28). 클라 로컬 아바타는 KCC 예측 오차(호스트 위치와의 차이)를, Host 는 입력 누락 틱 수를
         // 1초마다 로그에 적는다. 원인이 입력 누락(→ MinimumInputDelay)인지 물리 불일치(→ 코드)인지 로그로 가른다.
+        private PlayerLookController look;
         private float _probeNextAt;
         private float _probeErrMax;
         private int _probeCorrections;     // 예측 오차 5cm 초과 프레임
@@ -430,6 +431,8 @@ namespace GetOut.Player
             {
                 kcc.ManualRenderUpdate();   // 보간·예측 보정 — 애니메이션·발소리가 읽기 전에
             }
+            if (look == null) look = GetComponent<PlayerLookController>();
+            if (look != null) look.ApplyRenderLook();   // KCC 가 보간한 시선을 입력 각도로 덮는다(PlayerLookController 주석)
             TickNetProbe();
 
             if (isLocalAvatar)

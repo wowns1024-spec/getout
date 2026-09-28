@@ -238,7 +238,11 @@ namespace GetOut.Network
         /// </summary>
         public void OnInput(NetworkRunner runner, NetworkInput input)
         {
-            ProvideInput?.Invoke(input);
+            if (ProvideInput != null)
+            {
+                LastInputCache.FeedingRunner = runner;
+                ProvideInput.Invoke(input);
+            }
         }
 
         public void OnSceneLoadDone(NetworkRunner runner) => SceneLoadDone?.Invoke();
