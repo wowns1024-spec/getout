@@ -450,11 +450,16 @@ namespace GetOut.Interaction.Network
         private const int TileHintResendTicks = 16;
         private const int TileHintFreshTicks = 64;
         private const float TileHintMaxOffsetMeters = 3.5f;
+        private Vector3 _lastPreviewTop;   // 고스트가 고른 타일의 윗면 중심 — 힌트로 보내는 값
         private Vector3 _sentHintTop;
         private int _sentHintTick = int.MinValue;
         private Vector3 _hintTop;
         private int _hintTick = int.MinValue;
 
+        // <b>보내는 지점은 고스트가 고른 타일 한 장의 윗면 중심이다</b>(measurement.Point) — 구멍 묶음(TileBounds)의 중심이 아니다.
+        // 묶음은 2×2 네 장이라 그 중심은 네 장이 만나는 모서리다. 예전에는 그 모서리를 보내서 Host 가 네 장 중 아무 타일이나
+        // 골랐고, 고스트와 2m 어긋난 자리에 깔리거나 벽 쪽 타일이 골라져 초록인데도 거부됐다(클라 집주인 하네스 2026-09-28,
+        // 사용자 실기 "고스트랑 안 맞다·설치 가능하다 해놓고 안 된다").
         private void SendTileHint()
         {
             if (HasStateAuthority || Runner == null || _context == null || _relay == null || !Preview.IsShown || IsPlacing
@@ -463,7 +468,7 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
-            Vector3 top = new Vector3(_lastPreviewTile.center.x, _lastPreviewTile.max.y, _lastPreviewTile.center.z);
+            Vector3 top = _lastPreviewTop;
             bool moved = (top - _sentHintTop).sqrMagnitude > 0.01f * 0.01f;
             if (!moved && Runner.Tick - _sentHintTick < TileHintResendTicks)
             {
@@ -541,7 +546,7 @@ namespace GetOut.Interaction.Network
             }
             else
             {
-                TrapSiteMeasurement measurement = MeasureFor(in definition, _aim, radius, in probeSettings);
+                TrapSiteMeasurement measurement = MeasureFor(in definition, _aim, radius, in probeSettings, _lastPreviewSurface);
                 position = measurement.Point;
                 rotation = measurement.Rotation;
                 if (!measurement.HasSite)
@@ -554,6 +559,7 @@ namespace GetOut.Interaction.Network
                 _lastPreviewSurfaceKind = facts.Surface;
                 _lastPreviewHasTile = measurement.HasTile;
                 _lastPreviewTile = measurement.TileBounds;
+                _lastPreviewTop = measurement.Point;
             }
             int actorId = ActorIds.From(Object.InputAuthority);
             if (!_context.TryGetRole(actorId, out PlayerRole role))
@@ -585,10 +591,14 @@ namespace GetOut.Interaction.Network
         // Host 의 사이트 소스(TryMeasureAimed)와 미리보기가 같은 갈래를 타야 잠긴 자리와 그려진 자리가 같다.
         // 발자국은 붕괴가 읽는 값 그대로 넘긴다 — 미리보기가 그릴 네모와 실제로 꺼질 묶음이
         // 같은 숫자에서 나와야 한다(FloorCollapseView.FootprintMeters 와 같은 자리).
-        private TrapSiteMeasurement MeasureFor(in TrapDefinition definition, AimProbe aim, float radius, in TrapSiteProbeSettings settings) =>
+        // stickTile — 직전 프레임의 고스트 타일. 조준점이 그 타일 언저리(20cm)에 머무는 동안은 옆 칸으로 안 넘어간다.
+        // 경계에 조준점이 걸치면 카메라·예측 보정의 몇 cm 흔들림에 고스트가 2m 씩 왔다 갔다 했다(사용자 실기 2026-09-28
+        // "가만있는데 고스트가 떨린다"). Host 의 확정 측정(TryMeasureAimed)은 붙임 없이 잰다 — 클라 힌트가 그 타일을 준다.
+        private TrapSiteMeasurement MeasureFor(in TrapDefinition definition, AimProbe aim, float radius, in TrapSiteProbeSettings settings,
+            Collider stickTile = null) =>
             definition.RemovesSurface
                 ? TrapSiteProbe.MeasureOnTile(aim, transform, radius, in settings,
-                    _context != null ? _context.CollapseFootprintMeters : 0f)
+                    _context != null ? _context.CollapseFootprintMeters : 0f, stickTile)
                 : TrapSiteProbe.Measure(aim, transform, radius, in settings);
 
         // --- ITrapSiteSource (Host, 자기 배우 전용) ---

@@ -2,6 +2,7 @@
     "name": "GetOut.Player",
     "rootNamespace": "GetOut.Player",
     "references": [
+        "GUID:7c1e4b2a9f3d4e6a8b5c0d1e2f3a4b5c",
         "GUID:213af7b90e2771f419903ebab9de14ef",
         "GUID:75469ad4d38634e559750d17036d5f7c",
         "GUID:0fab2fe15c67756439a9a35df984befc",

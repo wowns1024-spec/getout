@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Fusion;
+using Fusion.Addons.KCC;
 using GetOut.Core;
 using GetOut.Network;
 using UnityEngine;
@@ -575,7 +576,7 @@ namespace GetOut.Interaction.Network
                     }
                     _passBody = kept.ToArray();
                 }
-                Collider self = GetComponent<Collider>();
+                Collider self = GetComponentInChildren<Collider>();   // KCC 아바타는 몸 콜라이더가 자식이다
                 float feet = transform.position.y;
                 float top = self != null ? self.bounds.max.y : feet + 2f;
                 // <b>발밑은 절대 건드리지 않는다.</b> 상자를 발 아래까지 잡으면 서 있는 바닥까지 통과해
@@ -624,18 +625,37 @@ namespace GetOut.Interaction.Network
                     }
                     _passIgnored.Add(found);
                 }
+                // KCC 아바타(feat/kcc-trial) — KCC 는 Physics.IgnoreCollision 을 안 보므로 제 무시 목록에 넣는다. 목록은
+                // 복제되지 않고 틱 이력에서 되감기므로, 매 틱 전부 다시 넣어(있으면 그대로) 되감김 뒤에도 빠지지 않게 한다.
+                KCC kccPass = GetComponent<KCC>();
+                if (kccPass != null)
+                {
+                    for (int i = 0; i < _passIgnored.Count; i++)
+                    {
+                        Collider ignored = _passIgnored[i];
+                        if (ignored != null)
+                        {
+                            kccPass.Data.Ignores.Add(kccPass.Runner, ignored.GetComponentInParent<NetworkObject>(), ignored, true);
+                        }
+                    }
+                }
                 return;
             }
             if (_passIgnored.Count == 0)
             {
                 return;
             }
+            KCC kccRestore = GetComponent<KCC>();
             for (int i = 0; i < _passIgnored.Count; i++)
             {
                 Collider other = _passIgnored[i];
                 if (other == null || _passBody == null)
                 {
                     continue;
+                }
+                if (kccRestore != null)
+                {
+                    kccRestore.Data.Ignores.Remove(other);
                 }
                 for (int b = 0; b < _passBody.Length; b++)
                 {
@@ -681,6 +701,17 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
+            KCC kcc = GetComponent<KCC>();
+            if (kcc != null)
+            {
+                for (int i = 0; i < _passIgnored.Count; i++)
+                {
+                    if (_passIgnored[i] != null)
+                    {
+                        kcc.Data.Ignores.Add(kcc.Runner, _passIgnored[i].GetComponentInParent<NetworkObject>(), _passIgnored[i], true);
+                    }
+                }
+            }
             for (int i = 0; i < _passIgnored.Count; i++)
             {
                 Collider other = _passIgnored[i];
@@ -725,6 +756,9 @@ namespace GetOut.Interaction.Network
             // 입력 권한자의 입력만 도착한다(Host는 전원 것을 받는다).
             if (GetInput(out PlayerInputData input))
             {
+                // 늦게 오는 틱의 빈자리를 이 값으로 메운다(RunnerCallbackRelay.OnInputMissing) — 클라이언트가 걷다가
+                // 뒤로 잡아당겨지던 것. Host 갈래라 전원 것을 적는다.
+                LastInputCache.Remember(Runner, Object.InputAuthority, in input);
                 ProcessInput(in input);
             }
             // 입력이 손·재고·잔탄을 바꿨을 수 있다(SetHand·HandleDrop·획득·HandleAttack). <b>같은 틱의 스냅샷</b>에
@@ -2596,9 +2630,11 @@ namespace GetOut.Interaction.Network
             // 감지 구를 토큰 크기로 재우고 감지를 자식 상자에 넘겨서, 이 규칙만 두면 조준이 맞을
             // 콜라이더가 없어져 회수가 안 됐다(사용자 지적 2026-09-21). 옵트인이라 표시를 붙이지 않은
             // 밀가루 기둥·주먹 타격 구역은 예전 그대로 빠진다.
-            if (candidate.Interactable == InteractableKind.PlacedTrap
-                && candidate is Component trapRoot && trapRoot.gameObject != collider.gameObject
-                && collider.GetComponent<TrapPickupVolume>() == null)
+            // 설치된 함정은 <b>회수 상자(TrapPickupVolume)만</b> 조준 대상이다. 예전에는 뿌리에 붙은 감지 트리거 구도 세서,
+            // 슬라임(1.38)·밀가루(1.15) 같은 큰 구 옆에 서면 시선이 그 구를 먼저 지나 엉뚱한 함정이 잡혔다(사용자 실기
+            // 2026-09-27 "천장 밀가루를 회수하려는데 발밑 슬라임이 회수된다"). 상자는 스폰 때 모든 함정에 생긴다
+            // (NetworkPlacedTrapAuthority.EnsurePickupVolume).
+            if (candidate.Interactable == InteractableKind.PlacedTrap && collider.GetComponent<TrapPickupVolume>() == null)
             {
                 return null;
             }

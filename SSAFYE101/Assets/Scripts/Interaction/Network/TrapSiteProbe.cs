@@ -124,7 +124,8 @@ namespace GetOut.Interaction.Network
         // 타일의 기준은 붕괴 표시(FloorCollapseView)와 같다: 바닥·가구 윗면으로 분류되고 한 변이 상한 이하인 콜라이더.
         // Host 의 사이트 소스와 클라이언트 미리보기가 같은 함수를 부르므로 잠긴 자리와 그려진 자리가 어긋나지 않는다.
         public static TrapSiteMeasurement MeasureOnTile(
-            AimProbe aim, Transform placer, float detectionRadius, in TrapSiteProbeSettings settings, float footprintMeters)
+            AimProbe aim, Transform placer, float detectionRadius, in TrapSiteProbeSettings settings, float footprintMeters,
+            Collider stickTile = null)
         {
             TrapSiteMeasurement aimed = Measure(aim, placer, detectionRadius, in settings);
             if (!aimed.HasSite || !aim.TryGetPhysicsScene(out PhysicsScene physics))
@@ -136,7 +137,16 @@ namespace GetOut.Interaction.Network
             {
                 return aimed;   // 벽·천장 — 평소대로 표면 거부가 난다
             }
-            if (!TryFindNearestTile(aimed.Point, TileSnapRadiusMeters, physics, out Collider tile))
+            // 직전 고스트 타일에 붙는다 — 조준점이 그 타일 밖으로 TileStickMeters 넘게 나가기 전엔 안 바꾼다(경계 떨림 방지).
+            Collider tile;
+            if (stickTile != null && stickTile.enabled && stickTile.gameObject.activeInHierarchy && !stickTile.isTrigger
+                && IsTileKind(TrapSurfaceOrientation.Refine(TrapSurface.Resolve(stickTile), Vector3.up))
+                && DistanceOutsideXZ(stickTile.bounds, aimed.Point) <= TileStickMeters
+                && Mathf.Abs(stickTile.bounds.max.y - aimed.Point.y) <= HintHeightToleranceMeters)
+            {
+                tile = stickTile;
+            }
+            else if (!TryFindNearestTile(aimed.Point, TileSnapRadiusMeters, physics, out tile))
             {
                 return aimed;   // 반경 안에 놓을 타일이 없다 — 평소대로(아래 공간 없음 등) 거부가 난다
             }
@@ -244,6 +254,7 @@ namespace GetOut.Interaction.Network
         // 고스트 타일 지점 주변을 훑는 반경과, 지점이 그 타일 위라고 볼 허용치. 지점은 타일 윗면 중심이라
         // 정확히 맞으면 0 이고, 허용치는 부동소수·보간 오차 몫이다.
         private const float HintProbeRadiusMeters = 0.5f;
+        private const float TileStickMeters = 0.2f;   // 고스트 타일 붙임 — 이만큼 밖으로 나가야 옆 칸으로 넘어간다
         private const float HintHeightToleranceMeters = 0.15f;
         private const float HintEdgeToleranceMeters = 0.05f;
 

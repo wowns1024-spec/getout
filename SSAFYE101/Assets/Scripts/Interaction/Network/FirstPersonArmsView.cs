@@ -1118,10 +1118,16 @@ namespace GetOut.Interaction.Network
                 {
                     _controller = GetComponentInParent<CharacterController>();
                 }
+                _kcc = GetComponentInParent<Fusion.Addons.KCC.KCC>();
                 _controllerResolved = true;
+            }
+            if (_kcc != null)
+            {
+                return _kcc.RenderData.IsGrounded;   // KCC 아바타(feat/kcc-trial)
             }
             return _controller == null || _controller.isGrounded;
         }
+        private Fusion.Addons.KCC.KCC _kcc;
 
         // 지금 휘두름의 어느 지점인가 — 키프레임 사이를 부드럽게 잇는다. 휘두르는 중이 아니면 0 자세.
         private void EvaluateSwing(out float pitch, out float yaw, out float roll, out Vector3 offset)

@@ -1,4 +1,5 @@
 using Fusion;
+using Fusion.Addons.KCC;
 using GetOut.Core;
 using GetOut.Network;
 using UnityEngine;
@@ -91,9 +92,11 @@ namespace GetOut.Player
         // 다시 서자 3인칭이 이겼고, 몸은 ShadowsOnly라 안 보이고 팔만 떴다).
         // 그래서 3인칭 Camera는 캐싱하지도 건드리지도 않는다.
         private Camera firstPersonCamera;
+        private KCC kcc;   // 있으면 yaw 는 KCC 가 몸에 싣는다(feat/kcc-trial) — 없으면 예전대로 transform 에 직접
 
         public override void Spawned()
         {
+            kcc = GetComponent<KCC>();
 
             health = GetComponent<PlayerHealthController>();// 가드 밖 — 모든 아바타에서
             // 완충이 더할 기준 자리(-486). <b>흔들리기 전에</b> 잡아 둔다 — 한 번이라도 오프셋을
@@ -202,7 +205,16 @@ namespace GetOut.Player
 
             }
             // if 블록 밖에서 트랜스폼 적용
-            transform.localRotation = Quaternion.Euler(0f, Yaw, 0f);
+            if (kcc != null)
+            {
+                // KCC 가 이번 틱 이동에 이 yaw 를 쓰고(PlayerMovementController 가 뒤에서 ManualFixedUpdate), 렌더에서는
+                // 틱 사이를 보간해 몸에 싣는다. 여기서 transform 을 직접 돌리면 KCC 가 되돌린다.
+                kcc.SetLookRotation(Pitch, Yaw);
+            }
+            else
+            {
+                transform.localRotation = Quaternion.Euler(0f, Yaw, 0f);
+            }
             cameraTransform.localRotation = Quaternion.Euler(Pitch, 0f, 0f);
             if (thirdPersonCameraTransform != null)
                 thirdPersonCameraTransform.localRotation = Quaternion.Euler(Pitch, 0f, 0f);
