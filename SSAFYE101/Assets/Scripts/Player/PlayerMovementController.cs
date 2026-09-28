@@ -47,7 +47,8 @@ namespace GetOut.Player
         private CharacterController controller;
         private float groundedStepOffset;  // 접지 시 복원할 원래 단차 높이 (-449)
         private NetworkTransform networkTransform;   // 낙하 복귀 텔레포트용 — Spawned에서 캐싱
-        private bool lastOverGround;                 // OnGUI 표시용 — FUN에서 갱신 (OnGUI는 프레임당 여러 번 돌아 레이캐스트 금지)
+        private bool lastOverGround;                 // 낙하 복귀(-93) 안전 지점 판정용 — 접지 연속 시간을 세는 입력이다.
+                                                     // FUN에서만 갱신한다 — IsCenterOverGround가 레이캐스트라 프레임당 여러 번 돌면 안 된다.
         private PlayerHealthController health;
 
         [Networked] private Vector2 AnimMoveDir { get; set; }
@@ -500,18 +501,6 @@ namespace GetOut.Player
                 lastAttackSequence = now;
                 PlayAttack(interaction.AttackWeapon, interaction.AttackRecoverySeconds);
             }
-
-        }
-        private void OnGUI()
-        {
-
-            if (Object == null || !Object.HasInputAuthority) return;
-
-            float x = Screen.width - 320f;   // 오른쪽 정렬 — 로비 UI(왼쪽)와 겹치지 않게
-            GUI.Label(new Rect(x, 10, 300, 20), $"체력: {(health != null ? health.CurrentHealth : 0f):F0}");
-            GUI.Label(new Rect(x, 30, 300, 20), $"상태: {(health != null ? health.CurrentIncapacitation : IncapacitationKind.None)}");
-            GUI.Label(new Rect(x, 50, 300, 20), $"스태미나: {Stamina:F1}");
-            GUI.Label(new Rect(x, 70, 300, 20), $"UI focus: {InputFocus.IsUiFocused(gameObject.scene.handle)}");
 
         }
         /// 피격 연출 — HealthController가 값 변경을 감지했을 때 호출
