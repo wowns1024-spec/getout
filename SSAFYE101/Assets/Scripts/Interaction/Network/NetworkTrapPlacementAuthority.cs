@@ -246,6 +246,16 @@ namespace GetOut.Interaction.Network
                 // 실물이 설치 자세(Position·Rotation)로 스폰되므로 루트 기준 로컬 중심을 그 자세로 돌리면 월드 중심이다.
                 localCenter = prefab.transform.InverseTransformPoint(trigger.transform.TransformPoint(trigger.center));
             }
+            // <b>밀가루는 감지 구가 아니라 낙하 기둥 반경으로 잰다</b>(사용자 결정 2026-09-28 "기둥이 구보단 낫다").
+            // 감지 구(1.145)는 지름 2.3m 라 좁은 복도에서 양쪽 벽에 닿아 어디에도 못 깔렸다(실기 지하 복도 전부
+            // TrapDetectionObstructed). 실제로 걸리는 것은 기둥(0.645, 실효는 그 절반)이라 관통 검사·간격·원반이 기둥을 따른다.
+            // 프리팹 구 반경을 진실로 쓰던 2026-09-07 결정을 밀가루에 한해 바꾼다.
+            FlourFallColumn column = prefab != null ? prefab.GetComponentInChildren<FlourFallColumn>(true) : null;
+            if (column != null)
+            {
+                Vector3 scale = prefab.transform.lossyScale;
+                radius = column.ColumnRadius * Mathf.Max(scale.x, Mathf.Max(scale.y, scale.z));
+            }
             else
             {
                 Debug.LogWarning($"[NetworkTrapPlacementAuthority] {kind} 실물 프리팹의 감지 트리거(SphereCollider)를 못 찾았다 — 정의값 {radius}로 잰다(배선 필요)", this);
@@ -308,6 +318,8 @@ namespace GetOut.Interaction.Network
             // 지점이 없으면(허공·플레이어 몸) 스냅샷을 만들 대상점이 없다 — 규칙과 같은 사유로 여기서 거부한다.
             if (!TryMeasureAimed(kind, out TrapSiteMeasurement measurement) || !measurement.HasSite)
             {
+                Debug.Log(string.Format("[TrapPlace] host deny {0} NoPlacementSite placer={1} point={2} hintAge={3}", kind,
+                    transform.position.ToString("F2"), measurement.Point.ToString("F2"), Runner.Tick - _hintTick));
                 _context.NotifyDenied(Object.InputAuthority, InteractionDenial.TrapPlacement(HoldDenyReason.NoPlacementSite));
                 NotifyWork(kind, 0, TrapWorkOutcome.Denied, HoldDenyReason.NoPlacementSite, HoldCancelReason.None);
                 return false;
@@ -322,6 +334,10 @@ namespace GetOut.Interaction.Network
             if (!verdict.Allowed)
             {
                 _lockedKind = TrapKind.None;
+                Debug.Log(string.Format("[TrapPlace] host deny {0} {1} placer={2} point={3} surface={4} hintAge={5} hole={6}/{7} trapGap={8:F2}", kind, verdict.Reason,
+                    transform.position.ToString("F2"), measurement.Point.ToString("F2"), measurement.Facts.Surface, Runner.Tick - _hintTick,
+                    measurement.HasTile ? measurement.TileBounds.center.ToString("F2") : "-", measurement.HasTile ? measurement.TileBounds.size.ToString("F2") : "-",
+                    measurement.Facts.DistanceToNearestTrapBoundary));
                 _context.NotifyDenied(Object.InputAuthority, InteractionDenial.TrapPlacement(verdict.Reason));
                 NotifyWork(kind, 0, TrapWorkOutcome.Denied, verdict.Reason, HoldCancelReason.None);
                 return false;
@@ -331,6 +347,8 @@ namespace GetOut.Interaction.Network
             _elapsed = 0f;
             IsPlacing = true;
             PlacementElapsed = 0f;
+            Debug.Log(string.Format("[TrapPlace] host begin {0} point={1} surface={2} hintAge={3}", kind,
+                measurement.Point.ToString("F2"), measurement.Facts.Surface, Runner.Tick - _hintTick));
             return true;
         }
 
@@ -437,6 +455,7 @@ namespace GetOut.Interaction.Network
                 return;
             }
             Preview = ComputePreview();
+            LogPreviewChange();
             // UI가 읽는 자리로 흘린다 — UI는 Fusion을 물지 않는 GetOut.Interaction만 참조한다.
             TrapPreviewFeed.Publish(gameObject.scene.handle, Preview);
             SendTileHint();
@@ -451,6 +470,7 @@ namespace GetOut.Interaction.Network
         private const int TileHintFreshTicks = 64;
         private const float TileHintMaxOffsetMeters = 3.5f;
         private Vector3 _lastPreviewTop;   // 고스트가 고른 타일의 윗면 중심 — 힌트로 보내는 값
+        private float _lastPreviewTrapGap;  // 로그용 — 가장 가까운 다른 함정 경계까지의 거리
         private Vector3 _sentHintTop;
         private int _sentHintTick = int.MinValue;
         private Vector3 _hintTop;
@@ -460,6 +480,31 @@ namespace GetOut.Interaction.Network
         // 묶음은 2×2 네 장이라 그 중심은 네 장이 만나는 모서리다. 예전에는 그 모서리를 보내서 Host 가 네 장 중 아무 타일이나
         // 골랐고, 고스트와 2m 어긋난 자리에 깔리거나 벽 쪽 타일이 골라져 초록인데도 거부됐다(클라 집주인 하네스 2026-09-28,
         // 사용자 실기 "고스트랑 안 맞다·설치 가능하다 해놓고 안 된다").
+        // <b>실기 추적 로그</b>(2026-09-28 "바닥붕괴가 안 깔리는 곳이 있다"). 미리보기의 빨강 사유가 바뀌는 순간과 그때의 조준
+        // 지점·서 있는 자리를 플레이어 로그에 남긴다. 초록↔빨강 깜빡임도 같은 줄로 드러난다. 사유가 같으면 안 찍는다.
+        private HoldDenyReason _loggedPreviewReason = HoldDenyReason.None;
+        private bool _loggedPreviewShown;
+        private TrapKind _loggedPreviewKind;
+
+        private void LogPreviewChange()
+        {
+            if (Preview.IsShown == _loggedPreviewShown && Preview.Reason == _loggedPreviewReason && Preview.Kind == _loggedPreviewKind)
+            {
+                return;
+            }
+            _loggedPreviewShown = Preview.IsShown; _loggedPreviewReason = Preview.Reason; _loggedPreviewKind = Preview.Kind;
+            if (!Preview.IsShown)
+            {
+                return;
+            }
+            Debug.Log(string.Format("[TrapPreview] {0} {1} reason={2} ghost={3} me={4} eye={5} dir={6} tick={7} hole={8}/{9} trapGap={10:F2}",
+                HasStateAuthority ? "host" : "client", Preview.Kind, Preview.IsValid ? "OK" : Preview.Reason.ToString(),
+                Preview.Position.ToString("F2"), transform.position.ToString("F2"),
+                _aim != null ? _aim.Origin.ToString("F2") : "-", _aim != null ? _aim.Direction.ToString("F2") : "-", Runner != null ? Runner.Tick.Raw : 0,
+                _lastPreviewHasTile ? _lastPreviewTile.center.ToString("F2") : "-", _lastPreviewHasTile ? _lastPreviewTile.size.ToString("F2") : "-",
+                _lastPreviewTrapGap));
+        }
+
         private void SendTileHint()
         {
             if (HasStateAuthority || Runner == null || _context == null || _relay == null || !Preview.IsShown || IsPlacing
@@ -560,6 +605,7 @@ namespace GetOut.Interaction.Network
                 _lastPreviewHasTile = measurement.HasTile;
                 _lastPreviewTile = measurement.TileBounds;
                 _lastPreviewTop = measurement.Point;
+                _lastPreviewTrapGap = facts.DistanceToNearestTrapBoundary;
             }
             int actorId = ActorIds.From(Object.InputAuthority);
             if (!_context.TryGetRole(actorId, out PlayerRole role))

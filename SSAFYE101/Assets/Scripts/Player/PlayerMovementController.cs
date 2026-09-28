@@ -394,12 +394,39 @@ namespace GetOut.Player
             PendingKnockback = Vector3.zero; PendingLaunch = 0f; HangRemaining = 0f;
         }
 
+        // <b>잡아당김 계측</b>(2026-09-28). 클라 로컬 아바타는 KCC 예측 오차(호스트 위치와의 차이)를, Host 는 입력 누락 틱 수를
+        // 1초마다 로그에 적는다. 원인이 입력 누락(→ MinimumInputDelay)인지 물리 불일치(→ 코드)인지 로그로 가른다.
+        private float _probeNextAt;
+        private float _probeErrMax;
+        private int _probeCorrections;     // 예측 오차 5cm 초과 프레임
+        private int _probeFrames;
+        private int _probeMissingBase;
+
+        private void TickNetProbe()
+        {
+            if (!isLocalAvatar || kcc == null || Runner == null) return;
+            float err = kcc.PredictionError.magnitude;
+            _probeErrMax = Mathf.Max(_probeErrMax, err);
+            if (err > 0.05f) _probeCorrections++;
+            _probeFrames++;
+            if (Time.unscaledTime < _probeNextAt) return;
+            _probeNextAt = Time.unscaledTime + 1f;
+            int missing = GetOut.Network.LastInputCache.MissingTicks - _probeMissingBase;
+            _probeMissingBase = GetOut.Network.LastInputCache.MissingTicks;
+            double rtt = Runner.GetPlayerRtt(Runner.LocalPlayer);
+            Debug.Log(string.Format("[NetProbe] {0} tick={1} rtt={2:F0}ms errMax={3:F3}m corr>5cm={4}/{5}f missingTicks={6} pos={7}",
+                HasStateAuthority ? "host" : "client", Runner.Tick.Raw, rtt * 1000.0, _probeErrMax, _probeCorrections, _probeFrames, missing,
+                transform.position.ToString("F2")));
+            _probeErrMax = 0f; _probeCorrections = 0; _probeFrames = 0;
+        }
+
         public override void Render()
         {
             if (kcc != null)
             {
                 kcc.ManualRenderUpdate();   // 보간·예측 보정 — 애니메이션·발소리가 읽기 전에
             }
+            TickNetProbe();
 
             if (isLocalAvatar)
             {
