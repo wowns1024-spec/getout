@@ -139,6 +139,12 @@ namespace GetOut.Interaction.Network
                     minX = tryMinX; minZ = tryMinZ; chosen = true;
                 }
             }
+            if (!chosen && (float.IsNaN(_lastNoSideLogAt.x) || Vector3.Distance(_lastNoSideLogAt, anchorBounds.center) > 1f))
+            {
+                _lastNoSideLogAt = anchorBounds.center;
+                Debug.Log(string.Format("[TrapSite] footprint: no wall-free side at anchor {0} size {1} span={2:F1}", anchorBounds.center.ToString("F2"),
+                    anchorBounds.size.ToString("F2"), span));
+            }
             Vector3 center = new Vector3(minX + half, anchorBounds.center.y, minZ + half);
             // 높이는 타일 두께에 여유만 둔다 — 위층·아래층 타일까지 빨아들이면 층이 사라진다.
             float halfY = Mathf.Max(anchorBounds.extents.y, 0.05f) + 0.05f;
@@ -183,6 +189,7 @@ namespace GetOut.Interaction.Network
         private const float WallEdgeMarginMeters = 0.3f;
         private const float WallProbeHeight = 0.5f;
         private static readonly Collider[] WallHits = new Collider[256];
+        private static Vector3 _lastNoSideLogAt = new Vector3(float.NaN, 0f, 0f);
 
         private static bool BoxCarriesWall(PhysicsScene physics, Vector3 centerOnTop, float half, float tileTop)
         {

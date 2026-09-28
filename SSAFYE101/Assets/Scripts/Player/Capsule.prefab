@@ -932,10 +932,10 @@ MonoBehaviour:
       serializedVersion: 2
       m_Bits: 4294967295
     Features: -1
-    InputAuthorityBehavior: 0
-    StateAuthorityBehavior: 0
+    InputAuthorityBehavior: 1
+    StateAuthorityBehavior: 1
     ProxyInterpolationMode: 0
-    ForcePredictedLookRotation: 0
+    ForcePredictedLookRotation: 1
     AllowClientTeleports: 0
     Processors:
     - {fileID: 8123456789012345603}
