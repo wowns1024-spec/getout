@@ -97,7 +97,7 @@ namespace GetOut.UI.Editor
             {
                 IncapacitationCause.TranquilizerGun => ko ? "마취총 피격" : "Tranquilizer hit",
                 IncapacitationCause.TaserGun => ko ? "테이저건 피격" : "Taser hit",
-                IncapacitationCause.TrapLego => ko ? "레고 밟음" : "Stepped on bricks",
+                IncapacitationCause.TrapLego => ko ? "블록 밟음" : "Stepped on bricks",
                 IncapacitationCause.TrapPunch => ko ? "주먹 기계 작동" : "Punched by a wall trap",
                 IncapacitationCause.TrapFlour => ko ? "밀가루 포대 명중" : "Hit by a flour sack",
                 IncapacitationCause.TrapBounce => ko ? "천장에 부딪힘" : "Slammed into the ceiling",

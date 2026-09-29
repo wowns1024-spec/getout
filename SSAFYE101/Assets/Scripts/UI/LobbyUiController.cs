@@ -1492,7 +1492,7 @@ namespace GetOut.UI
         {
             return trapId switch
             {
-                "Lego" => Localize("레고 함정", "Lego"),
+                "Lego" => Localize("블록 함정", "Block trap"),
                 "Banana" => Localize("바나나", "Banana"),
                 "Slime" => Localize("슬라임", "Slime"),
                 _ => Localize("알 수 없는 함정", "Unknown trap")

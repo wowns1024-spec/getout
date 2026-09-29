@@ -62,7 +62,7 @@ namespace GetOut.UI.Editor
         private static HomeownerTrapHudSnapshot State(string name, bool ko = true)
         {
             var items = new[] {
-                new HomeownerTrapHudItem("Lego", ko ? "레고 함정" : "Lego trap", "4 / 4", ko ? "설치 가능" : "Can place"),
+                new HomeownerTrapHudItem("Lego", ko ? "블록 함정" : "Block trap", "4 / 4", ko ? "설치 가능" : "Can place"),
                 new HomeownerTrapHudItem("Banana", ko ? "바나나" : "Banana", "0 / 4", ko ? "수량 부족" : "No stock"),
                 new HomeownerTrapHudItem("Slime", ko ? "슬라임" : "Slime", "2 / 4", ko ? "설치 가능" : "Can place") };
             var s = new HomeownerTrapHudSnapshot {
@@ -101,7 +101,7 @@ namespace GetOut.UI.Editor
                 case "recovery": s.ActionLabel = ko ? "함정 회수" : "Recover trap"; s.DetailLabel = ko ? "1초 동안 유지" : "Hold for 1 second"; break;
                 case "full": s.ActionLabel = ko ? "회수 불가" : "Cannot recover"; s.DetailLabel = ko ? "함정 슬롯이 가득 찼습니다" : "Trap inventory is full"; break;
                 case "recovered": s.ActionLabel = ko ? "함정 회수 완료" : "Trap recovered"; s.DetailLabel = ko ? "보유 수량 4 / 4" : "Inventory 4 / 4"; break;
-                case "long": s.SelectionBinding = "Left Shift"; s.Items = new[] { new HomeownerTrapHudItem("Lego", ko ? "정원 창고의 레고 함정" : "Lego trap from garden storage", "2147483647 / 2147483647", ko ? "설치 가능" : "Can place"), items[1], items[2] }; break;
+                case "long": s.SelectionBinding = "Left Shift"; s.Items = new[] { new HomeownerTrapHudItem("Lego", ko ? "정원 창고의 블록 함정" : "Block trap from garden storage", "2147483647 / 2147483647", ko ? "설치 가능" : "Can place"), items[1], items[2] }; break;
                 case "five": s.WheelOpen = true; s.CandidateIndex = 4; s.Items = items.Concat(new[] {new HomeownerTrapHudItem("Unknown1", ko ? "알 수 없는 함정" : "Unknown trap", "8 / 12", ""), new HomeownerTrapHudItem("Unknown2", ko ? "알 수 없는 함정" : "Unknown trap", "0 / 125", "")}).ToArray(); break;
             }
             return s;
