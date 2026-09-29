@@ -72,7 +72,9 @@ namespace GetOut.Player
         private bool hasLastRest;
 
         private PlayerHealthController health;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         private bool devFocusHeld;   // F1 개발 토글이 잡은 포커스 — UI 요청자와 독립
+#endif
         private int mySceneHandle;   // Spawned에서 저장 — 파괴 후엔 gameObject 접근이 NRE (-306)
 
         // <b>두 카메라를 다르게 다룬다</b> (-480 긴급 ②, 2026-09-21). 1인칭은 오브젝트를 켜 둔 채
@@ -183,7 +185,9 @@ namespace GetOut.Player
             if (Object == null || !Object.HasInputAuthority) return;
             if (Keyboard.current == null) return;    // 헤드리스(-batchmode -nographics)엔 입력 장치가 없다 — 커서 토글만 하는 곳이라 건너뛰어도 잃는 것 없음 (J1 2피어 실측)
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             // 개발용: F1로 UI 포커스 토글 (Esc는 에디터가 가로채 재잠금이 안 됨). 실제 UI가 붙으면 UI가 Acquire/Release
+            // 출시 빌드에는 넣지 않는다 — 플레이어가 누르면 커서가 풀린 채 조작이 멈춘다.
             if (Keyboard.current.f1Key.wasPressedThisFrame)
             {
                 int scene = gameObject.scene.handle;
@@ -191,6 +195,7 @@ namespace GetOut.Player
                 else InputFocus.Acquire(scene, this);
                 devFocusHeld = !devFocusHeld;
             }
+#endif
         }
         public override void FixedUpdateNetwork()
         {
