@@ -63,6 +63,52 @@ namespace GetOut.Network
 
             if (runner == null) { return SessionStartOutcome.NetworkError; }
 
+            // 이 피어의 신원을 여기서 정한다. 러너마다 한 번이다 — 한 프로세스에 러너가
+            // 여럿일 수 있어(PeerMode.Multiple) 정적 단일 인스턴스로 두면 값이 겹친다.
+            //
+            // 지금은 로그로만 나간다. 아직 아무도 이 값을 소비하지 않으므로 이 변경으로
+            // 동작이 바뀌지 않는다. 이름을 실제로 싣는 것은 다음 작업이고, 그때
+            // StartGameArgs.ConnectionToken 이 여기에 붙는다.
+            ILocalIdentitySource identity = LocalIdentity.CreateForPeer();
+
+            // ★ 아래 로그는 출시 빌드에서 컴파일에서 빠진다. 계측이지 제품 기능이 아니고,
+            //   이름과 식별자(나중에 SteamID)가 Player.log 에 평문으로 남기 때문이다.
+            //   그래서 신원을 눈으로 확인하려면 Development Build 로 구워야 한다.
+            //
+            //   CreateForPeer 호출 자체는 출시 빌드에도 남긴다. 결과를 아직 쓰지 않지만
+            //   출시 경로에서도 같은 코드가 돌아야 하고, 다음 작업이 여기서 접속 토큰에 싣는다.
+            //
+            //   ★ 출시 빌드에서 무엇이 보이고 무엇이 안 보이는지:
+            //     보인다     Steam 신원을 못 쓴 경우 — LocalIdentity 가 경고를 남긴다(가드 밖)
+            //     안 보인다   정상 해석된 이름·식별자 — 이 아래 로그가 그것이고 빠진다
+            //   CreateForPeer 는 Steam 공급자의 예외를 안에서 삼키므로 여기로 던지지 않는다.
+            //   그 가드가 없으면 SessionCoordinator 의 catch 가 「네트워크 오류」로 바꿔 버린다.
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // ★ 구현체를 읽는 것도 감싼다. 계측이 던지면 재려던 것을 깨뜨린다 —
+            //   여기서 예외가 나가면 SessionCoordinator 가 「네트워크 오류」로 바꾸고,
+            //   같은 빌드를 출시 구성으로 뽑으면 이 줄이 빠져 증상이 사라진다.
+            //   개발 빌드에서만 터지는 결함은 원인을 엉뚱한 데서 찾게 만든다.
+            //
+            //   ★ 세 값을 한 번씩만 읽는다. IsReady 를 세 번 읽으면 비동기 초기화가
+            //     중간에 끝났을 때 한 줄 안에서 서로 어긋난 값이 남는다.
+            string identityLine;
+
+            try
+            {
+                bool identityReady = identity.IsReady;
+
+                identityLine = $"ready={(identityReady ? 1 : 0)}"
+                    + $" name={(identityReady ? identity.RawName : "-")}"
+                    + $" id={(identityReady ? identity.StableId : "-")}";
+            }
+            catch (Exception exception)
+            {
+                identityLine = $"읽기 실패 — {exception.GetType().Name}: {exception.Message}";
+            }
+
+            Debug.Log($"[IDENTITY] {identityLine} source={identity.GetType().Name} mode={gameMode}");
+#endif
+
             // 방 코드를 세션 이름으로 그대로 쓴다. 별도 매핑 테이블을 두면 조회용 저장소가 필요해진다.
             var result = await runner.StartGame(new StartGameArgs
             {
