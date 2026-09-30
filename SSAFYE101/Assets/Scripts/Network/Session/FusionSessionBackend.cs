@@ -71,8 +71,18 @@ namespace GetOut.Network
             // StartGameArgs.ConnectionToken 이 여기에 붙는다.
             ILocalIdentitySource identity = LocalIdentity.CreateForPeer();
 
-            // 출시 빌드에서는 찍지 않는다 — 계측이지 제품 기능이 아니고,
-            // 이름과 식별자(나중에 SteamID)가 Player.log 에 평문으로 남는다.
+            // ★ 아래 로그는 출시 빌드에서 컴파일에서 빠진다. 계측이지 제품 기능이 아니고,
+            //   이름과 식별자(나중에 SteamID)가 Player.log 에 평문으로 남기 때문이다.
+            //   그래서 신원을 눈으로 확인하려면 Development Build 로 구워야 한다.
+            //
+            //   CreateForPeer 호출 자체는 출시 빌드에도 남긴다. 결과를 아직 쓰지 않지만
+            //   출시 경로에서도 같은 코드가 돌아야 하고, 다음 작업이 여기서 접속 토큰에 싣는다.
+            //
+            //   ★ 출시 빌드에서 무엇이 보이고 무엇이 안 보이는지:
+            //     보인다     Steam 신원을 못 쓴 경우 — LocalIdentity 가 경고를 남긴다(가드 밖)
+            //     안 보인다   정상 해석된 이름·식별자 — 이 아래 로그가 그것이고 빠진다
+            //   CreateForPeer 는 Steam 공급자의 예외를 안에서 삼키므로 여기로 던지지 않는다.
+            //   그 가드가 없으면 SessionCoordinator 의 catch 가 「네트워크 오류」로 바꿔 버린다.
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             Debug.Log(
                 $"[IDENTITY] ready={(identity.IsReady ? 1 : 0)}"

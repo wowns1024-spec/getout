@@ -29,11 +29,45 @@ namespace GetOut.Network
         /// <para>
         /// 등록되지 않으면 Steam 경로가 아예 후보에서 빠진다 — 그래서 Steam 연동이
         /// 들어오기 전에도 이 파일은 그대로 돌고, <b>연동이 실패한 실행에서도 게임이 선다.</b>
+        /// 공급자가 <c>null</c> 을 돌려주든 예외를 던지든 개발용 이름으로 떨어진다
+        /// (<see cref="CreateForPeer"/>).
+        /// </para>
+        ///
+        /// <para>
+        /// ★ <b><c>null</c> 로는 끄지 않는다.</b> 조용히 꺼지면 「등록한 적 없음」과
+        /// 구분되지 않아, Steam 이 붙었는데 안 도는 상황을 로그로 진단할 수 없다.
+        /// 끄려면 <see cref="ClearSteamSource"/> 를 쓴다 — 그쪽은 의도를 남긴다.
         /// </para>
         /// </summary>
         public static void RegisterSteamSource(Func<ILocalIdentitySource> factory)
         {
+            if (factory == null)
+            {
+                Debug.LogError(
+                    "[IDENTITY] RegisterSteamSource 에 null 이 왔습니다. 등록하지 않습니다."
+                    + " 끄려는 것이면 ClearSteamSource 를 쓰십시오.");
+                return;
+            }
+
+            if (_steamFactory != null)
+            {
+                // 두 번째 등록이 첫 번째를 덮는다. 말없이 덮으면 어느 쪽이 도는지 못 가른다.
+                Debug.LogWarning("[IDENTITY] Steam 공급자가 이미 등록돼 있어 새 것으로 바꿉니다.");
+            }
+
             _steamFactory = factory;
+        }
+
+        /// <summary>
+        /// 등록을 해제한다. Steam 이 내려갔을 때 부른다.
+        /// <b>해제되면 다음 피어부터 개발용 이름으로 돈다.</b>
+        /// </summary>
+        public static void ClearSteamSource()
+        {
+            if (_steamFactory == null) { return; }
+
+            _steamFactory = null;
+            Debug.Log("[IDENTITY] Steam 공급자 등록을 해제했습니다.");
         }
 
         /// <summary>
@@ -68,19 +102,40 @@ namespace GetOut.Network
 
             if (_steamFactory != null)
             {
-                // 등록된 쪽이 null 을 돌려줄 수 있다 — Steam 이 도중에 내려간 경우다.
-                ILocalIdentitySource steam = _steamFactory();
+                // ★ 반드시 감싼다. 여기서 예외가 나가면 StartAsync 밖으로 흘러
+                //   SessionCoordinator 의 catch (Exception) 이 그것을 NetworkError 로
+                //   바꿔 버린다 — 플레이어에게는 「네트워크 오류」로 보이고, 출시 빌드에서는
+                //   아래 [IDENTITY] 로그도 컴파일에서 빠져 있어 단서가 하나도 안 남는다.
+                //   신원 문제가 영영 네트워크 장애로 오진된다.
+                //
+                //   Steam 래퍼는 클라이언트 부재·초기화 실패로 던질 수 있다. 그것이
+                //   세션 시작을 막아서는 안 된다 — 이 등록 지점의 계약이
+                //   「연동이 실패한 실행에서도 게임이 선다」이기 때문이다.
+                ILocalIdentitySource steam = null;
+                string reason;
+
+                try
+                {
+                    // 등록된 쪽이 null 을 돌려줄 수 있다 — Steam 이 도중에 내려간 경우다.
+                    steam = _steamFactory();
+                    reason = steam == null ? "null 을 돌려줌" : "IsReady=false";
+                }
+                catch (Exception exception)
+                {
+                    reason = "예외: " + exception.GetType().Name + " " + exception.Message;
+                }
 
                 if (steam != null && steam.IsReady) { return steam; }
 
-                // ★ 여기서 조용히 넘어가면 안 된다. Steam 이 켜진 기계인데 플레이어가
-                //   자기 이름 대신 난수 이름으로 플레이하게 되고, 로그만 봐서는
-                //   「Steam 이 아직 준비 안 됐다」와 「Steam 이 아예 없다」가 구분되지 않는다.
+                // ★ 조용히 넘어가면 안 된다. Steam 이 켜진 기계인데 플레이어가 자기 이름
+                //   대신 난수 이름으로 플레이하게 되고, 로그만 봐서는 「아직 준비 안 됐다」와
+                //   「아예 없다」와 「터졌다」가 구분되지 않는다.
                 //   초기화가 비동기라 세션을 일찍 시작하면 실제로 이 자리에 온다.
+                //
+                //   이 경고는 #if 로 감싸지 않는다 — 출시 빌드에서 진단할 유일한 줄이고,
+                //   이름·식별자를 찍지 않으므로 감쌀 이유도 없다.
                 Debug.LogWarning(
-                    "[IDENTITY] Steam 공급자가 등록돼 있는데 준비되지 않아 개발용 이름으로 대체합니다."
-                    + $" steam={(steam == null ? "null" : "IsReady=false")}"
-                    + " — 초기화가 끝나기 전에 세션을 시작했을 수 있습니다.");
+                    $"[IDENTITY] Steam 신원을 쓰지 못해 개발용 이름으로 대체합니다. 사유={reason}");
             }
 
             return new DevIdentitySource();
