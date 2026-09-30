@@ -42,8 +42,16 @@ namespace GetOut.Network
         private readonly string _id;
 
         internal DevIdentitySource()
+            : this(System.Environment.GetCommandLineArgs())
         {
-            if (TryReadName(out string given))
+        }
+
+        /// <summary>
+        /// 주어진 인자 배열로 만든다. <b>실행 환경을 읽지 않으므로 표로 시험할 수 있다.</b>
+        /// </summary>
+        internal DevIdentitySource(string[] args)
+        {
+            if (TryReadName(args, out string given))
             {
                 // ★ 인자를 그대로 쓴다. 번호를 덧붙이지 않는다.
                 //

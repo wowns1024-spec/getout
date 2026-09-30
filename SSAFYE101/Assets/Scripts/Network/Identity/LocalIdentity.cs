@@ -24,6 +24,15 @@ namespace GetOut.Network
         private static Func<ILocalIdentitySource> _steamFactory;
 
         /// <summary>
+        /// 마지막으로 경고한 사유와 그 사유가 연속 몇 번째인지.
+        /// <b>세는 것이 목적이지 억제가 아니다</b> — 줄을 빼면 몇 번 났는지 못 세고,
+        /// 번호가 없으면 한 번을 재시도한 것과 여러 번 실패한 것이 같아 보인다.
+        /// </summary>
+        private static string _lastWarnedReason;
+
+        private static int _sameReasonCount;
+
+        /// <summary>
         /// Steam 신원 공급자를 등록한다. <b>Steam 초기화에 성공한 뒤에만 부른다.</b>
         ///
         /// <para>
@@ -93,14 +102,41 @@ namespace GetOut.Network
         /// </para>
         /// </summary>
         public static ILocalIdentitySource CreateForPeer()
+            => CreateForPeer(Debug.isDebugBuild, Application.isBatchMode, Environment.GetCommandLineArgs());
+
+        /// <summary>
+        /// 위와 같은 판정을 <b>주어진 환경값</b>에 대해 한다.
+        ///
+        /// <para>
+        /// <b>실행 환경을 읽지 않으므로 표로 시험할 수 있다</b> — 그래서 갈랐다.
+        /// 특히 <paramref name="isDebugBuild"/> 가 거짓인 경우(출시 빌드)는 에디터에서
+        /// 재현할 방법이 없다. 이 매개변수가 없으면 <b>출시 빌드에서 개발용 문이 닫히는지를
+        /// 영영 확인할 수 없다</b> — 가장 확인이 필요한 갈래가 가장 확인이 안 되는 갈래였다.
+        /// </para>
+        /// </summary>
+        internal static ILocalIdentitySource CreateForPeer(bool isDebugBuild, bool isBatchMode, string[] args)
         {
             // 「있나」와 「무엇인가」를 같은 함수가 판정한다. 여기서 따로 훑으면
             // 파싱 규칙이 갈려서, 사람이 준 인자가 조용히 무시될 수 있다.
-            if (DevIdentitySource.TryReadName(out _)) { return new DevIdentitySource(); }
+            //
+            // ★ 개발 빌드에서만 연다. Steam 은 사용자가 「시작 옵션」으로 임의의 명령줄
+            //   인자를 붙일 수 있게 해 준다 — 이 조건이 인자 하나뿐이면 출시 빌드에서도
+            //   열려서, 플레이어가 -identityName 으로 자기 신원을 덮어쓸 수 있다.
+            //   이름을 실제로 로비에 싣게 되면 그대로 사칭이 된다.
+            //   로컬 다피어 검증은 Development 빌드로 하므로 이 조건으로 막히지 않는다.
+            if (isDebugBuild && DevIdentitySource.TryReadName(args, out _))
+            {
+                return new DevIdentitySource(args);
+            }
 
-            if (Application.isBatchMode) { return new NullIdentitySource(); }
+            if (isBatchMode) { return new NullIdentitySource(); }
 
-            if (_steamFactory != null)
+            // ★ 한 번만 읽는다. null 검사와 호출이 각각 읽으면 그 사이에 ClearSteamSource 가
+            //   돌았을 때 호출이 NullReferenceException 을 내고, 사유가 「예외」로 찍혀
+            //   Steam 구현체가 터진 것처럼 보인다.
+            Func<ILocalIdentitySource> factory = _steamFactory;
+
+            if (factory != null)
             {
                 // ★ 반드시 감싼다. 여기서 예외가 나가면 StartAsync 밖으로 흘러
                 //   SessionCoordinator 의 catch (Exception) 이 그것을 NetworkError 로
@@ -121,7 +157,7 @@ namespace GetOut.Network
                 try
                 {
                     // 등록된 쪽이 null 을 돌려줄 수 있다 — Steam 이 도중에 내려간 경우다.
-                    steam = _steamFactory();
+                    steam = factory();
                     ready = steam != null && steam.IsReady;
 
                     // 사유는 값을 실제로 알게 된 자리에서 정한다. 미리 정해 두면
@@ -142,8 +178,17 @@ namespace GetOut.Network
                 //
                 //   이 경고는 #if 로 감싸지 않는다 — 출시 빌드에서 진단할 유일한 줄이고,
                 //   이름·식별자를 찍지 않으므로 감쌀 이유도 없다.
+                //
+                //   ★ 같은 사유가 몇 번째인지 같이 찍는다. 이 자리는 피어를 만들 때마다
+                //     지나가고, 방 코드가 충돌하면 한 번의 방 만들기로 다섯 번까지 온다.
+                //     번호가 없으면 로그만 보고 「다섯 번 실패」와 「한 번을 다섯 번 재시도」를
+                //     가를 수 없다 — 진단하려고 넣은 줄이 진단을 헷갈리게 한다.
+                _sameReasonCount = reason == _lastWarnedReason ? _sameReasonCount + 1 : 1;
+                _lastWarnedReason = reason;
+
                 Debug.LogWarning(
-                    $"[IDENTITY] Steam 신원을 쓰지 못해 개발용 이름으로 대체합니다. 사유={reason}");
+                    $"[IDENTITY] Steam 신원을 쓰지 못해 개발용 이름으로 대체합니다."
+                    + $" 사유={reason} (같은 사유 {_sameReasonCount}번째)");
             }
 
             return new DevIdentitySource();
