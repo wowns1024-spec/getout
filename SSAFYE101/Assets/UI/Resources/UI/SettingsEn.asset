@@ -299,6 +299,126 @@ MonoBehaviour:
       unchanged.'
     m_Metadata:
       m_Items: []
+  - m_Id: 5768937896005632
+    m_Localized: Adjust how quickly the view turns with the mouse.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5768937946337280
+    m_Localized: Restore mouse sensitivity and key bindings to defaults.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027203981312
+    m_Localized: Select, then press a keyboard key or mouse button. Esc cancels.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118656
+    m_Localized: "Press a key \xB7 Esc to cancel"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118657
+    m_Localized: F1 is reserved for cursor control. Choose another key or mouse button.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118658
+    m_Localized: Saved key bindings are invalid. Using default keys.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118659
+    m_Localized: This key is already in use
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118660
+    m_Localized: Swap the keys for these two actions?
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118661
+    m_Localized: Swap keys
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118662
+    m_Localized: Current
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118663
+    m_Localized: After
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118664
+    m_Localized: Move forward
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118665
+    m_Localized: Move backward
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118666
+    m_Localized: Move left
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118667
+    m_Localized: Move right
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118668
+    m_Localized: "Move forward \xB7 alternate"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118669
+    m_Localized: "Move backward \xB7 alternate"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118670
+    m_Localized: "Move left \xB7 alternate"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118671
+    m_Localized: "Move right \xB7 alternate"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118672
+    m_Localized: Interact
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118673
+    m_Localized: Jump
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118674
+    m_Localized: Sprint
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118675
+    m_Localized: Primary action
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118676
+    m_Localized: Secondary action
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118677
+    m_Localized: Drop item
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118678
+    m_Localized: Item slot 1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118679
+    m_Localized: Item slot 2
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118680
+    m_Localized: Item slot 3
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118681
+    m_Localized: Item slot 4
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118682
+    m_Localized: Select trap
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

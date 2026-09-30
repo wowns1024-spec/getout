@@ -76,6 +76,8 @@ namespace GetOut.UI.Editor
                 Add("motion-blur","모션 블러","Motion blur");Add("fov","시야각","Field of view");Add("shake","카메라 흔들림","Camera shake");
                 Add("master","전체 음량","Master volume");Add("music","음악 음량","Music volume");Add("sfx","효과음 음량","Sound effects volume");
                 Add("subtitles","자막","Subtitles");Add("sensitivity","마우스 감도","Mouse sensitivity");Add("bindings","키 설정","Key bindings");
+                Add("sensitivity-description","마우스로 시점을 움직이는 속도를 조절합니다.","Adjust how quickly the view turns with the mouse.");
+                Add("reset-controls","마우스 감도와 키 설정을 기본값으로 복원합니다.","Restore mouse sensitivity and key bindings to defaults.");
                 Add("unsupported","아직 사용할 수 없는 설정입니다.","This setting is not available yet.");Add("unavailable","—","—");
                 // 볼륨(-390). percent 는 숫자 뒤에 붙는 기호라 두 언어가 같다 — 키로 두는 이유는 하드코딩 금지 규칙이다.
                 Add("percent","{0}%","{0}%");
@@ -98,6 +100,7 @@ namespace GetOut.UI.Editor
                 EditorUtility.SetDirty(table);
             }
             EditorUtility.SetDirty(shared);AssetDatabase.SaveAssets();
+            BindingsLocalizationSetup.Prepare();
             if(!File.Exists(root+"UiPreferencesBootstrapScene.txt"))File.WriteAllText(root+"UiPreferencesBootstrapScene.txt",BootstrapSceneSetup.BootstrapPath);
             AssetDatabase.Refresh();
         }

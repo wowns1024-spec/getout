@@ -16,10 +16,8 @@ namespace GetOut.UI
     /// </para>
     ///
     /// <para>
-    /// <b>⚠️ 관전 카메라는 아직 없다.</b> 아바타가 사라지면 그 피어에는 렌더링할 카메라가 없고,
-    /// 남의 아바타에 카메라를 붙이는 것은 UI 가 할 수 있는 일이 아니다(<c>GetOut.UI</c> 는
-    /// <c>GetOut.Player</c> 를 참조하지 않는다). 지금 켜지는 것은 <b>명부·대상 전환 HUD 뿐</b>이고
-    /// 그 뒤 화면은 Player 가 관전 카메라를 내줄 때까지 비어 있다.
+    /// 관전 대상은 HUD가 <c>LocalSpectatorTarget</c>에 게시하고 Player의
+    /// <c>SpectatorCamera</c>가 소비한다. 이 진입부는 카메라를 직접 만들거나 제어하지 않는다.
     /// </para>
     /// </summary>
     public sealed class SpectatorEntryInstaller : MonoBehaviour

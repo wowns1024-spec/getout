@@ -155,6 +155,38 @@ MonoBehaviour:
     m_Key: result.failure.body
     m_Metadata:
       m_Items: []
+  - m_Id: 4763862104920064
+    m_Key: result.statistics.restrain
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4763862151057408
+    m_Key: result.statistics.restrained
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4763862151057409
+    m_Key: result.statistics.rescue
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4763862155251712
+    m_Key: result.statistics.at-end
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4763862155251713
+    m_Key: result.statistics.yes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4763862155251714
+    m_Key: result.statistics.no
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4763862155251715
+    m_Key: result.statistics.count
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4763862155251716
+    m_Key: result.statistics.count-at-least
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

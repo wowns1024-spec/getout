@@ -28,6 +28,9 @@ namespace GetOut.UI
         public string language;
         public int width, height;
         public FullScreenMode mode;
+        // 추가 필드이므로 v1 호환을 유지한다. 누락·손상 값은 Store에서 기본값으로 복구한다.
+        public float mouseSensitivity = GetOut.Core.LocalLookSensitivity.Default;
+        public UiPreferencesBinding[] bindings = Array.Empty<UiPreferencesBinding>();
 
         /// <summary>
         /// 채널별 음량. <b>버전을 올리지 않는다</b> — 더한 필드이지 바꾼 필드가 아니다.
@@ -47,6 +50,8 @@ namespace GetOut.UI
         public UiPreferencesData Copy()
         {
             var copy = (UiPreferencesData)MemberwiseClone();
+            copy.bindings = bindings == null ? Array.Empty<UiPreferencesBinding>()
+                : bindings.Select(v => v == null ? null : new UiPreferencesBinding { id = v.id, path = v.path }).ToArray();
             copy.volumes = volumes == null
                 ? Array.Empty<UiPreferencesVolume>()
                 : volumes.Select(v => new UiPreferencesVolume { channel = v.channel, value = v.value }).ToArray();

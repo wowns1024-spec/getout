@@ -318,7 +318,7 @@ namespace GetOut.Network
         /// </para>
         ///
         /// <para>
-        /// 비교 기준은 경기 번호 · 종료 사유 · 집주인 승패 · 명부 · 도둑 결과 전부다.
+        /// 비교 기준은 경기 번호 · 종료 사유 · 집주인 승패 · 명부 · 도둑 결과 · 제공된 통계 전부다.
         /// </para>
         /// </summary>
         public bool SettledEquals(in MatchResultSnapshot candidate)
@@ -328,6 +328,7 @@ namespace GetOut.Network
             if (_settled.MatchId != candidate.MatchId) { return false; }
             if (_settled.EndReason != candidate.EndReason) { return false; }
             if (_settled.HomeownerWins != candidate.HomeownerWins) { return false; }
+            if (!SameStatistics(_settled.RestraintStatistics, candidate.RestraintStatistics)) { return false; }
 
             if (_settled.Participants.Count != candidate.Participants.Count) { return false; }
             if (_settled.ThiefOutcomes.Count != candidate.ThiefOutcomes.Count) { return false; }
@@ -354,6 +355,21 @@ namespace GetOut.Network
                 if (a.Outcome != b.Outcome) { return false; }
             }
 
+            return true;
+        }
+
+        private static bool SameStatistics(MatchRestraintStatistics a, MatchRestraintStatistics b)
+        {
+            if (ReferenceEquals(a, b)) { return true; }
+            if (a == null || b == null || a.HomeownerRestrainCount != b.HomeownerRestrainCount
+                || a.Thieves.Count != b.Thieves.Count) { return false; }
+            for (int i = 0; i < a.Thieves.Count; i++)
+            {
+                var left = a.Thieves[i];
+                var right = b.Thieves[i];
+                if (left.Id != right.Id || left.RestrainedCount != right.RestrainedCount
+                    || left.RescueCount != right.RescueCount || left.RestrainedAtEnd != right.RestrainedAtEnd) { return false; }
+            }
             return true;
         }
 

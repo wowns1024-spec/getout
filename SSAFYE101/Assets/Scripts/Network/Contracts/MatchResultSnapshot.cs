@@ -93,6 +93,9 @@ namespace GetOut.Network
         /// </summary>
         public IReadOnlyList<ThiefOutcome> ThiefOutcomes { get; }
 
+        /// <summary>통계를 제공하지 않는 기존 공급자는 null. 불변 값이므로 종료 후 원천 없이 읽을 수 있다.</summary>
+        public MatchRestraintStatistics RestraintStatistics { get; }
+
         /// <summary>
         /// <b>목록을 그 자리에서 복사한다.</b> 넘긴 쪽은 자기 목록을 마음대로 재사용해도 된다.
         ///
@@ -121,12 +124,24 @@ namespace GetOut.Network
             bool homeownerWins,
             IReadOnlyList<MatchParticipant> participants,
             IReadOnlyList<ThiefOutcome> thiefOutcomes)
+            : this(matchId, endReason, homeownerWins, participants, thiefOutcomes, null)
+        {
+        }
+
+        public MatchResultSnapshot(
+            MatchId matchId,
+            MatchEndReason endReason,
+            bool homeownerWins,
+            IReadOnlyList<MatchParticipant> participants,
+            IReadOnlyList<ThiefOutcome> thiefOutcomes,
+            MatchRestraintStatistics restraintStatistics)
         {
             MatchId = matchId;
             EndReason = endReason;
             HomeownerWins = homeownerWins;
             Participants = CopyOf(participants);
             ThiefOutcomes = CopyOf(thiefOutcomes);
+            RestraintStatistics = restraintStatistics;
         }
 
         /// <summary>

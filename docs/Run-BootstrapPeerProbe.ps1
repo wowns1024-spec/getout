@@ -1,7 +1,7 @@
-param(
+﻿param(
     [Parameter(Mandatory = $true)][string]$Executable,
     [Parameter(Mandatory = $true)][string]$RunDirectory,
-    [ValidateSet(2, 5)][int]$Peers = 2,
+    [ValidateRange(2, 5)][int]$Peers = 2,
     [switch]$HostLeavesFirst,
     [switch]$RequireAvatars
 )
@@ -62,11 +62,12 @@ function Send-Command([int[]]$Indexes, [string]$Action) {
     }
 }
 
+# 현행 로비는 머리 위 Marker_Player UI를 생성하지 않는다. 참가자 수는 roster/인원 라벨로 검사한다.
 function Test-ConsistentLobby($States, [int]$Expected) {
     if (@($States | Where-Object {
         -not $_.inLobby -or $_.count -ne $Expected -or $_.max -ne 5 -or
         $_.uiControllers -ne 1 -or $_.localPreview -or -not $_.uiRoomMatches -or
-        -not $_.uiCountMatches -or $_.uiMarkers -ne $Expected -or $_.phase -ne 'Waiting' -or
+        -not $_.uiCountMatches -or $_.uiMarkers -ne 0 -or $_.phase -ne 'Waiting' -or
         $_.players.Count -ne $Expected -or @($_.players | Where-Object host).Count -ne 1 -or
         @($_.players | Where-Object self).Count -ne 1
     }).Count -ne 0) { return $false }
@@ -80,6 +81,16 @@ function Test-ConsistentLobby($States, [int]$Expected) {
     if (@($States.rosterHash | Select-Object -Unique).Count -ne 1) { return $false }
     $selfIds = @($States | ForEach-Object { ($_.players | Where-Object self).id })
     return @($selfIds | Select-Object -Unique).Count -eq $States.Count
+}
+
+# 시작 최소 2명, 정원 5명. 모두 준비되었을 때 Host만 시작한다.
+# 참가자 이탈 뒤에도 남은 인원이 2명 이상이면 이 권한은 유지된다.
+function Test-StartPermissions($States, [int]$Expected) {
+    return @($States | Where-Object {
+        $self = @($_.players | Where-Object self)
+        $expectedStart = $Expected -ge 2 -and $_.allReady -and $self.Count -eq 1 -and $self[0].host
+        $_.canStart -ne $expectedStart -or $_.uiStartEnabled -ne $expectedStart
+    }).Count -eq 0
 }
 
 function Test-RestoredMenu($State) {
@@ -113,7 +124,7 @@ try {
         param($s)
         (Test-ConsistentLobby $s $Peers) -and @($s | Where-Object { -not $_.allReady -or $_.sequence -ne $commandSequence }).Count -eq 0 -and
         @($s[0].players | Where-Object { $_.ready -ne 'Ready' }).Count -eq 0 -and
-        @($s | Where-Object { $_.uiRoleEnabled -or $_.uiStartEnabled -ne $_.canStart -or $_.canStart -ne ($Peers -eq 5 -and $_.peer -eq 0) }).Count -eq 0
+        @($s | Where-Object uiRoleEnabled).Count -eq 0 -and (Test-StartPermissions $s $Peers)
     }
 
     Send-Command @($Peers - 1) 'unready'
@@ -125,7 +136,8 @@ try {
     Send-Command @($Peers - 1) 'ready'
     $states = Wait-Phase '05-ready-restored' {
         param($s)
-        (Test-ConsistentLobby $s $Peers) -and @($s | Where-Object { -not $_.allReady -or $_.canStart -ne ($Peers -eq 5 -and $_.peer -eq 0) }).Count -eq 0
+        (Test-ConsistentLobby $s $Peers) -and @($s | Where-Object { -not $_.allReady }).Count -eq 0 -and
+        (Test-StartPermissions $s $Peers)
     }
 
     if (-not $HostLeavesFirst) {
@@ -135,7 +147,9 @@ try {
             $remaining = @($s | Where-Object { $_.peer -ne ($Peers - 1) })
             (Test-ConsistentLobby $remaining ($Peers - 1)) -and -not $s[$Peers - 1].inLobby -and
             (Test-RestoredMenu $s[$Peers - 1]) -and $s[$Peers - 1].exitReason -eq 'SelfLeft' -and
-            $s[$Peers - 1].uiExitToastReason -eq 'SelfLeft' -and @($remaining | Where-Object canStart).Count -eq 0
+            $s[$Peers - 1].uiExitToastReason -eq 'SelfLeft' -and
+            @($remaining | Where-Object { -not $_.allReady }).Count -eq 0 -and
+            (Test-StartPermissions $remaining ($Peers - 1))
         }
     }
     Send-Command @(0) 'leave'
