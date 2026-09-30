@@ -351,7 +351,7 @@ MonoBehaviour:
   _ReplicatedElapsedSeconds: 0
   _ReplicatedTotalSeconds: 0
   _AttemptId: 0
-  _trapExclusionMargin: 0.5
+  _trapExclusionMargin: 3
   _dialDigitCount: 4
   _dialPoolMin: 1
   _dialPoolMax: 9
@@ -361,13 +361,14 @@ MonoBehaviour:
   _maxInteractDistance: 3
   _openTapAmount: 0.25
   _openTapMinIntervalTicks: 6
-  _lockBarPeriodSeconds: 1.8
+  _lockBarPeriodSeconds: 1.7
   _lockZoneHalfWidths01:
-  - 0.13
-  - 0.11
-  - 0.09
-  - 0.075
+  - 0.115
+  - 0.096
+  - 0.076
+  - 0.061
   _lockPressToleranceTicks: 1
+  _lockBarArmDelaySeconds: 0.3
   _moneyBagDropPoint: {fileID: 4378788045132257441}
   _StageState: 0
   _OperatorActorId: 0

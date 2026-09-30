@@ -2,6 +2,7 @@
     "name": "GetOut.Interaction.Network",
     "rootNamespace": "GetOut.Interaction.Network",
     "references": [
+        "GUID:7c1e4b2a9f3d4e6a8b5c0d1e2f3a4b5c",
         "GUID:08f2280a2955f6a48980ce2fc67e4e4a",
         "GUID:1baf1ffff1031e948b3b228ab3453251",
         "GUID:0fab2fe15c67756439a9a35df984befc",

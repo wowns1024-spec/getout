@@ -8,8 +8,13 @@ namespace GetOut.Interaction
     // 근접 피해량은 원문에 수치가 없어 플레이테스트 전 임시값이다.
     public readonly struct WeaponSettings
     {
-        public readonly int TranquilizerAmmo;      // 366행: 경기 전체 6발
-        public readonly int TaserAmmo;             // 388행: 3발
+        // 366행: 경기 전체 6발. <b>2026-09-21 부터 도둑 수에 비례한다</b> — 명부가 서면
+        // WeaponAmmoLedger.TranquilizerAmmoOverride 가 3×도둑수로 덮는다(사용자 확정 "3x 도둑수").
+        // 이 값은 명부가 아직 없을 때(로비 연습장·단독 검증)의 기본값이다.
+        public readonly int TranquilizerAmmo;
+        // 388행은 3발이었다. <b>5발로 올린다</b>(사용자 확정 2026-09-21) — 도둑의 유일한 기본
+        // 무기인데 집주인 체력이 도둑 수에 비례해 오르면서 3발로는 한 판에 한 번도 못 살린다.
+        public readonly int TaserAmmo;
         public readonly float SleepSeconds;        // 367행: 정확히 5초
         public readonly float DisableSeconds;      // 385행: 정확히 3초
         public readonly float TranquilizerRange;   // 설정값
@@ -29,11 +34,16 @@ namespace GetOut.Interaction
         public readonly float BaseballBatDamage;   // 임시값
         // 무기별로 나뉜다 — 프라이팬은 난타(짧은 재사용·작은 넉백), 야구방망이는 한 방(긴 재사용·큰 넉백)이다.
         // 방망이의 큰 넉백은 집주인이 도둑을 자기 함정 쪽으로 밀어내라고 준 것이다(사용자 확정 2026-09-09).
-        // 수면·탑승 중엔 둘 다 0(372·169행).
-        public readonly float FryingPanKnockbackMeters;
-        public readonly float BaseballBatKnockbackMeters;
-
-        public float KnockbackFor(EquipmentKind kind) =>
+        // 수면·탑승 중엔 둘 다 0(372·169행).
+
+        public readonly float FryingPanKnockbackMeters;
+
+        public readonly float BaseballBatKnockbackMeters;
+
+
+
+        public float KnockbackFor(EquipmentKind kind) =>
+
             kind == EquipmentKind.BaseballBat ? BaseballBatKnockbackMeters : FryingPanKnockbackMeters;
 
         public WeaponSettings(
@@ -69,10 +79,10 @@ namespace GetOut.Interaction
         }
 
         public static WeaponSettings Default => new WeaponSettings(
-            tranquilizerAmmo: 6, taserAmmo: 3, sleepSeconds: 5f, disableSeconds: 3f,
+            tranquilizerAmmo: 6, taserAmmo: 5, sleepSeconds: 5f, disableSeconds: 3f,
             tranquilizerRange: 25f, taserRange: 15f, rangedReuseSeconds: 0.6f,
             fryingPanReach: 2.0f, baseballBatReach: 2.6f, meleeCastRadius: 0.5f, fryingPanReuseSeconds: 0.35f, baseballBatReuseSeconds: 1.2f,
-            fryingPanDamage: 25f, baseballBatDamage: 35f,
+            fryingPanDamage: 15f, baseballBatDamage: 35f,
             fryingPanKnockbackMeters: 1.0f, baseballBatKnockbackMeters: 3.0f);
 
         public int AmmoFor(EquipmentKind kind)
@@ -117,9 +127,37 @@ namespace GetOut.Interaction
         private readonly Dictionary<int, float> _lastUseSeconds = new Dictionary<int, float>();
         private readonly WeaponSettings _settings;
 
+        /// <summary>
+        /// <b>마취총 탄창을 도둑 수에 맞춰 덮어쓴다</b>(사용자 확정 2026-09-21 "3x 도둑수").
+        /// 0 이면 설정값 그대로다 — 명부가 아직 없는 로비 연습장·단독 검증이 그 경우다.
+        ///
+        /// <para>
+        /// 설정 struct 를 다시 만들지 않는 이유: 규칙과 장부가 같은 값을 <b>복사해</b> 들고 있어
+        /// 한쪽만 바꾸면 조용히 갈라진다. 탄창은 명부가 선 뒤에 정해지는 유일한 값이므로
+        /// 그것만 이 자리에서 덮는다. 명부는 경기 시작 때 한 번 서고 그 뒤로 바뀌지 않는다.
+        /// </para>
+        /// </summary>
+        public int TranquilizerAmmoOverride { get; set; }
+
         public WeaponAmmoLedger(in WeaponSettings settings)
         {
             _settings = settings;
+        }
+
+        // 이 무기가 가득 찼을 때의 탄약. 마취총만 명부 기반 덮어쓰기를 본다.
+        //
+        // HUD 의 "잔탄/최대"에서 최대가 이 값이어야 한다 — 설정값(6)을 그대로 쓰면 1대1 은 3/6,
+        // 1대4 는 12/6 으로 뜬다(사용자 지적 2026-09-22 "3/12가 맞지 않냐"). 잔탄과 최대는
+        // 같은 장부에서 나와야 어긋나지 않는다.
+        public int Capacity(EquipmentKind kind) => CapacityOf(kind);
+
+        private int CapacityOf(EquipmentKind kind)
+        {
+            if (kind == EquipmentKind.TranquilizerGun && TranquilizerAmmoOverride > 0)
+            {
+                return TranquilizerAmmoOverride;
+            }
+            return _settings.AmmoFor(kind);
         }
 
         public int Remaining(in EquipmentItem weapon)
@@ -130,7 +168,7 @@ namespace GetOut.Interaction
             }
             if (!_ammo.TryGetValue(weapon.ItemId, out int remaining))
             {
-                remaining = _settings.AmmoFor(weapon.Kind);
+                remaining = CapacityOf(weapon.Kind);
                 _ammo[weapon.ItemId] = remaining;
             }
             return remaining;

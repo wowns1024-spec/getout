@@ -115,6 +115,10 @@ namespace GetOut.Interaction.Network
         public static bool HideEmptyWhenAirborne = true;
         public static float AirborneGraceSeconds = 0.08f;
 
+        // 이보다 빠르게 <b>올라가면</b> 스스로 뛴 것으로 본다(m/s). 일반 점프의 초기 상승이 4.5 라
+        // 넉넉히 아래에 둔다 — 계단을 오르며 생기는 잔 상승에는 물지 않을 만큼은 높게.
+        public static float JumpRiseSpeed = 1.5f;
+
         // <b>빈손에도 도구를 든 것과 같은 IK 자세를 놓는 갈래</b>(09-17 밤). 통째 따라가기를 못 쓰던 때의
         // 대안이라 지금은 꺼 둔다 — 켜면 손이 늘 화면 아래 모서리에 머문다(FollowBodyWhenEmpty 가 우선한다).
         public static bool ShowEmptyHands = false;
@@ -163,14 +167,18 @@ namespace GetOut.Interaction.Network
         // 겨누는 방향은 언제나 카메라 정면이라 총열은 화면 가운데로 수렴한다. 왼손 자리는 3인칭의 SupportLocal
         // (총 기준 받침 자리)을 그대로 쓴다 — 총열 위의 어디를 받치는지는 총마다 정해져 있다.
         // 소총은 오른팔을 접고 왼팔을 뻗어야 왼손이 총열 밑 앞쪽을 받친다 — 팔 길이가 같으니 오른손이 어깨 가까이
-        // 있어야 왼손이 그만큼 앞으로 나간다. 3인칭의 받침 자리(오른손 앞 37cm)는 이 팔로는 못 닿아 절반쯤(RifleSupportStretch)만
-        // 쓴다. 권총은 두 손을 모아 앞으로 곧게 뻗는다(사용자 요청: 손을 0.5 까지, 양쪽 대칭으로 손잡이를 감쌈).
+        // 있어야 왼손이 그만큼 앞으로 나간다. 3인칭의 받침 자리(오른손 앞 37cm)에 대한 배수가 RifleSupportStretch 다.
+        // 권총은 두 손을 모아 앞으로 곧게 뻗는다(사용자 요청: 손을 0.5 까지, 양쪽 대칭으로 손잡이를 감쌈).
         // y -0.25: 오른손만 3cm 더 아래(사용자 요청 2026-09-17). 총과 왼손은 GunLiftInHand 3cm 로 되올려 제자리.
         public static Vector3 RifleHandLocal = new Vector3(0.12f, -0.25f, 0.40f);
         public static Vector3 PistolHandLocal = new Vector3(0.03f, -0.25f, 0.50f);
-        public static float RifleSupportStretch = 0.90f;
+        // 0.90 → 1.50(사용자 요청 2026-09-19). 한때 「이 팔로는 못 닿으니 절반쯤만」이라고 적어 두었는데,
+        // 팔이 다 펴지면 IK 가 목표 방향으로 곧게 뻗을 뿐이라 못 닿는 것이 틀어지지는 않는다 — 화면에서
+        // 왼팔이 총열을 따라 더 멀리 나가 보이는 쪽을 골랐다.
+        public static float RifleSupportStretch = 1.50f;
         // 왼손을 총열보다 더 아래로(m) — 받침 자리 그대로면 왼 주먹이 총몸과 겹친다(사용자 지적 2026-09-17).
-        public static float RifleSupportDrop = 0.03f;
+        // 0.03 → 0.07(사용자 요청 2026-09-19): 왼손을 더 뻗은 만큼 총몸에 다시 붙어서 더 내린다.
+        public static float RifleSupportDrop = 0.07f;
         // 총을 주먹 위로 띄우는 양(손 +Z = 총의 위, m) — 주먹이 총을 감싸는 게 아니라 총이 주먹 위에 얹히게.
         // 1인칭 소켓에만 건다(3인칭 손은 축이 달라 같은 값이 다른 곳으로 간다).
         public static float GunLiftInHand = 0.03f;
@@ -181,6 +189,27 @@ namespace GetOut.Interaction.Network
         public static float GunSideGap = 0.06f;
         // 손가락이 앞에서 안쪽으로 꺾이는 각도. 0 이면 손가락이 정면, 90 이면 정확히 안쪽(손목이 너무 꺾여 보인다).
         public static float GunGripInwardDegrees = 40f;
+
+        // <b>돈보따리 자리(카메라 기준 m)와 두 손을 그 좌우로 벌리는 양.</b> 자루의 <b>가운데</b>가 이 자리에
+        // 온다 — 안고 드는 물건은 손이 가운데를 받친다(HeldItemHandView.AnchorOf).
+        //
+        // 값이 한 번 바뀌었다(2026-09-20). 예전에는 자루의 <b>바닥</b>이 이 자리였고 몸집이 그 위로 섰는데,
+        // 3인칭에서 자루가 가슴부터 턱까지 덮어(사용자 지적) 기준점을 가운데로 옮기고 크기도 0.40 → 0.30 으로
+        // 줄였다. 그대로 두니 1인칭에서는 자루가 화면 아래로 빠져 매듭만 보였다 — 반 높이만큼 올린다.
+        //
+        // 벌림도 같이 줄인다. 0.30 은 폭 0.40 짜리 자루를 감싸는 값이었다 — 자루가 좁아진 지금은
+        // 두 손이 자루에서 떨어져 허공을 잡는다. 반지름(0.15)보다 조금 넓게 둔다.
+        // y: -0.34 → -0.19 → <b>-0.26</b>. 여기는 <b>두 손</b>이 서는 자리다 — 자루만 올리는 값은
+        // MoneyBagLift 다(사용자 정정 2026-09-20: "돈보따리를 올리라는 거지 손을 올리라는 게 아니야").
+        // 마지막 값은 통째로 내린 것이다(같은 날: "손바닥 절반만 보일 정도로") — 화면 아래 모서리가
+        // 이 깊이(z 0.44)에서 눈 기준 -0.254 라, 손 가운데를 거기 두면 주먹이 반쯤 잘린다.
+        public static Vector3 MoneyBagLocal = new Vector3(0f, -0.26f, 0.44f);
+        // 자루를 손보다 얼마나 <b>위로</b> 올려 둘지(m). 손은 그대로 두고 자루만 올라간다 —
+        // 두 손이 자루의 아래쪽을 받쳐 든 그림이 된다.
+        public static float MoneyBagLift = 0.10f;
+        public static float MoneyBagHandSpread = 0.20f;
+        // 손을 자루보다 조금 뒤(몸 쪽)로 — 손이 자루 앞면을 가리면 「앞면을 보인다」가 무너진다.
+        public static float MoneyBagHandBack = 0.05f;
 
         // 왼팔은 한 손 도구를 들었을 때 화면 밖으로 내린다 — 팔 길이 배수로 어깨 아래·살짝 뒤.
         private const float LeftArmDropLength = 0.95f;
@@ -244,33 +273,31 @@ namespace GetOut.Interaction.Network
 
         // <b>쏘면 뒤로 밀린다</b>(1인칭에만). 총구를 크게 젖히지는 않는다 — 총이 들리면 조준선이 어긋나 보인다.
         //
-        // 2026-09-18 에 키웠다(사용자 요청 "반동 좀 더 살려봐"): 뒤로 5→10cm, 위로 1.5→3cm. 돌아오는 시간도
-        // 조금 늘려 밀린 것이 눈에 남게 했다 — 너무 빨리 제자리면 쏜 티가 안 난다. 손 목표에 얹는 값이라
-        // 두 손이 같이 밀리고 총도 같이 밀린다.
-        public static float RecoilBackMeters = 0.10f;
-        public static float RecoilUpMeters = 0.03f;
+        // 5→10→<b>15cm</b> 뒤로, 1.5→3→<b>5cm</b> 위로 키워 왔다(사용자 실기 값 2026-09-19).
+        // 돌아오는 시간도 늘려 밀린 것이 눈에 남게 했다 — 너무 빨리 제자리면 쏜 티가 안 난다.
+        // 손 목표에 얹는 값이라 두 손이 같이 밀리고 총도 같이 밀린다.
+        public static float RecoilBackMeters = 0.15f;
+        public static float RecoilUpMeters = 0.05f;
         public static float RecoilRecoverSeconds = 0.22f;
 
         // 젖히는 각도 — 총구가 들리는 만큼이다(사용자 요청 2026-09-18 "총구도 팔에 맞게 젖히게").
         // 총과 두 손이 <b>같은 각도로</b> 돌아 팔이 총을 따라간다. 너무 키우면 총이 하늘을 보고 조준선이 없어진다.
         //
-        // 9도로 넣었다가 15도로 올렸다(사용자 확인: 화면에서 너무 얌전했다). 실기에서 잰 값은 설정 각도보다
-        // 한 도쯤 작다 — 손을 IK 로 다시 풀면서 조금 깎인다.
-        public static float RecoilPitchDegrees = 15f;
+        // 9 → 15 → 25 로 올렸다가 <b>3 으로 내렸다</b>(사용자 실기 값 2026-09-19). 25도는 화면에서 총이
+        // 하늘을 봤다. 대신 밀림(뒤 15cm·위 5cm)이 반동을 맡고 각도는 거드는 정도만 한다.
+        // 실기에서 잰 값은 설정 각도보다 한 도쯤 작다 — 손을 IK 로 다시 풀면서 조금 깎인다.
+        public static float RecoilPitchDegrees = 3f;
 
         // 원본 렌더러와 그 짝으로 세운 팔 렌더러. 원본이 꺼지면 팔도 꺼져야 해서 짝을 들고 있는다.
         private readonly struct Pair
         {
             public readonly SkinnedMeshRenderer Source;
             public readonly SkinnedMeshRenderer Arms;
-            // 이 짝을 세울 때 원본이 들고 있던 메시. 옷을 갈아입으면 이 값이 원본과 어긋난다.
-            public readonly Mesh SourceMesh;
 
-            public Pair(SkinnedMeshRenderer source, SkinnedMeshRenderer arms, Mesh sourceMesh)
+            public Pair(SkinnedMeshRenderer source, SkinnedMeshRenderer arms)
             {
                 Source = source;
                 Arms = arms;
-                SourceMesh = sourceMesh;
             }
         }
 
@@ -351,6 +378,7 @@ namespace GetOut.Interaction.Network
         private CharacterController _controller;
         private bool _controllerResolved;
         private float _airborneFor;
+        private bool _jumpLatched;   // 스스로 뛰어올랐다 — 착지까지 유지(위 JumpRiseSpeed 주석)
 
         private IInteractionStateQuery _state;
         private NetworkObject _networkObject;
@@ -388,6 +416,14 @@ namespace GetOut.Interaction.Network
             return hand != null;
         }
 
+        // 1인칭 팔이 매달린 <b>눈</b>(없으면 null). 손에 든 것의 「위·앞」 기준이 세계가 아니라 이 눈이라서
+        // HeldItemHandView 가 읽는다 — 리그가 카메라 자식이므로 그 손의 틀은 눈의 틀이다.
+        public static Transform TryGetEye(GameObject avatar)
+        {
+            FirstPersonArmsView view = avatar != null ? avatar.GetComponent<FirstPersonArmsView>() : null;
+            return view != null && view._built && view._eye != null ? view._eye.transform : null;
+        }
+
         // LateUpdate 인 이유는 HeldItemHandView 와 같다 — 아바타 모델이 늦게 붙을 수 있어서, 설 때까지
         // 매 프레임 다시 본다. 한 번 서고 나면 자세를 놓고 원본의 켜짐 상태를 따라가는 것뿐이다.
         private void LateUpdate()
@@ -410,12 +446,61 @@ namespace GetOut.Interaction.Network
             if (!_built)
             {
                 TryBuild();
-                return;
+                if (!_built)
+                {
+                    return;   // 아직 못 섰다 — 다음 프레임에 다시 본다
+                }
+                // <b>선 그 프레임에 바로 자세를 놓는다.</b> 예전에는 여기서 돌아갔는데, 그러면 갓 만든
+                // 팔이 <b>바인드 자세</b>(양팔을 옆으로 벌린 T 자세) 그대로 한 프레임 그려진다 —
+                // 화면 앞을 팔이 가로지르고 사라지므로 "스폰할 때 잔상"으로 보였다
+                // (사용자 지적 2026-09-19). 렌더러도 꺼진 채로 태어나 MirrorSourceState 가 이 프레임
+                // 끝에서 켠다 — 자세가 놓인 뒤에만 보이게 하는 두 겹의 잠금이다.
             }
+            WatchTeleport();
             TrackAttack();
             TrackMotion();
             Pose();
             MirrorSourceState();
+        }
+
+        // <b>순간이동하면 그 뒤 0.3초는 안 그린다.</b>
+        //
+        // 실기에서 이름을 받아 적어 확정했다(2026-09-20): 경기 입장 두 번째 프레임에 화면 세 지점
+        // (오른쪽·왼쪽아래·한가운데) 모두를 <b>FirstPersonArms_Outwear·Costumes·Body</b> 가 덮고 있었고,
+        // 카메라가 그 경계 <b>안에</b> 있었다(거리 -0.29m). 크기는 0.54~0.58m 로 <b>정상</b>이었다 —
+        // 늘어난 것이 아니라 <b>자세가 아직 안 잡힌 팔이 눈 자리에 서 있었던 것</b>이다.
+        //
+        // 빈손 팔은 진짜 몸의 뼈 각도를 그대로 베낀다(PoseFollowingBody). 아바타가 대기방에서 경기 맵으로
+        // 옮겨 앉는 그 프레임에는 몸이 아직 바인드 자세(팔을 옆으로 벌린 T 자세)라, 어깨가 눈에 있는 사본이
+        // 그 각도를 베끼면 소매가 화면을 가로지른다. 대기방에서는 이 옮김이 없어서 안 났다
+        // (사용자 관찰: "축구장 입장할 땐 안 뜨는데").
+        //
+        // 한 프레임에 이만큼 움직이는 것은 걷기가 아니다 — 스폰·순간이동·좌석 이동이다.
+        // <b>한 프레임에 이보다 멀리 뛰면 텔레포트로 본다</b>(그러면 골격이 자리잡을 때까지 안 그린다).
+        //
+        // 1.5m 였는데 <b>바나나를 밟으면 팔과 손에 든 것이 0.3초 사라졌다</b>(사용자 지적 2026-09-20).
+        // 클라이언트에서 넉백은 예측이 안 되는 값이라(Host 전용) 정정이 한 프레임에 몇 미터씩 들어오고,
+        // 그 도약이 매번 이 문턱을 넘었다. 호스트는 프레임당 0.69m(41.5m/s ÷ 60)라 안 걸려서 한쪽에서만
+        // 났다.
+        //
+        // 넉백 전체 이동이 6.35m 이므로 그보다 위에 둔다. 진짜 텔레포트(낙하 복귀)는 킬 바닥 아래에서
+        // 마지막 안전 지점까지라 이보다 훨씬 멀다. 카메라 완충이 텔레포트를 가르는 값
+        // (PlayerLookController.SnapMeters)과 같은 숫자로 맞춰 둔다 — 같은 것을 재는 두 자리다.
+        private const float TeleportMeters = 10f;
+
+        private Vector3 _lastRootPosition;
+        private bool _hasLastRootPosition;
+
+        private void WatchTeleport()
+        {
+            Vector3 now = transform.position;
+            if (_hasLastRootPosition
+                && (now - _lastRootPosition).sqrMagnitude > TeleportMeters * TeleportMeters)
+            {
+                Settle();
+            }
+            _lastRootPosition = now;
+            _hasLastRootPosition = true;
         }
 
         private void TryBuild()
@@ -444,13 +529,20 @@ namespace GetOut.Interaction.Network
                     // 팔이 안 걸리는 파츠(모자·신발…)는 구운 메시가 없다. 정상이다.
                     continue;
                 }
-                _pairs.Add(new Pair(source, Create(source, arms), source.sharedMesh));
+                SkinnedMeshRenderer copy = Create(source, arms);
+                if (copy == null)
+                {
+                    continue;   // 뼈가 안 맞는 파츠 — Create 가 경고를 남기고 접었다
+                }
+                _pairs.Add(new Pair(source, copy));
             }
             // 짝이 하나도 없으면 아직 세운 게 아니다 — 다음 프레임에 다시 본다. 구운 메시가 통째로
             // 없는 프로젝트에서는 매 프레임 Resources 를 두드리게 되므로 한 번만 경고하고 접는다.
             if (_pairs.Count > 0)
             {
                 _built = true;
+                // 갓 세운 골격은 아직 자리를 잡는 중이다 — 그동안은 안 그린다(SettleSeconds).
+                Settle();
                 return;
             }
             Debug.LogWarning("[FirstPersonArmsView] 구운 1인칭 팔 메시를 못 찾았다 — "
@@ -475,9 +567,30 @@ namespace GetOut.Interaction.Network
             // bindposes 를 지키고 있어서 배열 자리는 그대로 두면 된다.
             Transform[] bones = source.bones;
             Transform[] remapped = new Transform[bones.Length];
+            int unmapped = 0;
             for (int i = 0; i < bones.Length; i++)
             {
-                remapped[i] = bones[i] != null && _boneMap.TryGetValue(bones[i], out Transform copy) ? copy : bones[i];
+                if (bones[i] != null && _boneMap.TryGetValue(bones[i], out Transform mapped))
+                {
+                    remapped[i] = mapped;
+                    continue;
+                }
+                // ★ <b>사본에 없는 뼈가 하나라도 있으면 그 파츠는 안 그린다.</b>
+                //
+                // 진짜 뼈를 그대로 꽂으면 그 정점만 <b>진짜 몸</b>에 남고 나머지는 카메라 밑 사본을 따라가,
+                // 메시가 둘 사이로 늘어난다. 소매 한 벌이 안 보이는 것이 시야가 막히는 것보다 낫다.
+                //
+                // <b>실제로 걸린 적은 없다</b>(2026-09-20 확인) — 스폰에서 화면을 덮던 것은 이 경우가 아니라
+                // 자세가 잡히기 전의 정상 팔이었다. 기전이 실재하므로 문만 남겨 둔다.
+                unmapped++;
+                remapped[i] = bones[i];
+            }
+            if (unmapped > 0)
+            {
+                Debug.LogWarning("[FirstPersonArmsView] '" + source.name + "' 의 뼈 " + unmapped
+                    + "개가 골격 사본에 없다 — 이 파츠의 1인칭 메시는 그리지 않는다(늘어난 메시가 화면을 덮는 것을 막는다)");
+                Destroy(holder);
+                return null;
             }
             renderer.bones = remapped;
             renderer.rootBone = source.rootBone != null && _boneMap.TryGetValue(source.rootBone, out Transform rootCopy)
@@ -491,6 +604,9 @@ namespace GetOut.Interaction.Network
             // 그림자는 원본(ShadowsOnly)이 이미 진다. 여기서 또 지면 같은 팔이 두 겹으로 그림자를 만든다.
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = source.receiveShadows;
+            // <b>꺼진 채로 태어난다.</b> 자세를 아직 안 놓았으므로 지금 그리면 바인드 자세(T 자세)가
+            // 화면에 든다. 이 프레임 끝의 MirrorSourceState 가 자세를 놓은 뒤에 켠다.
+            renderer.enabled = false;
             return renderer;
         }
 
@@ -504,6 +620,47 @@ namespace GetOut.Interaction.Network
         // <b>자세는 바인드 자세에서 시작한다.</b> 세우는 순간 진짜 뼈가 어떤 자세인지는 운이다(점프 중일
         // 수도 있다). 바인드 자세는 메시가 구워진 그 자세라 언제 세워도 같고, 소매도 가장 얌전하다.
         // 뼈의 바인드 로컬 변환은 bindposes 에서 되짚는다: 뼈 i 의 부모 기준 변환 = bindposes[부모] × bindposes[i]⁻¹.
+        // <b>크기로 거르던 문은 걷어냈다</b>(2026-09-20). "화면을 덮는 것 = 늘어난 메시"라는 짐작으로
+        // 두었는데, 실기에서 이름을 받아 보니 범인은 <b>정상 크기(0.54m) 팔이 자세를 잡기 전에 눈 자리에
+        // 서 있던 것</b>이었다. 그 문은 진짜 깨짐으로 걸린 적이 한 번도 없고, 정상 자세(0.86m)를 한 번
+        // 잘라먹기만 했다. 그 구간은 <b>세운 직후 안 그리는 창</b>(SettleSeconds·SettleFrames)이 막는다.
+
+        // 세운 것을 전부 걷고 다음 프레임에 다시 세운다. 옷이 갈렸을 때 쓴다(MirrorSourceState 주석).
+        //
+        // 사본 렌더러와 골격 사본을 지우고 표까지 비운다 — 반만 지우면 다음 빌드가 옛 뼈를 물려받는다.
+        private void RebuildRig()
+        {
+            for (int i = 0; i < _pairs.Count; i++)
+            {
+                if (_pairs[i].Arms != null)
+                {
+                    Destroy(_pairs[i].Arms.gameObject);
+                }
+            }
+            _pairs.Clear();
+            if (_rigRoot != null)
+            {
+                Destroy(_rigRoot.gameObject);
+                _rigRoot = null;
+            }
+            _bones.Clear();
+            _armBones.Clear();
+            _fingerBones.Clear();
+            _boneMap.Clear();
+            _fpRightUpperArm = null;
+            _fpRightLowerArm = null;
+            _fpRightHand = null;
+            _fpLeftUpperArm = null;
+            _fpLeftLowerArm = null;
+            _fpLeftHand = null;
+            _walkCycle = null;
+            _walkFilled = null;
+            _walkFilledCount = 0;
+            _built = false;
+            // 다시 세우는 동안에도 창을 연다 — 새 골격이 자리잡기 전에 그리면 같은 그림이 난다.
+            Settle();
+        }
+
         private bool TryBuildRig(SkinnedMeshRenderer[] sources)
         {
             Animator animator = GetComponentInChildren<Animator>(true);
@@ -652,7 +809,9 @@ namespace GetOut.Interaction.Network
         // 화면에서는 늘 같은 자리다.
         private void Pose()
         {
-            HeldItemKind kind = _state != null ? _state.HeldItem : HeldItemKind.None;
+            // 그리는 종류는 장부의 종류와 다를 수 있다 — 탑승 중의 돈보따리는 손에서 내린다
+            // (HeldItemHandView.DisplayKindOf). 두 뷰가 같은 답을 봐야 손과 팔이 어긋나지 않는다.
+            HeldItemKind kind = HeldItemHandView.DisplayKindOf(_state);
             if (kind == HeldItemKind.None && FollowBodyWhenEmpty)
             {
                 PoseFollowingBody();
@@ -691,10 +850,14 @@ namespace GetOut.Interaction.Network
             bool twoHanded = HeldItemHandView.IsTwoHanded(kind);
             if (_bones.Count > 0 && _bones[0].Copy != null)
             {
-                // 골격 뿌리(사슬 뿌리)는 리그 밑 원점이 기본 — 총일 때만 앞으로.
+                // 골격 뿌리(사슬 뿌리)는 리그 밑 원점이 기본 — 두 손 물건(총·돈보따리)일 때만 앞으로.
                 _bones[0].Copy.localPosition = twoHanded ? new Vector3(0f, 0f, GunRigForward) : Vector3.zero;
             }
-            if (twoHanded)
+            if (kind == HeldItemKind.MoneyBag)
+            {
+                PoseMoneyBag();
+            }
+            else if (twoHanded)
             {
                 PoseTwoHanded(kind);
             }
@@ -916,11 +1079,28 @@ namespace GetOut.Interaction.Network
             }
             Vector3 delta = now - _lastPosition;
             _lastPosition = now;
+            float riseSpeed = dt > 0f ? delta.y / dt : 0f;
             delta.y = 0f;
             float distance = delta.magnitude;
             _frameDistance = distance;
             bool grounded = IsGrounded();
             _airborneFor = grounded ? 0f : _airborneFor + dt;
+            // <b>스스로 뛰어오른 것만 점프로 센다.</b> 땅에서 떴다는 것만으로는 점프인지 밀려난
+            // 것인지 못 가른다 — 바나나 넉백은 41.5m/s 로 미는 힘이라 캐릭터가 땅에서 뜨고, 그때
+            // 빈손이면 팔이 사라졌다(사용자 지적 2026-09-20 "바나나 밟을 때 팔이 잠시 사라진다").
+            // 애니의 IsJump 도 !AnimIsGrounded 라 같은 값이어서 대신 쓸 수 없다.
+            //
+            // 갈라내는 축은 <b>올라가는가</b>다. 넉백은 수평이고(KnockbackVelocity.y = 0) 턱에서
+            // 걸어 내려오는 것도 내려가는 쪽이라, 올라가는 것은 점프와 발사뿐이다. 한 번 물면
+            // 착지까지 문다 — 정점을 지나 내려오는 동안에도 점프 클립은 계속 팔을 올리고 있다.
+            if (grounded)
+            {
+                _jumpLatched = false;
+            }
+            else if (riseSpeed > JumpRiseSpeed)
+            {
+                _jumpLatched = true;
+            }
 
             float want = grounded ? Mathf.Clamp01(distance / dt / Mathf.Max(0.01f, FullSwingSpeed)) : 0f;
             float settle = 1f - Mathf.Exp(-dt / Mathf.Max(0.01f, SwingSettleSeconds));
@@ -938,10 +1118,16 @@ namespace GetOut.Interaction.Network
                 {
                     _controller = GetComponentInParent<CharacterController>();
                 }
+                _kcc = GetComponentInParent<Fusion.Addons.KCC.KCC>();
                 _controllerResolved = true;
+            }
+            if (_kcc != null)
+            {
+                return _kcc.RenderData.IsGrounded;   // KCC 아바타(feat/kcc-trial)
             }
             return _controller == null || _controller.isGrounded;
         }
+        private Fusion.Addons.KCC.KCC _kcc;
 
         // 지금 휘두름의 어느 지점인가 — 키프레임 사이를 부드럽게 잇는다. 휘두르는 중이 아니면 0 자세.
         private void EvaluateSwing(out float pitch, out float yaw, out float roll, out Vector3 offset)
@@ -1037,6 +1223,48 @@ namespace GetOut.Interaction.Network
             if (socket != null)
             {
                 socket.localPosition = _fpRightHand.InverseTransformVector(gunOffset);
+            }
+        }
+
+        // <b>돈보따리는 양옆에서 안는다</b>(사용자 지적 2026-09-19: "양팔이 왼쪽으로 향하는 느낌,
+        // 양쪽에서 팔이 뻗어나와 돈보따리 쪽으로 향하게").
+        //
+        // 예전에는 총의 통로를 그대로 탔다(PoseTwoHanded). 그 길은 오른손을 <b>권총 자리</b>(PistolHandLocal,
+        // 화면 가운데에서 3cm 오른쪽)에 놓고 왼손을 「총열 받침 자리 + 벌림」으로 그 옆에 붙인다 — 자루에는
+        // 총열이 없으니 두 손이 가운데에서 5~10cm 사이로 붙고, 둘 다 중심선 왼쪽에 서서 양팔이 한쪽으로
+        // 쏠려 보였다.
+        //
+        // 자루는 겨누는 물건이 아니라 <b>안는 물건</b>이라 기준이 손이 아니라 자루다: 자루 자리를 먼저 정하고
+        // 두 손을 그 좌우 같은 거리에 둔다. 그러면 양팔이 화면 양쪽 아래에서 들어와 가운데로 모인다.
+        private void PoseMoneyBag()
+        {
+            Transform eye = _eye.transform;
+            Vector3 center = eye.TransformPoint(MoneyBagLocal);
+            Vector3 back = eye.forward * MoneyBagHandBack;
+            Vector3 rightHand = center + eye.right * MoneyBagHandSpread - back;
+            Vector3 leftHand = center - eye.right * MoneyBagHandSpread - back;
+            float armLength = Vector3.Distance(_fpRightUpperArm.position, _fpRightLowerArm.position)
+                              + Vector3.Distance(_fpRightLowerArm.position, _fpRightHand.position);
+            // 팔꿈치는 양쪽 다 바깥·아래·뒤 — 팔이 화면 아래 양쪽 모서리에서 들어온다(총과 같은 규약).
+            Vector3 rightElbow = rightHand + (eye.right * 1.0f - eye.up * 0.9f - eye.forward * 0.5f) * armLength;
+            Vector3 leftElbow = leftHand + (-eye.right * 1.0f - eye.up * 0.9f - eye.forward * 0.5f) * armLength;
+            PlaceArm(_fpRightUpperArm, _fpRightLowerArm, _fpRightHand, rightHand, rightElbow);
+            PlaceArm(_fpLeftUpperArm, _fpLeftLowerArm, _fpLeftHand, leftHand, leftElbow);
+
+            // 손은 자루를 <b>양옆에서</b> 받친다 — 손가락(+Y)이 안쪽(자루 쪽)을 향하고 주먹을 가로지르는
+            // 축(+Z)은 위를 본다. 두 손이 서로를 마주보므로 왼손은 안쪽 방향이 반대다.
+            _fpRightHand.rotation = Quaternion.LookRotation(eye.up, -eye.right);
+            _fpLeftHand.rotation = Quaternion.LookRotation(eye.up, eye.right);
+
+            // 자루는 오른손 소켓의 자식이다 — 두 손 가운데로 보내려면 소켓을 손 안에서 옮긴다.
+            // (자루의 각도는 HeldItemHandView.MoneyBagRotation 이 정한다. 여기는 자리만.)
+            //
+            // 손 자리에서 <b>위로</b> 한 번 더 올린다(MoneyBagLift) — 손은 그대로 두고 자루만 올리는 값이다.
+            Transform socket = _fpRightHand.Find("HeldItemSocket");
+            if (socket != null)
+            {
+                Vector3 bag = center + eye.up * MoneyBagLift;
+                socket.localPosition = _fpRightHand.InverseTransformVector(bag - _fpRightHand.position);
             }
         }
 
@@ -1144,30 +1372,18 @@ namespace GetOut.Interaction.Network
             }
         }
 
-        // 원본을 따라간다 — 꺼짐/켜짐도, <b>옷이 갈렸는지도</b>.
+        // 원본을 따라간다 — 꺼짐/켜짐을.
         //
-        // 상점에서 장갑이나 외투를 사면 파츠의 메시가 통째로 바뀐다(에셋에 팔에 걸리는 변형만
-        // Gloves 12 · Outwear 56 · Body 16 · Outfit 9 · Costumes 51 종이 있다). 한 번 세우고 안 보면
-        // 1인칭에만 옛날 옷이 남는다. 그래서 매 프레임 원본 메시를 견주고, 갈렸으면 구운 짝을
-        // 다시 찾아 끼운다. 참조 비교 한 번이라 값은 사실상 없다.
-        //
-        // 그 변형의 팔 메시를 안 구워 뒀으면 <b>그 파츠만 끈다.</b> 옛날 옷을 남기거나 맨팔을
-        // 드러내는 것보다 아무것도 안 그리는 편이 덜 틀린다.
+        // <b>옷이 갈리는 길은 지금 없다</b>(2026-09-20 확인: 런타임에 아바타 메시를 갈아 끼우는 코드가
+        // 프로젝트에 하나도 없다). 예전에는 매 프레임 원본 메시를 견주고 갈렸으면 골격 사본을 다시
+        // 떴는데, 그 갈래는 한 번도 타지 않는 죽은 길이었다. 상점이나 커스터마이징으로 <b>런타임 교체가
+        // 생기면</b> 그때 다시 넣어야 한다 — 뼈 배열과 bindposes 는 메시마다 달라서, 메시만 갈아 끼우면
+        // 정점이 엉뚱한 뼈를 따라간다(그때는 RebuildRig 로 통째로 다시 세우는 것이 답이다).
         private void MirrorSourceState()
         {
             for (int i = _pairs.Count - 1; i >= 0; i--)
             {
                 Pair pair = _pairs[i];
-                if (pair.Source != null && pair.Arms != null && pair.Source.sharedMesh != pair.SourceMesh)
-                {
-                    Mesh swapped = pair.Source.sharedMesh != null
-                        ? Resources.Load<Mesh>(ResourceFolder + pair.Source.sharedMesh.name)
-                        : null;
-                    pair.Arms.sharedMesh = swapped;
-                    pair.Arms.sharedMaterials = pair.Source.sharedMaterials;
-                    _pairs[i] = new Pair(pair.Source, pair.Arms, pair.Source.sharedMesh);
-                    pair = _pairs[i];
-                }
                 if (pair.Source == null || pair.Arms == null)
                 {
                     if (pair.Arms != null)
@@ -1177,11 +1393,41 @@ namespace GetOut.Interaction.Network
                     _pairs.RemoveAt(i);
                     continue;
                 }
+                // <b>3인칭으로 보는 동안에는 통째로 감춘다.</b>
+                //
+                // 1인칭 팔은 카메라 밑 뼈를 따라간다. 기절·속박으로 시점이 몸에서 떨어지면 팔도 같이
+                // 따라가 <b>허공에 뜬 팔</b>이 화면에 남는다(2026-09-20, Player 의 기절 3인칭 작업).
+                //
+                // <b>신호는 몸의 그림자 설정에서 읽는다.</b> 새 계약을 만들지 않으려고 그렇게 한다 —
+                // Interaction 은 Player 를 참조하지 않고, IInteractionStateQuery 에 기절 항목도 없다.
+                // 그런데 그 상태가 이미 몸에 적혀 있다: 1인칭이면 <b>ShadowsOnly</b>(그림자만, 안 그려짐)고,
+                // 3인칭으로 보여 주려면 그려져야 하니 <b>다른 값</b>이 된다. 즉 「몸이 그려지고 있다」와
+                // 「1인칭 팔을 감춰야 한다」가 같은 말이다.
+                //
+                // Player 가 3인칭을 아직 안 넣은 빌드에서는 몸이 늘 ShadowsOnly 라 예전과 똑같이 돈다.
+                bool bodyDrawn = pair.Source.shadowCastingMode != ShadowCastingMode.ShadowsOnly;
+                // 숨은 러너(에디터 멀티피어)의 팔은 안 그린다 — HeldItemHandView.ApplyRunnerVisibility 와 같은 이유.
+                bool runnerVisible = _networkObject == null || _networkObject.Runner == null || _networkObject.Runner.GetVisible();
                 bool on = pair.Source.enabled && pair.Source.gameObject.activeInHierarchy
-                          && pair.Arms.sharedMesh != null && ShouldShow;
+                          && pair.Arms.sharedMesh != null && ShouldShow && !bodyDrawn && runnerVisible;
                 if (pair.Arms.enabled != on)
                 {
                     pair.Arms.enabled = on;
+                }
+                // <b>그림자 설정은 매 프레임 되돌린다.</b> Create 에서 Off 로 두지만 그것만으로는 못 지킨다 —
+                // 1인칭 팔 렌더러는 <b>카메라 밑이 아니라 원본 몸 렌더러의 부모 밑</b>에 산다(Create 의
+                // SetParent). 그래서 아바타 모델 아래를 훑어 그림자 설정을 바꾸는 코드가 있으면 이것까지
+                // 같이 잡는다 — Player 가 기절 3인칭을 넣으며 복귀 때 모델 아래를 ShadowsOnly 로 되돌리자
+                // <b>깨어난 뒤 팔이 영영 안 보였다</b>(2026-09-20 Player 보고).
+                //
+                // 예전에는 그 순회가 Spawned 에서 한 번만 돌아 걸리지 않았다 — 팔이 그 뒤에 만들어지기
+                // 때문이다. 이제는 복귀마다 도니 한 번 맞춰 두는 것으로는 부족하다.
+                //
+                // 역할은 그대로다: 진짜 몸이 ShadowsOnly 로 그림자를 만들고, 1인칭 팔은 Off 로 <b>그려지되
+                // 그림자를 만들지 않는다.</b> 둘이 겹쳐 그림자가 두 벌 지지 않게 하는 짝이다.
+                if (pair.Arms.shadowCastingMode != ShadowCastingMode.Off)
+                {
+                    pair.Arms.shadowCastingMode = ShadowCastingMode.Off;
                 }
             }
             if (_pairs.Count == 0)
@@ -1200,11 +1446,68 @@ namespace GetOut.Interaction.Network
         // 다만 <b>공중은 예외다</b>(사용자 요청 2026-09-18). 점프 클립은 팔을 위로 올려서, 따라가면 화면 가운데를
         // 팔이 덮는다. 빈손이라 지킬 도구도 없으니 그동안은 아무것도 안 그리는 편이 낫다. 도구를 들었으면
         // 공중에서도 그대로 보인다 — 손에 든 것이 사라지면 그게 더 이상하다.
+        // <b>세우거나 손이 바뀐 직후 잠깐은 아무것도 안 그린다</b>(사용자 제안 2026-09-20:
+        // "그냥 2번 누르고 0.몇 초는 안 그려지게 하면 안 될까").
+        //
+        // 실측으로 확정한 그림이다(2026-09-20): 경기 입장 두 번째 프레임에 화면 세 지점을 모두
+        // FirstPersonArms_* 가 덮고 있었고 카메라가 그 경계 <b>안</b>이었다(-0.29m). 크기는 0.54~0.58m 로
+        // <b>정상</b> — 늘어난 메시가 아니라 <b>자세를 잡기 전의 팔이 눈 자리에 서 있던 것</b>이다.
+        // 몇 프레임만 넘기면 뼈가 제자리를 잡는다. 그동안 안 그리면 그 그림이 화면에 들 일이 없다.
+        //
+        // 값은 넉넉하게 잡지 않는다 — 이만큼은 팔이 안 보이므로, 눈에 띄지 않을 만큼만 준다.
+        public static float SettleSeconds = 0.3f;
+
+        // <b>프레임으로도 센다.</b> 실측(2026-09-20): 스폰 순간에는 씬 로딩 때문에 <b>한 프레임이 0.3초</b>다 —
+        // 초로만 재면 창이 프레임 하나로 끝나고, 그 다음 프레임(아직 자세가 안 잡힌 팔)이 그대로 화면에 뜬다.
+        // 둘 다 지나야 그린다: 시간도 프레임도.
+        public static int SettleFrames = 4;
+
+        private float _settleUntil;
+        private int _settleUntilFrame;
+        private HeldItemKind _settleKind = (HeldItemKind)255;
+
+        // 다음 0.3초 동안 팔을 접는다. 세우기·다시 세우기·손 갈림이 부른다.
+        // 창이 열려 있는가 — 손에 든 것도 이 창 동안 같이 감춘다(HeldItemHandView 가 읽는다,
+        // 사용자 결정 2026-09-20: 팔만 감추면 총이 허공에 뜬다).
+        private bool Settling => Time.time < _settleUntil || Time.frameCount < _settleUntilFrame;
+
+        public static bool IsSettlingOn(GameObject avatar)
+        {
+            FirstPersonArmsView view = avatar != null ? avatar.GetComponent<FirstPersonArmsView>() : null;
+            return view != null && view.Settling;
+        }
+
+        private void Settle()
+        {
+            _settleUntil = Time.time + SettleSeconds;
+            _settleUntilFrame = Time.frameCount + SettleFrames;
+        }
+
         private bool ShouldShow
         {
             get
             {
                 if (_state == null)
+                {
+                    return false;
+                }
+                // 손이 갈렸으면 창을 다시 연다 — <b>맨손으로 갈 때만</b>이다.
+                //
+                // 도구·무기로 갈 때도 열었더니 <b>총만 허공에 뜬 채로 0.3초</b> 가 흘렀다(사용자 지적
+                // 2026-09-20). 손에 든 것은 이 뷰가 아니라 HeldItemHandView 가 그리므로 창을 열어도
+                // 그것은 그대로 보이고, 그 사이 팔만 없어서 총이 떠 보인다.
+                //
+                // 깨진 그림이 보고된 것도 <b>맨손</b> 쪽이다 — 들었다 놓는 순간 메시가 갈리는 갈래라서다.
+                HeldItemKind shown = HeldItemHandView.DisplayKindOf(_state);
+                if (shown != _settleKind)
+                {
+                    _settleKind = shown;
+                    if (shown == HeldItemKind.None)
+                    {
+                        Settle();
+                    }
+                }
+                if (Settling)
                 {
                     return false;
                 }
@@ -1216,7 +1519,9 @@ namespace GetOut.Interaction.Network
                 {
                     return false;
                 }
-                return !HideEmptyWhenAirborne || _airborneFor <= AirborneGraceSeconds;
+                // 「공중」이 아니라 「스스로 뛰어올랐다」로 가린다 — 감추는 이유가 점프 클립이기
+                // 때문이다. 밀려서 뜬 것(넉백)은 그 클립을 타지 않으므로 감출 이유가 없다.
+                return !HideEmptyWhenAirborne || !_jumpLatched || _airborneFor <= AirborneGraceSeconds;
             }
         }
 

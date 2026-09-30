@@ -1,0 +1,25 @@
+{
+    "name": "GetOut.Interaction.PlayTests",
+    "rootNamespace": "GetOut",
+    "references": [
+        "UnityEngine.TestRunner",
+        "GetOut.Core",
+        "GetOut.Interaction",
+        "GetOut.Interaction.Network",
+        "GetOut.Network",
+        "GetOut.Player",
+        "Fusion.Unity",
+        "Fusion.Addons.KCC"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

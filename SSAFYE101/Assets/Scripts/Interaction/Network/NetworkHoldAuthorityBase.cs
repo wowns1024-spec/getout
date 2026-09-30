@@ -156,6 +156,11 @@ namespace GetOut.Interaction.Network
             // 등록은 <b>모든 피어</b>에서 한다 — 진행률을 읽어 게이지를 그리는 쪽은 입력 권한자 클라이언트다.
             // Host 전용으로 두면 내 화면에서 내 홀드를 못 찾는다.
             Register(this);
+            // 설치 금지 구역 링(금고·하수구·자동차) — 함정을 든 집주인에게만 보인다(TrapExclusionZoneRingView 주석).
+            if (this is ITrapExclusionZone zone)
+            {
+                TrapExclusionZoneRingView.Attach(this, zone.TrapExclusionMargin);
+            }
             // 장부 컨텍스트도 <b>모든 피어</b>에서 찾는다. 스폰형 프리팹은 씬 오브젝트를 담아 둘 수 없어
             // 이 줄이 유일한 연결이고, Host 뒤에 두면 클라이언트에서는 영영 null 이다.
             //
@@ -432,6 +437,14 @@ namespace GetOut.Interaction.Network
         // 회수 시야 대상점을 올릴 방향 — 기본은 월드 up(바닥 원점 대상). 천장·벽에 붙는 대상(설치된 함정)은 재정의한다.
         protected virtual Vector3 SightTargetNormal => Vector3.up;
 
+        // 거리를 눈에서 재는가. 기본은 아바타 원점(발밑) — 문·금고처럼 바닥에 선 대상은 차이가 작다.
+        // 천장·벽에 붙는 대상은 눈 기준이어야 조준과 판정이 어긋나지 않는다(설치가 이미 그렇다).
+        protected virtual bool MeasureDistanceFromEye => false;
+
+        // 시야·거리를 재는 대상점. 기본은 자기 위치다. 조준이 맞는 자리와 판정하는 자리가 다른
+        // 대상(바닥붕괴 — 뿌리는 밟은 타일 중심, 집는 자리는 치우친 구멍 위 상자)만 재정의한다.
+        protected virtual Vector3 SightTargetPosition => transform.position;
+
         protected bool TryBuildSnapshot(PlayerRef player, out ActorSnapshot snapshot)
         {
             InteractionLedgerContext context = Context;
@@ -440,9 +453,9 @@ namespace GetOut.Interaction.Network
                 snapshot = default;
                 return false;
             }
-            return ActorSnapshotProbe.TryBuild(Runner, context, player, transform.position, transform,
+            return ActorSnapshotProbe.TryBuild(Runner, context, player, SightTargetPosition, transform,
                 InteractionLayers.Resolve(_sightBlockingLayers), _sightProbeHeight, context.MatchElapsedSeconds, out snapshot,
-                SightTargetNormal);
+                SightTargetNormal, distanceFromEye: MeasureDistanceFromEye);
         }
     }
 }

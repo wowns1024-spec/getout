@@ -208,10 +208,8 @@ namespace GetOut.Interaction
             // 면을 없애는 종류는 그 면이 벽을 받치고 있으면 안 된다 — 받치던 바닥이 사라지면
             // 벽이 허공에 뜨고 그 아래로 지나갈 수 있다. 요구하는지는 정의가, 그런 면인지는
             // 지점이 답하므로 여기에도 종류별 조건문이 생기지 않는다.
-            if (definition.RemovesSurface && site.SurfaceCarriesWall)
-            {
-                return HoldRuleVerdict.Deny(HoldDenyReason.TrapWouldUndermineWall);
-            }
+            // 벽 밑이 뚫리는 자리도 허락한다(사용자 결정 2026-09-28) — 4×4 구멍은 복도·문틈에서 벽 밑을 반드시 지나서, 막으면 문틈과
+            // 가장자리에 아예 못 깔렸다. 벽이 공중에 뜨는 것은 감수한다. 측정값(SurfaceCarriesWall)은 로그·발자국 방향 선택에만 쓴다.
             // "하수구의 사용 위치에는 함정을 직접 겹쳐 설치할 수 없는 최소 설치 금지 영역을 둔다."
             if (site.IsInBlockedZone)
             {

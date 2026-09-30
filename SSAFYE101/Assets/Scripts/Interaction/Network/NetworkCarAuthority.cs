@@ -19,8 +19,8 @@ namespace GetOut.Interaction.Network
         public float TrapExclusionMargin => _trapExclusionMargin;
 
         // GAME_RULES: 본게임 5분(300초) 개방 · 6분(360초) 경찰 도착.
-        [SerializeField] private float _escapeOpensAtSeconds = 300f;
-        [SerializeField] private float _escapeClosesAtSeconds = 360f;
+        [SerializeField] private float _escapeOpensAtSeconds = 240f;
+        [SerializeField] private float _escapeClosesAtSeconds = 300f;
 
         // 좌석 앵커 — 프리팹의 좌석 자리. 색인 = 좌석 번호(0 = 조수석, 1~ = 짐칸).
         // Player 파트가 아바타 부착·카메라 기준으로 읽는다. 자세는 앵커의 Transform 그대로.
@@ -183,10 +183,32 @@ namespace GetOut.Interaction.Network
             CarBoardingResult result = Context.CarSeats.TryBoard(in snapshot);
             if (result.Allowed)
             {
+                HostRememberBoardPosition(requester);
                 SyncSeatState();
                 return;
             }
             Context.NotifyDenied(requester, InteractionDenial.CarBoarding(result.Reason));
+        }
+
+        // <b>탄 자리를 적어 둔다 — 내릴 때 그 자리로 돌려보내려고</b>(사용자 요청 2026-09-19:
+        // "하차할 땐 E 눌렀던 위치에서 다시 내리게끔").
+        //
+        // 적는 곳은 좌석 장부가 아니라 <b>배우의 릴레이</b>다. 좌석은 내리면 비는데 아바타를 옮기는
+        // Player 는 하차한 그 틱에 값을 읽는다(IInteractionStateQuery.SeatExitPosition 주석).
+        //
+        // 시점이 여기인 이유: 탑승을 허가한 <b>바로 그 순간</b>이 아바타가 아직 차 밖에 서 있는
+        // 마지막 순간이다. 한 틱만 늦어도 Player 가 아바타를 좌석으로 옮겨 자리를 잃는다.
+        private void HostRememberBoardPosition(PlayerRef requester)
+        {
+            if (!Runner.TryGetPlayerObject(requester, out NetworkObject avatar) || avatar == null)
+            {
+                return;
+            }
+            InteractionInputRelay relay = avatar.GetComponent<InteractionInputRelay>();
+            if (relay != null)
+            {
+                relay.HostRememberSeatExit(avatar.transform.position);
+            }
         }
 
         // 뗌은 홀드 취소만 의미 있다 — 탑승(즉시형)에는 사건이 아니고, 예약자 아니면 멱등 무시.

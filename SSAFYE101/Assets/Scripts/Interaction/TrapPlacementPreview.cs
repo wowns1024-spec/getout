@@ -51,7 +51,10 @@ namespace GetOut.Interaction
         // 조준한 타일이 유효하지 않으면 가장 가까운 유효 타일로 옮겨 붙으므로 Position·TileCenter 가 조준점과 다를 수 있다.
         // HasTile 이 거짓이면(다른 종류·타일 없음) 두 값은 의미가 없다.
         public readonly bool HasTile;
-        public readonly Vector3 TileCenter;   // 타일 윗면의 중심 = Position
+        // <b>꺼질 묶음</b> 윗면의 중심. <b>Position 과 다를 수 있다</b>(2026-09-20) — 함정은 밟은 타일
+        // 하나의 중심에 서는데 묶음은 그 타일의 한쪽 모서리에 붙은 발자국이라, 중심이 반 타일 어긋난다.
+        // UI 는 고스트를 <b>이 자리</b>에 그려야 실제 구멍과 맞는다.
+        public readonly Vector3 TileCenter;
         public readonly Vector3 TileSize;     // x·z = 타일 한 변, y = 타일 두께
 
         public Vector3 SurfaceNormal => Rotation * Vector3.up;

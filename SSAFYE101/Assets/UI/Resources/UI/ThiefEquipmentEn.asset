@@ -74,6 +74,18 @@ MonoBehaviour:
     m_Localized: -25%
     m_Metadata:
       m_Items: []
+  - m_Id: 1806593872482304
+    m_Localized: Safe found!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1806593922813952
+    m_Localized: A teammate found a safe
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1806593922813953
+    m_Localized: '{0} found a safe'
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

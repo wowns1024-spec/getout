@@ -32,16 +32,38 @@ namespace GetOut.Interaction
 
             float up = normal.y;
 
-            if (marked == TrapSurfaceKind.Floor
-                || marked == TrapSurfaceKind.Wall
-                || marked == TrapSurfaceKind.Ceiling)
+            // <b>면의 방향이 분류다.</b> 표시는 「이것은 구조 표면이다」까지만 말하고, 바닥·벽·천장
+            // 중 무엇인지는 맞은 면의 법선이 정한다 — 바닥 큐브의 아랫면은 아래층에서 보면 천장이다.
+            //
+            // <b>조합 표시도 이 갈래를 타야 한다.</b> 같은 판이 위에서는 바닥, 아래에서는 천장인
+            // 경우가 맵의 절반이라(실측 2026-09-21: 머리 위로 634번 쏴서 214곳이 위층 바닥의
+            // 아랫면) 그런 판에는 Floor 와 Ceiling 을 함께 적는다. 예전 <c>==</c> 비교로는 그
+            // 조합이 손대지 않은 채 나가서, 비트 AND 인 Allows 에서 윗면·아랫면 구분이 사라졌다 —
+            // 바닥붕괴를 천장에 놓을 수 있었다(S15P21E101-494).
+            //
+            // ⚠️ <b>표시된 플래그로 결과를 제한하지 않는다</b>(2026-09-21 자기 정정). 494 를 고치며
+            // "천장이라 적힌 것의 윗면은 천장으로 남긴다"를 넣었는데, 그러면 <b>Floor 로만 적힌
+            // 판의 아랫면이 다시 Floor</b> 가 되어 이 파일이 애초에 막던 구멍(바나나·슬라임이
+            // 천장에 붙는다)이 되살아난다. 테스트 여섯이 그것을 잡았다.
+            //
+            // 구조 플래그만으로 이뤄진 표시에만 적용한다. Floor|Stairs 처럼 성격이 다른 분류가
+            // 섞인 조합은 면이 아니라 물건의 정체가 분류를 정하므로 그대로 둔다.
+            const TrapSurfaceKind structural =
+                TrapSurfaceKind.Floor | TrapSurfaceKind.Wall | TrapSurfaceKind.Ceiling;
+            if (marked != TrapSurfaceKind.None && (marked & ~structural) == 0)
             {
-                if (up >= UpDot) { return TrapSurfaceKind.Floor; }
-                if (up <= -UpDot) { return TrapSurfaceKind.Ceiling; }
+                if (up >= UpDot)
+                {
+                    return TrapSurfaceKind.Floor;
+                }
+                if (up <= -UpDot)
+                {
+                    return TrapSurfaceKind.Ceiling;
+                }
                 return TrapSurfaceKind.Wall;
             }
 
-            if (marked == TrapSurfaceKind.FurnitureTop || marked == TrapSurfaceKind.FurnitureSide)
+            if ((marked & (TrapSurfaceKind.FurnitureTop | TrapSurfaceKind.FurnitureSide)) != 0)
             {
                 return up >= UpDot ? TrapSurfaceKind.FurnitureTop : TrapSurfaceKind.FurnitureSide;
             }

@@ -57,6 +57,16 @@ namespace GetOut.Network
         /// 절대 각도를 그대로 받으면 클라이언트가 한계 밖 값을 보낼 수 있다.
         /// </summary>
         public Vector2 LookDelta;
+        /// <summary>
+        /// <b>절대 시선 각도</b>(2026-09-28, 시선 잡아당김 대책). 클라이언트가 누적해 둔 요·피치를 그대로 싣는다.
+        /// 변화량(LookDelta)만 보내면 입력이 안 온 틱의 회전량이 Host 에서 영영 사라져, 다음 스냅샷에서
+        /// 시선이 뒤로 당겨졌다 다시 도는 떨림이 났다(실기 입력 누락 초당 ~7틱). 절대 각도는 누락 틱이 있어도
+        /// 다음 입력에서 같은 값으로 수렴하므로 되감김이 보이지 않는다. 상하 한계는 Host 가 다시 clamp 한다.
+        /// AbsoluteLook 이 false 면(하네스·옛 어댑터) 예전대로 LookDelta 를 누적한다.
+        /// </summary>
+        public float LookYaw;
+        public float LookPitch;
+        public NetworkBool AbsoluteLook;
 
         /// <summary>
         /// 눌린 버튼. 비트 하나가 버튼 하나다.
@@ -132,7 +142,7 @@ namespace GetOut.Network
         /// 함정 휠을 누르고 있다. <b>상태로 쓴다</b> — 위 넷과 달리 에지가 아니다.
         ///
         /// <para>
-        /// /// 보내지만 현재 읽는 곳이 없다. UI 휠은 로컬 InputAction 복제본으로 돈다(MR !382).
+        /// 비트는 나가지만 현재 읽는 곳이 없다. UI 휠은 로컬 InputAction 복제본으로 돈다(MR !382).
         /// 나중에 Host·다른 피어가 "휠을 열었다"를 알아야 할 때를 위해 자리를 남긴다. 값 10은 유지.
         /// 비트에는 "누르고 있다" 만 담기고 어떤 함정을 골랐는지는 담을 수 없어서, 종류는
         /// RPC 로 온다. 임시 배선이 아니라 정식 설계다 (Interaction 확인, 2026-09-07).

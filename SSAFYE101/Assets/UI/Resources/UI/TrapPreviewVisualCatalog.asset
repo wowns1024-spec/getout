@@ -187,3 +187,10 @@ MonoBehaviour:
       Scale: {x: 3.0655, y: 3.0655, z: 3.0655}
       Rotation: {x: 0, y: 0, z: 0, w: 1}
     ShowsDetectionSphere: 0
+  - Kind: 7
+    Parts:
+    - Mesh: {fileID: 1192381544364600417, guid: 58a30849f0178a846a4c05428dda63be, type: 3}
+      Position: {x: 0, y: 0.21000001, z: 0}
+      Scale: {x: 30.000002, y: 29.999998, z: 29.999998}
+      Rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+    ShowsDetectionSphere: 1

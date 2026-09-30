@@ -78,6 +78,8 @@ MonoBehaviour:
     m_Bits: 0
   _sightProbeHeight: 1
   _ReplicatedElapsedSeconds: 0
+  _ReplicatedTotalSeconds: 0
+  _AttemptId: 0
   _PlacementId: 0
   _KindState: 0
   _IsArmed:
@@ -86,6 +88,7 @@ MonoBehaviour:
     RawValue: 0
   _TriggerCount: 0
   _OwnerActorId: 0
+  _ArmingRemainingState: 0
 --- !u!114 &5332410392671266161
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -118,7 +121,7 @@ SphereCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Radius: 0.3
+  m_Radius: 0.6
   m_Center: {x: 0, y: 0.3, z: 0}
 --- !u!54 &3296064029235949102
 Rigidbody:
@@ -256,8 +259,12 @@ PrefabInstance:
       value: View
       objectReference: {fileID: 0}
     - target: {fileID: 5427844863428507912, guid: ef5cb5bd24a584add82be5b98bc3a76a, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5427844863428507912, guid: ef5cb5bd24a584add82be5b98bc3a76a, type: 3}
       propertyPath: m_IsTrigger
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

@@ -309,7 +309,7 @@ PhaseNotAllowed
 | `PlayerListChanged` | 전체 `Players` 재조회 |
 | `PermissionsChanged(LobbyPermissions)` | 버튼과 게임 플레이 입력 상태 갱신 |
 | `CountdownTicked(int)` | 카운트다운 숫자 갱신 |
-| `CountdownAborted(CountdownAbortReason)` | 카운트다운 오버레이와 전환 오버레이를 내리고 로비 조작을 복원한 뒤 사유별 안내 표시. `SceneTransitionFailed`와 `GameSceneTransitionRequested`의 순서 — **Client: 중단 사유가 전환 요청 뒤에 온다. Host: ★ 중단 사유가 전환 요청보다 먼저 온다**(두 구독자가 `LobbyAvailable` 하나에 붙고 세션 오브젝트 쪽이 먼저 서기 때문; 코드 읽기 기준, 판 미재현. Network가 구독 순서에 기대지 않게 정리 예정). 그래서 지금 Host에서는 중단 처리 뒤 전환 오버레이가 다시 켜질 수 있다 — 어느 순서든 UI는 두 오버레이를 모두 내리고, 순서 확정은 Network 몫이다 (v1.2, S15P21E101-459 · Network 확인 2026-09-19) |
+| `CountdownAborted(CountdownAbortReason)` | 카운트다운 오버레이와 전환 오버레이를 내리고 로비 조작을 복원한 뒤 사유별 안내 표시. `SceneTransitionFailed`와 `GameSceneTransitionRequested`의 순서 — **Client·Host 모두 중단 사유가 전환 요청 뒤에 온다. 정확히는 한 프레임 뒤다**(S15P21E101-470: Host 에서 전환 실패 알림을 한 프레임 미뤄, 그 프레임의 구독자가 전부 돈 뒤에 나간다. 구독 순서를 바로잡은 것이 아니라 순서에 기대지 않게 만든 것이며, 구독 순서를 뒤집은 판으로 확인했다). **그 한 프레임 동안은 전환 오버레이가 켜져 있다** — 실측에서 화면에 나타나지는 않았으나 존재한다. 그래서 UI 는 중단을 받으면 안내 문구뿐 아니라 **전환 오버레이도 내린다**(v1.2, S15P21E101-459·470 · Network 확인 2026-09-19) |
 | `FinalRoleAssigned(FinalRole, bool)` | 현재 클라이언트의 최종 역할과 무작위 배정 여부 표시 |
 | `GameSceneTransitionRequested` | 본게임 Scene 전환 시작 |
 | `LobbyExited(LobbyExitReason)` | 이탈 이유에 맞는 화면으로 전환 |
@@ -505,4 +505,4 @@ Photon 100 CCU를 실제로 채운 검증은 수행되지 않았다. 실제 환�
 | --- | --- | --- | --- |
 | v1 | 2026-08-21 | Agreed | UI 연동 요구사항과 Network 계약 코드 v4의 최종 합의 내용 문서화 |
 | v1.1 | 2026-08-25 | Agreed | 서비스 전체 수용량 초과를 생성·참가에서 구분하고 디버그 표시·미매핑 종료 사유 경고 로그 범위 확정 |
-| v1.2 | 2026-09-19 | UI 반영·Network 확인 완료(회신 09-19: ①③④ 반영, ② Host 순서는 Network 정리 예정) | 시작 최소 인원 2~5(S15P21E101-459, MR !519)를 반영. `CountdownAbortReason` 표와 `CountdownAborted` 이벤트 행 추가, `NotEnoughPlayers` 뜻 확장과 `SceneTransitionFailed` 신설 기록, 11장 인원 조건과 중단 경로 갱신. Network 코드가 먼저 들어간 변경을 문서가 뒤따른 것이라 합의 절차(16장)와 순서가 다르다 |
+| v1.2 | 2026-09-20 | UI 반영·Network 확인 완료. ② 순서는 S15P21E101-470(Network) 으로 해소 — Client·Host 모두 「전환 요청 → 한 프레임 뒤 중단」 | 시작 최소 인원 2~5(S15P21E101-459, MR !519)를 반영. `CountdownAbortReason` 표와 `CountdownAborted` 이벤트 행 추가, `NotEnoughPlayers` 뜻 확장과 `SceneTransitionFailed` 신설 기록, 11장 인원 조건과 중단 경로 갱신. Network 코드가 먼저 들어간 변경을 문서가 뒤따른 것이라 합의 절차(16장)와 순서가 다르다 |

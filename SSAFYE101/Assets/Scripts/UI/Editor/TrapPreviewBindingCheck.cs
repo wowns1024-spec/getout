@@ -37,21 +37,30 @@ namespace GetOut.UI.Editor
             var catalog = AssetDatabase.LoadAssetAtPath<TrapPreviewVisualCatalog>(path);
             if (catalog == null) { catalog = ScriptableObject.CreateInstance<TrapPreviewVisualCatalog>(); AssetDatabase.CreateAsset(catalog, path); }
             var entries = new System.Collections.Generic.List<TrapPreviewVisualCatalog.Entry>();
-            foreach (var kind in new[] { TrapKind.Lego, TrapKind.Banana, TrapKind.Slime, TrapKind.Punch, TrapKind.Collapse, TrapKind.Flour })
+            foreach (var kind in new[] { TrapKind.Lego, TrapKind.Banana, TrapKind.Slime, TrapKind.Punch, TrapKind.Collapse, TrapKind.Flour, TrapKind.Bounce })
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Interaction/PlacedTrap_" + kind + ".prefab");
                 // 비활성 Debris와 파티클은 설치 전 외형이 아니다. 스크립트를 실행하지 않고 시각 메시만 읽는다.
-                var parts = prefab.GetComponentsInChildren<MeshFilter>(true).Where(f => IsPlacementVisual(f, prefab.transform)).Select(f =>
+                TrapPreviewVisualCatalog.Part MakePart(Mesh mesh, Transform source)
                 {
-                    var matrix = prefab.transform.worldToLocalMatrix * f.transform.localToWorldMatrix;
-                    var part = new TrapPreviewVisualCatalog.Part { Mesh = f.sharedMesh, Position = matrix.GetColumn(3), Rotation = matrix.rotation, Scale = matrix.lossyScale };
+                    var matrix = prefab.transform.worldToLocalMatrix * source.localToWorldMatrix;
+                    var part = new TrapPreviewVisualCatalog.Part { Mesh = mesh, Position = matrix.GetColumn(3), Rotation = matrix.rotation, Scale = matrix.lossyScale };
                     var restored = Matrix4x4.TRS(part.Position, part.Rotation, part.Scale);
                     for (int i = 0; i < 16; i++) if (Mathf.Abs(matrix[i] - restored[i]) > .0001f) throw new InvalidOperationException("미리보기 외형에 지원되지 않는 shear: " + kind);
                     return part;
-                }).ToArray();
+                }
+                // 스킨 메시(바운스 패드 — 뼈 하나짜리 SkinnedMeshRenderer)도 설치 전 외형이다. MeshFilter 만 보면 항목이 통째로
+                // 빠져 고스트가 안 뜬다(2026-09-22 실측: 카탈로그에 Bounce 가 없었다). 뼈 하나라 렌더러 변환으로 옮긴 정적
+                // 메시가 실제 렌더 경계와 같다(0.6×0.21×0.6).
+                var parts = prefab.GetComponentsInChildren<MeshFilter>(true).Where(f => IsPlacementVisual(f, prefab.transform))
+                    .Select(f => MakePart(f.sharedMesh, f.transform))
+                    .Concat(prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+                        .Where(s => s.sharedMesh != null && IsPlacementVisual(s, prefab.transform))
+                        .Select(s => MakePart(s.sharedMesh, s.transform)))
+                    .ToArray();
                 if (parts.Length == 0) throw new InvalidOperationException("실물 메시 없음: " + kind);
                 entries.Add(new TrapPreviewVisualCatalog.Entry { Kind = kind, Parts = parts,
-                    ShowsDetectionSphere = kind is TrapKind.Lego or TrapKind.Banana or TrapKind.Slime or TrapKind.Collapse });
+                    ShowsDetectionSphere = kind is TrapKind.Lego or TrapKind.Banana or TrapKind.Slime or TrapKind.Collapse or TrapKind.Bounce });
             }
             catalog.SetEntries(entries.ToArray()); EditorUtility.SetDirty(catalog); AssetDatabase.SaveAssets();
             HudLocalizationCheck.WarmEditor();
@@ -59,8 +68,13 @@ namespace GetOut.UI.Editor
         internal static bool IsPlacementVisual(MeshFilter filter, Transform root)
         {
             var renderer = filter.GetComponent<MeshRenderer>();
-            if (renderer == null || !renderer.enabled || filter.sharedMesh == null) return false;
-            for (var current = filter.transform; current != root; current = current.parent)
+            if (renderer == null || filter.sharedMesh == null) return false;
+            return IsPlacementVisual(renderer, root);
+        }
+        internal static bool IsPlacementVisual(Renderer renderer, Transform root)
+        {
+            if (renderer == null || !renderer.enabled) return false;
+            for (var current = renderer.transform; current != root; current = current.parent)
                 if (!current.gameObject.activeSelf) return false;
             return true;
         }
@@ -198,7 +212,7 @@ namespace GetOut.UI.Editor
                 ((Behaviour)placeholder).enabled = false; Check(!PlaceholderVisible(), "임시 View OnDisable 원반 숨김");
                 ((Behaviour)placeholder).enabled = true; await Frames(); Check(PlaceholderVisible(), "임시 View 재활성 복원");
                 runtime.enabled = true; await Frames(); Check(view.IsVisible && !PlaceholderVisible(), "제품 UI 재활성 후 임시 원반 숨김");
-                foreach (var kind in new[] { TrapKind.Punch, TrapKind.Collapse, TrapKind.Flour })
+                foreach (var kind in new[] { TrapKind.Punch, TrapKind.Collapse, TrapKind.Flour, TrapKind.Bounce })
                 {
                     var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Interaction/PlacedTrap_" + kind + ".prefab");
                     var trigger = prefab.GetComponentsInChildren<SphereCollider>(true).First(c => c.isTrigger);

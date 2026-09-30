@@ -25,11 +25,22 @@ namespace GetOut.Network
         /// <summary>준비 시간. GAME_RULES 40행. <b>본게임 경과 시간에 포함되지 않는다.</b></summary>
         public const float PreparationSeconds = 60f;
 
-        /// <summary>자동차·하수구가 열리는 시각. GAME_RULES 41 · 42행. 본게임 기준.</summary>
-        public const float EscapeOpensAtSeconds = 300f;
+        /// <summary>
+        /// 자동차·하수구가 열리는 시각. GAME_RULES 41 · 42행. 본게임 기준.
+        ///
+        /// <para>
+        /// <b>2026-09-21 조정</b>: 본게임을 6분에서 5분으로 줄이면서(사용자 확정 "경기시간 1분
+        /// 줄일라고") 이 값도 함께 내렸다. <b>탈출 창 60초는 고정</b>이라("탈출시간은 60초 고정")
+        /// 경찰 도착에서 60초를 뺀 자리가 곧 이 시각이다 — 둘이 같이 움직인다.
+        /// </para>
+        /// </summary>
+        public const float EscapeOpensAtSeconds = PoliceArrivesAtSeconds - EscapeWindowSeconds;
 
-        /// <summary>경찰 도착 시각. GAME_RULES 43행. 본게임 기준.</summary>
-        public const float PoliceArrivesAtSeconds = 360f;
+        /// <summary>탈출 창의 길이. 경기 길이를 바꿔도 이 값은 그대로 둔다(사용자 확정 2026-09-21).</summary>
+        public const float EscapeWindowSeconds = 60f;
+
+        /// <summary>경찰 도착 시각 = 본게임 길이. GAME_RULES 43행. 본게임 기준.</summary>
+        public const float PoliceArrivesAtSeconds = 300f;
 
         /// <summary>
         /// 시각을 보지 않고 다음 국면만 꺼낼 때 넘기는 값.
