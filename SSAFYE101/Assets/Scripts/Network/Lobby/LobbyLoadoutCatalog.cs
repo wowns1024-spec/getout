@@ -72,8 +72,16 @@ namespace GetOut.Network
             // <b>로비에서는 아무도 함정을 지급받지 않는다.</b> 지급은 NetworkMatchSpawner 뿐이고 로비에는
             // 그것이 없다. 일곱 줄을 남겨 두면 UI 가 쓸 수 없는 함정 HUD·휠을 그린다(2026-09-20 실기).
             //
-            // <b>되살릴 때는 두 곳이 같이 움직인다.</b> LobbyLoadoutCatalogConsistencyTests 가 이 목록의
-            // 내용을 고정하고, 계약 12.6("로비 함정 최대 수량은 인게임 지급 수량과 같다")이 그 근거다.
+            // <b>되살릴 때는 세 곳이 같이 움직인다.</b>
+            //   ① 이 목록
+            //   ② LobbyLoadoutCatalogConsistencyTests — 이 목록의 내용을 고정한다.
+            //      근거는 계약 12.6("로비 함정 최대 수량은 인게임 지급 수량과 같다")
+            //   ③ LobbyLoadoutCatalogTests — 번호 규칙과 「비어 있다」를 고정한다
+            //
+            // ★ 여기에 원래 「두 곳」이라 적혀 있었고 ③ 이 빠져 있었다. 목록을 비운 커밋이
+            //   ③ 을 안 고쳐서 Network 테스트 셋이 09-21 부터 빨간 채로 있었다.
+            //   <b>자리를 셀 때는 이 목록을 읽는 시험을 전부 센다</b> — 어셈블리가 갈려 있어
+            //   (Interaction.Tests · Network.Tests) 한쪽만 보면 나머지가 안 보인다.
         };
 
         /// <summary>
