@@ -6,7 +6,7 @@ using UnityEngine.Localization.Tables;
 
 namespace GetOut.UI
 {
-    public sealed class InGameSettingsRuntimeSource : IInGameSettingsSource, IDisposable
+    public sealed partial class InGameSettingsRuntimeSource : IInGameSettingsSource, IDisposable
     {
         private readonly UiPreferencesService _service;
         private readonly StringTable _ko, _en;
@@ -32,9 +32,10 @@ namespace GetOut.UI
         private string Text(string key) => string.IsNullOrEmpty(key) ? "" : (UiLanguage.IsKorean ? _ko : _en)?.GetEntry(key)?.LocalizedValue ?? "";
         private void LocaleChanged(bool value) => Refresh();
         public void OpenSession() { _session = Guid.NewGuid().ToString("N"); Refresh(); }
-        public void CloseSession() { _service?.Revert(_service.DisplayToken); _session = null; Refresh(); }
+        public void CloseSession() { StopRebinding(); _service?.CancelSensitivityPreview(); _service?.Revert(_service.DisplayToken); _session = null; Refresh(); }
         public void Refresh()
         {
+            if (!_ready() || !_focused() || _session == null) StopRebinding();
             var value = _service?.Current;
             bool available = Ready && _ready() && _session != null;
             bool editable = available && _service.CanSave && !_service.Restoring;
@@ -50,7 +51,7 @@ namespace GetOut.UI
                  volume.TryGetVolume(VolumeChannel.Bgm, out _) ||
                  volume.TryGetVolume(VolumeChannel.Sfx, out _));
             var audio = Category("audio", "settings-volume-2", available && anyReadable);
-            var controls = Category("controls", "settings-keyboard", false);
+            var controls = Category("controls", "settings-keyboard", editable);
             if (value != null)
             {
                 string[] sizes = _service.Resolutions.Select(r => r.x + "x" + r.y).ToArray();
@@ -79,7 +80,8 @@ namespace GetOut.UI
                 Volume("sfx", VolumeChannel.Sfx, volume, hasSound, available),
                 Unavailable("subtitles", "accessibility", InGameSettingKind.Switch)
             };
-            controls.Rows = new[] { Unavailable("sensitivity", "mouse", InGameSettingKind.Slider), Unavailable("bindings", "keyboard", InGameSettingKind.Key) };
+            controls.Rows = new[] { Sensitivity(value?.mouseSensitivity ?? LocalLookSensitivity.Default, editable) }
+                .Concat(BindingRows(editable)).ToArray();
             CurrentSnapshot = new InGameSettingsSnapshot
             {
                 Available = available, InputEnabled = available && _focused(), InputSceneHandle = _scene, ContextId = _context, MenuSessionId = _session,
@@ -89,6 +91,9 @@ namespace GetOut.UI
                 Categories = new[] { graphics, audio, controls, gameplay },
                 ToastId = _service?.Notice, ToastText = Text(_service?.Notice), ToastDuration = 3
             };
+            CurrentSnapshot.RebindingRowId = _rebindRow;
+            CurrentSnapshot.RebindingLabel = Text("binding-listening");
+            CurrentSnapshot.Dialog = _bindingDialog;
             if (_service?.DisplayToken != null)
             {
                 var before = _service.Before; var after = _service.Preview;
@@ -118,11 +123,22 @@ namespace GetOut.UI
         private InGameSettingsCategory Category(string id, string icon, bool reset) => new()
         {
             Id = id, Label = Text(id), IconResource = icon, CanReset = reset, ResetTitle = Text("reset-title"),
-            ResetDescription = Text(id == "graphics" ? "reset-graphics" : id == "audio" ? "reset-audio" : "reset-language"),
+            ResetDescription = Text(id == "graphics" ? "reset-graphics" : id == "audio" ? "reset-audio" : id == "controls" ? "reset-controls" : "reset-language"),
             ResetDisabledReason = Text(_service?.Error ?? (_service?.Restoring == true ? "restoring" : !reset ? "unsupported" : _service?.Notice == "future" ? "future" : null))
         };
         private InGameSettingRow Unavailable(string id, string section, InGameSettingKind kind) => new()
         { Id = id, Section = Text(section), Label = Text(id), Description = Text(id + "-description"), Kind = kind, DisabledReason = Text("unsupported"), HasValue = false, Enabled = false, ValueLabel = Text("unavailable") };
+        private InGameSettingRow Sensitivity(float value, bool editable) => new()
+        {
+            Id = "sensitivity", Section = Text("mouse"), Label = Text("sensitivity"), Description = Text("sensitivity-description"),
+            Kind = InGameSettingKind.Slider, HasValue = true, Enabled = editable, Value = value,
+            Minimum = LocalLookSensitivity.Minimum, Maximum = LocalLookSensitivity.Maximum, Step = .01, LargeStep = .1,
+            ValueLabel = value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture),
+            DisabledReason = editable ? "" : Text(_service?.CanSave == false ? "future" : "restoring"),
+            FeedbackId = _lastRow == "sensitivity" ? _revision.ToString() : null,
+            Success = _lastRow == "sensitivity" && _service?.Notice == "saved" ? Text("saved") : "",
+            Error = _lastRow == "sensitivity" ? Text(_service?.Error) : ""
+        };
         /// <summary>
         /// 음량 한 줄. <b>값은 언제나 공급자에게 묻는다</b> — UI 가 마지막으로 보낸 값을 기억해 두면
         /// 클램프된 실제 값과 갈린다.
@@ -213,6 +229,7 @@ namespace GetOut.UI
                 (request.Action != InGameSettingsAction.RevertDisplay && !_focused())) return;
             if (request.Action == InGameSettingsAction.RevertDisplay) { _service.Revert(request.Token); return; }
             if (request.Action == InGameSettingsAction.KeepDisplay) { _service.Keep(request.Token); return; }
+            if (HandleBindingRequest(request)) return;
             if (snapshot.Dialog != null) return;
             if (request.Action == InGameSettingsAction.ResetCategory)
             {
@@ -233,10 +250,28 @@ namespace GetOut.UI
                     Refresh();
                     return;
                 }
-                _lastRow = request.TargetId == "graphics" ? "quality" : "language"; _lastOption = null; _service.ResetCategory(request.TargetId);
+                _lastRow = request.TargetId == "graphics" ? "quality" : request.TargetId == "controls" ? "sensitivity" : "language"; _lastOption = null; _service.ResetCategory(request.TargetId);
                 return;
             }
             var row = snapshot.Categories.SelectMany(c => c.Rows).FirstOrDefault(r => r.Id == request.TargetId);
+
+            if (request.Action == InGameSettingsAction.Change && row?.Id == "sensitivity")
+            {
+                if (!row.Enabled || double.IsNaN(request.Number) || double.IsInfinity(request.Number)) return;
+                _lastRow = row.Id;
+                bool applied = _service.ChangeSensitivity((float)request.Number, request.InteractionEnded);
+                if (applied && !request.InteractionEnded)
+                {
+                    // 드래그/키 반복은 같은 요청 버전을 유지하되 표시값은 갱신한다.
+                    // 값이 옛날 그대로면 다음 키 입력과 EndAdjustment가 이전 감도를 다시 보낸다.
+                    row.Value = LocalLookSensitivity.Current;
+                    row.ValueLabel = LocalLookSensitivity.Current.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+                    row.Editing = true;
+                    row.Error = row.Success = "";
+                    Changed?.Invoke();
+                }
+                return;
+            }
 
             // 음량은 아래 선택지 경로를 타지 않는다 — OptionIds 가 없고, 드래그 중에도 적용돼야 한다.
             if (request.Action == InGameSettingsAction.Change && row != null &&
@@ -271,6 +306,6 @@ namespace GetOut.UI
                 _service.BeginDisplay(next);
             }
         }
-        public void Dispose() { if (_service != null) _service.Changed -= Refresh; UiLanguage.Changed -= LocaleChanged; _service?.Revert(_service.DisplayToken); }
+        public void Dispose() { StopRebinding(); if (_service != null) _service.Changed -= Refresh; UiLanguage.Changed -= LocaleChanged; _service?.CancelSensitivityPreview(); _service?.Revert(_service.DisplayToken); }
     }
 }

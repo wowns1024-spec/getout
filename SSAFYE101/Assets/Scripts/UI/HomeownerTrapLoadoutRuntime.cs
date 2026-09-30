@@ -18,6 +18,8 @@ namespace GetOut.UI
         private HomeownerTrapLoadoutSource _source;
         private InputAction _wheelAction, _cancelAction, _pointAction;
         private InputActionAsset _uiActions;
+        private InputAction _originalWheel;
+        private bool _bindingsDirty;
         private bool _open, _releasePending, _cancelPending, _focused;
         private int _openedFrame, _anchor;
         private string[] _openIds;
@@ -69,10 +71,9 @@ namespace GetOut.UI
             var ui = Resources.Load<TextAsset>("UI/InGameMenuInput");
             if (reference?.action == null || ui == null) throw new InvalidOperationException("함정 휠 입력 리소스가 없습니다.");
             _wheelAction = reference.action.Clone();
-            var map = reference.action.actionMap;
-            _source.SetWorkBindings(map.FindAction("Interact", true).GetBindingDisplayString(0),
-                map.FindAction("Fire", true).GetBindingDisplayString(0), map.FindAction("AltFire", true).GetBindingDisplayString(0));
-            _binding = _wheelAction.GetBindingDisplayString(0);
+            _originalWheel = reference.action;
+            RefreshBindings();
+            InputSystem.onActionChange += BindingChanged;
             _uiActions = InputActionAsset.FromJson(ui.text);
             _cancelAction = _uiActions.FindAction("UI/Cancel", true);
             _pointAction = _uiActions.FindAction("UI/Point", true);
@@ -80,6 +81,30 @@ namespace GetOut.UI
             _wheelAction.canceled += Released;
             _cancelAction.performed += Cancelled;
             _wheelAction.Enable(); _cancelAction.Enable(); _pointAction.Enable();
+            PresentInput(-1);
+        }
+        private void BindingChanged(object changed, InputActionChange change)
+        {
+            if (change == InputActionChange.BoundControlsChanged && _originalWheel != null &&
+                (ReferenceEquals(changed, _originalWheel.actionMap.asset) || ReferenceEquals(changed, _originalWheel.actionMap) ||
+                 changed is InputAction action && ReferenceEquals(action.actionMap, _originalWheel.actionMap))) _bindingsDirty = true;
+        }
+        private void RefreshBindings()
+        {
+            _bindingsDirty = false;
+            if (_originalWheel == null || _wheelAction == null) return;
+            // 복제한 휠도 설정 변경/초기화를 따라가되 공유 원본의 활성 상태는 건드리지 않는다.
+            for (int i = 0; i < _originalWheel.bindings.Count; i++)
+            {
+                var binding = _originalWheel.bindings[i];
+                if (_wheelAction.bindings[i].overridePath == binding.overridePath) continue;
+                if (binding.overridePath == null) _wheelAction.RemoveBindingOverride(i);
+                else _wheelAction.ApplyBindingOverride(i, binding.overridePath);
+            }
+            var map = _originalWheel.actionMap;
+            _source.SetWorkBindings(map.FindAction("Interact", true).GetBindingDisplayString(0),
+                map.FindAction("Fire", true).GetBindingDisplayString(0), map.FindAction("AltFire", true).GetBindingDisplayString(0));
+            _binding = _wheelAction.GetBindingDisplayString(0);
             PresentInput(-1);
         }
         private void PresentInput(int candidate) => _source?.SetInputPresentation(
@@ -111,6 +136,7 @@ namespace GetOut.UI
         }
         private void LateUpdate()
         {
+            if (_bindingsDirty) { CloseWheel(); RefreshBindings(); }
             Refresh();
             if (!_open) return;
             int candidate = Time.frameCount == _openedFrame ? -1 : View.CandidateAtScreenPoint(_pointAction.ReadValue<Vector2>());
@@ -142,6 +168,8 @@ namespace GetOut.UI
         }
         private void Disconnect()
         {
+            InputSystem.onActionChange -= BindingChanged;
+            _originalWheel = null; _bindingsDirty = false;
             if (PreviewView != null) PreviewView.enabled = false;
             CloseWheel();
             if (_wheelAction != null)

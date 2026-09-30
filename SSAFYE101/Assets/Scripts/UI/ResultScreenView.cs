@@ -35,6 +35,7 @@ namespace GetOut.UI
         /// 패널 치수는 승인본 값이라 건드리지 않고, 안에서만 메운다.
         private const float NextBlockY = -498, NextBlockYNoResult = -300;
         private const float CardW = PanelW - Pad * 2, CardH = 140;
+        private const float StatisticsHeight = 92;
         // 나가기 확인창. <b>높이는 본문에 따라 갈린다</b> — 승인 QA 기록:
         // 「640px 폭이며 본문에 따라 Host 264px / 참가자 236px 높이로 늘어난다」.
         // Host 에게만 붙는 영향 안내 한 줄만큼 차이가 난다. 고정 높이로 두면 Host 는 본문이 끼고
@@ -56,6 +57,8 @@ namespace GetOut.UI
                          _returnTitle, _returnBody, _waitTitle, _waitBody, _leaveNotice,
                          _dialogTitle, _dialogImpact, _dialogBody;
         private RawImage _outcomeEmblem, _roleBadge;
+        private RectTransform _statistics;
+        private readonly TMP_Text[] _statTitles = new TMP_Text[3], _statValues = new TMP_Text[3];
 
         public Canvas HudCanvas { get; private set; }
         public Button ReturnButton { get; private set; }
@@ -146,11 +149,30 @@ namespace GetOut.UI
             _personalTitle.text = Text(ResultScreenTextKeys.PersonalTitle);
             _personalLabel.text = s.PersonalOutcome ?? string.Empty;
 
+            bool showStatistics = s.HasResult && s.HasStatistics;
+            _statistics.gameObject.SetActive(showStatistics);
+            _personalCard.sizeDelta = new Vector2(CardW, CardH + (showStatistics ? StatisticsHeight : 0));
+            if (showStatistics)
+            {
+                _statTitles[0].text = Text(s.IsThief ? ResultScreenTextKeys.StatisticsRestrained : ResultScreenTextKeys.StatisticsRestrain);
+                _statValues[0].text = s.RestraintCount ?? string.Empty;
+                _statTitles[1].text = Text(ResultScreenTextKeys.StatisticsRescue);
+                _statValues[1].text = s.RescueCount ?? string.Empty;
+                _statTitles[2].text = Text(ResultScreenTextKeys.StatisticsAtEnd);
+                _statValues[2].text = s.RestrainedAtEnd ?? string.Empty;
+                for (int i = 1; i < 3; i++)
+                {
+                    _statTitles[i].gameObject.SetActive(s.IsThief);
+                    _statValues[i].gameObject.SetActive(s.IsThief);
+                }
+            }
+
             // Host 만 전원 복귀 묶음을 갖는다. 비-Host 는 기다림 문장으로 대체한다.
             _hostBlock.gameObject.SetActive(s.IsHost);
             _waitBlock.gameObject.SetActive(!s.IsHost);
             // 결과가 없으면 개인 카드가 빠져 가운데가 통째로 빈다. 묶음을 그 자리로 올려 메운다.
             float nextY = s.HasResult ? NextBlockY : NextBlockYNoResult;
+            if (showStatistics) { nextY -= StatisticsHeight; }
             Place(_hostBlock, Pad, nextY, CardW, 120);
             Place(_waitBlock, Pad, nextY, CardW, 120);
             if (s.IsHost)
@@ -237,6 +259,11 @@ namespace GetOut.UI
                 : "no-result";
             // 실패 종류·시도 횟수는 화면에 없고 여기에만 남는다.
             string failure = s.HasFailure ? $" | failure={s.FailureDetail}" : string.Empty;
+            if (s.HasResult && s.HasStatistics)
+            {
+                head += $" | {_statTitles[0].text}: {s.RestraintCount}";
+                if (s.IsThief) { head += $" | {_statTitles[1].text}: {s.RescueCount} | {_statTitles[2].text}: {s.RestrainedAtEnd}"; }
+            }
 
             AccessibleText = $"{_contextLabel.text} | {_endedLabel.text} | {head}{failure} | " +
                              (s.IsHost ? $"return={ReturnButton.interactable}" : "waiting") +
@@ -252,6 +279,10 @@ namespace GetOut.UI
                 hash = hash * 31 + (s.Reason?.GetHashCode() ?? 0);
                 hash = hash * 31 + (s.Nickname?.GetHashCode() ?? 0);
                 hash = hash * 31 + (s.PersonalOutcome?.GetHashCode() ?? 0);
+                hash = hash * 31 + (s.HasStatistics ? 1 : 0);
+                hash = hash * 31 + (s.RestraintCount?.GetHashCode() ?? 0);
+                hash = hash * 31 + (s.RescueCount?.GetHashCode() ?? 0);
+                hash = hash * 31 + (s.RestrainedAtEnd?.GetHashCode() ?? 0);
                 hash = hash * 31 + (s.IsThief ? 1 : 0);
                 hash = hash * 31 + (s.IsHost ? 1 : 0);
                 hash = hash * 31 + (s.CanReturnParty ? 1 : 0);
@@ -333,6 +364,10 @@ namespace GetOut.UI
                 LobbyUiTokens.InkNavy, 64, Pad, -78, 800);
             _reasonLabel = Line("Reason", _panel, 26, LobbyUiTokens.FontFace.NotoBold,
                 LobbyUiTokens.InkNavy, 34, Pad, -172, 800);
+            // 반출 여부와 종료 이유를 합친 영문도 개인 카드 위의 여백에서 읽을 수 있게 한다.
+            _reasonLabel.textWrappingMode = TextWrappingModes.Normal;
+            _reasonLabel.alignment = TextAlignmentOptions.TopLeft;
+            _reasonLabel.rectTransform.sizeDelta = new Vector2(800, 100);
 
             // 경기 결과 쪽 상징은 집주인이다(승인본 §3 「집주인 상징」). 내 역할과 다른 값이다.
             _outcomeEmblem = Icon("OutcomeEmblem", _panel, "role-homeowner-standard");
@@ -376,6 +411,17 @@ namespace GetOut.UI
                 LobbyUiTokens.DisabledSurface, 22, CardW - Pad - 300, -32, 300, TextAlignmentOptions.MidlineRight);
             _personalLabel = Line("PersonalOutcome", card, 28, LobbyUiTokens.FontFace.NotoBold,
                 LobbyUiTokens.WarmIvory, 34, CardW - Pad - 300, -60, 300, TextAlignmentOptions.MidlineRight);
+
+            _statistics = Rect("Statistics", card, Pad, -CardH, CardW - Pad * 2, StatisticsHeight);
+            float column = (CardW - Pad * 2) / 3;
+            for (int i = 0; i < 3; i++)
+            {
+                _statTitles[i] = Line("StatisticTitle" + i, _statistics, 16, LobbyUiTokens.FontFace.NotoRegular,
+                    LobbyUiTokens.DisabledSurface, 22, column * i, 0, column - 16);
+                _statValues[i] = Line("StatisticValue" + i, _statistics, 24, LobbyUiTokens.FontFace.NotoBold,
+                    LobbyUiTokens.WarmIvory, 30, column * i, -28, column - 16);
+            }
+            _statistics.gameObject.SetActive(false);
         }
 
         /// <summary>

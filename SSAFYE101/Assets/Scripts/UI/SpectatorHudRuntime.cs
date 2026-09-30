@@ -223,22 +223,27 @@ namespace GetOut.UI
         }
 
         /// <summary>
-        /// 남의 것을 되돌린다. <b>내 것이 아직 <c>current</c> 일 때만</b> 손댄다 —
+        /// 남의 것을 되돌린다. <b>내 것이 current이거나 내 비활성화 뒤 current가 없을 때만</b> 손댄다 —
         /// 결과 화면이나 ESC 메뉴가 이미 가져갔으면 그쪽이 제 복원 짝을 들고 있어서,
         /// 여기서 <c>current</c> 를 바꾸면 그 짝이 깨진다.
         /// </summary>
         private void RestoreEvents()
         {
             var mine = _events != null ? _events.GetComponent<EventSystem>() : null;
-            var stillMine = mine != null && EventSystem.current == mine;
+            // 부모 비활성화로 내 EventSystem이 먼저 해제된 경우도 복원한다.
+            // 다른 화면이 이미 인수했다면 그 화면의 입력은 건드리지 않는다.
+            var stillMine = mine != null && (EventSystem.current == mine || EventSystem.current == null);
 
             if (_events != null) { _events.SetActive(false); }
 
             if (_previousEvents != null && stillMine)
             {
                 _previousEvents.enabled = _previousEnabled;
-                if (_previousEnabled) { EventSystem.current = _previousEvents; }
-                _previousEvents.SetSelectedGameObject(_previousSelection);
+                if (_previousEnabled && _previousEvents.isActiveAndEnabled)
+                {
+                    EventSystem.current = _previousEvents;
+                    _previousEvents.SetSelectedGameObject(_previousSelection);
+                }
             }
 
             _previousEvents = null;
