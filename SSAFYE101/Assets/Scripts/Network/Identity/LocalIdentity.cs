@@ -100,9 +100,24 @@ namespace GetOut.Network
         /// ③이 ①보다 뒤인 것은 <b>Steam 이 켜진 기계에서도 다피어를 확인해야 하기</b> 때문이다 —
         /// Steam 신원은 기계당 하나라 그대로 쓰면 창 셋이 같은 이름이 된다.
         /// </para>
+        ///
+        /// <para>
+        /// ★ <b>명령줄을 읽는 곳은 여기 한 줄뿐이다.</b> 아래층(<c>DevIdentitySource</c>)이
+        /// 환경을 스스로 읽으면 이 함수의 판정을 우회하게 된다 — 실제로 그렇게 났다.
+        /// </para>
+        ///
+        /// <para>
+        /// ★ <b>인자에 이름을 붙여 넘긴다.</b> 받는 쪽이 <c>bool</c> 둘을 나란히 받으므로
+        /// 위치로 넘기면 <b>순서를 바꿔도 컴파일되고 아래 표가 전부 통과한다.</b>
+        /// 바뀌면 개발 빌드가 <c>NullIdentitySource</c> 를 받아 모든 피어의 이름이
+        /// 빈 문자열이 되고, 그것은 실기 실측으로만 잡힌다.
+        /// </para>
         /// </summary>
         public static ILocalIdentitySource CreateForPeer()
-            => CreateForPeer(Debug.isDebugBuild, Application.isBatchMode, Environment.GetCommandLineArgs());
+            => CreateForPeer(
+                isDebugBuild: Debug.isDebugBuild,
+                isBatchMode: Application.isBatchMode,
+                args: Environment.GetCommandLineArgs());
 
         /// <summary>
         /// 위와 같은 판정을 <b>주어진 환경값</b>에 대해 한다.
@@ -191,7 +206,20 @@ namespace GetOut.Network
                     + $" 사유={reason} (같은 사유 {_sameReasonCount}번째)");
             }
 
-            return new DevIdentitySource();
+            // ★★ 여기에 인자를 넘기지 않는다. ④는 「난수」 갈래다.
+            //
+            //   ★ 4차가 위 127행에 단 출시 게이트를 이 한 줄이 통째로 우회하고 있었다.
+            //     그때는 `new DevIdentitySource()` 였고, 그 생성자가 안에서
+            //     Environment.GetCommandLineArgs() 를 다시 읽었다. 게이트는 넘겨받은
+            //     args 를 보고 거부하는데 대체 경로가 명령줄을 직접 읽어 버려서,
+            //     출시 빌드에서 Steam 「시작 옵션」의 -identityName 이 그대로 먹었다.
+            //     한 결함에 출구가 둘이었던 3차와 같은 모양이고, 이번에는 시험이
+            //     그것을 가렸다 — 시험이 넘긴 args 를 그 경로가 안 읽었기 때문이다.
+            //
+            //   그래서 그 생성자를 아예 없앴고, 여기서는 null 을 명시해서 넘긴다.
+            //   개발 빌드에서 이 자리에 오는 경우는 「인자에 쓸 이름이 없었다」뿐이라
+            //   (있으면 127행에서 돌아갔다) null 과 args 의 결과가 같다.
+            return new DevIdentitySource(args: null);
         }
     }
 }

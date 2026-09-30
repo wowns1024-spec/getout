@@ -28,6 +28,13 @@ namespace GetOut.Network.Tests
 
         // --- ★ 출시 빌드에서 개발용 문이 닫힌다 ---
 
+        /// <summary>
+        /// ★★ <b>이 시험은 5차 전까지 틀린 이유로 통과하고 있었다.</b> 대체 경로가
+        /// 여기서 넘긴 <c>args</c> 를 안 읽고 <b>테스트 러너 프로세스의 실제 명령줄</b>을
+        /// 읽었고, 거기엔 <c>-identityName</c> 이 없어서 언제나 난수가 나왔다 —
+        /// 게이트가 열려 있어도 초록이었다. 대체 경로에서 환경 읽기를 없앤 지금은
+        /// <b>넘긴 배열이 유일한 입력</b>이라 아래 단언이 실제로 그 문을 본다.
+        /// </summary>
         [Test]
         public void 출시_빌드는_인자가_있어도_개발용을_쓰지_않는다()
         {
@@ -96,6 +103,24 @@ namespace GetOut.Network.Tests
             var source = LocalIdentity.CreateForPeer(isDebugBuild: false, isBatchMode: false, args: NoName);
 
             Assert.That(source, Is.InstanceOf<DevIdentitySource>());
+        }
+
+        /// <summary>
+        /// ★ 5차에서 연 자리. <b>Steam 대체 갈래는 실제 출시 실행이 지나가는 길이다</b> —
+        /// Steam 이 켜진 기계에서 초기화가 늦거나 실패하면 여기로 온다. 위 게이트
+        /// 시험과 <b>다른 자리</b>라 따로 고정한다: 앞은 ①에서 막히는 길이고
+        /// 이쪽은 ③을 지나 ④로 떨어지는 길이다. 한쪽만 잠그면 문이 하나 남는다.
+        /// </summary>
+        [Test]
+        public void 출시_빌드는_Steam_대체로_떨어져도_인자를_쓰지_않는다()
+        {
+            LocalIdentity.RegisterSteamSource(() => new 가짜신원("SteamUser", ready: false));
+
+            var source = LocalIdentity.CreateForPeer(isDebugBuild: false, isBatchMode: false, args: WithName);
+
+            Assert.That(source, Is.InstanceOf<DevIdentitySource>());
+            Assert.That(source.RawName, Is.Not.EqualTo("집주인"),
+                "대체 경로가 명령줄을 다시 읽으면 출시 게이트가 무의미해진다");
         }
 
         [Test]

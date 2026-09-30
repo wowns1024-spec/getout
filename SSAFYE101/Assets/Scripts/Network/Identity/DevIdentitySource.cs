@@ -41,13 +41,19 @@ namespace GetOut.Network
         private readonly string _name;
         private readonly string _id;
 
-        internal DevIdentitySource()
-            : this(System.Environment.GetCommandLineArgs())
-        {
-        }
-
         /// <summary>
         /// 주어진 인자 배열로 만든다. <b>실행 환경을 읽지 않으므로 표로 시험할 수 있다.</b>
+        /// 난수 이름을 원하면 <c>null</c> 을 넘긴다.
+        ///
+        /// <para>
+        /// ★ <b>인자를 안 받는 생성자를 두지 않는다.</b> 처음에는 편의로
+        /// <c>: this(Environment.GetCommandLineArgs())</c> 짜리를 뒀는데,
+        /// 그것이 <see cref="LocalIdentity"/> 의 <b>출시 빌드 게이트를 통째로 우회했다.</b>
+        /// 게이트는 <b>넘겨받은 배열</b>을 보고 거부하는데, 그 아래 대체 경로가
+        /// 매개변수 없는 생성자를 불러 <b>명령줄을 다시 읽었다</b> — Steam
+        /// 「시작 옵션」으로 준 <c>-identityName</c> 이 출시 빌드에서 그대로 먹었다.
+        /// <b>인자는 위에서 내려온다. 이 타입은 스스로 환경을 읽지 않는다.</b>
+        /// </para>
         /// </summary>
         internal DevIdentitySource(string[] args)
         {
@@ -100,14 +106,18 @@ namespace GetOut.Network
         /// 흔한 관례대로 첫 지정을 존중하는 쪽이고, 「앞의 빈 값을 뒤가 덮는다」로 하면
         /// 어느 것이 쓰였는지 읽는 사람이 예측하기 어려워진다.
         /// </para>
-        /// </summary>
-        internal static bool TryReadName(out string name)
-            => TryReadName(System.Environment.GetCommandLineArgs(), out name);
-
-        /// <summary>
-        /// 위와 같은 판정을 <b>주어진 배열</b>에 대해 한다.
-        /// <b>실행 환경을 읽지 않으므로 표로 시험할 수 있다</b> — 그래서 갈랐다.
+        ///
+        /// <para>
+        /// <b>실행 환경을 읽지 않으므로 표로 시험할 수 있다.</b>
         /// 규칙을 문서에만 적어 두면 다음 사람이 「버그인가?」 하고 고친다.
+        /// </para>
+        ///
+        /// <para>
+        /// ★ <b>명령줄을 대신 읽어 주는 과부하를 두지 않는다.</b> 생성자 쪽과 같은
+        /// 이유다 — 그런 편의 함수가 있으면 <see cref="LocalIdentity"/> 의 출시 빌드
+        /// 게이트를 거치지 않고 인자를 읽는 자리가 생긴다. 실제로 생성자에서 그렇게
+        /// 났다. <b>명령줄을 읽는 곳은 <c>LocalIdentity.CreateForPeer()</c> 한 곳뿐이다.</b>
+        /// </para>
         ///
         /// <para>
         /// <b>값이 <c>-</c> 로 시작하면 거부한다.</b> <c>-identityName -logFile win1.log</c>
