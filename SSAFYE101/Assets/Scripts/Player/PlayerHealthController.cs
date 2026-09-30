@@ -173,13 +173,16 @@ namespace GetOut.Player
         public void ApplyIncapacitation(IncapacitationKind kind, float seconds,
                                         DamageSourceKind source)
         {
-
             if (!Object.HasStateAuthority) return;
 
             HealthState state = ReadState();
-            LastIncapacitationSource = source;   // Kind 와 같은 틱에 실린다
-            state = HealthCalculator.ApplyIncapacitation(state, kind, seconds);
-            WriteState(state);
+            HealthState next = HealthCalculator.ApplyIncapacitation(state, kind, seconds);
+
+            // 계산기가 kind를 받아들였을 때만 출처를 기록한다. 우선순위 가드에 거부되면
+            // 활성 상태의 출처를 그대로 둬야 Kind와 어긋나지 않는다.
+            if (next.kind == kind) LastIncapacitationSource = source;
+
+            WriteState(next);
         }
 
         public void ApplyMoveSpeedModifier(float multiplier, float seconds)
