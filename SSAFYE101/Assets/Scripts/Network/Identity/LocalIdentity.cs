@@ -111,13 +111,21 @@ namespace GetOut.Network
                 //   Steam 래퍼는 클라이언트 부재·초기화 실패로 던질 수 있다. 그것이
                 //   세션 시작을 막아서는 안 된다 — 이 등록 지점의 계약이
                 //   「연동이 실패한 실행에서도 게임이 선다」이기 때문이다.
+                //   ★ 만드는 것과 물어보는 것을 같은 try 안에 둔다. 처음에는 호출만 감쌌는데
+                //     바로 다음 줄의 IsReady 읽기가 밖에 남아 있었다 — 구현체가 그 속성에서
+                //     던지면 막았다고 생각한 증상이 그대로 났다. 한 결함에 출구가 둘이었다.
                 ILocalIdentitySource steam = null;
+                bool ready = false;
                 string reason;
 
                 try
                 {
                     // 등록된 쪽이 null 을 돌려줄 수 있다 — Steam 이 도중에 내려간 경우다.
                     steam = _steamFactory();
+                    ready = steam != null && steam.IsReady;
+
+                    // 사유는 값을 실제로 알게 된 자리에서 정한다. 미리 정해 두면
+                    // 예외로 빠졌을 때 틀린 사유가 남는다.
                     reason = steam == null ? "null 을 돌려줌" : "IsReady=false";
                 }
                 catch (Exception exception)
@@ -125,7 +133,7 @@ namespace GetOut.Network
                     reason = "예외: " + exception.GetType().Name + " " + exception.Message;
                 }
 
-                if (steam != null && steam.IsReady) { return steam; }
+                if (ready) { return steam; }
 
                 // ★ 조용히 넘어가면 안 된다. Steam 이 켜진 기계인데 플레이어가 자기 이름
                 //   대신 난수 이름으로 플레이하게 되고, 로그만 봐서는 「아직 준비 안 됐다」와

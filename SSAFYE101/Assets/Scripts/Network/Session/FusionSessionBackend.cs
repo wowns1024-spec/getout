@@ -84,11 +84,29 @@ namespace GetOut.Network
             //   CreateForPeer 는 Steam 공급자의 예외를 안에서 삼키므로 여기로 던지지 않는다.
             //   그 가드가 없으면 SessionCoordinator 의 catch 가 「네트워크 오류」로 바꿔 버린다.
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            Debug.Log(
-                $"[IDENTITY] ready={(identity.IsReady ? 1 : 0)}"
-                + $" name={(identity.IsReady ? identity.RawName : "-")}"
-                + $" id={(identity.IsReady ? identity.StableId : "-")}"
-                + $" source={identity.GetType().Name} mode={gameMode}");
+            // ★ 구현체를 읽는 것도 감싼다. 계측이 던지면 재려던 것을 깨뜨린다 —
+            //   여기서 예외가 나가면 SessionCoordinator 가 「네트워크 오류」로 바꾸고,
+            //   같은 빌드를 출시 구성으로 뽑으면 이 줄이 빠져 증상이 사라진다.
+            //   개발 빌드에서만 터지는 결함은 원인을 엉뚱한 데서 찾게 만든다.
+            //
+            //   ★ 세 값을 한 번씩만 읽는다. IsReady 를 세 번 읽으면 비동기 초기화가
+            //     중간에 끝났을 때 한 줄 안에서 서로 어긋난 값이 남는다.
+            string identityLine;
+
+            try
+            {
+                bool identityReady = identity.IsReady;
+
+                identityLine = $"ready={(identityReady ? 1 : 0)}"
+                    + $" name={(identityReady ? identity.RawName : "-")}"
+                    + $" id={(identityReady ? identity.StableId : "-")}";
+            }
+            catch (Exception exception)
+            {
+                identityLine = $"읽기 실패 — {exception.GetType().Name}: {exception.Message}";
+            }
+
+            Debug.Log($"[IDENTITY] {identityLine} source={identity.GetType().Name} mode={gameMode}");
 #endif
 
             // 방 코드를 세션 이름으로 그대로 쓴다. 별도 매핑 테이블을 두면 조회용 저장소가 필요해진다.
