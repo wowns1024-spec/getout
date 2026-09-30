@@ -60,7 +60,9 @@ namespace GetOut.Network
         /// </summary>
         public static ILocalIdentitySource CreateForPeer()
         {
-            if (HasNameArgument()) { return new DevIdentitySource(); }
+            // 「있나」와 「무엇인가」를 같은 함수가 판정한다. 여기서 따로 훑으면
+            // 파싱 규칙이 갈려서, 사람이 준 인자가 조용히 무시될 수 있다.
+            if (DevIdentitySource.TryReadName(out _)) { return new DevIdentitySource(); }
 
             if (Application.isBatchMode) { return new NullIdentitySource(); }
 
@@ -68,22 +70,20 @@ namespace GetOut.Network
             {
                 // 등록된 쪽이 null 을 돌려줄 수 있다 — Steam 이 도중에 내려간 경우다.
                 ILocalIdentitySource steam = _steamFactory();
+
                 if (steam != null && steam.IsReady) { return steam; }
+
+                // ★ 여기서 조용히 넘어가면 안 된다. Steam 이 켜진 기계인데 플레이어가
+                //   자기 이름 대신 난수 이름으로 플레이하게 되고, 로그만 봐서는
+                //   「Steam 이 아직 준비 안 됐다」와 「Steam 이 아예 없다」가 구분되지 않는다.
+                //   초기화가 비동기라 세션을 일찍 시작하면 실제로 이 자리에 온다.
+                Debug.LogWarning(
+                    "[IDENTITY] Steam 공급자가 등록돼 있는데 준비되지 않아 개발용 이름으로 대체합니다."
+                    + $" steam={(steam == null ? "null" : "IsReady=false")}"
+                    + " — 초기화가 끝나기 전에 세션을 시작했을 수 있습니다.");
             }
 
             return new DevIdentitySource();
-        }
-
-        private static bool HasNameArgument()
-        {
-            string[] args = Environment.GetCommandLineArgs();
-
-            for (int i = 0; i < args.Length - 1; i++)
-            {
-                if (args[i] == DevIdentitySource.NameArgument) { return true; }
-            }
-
-            return false;
         }
     }
 }

@@ -1,5 +1,3 @@
-using System.Threading;
-
 namespace GetOut.Network
 {
     /// <summary>
@@ -20,10 +18,15 @@ namespace GetOut.Network
     /// </para>
     ///
     /// <para>
-    /// ★ <b>인자를 안 주면 난수 이름으로 떨어진다.</b> 한 프로세스 안에 러너가 여럿인
-    /// 경우(<c>PeerMode.Multiple</c> 로 에디터에서 다피어를 띄울 때)는 인자 하나로 여럿을
-    /// 가를 수 없으므로, <b>두 번째 피어부터 번호를 붙인다.</b> 난수 쪽은 부를 때마다
-    /// 달라서 번호가 필요 없다.
+    /// <b>인자를 안 주면 난수 이름으로 떨어진다.</b> 난수는 부를 때마다 달라서,
+    /// 에디터에서 다피어를 띄워도(<c>PeerMode.Multiple</c>) 서로 겹치지 않는다.
+    /// </para>
+    ///
+    /// <para>
+    /// ⚠️ <b>한 프로세스에 피어를 여럿 띄우면서 인자를 주면 전부 같은 이름이 된다.</b>
+    /// 명령줄은 프로세스당 하나라 인자 하나로 여럿을 가를 수 없다. 이름을 갈라야 하는
+    /// 검증은 <b>프로세스를 나눠서</b> 한다 — 창마다 <c>-logFile</c> 을 따로 주는
+    /// 지금 방식이 그대로 쓰인다.
     /// </para>
     /// </summary>
     internal sealed class DevIdentitySource : ILocalIdentitySource
@@ -35,34 +38,33 @@ namespace GetOut.Network
         /// </summary>
         internal const string NameArgument = "-identityName";
 
-        /// <summary>
-        /// 이 프로세스에서 몇 번째로 만들어진 피어인가. 1부터 센다.
-        /// <b>한 프로세스에 러너가 하나면 언제나 1</b> 이라 이름이 그대로 쓰인다.
-        /// </summary>
-        private static int _peerCount;
-
         private readonly string _name;
         private readonly string _id;
 
         internal DevIdentitySource()
         {
-            int peer = Interlocked.Increment(ref _peerCount);
-            string given = ReadNameArgument();
-
-            if (string.IsNullOrWhiteSpace(given))
+            if (TryReadName(out string given))
             {
-                // 난수는 부를 때마다 다르다. 같은 프로세스의 다른 피어와 겹치지 않는다.
-                _name = FusionLobbyBackend.BuildPlaceholderName();
-
-                // ★ 이 경우 식별자는 실행마다 달라진다. 「같은 사람을 다시 알아본다」가
-                //   성립하지 않는데, 이름 자체가 매번 새로 뽑히므로 그게 정직한 값이다.
-                _id = "dev:" + _name;
+                // ★ 인자를 그대로 쓴다. 번호를 덧붙이지 않는다.
+                //
+                //   처음에는 「한 프로세스의 몇 번째 피어인가」를 정적 카운터로 세어
+                //   두 번째부터 번호를 붙였다. 그런데 그 카운터는 살아 있는 피어 수가
+                //   아니라 이 생성자가 불린 횟수를 센다. 세션 시작은 한 프로세스에서
+                //   여러 번 불린다 — 방 코드가 충돌하면 SessionCoordinator 가 최대
+                //   다섯 번까지 다시 시도하고, 로비로 돌아와 방을 또 만들 수도 있다.
+                //   그래서 러너가 하나뿐인데도 이름이 「집주인-2」로 바뀌었고,
+                //   StableId 까지 같이 바뀌어 「같은 사람을 다시 알아보는 값」이
+                //   재시도 한 번에 깨졌다.
+                _name = given;
             }
             else
             {
-                _name = peer == 1 ? given : given + "-" + peer;
-                _id = "dev:" + _name;
+                // 인자가 없으면 난수다. 부를 때마다 달라서 한 프로세스에 피어가
+                // 여럿이어도(에디터 다피어) 서로 겹치지 않는다.
+                _name = FusionLobbyBackend.BuildPlaceholderName();
             }
+
+            _id = "dev:" + _name;
         }
 
         public bool IsReady => true;
@@ -72,19 +74,37 @@ namespace GetOut.Network
         public string StableId => _id;
 
         /// <summary>
-        /// <see cref="NameArgument"/> 다음 인자를 읽는다. 없으면 <c>null</c>.
+        /// <see cref="NameArgument"/> 다음 인자를 읽는다.
+        ///
+        /// <para>
+        /// <b>이름이 「있나」와 「무엇인가」를 한 곳에서 판정한다.</b> 두 판정을 따로 두면
+        /// 파싱 규칙을 한쪽만 고쳤을 때 조용히 어긋난다 — 사람이 인자를 줬는데 무시되고,
+        /// 무시된 이유가 아무 데도 안 남는다.
+        /// </para>
+        ///
+        /// <para>
         /// <b>에디터에서는 대개 없다</b> — 에디터를 띄운 인자가 오기 때문이다.
+        /// 값이 비었거나 공백뿐이면 없는 것으로 친다.
+        /// </para>
         /// </summary>
-        private static string ReadNameArgument()
+        internal static bool TryReadName(out string name)
         {
             string[] args = System.Environment.GetCommandLineArgs();
 
             for (int i = 0; i < args.Length - 1; i++)
             {
-                if (args[i] == NameArgument) { return args[i + 1]; }
+                if (args[i] != NameArgument) { continue; }
+
+                string value = args[i + 1];
+
+                if (string.IsNullOrWhiteSpace(value)) { break; }
+
+                name = value;
+                return true;
             }
 
-            return null;
+            name = null;
+            return false;
         }
     }
 }

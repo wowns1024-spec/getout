@@ -71,11 +71,15 @@ namespace GetOut.Network
             // StartGameArgs.ConnectionToken 이 여기에 붙는다.
             ILocalIdentitySource identity = LocalIdentity.CreateForPeer();
 
+            // 출시 빌드에서는 찍지 않는다 — 계측이지 제품 기능이 아니고,
+            // 이름과 식별자(나중에 SteamID)가 Player.log 에 평문으로 남는다.
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             Debug.Log(
                 $"[IDENTITY] ready={(identity.IsReady ? 1 : 0)}"
                 + $" name={(identity.IsReady ? identity.RawName : "-")}"
                 + $" id={(identity.IsReady ? identity.StableId : "-")}"
                 + $" source={identity.GetType().Name} mode={gameMode}");
+#endif
 
             // 방 코드를 세션 이름으로 그대로 쓴다. 별도 매핑 테이블을 두면 조회용 저장소가 필요해진다.
             var result = await runner.StartGame(new StartGameArgs
