@@ -63,6 +63,20 @@ namespace GetOut.Network
 
             if (runner == null) { return SessionStartOutcome.NetworkError; }
 
+            // 이 피어의 신원을 여기서 정한다. 러너마다 한 번이다 — 한 프로세스에 러너가
+            // 여럿일 수 있어(PeerMode.Multiple) 정적 단일 인스턴스로 두면 값이 겹친다.
+            //
+            // 지금은 로그로만 나간다. 아직 아무도 이 값을 소비하지 않으므로 이 변경으로
+            // 동작이 바뀌지 않는다. 이름을 실제로 싣는 것은 다음 작업이고, 그때
+            // StartGameArgs.ConnectionToken 이 여기에 붙는다.
+            ILocalIdentitySource identity = LocalIdentity.CreateForPeer();
+
+            Debug.Log(
+                $"[IDENTITY] ready={(identity.IsReady ? 1 : 0)}"
+                + $" name={(identity.IsReady ? identity.RawName : "-")}"
+                + $" id={(identity.IsReady ? identity.StableId : "-")}"
+                + $" source={identity.GetType().Name} mode={gameMode}");
+
             // 방 코드를 세션 이름으로 그대로 쓴다. 별도 매핑 테이블을 두면 조회용 저장소가 필요해진다.
             var result = await runner.StartGame(new StartGameArgs
             {

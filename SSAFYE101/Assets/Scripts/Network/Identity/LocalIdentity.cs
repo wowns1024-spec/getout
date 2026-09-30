@@ -1,0 +1,89 @@
+using System;
+using UnityEngine;
+
+namespace GetOut.Network
+{
+    /// <summary>
+    /// <b>이 피어의 신원을 무엇으로 낼지 런타임에 고른다.</b>
+    ///
+    /// <para>
+    /// <b>컴파일 디파인으로 가르지 않는 이유.</b> 디파인으로 나누면 환경마다 빌드가 달라지고,
+    /// <b>같은 빌드로 두 경로를 비교할 수 없다.</b> 9월 재측정에서 커밋 세 개를 각각 굽는 대신
+    /// 빌드 하나에 런타임 손잡이를 단 것과 같은 판단이다.
+    /// </para>
+    ///
+    /// <para>
+    /// ★ <b>Network 는 Steam 라이브러리를 참조하지 않는다.</b> Steam 구현은 부트스트랩 쪽이
+    /// 만들어 <see cref="RegisterSteamSource"/> 로 등록한다. 아래층이 계약을 내고 위층이
+    /// 구현해 등록하는, 이 모듈이 이미 쓰는 방식 그대로다
+    /// (<c>NetworkServices.SetInputProvider</c> 와 같은 모양).
+    /// </para>
+    /// </summary>
+    public static class LocalIdentity
+    {
+        private static Func<ILocalIdentitySource> _steamFactory;
+
+        /// <summary>
+        /// Steam 신원 공급자를 등록한다. <b>Steam 초기화에 성공한 뒤에만 부른다.</b>
+        ///
+        /// <para>
+        /// 등록되지 않으면 Steam 경로가 아예 후보에서 빠진다 — 그래서 Steam 연동이
+        /// 들어오기 전에도 이 파일은 그대로 돌고, <b>연동이 실패한 실행에서도 게임이 선다.</b>
+        /// </para>
+        /// </summary>
+        public static void RegisterSteamSource(Func<ILocalIdentitySource> factory)
+        {
+            _steamFactory = factory;
+        }
+
+        /// <summary>
+        /// 피어 하나를 위한 신원을 만든다. <b>러너마다 한 번 부른다.</b>
+        ///
+        /// <para>
+        /// 정적 단일 인스턴스로 두지 않는 이유는 <c>PeerMode.Multiple</c> 이다 —
+        /// 한 프로세스에 러너가 여럿일 수 있고, 그때 값이 겹치면 로컬 다피어 검증이
+        /// 무의미해진다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>고르는 순서와 그 이유.</b>
+        /// <code>
+        /// ① 실행 인자가 있으면        개발용    — 사람이 명시했으면 그게 우선이다
+        /// ② 배치모드(-batchmode)면    없음      — 헤드리스는 로비에 이름을 걸지 않는다
+        /// ③ Steam 이 등록돼 있으면    Steam
+        /// ④ 그 외                   개발용(난수) — 지금까지의 동작과 같다
+        /// </code>
+        /// ①이 ②보다 앞인 것은 <b>배치모드로 이름을 확인하는 판을 막지 않기 위해서</b>다.
+        /// ③이 ①보다 뒤인 것은 <b>Steam 이 켜진 기계에서도 다피어를 확인해야 하기</b> 때문이다 —
+        /// Steam 신원은 기계당 하나라 그대로 쓰면 창 셋이 같은 이름이 된다.
+        /// </para>
+        /// </summary>
+        public static ILocalIdentitySource CreateForPeer()
+        {
+            if (HasNameArgument()) { return new DevIdentitySource(); }
+
+            if (Application.isBatchMode) { return new NullIdentitySource(); }
+
+            if (_steamFactory != null)
+            {
+                // 등록된 쪽이 null 을 돌려줄 수 있다 — Steam 이 도중에 내려간 경우다.
+                ILocalIdentitySource steam = _steamFactory();
+                if (steam != null && steam.IsReady) { return steam; }
+            }
+
+            return new DevIdentitySource();
+        }
+
+        private static bool HasNameArgument()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+
+            for (int i = 0; i < args.Length - 1; i++)
+            {
+                if (args[i] == DevIdentitySource.NameArgument) { return true; }
+            }
+
+            return false;
+        }
+    }
+}
