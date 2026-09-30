@@ -76,11 +76,20 @@ namespace GetOut.Player
 
             public AudioClip[] walkClips;
             public AudioClip[] runClips;   // 비워두면 walkClips를 쓴다
+            public AudioClip[] landClips;  // 비워두면 runClips를 쓴다
         }
 
         [SerializeField] private FloorFootstep[] footsteps;
         [SerializeField] private float walkStepDistance = 2.2f;
         [SerializeField] private float runStepDistance = 3.0f;
+        [SerializeField] private float landVelocityThreshold = 3f;   // 이보다 빠르게 떨어지다 닿아야 착지음 — 턱·계단은 거른다
+        private bool _wasGroundedRender = true;   // 스폰 첫 프레임을 착지로 읽지 않게 접지로 시작
+        private float _lastRenderVelY;            // 닿은 프레임의 속도는 이미 0 이라 직전 프레임 값을 본다
+
+        [SerializeField] private AudioClip[] exhaustedClips;
+        [SerializeField] private float exhaustedCooldown = 2f;   // 0 근처를 오가며 연달아 울리지 않게
+        private bool _wasExhaustedRender;
+        private float _lastExhaustedTime = float.NegativeInfinity;
         private float stepAccumulated;
         private Vector3 lastFootstepPosition;
         private string currentFloorTag;   // 마지막으로 밟은 바닥. 접지 중 발밑 광선이 채운다(CC 의 OnControllerColliderHit 대신)
@@ -96,6 +105,13 @@ namespace GetOut.Player
         [SerializeField] private AudioClip batSwingClip;
 
         [SerializeField] private AudioClip knockedOutClip;
+        [SerializeField] private AudioClip asleepHitClip;     // 마취총 명중 — OnIncapacitated(Asleep)
+        [SerializeField] private AudioClip disabledHitClip;   // 테이저 명중 — OnIncapacitated(Disabled). 함정 행동 불가도 같은 값이라 같이 난다
+
+        [SerializeField] private AudioClip tranquilizerFireClip;
+        [SerializeField] private AudioClip taserFireClip;
+
+        [SerializeField] private AudioClip[] hitClips;
 
         private void Awake()
         {
@@ -182,11 +198,22 @@ namespace GetOut.Player
 
         private void OnIncapacitated(IncapacitationKind kind)
         {
-            if (kind != IncapacitationKind.KnockedOut) return;
-            if (knockedOutClip == null) return;
+            AudioClip clip;
+            switch (kind)
+            {
+                case IncapacitationKind.KnockedOut: clip = knockedOutClip; break;
+                case IncapacitationKind.Asleep: clip = asleepHitClip; break;
+                case IncapacitationKind.Disabled:
+                    // Disabled 는 테이저(OwnerAttack)와 함정(Trap)이 공유하므로 테이저만 소리.
+                    if (health == null || health.LastIncapacitationSource != DamageSourceKind.OwnerAttack) return;
+                    clip = disabledHitClip;
+                    break;
+                default: return;
+            }
+            if (clip == null) return;
 
             if (!LocalSfx.TryGet(gameObject.scene.handle, out var sfx)) return;
-            sfx.Play3D(knockedOutClip, transform.position);
+            sfx.Play3D(clip, transform.position);
         }
 
         public void ApplyKnockback(Vector3 sourcePosition, float power)
@@ -478,6 +505,8 @@ namespace GetOut.Player
             animator.SetBool(IsDownId, isDown);
 
             PlayFootstepIfDue();
+            PlayLandingIfDue();
+            PlayExhaustedIfDue();
 
             if (interaction == null) return;
             byte now = interaction.AttackSequence;
@@ -490,6 +519,10 @@ namespace GetOut.Player
 
         public void PlayHitReaction()
         {
+            // 소리가 모션보다 먼저 — 애니메이터가 없어도 피격음은 난다. 소리 쪽은 return 하지 않는다(트리거를 막지 않게).
+            if (hitClips != null && hitClips.Length > 0 && LocalSfx.TryGet(gameObject.scene.handle, out var sfx))
+                sfx.Play3D(hitClips[UnityEngine.Random.Range(0, hitClips.Length)], transform.position);
+
             if (animator == null) return;
             animator.SetTrigger(HitId);
         }
@@ -539,19 +572,70 @@ namespace GetOut.Player
 
         private AudioClip[] ClipsFor(string floorTag)
         {
-            if (footsteps == null) return null;
+            return TryFindEntry(floorTag, out FloorFootstep entry) ? ClipsOf(entry) : null;
+        }
 
-            AudioClip[] fallback = null;
+        // 바닥 tag 에 맞는 항목 — 발소리·착지음이 같이 쓴다. 없으면 빈 tag 항목(기본값)으로 물러난다.
+        private bool TryFindEntry(string floorTag, out FloorFootstep entry)
+        {
+            entry = default;
+            if (footsteps == null) return false;
+
+            bool hasFallback = false;
             for (int i = 0; i < footsteps.Length; i++)
             {
                 if (string.IsNullOrEmpty(footsteps[i].tag))
                 {
-                    if (fallback == null) fallback = ClipsOf(footsteps[i]);   // 기본값도 먼저 배선된 것이 이긴다
+                    if (!hasFallback) { entry = footsteps[i]; hasFallback = true; }   // 기본값도 먼저 배선된 것이 이긴다
                     continue;
                 }
-                if (footsteps[i].tag == floorTag) return ClipsOf(footsteps[i]);   // 같은 tag가 둘이면 먼저 것이 이긴다
+                if (footsteps[i].tag == floorTag) { entry = footsteps[i]; return true; }   // 같은 tag가 둘이면 먼저 것이 이긴다
             }
-            return fallback;
+            return hasFallback;
+        }
+
+        // 공중 → 접지 전이 프레임에, 직전 프레임에 충분히 빠르게 떨어지고 있었으면 착지음. 이전 값 갱신은
+        // 조건과 무관하게 매 프레임 끝에 한다 — 한 번 건너뛰면 다음 착지를 놓친다.
+        private void PlayLandingIfDue()
+        {
+            bool landed = !_wasGroundedRender && AnimIsGrounded && _lastRenderVelY < -landVelocityThreshold
+                          && !(interaction != null && interaction.IsSeated);   // 탑승·하차 순간 접지가 튀는 것 — 발소리와 같은 가드
+            _wasGroundedRender = AnimIsGrounded;
+            _lastRenderVelY = kcc != null ? kcc.RenderData.RealVelocity.y : 0f;
+            if (!landed) return;
+
+            RefreshFloorTag();
+            AudioClip[] clips = LandClipsFor(currentFloorTag);
+            if (clips == null || clips.Length == 0) return;
+
+            if (!LocalSfx.TryGet(gameObject.scene.handle, out var sfx)) return;
+            sfx.Play3D(clips[UnityEngine.Random.Range(0, clips.Length)], transform.position);
+        }
+
+        private AudioClip[] LandClipsFor(string floorTag)
+        {
+            return TryFindEntry(floorTag, out FloorFootstep entry) ? LandClipsOf(entry) : null;
+        }
+
+        private static AudioClip[] LandClipsOf(FloorFootstep entry)
+        {
+            return entry.landClips != null && entry.landClips.Length > 0 ? entry.landClips : entry.runClips;
+        }
+
+        // 스태미나가 0 이 되는 첫 프레임에만. 0 에 머무는 동안은 다시 울리지 않고, 회복 후 다시 고갈돼도
+        // 쿨다운 안이면 건너뛴다.
+        private void PlayExhaustedIfDue()
+        {
+            bool exhausted = Stamina <= 0f;
+            bool justExhausted = exhausted && !_wasExhaustedRender;
+            _wasExhaustedRender = exhausted;
+            if (!justExhausted) return;
+            if (Time.time - _lastExhaustedTime < exhaustedCooldown) return;
+            if (exhaustedClips == null || exhaustedClips.Length == 0) return;
+
+            if (!LocalSfx.TryGet(gameObject.scene.handle, out var sfx)) return;
+            _lastExhaustedTime = Time.time;
+            sfx.Play3D(exhaustedClips[UnityEngine.Random.Range(0, exhaustedClips.Length)], transform.position);
         }
 
         private AudioClip[] ClipsOf(FloorFootstep entry)
@@ -602,6 +686,15 @@ namespace GetOut.Player
 
         private void PlayAttack(HeldItemKind weapon, float recoverySeconds)
         {
+            // 원거리 — 발사음만. 휘두름 모션은 근접 전용이라 트리거하지 않는다.
+            if (weapon == HeldItemKind.TranquilizerGun || weapon == HeldItemKind.TaserGun)
+            {
+                AudioClip fireClip = weapon == HeldItemKind.TranquilizerGun ? tranquilizerFireClip : taserFireClip;
+                if (fireClip != null && LocalSfx.TryGet(gameObject.scene.handle, out var fireSfx))
+                    fireSfx.Play3D(fireClip, transform.position);
+                return;
+            }
+
             if (weapon != HeldItemKind.FryingPan && weapon != HeldItemKind.BaseballBat) return;
 
             AudioClip swingClip = weapon == HeldItemKind.FryingPan ? panSwingClip : batSwingClip;

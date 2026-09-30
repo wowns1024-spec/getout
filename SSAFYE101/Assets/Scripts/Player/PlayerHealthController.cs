@@ -54,6 +54,10 @@ namespace GetOut.Player
         [Networked] private float ModifierDuration { get; set; }
         [Networked] private float TimeSinceModifier { get; set; }
 
+        // 마지막 ApplyIncapacitation 의 출처. Disabled 는 테이저(OwnerAttack)와 함정(Trap)이 같이 쓰므로
+        // 연출이 둘을 가르려면 이 값이 Kind 와 같은 틱에 실려야 한다. 읽기는 전 피어, 쓰기는 Host 만.
+        [Networked] public DamageSourceKind LastIncapacitationSource { get; private set; }
+
         // 확정 역할 (-432). PlayerSpawner가 onBeforeSpawned에서 채운다 — Player는 읽기만 한다.
         // 스폰 스냅샷에 실려 모든 피어의 Spawned()가 이 값을 가진 채 돈다(값이 늦게 오지 않는다).
         // 로비 아바타는 Unassigned로 온다: "아직 모른다"가 아니라 "이 오브젝트는 역할을 안 갖는다".
@@ -169,12 +173,16 @@ namespace GetOut.Player
         public void ApplyIncapacitation(IncapacitationKind kind, float seconds,
                                         DamageSourceKind source)
         {
-
             if (!Object.HasStateAuthority) return;
 
             HealthState state = ReadState();
-            state = HealthCalculator.ApplyIncapacitation(state, kind, seconds);
-            WriteState(state);
+            HealthState next = HealthCalculator.ApplyIncapacitation(state, kind, seconds);
+
+            // 계산기가 kind를 받아들였을 때만 출처를 기록한다. 우선순위 가드에 거부되면
+            // 활성 상태의 출처를 그대로 둬야 Kind와 어긋나지 않는다.
+            if (next.kind == kind) LastIncapacitationSource = source;
+
+            WriteState(next);
         }
 
         public void ApplyMoveSpeedModifier(float multiplier, float seconds)
