@@ -87,15 +87,32 @@ namespace GetOut.Network
         /// </para>
         ///
         /// <para>
-        /// <b>먼저 나온 것이 이긴다.</b> 값이 비었거나 공백뿐이면 없는 것으로 치고
+        /// <b>먼저 나온 것이 이긴다.</b> 값이 못 쓸 것이면 없는 것으로 치고
         /// <b>거기서 멈춘다</b> — 뒤에 같은 인자가 또 있어도 보지 않는다. 명령줄 인자의
         /// 흔한 관례대로 첫 지정을 존중하는 쪽이고, 「앞의 빈 값을 뒤가 덮는다」로 하면
         /// 어느 것이 쓰였는지 읽는 사람이 예측하기 어려워진다.
         /// </para>
         /// </summary>
         internal static bool TryReadName(out string name)
+            => TryReadName(System.Environment.GetCommandLineArgs(), out name);
+
+        /// <summary>
+        /// 위와 같은 판정을 <b>주어진 배열</b>에 대해 한다.
+        /// <b>실행 환경을 읽지 않으므로 표로 시험할 수 있다</b> — 그래서 갈랐다.
+        /// 규칙을 문서에만 적어 두면 다음 사람이 「버그인가?」 하고 고친다.
+        ///
+        /// <para>
+        /// <b>값이 <c>-</c> 로 시작하면 거부한다.</b> <c>-identityName -logFile win1.log</c>
+        /// 처럼 값을 빠뜨리면 다음 깃발이 이름이 되어 버린다. 이름이 <c>-logFile</c> 인
+        /// 플레이어가 로비에 서는 것보다, 인자를 못 읽었다고 보고 난수로 떨어지는 쪽이
+        /// 낫다 — 개발용 이름에 <c>-</c> 로 시작하는 값을 쓸 일은 없다.
+        /// </para>
+        /// </summary>
+        internal static bool TryReadName(string[] args, out string name)
         {
-            string[] args = System.Environment.GetCommandLineArgs();
+            name = null;
+
+            if (args == null) { return false; }
 
             for (int i = 0; i < args.Length - 1; i++)
             {
@@ -103,13 +120,14 @@ namespace GetOut.Network
 
                 string value = args[i + 1];
 
+                // 빈 값·공백뿐인 값·다음 깃발을 값으로 집은 경우는 못 쓴다.
                 if (string.IsNullOrWhiteSpace(value)) { break; }
+                if (value[0] == '-') { break; }
 
                 name = value;
                 return true;
             }
 
-            name = null;
             return false;
         }
     }
