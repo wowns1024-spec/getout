@@ -158,6 +158,38 @@ MonoBehaviour:
     m_Localized: The match has ended. The result will appear here once it arrives.
     m_Metadata:
       m_Items: []
+  - m_Id: 4763862104920064
+    m_Localized: RESTRAINTS APPLIED
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4763862151057408
+    m_Localized: TIMES RESTRAINED
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4763862151057409
+    m_Localized: TEAMMATES RESCUED
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4763862155251712
+    m_Localized: RESTRAINED AT END
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4763862155251713
+    m_Localized: Yes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4763862155251714
+    m_Localized: No
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4763862155251715
+    m_Localized: '{0}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 4763862155251716
+    m_Localized: '{0}+'
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

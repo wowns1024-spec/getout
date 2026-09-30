@@ -175,12 +175,18 @@ namespace GetOut.UI
 
         private void RestoreEvents()
         {
+            var mine = _events != null ? _events.GetComponent<EventSystem>() : null;
+            // 다음 화면이 입력을 인수한 뒤에는 이전 화면의 늦은 정리가 개입하지 않는다.
+            var canRestore = mine != null && (EventSystem.current == mine || EventSystem.current == null);
             if (_events != null) { _events.SetActive(false); }
-            if (_previousEvents != null)
+            if (_previousEvents != null && canRestore)
             {
                 _previousEvents.enabled = _previousEnabled;
-                if (_previousEnabled) { EventSystem.current = _previousEvents; }
-                _previousEvents.SetSelectedGameObject(_previousSelection);
+                if (_previousEnabled && _previousEvents.isActiveAndEnabled)
+                {
+                    EventSystem.current = _previousEvents;
+                    _previousEvents.SetSelectedGameObject(_previousSelection);
+                }
             }
 
             _previousEvents = null;

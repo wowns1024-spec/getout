@@ -36,6 +36,7 @@ namespace GetOut.Interaction.Network
         private readonly IMatchResultSurface _surface;
         private readonly double _retryIntervalSeconds;
         private readonly List<ThiefOutcome> _outcomeBuffer = new List<ThiefOutcome>(4);
+        private readonly List<MatchRestraintStatistics.ThiefEntry> _statisticsBuffer = new List<MatchRestraintStatistics.ThiefEntry>(4);
 
         private IMatchResultPublisher _publisher;
         private double _nextAttemptAt = double.NegativeInfinity;
@@ -131,6 +132,8 @@ namespace GetOut.Interaction.Network
                 return false;
             }
             _outcomeBuffer.Clear();
+            _statisticsBuffer.Clear();
+            var statisticsSource = _source as IMatchRestraintStatisticsSource;
             int count = _source.ThiefCount;
             for (int i = 0; i < count; i++)
             {
@@ -141,9 +144,19 @@ namespace GetOut.Interaction.Network
                 // 미확정(Undetermined)도 그대로 싣는다 — 완전성 판정은 Network 몫이고, 거절되면 Incomplete 로 돌아와 재시도한다.
                 PersonalOutcome outcome = _source.TryGetOutcome(actorId, out PersonalOutcome found) ? found : PersonalOutcome.Undetermined;
                 _outcomeBuffer.Add(new ThiefOutcome(new PlayerId(actorId), outcome));
+                if (statisticsSource != null)
+                {
+                    if (!statisticsSource.TryGetRestraintStatistics(actorId, out int restrained, out int rescued, out bool atEnd))
+                    {
+                        return false; // 공급자는 있으나 기록이 아직 안 읽힌다. 누락을 0회로 게시하지 않는다.
+                    }
+                    _statisticsBuffer.Add(new MatchRestraintStatistics.ThiefEntry(new PlayerId(actorId), restrained, rescued, atEnd));
+                }
             }
             MatchEndReason endReason = _source.EndReason;
             bool homeownerWon = _source.HomeownerWon;
+            var statistics = statisticsSource == null ? null
+                : new MatchRestraintStatistics(statisticsSource.HomeownerRestrainCount, _statisticsBuffer);
 
             // ③ 번호를 다시 읽어 같은지
             if (!_source.TryGetMatchId(out int again) || again != stamped)
@@ -163,7 +176,7 @@ namespace GetOut.Interaction.Network
             }
 
             // 생성자가 목록을 그 자리에서 복사한다 — 버퍼는 다음 조립에 다시 쓴다.
-            snapshot = new MatchResultSnapshot(matchId, endReason, homeownerWon, participants, _outcomeBuffer);
+            snapshot = new MatchResultSnapshot(matchId, endReason, homeownerWon, participants, _outcomeBuffer, statistics);
             return true;
         }
 

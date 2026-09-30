@@ -25,17 +25,35 @@ namespace GetOut.UI
         public bool CanSave => !_store.FutureVersion;
         public bool SupportsDisplay => _platform.SupportsDisplay;
         public string[] Qualities => _platform.Qualities;
+        public PlayerKeyBindings Bindings { get; }
         public Vector2Int[] Resolutions => _platform.Resolutions;
-        public UiPreferencesData Current => _platform.Read();
+        public UiPreferencesData Current
+        {
+            get { var value = _platform.Read(); value.mouseSensitivity = LocalLookSensitivity.Current; value.bindings = Bindings.Capture(); return value; }
+        }
         public UiPreferencesData Preview => _preview?.Copy();
         public UiPreferencesData Before => _before?.Copy();
-        public UiPreferencesService(IUiPreferencesPlatform platform, UiPreferencesStore store)
+        public UiPreferencesService(IUiPreferencesPlatform platform, UiPreferencesStore store, PlayerKeyBindings bindings = null)
         {
-            _platform = platform; _store = store; _defaults = platform.Read(); _confirmed = _defaults.Copy();
+            _platform = platform; _store = store; _defaults = platform.Read();
+            _defaults.mouseSensitivity = LocalLookSensitivity.Default;
+            _defaults.bindings = Array.Empty<UiPreferencesBinding>();
+            Bindings = bindings ?? PlayerKeyBindings.Load();
+            Bindings.Apply(null);
+            LocalLookSensitivity.Reset();
+            _confirmed = _defaults.Copy();
             var loaded = store.Load();
             if (store.FutureVersion) Notice = "future";
             else if (store.Recovered) Notice = "recovered";
             if (loaded == null) return;
+            if (Bindings.Validate(loaded.bindings))
+            {
+                Bindings.Apply(loaded.bindings);
+                _confirmed.bindings = Bindings.Capture();
+            }
+            else Notice = "bindings-recovered";
+            LocalLookSensitivity.TrySet(loaded.mouseSensitivity);
+            _confirmed.mouseSensitivity = loaded.mouseSensitivity;
             try
             {
                 if (Qualities.Contains(loaded.quality)) { platform.ApplyQuality(loaded.quality); _confirmed.quality = loaded.quality; }
@@ -53,6 +71,44 @@ namespace GetOut.UI
         private bool SupportedDisplay(UiPreferencesData data) => data != null &&
             (data.mode == FullScreenMode.Windowed || data.mode == FullScreenMode.FullScreenWindow || data.mode == FullScreenMode.ExclusiveFullScreen) &&
             Resolutions.Any(r => r.x == data.width && r.y == data.height);
+
+        // 드래그 중에는 적용만 하고, 손을 떼면 한 번 저장한다. 저장 실패/닫기에는 확정값으로 복구한다.
+        public bool ChangeSensitivity(float value, bool commit)
+        {
+            if (!CanSave || DisplayToken != null || Restoring || !LocalLookSensitivity.IsValid(value)) return false;
+            LocalLookSensitivity.TrySet(value);
+            if (!commit) return true;
+            var next = _confirmed.Copy();
+            next.mouseSensitivity = value;
+            Error = Notice = null;
+            bool saved = Commit(next);
+            if (!saved) LocalLookSensitivity.TrySet(_confirmed.mouseSensitivity);
+            Publish();
+            return saved;
+        }
+        public void CancelSensitivityPreview() => LocalLookSensitivity.TrySet(_confirmed.mouseSensitivity);
+        public bool ChangeBinding(string id, string path, bool swap = false)
+        {
+            if (!CanSave || DisplayToken != null || Restoring) return false;
+            var proposed = Bindings.Propose(id, path, swap);
+            if (proposed == null) return false;
+            var next = _confirmed.Copy(); next.bindings = proposed;
+            bool saved = CommitBindings(next);
+            Publish(); return saved;
+        }
+        private bool CommitBindings(UiPreferencesData next)
+        {
+            var before = Bindings.Capture();
+            Error = Notice = null;
+            try
+            {
+                Bindings.Apply(next.bindings);
+                if (Commit(next)) return true;
+            }
+            catch (Exception) { Error = "apply-error"; }
+            Bindings.Apply(before);
+            return false;
+        }
         private void Publish() => Changed?.Invoke();
         private bool Commit(UiPreferencesData next)
         {
@@ -182,6 +238,14 @@ namespace GetOut.UI
         {
             if (DisplayToken != null || Restoring || !CanSave) return;
             if (category == "gameplay") Change("language", _defaults.language);
+            else if (category == "controls")
+            {
+                var next = _confirmed.Copy(); next.bindings = Array.Empty<UiPreferencesBinding>();
+                next.mouseSensitivity = LocalLookSensitivity.Default;
+                if (CommitBindings(next)) LocalLookSensitivity.TrySet(next.mouseSensitivity);
+                else CancelSensitivityPreview();
+                Publish();
+            }
             else if (category == "graphics")
             {
                 if (!Change("quality", _defaults.quality)) return;

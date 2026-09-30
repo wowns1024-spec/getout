@@ -339,10 +339,11 @@ namespace GetOut.UI
 
             return label.text switch
             {
-                "파티 로비에서 나왔습니다." or "You left the party lobby." => "SelfLeft",
-                "방장이 나가서 파티가 종료되었습니다." or "The party ended because the host left." => "HostLeft",
-                "네트워크 연결이 끊겨 파티 로비를 나왔습니다." or
-                    "You left the party lobby because the connection was lost." => "NetworkError",
+                "파티에서 나와 메인 화면으로 돌아왔습니다." or "You left the party and returned to the main menu." => "SelfLeft",
+                "방장이 나가서 파티가 종료되었습니다.\n메인 화면으로 돌아왔습니다." or
+                    "The host left, so the party has ended.\nReturned to the main menu." => "HostLeft",
+                "연결이 끊겨 메인 화면으로 돌아왔습니다.\n연결 상태를 확인해 주세요." or
+                    "Connection lost. Returned to the main menu.\nPlease check your connection." => "NetworkError",
                 _ => ""
             };
         }
