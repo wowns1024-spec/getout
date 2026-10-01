@@ -231,7 +231,7 @@ MonoBehaviour:
   batSwingClip: {fileID: 8300000, guid: d4bf182ca8c5f4c459c03b1b229fe492, type: 3}
   knockedOutClip: {fileID: 8300000, guid: fdfd32ca1db8c4fd4a36e1417c8bd013, type: 3}
   asleepHitClip: {fileID: 8300000, guid: a58e438b7cfa445498120af0e6169082, type: 3}
-  disabledHitClip: {fileID: 8300000, guid: ab297b593498a6e47ba84de770477cbe, type: 3}
+  disabledHitClip: {fileID: 8300000, guid: 9dd13d61ad03c02479502703b57b7a4f, type: 3}
   tranquilizerFireClip: {fileID: 8300000, guid: d9419ba0bfac1e84a95418ac5851caf6, type: 3}
   taserFireClip: {fileID: 8300000, guid: a245ee5d75348c84a89ffb7992f1dc82, type: 3}
   hitClips:
@@ -393,6 +393,7 @@ MonoBehaviour:
     mesh: {fileID: 3899179701337655370, guid: cbcf510f955848d9998b265d20cfd60d, type: 3}
   homeownerBaseHealth: 140
   homeownerHealthPerExtraPlayer: 20
+  _LastIncapacitationSource: 0
 --- !u!114 &-3545032080813394412
 MonoBehaviour:
   m_ObjectHideFlags: 0
