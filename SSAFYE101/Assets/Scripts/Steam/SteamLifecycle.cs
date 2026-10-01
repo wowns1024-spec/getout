@@ -1,0 +1,112 @@
+using Steamworks;
+using UnityEngine;
+
+namespace GetOut.Steam
+{
+    /// <summary>
+    /// <b>Steam API 의 수명주기를 혼자 책임지는 한 곳.</b> 띄우고, 매 프레임 콜백을 돌리고,
+    /// 끝날 때 끈다. <see cref="SteamRuntime"/> 가 「어떻게」를 알고, 이 타입이 「언제」를 안다.
+    ///
+    /// <para>
+    /// ★ <b>아무도 이 타입을 참조하지 않는다. 참조하면 안 된다.</b>
+    /// <c>GetOut.Steam</c> 어셈블리는 <c>Editor</c>·<c>WindowsStandalone64</c> 로 좁혀져 있고
+    /// (참조하는 Steamworks.NET 패키지 자체가 플랫폼 제한이 있어서다),
+    /// <b>이것을 참조하는 어셈블리는 같은 제약을 그대로 물려받는다.</b> 부트스트랩이 이 타입을
+    /// 부르게 하면 부트스트랩이 Windows 전용이 된다.
+    /// </para>
+    ///
+    /// <para>
+    /// 그래서 <see cref="UnityEngine.RuntimeInitializeOnLoadMethod"/> 로 <b>스스로 뜬다.</b>
+    /// 이 모듈이 이미 쓰는 모양이다 — <c>Core</c> 의 <c>ApplicationFrameRateCap</c> 이 같고,
+    /// <c>LocalIdentity.RegisterSteamSource</c> 도 「아래층이 계약을 내고 위층이 등록」이다.
+    /// 제외된 플랫폼에서는 이 어셈블리가 통째로 빠지므로 <b>부를 사람도, 깨질 참조도 없다.</b>
+    /// </para>
+    ///
+    /// <para>
+    /// ★ <b>왜 펌프가 필요한가.</b> Steamworks 문서는 등록된 리스너가
+    /// <c>SteamAPI.RunCallbacks</c> 를 부른 <b>그 스레드 문맥에서</b> 실행된다고 적는다.
+    /// 부르지 않으면 콜백이 영영 오지 않는다 — 친구 초대·오버레이 열림·업적 알림이
+    /// 전부 그 위에 선다. 문서의 권고는 <b>렌더 프레임마다, 최소 1초에 한 번</b>이다.
+    /// 여기서는 <c>Update</c> 에서 돈다. 유니티 메인 스레드라 콜백도 거기서 실행된다.
+    /// </para>
+    /// </summary>
+    internal sealed class SteamLifecycle : MonoBehaviour
+    {
+        /// <summary>
+        /// 이미 하나 떠 있나. <b>씬을 다시 로드해도 하나만 둔다.</b>
+        /// 펌프가 둘이면 <c>RunCallbacks</c> 가 한 프레임에 두 번 돌고,
+        /// 콜백 핸들러가 두 번 불린다.
+        /// </summary>
+        private static SteamLifecycle _instance;
+
+        /// <summary>
+        /// 켜기와 펌프 설치를 한 번에 한다.
+        ///
+        /// <para>
+        /// <c>BeforeSceneLoad</c> 를 쓰는 이유는 <b>세션이 서기 전에 끝나야</b> 하기 때문이다.
+        /// Steam 신원을 쓰게 되면 그것을 읽는 자리가 세션 시작 경로 위에 있고
+        /// (<c>FusionSessionBackend</c> 가 러너를 만들 때 신원을 묻는다),
+        /// 그때 Steam 이 아직 안 떠 있으면 조용히 개발용 신원으로 떨어진다.
+        /// </para>
+        ///
+        /// <para>
+        /// ★ <b>실패해도 아무것도 안 한다.</b> Steam 이 꺼져 있거나 로그인 전이면
+        /// <see cref="SteamRuntime.TryInitialize"/> 가 거짓을 돌려주고, 그때는 펌프를
+        /// 만들지 않는다. <b>펌프만 돌리는 것은 의미가 없는 정도가 아니라 위험하다</b> —
+        /// 켜지 않은 상태에서 네이티브를 부르는 꼴이 된다.
+        /// <b>연동이 실패한 실행에서도 게임은 선다.</b>
+        /// </para>
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void Install()
+        {
+            if (_instance != null) { return; }
+
+            if (SteamRuntime.TryInitialize() == false)
+            {
+                // 사유는 SteamRuntime 이 이미 적었다. 여기서 또 적지 않는다.
+                return;
+            }
+
+            // ★ 숨기지 않는다. 이 오브젝트가 DontDestroyOnLoad 에 보이는 것 자체가
+            //   「Steam 이 켜졌다」는 신호다. 숨기면 꺼진 판과 켜진 판이 화면에서 같아 보이고,
+            //   그때 로그를 뒤지게 된다. 안 보이는 상태를 눈에 보이게 두는 쪽을 택한다.
+            var host = new GameObject(nameof(SteamLifecycle));
+            Object.DontDestroyOnLoad(host);
+
+            _instance = host.AddComponent<SteamLifecycle>();
+
+            Debug.Log("[STEAM] 초기화 성공. 콜백 펌프를 켭니다.");
+        }
+
+        private void Update()
+        {
+            // IsReady 를 매 프레임 다시 보는 이유는 Shutdown 이 이 오브젝트보다
+            // 먼저 돌 수 있기 때문이다(다른 경로에서 껐을 때).
+            if (SteamRuntime.IsReady == false) { return; }
+
+            SteamAPI.RunCallbacks();
+        }
+
+        /// <summary>
+        /// <b>종료는 여기 한 곳에서만 한다.</b>
+        ///
+        /// <para>
+        /// <c>OnApplicationQuit</c> 과 <c>OnDestroy</c> 둘 다 걸지 않는다 —
+        /// 종료 때는 둘 다 불리고, <see cref="SteamRuntime.Shutdown"/> 이 두 번째를
+        /// 무시하긴 하지만 <b>어느 쪽이 실제로 껐는지가 로그에서 안 갈린다.</b>
+        /// <c>OnApplicationQuit</c> 하나로 둔다. 문서도 「프로세스 종료 때 부르라」고 적는다.
+        /// </para>
+        ///
+        /// <para>
+        /// ★ 에디터에서 플레이를 멈출 때도 불린다. 그래서 다음 플레이는 깨끗한 상태에서
+        /// 다시 <see cref="Install"/> 부터 시작한다.
+        /// </para>
+        /// </summary>
+        private void OnApplicationQuit()
+        {
+            SteamRuntime.Shutdown();
+            _instance = null;
+        }
+    }
+}

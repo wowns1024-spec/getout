@@ -67,11 +67,24 @@ namespace GetOut.Steam
                     return false;
                 }
 
-                // ★ SteamAPI.RestartAppIfNecessary 는 부르지 않는다.
-                //   그것은 「Steam 으로 다시 띄워라」라고 프로세스를 갈아 치우는 호출이다.
-                //   에디터에서 부르면 에디터가 대상이 되고, 우리 개발·검증 절차는
-                //   창을 직접 띄우는 것이라(창마다 -identityName·-logFile) 그 재시작이
-                //   절차를 통째로 깬다. 출시 빌드에서 필요해지면 그때 따로 판단한다.
+                // ★ SteamAPI.RestartAppIfNecessary 는 부르지 않는다. 지금은.
+                //
+                //   ★★ 2026-10-01 정정 — 앞서 여기 적어 둔 이유가 틀렸었다.
+                //   「에디터에서 부르면 에디터가 재시작 대상이 되어 절차를 깬다」고 적었는데,
+                //   Steamworks 문서는 steam_appid.txt 가 있으면 이 호출이 무조건 거짓을
+                //   돌려준다고 적는다. 에디터는 프로젝트 뿌리의 그 파일을 보므로 무해하다.
+                //
+                //   ★ 실제로 위험한 쪽은 빌드다. Steamworks.NET 은 steam_appid.txt 를
+                //   빌드로 복사하지 않는다(고객에게 줄 파일이 아니라서다). 그래서 빌드에는
+                //   그 파일이 없고, 이 호출이 참을 돌려주며 steam://run/<AppID> 로 재시작한다.
+                //   ★★ 그리고 지금 AppID 는 480, 밸브의 SpaceWar 다 — 우리 게임이 아니라
+                //   남의 샘플이 뜬다. 증상이 「절차가 깨진다」보다 나쁘다.
+                //
+                //   켜는 조건은 둘이고 아직 하나도 안 찼다.
+                //     ① 진짜 AppID 를 받는다 (480 이 아니어야 한다)
+                //     ② 출시 빌드에서만 켠다. 검증용 3창 절차는 Steam 을 거치지 않는다
+                //   문서는 이 호출을 「highly recommended」로 적는다 — 안 켜면 Steam 으로
+                //   띄우지 않은 실행에서 오버레이와 앱 문맥이 없다. 출시 전에 다시 꺼낼 것.
                 _initialized = SteamAPI.Init();
 
                 if (_initialized == false)
