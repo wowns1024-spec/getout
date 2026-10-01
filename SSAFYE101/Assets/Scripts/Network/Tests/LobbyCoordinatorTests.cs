@@ -462,6 +462,26 @@ namespace GetOut.Network.Tests
             Assert.AreEqual(RequestRejectionReason.ConditionNotMet, rejection.Reason);
         }
 
+        [TestCase(2, false)]
+        [TestCase(3, true)]
+        [TestCase(4, true)]
+        [TestCase(5, true)]
+        public void 대기중_준비된_참가자_이탈후_남은_인원으로_시작권한을_갱신한다(int count, bool canStart)
+        {
+            JoinPlayers(count);
+            ReadyAll(count);
+
+            _sut.NotifyPlayerLeft(new PlayerId(count));
+
+            Assert.AreEqual(count - 1, _sut.Players.Count);
+            foreach (var player in _sut.Players)
+            {
+                Assert.AreEqual(ReadyState.Ready, player.Ready);
+            }
+            Assert.AreEqual(canStart, _sut.Permissions.CanStartGame);
+            Assert.IsFalse(_sut.IsCountdownActive);
+        }
+
         // ─── 이벤트 발생 조건 ────────────────────────────────────
 
         [Test]

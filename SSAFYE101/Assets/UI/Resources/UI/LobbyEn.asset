@@ -1,0 +1,661 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9620f8c34305754d8cc9a7e49e852d9, type: 3}
+  m_Name: LobbyEn
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.StringTable
+  m_LocaleId:
+    m_Code: en
+  m_SharedData: {fileID: 11400000, guid: d32d4e5796988144a87831e6ee528864, type: 2}
+  m_Metadata:
+    m_Items: []
+  m_TableData:
+  - m_Id: 352702464
+    m_Localized: "Language  English  \u25BC"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 403034112
+    m_Localized: 'Preferred role
+
+      {0}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422720
+    m_Localized: "Room Host  \xB7  {0}"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422721
+    m_Localized: '{0} (You)'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422722
+    m_Localized: '{0}
+
+      Ready'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422723
+    m_Localized: '{0}
+
+      Waiting'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422724
+    m_Localized: "Host  \xB7  "
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422725
+    m_Localized: "Random  \xB7  "
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422726
+    m_Localized: 'Pref: {0}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422727
+    m_Localized: '{0}
+
+      {1}{2}{3}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422728
+    m_Localized: Ready
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422729
+    m_Localized: Waiting
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422730
+    m_Localized: '{0} selected!'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422731
+    m_Localized: Owned {0} / {1}
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422732
+    m_Localized: Homeowner
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422733
+    m_Localized: Thief
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422734
+    m_Localized: Unassigned
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422735
+    m_Localized: Preferred role change
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422736
+    m_Localized: Unready
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422737
+    m_Localized: Start match
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422738
+    m_Localized: Leave lobby
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422739
+    m_Localized: Request
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422740
+    m_Localized: You are not currently in the lobby.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422741
+    m_Localized: This is unavailable during the current lobby phase.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422742
+    m_Localized: You are already ready.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422743
+    m_Localized: You are not currently ready.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422744
+    m_Localized: Host permission is required.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422745
+    m_Localized: The required conditions are not met.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422746
+    m_Localized: The request could not be completed.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422747
+    m_Localized: '{0} was rejected. {1}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422748
+    m_Localized: You can start the match.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422749
+    m_Localized: Not enough players to start the match yet.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422750
+    m_Localized: All players must be ready before starting.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422751
+    m_Localized: Only the host can start the match.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422752
+    m_Localized: The match cannot start during this lobby phase.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422753
+    m_Localized: The match cannot start yet.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422754
+    m_Localized: Room capacity is currently full. Please try again shortly.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422755
+    m_Localized: A network error prevented room creation.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422756
+    m_Localized: Could not create the room. Please try again.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422757
+    m_Localized: That room code is not valid. Please check the code and try again.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422758
+    m_Localized: We could not find that room. Please check the code and try again.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422759
+    m_Localized: That room is full. Please enter a different room code.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422760
+    m_Localized: That match has already started. Please enter a different room code.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422761
+    m_Localized: The connection failed. Check your network and try again.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422762
+    m_Localized: The service is busy right now. Please try again in a moment.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422763
+    m_Localized: Could not join the room. Please try again in a moment.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422764
+    m_Localized: The countdown was cancelled because a player left.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422765
+    m_Localized: The match countdown was cancelled.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422766
+    m_Localized: You left the party and returned to the main menu.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422767
+    m_Localized: 'The host left, so the party has ended.
+
+      Returned to the main
+      menu.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422768
+    m_Localized: 'Connection lost. Returned to the main menu.
+
+      Please check
+      your connection.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422769
+    m_Localized: The party ended. Returned to the main menu.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422770
+    m_Localized: "Moving to the match\u2026"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422771
+    m_Localized: "Checking the room\u2026"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422772
+    m_Localized: Please wait a moment.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422773
+    m_Localized: Could not join the room.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422774
+    m_Localized: Room join confirmed.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422775
+    m_Localized: "Loading the party lobby\u2026"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422776
+    m_Localized: Network is getting ready.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422777
+    m_Localized: You can join when the connection is ready.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422778
+    m_Localized: Ready to join.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422779
+    m_Localized: No room code yet.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422780
+    m_Localized: Select Join to check the room.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422781
+    m_Localized: Enter the room code from your friend.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422782
+    m_Localized: Switch
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422783
+    m_Localized: "Loading lobby permissions\u2026"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422784
+    m_Localized: Everyone is ready. You can start the match.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422785
+    m_Localized: Loading room
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422786
+    m_Localized: "Room Host  \xB7  Checking"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422787
+    m_Localized: Waiting for lobby data from Network.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422788
+    m_Localized: Front Yard Practice
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422789
+    m_Localized: "Room Host  \xB7  Player1"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422790
+    m_Localized: Ready up and practice freely with your friends.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422791
+    m_Localized: Unnamed Room
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422792
+    m_Localized: Multiple players prefer Homeowner. Final roles may be randomized.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422793
+    m_Localized: Check your final role. The match is about to begin.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422794
+    m_Localized: All players are moving to the match.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422795
+    m_Localized: Everyone is ready. Waiting for the host.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422796
+    m_Localized: Choose a preferred role and ready up.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422797
+    m_Localized: You
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422798
+    m_Localized: "Homeowner\nHost  \xB7  Ready"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422799
+    m_Localized: 'Thief
+
+      Ready'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422800
+    m_Localized: Checking
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422801
+    m_Localized: Checking your final role.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422802
+    m_Localized: Check your final role and objective
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422803
+    m_Localized: 'Your final role was
+
+      assigned randomly.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422804
+    m_Localized: 'Your preferred role
+
+      was assigned.'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422805
+    m_Localized: Stop the thieves and protect the money bag
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422806
+    m_Localized: Escape with the money bag
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422807
+    m_Localized: Waiting for the Network scene transition signal.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422808
+    m_Localized: Available
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422809
+    m_Localized: Unavailable
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422810
+    m_Localized: No trap data
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422811
+    m_Localized: Available
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422812
+    m_Localized: Unavailable
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422813
+    m_Localized: Cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422814
+    m_Localized: Release in center
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422815
+    m_Localized: Tranquilizer
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422816
+    m_Localized: Taser
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422817
+    m_Localized: Unknown weapon
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422818
+    m_Localized: Block trap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422819
+    m_Localized: Banana
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422820
+    m_Localized: Slime
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422821
+    m_Localized: Unknown trap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422822
+    m_Localized: Settings are not available yet.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422823
+    m_Localized: Lobby settings are not connected yet.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422824
+    m_Localized: "Creating a room\u2026"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422825
+    m_Localized: Unready before changing your role.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422826
+    m_Localized: Room code copied.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422827
+    m_Localized: '{0} / {1}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422828
+    m_Localized: TODAY'S PLAN
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422829
+    m_Localized: GETOUT
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422830
+    m_Localized: The laughs never go according to plan.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422831
+    m_Localized: Ready to make some trouble?
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422832
+    m_Localized: Create Room
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422833
+    m_Localized: Join Room
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422834
+    m_Localized: Settings
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422835
+    m_Localized: Exit game
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422836
+    m_Localized: "Click or use arrow keys  \xB7  Enter to confirm"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422837
+    m_Localized: Room code
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422838
+    m_Localized: e.g. A7K9Q
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422839
+    m_Localized: Paste
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422840
+    m_Localized: Join
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422841
+    m_Localized: Back to main menu
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422842
+    m_Localized: A room code is required.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422843
+    m_Localized: "Tab to move  \xB7  Enter to join  \xB7  Esc to return"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422844
+    m_Localized: Code
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422845
+    m_Localized: A7K9Q
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422846
+    m_Localized: Copy
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422847
+    m_Localized: Leave
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422848
+    m_Localized: Start match
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422849
+    m_Localized: G
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422850
+    m_Localized: Release to select
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422851
+    m_Localized: Move to center to cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422852
+    m_Localized: '?'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422853
+    m_Localized: Exit the game?
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422854
+    m_Localized: You will leave the current lobby and close the game.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422855
+    m_Localized: Cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422856
+    m_Localized: Exit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422857
+    m_Localized: YOUR ROLE
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422858
+    m_Localized: PRIMARY OBJECTIVE
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422859
+    m_Localized: 'STARTS
+
+      IN'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422860
+    m_Localized: 5
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422861
+    m_Localized: PLAN YOUR APPROACH
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422862
+    m_Localized: 1  Choose route
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422863
+    m_Localized: 2  Assign roles
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422864
+    m_Localized: 3  Wait in zone
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422865
+    m_Localized: The match starts when preparation ends.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422866
+    m_Localized: STARTING WEAPON
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422867
+    m_Localized: CONTROLS
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422868
+    m_Localized: WASD Move   E Interact   Mouse Look
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422869
+    m_Localized: "Input locked \xB7 The match starts automatically in 5 seconds"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422870
+    m_Localized: Plan in motion!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 411422871
+    m_Localized: Select trap
+    m_Metadata:
+      m_Items: []
+  references:
+    version: 2
+    RefIds: []

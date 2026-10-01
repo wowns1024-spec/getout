@@ -1,6 +1,3 @@
-NanoSockets
-https://github.com/nxrighthere/NanoSockets
-
 MIT License
 
 Copyright (c) 2019 Stanislav Denisov (nxrighthere@gmail.com)

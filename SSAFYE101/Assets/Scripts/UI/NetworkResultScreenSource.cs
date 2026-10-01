@@ -126,7 +126,33 @@ namespace GetOut.UI
             if (!FillSelf(next, result.Participants)) { return; }
 
             next.PersonalOutcome = Text(PersonalKey(_self, result));
+            FillStatistics(next, result.RestraintStatistics);
         }
+
+        private void FillStatistics(ResultScreenSnapshot next, MatchRestraintStatistics statistics)
+        {
+            if (statistics == null) { return; }
+            if (_self.Role == FinalRole.Homeowner)
+            {
+                next.HasStatistics = true;
+                next.RestraintCount = CountText(statistics.HomeownerRestrainCount);
+                return;
+            }
+            if (_self.Role != FinalRole.Thief) { return; }
+            foreach (var entry in statistics.Thieves)
+            {
+                if (entry.Id != _self.Id) { continue; }
+                next.HasStatistics = true;
+                next.RestraintCount = CountText(entry.RestrainedCount);
+                next.RescueCount = CountText(entry.RescueCount);
+                next.RestrainedAtEnd = Text(entry.RestrainedAtEnd
+                    ? ResultScreenTextKeys.StatisticsYes : ResultScreenTextKeys.StatisticsNo);
+                return;
+            }
+        }
+
+        private string CountText(int count) => Format(count >= MatchRestraintStatistics.SaturatedCount
+            ? ResultScreenTextKeys.StatisticsCountAtLeast : ResultScreenTextKeys.StatisticsCount, count);
 
         /// <summary>
         /// 게시가 끝내 안 올라온 상태. <b>결과 자리는 비고 배너만 선다.</b>
@@ -261,6 +287,8 @@ namespace GetOut.UI
                && a.IsShown == b.IsShown && a.Outcome == b.Outcome && a.Reason == b.Reason
                && a.Nickname == b.Nickname && a.PersonalOutcome == b.PersonalOutcome
                && a.IsThief == b.IsThief && a.IsHost == b.IsHost
+               && a.HasStatistics == b.HasStatistics && a.RestraintCount == b.RestraintCount
+               && a.RescueCount == b.RescueCount && a.RestrainedAtEnd == b.RestrainedAtEnd
                && a.CanReturnParty == b.CanReturnParty && a.CanLeave == b.CanLeave
                && a.ConfirmOpen == b.ConfirmOpen
                && a.HasResult == b.HasResult && a.FailureText == b.FailureText

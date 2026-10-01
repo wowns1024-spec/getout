@@ -1,6 +1,6 @@
-Component Name: SmartFormat
+Component Name: **SmartFormat**
 
-License Type: MIT
+License Type: **MIT**
 
 The MIT License (MIT)
 

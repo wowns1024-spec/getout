@@ -287,6 +287,126 @@ MonoBehaviour:
     m_Key: reset-audio
     m_Metadata:
       m_Items: []
+  - m_Id: 5768937896005632
+    m_Key: sensitivity-description
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5768937946337280
+    m_Key: reset-controls
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027203981312
+    m_Key: binding-description
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118656
+    m_Key: binding-listening
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118657
+    m_Key: binding-invalid
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118658
+    m_Key: bindings-recovered
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118659
+    m_Key: binding-conflict-title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118660
+    m_Key: binding-conflict-description
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118661
+    m_Key: binding-swap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118662
+    m_Key: binding-before
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118663
+    m_Key: binding-after
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118664
+    m_Key: binding-Move-up
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118665
+    m_Key: binding-Move-down
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118666
+    m_Key: binding-Move-left
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118667
+    m_Key: binding-Move-right
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118668
+    m_Key: binding-Move-up-alt
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118669
+    m_Key: binding-Move-down-alt
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118670
+    m_Key: binding-Move-left-alt
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118671
+    m_Key: binding-Move-right-alt
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118672
+    m_Key: binding-Interact
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118673
+    m_Key: binding-Jump
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118674
+    m_Key: binding-Sprint
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118675
+    m_Key: binding-Fire
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118676
+    m_Key: binding-AltFire
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118677
+    m_Key: binding-Drop
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118678
+    m_Key: binding-Slot1
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118679
+    m_Key: binding-Slot2
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118680
+    m_Key: binding-Slot3
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118681
+    m_Key: binding-Slot4
+    m_Metadata:
+      m_Items: []
+  - m_Id: 5792027250118682
+    m_Key: binding-TrapWheel
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

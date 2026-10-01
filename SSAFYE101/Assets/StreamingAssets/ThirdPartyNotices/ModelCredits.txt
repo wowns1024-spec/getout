@@ -1,0 +1,50 @@
+3D 모델 출처 / 3D Model Credits
+
+모델 원제·제작자·출처·라이선스를 아래에 표기합니다.
+Original titles, creators, sources and licenses are listed below.
+
+Crowbar — J-Toastie
+Source: https://poly.pizza/m/VH6vYKTYYR
+License: CC BY 3.0 — https://creativecommons.org/licenses/by/3.0/
+
+Manhole Cover — J-Toastie
+Source: https://poly.pizza/m/S6aGVNF1Iz
+License: CC BY 3.0 — https://creativecommons.org/licenses/by/3.0/
+
+Cash Stack — J-Toastie
+Source: https://poly.pizza/m/aLp0P2nXJ2
+License: CC BY 3.0 — https://creativecommons.org/licenses/by/3.0/
+
+Sniper Rifle — J-Toastie
+Source: https://poly.pizza/m/vGAzj2Of5M
+License: CC BY 3.0 — https://creativecommons.org/licenses/by/3.0/
+
+Scissors — Zsky
+Source: https://poly.pizza/m/RRyFBBtM2K
+License: CC BY 3.0 — https://creativecommons.org/licenses/by/3.0/
+
+Boxing Gloves — Zsky
+Source: https://poly.pizza/m/l2S6HNEpey
+License: CC BY 3.0 — https://creativecommons.org/licenses/by/3.0/
+
+E-Gun 001 — Chris Ross
+Source: https://poly.pizza/m/e2zZf4xZTcl
+License: CC BY 3.0 — https://creativecommons.org/licenses/by/3.0/
+
+Sack - Game Asset — Don Carson
+Source: https://poly.pizza/m/34cZWd7Lr5o
+License: CC BY 3.0 — https://creativecommons.org/licenses/by/3.0/
+
+Flour Bag — CraigG124
+Source: https://sketchfab.com/3d-models/flour-bag-26fee1793f60423392aac461d4ce4f79
+License: CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+
+Bounce Pad — amftwg
+Source: https://sketchfab.com/3d-models/bounce-pad-023a85a6a63e4d39937bf8cb3e38ae21
+License: CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+수정: 무광 텍스처 사본 사용. / Modified: matte texture variant used.
+
+yourMesh — TIMETOSAYGOODBYE
+Source: https://sketchfab.com/3d-models/yourmesh-06b6b8216f9147049c47942014e88003
+License: CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+수정: 받침판을 제거한 슬라임 모델 파생물 사용. / Modified: base plate removed for the slime model derivative.

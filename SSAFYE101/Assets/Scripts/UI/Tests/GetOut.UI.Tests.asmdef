@@ -4,6 +4,9 @@
   "references": [
     "GetOut.UI",
     "GetOut.Core",
+    "Unity.InputSystem",
+    "Unity.Localization",
+    "Unity.TextMeshPro",
     "GetOut.Interaction",
     "GetOut.Network",
     "UnityEngine.UI",

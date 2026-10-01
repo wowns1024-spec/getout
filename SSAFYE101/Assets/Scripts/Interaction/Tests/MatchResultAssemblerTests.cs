@@ -17,7 +17,7 @@ namespace GetOut.Interaction.Tests
         private const int MatchNumber = 7777;
 
         // ----- 원천 가짜 -----
-        private sealed class FakeSource : IMatchResultSource
+        private class FakeSource : IMatchResultSource
         {
             public int? Stamped = MatchNumber;
             public Queue<int?> StampedSequence;           // 있으면 호출마다 하나씩 꺼낸다(③ 검증용)
@@ -42,6 +42,62 @@ namespace GetOut.Interaction.Tests
                 actorId = Thieves[index]; return true;
             }
             public bool TryGetOutcome(int actorId, out PersonalOutcome outcome) => Outcomes.TryGetValue(actorId, out outcome);
+        }
+
+        private sealed class StatisticsSource : FakeSource, IMatchRestraintStatisticsSource
+        {
+            public int HomeownerRestrainCount => 7;
+            public bool Missing, ChangeMatch;
+            public bool TryGetRestraintStatistics(int actorId, out int restrainedCount, out int rescueCount, out bool restrainedAtEnd)
+            {
+                restrainedCount = actorId == ThiefA ? 2 : 5;
+                rescueCount = actorId == ThiefA ? 3 : 0;
+                restrainedAtEnd = actorId == ThiefA;
+                if (ChangeMatch) { Stamped = MatchNumber + 1; }
+                return !Missing;
+            }
+        }
+
+        [Test]
+        public void ReplicatedStatisticsArePublishedWithTheirMatch()
+        {
+            var source = new StatisticsSource();
+            var assembler = new MatchResultAssembler(source, _surface, 0);
+            assembler.Tick(0);
+            Assert.AreEqual(MatchResultAssembler.Phase.Published, assembler.State);
+            var stats = _surface.Publisher.Last.RestraintStatistics;
+            Assert.AreEqual(7, stats.HomeownerRestrainCount);
+            Assert.AreEqual(2, stats.Thieves[0].RestrainedCount);
+            Assert.AreEqual(3, stats.Thieves[0].RescueCount);
+            Assert.IsTrue(stats.Thieves[0].RestrainedAtEnd);
+            Assert.AreEqual(new PlayerId(ThiefB), stats.Thieves[1].Id);
+        }
+
+        [Test]
+        public void MissingStatisticsRetryInsteadOfPublishingZero()
+        {
+            var source = new StatisticsSource { Missing = true };
+            var assembler = new MatchResultAssembler(source, _surface, 0);
+            assembler.Tick(0);
+            Assert.AreEqual(0, _surface.Publisher.Publishes);
+            source.Missing = false;
+            assembler.Tick(1);
+            Assert.AreEqual(1, _surface.Publisher.Publishes);
+        }
+
+        [Test]
+        public void MatchChangeWhileReadingStatisticsDiscardsAssembly()
+        {
+            var assembler = new MatchResultAssembler(new StatisticsSource { ChangeMatch = true }, _surface, 0);
+            assembler.Tick(0);
+            Assert.AreEqual(0, _surface.Publisher.Publishes);
+        }
+
+        [Test]
+        public void LegacySourceKeepsStatisticsUnavailable()
+        {
+            new MatchResultAssembler(new FakeSource(), _surface, 0).Tick(0);
+            Assert.IsNull(_surface.Publisher.Last.RestraintStatistics);
         }
 
         // ----- 표면 가짜: 대본대로 -----
