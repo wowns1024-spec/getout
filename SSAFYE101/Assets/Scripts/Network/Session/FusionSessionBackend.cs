@@ -2,6 +2,7 @@ using System;
 using System.Threading.Tasks;
 using Fusion;
 using Fusion.Photon.Realtime;
+using Photon.Realtime;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -141,6 +142,9 @@ namespace GetOut.Network
             //      토큰이 아니라 LocalDisplayName 에서 가져간다.
             byte[] connectionToken = DisplayNameToken.Encode(_localDisplayName);
 
+            // ★ 같은 사람을 다시 알아보는 값을 Photon 인증에 싣는다.
+            var authValues = BuildAuthValues(stableId);
+
             // ★ 아래 로그는 출시 빌드에서 컴파일에서 빠진다. 계측이지 제품 기능이 아니고,
             //   이름과 식별자(Steam 에서는 SteamID)가 Player.log 에 평문으로 남기 때문이다.
             //   그래서 신원을 눈으로 확인하려면 Development Build 로 구워야 한다.
@@ -187,7 +191,10 @@ namespace GetOut.Network
                 // 자기 표시 이름. 이름이 없으면 null 이고, 그것이 Fusion 의 기본값(빈 토큰)이다.
                 //
                 // ★ Shared 모드에서는 안 쓰인다(Fusion 문서). 우리는 Host/Client 만 쓴다.
-                ConnectionToken = connectionToken
+                ConnectionToken = connectionToken,
+
+                // 같은 사람을 다시 알아보는 값. null 이면 서버가 GUID 를 준다.
+                AuthValues = authValues
             });
 
             if (result.Ok == false)
@@ -197,7 +204,59 @@ namespace GetOut.Network
             }
 
             _activeRunner = runner;
+
+            // ★★ 보낸 값이 아니라 서버가 돌려준 값을 찍는다. 같은 변수를 두 번 찍으면
+            //   「내가 넣었으니 들어갔겠지」밖에 확인이 안 된다 — 서버가 거절했거나
+            //   (글자·길이) 인증 공급자가 덮었으면 여기서만 보인다.
+            //   NetworkRunner.UserId 는 Photon Cloud 가 알려 준 값이다.
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Debug.Log($"[IDENTITY] 서버가 본 UserId={runner.UserId ?? "<null>"}"
+                + $" / 보낸 값={(authValues == null ? "<안 보냄>" : authValues.UserId)}");
+#endif
+
             return SessionStartOutcome.Success;
+        }
+
+        /// <summary>
+        /// 이 피어의 Photon 인증값. <b>같은 사람을 다시 알아보는 값(UserID)만 담는다.</b>
+        ///
+        /// <para>
+        /// <b>안 담으면 어떻게 되나.</b> 「Photon Server will assign GUIDs as IDs for users
+        /// that did not get UserIDs」 — 즉 <b>지금도 UserID 는 있고, 매 접속 새로 생긴다.</b>
+        /// 그래서 이 변경은 식별자를 <b>만드는</b> 것이 아니라 <b>세션을 넘어 같게 만드는</b> 것이다.
+        /// </para>
+        ///
+        /// <para>
+        /// ★★ <b>이것은 인증이 아니라 주장이다.</b> Photon 문서가 못 박아 두었다 —
+        /// 「Clients are by default allowed to identify themselves by sending a userId
+        /// but this is not checked in any way」. 누구나 남의 UserID 를 보낼 수 있다.
+        /// <b>검증된 신원이 필요해지면 Steam 인증 공급자를 붙인다</b>(대시보드 설정이 따로 있고,
+        /// 그때는 공급자가 돌려주는 값이 여기서 보낸 값을 덮는다).
+        /// <b>그러므로 이 값으로 권한을 가르지 않는다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// ★★ <b>한 방에 같은 UserID 가 둘일 수 없다.</b> 「you can't join the same Photon room
+        /// from two separate clients using the same UserID」. 그래서 <b>피어마다 다른 값이
+        /// 나오는 것이 이 값의 요구사항</b>이고, <see cref="LocalIdentity"/> 가 개발 경로를
+        /// Steam 경로보다 먼저 보는 이유가 여기서 한 번 더 선다 —
+        /// Steam 신원은 기계당 하나라 한 기계의 두 창이 같은 값을 든다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>대소문자를 구분한다</b>(「UserIDs are case sensitive」). 값을 다듬지 않고
+        /// 그대로 보내는 이유다 — 손대면 「같은 사람」이 깨진다.
+        /// 표시 이름과 달리 <b>화면에 나가지 않으므로 자르지도 않는다.</b>
+        /// </para>
+        /// </summary>
+        private static AuthenticationValues BuildAuthValues(string stableId)
+        {
+            // 빈 값이면 아예 안 보낸다. 「If the AuthValues.UserId is null or empty when it's
+            // sent to the server, then the Photon Server assigns a UserId」 — 어차피 같은
+            // 결과지만, 안 보내는 쪽이 「우리가 정하지 않았다」를 코드에서 읽히게 한다.
+            if (string.IsNullOrWhiteSpace(stableId)) { return null; }
+
+            return new AuthenticationValues(stableId);
         }
 
         /// <summary>
