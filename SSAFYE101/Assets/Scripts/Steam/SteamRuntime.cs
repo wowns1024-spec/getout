@@ -112,6 +112,12 @@ namespace GetOut.Steam
         /// <summary>
         /// Steam API 를 끈다. <b>켜지 않았으면 아무것도 하지 않는다.</b>
         /// 켠 적 없이 <c>SteamAPI.Shutdown</c> 을 부르면 네이티브 쪽에서 터질 수 있다.
+        ///
+        /// <para>
+        /// ★ <b>성공했을 때도 한 줄 남긴다.</b> 조용히 성공하면 이 경로를 지났는지 영영 못 센다 —
+        /// 실제로 T19 검증에서 프로세스를 강제로 죽여 놓고 「끄기도 된다」고 적을 뻔했다.
+        /// 켜는 쪽에 로그가 있는데 끄는 쪽에 없으면 짝도 안 맞는다.
+        /// </para>
         /// </summary>
         public static void Shutdown()
         {
@@ -120,6 +126,7 @@ namespace GetOut.Steam
             try
             {
                 SteamAPI.Shutdown();
+                Debug.Log("[STEAM] 종료했습니다.");
             }
             catch (Exception exception)
             {
