@@ -8,17 +8,25 @@ namespace GetOut.Steam
     /// <b>Steam API 를 켜고 끄는 한 곳.</b> 성공 여부만 내고, 실패해도 던지지 않는다.
     ///
     /// <para>
-    /// ★ <b>이 어셈블리는 아무도 참조하지 않는다(T17 시점).</b> 패키지를 들이고 초기화가
-    /// 실제로 되는지까지가 이 단계의 범위다. <c>LocalIdentity.RegisterSteamSource</c> 로
-    /// 꽂는 배선은 다음 작업이고, 그때 부트스트랩이 이 타입을 부른다.
+    /// ★★ <b>부트스트랩에서 이 타입을 부르지 않는다.</b> 부르는 것은 같은 어셈블리의
+    /// <see cref="SteamLifecycle"/> 하나뿐이고, 그것이
+    /// <see cref="UnityEngine.RuntimeInitializeOnLoadMethod"/> 로 스스로 뜬다.
+    /// <b>이 어셈블리를 참조하는 asmdef 는 0개이며, 그것이 의도다</b> — 이유는 아래.
     /// </para>
     ///
     /// <para>
     /// ★ <b>플랫폼을 Editor·Windows64 로 좁혔다</b>(asmdef). 참조하는
     /// <c>com.rlabrecque.steamworks.net</c> 자체가 플랫폼 여섯으로 제한돼 있어서,
     /// 이쪽이 더 넓으면 제외된 플랫폼에서 참조가 끊겨 컴파일이 깨진다.
-    /// <b>나중에 이 어셈블리를 참조하는 쪽도 같은 제약을 받는다</b> — 부트스트랩에서
-    /// 부를 때 그 자리를 어떻게 가를지가 다음 작업의 숙제다.
+    /// <b>이 어셈블리를 참조하는 쪽은 같은 제약을 그대로 물려받는다</b> —
+    /// 부트스트랩이 이것을 부르면 부트스트랩이 Windows 전용이 된다.
+    /// 그래서 참조하지 않고 스스로 뜨는 쪽을 골랐다(T19). 제외된 플랫폼에서는
+    /// 어셈블리가 통째로 빠지므로 부를 사람도, 깨질 참조도 없다.
+    /// </para>
+    ///
+    /// <para>
+    /// <c>LocalIdentity.RegisterSteamSource</c> 로 신원을 꽂는 배선은 <b>아직 없다</b> — T20 이다.
+    /// 그것도 참조를 거꾸로 만들지 않는다. 이 어셈블리가 위층에 <b>등록</b>하는 방향이다.
     /// </para>
     /// </summary>
     public static class SteamRuntime

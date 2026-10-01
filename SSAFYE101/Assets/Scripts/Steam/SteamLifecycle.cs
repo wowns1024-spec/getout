@@ -56,6 +56,13 @@ namespace GetOut.Steam
         /// 켜지 않은 상태에서 네이티브를 부르는 꼴이 된다.
         /// <b>연동이 실패한 실행에서도 게임은 선다.</b>
         /// </para>
+        ///
+        /// <para>
+        /// ★ <b>한 번만 시도하고 다시 시도하지 않는다.</b> 그래서 게임이 뜬 뒤에
+        /// Steam 클라이언트를 켜도 그 실행에서는 연동되지 않는다. 폴링을 걸지 않은 것은
+        /// <b>드문 경우 하나 때문에 매 프레임 비용을 물리지 않으려는 판단</b>이다.
+        /// 다시 붙이려면 게임을 다시 띄운다.
+        /// </para>
         /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Install()
@@ -101,6 +108,15 @@ namespace GetOut.Steam
         /// <para>
         /// ★ 에디터에서 플레이를 멈출 때도 불린다. 그래서 다음 플레이는 깨끗한 상태에서
         /// 다시 <see cref="Install"/> 부터 시작한다.
+        /// </para>
+        ///
+        /// <para>
+        /// ★★ <b>종료 경로에서 Steam 을 쓰는 코드가 생기면 이 순서를 다시 본다.</b>
+        /// 유니티는 같은 프레임의 <c>OnApplicationQuit</c>·<c>OnDestroy</c> 호출 순서를
+        /// 보장하지 않는다. 다른 쪽(앞으로 붙을 Fusion 세션 정리·Steam 로비 나가기 등)이
+        /// 여기보다 늦게 돌면서 Steam API 를 부르면 <b>이미 꺼진 뒤</b>가 된다.
+        /// 지금은 종료 경로에서 Steam 을 쓰는 코드가 하나도 없어서 문제가 아니다 —
+        /// <b>그 전제가 깨지는 순간 이 주석이 가리키는 자리를 고쳐야 한다.</b>
         /// </para>
         /// </summary>
         private void OnApplicationQuit()
