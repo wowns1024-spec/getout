@@ -48,6 +48,8 @@ namespace GetOut.UI
         /// </summary>
         private static void Sanitize(UiPreferencesData data)
         {
+            if (!LocalLookSensitivity.IsValid(data.mouseSensitivity))
+                data.mouseSensitivity = LocalLookSensitivity.Default;
             if (data.volumes == null) { data.volumes = Array.Empty<UiPreferencesVolume>(); return; }
             var seen = new HashSet<string>(StringComparer.Ordinal);
             data.volumes = data.volumes

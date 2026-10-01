@@ -62,6 +62,12 @@ namespace GetOut.UI
         /// 내가 도둑인가. 역할 뱃지 색을 가르는 값이며 Host 여부와 무관하다.
         public bool IsThief;
 
+        // 통계 미제공은 숨긴다. 제공된 0회 및 종료 시 비속박과 구분한다.
+        public bool HasStatistics;
+        public string RestraintCount;
+        public string RescueCount;
+        public string RestrainedAtEnd;
+
         // --- 다음 행동 ---
 
         /// 내가 Host 인가. <b>Host 와 집주인을 동일시하지 않는다</b>(§2 판단 경계 2).

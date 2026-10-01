@@ -24,6 +24,14 @@ namespace GetOut.UI.Editor
 
             string[,] entries =
             {
+                { ResultScreenTextKeys.StatisticsRestrain, "속박 성공", "RESTRAINTS APPLIED" },
+                { ResultScreenTextKeys.StatisticsRestrained, "속박당한 횟수", "TIMES RESTRAINED" },
+                { ResultScreenTextKeys.StatisticsRescue, "동료 구조", "TEAMMATES RESCUED" },
+                { ResultScreenTextKeys.StatisticsAtEnd, "종료 시 속박", "RESTRAINED AT END" },
+                { ResultScreenTextKeys.StatisticsYes, "예", "Yes" },
+                { ResultScreenTextKeys.StatisticsNo, "아니요", "No" },
+                { ResultScreenTextKeys.StatisticsCount, "{0}회", "{0}" },
+                { ResultScreenTextKeys.StatisticsCountAtLeast, "{0}회 이상", "{0}+" },
                 { ResultScreenTextKeys.MatchEnded,    "전체 경기 종료", "MATCH ENDED" },
                 { ResultScreenTextKeys.PersonalTitle, "내 결과",       "YOUR RESULT" },
 

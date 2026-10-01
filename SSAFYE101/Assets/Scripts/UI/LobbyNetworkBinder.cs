@@ -73,6 +73,9 @@ namespace GetOut.UI
             // 여기서부터 화면의 값은 네트워크가 채운다. 미리보기를 끈다.
             _controller.SetLocalPreviewEnabled(false);
 
+            // 종료 사유를 먼저 보관하게 구독 순서를 고정한다. 이 UI가 사라져도 경기 중 통보를 받는다.
+            LobbyExitNoticeRelay.Ensure(_services);
+
             BindController();
             BindSession();
 
@@ -330,6 +333,8 @@ namespace GetOut.UI
             _pendingExitReason = reason;
             _hasPendingExitNotice = true;
             _controller.PresentLobbyExited(reason);
+            // 화면이 살아 있으면 중복 보류를 소비한다. 이후 실제 파괴 때는 기존 경로로 다시 넘긴다.
+            LobbyExitNoticeStore.Clear(_services);
 
             DetachLobby();
         }

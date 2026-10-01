@@ -11,7 +11,7 @@ namespace GetOut.Interaction.Network
     // 탈출 확정은 언제나 ① 개인 결과 확정 → ② 탈출로 소진 마킹 → ③ 종료 판정이
     // 한 호출 안에서 원자적으로 끝난다 — 그 순서는 코어의 Resolve* 안에 있고, 어댑터는
     // 순서를 다시 만들지 않는다(만들면 순서 계약이 두 곳이 된다).
-    public sealed class NetworkMatchAuthority : NetworkBehaviour, IMatchResultSource
+    public sealed class NetworkMatchAuthority : NetworkBehaviour, IMatchResultSource, IMatchRestraintStatisticsSource
     {
         [SerializeField] private InteractionLedgerContext _context;
 
@@ -43,6 +43,7 @@ namespace GetOut.Interaction.Network
         [Networked] private byte ThiefCountState { get; set; }
         // 케이블타이는 집주인만 쓰므로 속박 확정 총합이 곧 집주인의 속박 성공 횟수다.
         [Networked] public byte HomeownerRestrainCount { get; private set; }
+        int IMatchRestraintStatisticsSource.HomeownerRestrainCount => HomeownerRestrainCount;
 
         // 경기 번호 — 명부가 선 순간의 경기 번호를 Network 의 복제용 int 로 명부 옆에 복제한다.
         // 0 = 미설정(복제 기본값). 결과를 읽는 쪽이 "이 명부·결과가 어느 경기의 것인가"를 물을 값이다.

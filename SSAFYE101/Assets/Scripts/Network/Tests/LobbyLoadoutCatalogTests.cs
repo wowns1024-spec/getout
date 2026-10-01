@@ -56,7 +56,7 @@ namespace GetOut.Network.Tests
         //   무기 쪽만 남기고, 함정이 비어 있다는 것을 같이 못박아 둔다 —
         //   그래야 함정이 돌아왔을 때 이 테스트가 먼저 멈추고 되살릴 자리를 알려 준다.
         [Test]
-        public void 두_목록은_번호를_독립적으로_매긴다()
+        public void 함정이_없어도_무기는_0번부터_시작한다()
         {
             Assert.That(_catalog.Weapons.Any(w => w.SlotIndex == 0), Is.True, "무기 0번이 없다");
             Assert.That(_catalog.Traps, Is.Empty,
@@ -97,7 +97,7 @@ namespace GetOut.Network.Tests
         }
 
         // "CanUse == false, CanPlace == false"
-        // 실제 사격·설치가 아직 없다. 참으로 두면 UI 가 눌리는 버튼을 만든다.
+        // 고정 카탈로그의 기본값이다. 실제 연습장 사격 권한은 별도 런타임 공급자가 제공한다.
         [Test]
         public void v1_은_아직_쓸_수_없다()
         {
@@ -146,24 +146,8 @@ namespace GetOut.Network.Tests
             Assert.That(trapIds.Distinct().Count(), Is.EqualTo(trapIds.Count), "함정 식별자 중복");
         }
 
-        // 이 목록은 Interaction 의 EquipmentKind · TrapKind 이름을 옮겨 적은 것이다.
-        //
-        // ★ 이 테스트는 저쪽과 대조하지 않는다. GetOut.Network.Tests 는 GetOut.Network
-        //   만 참조하므로 enum 을 볼 수 없다. 참조를 넣으면 Interaction 이 깨질 때 내
-        //   브랜치의 테스트가 함께 멈춘다 — 그 결합을 만들지 않는다.
-        //
-        //   그래서 이것이 잡는 것은 "내가 이 목록을 말없이 바꿨는가" 뿐이다.
-        //
-        // ⚠️ 저쪽이 이름을 바꾸는 경우는 여기서 못 잡는다. 그 사각지대가 실제로
-        //    드러났다 (2026-09-03) — 티켓 172 로 TrapKind 에 Banana · Slime 이 늘어난 것을
-        //    이 테스트는 못 봤고 11개가 전부 통과했다. 알려준 것은 MR !130 리뷰였다.
-        //    사람 확인은 "가끔 놓친다" 가 아니라 "리뷰가 없으면 못 잡는다" 다.
-        //
-        // ★ 그 대조는 Interaction 쪽 테스트가 맡는다 (J3 합의 2026-09-03).
-        //   GetOut.Interaction.Tests 가 GetOut.Network 를 참조해 "카탈로그 함정 식별자 =
-        //   TrapKind 에서 None 을 뺀 전부" 를 고정한다. 방향이 반대인 것이 요점이다 — enum 을 고치는
-        //   사람의 테스트가 깨져야 그 사람이 안다. 베끼는 쪽에 두면 원본을 바꾼 사람은
-        //   아무 신호도 못 받고, 정작 사본 쪽 브랜치만 멈춘다.
+        // 무기 식별자는 유지하고 로비 함정은 비어 있어야 한다.
+        // Interaction의 LobbyLoadoutCatalogConsistencyTests도 같은 미지급 정책을 검증한다.
         [Test]
         public void 식별자가_약속한_문자열에서_바뀌지_않았다()
         {

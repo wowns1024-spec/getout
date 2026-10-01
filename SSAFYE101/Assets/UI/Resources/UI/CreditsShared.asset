@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b11a58205ec3474ca216360e9fa74a8, type: 3}
+  m_Name: CreditsShared
+  m_EditorClassIdentifier: Unity.Localization::UnityEngine.Localization.Tables.SharedTableData
+  m_TableCollectionName: Credits
+  m_TableCollectionNameGuidString: e583b6e9b5f88f44e9f7e06d30dcb8a9
+  m_Entries:
+  - m_Id: 281399296
+    m_Key: credits.title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 323342336
+    m_Key: credits.close
+    m_Metadata:
+      m_Items: []
+  - m_Id: 323342337
+    m_Key: credits.models
+    m_Metadata:
+      m_Items: []
+  - m_Id: 323342338
+    m_Key: credits.licenses
+    m_Metadata:
+      m_Items: []
+  - m_Id: 331730944
+    m_Key: credits.previous
+    m_Metadata:
+      m_Items: []
+  - m_Id: 331730945
+    m_Key: credits.next
+    m_Metadata:
+      m_Items: []
+  - m_Id: 331730946
+    m_Key: credits.copy
+    m_Metadata:
+      m_Items: []
+  - m_Id: 331730947
+    m_Key: credits.retry
+    m_Metadata:
+      m_Items: []
+  - m_Id: 331730948
+    m_Key: credits.copied
+    m_Metadata:
+      m_Items: []
+  - m_Id: 331730949
+    m_Key: credits.hint
+    m_Metadata:
+      m_Items: []
+  - m_Id: 331730950
+    m_Key: credits.error
+    m_Metadata:
+      m_Items: []
+  m_Metadata:
+    m_Items: []
+  m_KeyGenerator:
+    rid: 7577100346901659650
+  references:
+    version: 2
+    RefIds:
+    - rid: 7577100346901659650
+      type: {class: DistributedUIDGenerator, ns: UnityEngine.Localization.Tables, asm: Unity.Localization}
+      data:
+        m_CustomEpoch: 1790736173346

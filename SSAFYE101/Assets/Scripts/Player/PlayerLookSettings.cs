@@ -24,7 +24,7 @@ namespace GetOut.Player
         //위 세 개를 읽기 전용으로 노출하는 public 프로퍼티
         //       형태: public float Sensitivity => sensitivity;
         //       => 는 "이 프로퍼티를 읽으면 저 필드를 돌려준다"는 축약 문법
-        public float Sensitivity => sensitivity;
+        public float Sensitivity => GetOut.Core.LocalLookSensitivity.Resolve(sensitivity);
         public float MinPitch => minPitch;
         public float MaxPitch => maxPitch;
     }

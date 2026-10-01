@@ -15,6 +15,16 @@ namespace GetOut.UI
         public const string KoTable = "UI/ResultKo";
         public const string EnTable = "UI/ResultEn";
 
+        // 기존 Host 복제 속박 통계. 체포 결과와 속박 성공 횟수는 다른 값이다.
+        public const string StatisticsRestrain = "result.statistics.restrain";
+        public const string StatisticsRestrained = "result.statistics.restrained";
+        public const string StatisticsRescue = "result.statistics.rescue";
+        public const string StatisticsAtEnd = "result.statistics.at-end";
+        public const string StatisticsYes = "result.statistics.yes";
+        public const string StatisticsNo = "result.statistics.no";
+        public const string StatisticsCount = "result.statistics.count";
+        public const string StatisticsCountAtLeast = "result.statistics.count-at-least";
+
         // 머리
         public const string MatchEnded = "result.match.ended";          // 전체 경기 종료
         public const string PersonalTitle = "result.personal.title";    // 내 결과

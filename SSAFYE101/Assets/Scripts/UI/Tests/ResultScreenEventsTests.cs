@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Reflection;
 using GetOut.UI;
 using NUnit.Framework;
@@ -116,6 +117,70 @@ namespace GetOut.Tests
             SetEvents(runtime, false);
 
             Assert.IsNull(Events(runtime), "결과가 없는 동안에는 남의 입력을 건드리지 않는다");
+        }
+
+        // 등록부가 동작하는 Play Mode에서 복원 순서와 비활성 계층을 검사한다.
+        // 기존 EditMode 검사와 달리 오류 로그를 무시하지 않는다.
+        [UnityTest]
+        public IEnumerator 화면_정리는_활성_이전입력만_복원하고_새화면_입력을_보존한다()
+        {
+            yield return new EnterPlayMode();
+            LogAssert.ignoreFailingMessages = false;
+            const BindingFlags fields = BindingFlags.NonPublic | BindingFlags.Instance;
+            foreach (var type in new[] { typeof(SpectatorHudRuntime), typeof(InGameMenuRuntime), typeof(ResultScreenRuntime) })
+            foreach (var mode in new[] { "normal", "inactive", "parent-inactive", "destroyed", "superseded", "own-inactive" })
+            {
+                var parent = new GameObject("PreviousEventsParent");
+                var previous = new GameObject("PreviousEvents", typeof(EventSystem)).GetComponent<EventSystem>();
+                previous.transform.SetParent(parent.transform);
+                var selection = new GameObject("PreviousSelection");
+                var host = new GameObject("RestorationFixture");
+                var runtime = (MonoBehaviour)host.AddComponent(type);
+                previous.enabled = false;
+                var own = new GameObject("OwnedEvents", typeof(EventSystem)).GetComponent<EventSystem>();
+                own.transform.SetParent(host.transform);
+                EventSystem newer = null;
+                try
+                {
+                    type.GetField("_events", fields).SetValue(runtime, own.gameObject);
+                    type.GetField("_previousEvents", fields).SetValue(runtime, previous);
+                    type.GetField("_previousEnabled", fields).SetValue(runtime, true);
+                    type.GetField("_previousSelection", fields).SetValue(runtime, selection);
+                    EventSystem.current = own;
+                    if (mode == "inactive") previous.gameObject.SetActive(false);
+                    if (mode == "parent-inactive") parent.SetActive(false);
+                    if (mode == "destroyed") Object.DestroyImmediate(previous.gameObject);
+                    if (mode == "superseded")
+                    {
+                        own.enabled = false;
+                        newer = new GameObject("NewerEvents", typeof(EventSystem)).GetComponent<EventSystem>();
+                        EventSystem.current = newer;
+                    }
+                    if (mode == "own-inactive") host.SetActive(false);
+                    else type.GetMethod("RestoreEvents", fields).Invoke(runtime, null);
+
+                    Assert.IsFalse(own.gameObject.activeSelf, type.Name + ": " + mode);
+                    if (mode == "normal" || mode == "own-inactive")
+                    {
+                        Assert.AreSame(previous, EventSystem.current, type.Name + ": 이전 입력 복원");
+                        Assert.AreSame(selection, previous.currentSelectedGameObject, type.Name + ": 이전 선택 복원");
+                    }
+                    if (mode == "superseded")
+                    {
+                        Assert.AreSame(newer, EventSystem.current, type.Name + ": 새 화면 입력 보존");
+                        Assert.IsFalse(previous.enabled, type.Name + ": 이전 입력 재활성화 금지");
+                    }
+                    LogAssert.NoUnexpectedReceived();
+                }
+                finally
+                {
+                    Object.DestroyImmediate(host);
+                    Object.DestroyImmediate(parent);
+                    Object.DestroyImmediate(selection);
+                    if (newer != null) Object.DestroyImmediate(newer.gameObject);
+                }
+            }
+            yield return new ExitPlayMode();
         }
     }
 }
