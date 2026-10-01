@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using Fusion;
+using Fusion.Photon.Realtime;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -127,7 +128,11 @@ namespace GetOut.Network
                 // 파일. 그런데 실제로 6번째를 거절하는 것은 설정 쪽이고, 코드는 그 값을
                 // 읽지도 않았다. 그래서 상수만 올리면 복제 배열은 늘어나는데 접속은
                 // 그대로 막히고, 설정만 올리면 배열이 모자라 뒤 사람이 복제에서 잘린다.
-                PlayerCount = LobbyRules.SessionCapacity
+                PlayerCount = LobbyRules.SessionCapacity,
+
+                // 접속 설정. null 이면 Fusion 이 전역 에셋을 그대로 쓴다.
+                // 여기서 넘기는 이유는 AppVersion 을 빌드 버전에 묶기 위해서다.
+                CustomPhotonAppSettings = BuildAppSettings()
             });
 
             if (result.Ok == false)
@@ -138,6 +143,78 @@ namespace GetOut.Network
 
             _activeRunner = runner;
             return SessionStartOutcome.Success;
+        }
+
+        /// <summary>
+        /// 이 세션이 쓸 Photon 접속 설정. 전역 에셋의 <b>사본</b>에 <c>AppVersion</c> 하나만
+        /// 빌드 버전으로 바꿔 넣는다. 나머지 값(AppId·FixedRegion 등)은 사본이 그대로 들고 온다.
+        ///
+        /// <para>
+        /// <b>무엇을 가르나.</b> <c>AppVersion</c> 은 하나의 AppId 를 여러 「가상 AppId」로
+        /// 쪼갠다(<c>PhotonRealtime/Code/AppSettings.cs</c> 의 <c>AppVersion</c> 선언부 주석).
+        /// 값은 인증 요청에 실려 서버로 가므로(같은 폴더 <c>RealtimeClient.cs</c> 의
+        /// <c>OpAuthenticate</c> 호출) <b>가르는 주체는 서버</b>다 — 클라이언트 쪽 필터가 아니다.
+        /// 그래서 값이 다른 두 빌드는 <b>같은 방 코드를 쳐도 서로를 못 찾는다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// 키가 무엇인지는 같은 파일의 <c>GetMatchmakingHash</c> 가 적어 두었다 —
+        /// <c>AppId + AppVersion + Region + Cluster</c>. 그 메서드는 디버그 문자열을 만들 뿐이라
+        /// 가르는 동작 자체는 아니지만, <b>Photon 이 키를 직접 적어 둔 자리</b>라 여기 남긴다.
+        /// ★ 리전이 같은 키에 들어 있다는 뜻이기도 하다 — 지역 정책을 바꾸면 이 묶음도 같이 본다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>왜 에셋을 고치지 않나.</b> <c>PhotonAppSettings</c> 는 팀이 공유하는
+        /// ScriptableObject 다. 런타임에 전역 인스턴스를 고치면 에디터에서 그 에셋이 더러워져
+        /// 의도치 않게 커밋될 수 있고, 빌드 전처리로 쓰면 에디터는 마지막에 쓰인 낡은 값을
+        /// 쓰게 된다. 사본을 넘기면 두 문제가 다 없다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>★ 조건 — 이 묶음이 효과를 내려면 <c>bundleVersion</c> 을 실제로 올려야 한다.</b>
+        /// 이 코드가 없애는 것은 「두 값이 따로 놀아 어긋나는 것」이다.
+        /// 릴리스마다 버전을 올리지 않으면 구버전과 신버전이 그대로 서로 보인다 —
+        /// 그것은 코드가 아니라 릴리스 절차가 보장한다.
+        /// </para>
+        ///
+        /// <para>
+        /// 값을 못 구하면 <c>null</c> 을 돌려주어 전역 에셋이 쓰이게 두고 경고를 남긴다.
+        /// 접속을 막지 않는다 — 버전을 못 묶은 것이 접속 못 하는 것보다 가볍다.
+        /// 다만 <b>조용히 넘어가지는 않는다.</b> 경고가 없으면 묶였다고 믿게 된다.
+        /// </para>
+        /// </summary>
+        private static FusionAppSettings BuildAppSettings()
+        {
+            if (PhotonAppSettings.TryGetGlobal(out var global) == false || global == null)
+            {
+                Debug.LogWarning(
+                    "[SESSION] PhotonAppSettings 전역 에셋을 못 찾아 AppVersion 을 빌드 버전에 "
+                    + "묶지 못했습니다. 버전이 다른 빌드끼리 서로 보일 수 있습니다.");
+                return null;
+            }
+
+            // Application.version 은 PlayerSettings 의 bundleVersion 을 읽는다.
+            // 에디터와 빌드가 같은 값을 보므로 에디터도 같은 가상 AppId 에 들어간다.
+            string buildVersion = Application.version;
+
+            if (string.IsNullOrWhiteSpace(buildVersion))
+            {
+                // ★ 빈 값을 넣으면 전역 에셋의 값보다 나빠진다 — 쪼개는 칸이 사라진다.
+                Debug.LogWarning(
+                    "[SESSION] 빌드 버전(bundleVersion)이 비어 있어 AppVersion 을 묶지 못했습니다. "
+                    + "Player Settings 의 Version 을 채우십시오.");
+                return null;
+            }
+
+            var appSettings = global.AppSettings.GetCopy();
+            appSettings.AppVersion = buildVersion;
+
+            // 어느 가상 AppId 에 붙었는지를 로그에 남긴다. 버전이 갈려 방을 못 찾을 때
+            // 서버는 「방 없음」만 알려 주므로, 양쪽 로그의 이 줄을 대 보는 것이 유일한 단서다.
+            Debug.Log($"[SESSION] AppVersion={appSettings.AppVersion}");
+
+            return appSettings;
         }
 
         /// <summary>
