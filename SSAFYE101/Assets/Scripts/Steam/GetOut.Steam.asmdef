@@ -2,7 +2,8 @@
     "name": "GetOut.Steam",
     "rootNamespace": "GetOut.Steam",
     "references": [
-        "com.rlabrecque.steamworks.net"
+        "com.rlabrecque.steamworks.net",
+        "GUID:0fab2fe15c67756439a9a35df984befc"
     ],
     "includePlatforms": [
         "Editor",

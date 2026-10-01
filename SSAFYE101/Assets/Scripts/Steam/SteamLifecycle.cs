@@ -1,3 +1,4 @@
+using GetOut.Network;
 using Steamworks;
 using UnityEngine;
 
@@ -44,9 +45,11 @@ namespace GetOut.Steam
         ///
         /// <para>
         /// <c>BeforeSceneLoad</c> 를 쓰는 이유는 <b>세션이 서기 전에 끝나야</b> 하기 때문이다.
-        /// Steam 신원을 쓰게 되면 그것을 읽는 자리가 세션 시작 경로 위에 있고
-        /// (<c>FusionSessionBackend</c> 가 러너를 만들 때 신원을 묻는다),
-        /// 그때 Steam 이 아직 안 떠 있으면 조용히 개발용 신원으로 떨어진다.
+        /// ★ <b>이제 실제로 그렇다</b> — <c>FusionSessionBackend</c> 가 러너를 만들 때
+        /// 신원을 묻고(<c>LocalIdentity.CreateForPeer</c>), 그때 <see cref="SteamIdentitySource"/>
+        /// 가 아직 등록돼 있지 않으면 <b>조용히 개발용 신원으로 떨어진다.</b>
+        /// 방을 만들거나 참가하는 것은 사람이 버튼을 눌러야 하는 일이라 시점 차이가 넉넉하지만,
+        /// <b>이 순서가 그 여유를 만드는 유일한 근거다.</b>
         /// </para>
         ///
         /// <para>
@@ -74,6 +77,14 @@ namespace GetOut.Steam
                 // 사유는 SteamRuntime 이 이미 적었다. 여기서 또 적지 않는다.
                 return;
             }
+
+            // ★ 신원 등록을 펌프보다 먼저 한다. 둘은 서로를 필요로 하지 않는다 —
+            //   이름과 SteamID 는 바로 돌려받는 호출이라 콜백을 기다리지 않는다.
+            //   아래에서 오브젝트를 못 만들더라도 신원은 서 있는 쪽이 낫다.
+            //
+            //   ★ RegisterSteamSource 의 조건이 「Steam 초기화에 성공한 뒤에만」이고,
+            //     이 줄이 바로 그 자리다.
+            LocalIdentity.RegisterSteamSource(() => new SteamIdentitySource());
 
             // ★ 숨기지 않는다. 이 오브젝트가 DontDestroyOnLoad 에 보이는 것 자체가
             //   「Steam 이 켜졌다」는 신호다. 숨기면 꺼진 판과 켜진 판이 화면에서 같아 보이고,
