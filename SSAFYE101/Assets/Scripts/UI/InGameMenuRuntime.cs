@@ -100,8 +100,19 @@ namespace GetOut.UI
         }
         private void RestoreEvents()
         {
+            var mine = _events != null ? _events.GetComponent<EventSystem>() : null;
+            // 경기 종료 화면이 먼저 인수했으면 메뉴의 늦은 닫기가 입력을 빼앗지 않는다.
+            var canRestore = mine != null && (EventSystem.current == mine || EventSystem.current == null);
             if (_events != null) _events.SetActive(false);
-            if (_previousEvents != null) { _previousEvents.enabled = _previousEnabled; if (_previousEnabled) EventSystem.current = _previousEvents; _previousEvents.SetSelectedGameObject(_previousSelection); }
+            if (_previousEvents != null && canRestore)
+            {
+                _previousEvents.enabled = _previousEnabled;
+                if (_previousEnabled && _previousEvents.isActiveAndEnabled)
+                {
+                    EventSystem.current = _previousEvents;
+                    _previousEvents.SetSelectedGameObject(_previousSelection);
+                }
+            }
             _previousEvents = null;
             _previousSelection = null;
             // UI 모듈 비활성화가 자체 Cancel Action까지 껐어도 메뉴 재진입 통로는 유지한다.

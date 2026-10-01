@@ -125,14 +125,16 @@ namespace GetOut.Player
             //마우스 델타를 매 프레임 누적
             //         lookAccumulated += lookAction.action.ReadValue<Vector2>();
             Vector2 lookDelta = lookAction.action.ReadValue<Vector2>();
-            lookAccumulated += lookDelta;
+            // 프레임에서 한 번 적용한다. 틱 사이 감도 변경도 절대 각도와 같은 값으로 누적한다.
+            Vector2 scaledLookDelta = lookDelta * settings.Sensitivity;
+            lookAccumulated += scaledLookDelta;
             // 절대 각도도 같은 감도·같은 부호 규칙으로 누적한다(PlayerLookCalculator.Apply 와 동일: yaw += x, pitch -= y).
             // UI focus (safe keypad, panels, modal) frees the cursor and masks look: do not accumulate absolute look while focused,
             // otherwise the view spins under the free cursor and jumps when focus is released.
             if (!InputFocus.TryGetKind(gameObject.scene.handle, out _))
             {
-                absYaw += lookDelta.x * settings.Sensitivity;
-                absPitch = Mathf.Clamp(absPitch - lookDelta.y * settings.Sensitivity, settings.MinPitch, settings.MaxPitch);
+                absYaw += scaledLookDelta.x;
+                absPitch = Mathf.Clamp(absPitch - scaledLookDelta.y, settings.MinPitch, settings.MaxPitch);
             }
         }
 
@@ -150,8 +152,8 @@ namespace GetOut.Player
             data.MoveDirection = moveAction.action.ReadValue<Vector2>().normalized;
 
             // 시선 회전 — Update()에서 누적한 값을 사용한다.
-            // 계약상 감도가 이미 곱해진 값을 보내야 하므로 여기서 곱한다.
-            data.LookDelta = lookAccumulated * settings.Sensitivity;
+            // Update에서 감도가 적용된 값이다. 여기서 다시 곱하지 않는다.
+            data.LookDelta = lookAccumulated;
             data.LookYaw = absYaw;
             data.LookPitch = absPitch;
             data.AbsoluteLook = true;

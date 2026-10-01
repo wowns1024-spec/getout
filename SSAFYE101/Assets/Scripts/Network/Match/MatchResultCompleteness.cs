@@ -158,10 +158,40 @@ namespace GetOut.Network
                 return false;
             }
 
+            // 선택 통계가 들어왔다면 같은 도둑 명부 전체의 기록이어야 한다.
+            // 미제공(null)은 기존 공급과 호환하지만 부분 기록을 0회로 확정하지 않는다.
+            var statistics = snapshot.RestraintStatistics;
+            if (statistics != null)
+            {
+                if (!ValidCount(statistics.HomeownerRestrainCount))
+                {
+                    failureDetail = "집주인 속박 통계가 복제 범위를 벗어났다";
+                    return false;
+                }
+                seen.Clear();
+                foreach (var entry in statistics.Thieves)
+                {
+                    if (!thieves.Contains(entry.Id) || !seen.Add(entry.Id)
+                        || !ValidCount(entry.RestrainedCount) || !ValidCount(entry.RescueCount))
+                    {
+                        failureDetail = "속박 통계의 대상·중복·횟수가 유효하지 않다";
+                        return false;
+                    }
+                }
+                if (seen.Count != thieves.Count)
+                {
+                    failureDetail = "속박 통계에 도둑 기록이 누락되었다";
+                    return false;
+                }
+            }
+
             failureDetail = string.Empty;
 
             return true;
         }
+
+        // 현재 복제 값은 byte 포화 카운터다.
+        private static bool ValidCount(int count) => count >= 0 && count <= MatchRestraintStatistics.SaturatedCount;
 
         /// <summary>
         /// 누가 빠졌는지를 적는다. <b>개수만 적으면 고칠 수가 없다</b> —

@@ -96,6 +96,10 @@ namespace GetOut.UI.Editor
                 CheckReturnAndLateData(true);
                 CheckReturnAndLateData(false);
                 CheckFutureEntry();
+                CheckExitWithoutLobbyUi();
+                CheckRebuiltExitRelay();
+                CheckExitRelayIsolation();
+                CheckExitWithLobbyUi();
                 if (loggedError != null) throw new InvalidOperationException(loggedError);
                 string startupError = SessionState.GetString(Key + "Error", "");
                 if (startupError.Length > 0) throw new InvalidOperationException(startupError);
@@ -137,7 +141,7 @@ namespace GetOut.UI.Editor
                 fixture.CreateUi();
                 fixture.StartUi();
                 Check(fixture.Screen == "MainMenu" && fixture.Toast.activeSelf, $"실제 이탈 안내 보존: {reason}");
-                string expected = reason == LobbyExitReason.SelfLeft ? "파티 로비에서 나왔습니다" :
+                string expected = reason == LobbyExitReason.SelfLeft ? "파티에서 나와" :
                     reason == LobbyExitReason.HostLeft ? "방장이" : "연결";
                 Check(fixture.ToastText.Contains(expected), $"이탈 사유별 문구 유지: {reason}");
                 Check(!HasNotice(fixture.Services), "이탈 안내 한 번 소비");
@@ -192,7 +196,7 @@ namespace GetOut.UI.Editor
             fixture.DestroyUi();
             Check(SubscriberCount(lobby, "RoomChanged") == 0 && SubscriberCount(fixture.Session, "LobbyEntered") == 0,
                 "UI 해제 시 이전 로비·세션 구독 해제");
-            Check(SubscriberCount(fixture.Services, "LobbyAvailable") == 0, "서비스 가용 알림 구독 해제");
+            Check(SubscriberCount(fixture.Services, "LobbyAvailable") == 1, "UI 구독 해제 뒤 경기 중 종료 사유 중계만 유지");
             Check(!HasNotice(fixture.Services), "복귀 UI 해제 시 과거 이탈 안내를 재게시하지 않음");
             fixture.CreateUi();
             fixture.StartUi();
@@ -219,6 +223,85 @@ namespace GetOut.UI.Editor
             fixture.StartUi();
             fixture.Session.RequestCreateRoom();
             Check(fixture.Screen == "PartyLobby", "초기값 false 이후 정상 LobbyEntered 이벤트도 유지");
+        }
+
+        private static LobbyCoordinator AttachTestLobby(Fixture fixture, bool rebuilt = false)
+        {
+            var lobby = new LobbyCoordinator(new LobbyBackend(true), new PreferenceRandomRoleAssignment(_ => 0), () => 0d,
+                fixture.Session.NotifyLobbyExited, () => { }, _ => { });
+            lobby.NotifyLobbyOpened("ABCDEF", "종료 안내 검사", new PlayerId(1));
+            Set(fixture.Services, "_lobby", lobby);
+            Set(fixture.Services, "_lobbyIsCurrentContext", true);
+            Get<Action>(fixture.Services, rebuilt ? "LobbyRebuilt" : "LobbyAvailable")?.Invoke();
+            return lobby;
+        }
+        private static void CheckExitWithoutLobbyUi()
+        {
+            foreach (LobbyExitReason reason in new[] { LobbyExitReason.SelfLeft, LobbyExitReason.HostLeft, LobbyExitReason.NetworkError })
+            {
+                using var fixture = new Fixture();
+                fixture.CreateUi(); fixture.StartUi();
+                var lobby = AttachTestLobby(fixture);
+                fixture.DestroyUi();
+                Set(fixture.Services, "_lobbyIsCurrentContext", false);
+                Check(fixture.Services.Lobby == null && SubscriberCount(lobby, "LobbyExited") == 1,
+                    "경기 중 공개 Lobby/UI가 없어도 종료 구독 유지");
+                if (reason == LobbyExitReason.HostLeft) lobby.NotifyHostLeft();
+                else if (reason == LobbyExitReason.NetworkError) lobby.NotifyDisconnected();
+                else lobby.RequestLeaveLobby();
+                Set(fixture.Services, "_lobby", null);
+                Check(SubscriberCount(lobby, "LobbyExited") == 0, "종료한 코디네이터 구독 해제");
+                fixture.CreateUi(); fixture.StartUi();
+                Check(fixture.Screen == "MainMenu" && fixture.Toast.activeSelf && fixture.ToastText.Contains("메인 화면"),
+                    "경기 중 종료 사유를 복귀 UI에 표시: " + reason);
+                Check(fixture.ToastText.Contains(reason == LobbyExitReason.HostLeft ? "방장이" : reason == LobbyExitReason.NetworkError ? "연결" : "파티에서 나와"),
+                    "공급자가 준 종료 사유 구분 유지: " + reason);
+                fixture.DestroyUi(); fixture.CreateUi(); fixture.StartUi();
+                Check(!fixture.Toast.activeSelf, "소비한 종료 안내는 재생성 때 반복하지 않음");
+            }
+        }
+        private static void CheckRebuiltExitRelay()
+        {
+            using var fixture = new Fixture(); fixture.CreateUi(); fixture.StartUi();
+            var previous = AttachTestLobby(fixture); fixture.DestroyUi();
+            PublishNotice(fixture.Services, LobbyExitReason.NetworkError);
+            var next = AttachTestLobby(fixture, true);
+            Check(SubscriberCount(previous, "LobbyExited") == 0 && SubscriberCount(next, "LobbyExited") == 1,
+                "정상 파티 복귀 시 새 코디네이터로 종료 구독 교체");
+            Check(!HasNotice(fixture.Services), "새 로비에서 지난 종료 안내 제거");
+            LobbyExitNoticeRelay.Ensure(fixture.Services); LobbyExitNoticeRelay.Ensure(fixture.Services);
+            Check(fixture.Services.GetComponents<LobbyExitNoticeRelay>().Length == 1 && SubscriberCount(next, "LobbyExited") == 1,
+                "화면 재생성으로 종료 구독 중복 없음");
+            var relay = fixture.Services.GetComponent<LobbyExitNoticeRelay>(); Invoke(relay, "OnDestroy");
+            Check(SubscriberCount(next, "LobbyExited") == 0 && SubscriberCount(fixture.Services, "LobbyAvailable") == 0 &&
+                SubscriberCount(fixture.Services, "LobbyRebuilt") == 0, "서비스 종료 시 중계 구독 모두 해제");
+        }
+        private static void CheckExitRelayIsolation()
+        {
+            // 같은 프로세스 안의 서비스 객체만 주입한다. 게임 창/러너를 여러 개 실행하지 않는다.
+            using var first = new Fixture(); LobbyExitNoticeRelay.Ensure(first.Services); var firstLobby = AttachTestLobby(first);
+            using var second = new Fixture(); LobbyExitNoticeRelay.Ensure(second.Services); var secondLobby = AttachTestLobby(second);
+            firstLobby.NotifyHostLeft(); secondLobby.NotifyDisconnected();
+            var firstArgs = new object[] { first.Services, default(LobbyExitReason) };
+            var secondArgs = new object[] { second.Services, default(LobbyExitReason) };
+            Check((bool)NoticeStore.GetMethod("TryConsume").Invoke(null, firstArgs) && (LobbyExitReason)firstArgs[1] == LobbyExitReason.HostLeft,
+                "첫 서비스의 HostLeft 유지");
+            Check((bool)NoticeStore.GetMethod("TryConsume").Invoke(null, secondArgs) && (LobbyExitReason)secondArgs[1] == LobbyExitReason.NetworkError,
+                "두 번째 서비스의 NetworkError 격리");
+        }
+        private static void CheckExitWithLobbyUi()
+        {
+            using var fixture = new Fixture(); fixture.CreateUi(); fixture.StartUi();
+            var lobby = AttachTestLobby(fixture);
+            // 실제 NetworkServices의 선행 종료 정리와 같은 상태로 맞춘 뒤 UI에 통보한다.
+            Set(fixture.Services, "_lobby", null); Set(fixture.Services, "_lobbyIsCurrentContext", false);
+            lobby.NotifyHostLeft();
+            Check(fixture.Toast.activeSelf && fixture.ToastText.Contains("방장이"), "살아 있는 로비 UI에는 즉시 안내");
+            Check(!HasNotice(fixture.Services), "즉시 표시 뒤 중계 저장소 중복 보류 제거");
+            fixture.DestroyUi(); fixture.CreateUi(); fixture.StartUi();
+            Check(fixture.Toast.activeSelf && fixture.ToastText.Contains("방장이"), "러너 정리로 UI가 교체돼도 안내 보존");
+            fixture.DestroyUi(); fixture.CreateUi(); fixture.StartUi();
+            Check(!fixture.Toast.activeSelf, "교체 화면에서 소비한 안내 재게시 없음");
         }
 
         private sealed class Fixture : IDisposable
@@ -267,6 +350,8 @@ namespace GetOut.UI.Editor
             public void Dispose()
             {
                 DestroyUi();
+                var relay = Services.GetComponent<LobbyExitNoticeRelay>();
+                if (relay != null) Invoke(relay, "OnDestroy");
                 typeof(NetworkServices).GetField("_instance", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, null);
                 UnityEngine.Object.DestroyImmediate(_serviceOwner);
             }
