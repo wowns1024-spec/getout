@@ -8,11 +8,16 @@
 | Combat/crossbow.wav | Shooting Sound (B.G.M) | 수면총 발사 |
 | Combat/electronic_01.wav | Shooting Sound (B.G.M) | 테이저 발사 |
 | Hit/card.wav | Shooting Sound (B.G.M) | 수면총 명중 |
-| Hit/electronic_02.wav | Shooting Sound (B.G.M) | 테이저 명중 |
 | Hit/face_hit_Large_20.wav | Free Deadly Kombat (Daniel SoundsGood) | 근접 피격 |
 | Hit/face_hit_Large_29.wav | Free Deadly Kombat (Daniel SoundsGood) | 근접 피격 |
 | Hit/face_hit_small_13.wav | Free Deadly Kombat (Daniel SoundsGood) | 근접 피격 |
 | Hit/face_hit_small_78.wav | Free Deadly Kombat (Daniel SoundsGood) | 근접 피격 |
+
+## 제자리 참조(이동하지 않음)
+
+| 경로 | 원본 팩 | 라이선스 | 용도 |
+|---|---|---|---|
+| Basic RPG Sounds/Audio/Electricity 3 | Basic RPG Sounds (Multiple Solutions) | Asset Store 표준 EULA | 테이저 명중. Disabled 지속 3초(WeaponSettings.disableSeconds)에 맞춘 길이 |
 
 퍼블리셔 페이지: B.G.M https://assetstore.unity.com/publishers/9381 · Daniel SoundsGood https://assetstore.unity.com/publishers/62212
 Shooting Sound 퍼블리셔 메모 원문: LICENSE-ShootingSound.txt
