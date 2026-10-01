@@ -8,17 +8,25 @@ namespace GetOut.Steam
     /// <b>Steam API 를 켜고 끄는 한 곳.</b> 성공 여부만 내고, 실패해도 던지지 않는다.
     ///
     /// <para>
-    /// ★ <b>이 어셈블리는 아무도 참조하지 않는다(T17 시점).</b> 패키지를 들이고 초기화가
-    /// 실제로 되는지까지가 이 단계의 범위다. <c>LocalIdentity.RegisterSteamSource</c> 로
-    /// 꽂는 배선은 다음 작업이고, 그때 부트스트랩이 이 타입을 부른다.
+    /// ★★ <b>부트스트랩에서 이 타입을 부르지 않는다.</b> 부르는 것은 같은 어셈블리의
+    /// <see cref="SteamLifecycle"/> 하나뿐이고, 그것이
+    /// <see cref="UnityEngine.RuntimeInitializeOnLoadMethod"/> 로 스스로 뜬다.
+    /// <b>이 어셈블리를 참조하는 asmdef 는 0개이며, 그것이 의도다</b> — 이유는 아래.
     /// </para>
     ///
     /// <para>
     /// ★ <b>플랫폼을 Editor·Windows64 로 좁혔다</b>(asmdef). 참조하는
     /// <c>com.rlabrecque.steamworks.net</c> 자체가 플랫폼 여섯으로 제한돼 있어서,
     /// 이쪽이 더 넓으면 제외된 플랫폼에서 참조가 끊겨 컴파일이 깨진다.
-    /// <b>나중에 이 어셈블리를 참조하는 쪽도 같은 제약을 받는다</b> — 부트스트랩에서
-    /// 부를 때 그 자리를 어떻게 가를지가 다음 작업의 숙제다.
+    /// <b>이 어셈블리를 참조하는 쪽은 같은 제약을 그대로 물려받는다</b> —
+    /// 부트스트랩이 이것을 부르면 부트스트랩이 Windows 전용이 된다.
+    /// 그래서 참조하지 않고 스스로 뜨는 쪽을 골랐다(T19). 제외된 플랫폼에서는
+    /// 어셈블리가 통째로 빠지므로 부를 사람도, 깨질 참조도 없다.
+    /// </para>
+    ///
+    /// <para>
+    /// <c>LocalIdentity.RegisterSteamSource</c> 로 신원을 꽂는 배선은 <b>아직 없다</b> — T20 이다.
+    /// 그것도 참조를 거꾸로 만들지 않는다. 이 어셈블리가 위층에 <b>등록</b>하는 방향이다.
     /// </para>
     /// </summary>
     public static class SteamRuntime
@@ -67,11 +75,24 @@ namespace GetOut.Steam
                     return false;
                 }
 
-                // ★ SteamAPI.RestartAppIfNecessary 는 부르지 않는다.
-                //   그것은 「Steam 으로 다시 띄워라」라고 프로세스를 갈아 치우는 호출이다.
-                //   에디터에서 부르면 에디터가 대상이 되고, 우리 개발·검증 절차는
-                //   창을 직접 띄우는 것이라(창마다 -identityName·-logFile) 그 재시작이
-                //   절차를 통째로 깬다. 출시 빌드에서 필요해지면 그때 따로 판단한다.
+                // ★ SteamAPI.RestartAppIfNecessary 는 부르지 않는다. 지금은.
+                //
+                //   ★★ 2026-10-01 정정 — 앞서 여기 적어 둔 이유가 틀렸었다.
+                //   「에디터에서 부르면 에디터가 재시작 대상이 되어 절차를 깬다」고 적었는데,
+                //   Steamworks 문서는 steam_appid.txt 가 있으면 이 호출이 무조건 거짓을
+                //   돌려준다고 적는다. 에디터는 프로젝트 뿌리의 그 파일을 보므로 무해하다.
+                //
+                //   ★ 실제로 위험한 쪽은 빌드다. Steamworks.NET 은 steam_appid.txt 를
+                //   빌드로 복사하지 않는다(고객에게 줄 파일이 아니라서다). 그래서 빌드에는
+                //   그 파일이 없고, 이 호출이 참을 돌려주며 steam://run/<AppID> 로 재시작한다.
+                //   ★★ 그리고 지금 AppID 는 480, 밸브의 SpaceWar 다 — 우리 게임이 아니라
+                //   남의 샘플이 뜬다. 증상이 「절차가 깨진다」보다 나쁘다.
+                //
+                //   켜는 조건은 둘이고 아직 하나도 안 찼다.
+                //     ① 진짜 AppID 를 받는다 (480 이 아니어야 한다)
+                //     ② 출시 빌드에서만 켠다. 검증용 3창 절차는 Steam 을 거치지 않는다
+                //   문서는 이 호출을 「highly recommended」로 적는다 — 안 켜면 Steam 으로
+                //   띄우지 않은 실행에서 오버레이와 앱 문맥이 없다. 출시 전에 다시 꺼낼 것.
                 _initialized = SteamAPI.Init();
 
                 if (_initialized == false)
@@ -99,6 +120,12 @@ namespace GetOut.Steam
         /// <summary>
         /// Steam API 를 끈다. <b>켜지 않았으면 아무것도 하지 않는다.</b>
         /// 켠 적 없이 <c>SteamAPI.Shutdown</c> 을 부르면 네이티브 쪽에서 터질 수 있다.
+        ///
+        /// <para>
+        /// ★ <b>성공했을 때도 한 줄 남긴다.</b> 조용히 성공하면 이 경로를 지났는지 영영 못 센다 —
+        /// 실제로 T19 검증에서 프로세스를 강제로 죽여 놓고 「끄기도 된다」고 적을 뻔했다.
+        /// 켜는 쪽에 로그가 있는데 끄는 쪽에 없으면 짝도 안 맞는다.
+        /// </para>
         /// </summary>
         public static void Shutdown()
         {
@@ -107,6 +134,7 @@ namespace GetOut.Steam
             try
             {
                 SteamAPI.Shutdown();
+                Debug.Log("[STEAM] 종료했습니다.");
             }
             catch (Exception exception)
             {
