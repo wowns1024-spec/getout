@@ -35,6 +35,11 @@ namespace GetOut.Interaction.Network
 
         public TrapKind Kind => (TrapKind)KindState;
 
+        // 발동음 — 종류마다 프리팹에 하나(바나나 미끄러짐, 블록 밟는 소리 등). 비워 두면 소리 없이 지나간다.
+        // 피해자 쪽 「당했다」 소리는 Player 층이 따로 낸다 — 이것은 함정 자리에서 나는 함정 자신의 소리다.
+        [SerializeField] private AudioClip _triggerClip;
+        private int _seenTriggerCount;
+
         private TrapRetrieveRule _retrieveRule;
         private float _armingRemaining = -1f;
         // 남는 함정의 경계 발동용 — 감지 범위 안에서 이미 터뜨린 도둑.
@@ -105,6 +110,8 @@ namespace GetOut.Interaction.Network
         // 바운스는 아직 날고 있는 사람의 천장 처리가 주인을 잃는다. 장부에서는 이미 지워졌으므로
         // (TrapGone) 기다리는 동안 다시 터지지는 않는다 — 연출만 마치고 사라지는 시체다.
         private float _despawnAtMatchSeconds = -1f;
+        // 마지막 발동 뒤 최소한 남는 시간 — 그 발동의 TriggerCount 가 클라이언트에 닿을 만큼(발동음).
+        private const float LastTriggerReplicateSeconds = 0.5f;
         private ITrapImpactDelay _impactDelay;
         private bool _impactDelayResolved;
 
@@ -236,6 +243,7 @@ namespace GetOut.Interaction.Network
             {
                 return;
             }
+            PlayTriggerSoundOnRise();
             int scene = gameObject.scene.handle;
             int localActor = ActorIds.From(Runner.LocalPlayer);
             bool localIsThief = Context != null && Context.TryGetRole(localActor, out PlayerRole role) && role == PlayerRole.Thief;
@@ -248,6 +256,23 @@ namespace GetOut.Interaction.Network
             float total = Context != null && Context.TrapCatalog.TryGet(Kind, out TrapDefinition definition) ? definition.ArmingSeconds : 0f;
             PlacedTrapsFeed.Set(scene, new PlacedTrapView(PlacementId, Kind, transform.position, transform.rotation, state,
                 ArmingRemainingState, total, OwnerActorId != 0 && OwnerActorId == localActor));
+        }
+
+        // 발동음(모든 피어). 발동은 Host 만 세므로(HostReportOverlap) 거기서 울리면 Host 에서만 들린다 —
+        // 연출 뷰들처럼 복제된 TriggerCount 가 <b>오른 것만</b> 센다. 한 프레임 옛 값으로 흔들려 1 → 0 → 1 을
+        // 오가도 다시 울리지 않는다(PunchMachineView 주석). 한 프레임에 둘이 올라도 한 번만 운다.
+        private void PlayTriggerSoundOnRise()
+        {
+            int count = TriggerCount;
+            if (count <= _seenTriggerCount)
+            {
+                return;
+            }
+            _seenTriggerCount = count;
+            if (_triggerClip != null && LocalSfx.TryGet(gameObject.scene.handle, out ISfxPlayer sfx))
+            {
+                sfx.Play3D(_triggerClip, transform.position);
+            }
         }
 
         // --- 회수 결과(TrapWorkFeed) ---
@@ -1315,6 +1340,8 @@ namespace GetOut.Interaction.Network
         {
             base.Spawned();
             EnsurePickupVolume();
+            // 늦게 들어온 피어가 이미 지난 발동의 소리를 몰아서 듣지 않게 지금 값에서 시작한다.
+            _seenTriggerCount = TriggerCount;
         }
 
         private void EnsurePickupVolume()
@@ -1597,6 +1624,10 @@ namespace GetOut.Interaction.Network
                 float linger = Context != null && Context.TrapCatalog.TryGet(Kind, out TrapDefinition def)
                     ? def.RearmSeconds
                     : 0f;
+                // 재무장이 없는 종류(블록·바나나·슬라임)도 잠깐은 남는다. 같은 틱에 사라지면 올린
+                // TriggerCount 가 어느 피어의 Render 에도 닿지 못해 <b>마지막 발동의 소리가 빠진다</b>
+                // (사용 한도 2 라 두 번 중 한 번이다). 장부에서는 이미 지워져 그동안 다시 터지지 않는다.
+                linger = Mathf.Max(linger, LastTriggerReplicateSeconds);
                 if (linger > 0f && Context != null)
                 {
                     _despawnAtMatchSeconds = Context.MatchElapsedSeconds + linger;
