@@ -28,6 +28,12 @@ namespace GetOut.Network
         /// <summary>시작에 성공한 러너. 실패한 러너는 Fusion 이 파괴하므로 여기에 남지 않는다.</summary>
         private NetworkRunner _activeRunner;
 
+        /// <summary>
+        /// 가장 최근 시작 시도에서 정해진 <b>이 피어 자신의</b> 표시 이름. 이미 잘려 있다.
+        /// 구할 수 없었으면 빈 문자열이다 — 대체 이름을 여기서 지어내지 않는다.
+        /// </summary>
+        private string _localDisplayName = string.Empty;
+
         /// <param name="createRunner">시도마다 새 러너를 만들어 주는 함수.</param>
         /// <param name="resolveSessionScene">
         /// 세션이 쓸 네트워크 씬을 돌려준다. 유효하지 않으면 씬을 지정하지 않는다.
@@ -48,6 +54,25 @@ namespace GetOut.Network
         /// <summary>현재 살아 있는 러너. 로비·게임 계층이 참조한다. 세션이 없으면 null 이다.</summary>
         public NetworkRunner ActiveRunner => _activeRunner;
 
+        /// <summary>
+        /// <b>이 피어 자신이 접속에 실어 보낸 표시 이름.</b> 이미 전선 길이로 잘려 있고,
+        /// 구하지 못했으면 빈 문자열이다.
+        ///
+        /// <para>
+        /// ★ <b>왜 밖에서 필요한가.</b> 받는 쪽은 남이 보낸 이름을
+        /// <c>NetworkRunner.GetPlayerConnectionToken</c> 으로 읽는데, <b>그 통로에
+        /// 자기 자신은 없다</b> — 문서가 「서버로 접속할 때 플레이어가 쓴 토큰」이라
+        /// 적어 두었고 Host 는 자기에게 접속하지 않는다. 그래서 명부에 자기 줄을 넣는
+        /// 자리(<c>NetworkServices</c>)가 이 값을 쓴다.
+        /// </para>
+        ///
+        /// <para>
+        /// <b>마지막 시도의 값이다.</b> 방 코드가 충돌하면 시작이 여러 번 불리고 그때마다
+        /// 다시 정해진다. 살아 있는 세션의 값과는 언제나 맞는다 — 성공한 시도가 마지막이다.
+        /// </para>
+        /// </summary>
+        public string LocalDisplayName => _localDisplayName;
+
         public Task<SessionStartOutcome> StartHostAsync(string sessionName)
             => StartAsync(GameMode.Host, sessionName);
 
@@ -66,48 +91,73 @@ namespace GetOut.Network
 
             // 이 피어의 신원을 여기서 정한다. 러너마다 한 번이다 — 한 프로세스에 러너가
             // 여럿일 수 있어(PeerMode.Multiple) 정적 단일 인스턴스로 두면 값이 겹친다.
-            //
-            // 지금은 로그로만 나간다. 아직 아무도 이 값을 소비하지 않으므로 이 변경으로
-            // 동작이 바뀌지 않는다. 이름을 실제로 싣는 것은 다음 작업이고, 그때
-            // StartGameArgs.ConnectionToken 이 여기에 붙는다.
             ILocalIdentitySource identity = LocalIdentity.CreateForPeer();
 
-            // ★ 아래 로그는 출시 빌드에서 컴파일에서 빠진다. 계측이지 제품 기능이 아니고,
-            //   이름과 식별자(나중에 SteamID)가 Player.log 에 평문으로 남기 때문이다.
-            //   그래서 신원을 눈으로 확인하려면 Development Build 로 구워야 한다.
+            // ★★ 구현체를 읽는 것을 감싼다. 이 try 는 출시 빌드에서도 일한다 —
+            //   전에는 아래 로그만 쓰려고 개발 빌드에서만 읽었지만, 이제 그 값이
+            //   접속 토큰에 실려 나간다.
             //
-            //   CreateForPeer 호출 자체는 출시 빌드에도 남긴다. 결과를 아직 쓰지 않지만
-            //   출시 경로에서도 같은 코드가 돌아야 하고, 다음 작업이 여기서 접속 토큰에 싣는다.
+            //   감싸는 이유는 사유를 지키기 위해서다. 여기서 예외가 나가면
+            //   SessionCoordinator 의 catch (Exception) 이 그것을 「네트워크 오류」로
+            //   바꿔 버린다 — 신원 문제가 네트워크 장애로 오진되고, 출시 빌드에서는
+            //   아래 로그도 빠져 있어 단서가 하나도 안 남는다.
+            //   Steam 래퍼는 클라이언트 부재·초기화 실패로 실제로 던질 수 있다.
             //
-            //   ★ 출시 빌드에서 무엇이 보이고 무엇이 안 보이는지:
-            //     보인다     Steam 신원을 못 쓴 경우 — LocalIdentity 가 경고를 남긴다(가드 밖)
-            //     안 보인다   정상 해석된 이름·식별자 — 이 아래 로그가 그것이고 빠진다
-            //   CreateForPeer 는 Steam 공급자의 예외를 안에서 삼키므로 여기로 던지지 않는다.
-            //   그 가드가 없으면 SessionCoordinator 의 catch 가 「네트워크 오류」로 바꿔 버린다.
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            // ★ 구현체를 읽는 것도 감싼다. 계측이 던지면 재려던 것을 깨뜨린다 —
-            //   여기서 예외가 나가면 SessionCoordinator 가 「네트워크 오류」로 바꾸고,
-            //   같은 빌드를 출시 구성으로 뽑으면 이 줄이 빠져 증상이 사라진다.
-            //   개발 빌드에서만 터지는 결함은 원인을 엉뚱한 데서 찾게 만든다.
-            //
-            //   ★ 세 값을 한 번씩만 읽는다. IsReady 를 세 번 읽으면 비동기 초기화가
-            //     중간에 끝났을 때 한 줄 안에서 서로 어긋난 값이 남는다.
-            string identityLine;
+            //   ★ 값마다 한 번씩만 읽는다. IsReady 를 여러 번 읽으면 비동기 초기화가
+            //     중간에 끝났을 때 서로 어긋난 값이 남는다 — 토큰에는 이름이 실렸는데
+            //     로그에는 「준비 안 됨」으로 찍히는 식이다.
+            bool identityReady = false;
+            string rawName = string.Empty;
+            string stableId = string.Empty;
+            string identityFailure = null;
 
             try
             {
-                bool identityReady = identity.IsReady;
-
-                identityLine = $"ready={(identityReady ? 1 : 0)}"
-                    + $" name={(identityReady ? identity.RawName : "-")}"
-                    + $" id={(identityReady ? identity.StableId : "-")}";
+                identityReady = identity.IsReady;
+                rawName = identityReady ? identity.RawName : string.Empty;
+                stableId = identityReady ? identity.StableId : string.Empty;
             }
             catch (Exception exception)
             {
-                identityLine = $"읽기 실패 — {exception.GetType().Name}: {exception.Message}";
+                identityFailure = $"{exception.GetType().Name}: {exception.Message}";
             }
 
-            Debug.Log($"[IDENTITY] {identityLine} source={identity.GetType().Name} mode={gameMode}");
+            // 전선 길이로 잘라 둔다. 명부에 오르는 값과 같은 규칙이어야 한다.
+            //
+            // ★ 비어 있어도 그대로 둔다. 대체 이름은 Host 가 정한다 — 여기서 지어내면
+            //   「이름을 못 구했다」와 「이름이 이것이다」가 Host 쪽에서 구분되지 않는다.
+            _localDisplayName = DisplayNameRules.Cut(rawName);
+
+            // ★ 자기 이름을 접속에 실어 보낸다. Host 는 OnPlayerJoined 시점에 이름이
+            //   있어야 하고, Fusion 이 그 시점에 같이 날라 주는 통로가 이것 하나다.
+            //
+            //   Host 자신도 싣는다. 쓰이지 않을 수 있지만(아래 참조) 두 모드의 인자를
+            //   가르지 않는 쪽이 낫다 — 가르면 「Host 일 때만 나는 결함」이 생긴다.
+            //
+            //   ★★ Host 자신의 토큰은 Fusion 이 들고 있지 않을 수 있다. 문서가
+            //      GetPlayerConnectionToken 을 「서버로 접속할 때 플레이어가 쓴 토큰의
+            //      사본」이라 적어 두었고, Host 는 자기에게 접속하지 않는다.
+            //      그래서 받는 쪽(NetworkServices.ResolveDisplayName)은 자기 자리를
+            //      토큰이 아니라 LocalDisplayName 에서 가져간다.
+            byte[] connectionToken = DisplayNameToken.Encode(_localDisplayName);
+
+            // ★ 아래 로그는 출시 빌드에서 컴파일에서 빠진다. 계측이지 제품 기능이 아니고,
+            //   이름과 식별자(Steam 에서는 SteamID)가 Player.log 에 평문으로 남기 때문이다.
+            //   그래서 신원을 눈으로 확인하려면 Development Build 로 구워야 한다.
+            //
+            //   ★ 출시 빌드에서 무엇이 보이고 무엇이 안 보이는지:
+            //     보인다     Steam 신원을 못 쓴 경우 — LocalIdentity 가 경고를 남긴다(가드 밖)
+            //     안 보인다   정상 해석된 이름·식별자 — 이 줄이 그것이고 빠진다
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            string identityLine = identityFailure != null
+                ? $"읽기 실패 — {identityFailure}"
+                : $"ready={(identityReady ? 1 : 0)} name={rawName} id={stableId}";
+
+            // ★ 토큰 바이트 수를 같이 찍는다. Fusion 문서에 접속 토큰 상한이 없어,
+            //   「우리가 얼마를 보냈나」를 우리가 기록해 둔다 (DisplayNameToken.MaxBytes).
+            Debug.Log($"[IDENTITY] {identityLine} cut={_localDisplayName}"
+                + $" token={(connectionToken == null ? 0 : connectionToken.Length)}B"
+                + $" source={identity.GetType().Name} mode={gameMode}");
 #endif
 
             // 방 코드를 세션 이름으로 그대로 쓴다. 별도 매핑 테이블을 두면 조회용 저장소가 필요해진다.
@@ -132,7 +182,12 @@ namespace GetOut.Network
 
                 // 접속 설정. null 이면 Fusion 이 전역 에셋을 그대로 쓴다.
                 // 여기서 넘기는 이유는 AppVersion 을 빌드 버전에 묶기 위해서다.
-                CustomPhotonAppSettings = BuildAppSettings()
+                CustomPhotonAppSettings = BuildAppSettings(),
+
+                // 자기 표시 이름. 이름이 없으면 null 이고, 그것이 Fusion 의 기본값(빈 토큰)이다.
+                //
+                // ★ Shared 모드에서는 안 쓰인다(Fusion 문서). 우리는 Host/Client 만 쓴다.
+                ConnectionToken = connectionToken
             });
 
             if (result.Ok == false)
