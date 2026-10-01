@@ -8,14 +8,19 @@ namespace GetOut.Network.Tests
     /// <see cref="DisplayNameRules.Cut"/> 의 표다.
     ///
     /// <para>
-    /// 이 함수가 막는 것은 하나다 — <b>전선(<c>NetworkString&lt;_32&gt;</c>)보다 긴 이름이
-    /// 올라가 Fusion 이 말없이 자르는 것.</b> Steam 이름은 최대 128 UTF-8 바이트라
-    /// 넘치는 이름이 실제로 온다.
+    /// 이 함수가 막는 것은 둘이다.
+    /// <list type="number">
+    /// <item><b>전선(<c>NetworkString&lt;_32&gt;</c>)보다 긴 이름이 올라가 Fusion 이
+    /// 말없이 자르는 것.</b> Steam 이름은 최대 128 UTF-8 바이트라 넘치는 이름이 실제로 온다.</item>
+    /// <item><b>제어문자가 명부에 오르는 것.</b> 로비 경로에는 그것을 버리는 자리가
+    /// 여기 말고 없다 — <c>ThiefHudView.Clean</c> 은 본게임 도둑 HUD 의 다른 타입을 다룬다.</item>
+    /// </list>
     /// </para>
     ///
     /// <para>
-    /// ★ 제어문자·리치텍스트·빈 이름 대체는 <b>여기서 보지 않는다.</b> UI 가 이미 하고 있고
-    /// 단언도 있다. 두 곳이 같은 일을 하면 어긋났을 때 어느 쪽이 맞는지 모르게 된다.
+    /// ★ 리치텍스트와 칸 넘침은 <b>여기서 보지 않는다.</b> 로비 이름 라벨이
+    /// <c>richText = false</c> 와 <c>Ellipsis</c> 로 이미 막는다.
+    /// 두 곳이 같은 일을 하면 어긋났을 때 어느 쪽이 맞는지 모르게 된다.
     /// </para>
     /// </summary>
     public class DisplayNameRulesTests
@@ -82,6 +87,50 @@ namespace GetOut.Network.Tests
 
             Assert.That(cut.EndsWith(Emoji), Is.True, "32번째 이모지가 통째로 들어간다");
             Assert.That(cut.Contains("뒤"), Is.False, "33번째는 버린다");
+        }
+
+        // ────────────────────────────────────────────────────────────
+        //  제어문자 — 로비 경로에서는 여기가 유일한 자리다
+        // ────────────────────────────────────────────────────────────
+
+        [TestCase("집\n주인", "집주인", TestName = "줄바꿈을 버린다")]
+        [TestCase("집\t주인", "집주인", TestName = "탭을 버린다")]
+        [TestCase("집\u0007주인", "집주인", TestName = "벨 문자를 버린다")]
+        [TestCase("\u0001집주인", "집주인", TestName = "앞에 붙은 것도 버린다")]
+        public void 제어문자를_버린다(string raw, string expected)
+        {
+            Assert.That(DisplayNameRules.Cut(raw), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void 제어문자뿐이면_빈_문자열이다()
+        {
+            Assert.That(DisplayNameRules.Cut("\u0001\u0002\u0003"), Is.Empty,
+                "부르는 쪽이 대체 이름으로 떨어진다");
+        }
+
+        /// <summary>
+        /// ★ 세고 나서 버리면 제어문자를 섞은 만큼 이름이 짧아진다.
+        /// <b>남긴 글자만 상한을 먹어야 한다.</b>
+        /// </summary>
+        [Test]
+        public void 버린_글자는_상한을_먹지_않는다()
+        {
+            // 「가\u0001」 를 40번 — 제어문자를 세면 20자에서 끊긴다.
+            string raw = Repeat("가\u0001", 40);
+
+            string cut = DisplayNameRules.Cut(raw);
+
+            Assert.That(cut, Is.EqualTo(Repeat("가", DisplayNameRules.MaxCodePoints)));
+        }
+
+        /// <summary>
+        /// ★ 제어문자가 공백을 막고 있으면 처음 <c>Trim</c> 이 그 공백에 닿지 못한다.
+        /// </summary>
+        [Test]
+        public void 제어문자_뒤에_가려졌던_공백도_뗀다()
+        {
+            Assert.That(DisplayNameRules.Cut("\u0001  집주인  \u0001"), Is.EqualTo("집주인"));
         }
 
         /// <summary>

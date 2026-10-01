@@ -3,15 +3,42 @@ using System.Text;
 namespace GetOut.Network
 {
     /// <summary>
-    /// <b>표시 이름을 전선에 실을 수 있는 길이로 자른다.</b> 이것 하나만 한다.
+    /// <b>표시 이름을 전선에 올릴 수 있는 꼴로 만든다.</b> 하는 일은 둘이다 —
+    /// <b>제어문자를 버리고, 길이로 자른다.</b>
     ///
     /// <para>
-    /// ★ <b>왜 길이만인가.</b> 이름을 다듬는 일은 네 가지인데 셋은 이미 UI 가 하고 있다 —
-    /// 리치텍스트 태그는 이름을 그리는 라벨마다 <c>richText = false</c> 로 막고,
-    /// 제어문자와 빈 이름은 <c>ThiefHudView.Clean</c> 이 버리고 대체하며, 칸 넘침은
-    /// <c>TextOverflowModes.Ellipsis</c> 가 줄인다. 그쪽은 단언까지 있다
-    /// (<c>SpectatorHudCheck</c> 의 「닉네임 태그 미해석·제어문자 제거」).
-    /// <b>여기서 또 하면 두 곳이 같은 일을 하고, 둘이 어긋나면 어느 쪽이 맞는지 모르게 된다.</b>
+    /// ★ <b>무엇을 여기서 하고 무엇을 안 하나.</b> 이름을 다듬는 일이 넷인데,
+    /// <b>소비자마다 누가 하는지가 다르다.</b> 로비 명부(<c>LobbyPlayerInfo</c>)를
+    /// 그리는 경로를 기준으로 세면 이렇다.
+    /// <list type="table">
+    /// <item><term>리치텍스트 태그</term><description>UI 가 막는다 —
+    /// <c>LobbyUiViewFactory</c> 가 이름 라벨에 <c>richText = false</c> 를 건다</description></item>
+    /// <item><term>칸 넘침</term><description>UI 가 줄인다 —
+    /// 같은 자리의 <c>TextOverflowModes.Ellipsis</c></description></item>
+    /// <item><term>빈 이름</term><description>부르는 쪽이 대체한다 —
+    /// <c>NetworkServices.ResolveDisplayName</c> 이 대체 이름으로 떨어진다</description></item>
+    /// <item><term>★ 제어문자</term><description><b>여기서 버린다</b></description></item>
+    /// </list>
+    /// </para>
+    ///
+    /// <para>
+    /// ★★ <b>제어문자를 여기로 가져온 이유.</b> 처음에는 「<c>ThiefHudView.Clean</c> 이
+    /// 이미 버린다」고 보고 뺐는데, <b>그것은 본게임 도둑 HUD 가 쓰는
+    /// <c>ThiefHudSnapshot</c> 의 이름이다.</b> 로비 명부를 그리는 경로
+    /// (<c>LobbyUiController</c> → <c>LobbyPlayerInfo.DisplayName</c>)는 그곳을 지나지 않는다.
+    /// <b>중복이 아니라 빈칸이었다.</b>
+    /// </para>
+    ///
+    /// <para>
+    /// 그리고 이 값은 <b>접속 토큰에서 온다</b> — 고친 클라이언트가 임의로 넣을 수 있고,
+    /// Host 가 그것을 전 피어 화면으로 복제한다. <b>신뢰 경계를 지나는 값은 경계에서 다듬는다.</b>
+    /// </para>
+    ///
+    /// <para>
+    /// <b>서식 문자(U+200B·U+202E 같은 것)는 버리지 않는다.</b> 같이 버리면
+    /// <c>U+200D</c>(ZWJ)가 함께 사라져 <b>가족 이모지 같은 연결 문자가 쪼개진다.</b>
+    /// 로비 이름 라벨은 <c>NoWrap</c> 에 고정 칸이라 서식 문자로 배치를 흔들 수 없다 —
+    /// 값에 비해 비용이 크다고 봤다.
     /// </para>
     ///
     /// <para>
@@ -38,12 +65,18 @@ namespace GetOut.Network
         public const int MaxCodePoints = 32;
 
         /// <summary>
-        /// 앞뒤 공백을 떼고 <see cref="MaxCodePoints"/> 개까지만 남긴다.
+        /// 앞뒤 공백을 떼고, 제어문자를 버리고, <see cref="MaxCodePoints"/> 개까지만 남긴다.
+        ///
+        /// <para>
+        /// ★ <b>세는 것은 남긴 글자다.</b> 버린 제어문자는 상한에 들어가지 않는다 —
+        /// 세고 나서 버리면 제어문자를 섞은 만큼 이름이 짧아진다.
+        /// </para>
         ///
         /// <para>
         /// <b>비어 있으면 빈 문자열을 돌려준다. 대체 이름을 만들지 않는다</b> —
         /// 무엇으로 대체할지는 부르는 쪽이 안다(호스트는 임시 이름을, 화면은 자기 문구를 쓴다).
         /// 여기서 정하면 그 선택이 두 곳으로 갈린다.
+        /// <b>제어문자만 있던 이름도 이 갈래로 떨어진다.</b>
         /// </para>
         /// </summary>
         public static string Cut(string raw)
@@ -53,21 +86,43 @@ namespace GetOut.Network
             string trimmed = raw.Trim();
 
             // 코드포인트를 센다. char 가 아니다 — 위 주석의 서로게이트 쌍 때문이다.
+            var kept = new StringBuilder(trimmed.Length);
             int taken = 0;
             int index = 0;
 
             while (index < trimmed.Length && taken < MaxCodePoints)
             {
+                char current = trimmed[index];
+
                 // 쌍이면 둘을 한 번에 넘긴다. 쌍의 앞글자만 남기고 끊는 일이 없어야 한다.
-                bool isPair = char.IsHighSurrogate(trimmed[index])
+                //
+                // ★ 쌍은 제어문자 검사를 거치지 않는다. 제어문자는 전부 기본 다국어 평면에
+                //   있어 쌍으로 들어올 수 없고, 서로게이트 하나만 떼어 IsControl 에 물으면
+                //   언제나 거짓이라 검사가 하는 일이 없다.
+                bool isPair = char.IsHighSurrogate(current)
                     && index + 1 < trimmed.Length
                     && char.IsLowSurrogate(trimmed[index + 1]);
 
-                index += isPair ? 2 : 1;
+                if (isPair)
+                {
+                    kept.Append(current).Append(trimmed[index + 1]);
+                    index += 2;
+                    taken++;
+                    continue;
+                }
+
+                index++;
+
+                // 버린 글자는 세지 않는다. 남긴 것만 상한을 먹는다.
+                if (char.IsControl(current)) { continue; }
+
+                kept.Append(current);
                 taken++;
             }
 
-            return index >= trimmed.Length ? trimmed : trimmed.Substring(0, index);
+            // ★ 한 번 더 뗀다. 제어문자가 공백을 막고 있었을 수 있다 —
+            //   "\u0001  집주인" 은 앞의 제어문자 때문에 처음 Trim 이 공백에 닿지 못한다.
+            return kept.ToString().Trim();
         }
 
         /// <summary>
