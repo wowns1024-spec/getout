@@ -200,7 +200,7 @@ namespace GetOut.Network
             if (result.Ok == false)
             {
                 // 실패한 러너는 Fusion 이 이미 정리했다. 참조를 들고 있지 않는다.
-                return ToOutcome(result.ShutdownReason);
+                return ToOutcome(result.ShutdownReason, result.ErrorMessage);
             }
 
             _activeRunner = runner;
@@ -380,7 +380,7 @@ namespace GetOut.Network
         /// Fusion 의 종료 사유를 세션 흐름이 아는 값으로 옮긴다.
         /// 각 사유의 의미는 Fusion.Runtime.xml 의 ShutdownReason 문서를 근거로 한다.
         /// </summary>
-        private static SessionStartOutcome ToOutcome(ShutdownReason reason)
+        private static SessionStartOutcome ToOutcome(ShutdownReason reason, string errorMessage)
         {
             switch (reason)
             {
@@ -460,7 +460,25 @@ namespace GetOut.Network
                 default:
                     // MaxCcuReached 매핑은 문서를 근거로 넣었을 뿐 실제로 관측한 적이 없다.
                     // 다른 사유로 온다면 새 값이 영영 발생하지 않으므로, 무엇으로 왔는지 남긴다.
-                    Debug.LogWarning($"[Session] 매핑되지 않은 종료 사유: {reason}");
+                    //
+                    // ★★ 사유 이름만으로는 모자란 갈래가 하나 생겼다 (2026-10-01).
+                    //   같은 UserID 로 같은 방에 두 번 들어가면 Photon 이 32746 으로 막는데,
+                    //   ShutdownReason 은 그냥 Error 라 이 줄이 「매핑되지 않은 종료 사유: Error」
+                    //   하나만 남긴다. 그래서 Photon 이 준 문장을 같이 찍는다 —
+                    //   거기에 코드와 UserID 가 들어 있다.
+                    //
+                    //   ★ 실측 (끊긴 뒤 다시 들어가기, 같은 -identityName)
+                    //     강제 종료 ~20초 뒤   막힘   32746 'UserId ... already joined'
+                    //     강제 종료 ~95초 뒤   들어감
+                    //   서버가 옛 액터를 놓을 때까지가 그 창이다. 정확한 폭은 재지 않았다.
+                    //
+                    //   ★ 밖으로는 NetworkError 그대로 내보낸다. SessionStartOutcome 은
+                    //     UI-Network 데이터 계약이라 값을 늘리면 UI 가 띄울 수 없는 분기가
+                    //     하나 는다 — InvalidRegion 을 그렇게 둔 것과 같은 이유다.
+                    //     ⚠️ 다만 InvalidRegion 과 달리 이쪽은 플레이어에게 실제로 일어난다.
+                    //     전용 안내가 필요한지는 UI 가 정할 일이라 따로 알린다.
+                    Debug.LogWarning($"[Session] 매핑되지 않은 종료 사유: {reason}"
+                        + (string.IsNullOrEmpty(errorMessage) ? "" : $" — {errorMessage}"));
                     return SessionStartOutcome.NetworkError;
             }
         }
