@@ -15,6 +15,9 @@
     tools\Build-Release.ps1 -Version 0.1.0
     tools\Build-Release.ps1 -Version 0.1.0 -Ref origin/Interaction/dev
 
+  -ProductName / -CompanyName 은 창 제목과 저장 폴더(AppData\LocalLow\<회사>\<제품>)가 된다.
+  이번 빌드에만 넣고 ProjectSettings 는 건드리지 않는다 — 팀의 개발 빌드·에디터 저장 경로는 그대로다.
+
   산출물은 <저장소 상위>\Builds\release\GetOut-<Version>\ 아래에 생긴다.
   같은 버전 폴더가 이미 있으면 덮어쓰지 않고 멈춘다.
 
@@ -23,6 +26,8 @@
 param(
     [Parameter(Mandatory = $true)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
     [string]$Ref = 'origin/main',
+    [string]$ProductName = 'GetOut',
+    [string]$CompanyName = 'GetOut',
     [string]$OutputRoot,
     [string]$WorktreePath,
     [string]$UnityPath
@@ -88,6 +93,8 @@ $Unity = Start-Process -FilePath $UnityPath -PassThru -NoNewWindow -ArgumentList
     '-executeMethod', 'ReleaseBuild.RunBatch',
     '-releaseOutput', "`"$Output`"",
     '-releaseVersion', $Version,
+    '-releaseProductName', "`"$ProductName`"",
+    '-releaseCompanyName', "`"$CompanyName`"",
     '-logFile', "`"$Log`""
 )
 $null = $Unity.Handle  # 핸들을 잡아 두지 않으면 5.1 에서 ExitCode 가 비어 나온다

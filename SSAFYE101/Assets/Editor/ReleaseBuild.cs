@@ -10,11 +10,13 @@ using UnityEngine;
 // 출시용 Windows 빌드. 직접 부르지 말고 tools/Build-Release.ps1 로 돌린다 —
 // 그쪽이 커밋된 상태 그대로의 작업 트리를 따로 만들어 로컬 전용 패키지(unity-mcp)가 섞이지 않게 한다.
 //   Unity.exe -batchmode -quit -projectPath <proj> -executeMethod ReleaseBuild.RunBatch
-//             -releaseOutput <빈 폴더> -releaseVersion <1.2.3> -logFile <log>
+//             -releaseOutput <빈 폴더> -releaseVersion <1.2.3>
+//             [-releaseProductName <창 제목·저장 폴더>] [-releaseCompanyName <저장 폴더>] -logFile <log>
 //
 // 개발 빌드와 다른 점
 // - Development·디버거·프로파일러 옵션 없음 → DEVELOPMENT_BUILD 로 잠긴 프로브·디버그 GUI·개발용 신원이 빠진다.
 // - 검사용 GETOUT_* 컴파일 기호가 프로젝트 설정에 남아 있으면 빌드하지 않는다.
+// - 버전·제품명·회사명은 이번 빌드에만 넣는다. 개발 빌드와 에디터의 저장 경로(persistentDataPath)는 그대로다.
 // - 산출물에서 배포하면 안 되는 것을 지우고(steam_appid.txt, *_DoNotShip), 섞이면 안 되는 것이 있으면 실패한다.
 public static class ReleaseBuild
 {
@@ -27,7 +29,8 @@ public static class ReleaseBuild
         int exitCode = 1;
         try
         {
-            Run(ReadArg("-releaseOutput"), ReadArg("-releaseVersion"));
+            Run(ReadArg("-releaseOutput"), ReadArg("-releaseVersion"),
+                ReadArg("-releaseProductName"), ReadArg("-releaseCompanyName"));
             exitCode = 0;
         }
         catch (Exception exception)
@@ -37,7 +40,7 @@ public static class ReleaseBuild
         EditorApplication.Exit(exitCode);
     }
 
-    private static void Run(string output, string version)
+    private static void Run(string output, string version, string productName, string companyName)
     {
         if (!Application.isBatchMode)
             throw new InvalidOperationException("배치 모드에서만 돌린다(tools/Build-Release.ps1).");
@@ -62,11 +65,15 @@ public static class ReleaseBuild
             throw new InvalidOperationException("검사용 컴파일 기호가 프로젝트 설정에 남아 있다: " + string.Join(";", testDefines));
 
         string previousVersion = PlayerSettings.bundleVersion;
+        string previousProduct = PlayerSettings.productName;
+        string previousCompany = PlayerSettings.companyName;
         BuildReport report;
         try
         {
             PlayerSettings.bundleVersion = version;
-            Debug.Log("[ReleaseBuild] " + PlayerSettings.productName + " " + version + " · 씬 " + string.Join(", ", scenes));
+            if (!string.IsNullOrEmpty(productName)) PlayerSettings.productName = productName;
+            if (!string.IsNullOrEmpty(companyName)) PlayerSettings.companyName = companyName;
+            Debug.Log("[ReleaseBuild] " + PlayerSettings.companyName + "/" + PlayerSettings.productName + " " + version + " · 씬 " + string.Join(", ", scenes));
             // Addressables(Localization 테이블) 콘텐츠는 설정의 Build Addressables on Player Build 로 함께 빌드된다.
             report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
@@ -78,8 +85,10 @@ public static class ReleaseBuild
         }
         finally
         {
-            // 작업 트리를 더럽히지 않는다. 버전은 이번 빌드에만 쓴다.
+            // 작업 트리를 더럽히지 않는다.
             PlayerSettings.bundleVersion = previousVersion;
+            PlayerSettings.productName = previousProduct;
+            PlayerSettings.companyName = previousCompany;
             AssetDatabase.SaveAssets();
         }
 
