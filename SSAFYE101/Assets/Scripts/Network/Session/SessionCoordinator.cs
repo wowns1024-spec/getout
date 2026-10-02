@@ -185,6 +185,30 @@ namespace GetOut.Network
         /// 생성 경로에서는 RoomNotFound·RoomFull·MatchInProgress 가 발생하지 않는다.
         /// RoomCodeTaken 은 재시도 상한까지 갔다는 뜻인데 계약에 표현할 자리가 없어
         /// NetworkError 로 둔다. 코드 공간이 넓어 실제로 도달할 일이 없다.
+        ///
+        /// <para>
+        /// ★★ <b>IdentityAlreadyInRoom 은 생성 경로에 ★ 도달하지 않는다. 쟀다</b>
+        /// (2026-10-02). 방 코드 생성기를 고정값으로 바꿔 충돌을 강제하고 같은
+        /// 식별자로 생성을 시도했더니, 자리가 <b>활성일 때도 비활성일 때도</b>
+        /// Photon 이 <c>ShutdownReason.GameIdAlreadyExists</c>(ErrorCode 32766)를
+        /// 돌려줬다. 그것은 <c>SessionStartOutcome.RoomCodeTaken</c> 으로 먼저 갈려
+        /// 위의 재시도 고리로 가고, <c>IdentityAlreadyInRoom</c> 판별이 들어 있는
+        /// 갈래까지 가지 않는다.
+        /// </para>
+        ///
+        /// <para>
+        /// ★ <b>왜 그 두 경우로 충분한가</b> — 생성 경로에서 「내 자리가 그 방에
+        /// 남아 있다」가 참이려면 <b>그 방이 존재해야 한다.</b> 두 조건은 항상 같이
+        /// 참이고, 방 존재 쪽이 이기는 것을 <b>충돌이 가장 센 경우</b>에서 봤다.
+        /// </para>
+        ///
+        /// <para>
+        /// ★ <b>안 본 것</b> — 두 기계와 다른 리전에서는 재지 않았다. 그리고 관측한
+        /// 것은 <b>결과의 순서</b>이지 서버 안의 검사 순서가 아니다. 생성 실패에
+        /// 32746·32749 가 보이면 여기를 다시 본다. 그때도 아래 삼항은 그것을
+        /// NetworkError 로 보낸다 — <c>CreateRoomFailure</c> 에 값을 더하지 않기로
+        /// 했기 때문이다 (2026-10-02 UI 합의).
+        /// </para>
         /// </summary>
         private static CreateRoomFailure ToCreateRoomFailure(SessionStartOutcome outcome)
             => outcome == SessionStartOutcome.ServiceCapacityReached
@@ -251,6 +275,14 @@ namespace GetOut.Network
                 // 서비스 전체 수용량 초과. 방 코드가 원인이 아니므로 유지하고, 잠시 뒤 같은 코드로 재시도할 수 있다.
                 case SessionStartOutcome.ServiceCapacityReached:
                     return new JoinRoomResult(JoinRoomFailure.ServiceCapacityReached, preserveRoomCode: true, canRetry: true);
+
+                // 같은 계정의 접속 정보가 이 방에 남아 있다. 방 코드는 맞으므로 유지하고,
+                // 잠시 뒤 같은 코드로 들어갈 수 있으므로 재시도도 의미가 있다.
+                //
+                // ★ RoomFull 과 플래그가 같지만 뜻이 다르다 — 그쪽은 남이 꽉 채운 것이고
+                //   이쪽은 내 자리가 남아 있는 것이다. 화면 문구가 갈려야 해서 값을 나눴다.
+                case SessionStartOutcome.IdentityAlreadyInRoom:
+                    return new JoinRoomResult(JoinRoomFailure.IdentityAlreadyInRoom, preserveRoomCode: true, canRetry: true);
 
                 // 생성 경로 전용 값이 참가 경로로 오면 계약상 표현할 자리가 없다. 연결 오류로 처리한다.
                 case SessionStartOutcome.RoomCodeTaken:
