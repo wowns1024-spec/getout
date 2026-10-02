@@ -3,11 +3,11 @@ using System.Text;
 namespace GetOut.Network
 {
     /// <summary>
-    /// <b>표시 이름을 전선에 올릴 수 있는 꼴로 만든다.</b> 하는 일은 둘이다 —
-    /// <b>제어문자를 버리고, 길이로 자른다.</b>
+    /// <b>표시 이름을 전선에 올릴 수 있는 꼴로 만든다.</b> 하는 일은 셋이다 —
+    /// <b>제어문자를 버리고, 짝 없는 서로게이트를 버리고, 길이로 자른다.</b>
     ///
     /// <para>
-    /// ★ <b>무엇을 여기서 하고 무엇을 안 하나.</b> 이름을 다듬는 일이 넷인데,
+    /// ★ <b>무엇을 여기서 하고 무엇을 안 하나.</b> 이름을 다듬는 일이 다섯인데,
     /// <b>소비자마다 누가 하는지가 다르다.</b> 로비 명부(<c>LobbyPlayerInfo</c>)를
     /// 그리는 경로를 기준으로 세면 이렇다.
     /// <list type="table">
@@ -18,6 +18,8 @@ namespace GetOut.Network
     /// <item><term>빈 이름</term><description>부르는 쪽이 대체한다 —
     /// <c>NetworkServices.ResolveDisplayName</c> 이 대체 이름으로 떨어진다</description></item>
     /// <item><term>★ 제어문자</term><description><b>여기서 버린다</b></description></item>
+    /// <item><term>★ 짝 없는 서로게이트</term><description><b>여기서 버린다</b> —
+    /// 안 버리면 <c>DisplayNameToken.Encode</c> 가 던진다</description></item>
     /// </list>
     /// </para>
     ///
@@ -65,7 +67,8 @@ namespace GetOut.Network
         public const int MaxCodePoints = 32;
 
         /// <summary>
-        /// 앞뒤 공백을 떼고, 제어문자를 버리고, <see cref="MaxCodePoints"/> 개까지만 남긴다.
+        /// 앞뒤 공백을 떼고, 제어문자와 짝 없는 서로게이트를 버리고,
+        /// <see cref="MaxCodePoints"/> 개까지만 남긴다.
         ///
         /// <para>
         /// ★ <b>세는 것은 남긴 글자다.</b> 버린 제어문자는 상한에 들어가지 않는다 —
@@ -115,6 +118,26 @@ namespace GetOut.Network
 
                 // 버린 글자는 세지 않는다. 남긴 것만 상한을 먹는다.
                 if (char.IsControl(current)) { continue; }
+
+                // ★★ 여기까지 온 서로게이트는 짝이 없는 것이다 — 위 분기가 쌍을 전부
+                //   가져갔으므로. 그 반쪽을 버린다.
+                //
+                //   ★ 바로 위 줄의 IsControl 로는 안 걸린다. 서로게이트의 유니코드 범주는
+                //   Surrogate 지 Control 이 아니다. 위 주석이 「물으면 언제나 거짓」이라
+                //   적어 둔 그 사실이, 쌍 분기에서는 「검사가 필요 없다」는 뜻이고
+                //   여기서는 ★ 「검사가 안 먹는다」는 뜻이다. 같은 사실의 결과가 반대다.
+                //
+                //   ★★ 안 버리면 무슨 일이 나나 (2026-10-02 !708 리뷰에서 나왔다).
+                //   DisplayNameToken.Encode 가 throwOnInvalidBytes: true 인 UTF8Encoding
+                //   으로 구워서 EncoderFallbackException 을 던지고, 그 예외가
+                //   FusionSessionBackend.StartAsync 의 try 밖에서 나가
+                //   SessionCoordinator 의 catch 에 잡혀 「네트워크 오류」가 된다.
+                //   ★ try 를 넓히지 않고 여기서 막는 이유는 Encode 가 언제나 Cut 을
+                //   먼저 부르기 때문이다 — 뿌리를 막으면 그 예외가 생길 수 없다.
+                //
+                //   그리고 LobbyPlayerInfo.DisplayName 의 「글자가 성하다」가
+                //   이것 없이는 거짓이다. 계약을 참으로 만드는 줄이다.
+                if (char.IsSurrogate(current)) { continue; }
 
                 kept.Append(current);
                 taken++;

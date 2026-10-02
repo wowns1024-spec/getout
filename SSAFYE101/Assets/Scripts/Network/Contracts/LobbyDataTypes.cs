@@ -18,8 +18,13 @@ namespace GetOut.Network
         /// <list type="bullet">
         /// <item><b>비어 있지 않다</b> — 이름을 못 구한 피어에는 대체 이름이 붙는다
         /// (<c>NetworkServices.ResolveDisplayName</c>)</item>
-        /// <item><b>32 코드포인트 이하이고 글자가 성하다</b> — 서로게이트 쌍을 가르지 않는다
-        /// (<see cref="DisplayNameRules"/>)</item>
+        /// <item><b>32 코드포인트 이하이고, 서로게이트 쌍을 가르지 않으며, 짝 없는
+        /// 서로게이트가 없다</b> (<see cref="DisplayNameRules"/>)
+        /// <para>★ 머리말을 「글자가 성하다」로 적었다가 2026-10-02 리뷰에서 거짓임이
+        /// 나왔다 — 쌍을 안 가르는 것과 들어온 반쪽을 치우는 것은 다른 일이고,
+        /// 그때는 뒤쪽을 아무도 하지 않았다. <b>보장은 하는 일만큼만 적는다.</b></para>
+        /// <para>★ 결합 문자는 보장하지 않는다. ZWJ 로 묶인 복합 이모지는 32번째
+        /// 코드포인트에서 묶음이 갈릴 수 있다 — 깨진 글자는 아니고 다른 그림이 된다.</para></item>
         /// <item><b>제어문자가 없다</b> — 같은 자리에서 버린다</item>
         /// </list>
         /// </para>

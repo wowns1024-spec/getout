@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Text;
 using GetOut.Network;
 using NUnit.Framework;
 
@@ -147,6 +148,93 @@ namespace GetOut.Network.Tests
 
             Assert.That(DisplayNameRules.Utf8ByteCount(cut), Is.LessThanOrEqualTo(128),
                 "32 코드포인트면 UTF-8 로도 128바이트를 넘지 않는다");
+        }
+
+        // ────────────────────────────────────────────────────────────
+        //  ★ 짝 없는 서로게이트 — 쌍이 아니라 「반쪽만 들어온」 경우다
+        //
+        //  쌍을 안 가르는 것과 반쪽을 버리는 것은 다른 일이다. 앞은 우리가
+        //  만들지 않겠다는 약속이고, 뒤는 ★ 들어온 것을 치우는 일이다.
+        //  !708 리뷰(2026-10-02)에서 뒤쪽이 비어 있는 것이 나왔다 —
+        //  반쪽은 쌍도 아니고 IsControl 도 거짓이라 그대로 통과했다.
+        // ────────────────────────────────────────────────────────────
+
+        /// <summary>쌍의 앞글자만. 뒤에 짝이 없다.</summary>
+        private const char LoneHigh = '\uD800';
+
+        /// <summary>쌍의 뒷글자만. 앞에 짝이 없다.</summary>
+        private const char LoneLow = '\uDC00';
+
+        [Test]
+        public void 짝_없는_high_서로게이트를_버린다()
+        {
+            Assert.That(DisplayNameRules.Cut(LoneHigh + "집주인"), Is.EqualTo("집주인"));
+        }
+
+        [Test]
+        public void 짝_없는_low_서로게이트를_버린다()
+        {
+            Assert.That(DisplayNameRules.Cut("집주인" + LoneLow), Is.EqualTo("집주인"));
+        }
+
+        /// <summary>
+        /// ★ 둘이 같이 성립해야 한다. 반쪽을 버리면서 온전한 쌍까지 버리면
+        /// 이모지가 든 이름이 조용히 망가진다.
+        /// </summary>
+        [Test]
+        public void 쌍은_그대로_두고_반쪽만_버린다()
+        {
+            string raw = Emoji + LoneHigh + "도둑";
+
+            Assert.That(DisplayNameRules.Cut(raw), Is.EqualTo(Emoji + "도둑"));
+        }
+
+        /// <summary>
+        /// ★ 순서가 중요하다. <c>high + low</c> 로 붙이면 그것은 <b>정상 쌍</b>이고
+        /// (U+D800 U+DC00 = U+10000) 버리면 안 된다. 처음에 그렇게 썼다가
+        /// 이 표가 실패해서 알았다 — <b>코드가 아니라 표가 틀린 것이었다.</b>
+        /// 반쪽만 둘을 만들려면 <c>low</c> 를 앞에 둔다.
+        /// </summary>
+        [Test]
+        public void 반쪽뿐이면_빈_문자열이다()
+        {
+            Assert.That(DisplayNameRules.Cut(LoneLow.ToString() + LoneHigh), Is.Empty,
+                "부르는 쪽이 대체 이름으로 떨어진다");
+        }
+
+        [Test]
+        public void 정상_쌍은_반쪽_취급하지_않는다()
+        {
+            // 위 표의 반례. 같은 두 글자를 ★ 순서만 바꾸면 버리면 안 되는 값이다.
+            string pair = LoneHigh.ToString() + LoneLow;
+
+            Assert.That(DisplayNameRules.Cut(pair), Is.EqualTo(pair),
+                "U+D800 U+DC00 은 U+10000 한 글자다");
+        }
+
+        [Test]
+        public void 버린_반쪽은_상한을_먹지_않는다()
+        {
+            // 제어문자와 같은 규칙이다. 버린 글자는 세지 않는다.
+            string raw = LoneHigh + Repeat("가", DisplayNameRules.MaxCodePoints);
+
+            Assert.That(DisplayNameRules.Cut(raw),
+                Is.EqualTo(Repeat("가", DisplayNameRules.MaxCodePoints)));
+        }
+
+        /// <summary>
+        /// ★★ 이 표가 보는 진짜 결과. <c>DisplayNameToken.Encode</c> 는 엄격한 UTF-8 로
+        /// 굽기 때문에 반쪽이 남아 있으면 <c>EncoderFallbackException</c> 을 던지고,
+        /// 그 예외가 <c>SessionCoordinator</c> 에서 「네트워크 오류」로 둔갑한다.
+        /// <b>여기서 버리면 그 경로가 아예 생기지 않는다.</b>
+        /// </summary>
+        [Test]
+        public void 잘라_낸_값은_엄격한_UTF8_로_구울_수_있다()
+        {
+            var strict = new UTF8Encoding(false, throwOnInvalidBytes: true);
+            string cut = DisplayNameRules.Cut(LoneHigh + "집주인" + LoneLow);
+
+            Assert.That(() => strict.GetBytes(cut), Throws.Nothing);
         }
     }
 }
