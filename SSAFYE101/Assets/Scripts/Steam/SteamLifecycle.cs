@@ -1,3 +1,4 @@
+using GetOut.Network;
 using Steamworks;
 using UnityEngine;
 
@@ -44,9 +45,11 @@ namespace GetOut.Steam
         ///
         /// <para>
         /// <c>BeforeSceneLoad</c> 를 쓰는 이유는 <b>세션이 서기 전에 끝나야</b> 하기 때문이다.
-        /// Steam 신원을 쓰게 되면 그것을 읽는 자리가 세션 시작 경로 위에 있고
-        /// (<c>FusionSessionBackend</c> 가 러너를 만들 때 신원을 묻는다),
-        /// 그때 Steam 이 아직 안 떠 있으면 조용히 개발용 신원으로 떨어진다.
+        /// ★ <b>이제 실제로 그렇다</b> — <c>FusionSessionBackend</c> 가 러너를 만들 때
+        /// 신원을 묻고(<c>LocalIdentity.CreateForPeer</c>), 그때 <see cref="SteamIdentitySource"/>
+        /// 가 아직 등록돼 있지 않으면 <b>조용히 개발용 신원으로 떨어진다.</b>
+        /// 방을 만들거나 참가하는 것은 사람이 버튼을 눌러야 하는 일이라 시점 차이가 넉넉하지만,
+        /// <b>이 순서가 그 여유를 만드는 유일한 근거다.</b>
         /// </para>
         ///
         /// <para>
@@ -74,6 +77,14 @@ namespace GetOut.Steam
                 // 사유는 SteamRuntime 이 이미 적었다. 여기서 또 적지 않는다.
                 return;
             }
+
+            // ★ 신원 등록을 펌프보다 먼저 한다. 둘은 서로를 필요로 하지 않는다 —
+            //   이름과 SteamID 는 바로 돌려받는 호출이라 콜백을 기다리지 않는다.
+            //   아래에서 오브젝트를 못 만들더라도 신원은 서 있는 쪽이 낫다.
+            //
+            //   ★ RegisterSteamSource 의 조건이 「Steam 초기화에 성공한 뒤에만」이고,
+            //     이 줄이 바로 그 자리다.
+            LocalIdentity.RegisterSteamSource(() => new SteamIdentitySource());
 
             // ★ 숨기지 않는다. 이 오브젝트가 DontDestroyOnLoad 에 보이는 것 자체가
             //   「Steam 이 켜졌다」는 신호다. 숨기면 꺼진 판과 켜진 판이 화면에서 같아 보이고,
@@ -111,6 +122,16 @@ namespace GetOut.Steam
         /// </para>
         ///
         /// <para>
+        /// ★★ <b>그 「깨끗한 상태」에 신원 등록도 들어간다.</b> 전에는 <c>Steam</c> 만 끄고
+        /// <c>LocalIdentity</c> 의 등록은 남겨 뒀다 — <c>Install</c> 의
+        /// <c>RegisterSteamSource</c> 와 짝이 맞지 않았다.
+        /// <b>지금은 domain reload 가 정적 상태를 통째로 날려 줘서 티가 안 난다.</b>
+        /// Enter Play Mode Options 에서 그것을 끄는 순간 다음 플레이에
+        /// 「이미 등록돼 있어 바꿉니다」 경고가 난다 (2026-10-02 <c>!708</c> 리뷰).
+        /// <b>켜는 곳과 끄는 곳의 개수를 맞춰 둔다 — 전제가 바뀌어도 안 깨지게.</b>
+        /// </para>
+        ///
+        /// <para>
         /// ★★ <b>종료 경로에서 Steam 을 쓰는 코드가 생기면 이 순서를 다시 본다.</b>
         /// 유니티는 같은 프레임의 <c>OnApplicationQuit</c>·<c>OnDestroy</c> 호출 순서를
         /// 보장하지 않는다. 다른 쪽(앞으로 붙을 Fusion 세션 정리·Steam 로비 나가기 등)이
@@ -121,6 +142,19 @@ namespace GetOut.Steam
         /// </summary>
         private void OnApplicationQuit()
         {
+            // ★ 끄기 전에 지운다. 짝을 맞추는 것이 전부이고, 순서는 읽는 사람을 위한 것이다 —
+            //   「켠 것을 끄고, 등록한 것을 지운다」가 역순으로 보이게 둔다.
+            //
+            //   ★★ 순서가 틀려도 사고는 안 난다. 처음에 「등록이 남아 있으면 내려간 Steam 을
+            //   부른다」고 적었는데 ★ 그런 일은 없다 — SteamRuntime.Shutdown 이
+            //   _initialized 를 내리고, FusionSessionBackend 가 IsReady 를 먼저 보고
+            //   거짓이면 RawName·StableId 를 아예 안 부른다. 안 재고 적은 위험이었다.
+            //
+            //   ★ 진짜 이유는 이것이다 — 등록이 남으면 다음 플레이에서
+            //   RegisterSteamSource 가 「이미 등록돼 있어 바꿉니다」 경고를 낸다.
+            //   (등록이 없으면 이 호출은 아무 일도 안 하고 바로 돌아간다.)
+            LocalIdentity.ClearSteamSource();
+
             SteamRuntime.Shutdown();
             _instance = null;
         }

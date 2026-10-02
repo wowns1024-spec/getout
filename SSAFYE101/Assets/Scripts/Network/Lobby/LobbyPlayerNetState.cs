@@ -22,11 +22,17 @@ namespace GetOut.Network
         public int Id;
 
         /// <summary>
-        /// Host 에서 sanitize 를 마친 표시 이름.
+        /// Host 가 정한 표시 이름. 자세한 보장은 <see cref="LobbyPlayerInfo.DisplayName"/> 에 있다.
         ///
         /// 32 자로 제한한다. Fusion 은 길이가 고정된 문자열만 복제할 수 있고,
         /// 크기가 곧 매 틱 나가는 양이라 무작정 키우지 않는다.
-        /// 넘치면 Fusion 이 잘라낸다. 이름 길이 제한은 Host 가 sanitize 할 때 이미 건다.
+        ///
+        /// <para>
+        /// ★ <b>넘치면 Fusion 이 말없이 잘라낸다 — 그래서 올리기 전에 우리가 먼저 자른다</b>
+        /// (<see cref="DisplayNameRules.MaxCodePoints"/>, 이 선언과 같은 수다).
+        /// <b>한쪽만 바꾸면 조용히 잘린다.</b> Fusion 이 자르면 서로게이트 쌍이 갈려
+        /// 깨진 글자가 남을 수 있고, 어디서 자를지를 우리가 정하지 못한다.
+        /// </para>
         /// </summary>
         public NetworkString<_32> DisplayName;
 

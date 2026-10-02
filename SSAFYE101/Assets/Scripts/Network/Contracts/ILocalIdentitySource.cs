@@ -47,9 +47,11 @@ namespace GetOut.Network
         /// </para>
         ///
         /// <para>
-        /// 화면에 나가는 값은 <c>LobbyPlayerInfo.DisplayName</c> 이고, 그쪽은
-        /// <b>「Host 에서 sanitize 를 마친 값」</b>으로 규정돼 있다. 이 속성과 그 속성의
-        /// 이름을 다르게 둔 것은 <b>정화 전과 후의 경계를 타입에서 보이게</b> 하려는 것이다.
+        /// 화면에 나가는 값은 <c>LobbyPlayerInfo.DisplayName</c> 이고, <b>그 사이에
+        /// <see cref="DisplayNameRules.Cut"/> 가 있다.</b> 이 속성과 그 속성의 이름을
+        /// 다르게 둔 것은 <b>그 경계를 타입에서 보이게</b> 하려는 것이다.
+        /// ★ 무엇이 걸러지고 무엇이 안 걸러지는지는 그쪽 선언에 적혀 있다 —
+        /// <b>Rich Text 태그는 Host 가 보지 않고 그리는 쪽이 막는다.</b>
         /// </para>
         /// </summary>
         string RawName { get; }
