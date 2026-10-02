@@ -1,4 +1,4 @@
-﻿
+﻿#if UNITY_EDITOR || DEVELOPMENT_BUILD
 using UnityEngine;
 
 namespace GetOut.Player.TestScene
@@ -33,3 +33,4 @@ namespace GetOut.Player.TestScene
         }
     }
 }
+#endif

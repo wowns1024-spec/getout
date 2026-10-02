@@ -1,4 +1,5 @@
-﻿// HealthSmokeTest.cs — Assets/Scripts/Player/TestScene/
+﻿#if UNITY_EDITOR || DEVELOPMENT_BUILD
+// HealthSmokeTest.cs — Assets/Scripts/Player/TestScene/
 // S15P21E101-92 검증용 — H: 자해 30 / J: 수면 3초 / K: 둔화 0.5×5초 / L: 조회 계약 로그
 using GetOut.Core;
 using GetOut.Player;
@@ -62,3 +63,4 @@ public class HealthSmokeTest : MonoBehaviour
         Debug.Log($"[Query] SpeedMultiplier: {target.CurrentSpeedMultiplier:F2}");
     }
 }
+#endif

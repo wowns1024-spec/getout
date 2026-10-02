@@ -132,6 +132,21 @@ MonoBehaviour:
   - {fileID: 6915389025797975891, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   trapWheelAction: {fileID: -5990704614097979062, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   settings: {fileID: 11400000, guid: 2149c53761b43cc4088fb8bca048b52b, type: 2}
+--- !u!114 &4433578025599098476
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2777249658496398403}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a07c0042871a8e347a6e24f7ec25f1a1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: GetOut.Player::GetOut.Player.PlayerLookController
+  cameraTransform: {fileID: 2897778211747757626}
+  thirdPersonCameraTransform: {fileID: 8688368275055828078}
+  settings: {fileID: 11400000, guid: 2149c53761b43cc4088fb8bca048b52b, type: 2}
 --- !u!114 &9000578250202027770
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -157,6 +172,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: a6e184681fc39c04d81017b1ea47ac02, type: 3}
     - {fileID: 8300000, guid: 8ed2fd5111179694282b20b3a548a4c8, type: 3}
     - {fileID: 8300000, guid: b08d1e39a8c3499418a9e111e95ed0ce, type: 3}
+    landClips: []
   - tag: Floor_Wood
     walkClips:
     - {fileID: 8300000, guid: 64cbde3e134056a4a88a7f8195abb2bf, type: 3}
@@ -168,6 +184,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: a6e184681fc39c04d81017b1ea47ac02, type: 3}
     - {fileID: 8300000, guid: 8ed2fd5111179694282b20b3a548a4c8, type: 3}
     - {fileID: 8300000, guid: b08d1e39a8c3499418a9e111e95ed0ce, type: 3}
+    landClips: []
   - tag: Floor_Grass
     walkClips:
     - {fileID: 8300000, guid: 827ba39e0979f984ea00ee0b1d8a2dda, type: 3}
@@ -179,6 +196,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 4a89b3c76fb3e4b42adf874888fd043d, type: 3}
     - {fileID: 8300000, guid: dfe0f48ff2a686941b316a8901cb17cf, type: 3}
     - {fileID: 8300000, guid: e6c25399d2be3ee469d773aed04e0e31, type: 3}
+    landClips: []
   - tag: Floor_Gravel
     walkClips:
     - {fileID: 8300000, guid: 7527218e26ba832438cbc65a6bec501e, type: 3}
@@ -190,6 +208,7 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 92b40eb003546bb4d9408bd75df66901, type: 3}
     - {fileID: 8300000, guid: e8dd8d602236bd540ab260f6285a3d79, type: 3}
     - {fileID: 8300000, guid: f13d580c9a7edc442a3c22f0caea5356, type: 3}
+    landClips: []
   - tag: Floor_Concrete
     walkClips:
     - {fileID: 8300000, guid: c42bdf8168656984b95cac20806c772d, type: 3}
@@ -201,27 +220,25 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 82f511ef93af12a45954562c4ec74fc0, type: 3}
     - {fileID: 8300000, guid: 5fd2a1f49a772e34d925ca451684ca32, type: 3}
     - {fileID: 8300000, guid: 16496b1085086324b86ebf1b30f4bf8e, type: 3}
+    landClips: []
   walkStepDistance: 2.2
   runStepDistance: 3
+  landVelocityThreshold: 3
+  exhaustedClips: []
+  exhaustedCooldown: 2
   attackSwingClip: {fileID: 7400000, guid: b25d4914b18445b2bb0f064c0ba81751, type: 2}
   panSwingClip: {fileID: 8300000, guid: 3085033eb809448c1aa04c41f2b036ae, type: 3}
   batSwingClip: {fileID: 8300000, guid: d4bf182ca8c5f4c459c03b1b229fe492, type: 3}
   knockedOutClip: {fileID: 8300000, guid: fdfd32ca1db8c4fd4a36e1417c8bd013, type: 3}
---- !u!114 &4433578025599098476
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2777249658496398403}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a07c0042871a8e347a6e24f7ec25f1a1, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: GetOut.Player::GetOut.Player.PlayerLookController
-  cameraTransform: {fileID: 2897778211747757626}
-  thirdPersonCameraTransform: {fileID: 8688368275055828078}
-  settings: {fileID: 11400000, guid: 2149c53761b43cc4088fb8bca048b52b, type: 2}
+  asleepHitClip: {fileID: 8300000, guid: a58e438b7cfa445498120af0e6169082, type: 3}
+  disabledHitClip: {fileID: 8300000, guid: 9dd13d61ad03c02479502703b57b7a4f, type: 3}
+  tranquilizerFireClip: {fileID: 8300000, guid: d9419ba0bfac1e84a95418ac5851caf6, type: 3}
+  taserFireClip: {fileID: 8300000, guid: a245ee5d75348c84a89ffb7992f1dc82, type: 3}
+  hitClips:
+  - {fileID: 8300000, guid: 0147661c12ea814488259f82d4a4aed8, type: 3}
+  - {fileID: 8300000, guid: e989cc91820b3eb429576404f338d14b, type: 3}
+  - {fileID: 8300000, guid: faf53b5b59d41a14e97c8858f4664122, type: 3}
+  - {fileID: 8300000, guid: e968c6ef8536cba4e98d5c8f4fdb9ccf, type: 3}
 --- !u!114 &526941750774876052
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -249,6 +266,97 @@ MonoBehaviour:
   - {fileID: -823976348402935742}
   - {fileID: 890159574344116476}
   ForceRemoteRenderTimeframe: 0
+--- !u!54 &8123456789012345601
+Rigidbody:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2777249658496398403}
+  serializedVersion: 5
+  m_Mass: 1
+  m_LinearDamping: 0
+  m_AngularDamping: 0
+  m_CenterOfMass: {x: 0, y: 0, z: 0}
+  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ImplicitCom: 1
+  m_ImplicitTensor: 1
+  m_UseGravity: 0
+  m_IsKinematic: 1
+  m_Interpolate: 0
+  m_Constraints: 126
+  m_CollisionDetection: 0
+--- !u!114 &8123456789012345602
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2777249658496398403}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f7684f04e649e84fb2ee1bc9fbee42d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _stateAuthorityChangeErrorCorrectionDelta: 0.15
+  _settings:
+    Shape: 1
+    IsTrigger: 0
+    Radius: 0.5
+    Height: 2
+    Extent: 0.035
+    ColliderLayer: 0
+    CollisionLayerMask:
+      serializedVersion: 2
+      m_Bits: 4294967295
+    Features: -1
+    InputAuthorityBehavior: 1
+    StateAuthorityBehavior: 1
+    ProxyInterpolationMode: 0
+    ForcePredictedLookRotation: 1
+    AllowClientTeleports: 0
+    Processors:
+    - {fileID: 8123456789012345603}
+    - {fileID: 561824206424634091, guid: 68c4081a63f1dfd469da9c95bea22158, type: 3}
+    - {fileID: 8306782452827789390, guid: 6d976f9777012db4aa55e7e6b1991afe, type: 3}
+    MaxPenetrationSteps: 8
+    CCDRadiusMultiplier: 0.75
+    AntiJitterDistance: {x: 0.025, y: 0.01}
+    PredictionCorrectionSpeed: 30
+    NetworkedInteractions: 8
+    CompressNetworkPosition: 0
+    ForceSingleOverlapQuery: 0
+    SuppressConvexMeshColliders: 0
+--- !u!114 &8123456789012345603
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2777249658496398403}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e3a6d4c1b5f6a8c0d7e2f3a4b5c6d7e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  KinematicSpeed: 6
+  JumpMultiplier: 1
+  Gravity: {x: 0, y: 0, z: 0}
+  RelativePriority: 0
+  MaxGroundAngle: 45
+  DynamicGroundFriction: 8
+  KinematicGroundAcceleration: 100
+  KinematicGroundFriction: 60
+  DynamicAirFriction: 2
+  KinematicAirAcceleration: 5
+  KinematicAirFriction: 2
 --- !u!114 &-2077922930802831361
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -285,6 +393,7 @@ MonoBehaviour:
     mesh: {fileID: 3899179701337655370, guid: cbcf510f955848d9998b265d20cfd60d, type: 3}
   homeownerBaseHealth: 140
   homeownerHealthPerExtraPlayer: 20
+  _LastIncapacitationSource: 0
 --- !u!114 &-3545032080813394412
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -328,9 +437,11 @@ MonoBehaviour:
   _BasicWeaponItemIdState: 0
   _BasicWeaponKindState: 0
   _BasicWeaponAmmoState: 0
+  _BasicWeaponMaxAmmoState: 0
   _FreeSlotItemIdState: 0
   _FreeSlotKindState: 0
   _FreeSlotAmmoState: 0
+  _FreeSlotMaxAmmoState: 0
   _CeilingPassing:
     RawValue: 0
   _PassBandMinY: 0
@@ -881,94 +992,3 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8660510250553561282, guid: 1f201ea586d14d1b8f8051958182a69d, type: 3}
   m_PrefabInstance: {fileID: 1549392681864591022}
   m_PrefabAsset: {fileID: 0}
---- !u!54 &8123456789012345601
-Rigidbody:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2777249658496398403}
-  serializedVersion: 5
-  m_Mass: 1
-  m_LinearDamping: 0
-  m_AngularDamping: 0
-  m_CenterOfMass: {x: 0, y: 0, z: 0}
-  m_InertiaTensor: {x: 1, y: 1, z: 1}
-  m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ImplicitCom: 1
-  m_ImplicitTensor: 1
-  m_UseGravity: 0
-  m_IsKinematic: 1
-  m_Interpolate: 0
-  m_Constraints: 126
-  m_CollisionDetection: 0
---- !u!114 &8123456789012345602
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2777249658496398403}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2f7684f04e649e84fb2ee1bc9fbee42d, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
-  _stateAuthorityChangeErrorCorrectionDelta: 0.15
-  _settings:
-    Shape: 1
-    IsTrigger: 0
-    Radius: 0.5
-    Height: 2
-    Extent: 0.035
-    ColliderLayer: 0
-    CollisionLayerMask:
-      serializedVersion: 2
-      m_Bits: 4294967295
-    Features: -1
-    InputAuthorityBehavior: 1
-    StateAuthorityBehavior: 1
-    ProxyInterpolationMode: 0
-    ForcePredictedLookRotation: 1
-    AllowClientTeleports: 0
-    Processors:
-    - {fileID: 8123456789012345603}
-    - {fileID: 561824206424634091, guid: 68c4081a63f1dfd469da9c95bea22158, type: 3}
-    - {fileID: 8306782452827789390, guid: 6d976f9777012db4aa55e7e6b1991afe, type: 3}
-    MaxPenetrationSteps: 8
-    CCDRadiusMultiplier: 0.75
-    AntiJitterDistance: {x: 0.025, y: 0.01}
-    PredictionCorrectionSpeed: 30
-    NetworkedInteractions: 8
-    CompressNetworkPosition: 0
-    ForceSingleOverlapQuery: 0
-    SuppressConvexMeshColliders: 0
---- !u!114 &8123456789012345603
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2777249658496398403}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9e3a6d4c1b5f6a8c0d7e2f3a4b5c6d7e, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
-  KinematicSpeed: 6
-  JumpMultiplier: 1
-  Gravity: {x: 0, y: 0, z: 0}
-  RelativePriority: 0
-  MaxGroundAngle: 45
-  DynamicGroundFriction: 8
-  KinematicGroundAcceleration: 100
-  KinematicGroundFriction: 60
-  DynamicAirFriction: 2
-  KinematicAirAcceleration: 5
-  KinematicAirFriction: 2
