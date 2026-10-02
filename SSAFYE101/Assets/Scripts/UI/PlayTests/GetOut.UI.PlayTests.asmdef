@@ -1,0 +1,28 @@
+{
+  "name": "GetOut.UI.PlayTests",
+  "rootNamespace": "GetOut.Tests",
+  "references": [
+    "GetOut.UI",
+    "GetOut.Core",
+    "Unity.InputSystem",
+    "Unity.Localization",
+    "Unity.TextMeshPro",
+    "GetOut.Network",
+    "UnityEngine.UI",
+    "UnityEngine.TestRunner",
+    "Unity.InputSystem.TestFramework"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

@@ -656,6 +656,11 @@ MonoBehaviour:
     m_Localized: Select trap
     m_Metadata:
       m_Items: []
+  - m_Id: 766927375290368
+    m_Localized: This account still has connection information in this room. Check
+      other running game windows, or wait a moment and try again.
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []
