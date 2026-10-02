@@ -142,8 +142,16 @@ namespace GetOut.Steam
         /// </summary>
         private void OnApplicationQuit()
         {
-            // ★ 끄기 전에 지운다. 순서가 앞인 이유 — 등록이 남아 있는 동안 누가
-            //   신원을 만들면 그 공급자가 ★ 이미 내려간 Steam 을 부른다.
+            // ★ 끄기 전에 지운다. 짝을 맞추는 것이 전부이고, 순서는 읽는 사람을 위한 것이다 —
+            //   「켠 것을 끄고, 등록한 것을 지운다」가 역순으로 보이게 둔다.
+            //
+            //   ★★ 순서가 틀려도 사고는 안 난다. 처음에 「등록이 남아 있으면 내려간 Steam 을
+            //   부른다」고 적었는데 ★ 그런 일은 없다 — SteamRuntime.Shutdown 이
+            //   _initialized 를 내리고, FusionSessionBackend 가 IsReady 를 먼저 보고
+            //   거짓이면 RawName·StableId 를 아예 안 부른다. 안 재고 적은 위험이었다.
+            //
+            //   ★ 진짜 이유는 이것이다 — 등록이 남으면 다음 플레이에서
+            //   RegisterSteamSource 가 「이미 등록돼 있어 바꿉니다」 경고를 낸다.
             //   (등록이 없으면 이 호출은 아무 일도 안 하고 바로 돌아간다.)
             LocalIdentity.ClearSteamSource();
 
