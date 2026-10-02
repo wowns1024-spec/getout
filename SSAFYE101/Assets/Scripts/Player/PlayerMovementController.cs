@@ -459,9 +459,12 @@ namespace GetOut.Player
             int missing = GetOut.Network.LastInputCache.MissingTicks - _probeMissingBase;
             _probeMissingBase = GetOut.Network.LastInputCache.MissingTicks;
             double rtt = Runner.GetPlayerRtt(Runner.LocalPlayer);
-            Debug.Log(string.Format("[NetProbe] {0} tick={1} rtt={2:F0}ms errMax={3:F3}m corr>5cm={4}/{5}f missingTicks={6} hitches={7} longest={8:F0}ms pos={9}",
+            // 화면 yaw(ApplyRenderLook 이 몸에 놓은 각도) − 이동 yaw(KCC 가 이번 틱 이동에 쓴 각도). 돌리는 중엔 프레임과 틱 차이로
+            // 몇 도 생기지만, 멈춰 있는데 0 이 아니면 카메라와 WASD 방향이 어긋난 것이다(2026-10-02 참가자 화면 스폰 각도 어긋남).
+            float lookGap = Mathf.DeltaAngle(kcc.FixedData.TransformRotation.eulerAngles.y, transform.eulerAngles.y);
+            Debug.Log(string.Format("[NetProbe] {0} tick={1} rtt={2:F0}ms errMax={3:F3}m corr>5cm={4}/{5}f missingTicks={6} hitches={7} longest={8:F0}ms pos={9} lookGap={10:F1}",
                 HasStateAuthority ? "host" : "client", Runner.Tick.Raw, rtt * 1000.0, _probeErrMax, _probeCorrections, _probeFrames, missing,
-                _probeHitches, _probeLongestFrame * 1000f, transform.position.ToString("F2")));
+                _probeHitches, _probeLongestFrame * 1000f, transform.position.ToString("F2"), lookGap));
             _probeErrMax = 0f; _probeCorrections = 0; _probeFrames = 0; _probeHitches = 0; _probeLongestFrame = 0f;
         }
 

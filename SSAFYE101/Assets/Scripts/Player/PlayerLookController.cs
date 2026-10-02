@@ -72,6 +72,7 @@ namespace GetOut.Player
         private bool hasLastRest;
 
         private PlayerHealthController health;
+        private PlayerInputAdapter inputAdapter;   // 내 아바타의 것 — 절대 시선의 출발점을 여기에 직접 맞춘다
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         private bool devFocusHeld;
 #endif
@@ -111,7 +112,8 @@ namespace GetOut.Player
             isMyAvatar = Object.HasInputAuthority;
             if (isMyAvatar)
             {
-                PlayerInputAdapter.SeedLook(Yaw, Pitch);   // 절대 시선의 출발점을 스폰 각도에 맞춘다
+                inputAdapter = GetComponent<PlayerInputAdapter>();
+                inputAdapter?.Seed(Yaw, Pitch);   // 절대 시선의 출발점을 스폰 각도에 맞춘다
             }
             mySceneHandle = gameObject.scene.handle;   // -306: 파괴 후에도 쓸 수 있게 미리 저장
 
@@ -215,7 +217,7 @@ namespace GetOut.Player
                     }
                     else if (isMyAvatar && Runner.IsForward)
                     {
-                        PlayerInputAdapter.SeedLook(Yaw, Pitch);
+                        inputAdapter?.Seed(Yaw, Pitch);
                     }
                 }
                 else
