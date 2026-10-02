@@ -34,7 +34,11 @@ foreach ($platform in @('EditMode', 'PlayMode')) {
         '-runTests', '-testPlatform', $platform, '-assemblyNames', $assembly,
         '-testResults', ('"' + $xmlPath + '"'), '-logFile', ('"' + $logPath + '"'))
     Write-Host "$platform UI 검사 실행: $assembly"
-    $process = Start-Process -FilePath $unityExecutable -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
+    # Start-Process -Wait는 하위 보조 프로세스까지 기다려 Editor 종료 후에도 멈출 수 있다.
+    # 검사 결과를 기록한 Unity 본체의 종료만 기다린다.
+    $process = Start-Process -FilePath $unityExecutable -ArgumentList $arguments -WindowStyle Hidden -PassThru
+    $process.WaitForExit()
+    $process.Refresh()
     $problems = @()
     $total = 0
     $passed = 0
