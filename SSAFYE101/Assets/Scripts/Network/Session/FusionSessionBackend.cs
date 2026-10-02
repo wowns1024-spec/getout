@@ -380,6 +380,24 @@ namespace GetOut.Network
         /// Fusion 의 종료 사유를 세션 흐름이 아는 값으로 옮긴다.
         /// 각 사유의 의미는 Fusion.Runtime.xml 의 ShutdownReason 문서를 근거로 한다.
         /// </summary>
+        /// <summary>
+        /// <b>같은 UserID 가 이 방에 ★ 활성으로 남아 있다.</b> 다른 창이 실제로 접속
+        /// 중이거나, 강제 종료 직후라 서버가 아직 끊긴 줄 모르는 경우다.
+        /// <code>Join failed: UserId '…' already joined the specified game (JoinMode=0).</code>
+        /// </summary>
+        private const int AlreadyJoinedErrorCode = 32746;
+
+        /// <summary>
+        /// <b>같은 UserID 의 자리가 ★ 비활성으로 남아 있다.</b> <b>정상 종료 뒤</b>에 온다.
+        /// <code>Found inactive UserId '…', but not rejoining (JoinMode=0).</code>
+        /// <para>
+        /// ★ 「not rejoining」은 <b>우리가 재참가로 묻지 않았다</b>는 뜻이다. 그 길은
+        /// Fusion 이 열어 두지 않았다(세션 시작 인자에 JoinMode 가 없다) —
+        /// <b>지금은 안내로 덮고, 재접속을 제대로 다룰 때 다시 본다.</b>
+        /// </para>
+        /// </summary>
+        private const int InactiveUserErrorCode = 32749;
+
         private static SessionStartOutcome ToOutcome(ShutdownReason reason, string errorMessage)
         {
             switch (reason)
@@ -493,6 +511,19 @@ namespace GetOut.Network
                     //     그 안에 가짜 표식을 심을 수 있다. ★ 끝에서 읽는다 —
                     //     가진 표본 여섯에서 코드가 있는 것은 전부 그 토큰으로 끝났고,
                     //     "Connection Refused" 처럼 ★ 아예 없는 것도 있다.
+
+                    // ★★ 사유 이름이 Error 하나인데 그 안에 서로 다른 사유가 들어 있다.
+                    //   숫자 코드를 담은 필드가 없어 ★ 문장 끝에서 읽는다 —
+                    //   왜 「포함」이 아니라 「끝」인지는 PhotonErrorCode 주석에 있다
+                    //   (그 문장이 ★ 클라가 주장하는 UserID 를 품기 때문이다).
+                    //
+                    //   ★ 못 읽으면 그냥 아래로 떨어진다. SDK 가 형식을 바꿔도
+                    //   「모르는 실패」로 가지 ★ 엉뚱한 안내로 가지 않는다.
+                    if (PhotonErrorCode.TryReadTrailing(errorMessage, out int photonCode)
+                        && (photonCode == AlreadyJoinedErrorCode || photonCode == InactiveUserErrorCode))
+                    {
+                        return SessionStartOutcome.IdentityAlreadyInRoom;
+                    }
 
                     // ★ 출시 빌드에서는 ★ 사유 이름만 남긴다 (2026-10-02 리뷰 3번).
                     //   errorMessage 에 Photon 이 UserID 를 그대로 박는데, Steam 경로에서

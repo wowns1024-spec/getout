@@ -252,6 +252,14 @@ namespace GetOut.Network
                 case SessionStartOutcome.ServiceCapacityReached:
                     return new JoinRoomResult(JoinRoomFailure.ServiceCapacityReached, preserveRoomCode: true, canRetry: true);
 
+                // 같은 계정의 접속 정보가 이 방에 남아 있다. 방 코드는 맞으므로 유지하고,
+                // 잠시 뒤 같은 코드로 들어갈 수 있으므로 재시도도 의미가 있다.
+                //
+                // ★ RoomFull 과 플래그가 같지만 뜻이 다르다 — 그쪽은 남이 꽉 채운 것이고
+                //   이쪽은 내 자리가 남아 있는 것이다. 화면 문구가 갈려야 해서 값을 나눴다.
+                case SessionStartOutcome.IdentityAlreadyInRoom:
+                    return new JoinRoomResult(JoinRoomFailure.IdentityAlreadyInRoom, preserveRoomCode: true, canRetry: true);
+
                 // 생성 경로 전용 값이 참가 경로로 오면 계약상 표현할 자리가 없다. 연결 오류로 처리한다.
                 case SessionStartOutcome.RoomCodeTaken:
                 case SessionStartOutcome.NetworkError:
