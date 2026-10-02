@@ -377,10 +377,6 @@ namespace GetOut.Network
         }
 
         /// <summary>
-        /// Fusion 의 종료 사유를 세션 흐름이 아는 값으로 옮긴다.
-        /// 각 사유의 의미는 Fusion.Runtime.xml 의 ShutdownReason 문서를 근거로 한다.
-        /// </summary>
-        /// <summary>
         /// <b>같은 UserID 가 이 방에 ★ 활성으로 남아 있다.</b> 다른 창이 실제로 접속
         /// 중이거나, 강제 종료 직후라 서버가 아직 끊긴 줄 모르는 경우다.
         /// <code>Join failed: UserId '…' already joined the specified game (JoinMode=0).</code>
@@ -398,6 +394,10 @@ namespace GetOut.Network
         /// </summary>
         private const int InactiveUserErrorCode = 32749;
 
+        /// <summary>
+        /// Fusion 의 종료 사유를 세션 흐름이 아는 값으로 옮긴다.
+        /// 각 사유의 의미는 Fusion.Runtime.xml 의 ShutdownReason 문서를 근거로 한다.
+        /// </summary>
         private static SessionStartOutcome ToOutcome(ShutdownReason reason, string errorMessage)
         {
             switch (reason)

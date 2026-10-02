@@ -185,6 +185,16 @@ namespace GetOut.Network
         /// 생성 경로에서는 RoomNotFound·RoomFull·MatchInProgress 가 발생하지 않는다.
         /// RoomCodeTaken 은 재시도 상한까지 갔다는 뜻인데 계약에 표현할 자리가 없어
         /// NetworkError 로 둔다. 코드 공간이 넓어 실제로 도달할 일이 없다.
+        ///
+        /// <para>
+        /// ★★ <b>IdentityAlreadyInRoom 은 「안 난다」가 아니라 ★ 「재지 않았다」이다.</b>
+        /// 참가 경로에서만 관측했고 생성 경로에서는 한 번도 못 봤다. 다만 <b>방 코드가
+        /// 충돌해 이미 자기가 들어가 있는 방을 다시 만들려는 경우</b>에 날 수 있어
+        /// <b>없다고 단정하지 않는다.</b> 지금은 아래 삼항이 그것을 NetworkError 로
+        /// 보낸다 — <c>CreateRoomFailure</c> 에 값을 더하지 않기로 했기 때문이다
+        /// (2026-10-02 UI 합의).
+        /// <b>생성 경로에서 실제로 관측되면 여기를 다시 본다.</b>
+        /// </para>
         /// </summary>
         private static CreateRoomFailure ToCreateRoomFailure(SessionStartOutcome outcome)
             => outcome == SessionStartOutcome.ServiceCapacityReached
