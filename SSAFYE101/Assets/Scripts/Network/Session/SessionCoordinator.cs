@@ -187,13 +187,27 @@ namespace GetOut.Network
         /// NetworkError 로 둔다. 코드 공간이 넓어 실제로 도달할 일이 없다.
         ///
         /// <para>
-        /// ★★ <b>IdentityAlreadyInRoom 은 「안 난다」가 아니라 ★ 「재지 않았다」이다.</b>
-        /// 참가 경로에서만 관측했고 생성 경로에서는 한 번도 못 봤다. 다만 <b>방 코드가
-        /// 충돌해 이미 자기가 들어가 있는 방을 다시 만들려는 경우</b>에 날 수 있어
-        /// <b>없다고 단정하지 않는다.</b> 지금은 아래 삼항이 그것을 NetworkError 로
-        /// 보낸다 — <c>CreateRoomFailure</c> 에 값을 더하지 않기로 했기 때문이다
-        /// (2026-10-02 UI 합의).
-        /// <b>생성 경로에서 실제로 관측되면 여기를 다시 본다.</b>
+        /// ★★ <b>IdentityAlreadyInRoom 은 생성 경로에 ★ 도달하지 않는다. 쟀다</b>
+        /// (2026-10-02). 방 코드 생성기를 고정값으로 바꿔 충돌을 강제하고 같은
+        /// 식별자로 생성을 시도했더니, 자리가 <b>활성일 때도 비활성일 때도</b>
+        /// Photon 이 <c>ShutdownReason.GameIdAlreadyExists</c>(ErrorCode 32766)를
+        /// 돌려줬다. 그것은 <c>SessionStartOutcome.RoomCodeTaken</c> 으로 먼저 갈려
+        /// 위의 재시도 고리로 가고, <c>IdentityAlreadyInRoom</c> 판별이 들어 있는
+        /// 갈래까지 가지 않는다.
+        /// </para>
+        ///
+        /// <para>
+        /// ★ <b>왜 그 두 경우로 충분한가</b> — 생성 경로에서 「내 자리가 그 방에
+        /// 남아 있다」가 참이려면 <b>그 방이 존재해야 한다.</b> 두 조건은 항상 같이
+        /// 참이고, 방 존재 쪽이 이기는 것을 <b>충돌이 가장 센 경우</b>에서 봤다.
+        /// </para>
+        ///
+        /// <para>
+        /// ★ <b>안 본 것</b> — 두 기계와 다른 리전에서는 재지 않았다. 그리고 관측한
+        /// 것은 <b>결과의 순서</b>이지 서버 안의 검사 순서가 아니다. 생성 실패에
+        /// 32746·32749 가 보이면 여기를 다시 본다. 그때도 아래 삼항은 그것을
+        /// NetworkError 로 보낸다 — <c>CreateRoomFailure</c> 에 값을 더하지 않기로
+        /// 했기 때문이다 (2026-10-02 UI 합의).
         /// </para>
         /// </summary>
         private static CreateRoomFailure ToCreateRoomFailure(SessionStartOutcome outcome)

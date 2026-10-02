@@ -31,12 +31,16 @@ namespace GetOut.Network
     /// Game full (ErrorCode: 32765)
     /// Join failed: UserId '…' already joined the specified game (JoinMode=0). (ErrorCode: 32746)
     /// Found inactive UserId '…', but not rejoining (JoinMode=0). (ErrorCode: 32749)
+    /// A game with the specified id already exist. (ErrorCode: 32766)
     /// </code>
     /// <b>코드가 있는 것은 전부 그 토큰으로 끝났고, 아예 없는 것도 하나 있다.</b>
+    /// ★ 맨 끝 32766 은 생성 경로에서 나온 것이고, <c>ShutdownReason</c> 으로 먼저
+    /// 갈려 <b>이 함수까지 오지 않는다</b> — 모양의 근거를 더할 뿐 <b>여기를 지나간
+    /// 표본은 아니다.</b>
     /// </para>
     ///
     /// <para>
-    /// ★ <b>여섯 개는 보장이 아니라 관측이다.</b> 틀릴 수 있는 방향이 둘인데
+    /// ★ <b>일곱 개는 보장이 아니라 관측이다.</b> 틀릴 수 있는 방향이 둘인데
     /// <b>값이 서로 다르다.</b>
     /// <list type="bullet">
     /// <item><b>못 읽는 쪽 — 안전하다.</b> SDK 가 형식을 바꾸면 <c>false</c> 가 나가고
@@ -44,7 +48,7 @@ namespace GetOut.Network
     /// 그 표가 먼저 깨진다.</b></item>
     /// <item>★★ <b>잘못 읽는 쪽 — 안전하지 않다.</b> 이 함수가 서는 근거는
     /// <b>「진짜 코드는 끝에 붙고 UserID 는 앞쪽에 들어간다」</b> 하나뿐이고,
-    /// 그 근거가 <b>표본 여섯</b>이다. <b>클라이언트가 고른 문자열로 끝나는 메시지가
+    /// 그 근거가 <b>표본 일곱</b>이다. <b>클라이언트가 고른 문자열로 끝나는 메시지가
     /// 하나라도 있으면</b>(따옴표 없이) 이름을 <c>x(ErrorCode: 32746)</c> 로 지어
     /// <b>전혀 다른 실패를 이 사유로 보이게 만들 수 있다.</b></item>
     /// </list>

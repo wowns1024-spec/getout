@@ -33,6 +33,13 @@ namespace GetOut.Network.Tests
         private const string GameClosed = "Game closed (ErrorCode: 32764)";
         private const string GameMissing = "Game does not exist (ErrorCode: 32758)";
 
+        /// <summary>
+        /// ★ 생성 경로에서 나온 실측 문장이다 (t20-0028). <c>ShutdownReason</c> 으로
+        /// 먼저 갈려 <b>운영에서는 이 함수까지 오지 않는다.</b> 그래도 표에 두는 것은
+        /// <b>모양의 근거가 실측 문장 전부라는 것을 여기서 고정하기 위해서다.</b>
+        /// </summary>
+        private const string GameIdTaken = "A game with the specified id already exist. (ErrorCode: 32766)";
+
         /// <summary>★ 코드가 아예 없는 실측 사례. 「표식 누락」이 가정이 아니라 실재다.</summary>
         private const string NoCode = "Connection Refused";
 
@@ -45,6 +52,7 @@ namespace GetOut.Network.Tests
         [TestCase(GameFull, 32765, TestName = "정원 초과 — 32765")]
         [TestCase(GameClosed, 32764, TestName = "방이 닫힘 — 32764")]
         [TestCase(GameMissing, 32758, TestName = "방 없음 — 32758")]
+        [TestCase(GameIdTaken, 32766, TestName = "★ 생성 경로 — 방 코드 충돌 32766")]
         public void 끝에_붙은_코드를_읽는다(string message, int expected)
         {
             Assert.That(PhotonErrorCode.TryReadTrailing(message, out int code), Is.True);
