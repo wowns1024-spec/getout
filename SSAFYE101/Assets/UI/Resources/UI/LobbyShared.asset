@@ -631,6 +631,10 @@ MonoBehaviour:
     m_Key: lobby.select-trap
     m_Metadata:
       m_Items: []
+  - m_Id: 766927375290368
+    m_Key: lobby.identity-already-in-room
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

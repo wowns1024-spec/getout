@@ -11,7 +11,7 @@ using UnityEngine.InputSystem.LowLevel;
 
 namespace GetOut.Tests
 {
-    public sealed class SettingsBindingsTests
+    public sealed class SettingsBindingsTests : InputTestFixture
     {
         private string _directory, _path;
         private InputActionAsset _asset;
@@ -19,7 +19,7 @@ namespace GetOut.Tests
         private UiPreferencesService _service;
         private InGameSettingsRuntimeSource _source;
         private bool _languageReady, _focused;
-        private InputSettings _originalSettings, _testSettings;
+        private InputSettings _originalSettings;
         private Keyboard _keyboard;
         private Mouse _mouse;
         private sealed class Platform : IUiPreferencesPlatform
@@ -33,8 +33,13 @@ namespace GetOut.Tests
             public void ApplyDisplay(UiPreferencesData value) { }
         }
         [SetUp]
-        public void SetUp()
+        public override void Setup()
         {
+            Assert.IsTrue(Application.isPlaying, "입력 런타임 검사는 PlayMode에서 실행해야 합니다.");
+            _languageReady = UiLanguage.IsReady;
+            _originalSettings = InputSystem.settings;
+            // 실제 장치/이벤트와 분리된 입력 런타임을 만들고 종료 시 원래 상태를 복원한다.
+            base.Setup();
             _directory = Path.Combine(Path.GetTempPath(), "getout-bindings-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_directory); _path = Path.Combine(_directory, "settings.json");
             var original = Resources.Load<InputActionReference>("UI/InteractionInput");
@@ -42,14 +47,9 @@ namespace GetOut.Tests
             _asset = InputActionAsset.FromJson(original.action.actionMap.asset.ToJson());
             _bindings = new PlayerKeyBindings(_asset);
             _service = CreateService();
-            _languageReady = UiLanguage.IsReady; SetReady(true); _focused = true;
+            SetReady(true); _focused = true;
             _source = new InGameSettingsRuntimeSource(_service, () => true, () => _focused, 9123, "binding-test");
             _source.OpenSession();
-            _originalSettings = UnityEngine.Object.Instantiate(InputSystem.settings);
-            _testSettings = UnityEngine.Object.Instantiate(_originalSettings);
-            _testSettings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
-            _testSettings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
-            InputSystem.settings = _testSettings;
             _keyboard = InputSystem.AddDevice<Keyboard>(); _mouse = InputSystem.AddDevice<Mouse>();
         }
         private static void SetReady(bool value) => typeof(UiLanguage).GetProperty("IsReady").GetSetMethod(true).Invoke(null, new object[] { value });
@@ -67,19 +67,30 @@ namespace GetOut.Tests
         {
             var operation = (InputActionRebindingExtensions.RebindingOperation)typeof(InGameSettingsRuntimeSource)
                 .GetField("_rebind", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(_source);
-            operation?.Complete();
+            if (operation == null) return;
+            Assert.IsNotNull(operation.selectedControl, "재지정 입력 후보가 실제로 수집되어야 합니다.");
+            operation.Complete();
         }
         [TearDown]
-        public void TearDown()
+        public override void TearDown()
         {
-            _source?.Dispose(); _asset?.Disable();
-            if (_asset != null) UnityEngine.Object.DestroyImmediate(_asset);
-            if (_keyboard != null) InputSystem.RemoveDevice(_keyboard);
-            if (_mouse != null) InputSystem.RemoveDevice(_mouse);
-            if (_originalSettings != null) InputSystem.settings = _originalSettings;
-            if (_testSettings != null) UnityEngine.Object.DestroyImmediate(_testSettings);
-            SetReady(_languageReady); LocalLookSensitivity.Reset();
-            if (_directory != null) { foreach (string file in Directory.GetFiles(_directory)) File.Delete(file); Directory.Delete(_directory); }
+            try
+            {
+                _source?.Dispose(); _asset?.Disable();
+                if (_asset != null) UnityEngine.Object.DestroyImmediate(_asset);
+                if (_directory != null && Directory.Exists(_directory))
+                {
+                    foreach (string file in Directory.GetFiles(_directory)) File.Delete(file);
+                    Directory.Delete(_directory);
+                }
+            }
+            finally
+            {
+                SetReady(_languageReady); LocalLookSensitivity.Reset();
+                // 테스트가 실패해도 장치와 전역 InputSettings를 복원한다.
+                base.TearDown();
+                Assert.AreSame(_originalSettings, InputSystem.settings);
+            }
         }
         [Test]
         public void CatalogUsesCurrentPlayerBindingsAndLocalizedRows()
@@ -124,7 +135,10 @@ namespace GetOut.Tests
         {
             int events = 0; using var ui = new InputAction("cancel", InputActionType.Button, "<Keyboard>/escape");
             ui.performed += _ => events++; ui.Enable();
-            Request(InGameSettingsAction.BeginRebind, Entry("Interact").Id); KeyInput(Key.Escape);
+            Request(InGameSettingsAction.BeginRebind, Entry("Interact").Id);
+            Assert.IsNotNull(_source.CurrentSnapshot.RebindingRowId);
+            // Complete()로 강제 종료하지 않고 Escape 이벤트가 취소했는지 검사한다.
+            KeyInput(Key.Escape, complete: false);
             Assert.IsNull(_source.CurrentSnapshot.RebindingRowId); Assert.AreEqual(0, events); Assert.IsFalse(File.Exists(_path));
         }
         [Test]

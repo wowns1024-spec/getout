@@ -64,6 +64,7 @@ namespace GetOut.UI.Editor
                 { "lobby.that-room-is-full-please-enter-a-different-room", "방이 가득 찼습니다. 다른 방 코드를 입력해 주세요.", "That room is full. Please enter a different room code." },
                 { "lobby.that-match-has-already-started-please-enter-a-different", "이미 경기가 시작되었습니다. 다른 방 코드를 입력해 주세요.", "That match has already started. Please enter a different room code." },
                 { "lobby.the-connection-failed-check-your-network-and-try-again", "연결에 실패했습니다. 네트워크 상태를 확인한 뒤 다시 시도해 주세요.", "The connection failed. Check your network and try again." },
+                { "lobby.identity-already-in-room", "같은 계정의 접속 정보가 이 방에 남아 있습니다. 다른 실행 창을 확인하거나 잠시 후 다시 시도해 주세요.", "This account still has connection information in this room. Check other running game windows, or wait a moment and try again." },
                 { "lobby.the-service-is-busy-right-now-please-try-again", "현재 접속 인원이 많습니다. 잠시 후 다시 시도해 주세요.", "The service is busy right now. Please try again in a moment." },
                 { "lobby.could-not-join-the-room-please-try-again-in", "방에 참가하지 못했습니다. 잠시 후 다시 시도해 주세요.", "Could not join the room. Please try again in a moment." },
                 { "lobby.the-countdown-was-cancelled-because-a-player-left", "플레이어가 나가서 카운트다운이 취소되었습니다.", "The countdown was cancelled because a player left." },

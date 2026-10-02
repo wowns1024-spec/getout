@@ -1,0 +1,54 @@
+UI 테스트 실행 안내 (2026-10-02)
+
+Unity Editor를 닫고 저장소 루트에서 PowerShell로 실행한다.
+
+  ./docs/Run-UiTests.ps1
+
+Unity 경로가 다르면 -UnityPath, 프로젝트 위치가 다르면 -ProjectPath를 지정한다.
+결과 기본 위치는 SSAFYE101/Logs/UI.Tests/<실행 시각-ID>/summary.json이다.
+동일 폴더에 EditMode/PlayMode XML과 로그가 있다. Logs는 Git 제외 경로다.
+
+검사 범위
+- GetOut.UI.Tests: 기존 UI EditMode 검사.
+- GetOut.UI.PlayTests: LobbyLocalizationTests, SettingsBindingsTests.
+- 두 모드를 순서대로 실행한다. 실패, 누락된 XML, 빈 결과, 대상 어셈블리 누락,
+  PlayMode 클래스별 최소 검사 수 미달은 실패로 판정한다.
+- 전체 Network/Interaction/Player 검사나 Release 빌드를 대신하지 않는다.
+
+분리 이유
+로비 토스트는 코루틴과 MonoBehaviour 수명주기가 필요하고 키 설정은 게임 입력
+업데이트가 필요하다. EditMode에서 Awake를 수동 호출하거나 입력 설정만 바꾸면
+같은 실행 조건이 되지 않는다. 런타임 검사 두 클래스를 별도 PlayMode 어셈블리로
+이동했다. 기존 테스트 이름과 스크립트 meta GUID를 유지한다.
+
+검사 보강
+- 로비는 Unity가 Awake를 호출하게 하고 Destroy 이후 프레임까지 기다린다.
+- 각 검사 종료 시 언어 이벤트 구독 목록이 검사 전과 같은지 확인한다.
+- UI 생성/파괴 3회와 파괴 후 언어 변경을 확인하는 회귀 검사 1개를 추가했다.
+- 키 설정은 InputTestFixture로 입력 런타임을 격리하고 종료 시 원래 설정을 복원한다.
+- 재지정 후보 수집을 확인하며, Escape 취소는 Complete() 강제 호출 없이 검사한다.
+
+이번 확인 결과
+Unity 6000.3.22f1의 별도 격리 프로젝트에서 현재 UI 소스·리소스·검사 파일을 사용해
+EditMode 137/137, PlayMode 28/28, 총 165개 통과.
+기존 PlayMode 이동 대상 27개와 구독 해제 회귀 1개가 포함된다.
+격리 환경의 의존 모듈은 이전 검증 DLL을 사용했다. 전체 프로젝트 결과가 아니다.
+팀 프로젝트에서도 위 스크립트를 실행한 후 전체 모듈 검사·빌드 결과를 별도로 확인한다.
+
+추가 전체 프로젝트 확인 (2026-10-02)
+현재 수정본의 전체 소스/에셋/설정 복사본에서 모든 모듈을 함께 컴파일했다.
+전체 EditMode 1578/1578(제품 1577 + 패키지 1), UI PlayMode 28/28 통과.
+Windows 64비트 Release 빌드 성공, 오류 0, Addressables 보고서 경고 1.
+빌드 옵션 None, 기존 Bootstrap/Lobby/Game Main 3씬과 Localization 콘텐츠 사용.
+최종 Managed 폴더에 테스트/NUnit 어셈블리가 없음을 확인했다.
+기준은 58a8b8124 + 미커밋 수정이며 Network/dev c065510b3와 동일 커밋은 아니다.
+KCC 다중 접속 PlayMode 4개와 실제 게임 조작 QA는 팀 검증으로 남아 있다.
+
+
+IdentityAlreadyInRoom UI 후속 확인 (2026-10-02)
+기준 main/UX/UI/main 7e9438495(MR !709 포함) + 로컬 UI 수정.
+전체 소스 복사본에서 UI EditMode 137/137, PlayMode 32/32, 총 169개 통과.
+LobbyLocalizationTests 13건에는 중복 식별자 실패 안내/한영 전환/영역 내 줄바꿈,
+방 코드 유지/쿨다운/재시도 성공과 다른 사유 문구 분리 검사 4건이 추가됐다.
+실제 SessionCoordinator와 가짜 backend를 연결하며 외부 서버나 다중 피어를 실행하지 않는다.
+최소 로비 검사 수는 13건이다. 실제 32746/32749 수신·재참가 및 Release 화면은 팀 QA다.
