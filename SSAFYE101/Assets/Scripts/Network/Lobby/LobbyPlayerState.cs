@@ -15,7 +15,10 @@ namespace GetOut.Network
     {
         public PlayerId Id { get; }
 
-        /// <summary>Host 에서 sanitize 를 마친 표시 이름.</summary>
+        /// <summary>
+        /// Host 가 정한 표시 이름. 보장하는 것과 보장하지 않는 것은
+        /// <see cref="LobbyPlayerInfo.DisplayName"/> 에 적어 두었다.
+        /// </summary>
         public string DisplayName { get; }
 
         public RolePreference PreferredRole { get; }

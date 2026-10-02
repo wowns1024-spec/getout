@@ -251,7 +251,12 @@ namespace GetOut.Network
         ///
         /// <para>
         /// 버전이 다른 빌드끼리 붙어 범위 밖 값이 오는 경우는 Photon <c>AppVersion</c> 이
-        /// 세션 단계에서 막는다.
+        /// 세션 단계에서 막는다. <c>FusionSessionBackend.BuildAppSettings</c> 가 그 값을
+        /// 빌드 버전(<c>Application.version</c>)으로 채운다.
+        ///
+        /// <b>★ 다만 조건이 있다 — 릴리스마다 <c>bundleVersion</c> 을 올려야 성립한다.</b>
+        /// 버전을 안 올리고 이 enum 만 늘리면 두 빌드가 같은 가상 AppId 에 남아 그대로 붙고,
+        /// 여기서 던지는 것이 그때의 유일한 신호가 된다.
         /// </para>
         /// </summary>
         internal MatchPhaseSnapshot Snapshot

@@ -11,10 +11,34 @@ namespace GetOut.Network
         public PlayerId Id { get; }
 
         /// <summary>
-        /// 화면 표시용 이름. Host에서 sanitize를 마친 값이다.
-        /// 이름 누락·길이 초과·제어문자·Rich Text 태그가 이미 처리되어 있으므로
-        /// UI는 그대로 표시하면 된다 (GIT_RULES 4장).
-        /// 공급자에 결합되지 않도록 필드명에 Steam을 넣지 않는다.
+        /// 화면 표시용 이름. <b>Host 가 정한 값이고, 비어 있지 않다.</b>
+        ///
+        /// <para>
+        /// ★ <b>Host 가 보장하는 것은 셋이다.</b>
+        /// <list type="bullet">
+        /// <item><b>비어 있지 않다</b> — 이름을 못 구한 피어에는 대체 이름이 붙는다
+        /// (<c>NetworkServices.ResolveDisplayName</c>)</item>
+        /// <item><b>32 코드포인트 이하이고, 서로게이트 쌍을 가르지 않으며, 짝 없는
+        /// 서로게이트가 없다</b> (<see cref="DisplayNameRules"/>)
+        /// <para>★ 머리말을 「글자가 성하다」로 적었다가 2026-10-02 리뷰에서 거짓임이
+        /// 나왔다 — 쌍을 안 가르는 것과 들어온 반쪽을 치우는 것은 다른 일이고,
+        /// 그때는 뒤쪽을 아무도 하지 않았다. <b>보장은 하는 일만큼만 적는다.</b></para>
+        /// <para>★ 결합 문자는 보장하지 않는다. ZWJ 로 묶인 복합 이모지는 32번째
+        /// 코드포인트에서 묶음이 갈릴 수 있다 — 깨진 글자는 아니고 다른 그림이 된다.</para></item>
+        /// <item><b>제어문자가 없다</b> — 같은 자리에서 버린다</item>
+        /// </list>
+        /// </para>
+        ///
+        /// <para>
+        /// ★★ <b>Rich Text 태그는 Host 가 보지 않는다.</b> 값이 사용자가 정하는 임의
+        /// 문자열이라 <c>&lt;color=…&gt;</c> 같은 것이 그대로 들어 있을 수 있다.
+        /// <b>그리는 쪽이 <c>richText = false</c> 로 막아야 한다</b> — 로비 이름 라벨은
+        /// <c>LobbyUiViewFactory</c> 가 그렇게 하고 있다. 칸 너비로 줄이는 것도 그린 쪽 몫이다.
+        /// </para>
+        ///
+        /// <para>
+        /// 공급자에 결합되지 않도록 필드명에 Steam 을 넣지 않는다.
+        /// </para>
         /// </summary>
         public string DisplayName { get; }
 

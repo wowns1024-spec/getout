@@ -28,18 +28,39 @@ namespace GetOut.Network.Tests
             AssertSlotIndexRules(_catalog.Weapons.Select(w => w.SlotIndex).ToList(), "무기");
         }
 
+        // ★ 로비는 함정을 싣지 않는다(S15P21E101-485, 2026-09-21). 목록이 비어 있어
+        //   이 규칙은 지금 공허하게 참이다. 그래도 지우지 않고 남긴다 —
+        //   함정이 돌아오면 이 테스트가 그때부터 다시 일한다.
         [Test]
-        public void 로비에는_함정_슬롯이_없다()
+        public void 함정_번호는_0부터_빈틈없이_오름차순이다()
         {
-            Assert.That(_catalog.Traps, Is.Empty, "로비는 함정을 지급하지 않는다");
+            AssertSlotIndexRules(_catalog.Traps.Select(t => t.SlotIndex).ToList(), "함정", allowEmpty: true);
         }
 
-        // 비어 있는 함정 목록이 무기 슬롯 번호에 영향을 주지 않아야 한다.
+        /// <summary>
+        /// 위 규칙은 비어 있어도 통과한다. <b>「비어 있다」 자체는 이 테스트가 지킨다</b> —
+        /// 둘을 갈라 두지 않으면 목록이 조용히 되살아나도 아무도 모른다.
+        /// </summary>
+        [Test]
+        public void 로비는_함정을_싣지_않는다()
+        {
+            Assert.That(_catalog.Traps, Is.Empty,
+                "함정이 생겼다 — 계약 12.6(로비 최대 수량 = 인게임 지급 수량)과 같이 움직였는지 보고, "
+                + "이 파일의 '함정이 없는 동안'이라고 적힌 세 자리를 되살릴 차례다.");
+        }
+
+        // "Weapons와 Traps는 각각 독립적으로 번호를 부여한다.
+        //  무기 0번과 함정 0번이 동시에 존재한다."
+        //
+        // ★ 함정이 없는 동안은 「동시에 존재한다」를 확인할 수 없다(S15P21E101-485).
+        //   무기 쪽만 남기고, 함정이 비어 있다는 것을 같이 못박아 둔다 —
+        //   그래야 함정이 돌아왔을 때 이 테스트가 먼저 멈추고 되살릴 자리를 알려 준다.
         [Test]
         public void 함정이_없어도_무기는_0번부터_시작한다()
         {
             Assert.That(_catalog.Weapons.Any(w => w.SlotIndex == 0), Is.True, "무기 0번이 없다");
-            Assert.That(_catalog.Traps, Is.Empty);
+            Assert.That(_catalog.Traps, Is.Empty,
+                "함정이 생겼다 — 함정 0번이 무기 0번과 따로 매겨지는지 여기서 다시 확인할 차례다.");
         }
 
         // "로비 세션 동안 같은 장비는 같은 SlotIndex를 유지한다."
@@ -133,12 +154,24 @@ namespace GetOut.Network.Tests
             Assert.That(_catalog.Weapons.Select(w => w.WeaponId),
                 Is.EquivalentTo(new[] { "TranquilizerGun", "TaserGun" }));
 
-            Assert.That(_catalog.Traps, Is.Empty, "본게임 함정을 로비 카탈로그에 넣지 않는다");
+            // ★ 함정이 없는 동안이라 기대값도 비어 있다(S15P21E101-485).
+            //   예전에는 일곱 종류를 적어 두고 「이 줄이 깨졌다면 함정 종류가 늘어난 것」으로 썼다.
+            //   목록이 비면서 그 역할은 위 주석이 말한 Interaction 쪽 테스트만 남았다 —
+            //   그쪽은 enum 을 소유한 편에 있어 계속 산다.
+            Assert.That(_catalog.Traps.Select(t => t.TrapId), Is.Empty);
         }
 
-        private static void AssertSlotIndexRules(IReadOnlyList<int> indices, string 이름)
+        /// <param name="allowEmpty">
+        /// 빈 목록을 통과시킬 것인가. <b>기본은 거짓이다</b> — 목록이 조용히 비는 것은
+        /// 대개 결함이라 기본값이 그것을 잡아야 한다. 참으로 주는 자리는
+        /// <b>「비었다」를 따로 못박아 둔 곳</b>뿐이다.
+        /// </param>
+        private static void AssertSlotIndexRules(IReadOnlyList<int> indices, string 이름, bool allowEmpty = false)
         {
-            Assert.That(indices, Is.Not.Empty, $"{이름} 목록이 비었다");
+            if (allowEmpty == false)
+            {
+                Assert.That(indices, Is.Not.Empty, $"{이름} 목록이 비었다");
+            }
             Assert.That(indices.Distinct().Count(), Is.EqualTo(indices.Count), $"{이름} 번호 중복");
             Assert.That(indices, Is.Ordered, $"{이름} 번호가 오름차순이 아니다");
 

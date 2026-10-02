@@ -33,6 +33,33 @@ namespace GetOut.Network
         /// Fusion 의 ShutdownReason.MaxCcuReached 가 여기로 온다.
         /// 기존 값의 숫자를 보존하기 위해 맨 뒤에 둔다.
         /// </summary>
-        ServiceCapacityReached
+        ServiceCapacityReached,
+
+        /// <summary>
+        /// <b>같은 식별자가 이 방에 아직 남아 있어 참가가 거부됐다.</b>
+        ///
+        /// <para>
+        /// Photon 은 한 방에 같은 UserID 를 둘 두지 않는다. 그래서 두 경우가 여기로 온다 —
+        /// <b>다른 창이 실제로 접속 중이거나</b>, <b>직전 접속의 자리가 아직 정리되지
+        /// 않았거나</b>. 뒤쪽은 정상 종료 뒤에도 생긴다.
+        /// </para>
+        ///
+        /// <para>
+        /// ★ <b>오류 코드가 둘이고 한 값으로 모은다</b>(2026-10-02 UI 합의).
+        /// <c>32746</c> 은 활성 참가자가 남은 경우, <c>32749</c> 는 비활성 자리가
+        /// 남은 경우다. <b>화면은 두 경우를 한 문구로 덮는다.</b>
+        /// </para>
+        ///
+        /// <para>
+        /// ★ <b>잠시 뒤 같은 방으로 다시 들어갈 수 있다.</b> 실측에서 정상 종료
+        /// 뒤 +9초는 막혔고 +18초는 들어갔다(두 회차). <b>다만 경계는 재지 않았고
+        /// 다른 환경에서 같다는 보장도 없다</b> — 그래서 안내에 초를 적지 않는다.
+        /// </para>
+        ///
+        /// <para>
+        /// 기존 값의 숫자를 보존하기 위해 맨 뒤에 둔다 (<c>ServiceCapacityReached</c> 선례).
+        /// </para>
+        /// </summary>
+        IdentityAlreadyInRoom
     }
 }

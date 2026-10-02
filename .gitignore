@@ -120,6 +120,14 @@ InitTestScene*.unity*
 /SSAFYE101/[Rr]ecordings/
 /SSAFYE101/ServerData/
 /SSAFYE101/[Aa]ssets/AddressableAssetsData/*/*.bin*
+# 위 한 줄과 같은 이유로 둘을 더 넣는다. 유니티 기본 규칙(89·94행)은 `/Assets/...` 로
+# 시작해 저장소 뿌리 기준이라, 프로젝트가 SSAFYE101/ 아래인 우리 배치에서는 영영 안 맞는다.
+# 122행을 넣을 때 .bin 만 접두어를 붙였고 link.xml 이 빠져 있었다.
+# link.xml 은 빌드가 매번 다시 쓴다(빌드 시각과 파일 시각이 같다).
+# Windows.meta 는 다르다 — 빌드마다 바뀌지 않는다. 그 폴더 안이 산출물(.bin)뿐이라
+# 폴더째 빼는 것이고, 폴더에 붙는 메타라 같이 나간다.
+/SSAFYE101/[Aa]ssets/AddressableAssetsData/link.xml*
+/SSAFYE101/[Aa]ssets/AddressableAssetsData/Windows*
 # ---
 # UI 검수 하네스가 뱉는 캡처 덤프.
 # PersonalStatusHudCheck.RunBatch 는 한/영 × 케이스 × 해상도로 132장(≈125MB)을 쏟아낸다.
