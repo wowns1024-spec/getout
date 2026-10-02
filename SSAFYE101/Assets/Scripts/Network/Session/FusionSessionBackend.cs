@@ -503,14 +503,10 @@ namespace GetOut.Network
                     //   ★ 강제 종료 쪽은 정밀도가 낮다(가로축이 「창을 띄운 시각」이고
                     //     점이 하나씩이며 재현을 안 했다). 같은 자릿수라는 것까지만 말한다.
                     //
-                    //   ★ 밖으로는 아직 NetworkError 다. ★ 전용 사유를 넣기로 정해졌고
-                    //     (UI 합의, 이름 IdentityAlreadyInRoom) 그 구현은 이 MR 이 아니다 —
-                    //     판별이 쓰는 errorMessage 매개변수가 이 MR 에서 들어오기 때문이다.
-                    //   ★★ 넣을 때 「(ErrorCode: N)」 을 ★ 포함으로 찾지 말 것.
-                    //     이 문장은 UserID 를 품고 UserID 는 클라가 주장하는 문자열이라
-                    //     그 안에 가짜 표식을 심을 수 있다. ★ 끝에서 읽는다 —
-                    //     가진 표본 여섯에서 코드가 있는 것은 전부 그 토큰으로 끝났고,
-                    //     "Connection Refused" 처럼 ★ 아예 없는 것도 있다.
+                    //   ★ 밖으로 나가는 사유는 ★ 아래에서 가른다 (IdentityAlreadyInRoom).
+                    //     전에는 둘 다 NetworkError 로 나가서 화면에 「네트워크 상태를
+                    //     확인하라」가 떴다 — 망은 멀쩡하고 잠시 뒤면 들어가므로 틀린
+                    //     안내였다. UI 와 이름·문구·범위를 맞춘 뒤 갈랐다 (2026-10-02).
 
                     // ★★ 사유 이름이 Error 하나인데 그 안에 서로 다른 사유가 들어 있다.
                     //   숫자 코드를 담은 필드가 없어 ★ 문장 끝에서 읽는다 —
@@ -522,6 +518,20 @@ namespace GetOut.Network
                     if (PhotonErrorCode.TryReadTrailing(errorMessage, out int photonCode)
                         && (photonCode == AlreadyJoinedErrorCode || photonCode == InactiveUserErrorCode))
                     {
+                        // ★★ 이 갈래를 지났다는 ★ 유일한 흔적이다. 아래 경고 앞에서
+                        //   돌아가므로, 이 줄이 없으면 ★ 로그에 아무것도 안 남는다 —
+                        //   전에는 「매핑되지 않은 종료 사유: Error」가 찍히던 자리다.
+                        //   실기에서 「정말 이 길로 갔나」를 볼 수 있어야 한다.
+                        //
+                        //   ★ 출시 빌드에서도 남긴다. 아래 경고와 달리 ★ 식별자를
+                        //   찍지 않기 때문이다 — 코드 숫자뿐이고 errorMessage 는 안 넣는다.
+                        //   (그 문장에 UserID 가 들어 있다. 리뷰 3번과 같은 이유다.)
+                        //
+                        //   ★ 경고가 아니라 Log 다. 우리가 ★ 다루는 사유이고,
+                        //   고칠 것이 있다는 신호가 아니다.
+                        Debug.Log($"[Session] 같은 자리가 남아 참가가 막혔다 —"
+                            + $" ErrorCode {photonCode} → {nameof(SessionStartOutcome.IdentityAlreadyInRoom)}");
+
                         return SessionStartOutcome.IdentityAlreadyInRoom;
                     }
 
