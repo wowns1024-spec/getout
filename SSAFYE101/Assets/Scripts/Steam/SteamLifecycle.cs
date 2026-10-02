@@ -122,6 +122,16 @@ namespace GetOut.Steam
         /// </para>
         ///
         /// <para>
+        /// ★★ <b>그 「깨끗한 상태」에 신원 등록도 들어간다.</b> 전에는 <c>Steam</c> 만 끄고
+        /// <c>LocalIdentity</c> 의 등록은 남겨 뒀다 — <c>Install</c> 의
+        /// <c>RegisterSteamSource</c> 와 짝이 맞지 않았다.
+        /// <b>지금은 domain reload 가 정적 상태를 통째로 날려 줘서 티가 안 난다.</b>
+        /// Enter Play Mode Options 에서 그것을 끄는 순간 다음 플레이에
+        /// 「이미 등록돼 있어 바꿉니다」 경고가 난다 (2026-10-02 <c>!708</c> 리뷰).
+        /// <b>켜는 곳과 끄는 곳의 개수를 맞춰 둔다 — 전제가 바뀌어도 안 깨지게.</b>
+        /// </para>
+        ///
+        /// <para>
         /// ★★ <b>종료 경로에서 Steam 을 쓰는 코드가 생기면 이 순서를 다시 본다.</b>
         /// 유니티는 같은 프레임의 <c>OnApplicationQuit</c>·<c>OnDestroy</c> 호출 순서를
         /// 보장하지 않는다. 다른 쪽(앞으로 붙을 Fusion 세션 정리·Steam 로비 나가기 등)이
@@ -132,6 +142,11 @@ namespace GetOut.Steam
         /// </summary>
         private void OnApplicationQuit()
         {
+            // ★ 끄기 전에 지운다. 순서가 앞인 이유 — 등록이 남아 있는 동안 누가
+            //   신원을 만들면 그 공급자가 ★ 이미 내려간 Steam 을 부른다.
+            //   (등록이 없으면 이 호출은 아무 일도 안 하고 바로 돌아간다.)
+            LocalIdentity.ClearSteamSource();
+
             SteamRuntime.Shutdown();
             _instance = null;
         }
