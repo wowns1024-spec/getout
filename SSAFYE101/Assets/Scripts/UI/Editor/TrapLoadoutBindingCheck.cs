@@ -61,8 +61,8 @@ namespace GetOut.UI.Editor
                 AssetDatabase.CreateAsset(shared, root + "TrapLoadoutShared.asset");
             }
             string[] keys = { "homeowner", "empty", "not-selected", "unknown", "trap-Lego", "trap-Banana", "trap-Slime", "selection", "release", "cancel", "trap-Punch", "trap-Collapse", "trap-Flour", "trap-Bounce" };
-            string[] korean = { "집주인", "보유 함정 없음", "함정 미선택", "알 수 없는 함정", "레고 함정", "바나나", "슬라임", "길게 눌러 선택", "놓아서 선택", "중앙 또는 Esc로 취소", "주먹 기계", "바닥 붕괴", "밀가루 포대", "바운스 패드" };
-            string[] english = { "Homeowner", "No traps owned", "No trap selected", "Unknown trap", "Lego trap", "Banana", "Slime", "Hold to select", "Release to select", "Center or Esc to cancel", "Punch machine", "Floor collapse", "Flour sack", "Bounce pad" };
+            string[] korean = { "집주인", "보유 함정 없음", "함정 미선택", "알 수 없는 함정", "블록 함정", "바나나", "슬라임", "길게 눌러 선택", "놓아서 선택", "중앙 또는 Esc로 취소", "주먹 기계", "바닥 붕괴", "밀가루 포대", "바운스 패드" };
+            string[] english = { "Homeowner", "No traps owned", "No trap selected", "Unknown trap", "Block trap", "Banana", "Slime", "Hold to select", "Release to select", "Center or Esc to cancel", "Punch machine", "Floor collapse", "Flour sack", "Bounce pad" };
             foreach (bool ko in new[] { true, false })
             {
                 string path = root + (ko ? "TrapLoadoutKo.asset" : "TrapLoadoutEn.asset");
@@ -289,7 +289,7 @@ namespace GetOut.UI.Editor
                 TrapLoadoutFeed.Publish(self, new TrapLoadout(true, entries, TrapKind.None, 22, 28)); source.Refresh();
                 Check(source.CurrentSnapshot.SelectedIndex == -1 && source.CurrentSnapshot.EmptyLabel == "함정 미선택", "무기 들기 상태에서 첫 함정을 선택으로 위장하지 않음");
                 source.SetCopy(Resources.Load<StringTable>("UI/TrapLoadoutEn"));
-                Check(source.CurrentSnapshot.Items[1].Name == "Lego trap" && source.CurrentSnapshot.EmptyLabel == "No trap selected", "영어 테이블 즉시 반영");
+                Check(source.CurrentSnapshot.Items[1].Name == "Block trap" && source.CurrentSnapshot.EmptyLabel == "No trap selected", "영어 테이블 즉시 반영");
                 source.SetPresentationAllowed(false); Check(!source.CurrentSnapshot.Visible && source.CurrentSnapshot.Items.Count == 0, "로컬 역할·경기 게이트 닫힘 시 정보 제거");
                 source.SetPresentationAllowed(true); Check(source.CurrentSnapshot.Items[1].Quantity == "7", "게이트 재개 최신값 복원");
                 TrapLoadoutFeed.Publish(self, new TrapLoadout(false, entries, TrapKind.Lego, 22, 28)); source.Refresh();

@@ -47,7 +47,7 @@ namespace GetOut.UI.Editor
                 // 「함정 작동」은 이제 <b>칸을 내지 않은 함정</b>의 문구다. 새 함정이 뭉뚱그려
                 // 뜨는 자리이고, 그 상태로 검수를 통과하면 표를 안 고친 것이다.
                 { PersonalStatusTextKeys.CauseTrap,       "함정 작동",       "Trap triggered" },
-                { PersonalStatusTextKeys.CauseTrapLego,   "레고 밟음",       "Stepped on bricks" },
+                { PersonalStatusTextKeys.CauseTrapLego,   "블록 밟음",       "Stepped on bricks" },
                 { PersonalStatusTextKeys.CauseTrapPunch,  "주먹 기계 작동",  "Punched by a wall trap" },
                 { PersonalStatusTextKeys.CauseTrapFlour,  "밀가루 포대 명중", "Hit by a flour sack" },
                 // 밟은 것이 아니라 <b>천장에 부딪힌</b> 것이 기절의 원인이다 — 패드는 쏘아 올리기만 한다.
