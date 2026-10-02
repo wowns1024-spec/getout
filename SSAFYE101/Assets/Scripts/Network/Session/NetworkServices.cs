@@ -1630,7 +1630,7 @@ namespace GetOut.Network
             // 러너 콜백은 그들에 대해 이미 지나갔거나, 아직 로비가 없어 버려졌다.
             if (backend.IsHost)
             {
-                foreach (var player in runner.ActivePlayers) { NotifyPlayerJoined(lobby, player); }
+                foreach (var player in runner.ActivePlayers) { NotifyPlayerJoined(lobby, runner, player); }
 
                 // 찍어둔 희망 역할을 되돌린다. 위 루프가 전원을 Thief 로 넣은 직후여야 한다 —
                 // 먼저 넣으면 그 사람이 명부에 아직 없어서 요청이 거절된다.
@@ -1748,7 +1748,7 @@ namespace GetOut.Network
         /// </summary>
         private void HandlePlayerJoined(PlayerRef player)
         {
-            NotifyPlayerJoined(_lobby, player);
+            NotifyPlayerJoined(_lobby, _sessionBackend == null ? null : _sessionBackend.ActiveRunner, player);
 
             // 로비에 있는 동안은 세우지 않는다. 본게임 씬을 읽을 때 SpawnAll 이 전원을 세운다.
             if (_spawnPlayers) { _spawner?.Spawn(_sessionBackend.ActiveRunner, player); }
@@ -1756,15 +1756,60 @@ namespace GetOut.Network
 
         /// <summary>
         /// 입장을 코어에 알린다. 아직 <see cref="_lobby"/> 에 대입하기 전에도 쓸 수 있도록
-        /// 대상을 인자로 받는다.
+        /// 대상을 인자로 받는다. <paramref name="runner"/> 도 같은 이유로 받는다 —
+        /// 러너를 세우는 중이라 <c>_sessionBackend.ActiveRunner</c> 가 아직 비어 있을 수 있다.
         /// </summary>
-        private static void NotifyPlayerJoined(LobbyCoordinator lobby, PlayerRef player)
+        private void NotifyPlayerJoined(LobbyCoordinator lobby, NetworkRunner runner, PlayerRef player)
         {
             if (lobby == null) { return; }
 
             var id = FusionLobbyBackend.ToPlayerId(player);
 
-            lobby.NotifyPlayerJoined(id, FusionLobbyBackend.BuildPlaceholderName());
+            lobby.NotifyPlayerJoined(id, ResolveDisplayName(runner, player));
+        }
+
+        /// <summary>
+        /// 명부에 올릴 이름을 정한다. <b>이 자리가 신뢰 경계다</b> —
+        /// 값이 밖에서 오고, 여기서 정한 것이 전 피어에 복제된다.
+        ///
+        /// <para>
+        /// 순서가 셋이다.
+        /// <list type="number">
+        /// <item>★ <b>자기 자신은 토큰을 거치지 않는다.</b>
+        /// <c>GetPlayerConnectionToken</c> 은 「서버로 접속할 때 플레이어가 쓴 토큰」을
+        /// 돌려주는데 Host 는 자기에게 접속하지 않는다. 그래서 자기 줄은
+        /// <see cref="FusionSessionBackend.LocalDisplayName"/> 에서 가져온다.</item>
+        /// <item>남이 보낸 토큰을 읽는다. 길이·인코딩이 못 쓸 것이면 빈 문자열이 온다
+        /// (<see cref="DisplayNameToken.Decode"/>).</item>
+        /// <item>둘 다 못 구하면 대체 이름을 짓는다. <b>빈 이름을 명부에 올리지 않는다</b> —
+        /// 화면에 이름 없는 줄이 서면 그게 누구인지 아무도 모른다.</item>
+        /// </list>
+        /// </para>
+        ///
+        /// <para>
+        /// <b>클라이언트에서도 지나간다.</b> 러너 콜백이 전 피어에 오기 때문이다.
+        /// 거기서는 토큰이 언제나 null 이라 대체 이름이 나오지만,
+        /// <c>LobbyCoordinator.NotifyPlayerJoined</c> 가 Host 가 아니면 바로 돌아가므로
+        /// 그 값은 쓰이지 않는다. 명부는 복제로 내려온다.
+        /// </para>
+        /// </summary>
+        private string ResolveDisplayName(NetworkRunner runner, PlayerRef player)
+        {
+            if (runner != null && player == runner.LocalPlayer)
+            {
+                string own = _sessionBackend == null ? string.Empty : _sessionBackend.LocalDisplayName;
+
+                if (string.IsNullOrEmpty(own) == false) { return own; }
+            }
+            else if (runner != null)
+            {
+                // ★ 자기 자신이 아닐 때만 묻는다. Host 가 아니면 null 이 온다(Fusion 문서).
+                string sent = DisplayNameToken.Decode(runner.GetPlayerConnectionToken(player));
+
+                if (string.IsNullOrEmpty(sent) == false) { return sent; }
+            }
+
+            return FusionLobbyBackend.BuildPlaceholderName();
         }
 
         /// <summary>

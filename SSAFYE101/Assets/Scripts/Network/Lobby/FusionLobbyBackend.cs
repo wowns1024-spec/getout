@@ -525,8 +525,13 @@ namespace GetOut.Network
         /// <para>
         /// 같은 로비 안 중복은 조합 공간(형용사×명사×10000)이 커 확률이 낮다 — 숫자로 최소화한다(5인 ~0.0007%).
         /// 완전 유일이 필요해지면 호출부에서 기존 명부와 대조해 재생성하면 된다(후속).
-        /// <b>실제 닉네임</b>을 접속 토큰으로 싣는 것은 여전히 후속 작업이다.
-        /// <see cref="NetworkServices"/> 도 같은 자리에서 이것을 쓴다.
+        /// </para>
+        /// <para>
+        /// ★ <b>이제 이것은 기본값이 아니라 <c>대체</c>값이다.</b> 피어는 자기 이름을
+        /// 접속 토큰에 실어 보내고(<see cref="DisplayNameToken"/>), Host 가 그것을 읽어
+        /// 명부에 올린다(<c>NetworkServices.ResolveDisplayName</c>). 이 함수에 오는 경우는
+        /// 셋이다 — <b>이름을 못 구한 피어</b>(헤드리스 프로브·Steam 초기화 실패),
+        /// <b>못 읽는 토큰</b>, 그리고 <b>Host 아닌 피어에서 지나가는 호출</b>(그 값은 쓰이지 않는다).
         /// </para>
         /// </summary>
         internal static string BuildPlaceholderName()
