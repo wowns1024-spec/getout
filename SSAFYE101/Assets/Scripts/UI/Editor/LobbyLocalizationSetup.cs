@@ -120,7 +120,7 @@ namespace GetOut.UI.Editor
                 { "lobby.tranquilizer", "마취총", "Tranquilizer" },
                 { "lobby.taser", "테이저건", "Taser" },
                 { "lobby.unknown-weapon", "알 수 없는 무기", "Unknown weapon" },
-                { "lobby.lego", "레고 함정", "Lego" },
+                { "lobby.lego", "블록 함정", "Block trap" },
                 { "lobby.banana", "바나나", "Banana" },
                 { "lobby.slime", "슬라임", "Slime" },
                 { "lobby.unknown-trap", "알 수 없는 함정", "Unknown trap" },
