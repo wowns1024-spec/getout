@@ -38,12 +38,11 @@ namespace GetOut.Player
         // 절대 시선(PlayerInputData.LookYaw/LookPitch 주석). 스폰·시선 차단 중에는 PlayerLookController 가 SeedLook 으로 맞춘다.
         private float absYaw;
         private float absPitch;
+        // 입력 권한을 가진 아바타(내 아바타)의 어댑터. EnableActions 에서만 세운다.
+        // ⚠️ Awake 에서 세우면 안 된다 — 이 컴포넌트는 남의 아바타에도 붙어 있어, 마지막에 생성된
+        // 아바타가 자리를 차지한다. 그러면 스폰 각도(SeedLook)가 남의 어댑터에 들어가고 화면은 그
+        // 어댑터의 각도를 그려, 참가자 화면에서 카메라와 이동 방향이 스폰 각도만큼 어긋났다.
         private static PlayerInputAdapter active;
-
-        private void Awake()
-        {
-            active = this;
-        }
 
         // 렌더에서 프레임마다 읽는다 — 틱(64Hz)이 아니라 프레임마다 시선을 싣기 위해(PlayerLookController.Render).
         public static bool TryGetLook(out float yaw, out float pitch)
@@ -55,8 +54,15 @@ namespace GetOut.Player
         public static void SeedLook(float yaw, float pitch)
         {
             if (active == null) return;
-            active.absYaw = yaw;
-            active.absPitch = pitch;
+            active.Seed(yaw, pitch);
+        }
+
+        // 절대 시선의 출발점을 맞춘다. 자기 아바타의 어댑터를 아는 쪽(PlayerLookController)은 이것을 부른다 —
+        // 같은 아바타의 Spawned 순서상 EnableActions 보다 먼저 불릴 수 있어 active 를 거치면 값이 버려진다.
+        public void Seed(float yaw, float pitch)
+        {
+            absYaw = yaw;
+            absPitch = pitch;
         }
 
         // 액션은 공용 에셋 객체라 아바타 5개가 같은 인스턴스를 공유한다(-306).
@@ -68,6 +74,7 @@ namespace GetOut.Player
         {
             if (actionsEnabled) return;
             actionsEnabled = true; // 먼저 세운다 — 중간에 예외가 나도 DisableActions가 켠 것을 끌 수 있게 (-306, J3 09-15 리뷰 §2)
+            active = this;
 
             moveAction.action.Enable();
             sprintAction.action.Enable();
@@ -93,6 +100,7 @@ namespace GetOut.Player
             // 내가 켜지 않았으면 남의 액션이다 — 끄지 않는다. 이 가드가 -306의 핵심
             if (!actionsEnabled) return;
             actionsEnabled = false;
+            if (active == this) active = null;
 
             moveAction.action.Disable();
             sprintAction.action.Disable();
@@ -114,6 +122,9 @@ namespace GetOut.Player
         }
         private void Update()
         {
+            // 남의 아바타 어댑터는 쌓지 않는다. 액션은 공용 에셋이라 남의 어댑터도 내 마우스를 읽는다.
+            if (!actionsEnabled) return;
+
             // 눌림 감지해서 큐에 세우기 — 순간 입력인 Jump 전용.
             // 한 번 true 가 되면 OnInput 이 소비할 때까지 유지된다.
             // (지속 입력들은 CollectInput 에서 IsPressed 로 직접 읽는다)
