@@ -1592,6 +1592,8 @@ namespace GetOut.UI
                     "lobby.that-match-has-already-started-please-enter-a-different",
                 JoinRoomFailure.NetworkError =>
                     "lobby.the-connection-failed-check-your-network-and-try-again",
+                JoinRoomFailure.IdentityAlreadyInRoom =>
+                    "lobby.identity-already-in-room",
                 JoinRoomFailure.ServiceCapacityReached =>
                     "lobby.the-service-is-busy-right-now-please-try-again",
                 // 서버가 사유를 가르지 못한 경우. 원인을 단정하지 않고 다음 행동만 말한다.
